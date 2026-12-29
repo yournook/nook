@@ -151,6 +151,7 @@ fn ask(store: &mut EventStore, task: &Task, answers: bool) {
             comments: Vec::new(),
             has_more: false,
             is_draft: false,
+            auto_merge: None,
             rules: Rules::Unknown,
             checks_registered: false,
         }))

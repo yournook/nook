@@ -152,6 +152,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         blocked_by: Vec::new(),
         earlier: Vec::new(),
         update_conflict: None,
+        taken_in: Vec::new(),
         priority: Priority::Normal,
         priority_from: PrioritySource::Person,
         turn: None,

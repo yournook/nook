@@ -90,13 +90,18 @@ impl From<Taken> for Earlier {
 }
 
 impl Task {
-    /// The earlier tasks that have another commit than the one that this task has.
+    /// The earlier tasks that have another commit than the one that this task has. Not one that is
+    /// being taken in: the conflict with that says more.
     pub(crate) fn changed_earlier(&self) -> impl Iterator<Item = &Earlier> {
-        self.earlier.iter().filter(|earlier| earlier.has_changed())
+        let conflict = self.update_conflict.as_ref();
+        let open = conflict.and_then(|conflict| conflict.taken_in);
+        let earlier = self.earlier.iter();
+        earlier.filter(move |it| it.has_changed() && Some(it.task) != open)
     }
 
     /// Whether an earlier task has changed since, so that a person has to look at the task. Not if
-    /// only the base branch conflicts, because an update brings nothing of that in.
+    /// only something that Nook found before the gates conflicts, because an update brings nothing of
+    /// that in.
     #[must_use]
     pub fn is_behind(&self) -> bool {
         self.changed_earlier().next().is_some() || self.conflicts_with_earlier()
@@ -104,22 +109,22 @@ impl Task {
 
     /// Whether an update with the newer changes of the earlier tasks conflicted.
     pub(crate) fn conflicts_with_earlier(&self) -> bool {
-        { self.update_conflict.as_ref() }.is_some_and(|conflict| conflict.base.is_none())
+        { self.update_conflict.as_ref() }.is_some_and(|conflict| !conflict.is_before_gates())
     }
 
-    /// The conflict with the base branch that Nook found before the last gates, if there was one.
+    /// The conflict that Nook found before the last gates, if there was one: with the base branch, or
+    /// with another task that this one [takes in](crate::taken_in).
     #[must_use]
     pub fn base_conflict(&self) -> Option<&UpdateConflict> {
-        { self.update_conflict.as_deref() }.filter(|conflict| conflict.base.is_some())
+        { self.update_conflict.as_deref() }.filter(|conflict| conflict.is_before_gates())
     }
 
-    /// The base branch with which the agent solves a conflict now, because Nook asked it to before the
-    /// gates.
+    /// The conflict that the agent solves now, because Nook asked it to before the gates.
     #[must_use]
-    pub fn solves_conflict_with(&self) -> Option<&BaseBranch> {
+    pub fn solves_conflict_with(&self) -> Option<&UpdateConflict> {
         let states = (self.previous_state, self.state);
         let is_asked = states == (Some(TaskState::Verifying), TaskState::Running);
-        self.base_conflict().filter(|_| is_asked)?.base.as_ref()
+        self.base_conflict().filter(|_| is_asked)
     }
 
     /// Whether the user has to bring new changes of an earlier task in: it has changed since, or
@@ -131,7 +136,7 @@ impl Task {
 
     /// Whether an update can bring something in. After a squash only git can tell, so the
     /// merge of an earlier task is enough as long as there is no pull request, or if Nook could not
-    /// bring it in. A conflict with the base branch comes first.
+    /// bring it in. A conflict from before the gates comes first.
     #[must_use]
     pub fn may_need_update(&self) -> bool {
         let is_merged = self.earlier.iter().any(Earlier::is_merged);
@@ -160,10 +165,13 @@ impl Task {
         // One without a commit has nothing that could be merged.
         let waits_for: Vec<_> = { self.earlier.iter() }
             .filter(|earlier| !earlier.is_merged() && earlier.now.is_some())
-            .map(|earlier| match earlier.closed {
-                Some(state) => format!("task {} ({state})", earlier.task),
-                None => format!("task {}", earlier.task),
-            })
+            .map(
+                |earlier| match (earlier.closed, self.turned(earlier.task)) {
+                    (Some(state), _) => format!("task {} ({state})", earlier.task),
+                    (None, Some(turned)) => format!("task {} ({turned})", earlier.task),
+                    (None, None) => format!("task {}", earlier.task),
+                },
+            )
             .collect();
         (!waits_for.is_empty())
             .then(|| format!("it waits for the merge of {}", waits_for.join(" and ")))
@@ -171,12 +179,14 @@ impl Task {
 
     /// What the user has to know about the earlier tasks, if the task has ended but is not
     /// closed: that one has changed since, or that the pull request waits for them. Also that the
-    /// base branch conflicts. `None` if the reason of the state says it already, because the last
-    /// run found it.
+    /// base branch conflicts, or a task that this one has taken in. `None` if the reason of the state
+    /// says it already, because the last run found it.
     #[must_use]
     pub fn about_earlier(&self) -> Option<String> {
         let is_open = self.state.is_finished() && !self.state.is_closed();
-        let matters = self.is_behind() || self.base_conflict().is_some() || lacks_commit(self);
+        let has_turned = self.taken_in.iter().any(|it| it.turned.is_some());
+        let matters =
+            self.is_behind() || self.base_conflict().is_some() || lacks_commit(self) || has_turned;
         { self.too_early() }
             .filter(|_| is_open && matters)
             .filter(|about| !self.reason.contains(about))
@@ -195,14 +205,14 @@ impl Task {
         }
     }
 
-    /// Forgets a conflict with another commit of an earlier task than it has now. One with the base
-    /// branch is not with those.
+    /// Forgets a conflict with another commit of an earlier task than it has now. One from before the
+    /// gates stays: the agent may be solving it, and the branch may have it unsolved.
     fn leave_old_conflict(&mut self) {
         let earlier = &self.earlier;
         let is_now =
             |of: &Taken| { earlier.iter() }.any(|it| (it.task, &it.now) == (of.task, &of.commit));
         self.update_conflict.take_if(|conflict| {
-            conflict.base.is_none() && !conflict.built_on.of.iter().all(is_now)
+            !conflict.is_before_gates() && !conflict.built_on.of.iter().all(is_now)
         });
     }
 }
@@ -300,6 +310,7 @@ pub(crate) fn update(
             built_on,
             files: lines(&merged.files),
             base,
+            taken_in: None,
             left_in: None,
             not_asked: None,
         }));

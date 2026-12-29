@@ -45,6 +45,7 @@ fn the_conflicts_name_the_command_for_the_daemon_that_was_asked() {
         files: vec!["src/api.rs".to_owned()],
         more_files: 0,
         comes: Comes::Now,
+        turned: None,
     };
     let mut known = TaskConflicts {
         looked_at: Some(UNIX_EPOCH),
@@ -589,6 +590,7 @@ fn the_line_about_github_says_what_the_card_says() {
         comments: Vec::new(),
         has_more: false,
         is_draft: true,
+        auto_merge: None,
         rules: Rules::Met,
         checks_registered: true,
     };

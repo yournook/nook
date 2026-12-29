@@ -1,4 +1,5 @@
 use nook_core::conflicts::{Comes, ConflictWith, OtherTask, TaskConflicts};
+use nook_core::taken_in::Turned;
 use nook_core::task::{TaskId, TaskState};
 
 use super::{count, describe};
@@ -10,6 +11,7 @@ fn base(comes: Comes) -> ConflictWith {
         files: vec!["src/api.rs".to_owned()],
         more_files: 0,
         comes,
+        turned: None,
     }
 }
 
@@ -20,8 +22,107 @@ fn other(id: u64, state: TaskState, pull_request: Option<u64>) -> ConflictWith {
             title: "Show unread messages".to_owned(),
             state,
             pull_request,
+            merges_by_itself: false,
         }),
         ..base(Comes::AfterAMerge)
+    }
+}
+
+/// Task 19, whose pull request 40 merges by itself.
+fn merging(comes: Comes, turned: Option<Turned>) -> ConflictWith {
+    let mut with = other(19, TaskState::Passed, Some(40));
+    with.task.as_mut().unwrap().merges_by_itself = true;
+    ConflictWith {
+        comes,
+        turned,
+        ..with
+    }
+}
+
+/// #644, "Show it"
+#[test]
+fn a_task_that_was_taken_in_is_shown_as_that() {
+    let with = merging(Comes::TakenIn, None);
+    let expected = "\
+conflicts with 19 · Show unread messages (PR #40, merges by itself)
+  src/api.rs
+Taken in before the gates. This task comes after 19 now.";
+    assert_eq!(describe(&known(&[with], None), "f"), expected);
+
+    for (comes, expected) in [
+        (
+            Comes::BeingSolved,
+            "Nothing to do now. The agent of this task solves it.",
+        ),
+        (Comes::Now, "f lets the agent of this task solve it."),
+        (
+            Comes::AfterAnotherRun,
+            "This task comes after 19 now, but its branch does not have those changes yet. A fix can \
+             solve it once the gates of this run or of the next one have ended.",
+        ),
+    ] {
+        let said = describe(&known(&[merging(comes, None)], None), "f");
+        assert_eq!(said.lines().last(), Some(expected));
+    }
+}
+
+/// #644, "the task shows that and what a person can do"
+#[test]
+fn a_task_that_changed_its_mind_is_shown_with_what_a_person_can_do() {
+    let says = |comes, turned, expected: &str| {
+        let said = describe(&known(&[merging(comes, Some(turned))], None), "f");
+        assert_eq!(said.lines().last(), Some(expected));
+    };
+    let taken_in = "Taken in before the gates. This task comes after 19 now.";
+    let early = "task can only have a pull request that is opened early";
+    let shows = "and shows the changes of 19 too. They stay in this branch.";
+    for (turned, since) in [
+        (
+            Turned::Dropped,
+            "But 19 was dropped since. Retry it. Without that, this",
+        ),
+        (
+            Turned::Cleaned,
+            "But 19 was cleaned since, so Nook does not follow its pull request anymore. This",
+        ),
+        (
+            Turned::Closed,
+            "But the pull request of 19 was closed since. Open that again or replace it. Without \
+             that, this",
+        ),
+        (
+            Turned::AutoMergeOff,
+            "But the pull request of 19 does not merge by itself anymore. Merge it yourself. Without \
+             that, this",
+        ),
+    ] {
+        let expected = format!("{taken_in} {since} {early} {shows}");
+        says(Comes::TakenIn, turned, &expected);
+        // The branch does not have the changes.
+        let expected = format!("f lets the agent of this task solve it. {since} {early}.");
+        says(Comes::Now, turned, &expected);
+        let approved = "This task was approved without the changes of 19.";
+        let expected = format!("{approved} {since} {early}.");
+        says(Comes::AfterAMerge, turned, &expected);
+    }
+    for (comes, begin, solved) in [
+        (Comes::TakenIn, taken_in, ""),
+        (
+            Comes::AfterAMerge,
+            "This task was approved without the changes of 19.",
+            "",
+        ),
+        (
+            Comes::Now,
+            "f lets the agent of this task solve it.",
+            "this conflict is solved, ",
+        ),
+    ] {
+        let expected = format!(
+            "{begin} But 19 has other commits since. Once {solved}Nook has them and 19 has passed, an \
+             update of this task brings them in."
+        );
+        says(comes, Turned::NewCommits, &expected);
     }
 }
 

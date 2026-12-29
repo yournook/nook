@@ -17,12 +17,14 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
+use crate::earlier::event::UpdateConflict;
 use crate::event::unix_millis;
-use crate::pull_request::{Problem, PullRequestState};
+use crate::pull_request::{Problem, PullRequestState, PullRequestStatus};
+use crate::taken_in::{self, Turned};
 use crate::task::{Task, TaskId, TaskState};
 
 /// How many files of a conflict are named.
-const MAX_FILES: usize = 10;
+pub(crate) const MAX_FILES: usize = 10;
 
 /// What was found in a project when Nook looked last. A client that follows the project gets it, and
 /// [`FoundConflicts::of`] says what it means for a task as that is now.
@@ -108,6 +110,9 @@ pub struct ConflictWith {
     pub more_files: usize,
     /// When the conflict has to be solved.
     pub comes: Comes,
+    /// How the other task has changed its mind since this one took it in, if it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turned: Option<Turned>,
 }
 
 /// The other task of a conflict, as it is now.
@@ -118,6 +123,22 @@ pub struct OtherTask {
     pub state: TaskState,
     /// The number of its pull request, if it has one.
     pub pull_request: Option<u64>,
+    /// Whether GitHub merges that by itself once its checks have passed, as far as Nook knows.
+    #[serde(default)]
+    pub merges_by_itself: bool,
+}
+
+impl OtherTask {
+    pub(crate) fn of(task: &Task) -> Self {
+        let status = task.pull_request_status.as_ref();
+        Self {
+            id: task.id,
+            title: task.title(),
+            state: task.state,
+            pull_request: task.pull_request.as_ref().map(|open| open.number),
+            merges_by_itself: status.is_some_and(PullRequestStatus::merges_by_itself),
+        }
+    }
 }
 
 /// When somebody has to solve a conflict.
@@ -135,6 +156,8 @@ pub enum Comes {
     Now,
     /// The agent of the task solves it now, because Nook asked it to before the gates.
     BeingSolved,
+    /// It is solved: this task took the other one in before its gates, and comes after it now.
+    TakenIn,
 }
 
 /// What a task has that is not merged yet.
@@ -173,19 +196,21 @@ fn last_commit(task: &Task) -> Option<&String> {
 /// Whether one of two tasks has the changes of the other, because it comes after it, directly or
 /// through others. There is nothing to compare then.
 fn is_after(tasks: &BTreeMap<TaskId, Task>, one: TaskId, other: TaskId) -> bool {
-    let reaches = |from: TaskId, to: TaskId| {
-        let mut seen = BTreeSet::from([from]);
-        let mut next = vec![from];
-        while let Some(id) = next.pop() {
-            if let Some(task) = tasks.get(&id) {
-                let earlier = task.earlier.iter().map(|earlier| earlier.task);
-                let needs = task.needs().into_iter().chain(earlier);
-                next.extend(needs.filter(|id| seen.insert(*id)));
-            }
+    comes_after(tasks, one, other) || comes_after(tasks, other, one)
+}
+
+/// Whether the task `later` comes after `other`, directly or through others, or is the same.
+pub(crate) fn comes_after(tasks: &BTreeMap<TaskId, Task>, later: TaskId, other: TaskId) -> bool {
+    let mut seen = BTreeSet::from([later]);
+    let mut next = vec![later];
+    while let Some(id) = next.pop() {
+        if let Some(task) = tasks.get(&id) {
+            let earlier = task.earlier.iter().map(|earlier| earlier.task);
+            let needs = task.needs().into_iter().chain(earlier);
+            next.extend(needs.filter(|id| seen.insert(*id)));
         }
-        seen.contains(&to)
-    };
-    reaches(one, other) || reaches(other, one)
+    }
+    seen.contains(&other)
 }
 
 /// What says whether a task may have changed since the last look. No Git is needed for it.
@@ -381,6 +406,7 @@ impl FoundConflicts {
                 Some(self.conflict_with(task, Some(other), found))
             }));
         }
+        with.extend(taken_in::shown(task, tasks, &self.base));
         with.sort_by_key(|with| with.task.as_ref().map(|other| other.id));
         Some(TaskConflicts {
             looked_at: self.looked_at,
@@ -444,14 +470,10 @@ impl FoundConflicts {
                 Some(_) => Comes::AfterAMerge,
                 None => comes_from_base(task),
             },
-            task: other.map(|other| OtherTask {
-                id: other.id,
-                title: other.title(),
-                state: other.state,
-                pull_request: other.pull_request.as_ref().map(|open| open.number),
-            }),
+            task: other.map(OtherTask::of),
             files: found.files.clone(),
             more_files: found.more_files,
+            turned: None,
         }
     }
 }
@@ -497,7 +519,8 @@ impl NotKnown {
 
 /// When the conflict of `task` with the base branch has to be solved.
 fn comes_from_base(task: &Task) -> Comes {
-    if task.solves_conflict_with().is_some() {
+    let is_with_base = |conflict: &UpdateConflict| conflict.base.is_some();
+    if task.solves_conflict_with().is_some_and(is_with_base) {
         return Comes::BeingSolved;
     }
     if matches!(task.state, TaskState::Preparing | TaskState::Running) {
@@ -505,7 +528,8 @@ fn comes_from_base(task: &Task) -> Comes {
     }
     let problems = task.pull_request_problems();
     let is_conflict = |problem: &Problem| matches!(problem, Problem::Conflict(_));
-    let is_found = task.base_conflict().is_some() || problems.iter().any(is_conflict);
+    let is_found =
+        task.base_conflict().is_some_and(is_with_base) || problems.iter().any(is_conflict);
     if is_found && task.can_be_fixed() {
         Comes::Now
     } else {
@@ -514,12 +538,15 @@ fn comes_from_base(task: &Task) -> Comes {
 }
 
 impl TaskConflicts {
-    /// The hint on a card, such as `conflicts with 23 and 25`. `None` if no conflict is known.
+    /// The hint on a card, such as `conflicts with 23 and 25`. `None` if no conflict is known. Of the
+    /// tasks, only those count with which the conflict is still to come: one that was taken in is
+    /// solved, or the card says more about it.
     #[must_use]
     pub fn hint(&self) -> Option<String> {
         let base = self.with.iter().filter(|with| with.task.is_none());
         let base = base.map(|with| with.base.clone());
-        let tasks = self.with.iter().filter_map(|with| with.task.as_ref());
+        let to_come = { self.with.iter() }.filter(|with| with.comes == Comes::AfterAMerge);
+        let tasks = to_come.filter_map(|with| with.task.as_ref());
         let mut tasks: Vec<_> = tasks.map(|other| other.id.to_string()).collect();
         if tasks.len() > 2 {
             tasks = vec![format!("{} tasks", tasks.len())];

@@ -131,7 +131,8 @@ fn each_kind_of_signal_is_named_once() {
         update_conflict: Some(Box::new(sample_base_conflict())),
         ..task
     };
-    let once = waits("needs review", "it conflicts with the base branch");
+    let says = "it conflicts with the base branch or with a task that comes before it";
+    let once = waits("needs review", says);
     assert_eq!(said(&conflicts, &[BaseConflict]), once);
 }
 

@@ -25,6 +25,7 @@ These are fields of [one task](../status-json.md#one-task).
 | `comments` | array | The comments of reviews that are not resolved, and those of the conversation. Each has an `author`, a `path` and a `line` or null, a `body`, and `by_member`, which is whether the author is the owner, a member, or a collaborator of the repository, and false if GitHub did not say so yet. |
 | `has_more` | boolean | Whether GitHub has more checks, reviews, or comments than these. |
 | `is_draft` | boolean | Whether it is a draft, which GitHub does not merge. |
+| `auto_merge` | boolean | Whether GitHub merges it by itself once its checks have passed, because auto-merge is on or it is in the merge queue. Left out if GitHub has not said it about `commit`. |
 | `rules` | string | What the rules of the repository say about a merge of `commit`, apart from the checks and conflicts: `met`; `needs_approval` if a required approval is missing; `behind` if the branch has to be up to date with `base` and is not; `blocked` for another rule, such as a required check that has not passed; or `unknown` while GitHub has not decided. |
 | `checks_registered` | boolean | Whether GitHub has registered the checks of `commit`: it lists one, or two minutes have passed since Nook pushed the commit, or since GitHub first named it if somebody else pushed it. Until then, a commit without checks may only not have them yet. |
 

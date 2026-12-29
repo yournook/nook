@@ -44,6 +44,7 @@ pub(crate) fn github() -> PullRequestStatus {
         comments: Vec::new(),
         has_more: false,
         is_draft: false,
+        auto_merge: None,
         rules: Rules::Met,
         checks_registered: true,
     }

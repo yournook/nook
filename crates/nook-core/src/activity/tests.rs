@@ -427,6 +427,13 @@ fn no_key_makes_a_line_sure_again_after_an_escape_sequence() {
     }
 }
 
+#[test]
+fn ctrl_u_leaves_the_rows_before_that_of_the_cursor_as_they_were() {
+    let mut session = Session::new(at(0), false);
+    session.typed(b"1\n4\x153\r", at(0));
+    assert_eq!(session.take_line().unwrap().text, b"1\n3");
+}
+
 /// It went into a menu, of which the agent says nothing.
 #[tokio::test(start_paused = true)]
 async fn a_line_of_which_the_agent_says_nothing_for_a_while_is_dropped() {

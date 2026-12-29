@@ -50,8 +50,8 @@ const NAMED_ROWS: RangeInclusive<u16> = 10..=300;
 /// How many rows are kept above that. A row takes about 10 KB until the text is there.
 const SCROLLBACK: usize = 10_000;
 
-/// How much of the end of a recording is read. That is far more than the rows that are kept.
-const MOST_BYTES: usize = 16 * 1024 * 1024;
+/// How much of the end of a recording is read, 16 MiB. That is far more than the rows that are kept.
+const MOST_BYTES: usize = 1 << 24;
 
 /// How long that may take. Some sequences take a terminal very long.
 pub(crate) const READ_LIMIT: Duration = Duration::from_secs(10);

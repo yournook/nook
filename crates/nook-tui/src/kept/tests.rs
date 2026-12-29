@@ -176,6 +176,7 @@ fn a_list_of_conversations_alone_has_the_first_one_chosen() {
         shown.contains("closed  0 tasks · reading the conversations…"),
         "{shown}"
     );
+    assert!(!shown.contains("No task is closed yet."), "{shown}");
     let ask = asked(&mut app);
     let leads = vec![status(of_project("app"), "app", &[(1, Some(20))])];
     answer(

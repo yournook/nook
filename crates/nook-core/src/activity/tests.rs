@@ -336,6 +336,80 @@ fn a_line_with_text_is_a_message_once_it_is_sent() {
     }
 }
 
+/// The line that is there for whoever asks, after a client sent these parts.
+fn line_of(parts: &[&str]) -> Option<String> {
+    let mut session = Session::new(at(0), false);
+    for part in parts {
+        session.typed(part.as_bytes(), at(0));
+    }
+    let line = session.take_line();
+    assert_eq!(session.take_line(), None, "it is there once");
+    line.map(|line| {
+        assert!(line.is_sure, "{parts:?}");
+        String::from_utf8(line.text).unwrap()
+    })
+}
+
+/// docs/lead.md#tasks-from-issues
+#[test]
+fn a_line_that_may_not_be_a_whole_new_message_is_not_sure() {
+    // What is typed before a turn ends, what after it, and whether the last line is sure.
+    for (before, after, is_sure) in [
+        ("", "1 3\r", true),
+        ("go\r", "1 3\r", true),
+        // It waited until the turn was over.
+        ("1 3\r", "", false),
+        // The key said no to a question, or the line was begun before the answer.
+        ("3", "1 3\r", false),
+        ("3", "1 3\r1 3\r", true),
+        // The message has a line before it.
+        ("", "Do not add these:\\\r1 3\r", false),
+        ("", "a\\\rb\\\r1 3\r", false),
+        ("", "a\\\rb\r1 3\r", true),
+        ("", "\\a\r1 3\r", true),
+        // The key chose something in the list of a command.
+        ("", "/model\r2", true),
+        ("", "/model\r21 3\r", false),
+        ("", "a/b\r1 3\r", true),
+    ] {
+        let mut session = Session::new(at(0), false);
+        session.typed(before.as_bytes(), at(0));
+        session.doubts_line();
+        session.typed(after.as_bytes(), at(0));
+        let line = session.take_line().unwrap();
+        assert_eq!(line.is_sure, is_sure, "{before:?} {after:?}");
+    }
+}
+
+#[test]
+fn the_last_line_that_a_person_sent_is_there_once() {
+    for (parts, expected) in [
+        (&["1 3\r"][..], Some("1 3")),
+        (&["1", " ", "4\x7f3", "\r"], Some("1 3")),
+        (&["1\r", "2\r"], Some("2")),
+        (&["1\r", "fix it"], Some("1")),
+        // Whoever leaves with it did not send the one before to anybody anymore.
+        (&["1\r", "/exit\r"], None),
+        (&["1\r", "\r"], None),
+        (&["1 3"], None),
+        (&["\x1b[?1;2c", "\r"], None),
+    ] {
+        assert_eq!(line_of(parts).as_deref(), expected, "{parts:?}");
+    }
+}
+
+#[test]
+fn what_answers_a_question_of_the_agent_is_no_line_for_nook() {
+    let mut session = Session::new(at(0), false);
+    session.asks();
+    session.typed(b"1\r", at(0));
+    assert_eq!(session.take_line(), None);
+    // The question is over with it.
+    session.typed(b"1\r", at(0));
+    let line = session.take_line().unwrap();
+    assert_eq!((&line.text[..], line.is_sure), (&b"1"[..], true));
+}
+
 #[test]
 fn leaving_and_what_was_not_sent_is_no_message() {
     let not_sent: [&[&str]; 10] = [

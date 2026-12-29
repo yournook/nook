@@ -10,6 +10,7 @@ use super::key::LeadKey;
 use super::record::Known;
 use crate::event::unix_millis;
 use crate::project::ProjectName;
+use crate::queue::Priority;
 use crate::reach::Reached;
 use crate::task::{Task, TaskId, TaskState};
 use crate::text::one_line;
@@ -195,6 +196,66 @@ pub struct AskedPlan {
     pub project_name: Option<String>,
     /// A file of tasks that an agent wrote, which nobody has checked.
     pub toml: String,
+}
+
+/// Which issues a lead wants to read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedIssues {
+    /// As in [`AskedTask`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
+    /// Those after the one with this number, or all if missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<u64>,
+}
+
+/// A list of tasks that a lead suggests from issues, for the daemon to check and to keep.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedSuggestion {
+    /// The ID of this call. The same one never makes a second list.
+    pub call: String,
+    /// As in [`AskedTask`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
+    pub tasks: Vec<SuggestedTask>,
+    /// The issues that the lead was given and suggests no task for.
+    pub left_out: Vec<LeftIssue>,
+}
+
+/// A task that a lead suggests. An agent wrote the texts, which nobody has checked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SuggestedTask {
+    /// The number of its issue.
+    pub issue: u64,
+    pub title: String,
+    /// What its agent is told after the text of the issue.
+    pub prompt: String,
+    /// What the task is for.
+    pub goal: String,
+    pub done_when: String,
+    /// Why it can begin now.
+    pub reason: String,
+    /// The issues of the same list whose tasks have to be done before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<u64>,
+    #[serde(default, skip_serializing_if = "Priority::is_normal")]
+    pub priority: Priority,
+}
+
+/// An issue for which a lead suggests no task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeftIssue {
+    pub issue: u64,
+    pub reason: String,
+}
+
+impl LeftIssue {
+    /// The line that says so in a list.
+    pub(crate) fn line(&self) -> String {
+        format!("left out #{}: {}", self.issue, one_line(&self.reason))
+    }
 }
 
 /// A plan that a lead has drafted, as it stands now.

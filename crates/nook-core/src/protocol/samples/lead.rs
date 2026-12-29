@@ -6,9 +6,11 @@ use crate::operation::{Message, Said};
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::{
-    AddedTask, AskedPlan, AskedTask, ClearedLead, Lead, LeadChange, LeadCopy, LeadEnd, LeadKey,
-    LeadPlan, LeadState, LeadStatus, LeadTask, PlanState, Request, Response,
+    AddedTask, AskedIssues, AskedPlan, AskedSuggestion, AskedTask, ClearedLead, Lead, LeadChange,
+    LeadCopy, LeadEnd, LeadKey, LeadPlan, LeadState, LeadStatus, LeadTask, LeftIssue, PlanState,
+    Request, Response, SuggestedTask,
 };
+use crate::queue::Priority;
 use crate::reach::Reached;
 use crate::task::{TaskId, TaskState};
 use crate::terminal::TerminalSize;
@@ -61,6 +63,44 @@ fn drafts_a_plan(project: Option<&str>) -> Request {
             call: "toolu_01B".to_owned(),
             project_name: project.map(str::to_owned),
             toml: PLAN.to_owned(),
+        },
+    }
+}
+
+fn reads_issues(project: Option<&str>, after: Option<u64>) -> Request {
+    Request::ReadLeadIssues {
+        secret: "5ec7e7".to_owned(),
+        issues: AskedIssues {
+            project_name: project.map(str::to_owned),
+            after,
+        },
+    }
+}
+
+fn suggests_tasks(project: Option<&str>) -> Request {
+    let task = |issue, after, priority| SuggestedTask {
+        issue,
+        title: "Retry failed uploads".to_owned(),
+        prompt: "Try each upload three times.".to_owned(),
+        goal: "No upload is lost.".to_owned(),
+        done_when: "A test shows it.".to_owned(),
+        reason: "Nothing blocks it.".to_owned(),
+        after,
+        priority,
+    };
+    Request::SuggestLeadTasks {
+        secret: "5ec7e7".to_owned(),
+        list: AskedSuggestion {
+            call: "toolu_01C".to_owned(),
+            project_name: project.map(str::to_owned),
+            tasks: vec![
+                task(52, Vec::new(), Priority::Normal),
+                task(54, vec![52], Priority::Urgent),
+            ],
+            left_out: vec![LeftIssue {
+                issue: 53,
+                reason: "it does not say when it is done".to_owned(),
+            }],
         },
     }
 }
@@ -207,6 +247,9 @@ pub(crate) fn all() -> Samples {
         Response::PromptAnswered {
             text: "You are the lead of the project \"app\".".to_owned(),
         },
+        Response::LeadAnswered {
+            text: "The list is kept.".to_owned(),
+        },
     ];
     responses.extend(plans());
     Samples {
@@ -239,6 +282,10 @@ fn requests() -> Vec<Request> {
         asks_for_a_task(Some("app")),
         drafts_a_plan(None),
         drafts_a_plan(Some("app")),
+        reads_issues(None, None),
+        reads_issues(Some("app"), Some(52)),
+        suggests_tasks(None),
+        suggests_tasks(Some("app")),
     ];
     for lead in [project(), group()] {
         requests.extend([

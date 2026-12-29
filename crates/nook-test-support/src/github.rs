@@ -1,3 +1,7 @@
+mod counted;
+
+pub use counted::CountedIssue;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};

@@ -17,6 +17,7 @@
 
 pub mod agreement;
 pub(crate) mod answer;
+pub(crate) mod counted;
 mod depends_on;
 pub(crate) mod event;
 pub mod known;

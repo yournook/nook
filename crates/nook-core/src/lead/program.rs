@@ -3,6 +3,7 @@
 //! Everything here answers at once. So the end of a program is decided in one step with what it
 //! does then, and a message that comes just before it counts.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -15,8 +16,10 @@ use tokio::time::Instant;
 use super::decide::{Facts, InTurn, in_turn, is_idle, shown};
 use super::protocol::LeadState;
 use super::record::Talk;
+use crate::activity::Line;
+use crate::issue::Issue;
 use crate::operation::{Guard, is_id};
-use crate::project::Project;
+use crate::project::{Project, ProjectName};
 use crate::terminal::{Attachment, Terminal, TerminalSize};
 
 /// The program of a lead, from right before it starts until everything about its end is recorded.
@@ -62,6 +65,8 @@ struct State {
     /// How many tasks it has made for the message of the person that began this turn. `None` if no
     /// message did, or if the turn is over.
     made: Option<u32>,
+    /// The issues of each project that it was given to read last, as they were then.
+    issues: BTreeMap<ProjectName, BTreeMap<u64, Issue>>,
     clients: usize,
     /// Whether a client has got [`Program::said`] and the record still has it as news.
     is_told: bool,
@@ -146,6 +151,7 @@ impl Program {
                 began: false,
                 is_broken_off: false,
                 made: None,
+                issues: BTreeMap::new(),
                 clients: 0,
                 is_told: false,
                 left_at: Instant::now(),
@@ -212,6 +218,12 @@ impl Program {
         state.is_answered |= turn == Some(false) && state.clients == 0;
         self.terminal.watch.in_session(|session, now| {
             session.heard();
+            if matches!(
+                message.said,
+                Said::Started | Said::Ends { .. } | Said::Interrupted
+            ) {
+                session.doubts_line();
+            }
             match &message.said {
                 Said::Notifies { needs_answer: true } => session.asks(),
                 Said::Asks { operation, .. } if operation.asks_user() => session.asks(),
@@ -261,6 +273,32 @@ impl Program {
         if let Some(made) = &mut self.state().made {
             *made += 1;
         }
+    }
+
+    /// Takes in that it was given these `issues` of `project` to read. Those before them count too,
+    /// unless it `begins_anew`.
+    pub(crate) fn has_read(&self, project: ProjectName, begins_anew: bool, issues: Vec<Issue>) {
+        let mut state = self.state();
+        let read = state.issues.entry(project).or_default();
+        if begins_anew {
+            read.clear();
+        }
+        read.extend(issues.into_iter().map(|issue| (issue.number, issue)));
+    }
+
+    /// The issues of `project` that it was given to read.
+    pub(crate) fn issues_read(&self, project: &ProjectName) -> BTreeMap<u64, Issue> {
+        let state = self.state();
+        state.issues.get(project).cloned().unwrap_or_default()
+    }
+
+    /// The line that the person typed last, if nobody has asked for it yet.
+    pub(crate) fn take_line(&self) -> Option<Line> {
+        let mut line = None;
+        self.terminal
+            .watch
+            .in_session(|session, _| line = session.take_line());
+        line
     }
 
     /// Writes down in `talk` what is known of the conversation by now.

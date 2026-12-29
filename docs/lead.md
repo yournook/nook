@@ -7,7 +7,7 @@ $ nook lead
 $ nook lead --group shop
 ```
 
-It shows the terminal of the lead, like [a conversation about a task](terminal-ui/talking.md). It takes no slot from the tasks. Ask it for a task, and it [makes one](#making-a-task). Ask it for something that needs several, and it [drafts a plan](#a-plan-of-several-tasks). In the terminal UI, press `i` in the list of projects, or `i` and then `p` or `g` on the board: [Talking with the lead](terminal-ui/lead.md).
+It shows the terminal of the lead, like [a conversation about a task](terminal-ui/talking.md). It takes no slot from the tasks. Ask it for a task, and it [makes one](#making-a-task). Ask it for something that needs several, and it [drafts a plan](#a-plan-of-several-tasks). Ask it which issues to work on, and it [suggests tasks from them](#tasks-from-issues). In the terminal UI, press `i` in the list of projects, or `i` and then `p` or `g` on the board: [Talking with the lead](terminal-ui/lead.md).
 
 | Command | What it does |
 | --- | --- |
@@ -75,6 +75,37 @@ Create 2 tasks? [Y/n]
 - **To change a plan yourself,** let Nook write it into a file: `nook lead plan > plan.toml`. Then `nook run --file plan.toml` creates the tasks from it, as tasks of yours. Without a terminal, nobody is asked, and only the file is printed.
 
 Nook checks a plan when the lead drafts it, and tells the lead each mistake with its line. Such a plan is not kept, so you see only one that can be created at that moment. A plan can use every key of a [file of tasks](task-files.md#what-a-task-can-have), and it counts as one of the 10 tasks that the lead can make for one message. The lead of a group drafts a plan for each project, and the agents of its tasks [read the other projects](#the-lead-of-a-group) too. If the agent of a task cannot be given other repositories, the lead is told so, and `nook lead plan` warns you before it asks. The rest of [what holds for a single task](#making-a-task) holds for a plan: the lead can draft one only while it answers a message of yours, and no plan is there twice if the daemon is killed meanwhile.
+
+## Tasks from issues
+
+Ask the lead which issues can begin, for example "which issues should we do next?". It reads the open issues of the project on GitHub and suggests at most 5 tasks. **No task is made before you choose it.** There is nothing to turn on, and the lead does not look at the issues before you ask.
+
+```text
+The lead suggests tasks from the issues of app. Type only the numbers of those that you want to it, such as `1`, and Nook adds them:
+1 · #52 · Retry failed uploads · Nothing blocks it. · for: Uploads survive a short loss of the network. · done when: A test cuts the connection and the upload ends.
+2 · #57 · Show the retries · It changes the same file as #52. · for: People see why an upload is slow. · done when: The list names the number of retries.
+left out #53: it does not say when it is done
+```
+
+Type `1 2` or `1,2` to the lead and press Enter, and nothing else in that message. Nook adds these tasks and tells the lead, and the notes of `nook lead` and `nook lead status` say so too. The list also stands there until each of its tasks is made.
+
+**Nook decides which issues the lead gets, and not the lead.** Anybody can write an issue in a public repository, and its text can try to steer the lead. So an issue counts only if it is open, if there was never a task for it, and if one of these is true:
+
+- Somebody wrote it who may write to the repository.
+- Such a person has put the label on it that `task` under `[github.issues]` in `nook.toml` names, which is `nook` if you set none. The label must still be there, and it must be newer than the last change of the title and of the text. After a change, take the label off and put it on again. With `sync = true` under `[github.issues]`, Nook also [makes tasks from the label itself](terminal-ui/issues.md#tasks-from-a-label), without the lead.
+
+Being a member of the organization is not enough: Nook asks GitHub for the rights of each of these people. **If GitHub does not say, or cannot read an issue whole, that issue does not count,** and `nook lead status` names it with the reason. GitHub may tell that only to somebody who can write to the repository. The lead hears the numbers of the issues that do not count, but not their text.
+
+- **Every task says what it is for and when it is done.** Nook refuses a list in which that is missing, or the reason. It is in the prompt of the task, after what the lead wrote. The agent of the task also gets the text of the issue.
+- **For each issue that it leaves out, the lead has to say why.** You see that below the list, also if it suggests nothing.
+- **Tasks that would change the same files wait for each other** if the lead says so. Nook refuses an order in which they would wait in a circle. If you choose a task but not the one that it comes after, it is not added, unless that one is a task already. The lead can order only the tasks of its list, and not after others that are in the queue.
+- **Nook looks at each issue again when you choose it.** It adds none for an issue that is closed, that changed after the lead read it, that does not count anymore, or that is a task by now. The others are added all the same, those of one project together in one step: if the daemon is killed meanwhile, all of them are there or none. What is not there is still in the list, and you can type the numbers again. A task is not added either if it comes after one that was dropped, because it would wait for ever.
+- **One issue never gets two tasks this way,** also if the label makes one at the same moment. If you dropped its task, make the next one yourself, with `nook run --issue 52`.
+- **Only what you type to the lead chooses.** Nook reads it from the keys that reach the terminal, and not from what the lead says. So numbers that you paste do not count, and neither do numbers with other words, also in another line of the message. They have to be typed after the last answer, so that you have seen the list. If you began to type them before that, or right after a command such as `/model`, Nook adds nothing and has the lead tell you to type them again. Numbers that answer a question of its program, such as one for a permission, choose nothing.
+- **While a list waits, a message that is only a number is a choice.** If you mean something else by it, write a word too. A task that you did not want can be cancelled with `nook task drop`.
+- **A later list takes the place of an earlier one for the same project.** The numbers go on, so an old number never means a new task. If the conversation is over, its lists are gone: ask again.
+
+The lead can suggest only while it answers a message of yours, and a list counts as one of the [10 tasks](#making-a-task) that it can make for one message. Nook reads the oldest 500 open issues, and tells the lead if there are more. An issue of more than about 48 KiB is not given to the lead, which is told to say so. The lead of a group suggests a list for each project, and you can choose from several lists with one message. This was not tried with the real programs yet.
 
 ## The lead of a group
 
@@ -236,7 +267,7 @@ If a new conversation begins because the last one could not go on, Nook says whe
 
 ## Earlier conversations
 
-`nook lead clear` ends a conversation. Nook keeps what was on its screen, up to 64 MiB, without a time limit, and also after the project was removed. The conversations are in `~/.nook/leads/projects/<project>/conversations`, and those of a group in `~/.nook/leads/groups/<ID of the group>/conversations`, each in a directory with its number, together with what the lead changed in it and the plans that it drafted. In the terminal UI, `v` lists them [with the closed tasks](terminal-ui/closed-tasks.md#the-conversations-with-a-lead). Delete such a directory if you need the space, but not that of the conversation that goes on.
+`nook lead clear` ends a conversation. Nook keeps what was on its screen, up to 64 MiB, without a time limit, and also after the project was removed. The conversations are in `~/.nook/leads/projects/<project>/conversations`, and those of a group in `~/.nook/leads/groups/<ID of the group>/conversations`, each in a directory with its number, together with what the lead changed in it, the plans that it drafted, and the tasks that it suggested. In the terminal UI, `v` lists them [with the closed tasks](terminal-ui/closed-tasks.md#the-conversations-with-a-lead). Delete such a directory if you need the space, but not that of the conversation that goes on.
 
 Nothing of a conversation comes into the next one, or into that of another project or group. If you remove a project and later add one with the same name, `nook lead list` also shows the conversations of the first one. Its lead gets nothing of them.
 

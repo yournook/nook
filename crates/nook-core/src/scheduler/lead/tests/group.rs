@@ -716,6 +716,8 @@ async fn a_lead_does_not_start_beside_the_copy_of_a_project_that_has_left() {
         it.leaves("api").await;
         let error = it.try_start().await.unwrap_err();
         assert!(error.contains(git.to_str().unwrap()), "{error}");
+        // Still known, so that it goes with the next look.
+        assert!(it.record().copies.contains_key(&project("api")));
         fs::remove_file(&git).unwrap();
         let (lead, _run) = it.start().await;
         assert_eq!(labels(&lead), ["app"]);

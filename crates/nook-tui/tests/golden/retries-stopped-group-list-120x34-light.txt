@@ -24,9 +24,9 @@
                      │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                      │                     ↓ 1 more            ↓ 4 more
                      │
-                     │╭─ task 18 · app  Add rate limiting to the login endpoint ───────────────────────────────────────╮
-                     ││ ● protected file changed docs/spec/auth.md:20                                                  │
-                     ││ ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock                     …  │
+                     │╭─ task 18 · app  Add rate limiting to the login endpoint ─────────── then  a approve  r reject ─╮
+                     ││ look at  ● protected file changed docs/spec/auth.md:20                                         │
+                     ││          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock            …  │
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -521,42 +521,58 @@
 26:70-70 on #ebedf2
 26:71-78 #bfa67b on #ebedf2 bold
 26:79-79 on #ebedf2
-26:80-119 #bfa67b on #ebedf2
+26:80-90 #bfa67b on #ebedf2
+26:91-91 on #ebedf2
+26:92-95 #9698a7 on #ebedf2 bold
+26:96-97 on #ebedf2
+26:98-98 #bfa67b on #ebedf2 bold
+26:99-99 on #ebedf2
+26:100-106 #9698a7 on #ebedf2
+26:107-108 on #ebedf2
+26:109-109 #bfa67b on #ebedf2 bold
+26:110-110 on #ebedf2
+26:111-116 #9698a7 on #ebedf2
+26:117-117 on #ebedf2
+26:118-119 #bfa67b on #ebedf2
 27:21-21 yellow bold
 27:22-22 #bfa67b on #ebedf2
 27:23-23 on #ebedf2
-27:24-24 #bfa67b on #ebedf2
-27:25-25 on #ebedf2
-27:26-34 #9698a7 on #ebedf2 bold
-27:35-35 on #ebedf2
-27:36-39 #9698a7 on #ebedf2 bold
-27:40-40 on #ebedf2
-27:41-47 #9698a7 on #ebedf2 bold
-27:48-48 on #ebedf2
-27:49-68 #aeb0bd on #ebedf2
-27:69-118 on #ebedf2
+27:24-27 #bfa67b on #ebedf2 bold
+27:28-28 on #ebedf2
+27:29-30 #bfa67b on #ebedf2 bold
+27:31-32 on #ebedf2
+27:33-33 #bfa67b on #ebedf2
+27:34-34 on #ebedf2
+27:35-43 #9698a7 on #ebedf2 bold
+27:44-44 on #ebedf2
+27:45-48 #9698a7 on #ebedf2 bold
+27:49-49 on #ebedf2
+27:50-56 #9698a7 on #ebedf2 bold
+27:57-57 on #ebedf2
+27:58-77 #aeb0bd on #ebedf2
+27:78-118 on #ebedf2
 27:119-119 #bfa67b on #ebedf2
 28:21-21 yellow bold
 28:22-22 #bfa67b on #ebedf2
-28:23-23 on #ebedf2
-28:24-24 #bfa67b on #ebedf2
-28:25-25 on #ebedf2
-28:26-34 #9698a7 on #ebedf2 bold
-28:35-35 on #ebedf2
-28:36-39 #9698a7 on #ebedf2 bold
-28:40-40 on #ebedf2
-28:41-47 #9698a7 on #ebedf2 bold
-28:48-48 on #ebedf2
-28:49-69 #aeb0bd on #ebedf2
-28:70-72 on #ebedf2
-28:73-73 #bfa67b on #ebedf2
-28:74-74 on #ebedf2
-28:75-78 #9698a7 on #ebedf2 bold
-28:79-79 on #ebedf2
-28:80-83 #9698a7 on #ebedf2 bold
-28:84-84 on #ebedf2
-28:85-94 #aeb0bd on #ebedf2
-28:95-115 on #ebedf2
+28:23-32 on #ebedf2
+28:33-33 #bfa67b on #ebedf2
+28:34-34 on #ebedf2
+28:35-43 #9698a7 on #ebedf2 bold
+28:44-44 on #ebedf2
+28:45-48 #9698a7 on #ebedf2 bold
+28:49-49 on #ebedf2
+28:50-56 #9698a7 on #ebedf2 bold
+28:57-57 on #ebedf2
+28:58-78 #aeb0bd on #ebedf2
+28:79-81 on #ebedf2
+28:82-82 #bfa67b on #ebedf2
+28:83-83 on #ebedf2
+28:84-87 #9698a7 on #ebedf2 bold
+28:88-88 on #ebedf2
+28:89-92 #9698a7 on #ebedf2 bold
+28:93-93 on #ebedf2
+28:94-103 #aeb0bd on #ebedf2
+28:104-115 on #ebedf2
 28:116-116 #aeb0bd on #ebedf2
 28:117-118 on #ebedf2
 28:119-119 #bfa67b on #ebedf2

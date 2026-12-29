@@ -165,6 +165,22 @@ pub(crate) fn button(overview: &Task) -> Option<Button> {
     Some(Button::new(KeyCode::Char('i'), "i", name))
 }
 
+/// The small button on the board, where the key asks who to talk to. So it is there for each task, and
+/// without one.
+pub(crate) fn on_the_board() -> Button {
+    Button::new(KeyCode::Char('i'), "i", "talk…")
+}
+
+/// The `button` of a task as the board has it.
+pub(crate) fn as_on_the_board(button: Button) -> Button {
+    let asks = on_the_board();
+    if button.key() == asks.key() {
+        asks
+    } else {
+        button
+    }
+}
+
 /// The place of the conversation among `actions`: after the decisions, a fix, and the
 /// pull request.
 pub(crate) fn place_among(actions: &[Action]) -> usize {

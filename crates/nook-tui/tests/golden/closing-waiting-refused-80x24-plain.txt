@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  D drop   space keys   q close   C change   E edit   O GitHub        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   C change   E edit   D drop   n new
+  space keys   enter open   i talk…   D drop   C change   E edit   n new
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -176,9 +176,9 @@
 23:28-28 dim
 23:30-34 dim
 23:38-38 dim
-23:40-45 dim
-23:49-49 dim
-23:51-54 dim
+23:40-43 dim
+23:47-47 dim
+23:49-54 dim
 23:58-58 dim
 23:60-63 dim
 23:67-67 dim

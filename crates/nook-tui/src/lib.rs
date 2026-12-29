@@ -18,6 +18,7 @@ mod asked;
 mod asker;
 mod behind;
 mod behind_view;
+mod below;
 mod by_hand;
 mod canvas;
 mod card;
@@ -396,6 +397,8 @@ fn patience(app: &App, now: Instant) -> Duration {
         app.selects_again_in(),
         app.turns_in,
         app.message_goes_in(),
+        // Once it is due, there is nothing to wait for.
+        app.list_reads_in().filter(|left| !left.is_zero()),
     ];
     earlier.into_iter().flatten().fold(TICK, Duration::min)
 }

@@ -31,7 +31,7 @@
                      ││ Task number 13 with a second line                                                              │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   f fix   c run CI again   i talk…   X close PR   D drop   t resume   n new   o task
+  space keys   enter open   i talk…   X close PR   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -353,33 +353,17 @@
 33:26-26 on panel
 33:27-27 on surface
 33:28-28 yellow on surface bold
-33:29-33 on surface
-33:34-34 on panel
-33:35-35 on surface
-33:36-36 yellow on surface bold
-33:37-50 on surface
-33:51-51 on panel
-33:52-52 on surface
-33:53-53 yellow on surface bold
-33:54-60 on surface
-33:61-61 on panel
-33:62-62 on surface
-33:63-63 yellow on surface bold
-33:64-73 on surface
-33:74-74 on panel
-33:75-75 on surface
-33:76-76 yellow on surface bold
-33:77-82 on surface
-33:83-83 on panel
-33:84-84 on surface
-33:85-85 yellow on surface bold
-33:86-93 on surface
-33:94-94 on panel
-33:95-95 on surface
-33:96-96 yellow on surface bold
-33:97-101 on surface
-33:102-102 on panel
-33:103-103 on surface
-33:104-104 yellow on surface bold
-33:105-110 on surface
-33:111-119 on panel
+33:29-35 on surface
+33:36-36 on panel
+33:37-37 on surface
+33:38-38 yellow on surface bold
+33:39-48 on surface
+33:49-49 on panel
+33:50-50 on surface
+33:51-51 yellow on surface bold
+33:52-56 on surface
+33:57-57 on panel
+33:58-58 on surface
+33:59-59 yellow on surface bold
+33:60-65 on surface
+33:66-119 on panel

@@ -21,7 +21,7 @@
  Ready 3
  ↓ 3 more
 
-  space keys   enter open   a approve   r reject   i talk…   c recheck
+  space keys   enter open   a approve   r reject   i talk…   t resume
 --- styles
 0:1-4 bold
 0:6-9 bold

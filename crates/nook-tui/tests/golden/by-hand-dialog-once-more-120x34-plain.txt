@@ -24,14 +24,14 @@
                      │╰──────────────────────────────────────────────────────────────────────────╯
                      │
                      │
-                     │╭─ task 12  Task number 12 ──────────────────────────────────────────────────────────────────────╮
-                     ││ the branch was rewritten · the check "test" was interrupted by the user                        │
-                     ││                                                                                                │
+                     │╭─ task 12  Task number 12 ───────────────────────────────────────────────────── then  t resume ─╮
+                     ││ look at  the branch was rewritten  ● Nook does not know for sure what stopped it the check     │
+                     ││                                      "test" was interrupted by the user                        │
                      ││ gates  ✓ test                                                               2 commits, 1 file  │
                      ││ Task number 12 with a second line                                                              │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   i talk…   t resume   T retry   c recheck   D drop   n new   o task
+  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -183,8 +183,29 @@
 26:34-37 bold
 26:39-44 bold
 26:46-47 bold
+26:103-106 bold
+26:109-109 bold
 27:21-21 dim
+27:24-27 bold
+27:29-30 bold
+27:61-64 bold
+27:66-69 bold
+27:71-73 bold
+27:75-78 bold
+27:80-82 bold
+27:84-87 bold
+27:89-92 bold
+27:94-100 bold
+27:102-103 bold
+27:105-107 dim
+27:109-113 dim
 28:21-21 dim
+28:61-66 dim
+28:68-70 dim
+28:72-82 dim
+28:84-85 dim
+28:87-89 dim
+28:91-94 dim
 29:21-21 dim
 29:24-28 dim
 29:100-100 dim
@@ -208,7 +229,7 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:38-38 bold
+33:39-39 bold
 33:49-49 bold
 33:59-59 bold
 33:71-71 bold

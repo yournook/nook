@@ -9,11 +9,12 @@ use nook_core::status::{TaskDetails, TaskReport};
 use nook_core::task::Task;
 
 use super::{
-    Details, Item, ItemId, Looked, Section, Show, Told, Tone, patch_of, pull_request, section,
-    signal, step_name,
+    Details, Item, ItemId, Looked, Section, Show, Told, Tone, fit_about, is_about_a_sentence,
+    looked_key, patch_of, pull_request, section, signal, step_name,
 };
 use crate::issues::GITHUB;
 use crate::reader::{Results, Source};
+use crate::text::fit;
 use crate::then;
 
 /// The heading of the reasons.
@@ -276,10 +277,47 @@ impl Details {
         after.skip(1).cloned().collect()
     }
 
+    /// The same as [`Results::needs_you`], once they were read.
+    pub(crate) fn needs_you(&self, overview: &Task) -> Option<&NeedsYou> {
+        self.reading.results.as_ref()?.needs_you(overview)
+    }
+}
+
+impl Item {
+    /// What the reason is about in at most `room` columns: what its signal names, or what was
+    /// recorded about another cause.
+    pub(crate) fn about_within(&self, room: usize) -> String {
+        if let Some(signal) = self.signal() {
+            return fit_about(signal, room).unwrap_or_default();
+        }
+        let place = self.about.as_deref().unwrap_or_default();
+        let said = Some(self.beside.as_str()).filter(|said| !said.is_empty());
+        fit(said.unwrap_or(place), room)
+    }
+
+    /// Whether [`Self::about_within`] is a sentence, which goes on in a second row. The end of a
+    /// path or a name matters most, so it has to be fitted to the row where it is.
+    pub(crate) fn goes_on_in_a_second_row(&self) -> bool {
+        self.signal().is_none_or(is_about_a_sentence)
+    }
+}
+
+impl Results {
+    /// The reasons that the details list for `needs_you`, each with whether the user has seen it.
+    pub(crate) fn reasons(&self, needs_you: &NeedsYou, looked: &Looked) -> Vec<(Item, bool)> {
+        let items = reasons(self, needs_you, &Told::default()).items;
+        let seen = items.into_iter().filter_map(|item| {
+            let key = looked_key(&self.details, item.reason.as_ref()?);
+            Some((item, looked.contains(&key)))
+        });
+        seen.collect()
+    }
+
     /// Why `overview` needs the user and what helps, if that was read of the task as it is now.
     pub(crate) fn needs_you(&self, overview: &Task) -> Option<&NeedsYou> {
-        let details = &self.reading.results.as_ref()?.details;
-        let is_now = (details.task.state, details.runs) == (overview.state, overview.runs);
+        let details = &self.details;
+        let is_now = (details.task.id, details.task.state, details.runs)
+            == (overview.id, overview.state, overview.runs);
         let needs_you = details.task.needs_you.as_deref().filter(|_| is_now)?;
         let (now, read) = (overview.causes(), &needs_you.causes);
         let is_same = |(now, read): (&Cause, &Cause)| {
@@ -289,7 +327,8 @@ impl Details {
                 CauseKind::GateTimedOut => CauseKind::GateFailed,
                 kind => kind,
             };
-            now.kind == known
+            // Another check can have failed since, for example.
+            now.kind == known && now.detail == read.detail
         };
         let are_same = now.len() == read.len() && now.iter().zip(read).all(is_same);
         are_same.then_some(needs_you)

@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ next ● CI failed  pull request #40 ────────────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ next ● CI failed  pull request #40 ────────────────────────╯┃n ─╮
     ┃  then  c Run CI again   or   i Talk to the agent    f Fix    m Merge, not yet    O Open on GitHub            ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   tab next   t resume   X close PR   o task   D drop  j k reason  ctrl+d ctrl+u scroll ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   c run CI again   f fix   i talk…   X close PR   D drop   t resume   n new   o task
+  space keys   enter open   c run CI again   i talk…   f fix   t resume   D drop   X close PR   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -272,7 +272,8 @@
 26:65-70 bold
 26:90-114 dim
 26:115-115 bold
-26:116-119 dim
+26:116-116 dim
+26:118-119 dim
 27:4-4 bold
 27:7-10 bold
 27:12-12 reversed
@@ -333,16 +334,16 @@
 33:34-35 dim
 33:37-41 dim
 33:45-45 dim
-33:47-49 dim
-33:53-53 dim
-33:55-59 dim
+33:47-51 dim
+33:55-55 dim
+33:57-59 dim
 33:63-63 dim
-33:65-69 dim
-33:71-72 dim
-33:76-76 dim
-33:78-81 dim
-33:85-85 dim
-33:87-92 dim
+33:65-70 dim
+33:74-74 dim
+33:76-79 dim
+33:83-83 dim
+33:85-89 dim
+33:91-92 dim
 33:96-96 dim
 33:98-100 dim
 33:104-104 dim

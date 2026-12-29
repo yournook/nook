@@ -24,14 +24,14 @@
                      │╰──────────────────────────────────────────────────────────────────────────╯
                      │
                      │
-                     │╭─ task 18  Add rate limiting to the login endpoint ─────────────────────────────────────────────╮
-                     ││ ● protected file changed docs/spec/auth.md:20                                                  │
-                     ││ ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock                     …  │
+                     │╭─ task 18  Add rate limiting to the login endpoint ───────────────── then  a approve  r reject ─╮
+                     ││ look at  ● protected file changed docs/spec/auth.md:20                                         │
+                     ││          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock            …  │
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -350,42 +350,54 @@
 26:64-64 on panel
 26:65-72 yellow on panel bold
 26:73-73 on panel
-26:74-119 yellow on panel
+26:74-90 yellow on panel
+26:91-91 on panel
+26:92-95 on panel bold
+26:96-97 on panel
+26:98-98 yellow on panel bold
+26:99-108 on panel
+26:109-109 yellow on panel bold
+26:110-117 on panel
+26:118-119 yellow on panel
 27:21-21 line
 27:22-22 yellow on panel
 27:23-23 on panel
-27:24-24 yellow on panel
-27:25-25 on panel
-27:26-34 on panel bold
-27:35-35 on panel
-27:36-39 on panel bold
-27:40-40 on panel
-27:41-47 on panel bold
-27:48-48 on panel
-27:49-68 dim on panel
-27:69-118 on panel
+27:24-27 yellow on panel bold
+27:28-28 on panel
+27:29-30 yellow on panel bold
+27:31-32 on panel
+27:33-33 yellow on panel
+27:34-34 on panel
+27:35-43 on panel bold
+27:44-44 on panel
+27:45-48 on panel bold
+27:49-49 on panel
+27:50-56 on panel bold
+27:57-57 on panel
+27:58-77 dim on panel
+27:78-118 on panel
 27:119-119 yellow on panel
 28:21-21 line
 28:22-22 yellow on panel
-28:23-23 on panel
-28:24-24 yellow on panel
-28:25-25 on panel
-28:26-34 on panel bold
-28:35-35 on panel
-28:36-39 on panel bold
-28:40-40 on panel
-28:41-47 on panel bold
-28:48-48 on panel
-28:49-69 dim on panel
-28:70-72 on panel
-28:73-73 yellow on panel
-28:74-74 on panel
-28:75-78 on panel bold
-28:79-79 on panel
-28:80-83 on panel bold
-28:84-84 on panel
-28:85-94 dim on panel
-28:95-115 on panel
+28:23-32 on panel
+28:33-33 yellow on panel
+28:34-34 on panel
+28:35-43 on panel bold
+28:44-44 on panel
+28:45-48 on panel bold
+28:49-49 on panel
+28:50-56 on panel bold
+28:57-57 on panel
+28:58-78 dim on panel
+28:79-81 on panel
+28:82-82 yellow on panel
+28:83-83 on panel
+28:84-87 on panel bold
+28:88-88 on panel
+28:89-92 on panel bold
+28:93-93 on panel
+28:94-103 dim on panel
+28:104-115 on panel
 28:116-116 dim on panel
 28:117-118 on panel
 28:119-119 yellow on panel
@@ -487,15 +499,15 @@
 33:59-59 on panel
 33:60-60 on surface
 33:61-61 yellow on surface bold
-33:62-70 on surface
-33:71-71 on panel
-33:72-72 on surface
-33:73-73 yellow on surface bold
-33:74-79 on surface
-33:80-80 on panel
-33:81-81 on surface
-33:82-82 yellow on surface bold
-33:83-90 on surface
+33:62-69 on surface
+33:70-70 on panel
+33:71-71 on surface
+33:72-72 yellow on surface bold
+33:73-81 on surface
+33:82-82 on panel
+33:83-83 on surface
+33:84-84 yellow on surface bold
+33:85-90 on surface
 33:91-91 on panel
 33:92-92 on surface
 33:93-93 yellow on surface bold

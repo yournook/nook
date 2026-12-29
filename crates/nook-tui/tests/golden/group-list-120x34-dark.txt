@@ -24,9 +24,9 @@
                      │                     ↓ 1 more            ↓ 4 more
                      │
                      │
-                     │╭─ task 18 · app  Add rate limiting to the login endpoint ───────────────────────────────────────╮
-                     ││ ● protected file changed docs/spec/auth.md:20                                                  │
-                     ││ ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock                     …  │
+                     │╭─ task 18 · app  Add rate limiting to the login endpoint ─────────── then  a approve  r reject ─╮
+                     ││ look at  ● protected file changed docs/spec/auth.md:20                                         │
+                     ││          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock            …  │
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -468,42 +468,58 @@
 26:70-70 on #1b1b2a
 26:71-78 #8c806f on #1b1b2a bold
 26:79-79 on #1b1b2a
-26:80-119 #8c806f on #1b1b2a
+26:80-90 #8c806f on #1b1b2a
+26:91-91 on #1b1b2a
+26:92-95 #767a91 on #1b1b2a bold
+26:96-97 on #1b1b2a
+26:98-98 #8c806f on #1b1b2a bold
+26:99-99 on #1b1b2a
+26:100-106 #767a91 on #1b1b2a
+26:107-108 on #1b1b2a
+26:109-109 #8c806f on #1b1b2a bold
+26:110-110 on #1b1b2a
+26:111-116 #767a91 on #1b1b2a
+26:117-117 on #1b1b2a
+26:118-119 #8c806f on #1b1b2a
 27:21-21 yellow bold
 27:22-22 #8c806f on #1b1b2a
 27:23-23 on #1b1b2a
-27:24-24 #8c806f on #1b1b2a
-27:25-25 on #1b1b2a
-27:26-34 #767a91 on #1b1b2a bold
-27:35-35 on #1b1b2a
-27:36-39 #767a91 on #1b1b2a bold
-27:40-40 on #1b1b2a
-27:41-47 #767a91 on #1b1b2a bold
-27:48-48 on #1b1b2a
-27:49-68 #56586d on #1b1b2a
-27:69-118 on #1b1b2a
+27:24-27 #8c806f on #1b1b2a bold
+27:28-28 on #1b1b2a
+27:29-30 #8c806f on #1b1b2a bold
+27:31-32 on #1b1b2a
+27:33-33 #8c806f on #1b1b2a
+27:34-34 on #1b1b2a
+27:35-43 #767a91 on #1b1b2a bold
+27:44-44 on #1b1b2a
+27:45-48 #767a91 on #1b1b2a bold
+27:49-49 on #1b1b2a
+27:50-56 #767a91 on #1b1b2a bold
+27:57-57 on #1b1b2a
+27:58-77 #56586d on #1b1b2a
+27:78-118 on #1b1b2a
 27:119-119 #8c806f on #1b1b2a
 28:21-21 yellow bold
 28:22-22 #8c806f on #1b1b2a
-28:23-23 on #1b1b2a
-28:24-24 #8c806f on #1b1b2a
-28:25-25 on #1b1b2a
-28:26-34 #767a91 on #1b1b2a bold
-28:35-35 on #1b1b2a
-28:36-39 #767a91 on #1b1b2a bold
-28:40-40 on #1b1b2a
-28:41-47 #767a91 on #1b1b2a bold
-28:48-48 on #1b1b2a
-28:49-69 #56586d on #1b1b2a
-28:70-72 on #1b1b2a
-28:73-73 #8c806f on #1b1b2a
-28:74-74 on #1b1b2a
-28:75-78 #767a91 on #1b1b2a bold
-28:79-79 on #1b1b2a
-28:80-83 #767a91 on #1b1b2a bold
-28:84-84 on #1b1b2a
-28:85-94 #56586d on #1b1b2a
-28:95-115 on #1b1b2a
+28:23-32 on #1b1b2a
+28:33-33 #8c806f on #1b1b2a
+28:34-34 on #1b1b2a
+28:35-43 #767a91 on #1b1b2a bold
+28:44-44 on #1b1b2a
+28:45-48 #767a91 on #1b1b2a bold
+28:49-49 on #1b1b2a
+28:50-56 #767a91 on #1b1b2a bold
+28:57-57 on #1b1b2a
+28:58-78 #56586d on #1b1b2a
+28:79-81 on #1b1b2a
+28:82-82 #8c806f on #1b1b2a
+28:83-83 on #1b1b2a
+28:84-87 #767a91 on #1b1b2a bold
+28:88-88 on #1b1b2a
+28:89-92 #767a91 on #1b1b2a bold
+28:93-93 on #1b1b2a
+28:94-103 #56586d on #1b1b2a
+28:104-115 on #1b1b2a
 28:116-116 #56586d on #1b1b2a
 28:117-118 on #1b1b2a
 28:119-119 #8c806f on #1b1b2a

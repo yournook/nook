@@ -301,7 +301,7 @@ impl App {
             }
             KeyCode::Char('i') => self.open_lead(lead_of(self.spaces.shown_entry())),
             KeyCode::Char('u') => self.open_usage(),
-            KeyCode::Char(' ') => self.menu = Some(0),
+            KeyCode::Char(' ') => self.open_menu(),
             KeyCode::Char('?') => self.open_help(),
             KeyCode::Char('n') => self.open_project_form(Change::Add),
             // Without a project, no dialog opens about one.

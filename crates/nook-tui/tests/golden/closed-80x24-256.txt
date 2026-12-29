@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   enter open   t resume   T retry   j k move  / find ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk…   c recheck
+  space keys   enter open   a approve   r reject   i talk…   t resume
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -208,5 +208,5 @@
 23:53-57 241
 23:59-59 on 234
 23:61-61 241 bold
-23:63-69 241
-23:71-79 on 234
+23:63-68 241
+23:70-79 on 234

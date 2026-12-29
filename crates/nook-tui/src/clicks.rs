@@ -103,7 +103,7 @@ fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
         format!("chosen {:?}", app.spaces.shown().selected),
         format!("folded {:?}", app.spaces.folded()),
         format!("projects have keys: {}", app.list_has_keys()),
-        format!("menu {:?}", app.menu),
+        format!("menu {:?}", app.menu_place()),
         format!("help {:?}", app.help),
         format!("usage {}", app.shows_usage),
         format!("number {:?}", app.number.as_ref().map(|open| &open.about)),

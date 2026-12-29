@@ -20,10 +20,9 @@ use crate::motion::Mark;
 use crate::parts::{Button, control};
 use crate::reach;
 use crate::select::{Place, Selection};
-use crate::talk::{self, END, Part, Phase, Talk, buttons_with, can_start, is_talking};
+use crate::talk::{self, END, Part, Phase, Talk, buttons_with, is_talking};
 use crate::text::width;
 use crate::theme::{Hue, Theme};
-use crate::then::offered;
 use crate::ui::{Area, Does, Ui};
 
 /// How much of the width the terminal takes if the changes are beside it.
@@ -302,9 +301,8 @@ fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, &'static str
         Layout::List => "j k scroll",
     };
     all.push(Button::new(KeyCode::Char('d'), "d", other));
-    let start = talk::button(overview).filter(|_| can_start(overview));
-    let needs_you = { app.details.as_ref() }.and_then(|it| it.needs_you(overview));
-    all.extend(buttons_with(start, overview, &offered(overview, needs_you)));
+    let start = talk::button(overview).filter(|_| app.offers_a_start(overview));
+    all.extend(buttons_with(start, overview, &app.offers(overview)));
     (all, moves)
 }
 

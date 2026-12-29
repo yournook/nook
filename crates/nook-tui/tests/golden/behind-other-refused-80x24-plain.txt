@@ -21,7 +21,7 @@
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
-  space keys   enter open   i talk…   C change   E edit   D drop   n new
+  space keys   enter open   i talk…   C change   E edit   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -144,4 +144,4 @@
 23:38-38 bold
 23:49-49 bold
 23:58-58 bold
-23:67-67 bold
+23:66-66 bold

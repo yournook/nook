@@ -24,14 +24,14 @@
           │                        │                                                                         │
           │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui/board.md    │
           │                        │                                                                         │
-          │  enter read more   esc close   j k  topic                                                        │─────────╮
+          │  enter read more   esc close   j k  topic                                                        │ reject ─╮
           ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯         │
-                     ││ ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock                     …  │
+                     ││          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock            …  │
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -216,13 +216,13 @@
 26:109-109 bold
 27:10-109 bold
 28:21-21 dim
-28:26-34 bold
-28:36-39 bold
-28:41-47 bold
-28:49-69 dim
-28:75-78 bold
-28:80-83 bold
-28:85-94 dim
+28:35-43 bold
+28:45-48 bold
+28:50-56 bold
+28:58-78 dim
+28:84-87 bold
+28:89-92 bold
+28:94-103 dim
 28:116-116 dim
 29:21-21 dim
 29:24-28 dim
@@ -260,7 +260,7 @@
 33:40-40 bold
 33:51-51 bold
 33:61-61 bold
-33:73-73 bold
-33:82-82 bold
+33:72-72 bold
+33:84-84 bold
 33:93-93 bold
 33:101-101 bold

@@ -21,7 +21,7 @@
 │                                                                          │  ┃
 │  press a key, or ↑ ↓ and enter    esc  close                             │d ┃
 ╰──────────────────────────────────────────────────────────────────────────╯━━┛
-  space keys   enter open   a approve   r reject   i talk…   c recheck
+  space keys   enter open   a approve   r reject   i talk…   t resume
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -197,4 +197,4 @@
 23:51-51 dim
 23:53-57 dim
 23:61-61 dim
-23:63-69 dim
+23:63-68 dim

@@ -281,7 +281,7 @@ fn a_pull_request_closed_with_a_reason_has_it_as_a_comment_and_the_task_needs_th
     terminal.wait_for_text(LONG, "Too big");
     confirm(&terminal, "Closed the pull request of task 1.");
 
-    terminal.wait_for_text(LONG, "PR #1 was closed without a merge");
+    terminal.wait_for_text(LONG, "the pull request was closed");
     terminal.wait_for_text(LONG, "1 need you");
     assert_eq!(fixture.github.comments(1), ["Too big"]);
     fixture.assert_nothing_merged();
@@ -358,7 +358,7 @@ fn a_failed_check_stops_the_merge_command_and_the_key() {
     assert!(why.contains(says), "{why}");
 
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "PR #1 CI failed: test");
+    terminal.wait_for_text(LONG, "CI failed test");
     terminal.send(b"m");
     terminal.wait_for_text(
         LONG,

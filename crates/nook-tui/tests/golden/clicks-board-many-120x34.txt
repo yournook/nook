@@ -31,7 +31,7 @@ dddddddddddddddddddddd..........................................................
 dddddddddddddddddddddd..................................................................................................
 dddddddddddddddddddddd..................................................................................................
 CCCCCCCCCCCCCCCCCCCCCd..................................................................................................
-.DDDDDDDDDDDD.EEEEEEEEEEEE.FFFFFFF.GGGGGGGGG.HHHHHHHHHH.IIIIIIIII.JJJJJJJJJJJ.KKKKKKKK.LLLLLLL.EEEEEEEE.................
+.DDDDDDDDDDDD.EEEEEEEEEEEE.FFFFFFFFF.GGGGGGG.EEEEEEEE...................................................................
 
 a click: projects have keys: true
   wheel: 
@@ -95,17 +95,7 @@ D click: menu Some(0)
   wheel: 
 E click: details of 55; pane List; item None; text from None
   wheel: 
-F click: form Some(Act(Fix, TaskId(55))); asks for ["FixPlan"]
+F click: bottom TalkTo(TalkTo { card: Some(Card { space: 1, task: TaskId(55) }), project: Some(ProjectName("app")), group: None })
   wheel: 
-G click: bottom TalkTo(TalkTo { card: Some(Card { space: 1, task: TaskId(55) }), project: Some(ProjectName("app")), group: None })
-  wheel: 
-H click: form Some(Act(Resume, TaskId(55))); asks for ["Task"]
-  wheel: 
-I click: form Some(Act(Retry, TaskId(55))); asks for ["Agents"]
-  wheel: 
-J click: form Some(Act(Recheck, TaskId(55)))
-  wheel: 
-K click: form Some(Act(Drop, TaskId(55)))
-  wheel: 
-L click: form Some(New); asks for ["Agents"]
+G click: form Some(New); asks for ["Agents"]
   wheel: 

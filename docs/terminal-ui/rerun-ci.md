@@ -13,7 +13,7 @@ Nook never runs a check again on its own. Running it until it passes would hide 
 | `CI cut off 2 times, maybe by the code: test` | The same check was cut off again on the same commit | `f`: the agent gets the log, and how long the check ran each time |
 
 - **Cut off does not say why.** The machine can have had a fault, but the code can also have stopped it, for example a test that ends too many processes or uses all of the memory. This is why the agent is offered first after the second time.
-- **Both keys are always there.** Only their order changes, in the last row and on the buttons.
+- **You can press both keys.** Only their order changes, after `then`, in the last row, and on the buttons. The board shows them once the daemon has answered [what helps](actions.md#what-helps-first).
 - **One check that was cut off is enough** to offer `c` first. Others may have failed only because they need its result, and they run again with it.
 - **If some failed and some were cut off,** the card names those that were cut off. The details name all of them.
 - **The count is about one commit.** After a new commit, it begins again.
@@ -49,7 +49,7 @@ If the checks belong to several runs on GitHub and it refuses only some, the oth
 | Only the gates | Asks to run the gates again |
 | Both, for example if a gate failed after a retry that changed nothing | Asks about the checks on GitHub. `g` in this dialog changes to the gates |
 
-In the details of a task that needs you, `c` does [what helps first](actions.md#what-helps-first). If that is to run the gates again, it asks about the gates, also if the checks on GitHub can run again too.
+For a task that needs you, `c` does [what helps first](actions.md#what-helps-first). If that is to run the gates again, it asks about the gates, also if the checks on GitHub can run again too.
 
 `:rerun-ci` and `:recheck` always open their own dialog.
 

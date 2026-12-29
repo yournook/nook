@@ -186,9 +186,16 @@ async fn each_run_with_an_agent_takes_in_what_is_new_and_a_recheck_does_not() {
     assert_eq!(fixture.parents(&second), format!("{first} {two}"));
     assert_eq!(changed(&fixture.details().await), ["code"]);
 
-    // Nothing is new after that.
+    // Nothing is new after that, and nothing says that something was taken in.
+    let taken = || {
+        let events = fixture.store().events(id(1)).unwrap().into_iter();
+        let taken = events.filter(|it| matches!(it.event, Event::ChangesTaken(_)));
+        taken.count()
+    };
+    let before = taken();
     fixture.change_the_first("echo ours > code").await;
     fixture.has_own_commit_on(&second);
+    assert_eq!(taken(), before);
     let three = fixture.new_on_github("three");
     let (_, last) = fixture.change_the_first("echo last > code").await;
     let parents = fixture.parents(&last);

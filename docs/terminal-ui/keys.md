@@ -43,7 +43,37 @@ These keys cannot be changed:
 - **`ctrl+g`** stops the typing in a conversation. While you type to an agent or a lead, all other keys are its own.
 - **The numbers.** `0` to `9` choose a task or a project by its number, also with `ctrl` in the list.
 - **The keys of a dialog, of the help, and of the list of keys.** Most of them have a field in which each letter is text, and the others name their few keys on their buttons.
-- **What you press after `talk` on the board:** `t`, `p`, and `g`. This is not possible yet.
+
+## Two keys one after the other
+
+With a space between them, an action has two keys. The first one does nothing alone, so one key can begin several:
+
+```toml
+[keys.board]
+approve = "x a"
+reject = "x r"
+retry = ["T", "x t"]
+```
+
+After the first key, the last row names what can follow it, also with [`hints = false`](settings.md#without-the-row-of-keys). A click on a name there does the same as its key. It waits as long as you want.
+
+- **Any other key ends it and does nothing else,** such as `esc` or a number. So do a click elsewhere and pasted text.
+- **The first key again goes on waiting,** so you can hold it. But holding `x` also presses `"x x"`, because a terminal sends the same for both.
+- **If what you pressed the first key for is gone meanwhile,** because the window has closed or another task is chosen, the second key does nothing. Only `talk_to_task`, `talk_to_project`, and `talk_to_group` stay with those that the row names, also if you choose another task.
+- **If `menu` or `help` has two keys, `esc` closes the list or the help.** The same two keys do not.
+- **A key cannot be an action and the beginning of two keys** in the same window. The rules are those for [one key for two actions](#one-key-for-two-actions). For example, `fix` has `f`, so `retry = "f x"` leaves `fix` without a key, and a message says so.
+
+## Who to talk to
+
+On the board, `talk` is always followed by one more key, which says to whom. `talk_to_task`, `talk_to_project`, and `talk_to_group` are `i t`, `i p`, and `i g`, and they follow the key of `talk`: with `talk = "w"`, they are `w t`, `w p`, and `w g`. Each can have another key, after `talk` or without it:
+
+```toml
+[keys.board]
+talk_to_project = "L" # the lead of the project at once
+talk_to_group = "i r"
+```
+
+Other actions of only the board can follow `talk` too, such as `waiting_issues = "i w"`. In `[keys.board]`, `talk` itself needs a single key. With `talk = []`, the three have no key either until each gets a line, and you choose them in the list after `space`.
 
 ## How a key is written
 
@@ -60,7 +90,7 @@ Such a line is left out, the action has its default, and the rest of the file co
 - `ctrl` with an arrow alone, because macOS keeps `ctrl+up`, `ctrl+down`, `ctrl+left`, and `ctrl+right` for itself. Beside another key, they are fine.
 - `esc` and `ctrl+c`.
 - A number or `ctrl+g` for an action that is possible where that is fixed. The message says where.
-- Two keys one after the other, such as `"x a"`. They are not possible yet.
+- More than two keys one after the other.
 
 ## One key for two actions
 
@@ -114,6 +144,9 @@ The last column says in which tables a name can be besides `[keys.board]`, which
 | `new` | `n` | a new task | board, details, closed, talk |
 | `command` | `:` | type a command | board, details, closed, talk |
 | `talk` | `i` | talk to an agent or a lead | all |
+| `talk_to_task` | `i t` | talk to the agent of the task | board |
+| `talk_to_project` | `i p` | talk to the lead of the project | board |
+| `talk_to_group` | `i g` | talk to the lead of the group | board |
 | `asked` | `o` | what the task was asked | board, details, closed, talk |
 | `page` | `O` | open the pull request or the issue on GitHub | board, details, closed, talk |
 | `number` | `P` | show the pull request or the issue | board, details, closed, talk |

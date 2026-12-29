@@ -43,14 +43,14 @@ pub(crate) enum Top {
     ProjectForm,
     NewProject,
     Menu,
+    /// The first of two keys, wherever it was pressed.
+    Waits,
     /// The conversation with a lead, also over the list of projects.
     Lead,
     /// The list of projects, while it has the keys.
     Projects,
     /// The field in the last row.
     Field,
-    /// The question who `i` talks to.
-    TalkTo,
     Talk,
     Details,
     Closed,
@@ -110,10 +110,10 @@ impl App {
             _ if self.project_form.is_some() => Top::ProjectForm,
             _ if self.new_project.is_some() => Top::NewProject,
             _ if self.menu.is_some() => Top::Menu,
+            Bottom::Waits(_) => Top::Waits,
             _ if self.lead.is_some() => Top::Lead,
             _ if self.list_has_keys() => Top::Projects,
             Bottom::Find(_) | Bottom::Command(_) => Top::Field,
-            Bottom::TalkTo(_) => Top::TalkTo,
             _ if self.talk.is_some() => Top::Talk,
             _ if self.details.is_some() => Top::Details,
             _ if self.closed.is_some() => Top::Closed,
@@ -147,6 +147,7 @@ impl App {
             _ if self.action_of(key) == Some(KeyAction::Leave) => Some(LeaveKey::Q),
             _ => None,
         };
+        let leaves = self.bottom == Bottom::Leave(LeaveKey::Q);
         if let Bottom::Leave(asked) = self.bottom {
             // The file can take the key away while the question is there, which names `ctrl+c` then.
             let has_key = !self.keys().of(KeyAction::Leave).is_empty();
@@ -171,6 +172,10 @@ impl App {
         }
         // Another key closed the list of keys, and is for what was behind it.
         let top = self.top();
+        if let Some(first) = self.begins(key, leaves) {
+            self.bottom = Bottom::Waits(first);
+            return;
+        }
         let action = self.action_of(key);
         let before = if top == Top::Field {
             None
@@ -192,6 +197,11 @@ impl App {
             Top::Behind => self.behind_key(key),
             Top::ProjectForm => self.project_form_key(key),
             Top::NewProject => self.new_project_key(key),
+            Top::Waits => {
+                if let Some(Bottom::Waits(first)) = before {
+                    self.second_key(first, key);
+                }
+            }
             Top::Projects | Top::Board if modified && control => {
                 self.projects_control(key.code, digits);
             }
@@ -201,11 +211,6 @@ impl App {
             Top::Talk if modified && control => self.talk_control(key.code),
             _ if modified => {}
             Top::Lead => self.lead_key(key.code),
-            Top::TalkTo => {
-                if let Some(Bottom::TalkTo(to)) = before {
-                    self.talk_to_key(to, key);
-                }
-            }
             Top::Talk => self.talk_key(key.code),
             Top::Details => self.details_key(key.code),
             Top::Closed => self.closed_key(key.code),
@@ -409,8 +414,12 @@ impl App {
         }
     }
 
-    /// Pasted text goes into an open field and does nothing otherwise.
+    /// Pasted text goes into an open field and does nothing otherwise, except that no key follows
+    /// a first one anymore.
     fn paste(&mut self, pasted: &str) {
+        if self.top() == Top::Waits {
+            self.bottom = Bottom::Keys;
+        }
         if self.number.is_some() {
             // The field of the dialog behind it cannot be seen.
             return;
@@ -441,8 +450,11 @@ impl App {
             _ => 0,
         };
         let place = self.hits.at(position, steps != 0).cloned();
+        let ends_the_wait = is_click && self.top() == Top::Waits;
         match place {
-            Some((area, Does::Text(Place::Agent))) => self.terminal_mouse(mouse, area),
+            Some((area, Does::Text(Place::Agent))) if !ends_the_wait => {
+                self.terminal_mouse(mouse, area);
+            }
             _ if is_click => self.click(place),
             Some((_, does)) if steps != 0 => self.wheel(&does, steps),
             _ => {}
@@ -458,9 +470,7 @@ impl App {
         let does = place.map_or(Does::Nothing, |(_, does)| does);
         self.digits = None;
         self.look_at_the_board();
-        if self.top() == Top::TalkTo && !matches!(does, Does::Key(_)) {
-            // It only takes the question back.
-            self.bottom = Bottom::Keys;
+        if self.click_after(&does) {
             return;
         }
         if self.top() == Top::Projects

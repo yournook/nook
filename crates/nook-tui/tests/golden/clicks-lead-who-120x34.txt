@@ -36,7 +36,7 @@ aaaaaaaaagggggggggggahhhhhhhhhhhhhhhahhhhhhhhhhhhhhhhaaaaaaaaaaaaaaaaaaaaaaaaaaa
 a click: bottom Keys
   wheel: 
 b click: bottom Keys
-  wheel: bottom Keys; board app; projects have keys: true
+  wheel: board app; projects have keys: true
 c click: bottom Keys
   wheel: chosen Some(TaskId(23))
 d click: bottom Keys

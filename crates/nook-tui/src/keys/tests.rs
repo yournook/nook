@@ -17,9 +17,12 @@ use crate::help::Topic;
 use crate::menu::tests::screens;
 use crate::parts::{columns, control};
 use crate::session::What;
+use crate::talk_to::TalkTo;
 use crate::terminal::Keyboard;
 use crate::theme::Scheme;
 use crate::ui::Does;
+
+mod second_key;
 
 const SIZE: (u16, u16) = (120, 34);
 /// Wide enough that no button is left out.
@@ -112,6 +115,7 @@ fn everywhere() -> Vec<(String, App)> {
     press(&mut projects, control('p'));
     all.push(("the list of projects".to_owned(), projects));
     let mut group = shop_board(Scheme::Plain, SIZE);
+    all.push(("the board of a group".to_owned(), group.clone()));
     press(&mut group, control('p'));
     all.push(("a group in the list".to_owned(), group));
     let mut lists = retry_stop_screens(Scheme::Plain, SIZE).into_iter();
@@ -150,10 +154,22 @@ fn board() -> App {
 fn seen(app: &App) -> String {
     let mut app = app.clone();
     set(&mut app, "");
+    // The row that waits for a second key names the first one, which is another one then.
+    let waits = matches!(app.bottom, Bottom::Waits(_));
+    if waits {
+        app.bottom = Bottom::Keys;
+    }
     let screen = screen(&mut app, SIZE);
     let pane = app.details.as_ref().map(|details| details.pane);
     let (chosen, asks) = (app.spaces.shown().selected, app.asks.len());
-    format!("{screen}\n{chosen:?} {pane:?} {asks} {}", app.leave)
+    format!("{screen}\n{chosen:?} {pane:?} {asks} {waits} {}", app.leave)
+}
+
+/// Presses the first default of `action`, which can be two keys.
+fn press_default(app: &mut App, action: KeyAction) {
+    for event in events_of(Keys::default().of(action)[0]) {
+        press(app, event);
+    }
 }
 
 /// `docs/terminal-ui/keys.md#where-they-count`
@@ -173,13 +189,18 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
             let here = app.screen().unwrap();
             for &action in KeyAction::ALL.iter().filter(|it| it.works(here)) {
                 let told = format!("{name}: {}", action.verb());
+                if TalkTo::has(Some(&app.who_is_there()), action) == Some(false) {
+                    // Only a single key says that nobody is there. The row after `talk` shows it.
+                    continue;
+                }
                 // Each window has it from its own table.
                 let line = |app: &mut App, keys: &str| {
                     let (window, verb) = (here.window().name(), action.verb());
                     set(app, &format!("[keys.{window}]\n{verb} = {keys}"));
                 };
                 let does = app.action_of(default_of(action));
-                if does != Some(action) {
+                let is_two = Keys::default().of(action)[0].then.is_some();
+                if does != Some(action) && !is_two {
                     // The two that share a key, of which only one counts.
                     let both = [Some(KeyAction::New), Some(KeyAction::NextMatch)];
                     assert!(
@@ -190,8 +211,13 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
                 }
                 let mut changed = app.clone();
                 line(&mut changed, "\"f12\"");
-                for &key in Keys::default().of(action) {
-                    assert_ne!(changed.action_of(event_of(key)), Some(action), "{told}");
+                for &keys in Keys::default().of(action) {
+                    let first = events_of(keys)[0];
+                    assert_ne!(changed.action_of(first), Some(action), "{told}");
+                    let after = keys
+                        .then
+                        .map_or(vec![], |_| changed.after(here, keys.first));
+                    assert!(after.iter().all(|(_, it)| *it != action), "{told}");
                 }
                 let f12 = KeyCode::F(12);
                 assert_eq!(changed.action_of(f12.into()), Some(action), "{told}");
@@ -208,13 +234,22 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
                 }
 
                 let mut by_default = app.clone();
-                press(&mut by_default, default_of(action));
+                press_default(&mut by_default, action);
                 let expected = seen(&by_default);
                 if expected != before {
                     works.insert(pair.clone());
                 }
                 press(&mut changed, f12);
                 assert_eq!(seen(&changed), expected, "{told}");
+                // The same with two keys, of which the first one does nothing yet.
+                if (here, action) != (Screen::Board, KeyAction::Talk) {
+                    let mut two = app.clone();
+                    line(&mut two, "\"f11 f12\"");
+                    press(&mut two, KeyCode::F(11));
+                    assert!(matches!(two.bottom, Bottom::Waits(_)), "{told}");
+                    press(&mut two, f12);
+                    assert_eq!(seen(&two), expected, "{told}: two keys");
+                }
 
                 if let Some(entry) = entry {
                     assert_eq!(entry.label, "", "{told}");
@@ -354,7 +389,7 @@ fn no_screen_and_no_list_names_a_default_key_that_was_changed() {
                     .iter()
                     .flat_map(|it| Keys::default().of(*it).to_vec());
                 let named = all.chain(key).find(|it| it.to_string() == word).unwrap();
-                assert!(is_own(event_of(named)), "{name}: {word}\n{shown}");
+                assert!(is_own(events_of(named)[0]), "{name}: {word}\n{shown}");
             }
         }
     }
@@ -594,11 +629,11 @@ fn what_a_text_names_instead_of_a_key_is_a_command() {
         // On the board, the key of a talk asks who it is for.
         if action != KeyAction::Talk {
             let mut by_key = board();
-            press(&mut by_key, default_of(action));
+            press_default(&mut by_key, action);
             assert_eq!(seen(&by_command), seen(&by_key), "{command}");
         }
     }
-    assert_eq!(found, 20);
+    assert_eq!(found, 21);
 }
 
 /// `docs/terminal-ui/keys.md#change-the-keys`
@@ -793,9 +828,9 @@ fn a_change_of_the_file_counts_at_once_in_whatever_is_open() {
     // The question who to talk to waits for its next key.
     let mut app = board();
     type_keys(&mut app, "i");
-    assert!(matches!(app.bottom, Bottom::TalkTo(_)));
+    assert!(matches!(app.bottom, Bottom::Waits(_)));
     save(&mut app, to_y);
-    assert!(matches!(app.bottom, Bottom::TalkTo(_)));
+    assert!(matches!(app.bottom, Bottom::Waits(_)));
 
     // The question whether to leave is answered by the key that it names.
     let mut app = board();
@@ -860,7 +895,7 @@ fn the_key_to_leave_is_pressed_twice_whichever_it_is() {
         let mut entries = app.sections().into_iter().flat_map(|it| it.entries);
         let entry = entries.find(|it| it.name == "leave nook").unwrap();
         assert_eq!(entry.label, label);
-        let key = event_of(app.settings.keys().of(KeyAction::Leave)[0]);
+        let key = events_of(app.settings.keys().of(KeyAction::Leave)[0])[0];
         press(&mut app, KeyCode::Char('q'));
         assert_eq!(app.bottom, Bottom::Keys);
         press(&mut app, key);
@@ -953,13 +988,9 @@ fn the_help_names_no_default_key_that_was_changed() {
         for meaning in topic.page().groups.iter().copied().flatten() {
             let term = fill(&keys, meaning.term);
             for word in term.split(' ').filter(|word| names_a_key(word)) {
-                let is_own = [
-                    ("a", "Agrees to the text"),
-                    ("g", "On the board: project, group."),
-                    ("D", "Removes it there."),
-                ]
-                .iter()
-                .any(|(key, says)| *key == word && meaning.text.starts_with(says));
+                let is_own = [("a", "Agrees to the text"), ("D", "Removes it there.")]
+                    .iter()
+                    .any(|(key, says)| *key == word && meaning.text.starts_with(says));
                 assert!(is_own, "{term}: {}", meaning.text);
             }
         }
@@ -1138,7 +1169,7 @@ fn the_help_has_room_for_every_row_also_with_long_keys() {
     let mut app = blank_app(Scheme::Plain);
     set(&mut app, &all_other());
     app.help = Some(Topic::Decisions);
-    let shown = screen(&mut app, (120, 25));
+    let shown = screen(&mut app, (120, 20));
     assert!(shown.contains("a larger window shows more"), "{shown}");
 }
 

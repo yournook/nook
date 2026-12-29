@@ -98,14 +98,15 @@ fn the_settings_are_listed_with_where_each_comes_from() {
     fixture.write(
         "ui.toml",
         "[notify]\nsound = false\n[screen]\nmotion = 1\n[keys.board]\napprove = \"r\"\n\
-         [keys.lead]\ndown = \"e\"\nclear = \"x\"\n",
+         [keys.lead]\ndown = \"e\"\nclear = \"x\"\n[tui.screen]\nhints = false\n\
+         [gui.screen]\nmotion = false\n[tui.keys.board]\ntalk = \"w\"\n",
     );
     let used = "\
         notify.desktop = true   the default\n\
         notify.sound = false    ~/.nook/ui.toml, line 2\n\
         clipboard.copy = false  ~/.nook/nook.toml, the old place\n\
         screen.motion = true    the default\n\
-        screen.hints = true     the default\n";
+        screen.hints = false    ~/.nook/ui.toml, line 11\n";
     let wrong = "\
         ~/.nook/ui.toml, line 4: screen.motion: expected a boolean, found integer\n\
         ~/.nook/ui.toml, line 6: keys.board.approve: it has r now, so keys.board.reject has no key\n\
@@ -128,6 +129,11 @@ fn the_settings_are_listed_with_where_each_comes_from() {
         assert_eq!((rows.next(), rows.next()), (Some(&of_lead), None));
         let clear = "keys.lead.clear = \"x\": ~/.nook/ui.toml, line 9".to_owned();
         assert!(keys.contains(&clear));
+        // It follows the key of `talk`.
+        assert!(
+            keys.contains(&default("talk_to_task = \"w t\"")),
+            "{keys:?}"
+        );
     }
     // Nothing of this needs a daemon.
     assert!(!fixture.file("daemon.sock").exists());

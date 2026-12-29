@@ -16,6 +16,7 @@ use crate::app::{App, Board, Bottom, Group, Layout, LeaveKey, Link};
 use crate::canvas::Canvas;
 use crate::card::{self, CARD_HEIGHT, Standing, age, fit_reason, reason, text_styles, title};
 use crate::form_view::centered;
+use crate::input::Top;
 use crate::keys::{fill, name};
 use crate::motion::{Mark, Motion};
 use crate::number::Numbered;
@@ -936,11 +937,14 @@ fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
 fn bottom(app: &mut App, ui: &mut Ui<'_>, mut last: Rect, left: u16) -> Option<(u16, u16)> {
     let (theme, keys) = (app.theme, app.keys());
     let above = ui.last_rows() - 1;
-    if let Bottom::TalkTo(to) = &app.bottom {
-        if above == 0 {
-            last.take_left(left);
+    if let Bottom::Waits(first) = &app.bottom {
+        // What is above everything has the keys then.
+        if app.top() == Top::Waits {
+            if above == 0 {
+                last.take_left(left);
+            }
+            app.draw_what_follows(first, ui, last);
         }
-        app.draw_who_to_talk_to(to, ui, last);
         return None;
     }
     let canvas = &mut ui.canvas;
@@ -958,7 +962,7 @@ fn bottom(app: &mut App, ui: &mut Ui<'_>, mut last: Rect, left: u16) -> Option<(
         }
     };
     let (prefix, field) = match &mut app.bottom {
-        Bottom::Keys | Bottom::TalkTo(_) => return None,
+        Bottom::Keys | Bottom::Waits(_) => return None,
         Bottom::Message(text) => {
             say(text, Hue::Green);
             return None;

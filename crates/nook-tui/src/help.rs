@@ -307,7 +307,7 @@ const TALKING: Page = Page {
     address: "terminal-ui/talking.md",
     groups: &[
         &[
-            says("<talk.talk>", "Opens it (board: <board.talk> t), or types."),
+            says("<talk.talk>", "Opens it (board: <talk_to_task>), or types."),
             says(
                 "ctrl+g",
                 "Stops typing, so nook has the keys. Until then the agent gets \
@@ -339,7 +339,7 @@ const LEAD: Page = Page {
             colored("◆ lead", "An agent that belongs to no task.", Hue::Mauve),
             says("<projects.talk>", "In the list: talks to it."),
             says(
-                "<board.talk> p, <board.talk> g",
+                "<talk_to_project>, <talk_to_group>",
                 "On the board: project, group.",
             ),
         ],

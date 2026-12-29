@@ -49,6 +49,8 @@ If the checks belong to several runs on GitHub and it refuses only some, the oth
 | Only the gates | Asks to run the gates again |
 | Both, for example if a gate failed after a retry that changed nothing | Asks about the checks on GitHub. `g` in this dialog changes to the gates |
 
+In the details of a task that needs you, `c` does [what helps first](actions.md#what-helps-first). If that is to run the gates again, it asks about the gates, also if the checks on GitHub can run again too.
+
 `:rerun-ci` and `:recheck` always open their own dialog.
 
 ## From the command line

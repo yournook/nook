@@ -1,7 +1,7 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
   Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                   f gives the agent what is wrong, with the end of the logs ┃──
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                          f lets the agent do it another way ┃──
 ▌ 1 ┃ ? undecided  PR #40 was closed without a merge                                                tab next task  ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
     ┃│ asked  from GitHub                         │ │ the pull request was closed without a merge                 │┃  │
@@ -28,7 +28,7 @@
     ┃  then  f Fix   or   i Talk to the agent    p Open a pull request    O Open on GitHub                         ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃s  │
-    ┃  space keys   q close   tab next   t resume   o task   D drop       j k reason  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   tab next   o task   D drop                  j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   f fix   p pull request   i talk   D drop   t resume   n new   o task
@@ -101,19 +101,14 @@
 3:32-32 line
 3:34-34 yellow bold
 3:36-37 yellow bold
-3:57-57 dim
-3:59-63 dim
-3:65-67 dim
-3:69-73 dim
-3:75-78 dim
-3:80-81 dim
-3:83-88 dim
-3:90-93 dim
-3:95-97 dim
-3:99-101 dim
-3:103-104 dim
-3:106-108 dim
-3:110-113 dim
+3:80-80 dim
+3:82-85 dim
+3:87-89 dim
+3:91-95 dim
+3:97-98 dim
+3:100-101 dim
+3:103-109 dim
+3:111-113 dim
 3:115-115 yellow
 3:116-117 #4e6356
 4:0-0 hover on #252536
@@ -461,16 +456,12 @@
 30:39-39 on panel
 30:40-40 on surface
 30:41-41 yellow on surface bold
-30:42-49 on surface
-30:50-50 on panel
-30:51-51 on surface
-30:52-52 yellow on surface bold
-30:53-58 on surface
-30:59-59 on panel
-30:60-60 on surface
-30:61-61 yellow on surface bold
-30:62-67 on surface
-30:68-73 on panel
+30:42-47 on surface
+30:48-48 on panel
+30:49-49 on surface
+30:50-50 yellow on surface bold
+30:51-56 on surface
+30:57-73 on panel
 30:74-74 dim on panel
 30:75-75 on panel
 30:76-76 dim on panel

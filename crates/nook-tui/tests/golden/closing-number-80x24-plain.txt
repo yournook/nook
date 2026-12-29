@@ -1,6 +1,6 @@
  nook app  ? help                                       1 need you  0/4 running
  ┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                           ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR        f lets the agent do it another way ┃
  ┃╭─ pull request #40 ─────────────────────────────────────────────────── ✕ ─╮┃
  ┃│ Task number 12                                                           │┃
  ┃│ closed, nook/12 into main                                                │┃
@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃│  enter open on GitHub   esc close                                        │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃  then  f fix   space keys   q close   i talk   p pull request   t resume   ┃
+ ┃  then  f fix   space keys   q close   i talk   p pull request   O GitHub   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   p pull request   i talk   D drop
 --- styles
@@ -58,6 +58,14 @@
 2:29-29 dim
 2:31-31 bold
 2:33-34 bold
+2:43-43 dim
+2:45-48 dim
+2:50-52 dim
+2:54-58 dim
+2:60-61 dim
+2:63-64 dim
+2:66-72 dim
+2:74-76 dim
 2:78-78 bold
 3:1-3 bold
 3:5-8 bold

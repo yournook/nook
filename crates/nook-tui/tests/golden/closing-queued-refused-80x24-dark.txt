@@ -17,7 +17,7 @@
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃╰─ all looked at  then  reopen the pull request… ──────────────────────────╯┃
+ ┃╰─ all looked at ──────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
  ┃  then  reopen the pull request on GitHub   space keys   q close            ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -194,8 +194,7 @@
 19:5-7 dim
 19:9-14 dim
 19:16-17 dim
-19:20-23 bold
-19:51-77 line
+19:19-77 line
 19:78-78 yellow
 20:1-1 yellow
 20:78-78 yellow

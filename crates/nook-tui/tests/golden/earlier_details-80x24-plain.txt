@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at  then  U update ──────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  U update   space keys   q close   i talk   t resume      j k reason ┃
+ ┃  then  U update   space keys   q close   i talk   t resume   o task        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk   U update   p pull request   D drop
 --- styles
@@ -148,9 +148,7 @@
 21:34-34 bold
 21:44-44 bold
 21:53-53 bold
-21:67-67 dim
-21:69-69 dim
-21:71-76 dim
+21:64-64 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

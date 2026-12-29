@@ -74,20 +74,22 @@ pub(crate) fn with_needs(overview: &Task, details: &mut TaskDetails) {
             let actions = &way.needs_you().actions;
             let is_slow = actions.iter().any(|it| it.kind == ActionKind::MoreTime);
             let by = actions.iter().map(|it| By::of(it.kind));
-            let accepted = by.filter(|by| *by != By::Hand && by.now(overview).is_some());
+            let accepted = by.filter(|by| *by != By::Hand && by.now(overview, None).is_some());
             let most = std::cmp::Reverse(accepted.count());
             // The same keeps both from being closed.
             let fails = matches!(overview.not_closed, Some(NotClosed::Fails(_)));
             let other_fails = way.not_closed.as_ref().is_some_and(|it| !it.by_merge);
             let is_same = fails == other_fails && way.task.state == overview.state;
-            let rank = (!is_first, !runs_ci, is_slow, !is_same, most);
+            // What a fix does is said for all causes together.
+            let others = way.needs_you().causes.len();
+            let rank = (!is_first, !runs_ci, is_slow, !is_same, most, others);
             Some((rank, way, like_it.text.clone()))
         });
         let (_, way, text) = { alike.min_by_key(|(rank, ..)| *rank) }.expect("a way with it");
         cause.text = text;
         for action in &way.needs_you().actions {
             let is_there = actions.iter().any(|it| it.kind == action.kind);
-            if !is_there && By::of(action.kind).now(overview).is_some() {
+            if !is_there && By::of(action.kind).now(overview, None).is_some() {
                 let id = overview.id.to_string();
                 let words = |command: &String| {
                     let words = command.split(' ');

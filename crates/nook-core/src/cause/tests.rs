@@ -551,6 +551,30 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "review",
             "update, approve, reject, resume, recheck, drop",
         ),
+        // The earlier task changed after this one had stopped, so no signal says it.
+        (
+            not_passed(&[CheckOutcome::Failed]).with(|task| task.earlier = changed_earlier()),
+            "gate_failed",
+            "fix, resume, retry, recheck, update, drop",
+        ),
+        (
+            in_review([ProtectedFileChanged]).with(|task| task.earlier = changed_earlier()),
+            "review",
+            "approve, reject, resume, recheck, update, drop",
+        ),
+        (
+            in_review([ProtectedFileChanged])
+                .with(|task| task.earlier = changed_earlier())
+                .while_the_other_is(Running),
+            "review",
+            "approve, reject, resume, recheck, drop",
+        ),
+        // It was merged as this one has it, so an update could find nothing new.
+        (
+            in_review([ProtectedFileChanged]).with(|task| task.earlier = merged_earlier()),
+            "review",
+            "approve, reject, resume, recheck, drop",
+        ),
         (earlier_changed(), "earlier_changed", "update, resume, drop"),
         // An update waits until the earlier one is done, and a dropped one never is.
         (
@@ -691,6 +715,27 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             Shown::on_github(|_| {}),
             "pull_request_conflict, changes_requested, ci_failed",
             "fix, resume, rerun_ci, drop",
+        ),
+        (
+            Shown::on_github(|status| status.checks.clear()),
+            "pull_request_conflict, changes_requested",
+            "fix, resume, drop",
+        ),
+        (
+            Shown::on_github(|status| {
+                status.checks.clear();
+                status.reviews.clear();
+            }),
+            "pull_request_conflict",
+            "fix, resume, drop",
+        ),
+        (
+            Shown::on_github(|status| {
+                status.checks.clear();
+                status.mergeability = Mergeability::Clean;
+            }),
+            "changes_requested",
+            "fix, resume, drop",
         ),
         (
             ci(&[Ci::Failed]),
@@ -1112,6 +1157,39 @@ fn what_a_command_does_fits_the_cause() {
     let by_hand = not_pushed(Shown::passed_with_commits_of_a_person());
     let checks = "runs the gates on the commits that a person made";
     assert_eq!(does(&by_hand, ActionKind::Recheck), checks);
+}
+
+/// The sentence for a fix speaks of logs only where there are some.
+#[test]
+fn what_a_fix_gives_the_agent_fits_the_cause() {
+    let wrong = "gives the agent what is wrong";
+    let logs = "gives the agent what is wrong, with the end of the logs";
+    let merges = "lets the agent merge the new changes";
+    for (causes, expected) in [
+        ("gate_failed", logs),
+        ("gate_failed, start_failed", logs),
+        ("gate_timed_out", logs),
+        ("ci_failed", logs),
+        ("ci_cut_off", logs),
+        ("changes_requested", "gives the review to the agent"),
+        (
+            "pull_request_conflict",
+            "lets the agent merge the base branch",
+        ),
+        ("pull_request_closed", "lets the agent do it another way"),
+        ("update_conflict", merges),
+        ("review", merges),
+        // The agent gets all of them at once.
+        ("pull_request_conflict, changes_requested", wrong),
+        ("pull_request_conflict, changes_requested, ci_failed", logs),
+    ] {
+        let such = ways().into_iter().filter(|(_, known, _)| *known == causes);
+        let told = such.map(|(shown, ..)| shown.told().unwrap());
+        let mut fixes = told.flat_map(|told| told.actions);
+        let fix = fixes.find(|it| it.kind == ActionKind::Fix);
+        let fix = fix.unwrap_or_else(|| panic!("no way with a fix for {causes}"));
+        assert_eq!(fix.does, expected, "{causes}");
+    }
 }
 
 /// Each command that Nook refuses now is replaced, and the others stay.

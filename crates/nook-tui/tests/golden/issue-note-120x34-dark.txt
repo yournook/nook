@@ -28,7 +28,7 @@
     ┃  then  a Approve   or   i Talk to the agent    r Reject                                                      ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃   │
+    ┃  space keys   q close   tab next   t resume   o task   D drop       j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop   t resume   n new   o task
@@ -421,27 +421,27 @@
 30:50-50 on panel
 30:51-51 on surface
 30:52-52 yellow on surface bold
-30:53-61 on surface
-30:62-62 on panel
-30:63-63 on surface
-30:64-64 yellow on surface bold
-30:65-70 on surface
-30:71-71 on panel
-30:72-72 on surface
-30:73-73 yellow on surface bold
-30:74-79 on surface
-30:80-81 on panel
-30:82-82 dim on panel
-30:83-83 on panel
-30:84-84 dim on panel
-30:85-85 on panel
+30:53-58 on surface
+30:59-59 on panel
+30:60-60 on surface
+30:61-61 yellow on surface bold
+30:62-67 on surface
+30:68-73 on panel
+30:74-74 dim on panel
+30:75-75 on panel
+30:76-76 dim on panel
+30:77-77 on panel
+30:78-83 dim on panel
+30:84-85 on panel
 30:86-91 dim on panel
-30:92-93 on panel
-30:94-99 dim on panel
-30:100-100 on panel
-30:101-106 dim on panel
-30:107-107 on panel
-30:108-113 dim on panel
+30:92-92 on panel
+30:93-98 dim on panel
+30:99-99 on panel
+30:100-105 dim on panel
+30:106-107 on panel
+30:108-108 dim on panel
+30:109-109 on panel
+30:110-113 dim on panel
 30:114-114 on panel
 30:115-115 yellow
 30:116-118 on #1c1c2b

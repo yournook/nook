@@ -1,6 +1,6 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                           ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR    f lets the agent merge the base branch ┃
  ┃╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮┃
  ┃│ Conflict with main                                                       │┃
  ┃│ CI failed: test                                                          │┃
@@ -62,6 +62,14 @@
 2:29-29 dim
 2:31-31 bold
 2:33-34 bold
+2:39-39 dim
+2:41-44 dim
+2:46-48 dim
+2:50-54 dim
+2:56-60 dim
+2:62-64 dim
+2:66-69 dim
+2:71-76 dim
 2:78-78 bold
 3:1-3 bold
 3:5-7 bold

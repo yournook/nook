@@ -24,11 +24,11 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  `nook task clean … ───────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at ─────────────────────────────────────────────╯┃───╮
     ┃  then  `nook task clean 12` tries at once to close the t…  or   i Talk to the agent    O Open on GitHub      ┃   │
     ┃        `nook task clean 12` tries at once to close the task                                                  ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   t resume   o task                           j k reason  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   o task                                      j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i talk   D drop   t resume   n new   o task
@@ -317,8 +317,7 @@
 26:55-57 103
 26:59-64 103
 26:66-67 103
-26:70-73 bold
-26:95-114 241
+26:69-114 241
 26:115-115 223
 26:116-119 241 on 234
 27:4-4 223
@@ -365,12 +364,8 @@
 30:28-28 on 234
 30:29-29 on 237
 30:30-30 223 on 237 bold
-30:31-38 on 237
-30:39-39 on 234
-30:40-40 on 237
-30:41-41 223 on 237 bold
-30:42-47 on 237
-30:48-73 on 234
+30:31-36 on 237
+30:37-73 on 234
 30:74-74 103 on 234
 30:75-75 on 234
 30:76-76 103 on 234

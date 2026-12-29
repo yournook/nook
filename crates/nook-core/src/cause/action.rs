@@ -252,8 +252,13 @@ pub(super) fn for_causes(
     details: &TaskDetails,
 ) -> Vec<Action> {
     let mut actions: Vec<Action> = Vec::new();
+    // An earlier task can change after this one stopped, whatever it stopped for. If one was only
+    // merged, there is often nothing to bring in.
+    let update = ActionKind::Update;
+    let has_news = task.is_behind() && is_accepted(update, task, accepted, details);
+    let update = has_news.then_some(update);
     for &cause in causes {
-        let best = best_for(cause, task, details).into_iter();
+        let best = best_for(cause, task, details).into_iter().chain(update);
         let best = best.flat_map(|kind| {
             if !is_accepted(kind, task, accepted, details) {
                 return before(kind, task, accepted);
@@ -261,7 +266,7 @@ pub(super) fn for_causes(
             vec![Action {
                 kind,
                 command: command(kind, task.id),
-                does: does(kind, cause, details),
+                does: does(kind, cause, causes, details),
                 goes_on: false,
             }]
         });
@@ -368,15 +373,42 @@ fn command(kind: ActionKind, id: TaskId) -> Option<String> {
     Some(format!("nook task {words}"))
 }
 
-/// What it does for `cause`.
-fn does(kind: ActionKind, cause: CauseKind, details: &TaskDetails) -> String {
+/// What a fix does for all of `causes`, because the agent gets all that is wrong at once. Only
+/// gates and checks have logs.
+fn fix_does(causes: &[CauseKind]) -> &'static str {
+    const WITH_LOGS: &str = "gives the agent what is wrong, with the end of the logs";
+    let each = causes.iter().filter_map(|cause| match cause {
+        CauseKind::GateFailed
+        | CauseKind::GateTimedOut
+        | CauseKind::CiFailed
+        | CauseKind::CiCutOff => Some(WITH_LOGS),
+        CauseKind::ChangesRequested => Some("gives the review to the agent"),
+        CauseKind::PullRequestConflict => Some("lets the agent merge the base branch"),
+        // A review names a fix only after an update that found a conflict.
+        CauseKind::UpdateConflict | CauseKind::Review | CauseKind::ResultChanged => {
+            Some("lets the agent merge the new changes")
+        }
+        CauseKind::PullRequestClosed => Some("lets the agent do it another way"),
+        _ => None,
+    });
+    let mut each: Vec<_> = each.collect();
+    each.dedup();
+    match each[..] {
+        [only] => only,
+        _ if each.contains(&WITH_LOGS) => WITH_LOGS,
+        _ => "gives the agent what is wrong",
+    }
+}
+
+/// What it does for `cause`, which is one of `causes`.
+fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &TaskDetails) -> String {
     let words = match (kind, cause) {
         (ActionKind::Attach, _) => "shows the agent, so that you can answer it",
         (ActionKind::Approve, CauseKind::NoteLeft) => "says that you have read it",
         (ActionKind::Approve, CauseKind::NothingChanged) => "accepts that nothing was to change",
         (ActionKind::Approve, _) => "accepts the changes as they are",
         (ActionKind::Reject, _) => "says that the result is not good, and why",
-        (ActionKind::Fix, _) => "gives the agent what is wrong, with the end of the logs",
+        (ActionKind::Fix, _) => fix_does(causes),
         (ActionKind::Resume, CauseKind::LimitReached) => {
             "once the limit is over, lets the agent go on in its conversation"
         }

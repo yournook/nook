@@ -28,7 +28,7 @@
     ┃  then  a Approve   or   i Talk to the agent    r Reject                                                      ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃   │
+    ┃  space keys   q close   tab next   t resume   o task   D drop       j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop   t resume   n new   o task
@@ -276,14 +276,15 @@
 30:30-32 bold
 30:41-41 bold
 30:52-52 bold
-30:64-64 bold
-30:73-73 bold
-30:82-82 dim
-30:84-84 dim
+30:61-61 bold
+30:74-74 dim
+30:76-76 dim
+30:78-83 dim
 30:86-91 dim
-30:94-99 dim
-30:101-106 dim
-30:108-113 dim
+30:93-98 dim
+30:100-105 dim
+30:108-108 dim
+30:110-113 dim
 30:115-115 bold
 30:119-119 dim
 31:4-115 bold

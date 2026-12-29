@@ -1024,7 +1024,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     let shown = { look_at.iter() }.flat_map(|section| section.items.iter());
     let shown: Vec<Show> = shown.map(|item| item.show.clone()).collect();
     all.extend(look_at);
-    all.extend(needs_you.and_then(look_at::yourself));
+    all.extend(look_at::yourself(&details.task));
     if !details.signals.is_empty() && !has_the_signals {
         let items = details.signals.iter().map(|found| signal(details, found));
         all.push(section("why it needed you", Tone::Waits, items.collect()));

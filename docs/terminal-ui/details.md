@@ -53,11 +53,11 @@ If a task needs you, `look at` lists the reasons, and [`then`](actions.md#what-h
 ```
 
 - **What you have seen.** The bar has one part for each reason, thick for one that you have looked at and thin for one that you have not. If there are too many for the room, only the numbers are there. In the list, `●` marks a reason that you have not looked at and `○` one that you have. You have looked at a reason once the text has shown it.
-- **The next one** is in the lower line of the text. While the text has the keys, `enter` goes there. A click on it goes there too. Once you have seen all, the line says `all looked at` and what you can do then.
+- **The next one** is in the lower line of the text. While the text has the keys, `enter` goes there. A click on it goes there too. Once you have seen all, the line says `all looked at`, and what you can do then if there is room for it.
 - **For how long.** Nook remembers what you have seen until you leave `nook`. After a new commit, a recheck, a retry, or a conversation, you have to look again, and also if something else was recorded about the reason, a check on GitHub failed again, or somebody asked for changes in another review.
-- **What the text shows:** the log of the gate that failed, the change that a signal is about, the message of the agent, or the state of the pull request. What Nook cannot show here, such as a file or a worktree, is named with its path, and with the machine if the task is on another one. `enter` or a click opens the page of a check on GitHub in the browser.
+- **What the text shows:** the log of the gate that failed, the change that a signal is about, the message of the agent, or the state of the pull request. What Nook cannot show here, such as a file or a worktree, is named with its path, and with the machine if the task is on another one. A click on the page of a check on GitHub in the list, or `enter` there, opens it in the browser.
 - **A long reason** is cut off above a log or a pull request. `the whole reason` below it in the list has all of it.
-- **While the details are open,** the list follows the task. If the reason that you have chosen goes away, the next one is chosen.
+- **While the details are open,** the list follows the task, and what helps also follows the tasks that this one needs. If the reason that you have chosen goes away, the next one is chosen. If you have to correct the settings of Nook first, it looks every few seconds whether you did.
 - **If Nook does not know the cause,** it says so and names the log, and does not guess.
 
 ## What a task depends on

@@ -1046,4 +1046,39 @@ pub(crate) mod tests {
             assert_eq!(seen(&mut app, size), before, "{way_out}");
         }
     }
+
+    #[test]
+    fn down_on_the_last_entry_goes_to_the_first_one_and_up_goes_back() {
+        let mut app = board(TaskState::Failed, (120, 34));
+        type_keys(&mut app, " ");
+        let last = app.choices().len() - 1;
+        press(&mut app, KeyCode::Up);
+        assert_eq!(app.menu_place(), Some(last));
+        press(&mut app, KeyCode::Down);
+        assert_eq!(app.menu_place(), Some(0));
+        press(&mut app, KeyCode::Down);
+        assert_eq!(app.menu_place(), Some(1));
+    }
+
+    #[test]
+    fn an_entry_without_room_cannot_be_clicked() {
+        let mut cut = 0;
+        for height in 10..34 {
+            let mut app = board(TaskState::Failed, (120, height));
+            type_keys(&mut app, " ");
+            let shown = text(&render(&mut app, 120, height));
+            let hint = shown
+                .lines()
+                .position(|row| row.contains("press a key, or"));
+            let hint = u16::try_from(hint.unwrap()).unwrap();
+            for key in app.choices() {
+                match app.hits.place(&Does::Entry(key)) {
+                    // The row above the hint stays empty.
+                    Some(row) => assert!(row.y + 1 < hint, "{height} {key:?}"),
+                    None => cut += 1,
+                }
+            }
+        }
+        assert!(cut > 0);
+    }
 }

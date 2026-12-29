@@ -672,6 +672,7 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
         }],
         has_more: false,
         is_draft: false,
+        auto_merge: None,
         rules: Rules::Met,
         checks_registered: true,
     }

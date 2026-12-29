@@ -5,11 +5,13 @@ use std::time::{Duration, UNIX_EPOCH};
 use super::*;
 use crate::dependency::{Blocker, BlockerStatus};
 use crate::earlier::Earlier;
-use crate::earlier::event::samples::{sample_base_conflict, sample_conflict};
+use crate::earlier::event::samples::{sample_base_conflict, sample_conflict, sample_task_conflict};
 use crate::event::PullRequest;
 use crate::issue::event::samples::sample_blockers;
 use crate::pull_request::event::samples::{sample_pull_request, sample_status};
 use crate::pull_request::{Mergeability, PullRequestStatus};
+use crate::taken_in::event::TaskTakenIn;
+use crate::taken_in::event::samples::sample_taken_in;
 use crate::task::samples;
 
 fn id(id: u64) -> TaskId {
@@ -306,10 +308,12 @@ fn both_tasks_of_a_pair_have_the_conflict_with_the_other_one_as_it_is_now() {
             title: format!("Task {number}"),
             state,
             pull_request,
+            merges_by_itself: false,
         }),
         files: vec!["a".to_owned()],
         more_files: 0,
         comes: Comes::AfterAMerge,
+        turned: None,
     };
     let base = ConflictWith {
         task: None,
@@ -331,6 +335,22 @@ fn both_tasks_of_a_pair_have_the_conflict_with_the_other_one_as_it_is_now() {
     }
     assert_eq!(found.of(id(9), &tasks), None);
     assert_eq!(found.of_all(&tasks).len(), 3);
+}
+
+/// The card has no conflict that is solved, and says in its own words that the agent solves one.
+#[test]
+fn the_hint_has_only_the_tasks_with_which_a_conflict_is_still_to_come() {
+    let mut tasks = three();
+    tasks.get_mut(&id(2)).unwrap().note_taken_in(&TaskTakenIn {
+        task: id(3),
+        ..sample_taken_in()
+    });
+    let found = found(vec![conflict(1, Some(2))]);
+    let known = found.of(id(2), &tasks).unwrap();
+    let comes = known.with.iter().map(|with| with.comes);
+    let expected = [Comes::AfterAMerge, Comes::TakenIn];
+    assert_eq!(comes.collect::<Vec<_>>(), expected);
+    assert_eq!(known.hint().unwrap(), "conflicts with 1");
 }
 
 /// #644, "it goes away in both as soon as ... one of the two is merged, dropped, or cleaned"
@@ -479,6 +499,21 @@ fn the_conflict_with_the_base_branch_comes_when_something_takes_that_in() {
                 ..after(TaskState::Verifying)
             },
             Comes::AfterTheAgent,
+        ),
+        // The agent solves the conflict with another task, and that says nothing about this branch.
+        (
+            Task {
+                update_conflict: Some(Box::new(sample_task_conflict())),
+                ..after(TaskState::Verifying)
+            },
+            Comes::AfterTheAgent,
+        ),
+        (
+            Task {
+                update_conflict: Some(Box::new(sample_task_conflict())),
+                ..task(1, TaskState::NeedsReview)
+            },
+            Comes::AfterAnotherRun,
         ),
         (task(1, TaskState::Verifying), Comes::AfterAnotherRun),
         (task(1, TaskState::NeedsReview), Comes::AfterAnotherRun),

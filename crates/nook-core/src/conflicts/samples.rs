@@ -4,6 +4,7 @@ use super::{
     About, Comes, Conflict, ConflictWith, FoundConflicts, LookedTask, NotKnown, OtherTask,
     TaskConflicts,
 };
+use crate::taken_in::Turned;
 use crate::task::{TaskId, TaskState};
 
 fn looked_at() -> SystemTime {
@@ -61,6 +62,21 @@ pub(crate) fn sample_conflicts() -> TaskConflicts {
         files: vec!["src/lib.rs".to_owned()],
         more_files: 0,
         comes,
+        turned: None,
+    };
+    let other = ConflictWith {
+        base: "main".to_owned(),
+        task: Some(OtherTask {
+            id: TaskId::new(8).unwrap(),
+            title: "Add \"it\"".to_owned(),
+            state: TaskState::Verifying,
+            pull_request: Some(40),
+            merges_by_itself: true,
+        }),
+        files: vec!["src/lib.rs".to_owned()],
+        more_files: 3,
+        comes: Comes::AfterAMerge,
+        turned: None,
     };
     TaskConflicts {
         looked_at: Some(looked_at()),
@@ -70,17 +86,11 @@ pub(crate) fn sample_conflicts() -> TaskConflicts {
             with(Comes::AfterAnotherRun),
             with(Comes::Now),
             with(Comes::BeingSolved),
+            other.clone(),
             ConflictWith {
-                base: "main".to_owned(),
-                task: Some(OtherTask {
-                    id: TaskId::new(8).unwrap(),
-                    title: "Add \"it\"".to_owned(),
-                    state: TaskState::Verifying,
-                    pull_request: Some(40),
-                }),
-                files: vec!["src/lib.rs".to_owned()],
-                more_files: 3,
-                comes: Comes::AfterAMerge,
+                comes: Comes::TakenIn,
+                turned: Some(Turned::AutoMergeOff),
+                ..other
             },
         ],
     }

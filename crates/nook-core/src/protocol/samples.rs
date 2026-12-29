@@ -111,6 +111,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("start", Samples::of_events(crate::start::event::samples::all())),
         ("status", status::all()),
         ("subscription", crate::subscription::protocol::samples::all()),
+        ("taken_in", Samples::of_events(crate::taken_in::event::samples::all())),
         ("task", task::all()),
         ("task_log", task_log::all()),
         ("task_text", crate::task_text::samples::all()),

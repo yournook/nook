@@ -53,6 +53,7 @@ mod one_daemon;
 mod plan_issues;
 mod priority;
 mod rerun;
+mod solve;
 mod sparse;
 mod start;
 mod submodules;

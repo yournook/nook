@@ -8,9 +8,9 @@
     ┃│   Rework the settings page          claude │ │ (working)                                                   │┃──╯
     ┃│ conflicts                                  │ │   src/settings.rs                                           │┃
     ┃│ ▸ 1 task                            3m ago │ │   src/config.rs                                             │┃ ─╮
-    ┃│ logs                                       │ │ Nothing to do now. The one that is merged later takes in    │┃… │
-    ┃│   setup                                    │ │ main and gets the conflict then.                            │┃  │
-    ┃│   agent                                    │ │                                                             │┃──╯
+    ┃│ logs                                       │ │ Nothing to do now. The one that is merged later gets the    │┃… │
+    ┃│   setup                                    │ │ conflict with main then. Before its gates, Nook can ask its │┃  │
+    ┃│   agent                                    │ │ agent once to solve that. Later, a fix does it.             │┃──╯
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃

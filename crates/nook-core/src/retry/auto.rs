@@ -102,6 +102,10 @@ impl AutoRetries {
     }
 
     pub(crate) fn change_state(&mut self, change: &StateChanged) {
+        if change.asks_to_solve() {
+            // No gate has ended yet, and whoever began the run before is still the one who did.
+            return;
+        }
         self.had += u32::from(change.auto_retry);
         if change.starts_run() {
             self.began_last = change.auto_retry;

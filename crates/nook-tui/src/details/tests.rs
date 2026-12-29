@@ -766,6 +766,22 @@ fn a_conversation_goes_on_with_the_gates_until_it_waits_for_the_user() {
 }
 
 #[test]
+fn an_agent_that_solves_a_conflict_before_the_gates_says_with_what() {
+    let shown = |from| {
+        let overview = Task {
+            previous_state: Some(from),
+            ..conflicting_with_base(TaskState::Running)
+        };
+        screen(&mut opened(overview.clone(), results(&overview), &named))
+    };
+    let solves = shown(TaskState::Verifying);
+    let says = "working  the agent solves the conflict with main";
+    assert!(solves.contains(says), "{solves}");
+    let works = shown(TaskState::Preparing);
+    assert!(works.contains("working  the agent works"), "{works}");
+}
+
+#[test]
 fn a_log_is_followed_while_its_step_runs_until_the_user_scrolls_up() {
     let overview = task(1, TaskState::Running, "setup finished", 60);
     let running = |ended| {

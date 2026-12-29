@@ -51,8 +51,9 @@ pub(super) const ADDS: &str = "The person has chosen tasks of your list with thi
 
 /// What a lead is told with the message that Nook itself has started its program with.
 pub(super) const WOKEN: &str = "This message is from Nook and not from the person, who has let you do what it says \
-                     without being asked. So the list of tasks that it asks for is wanted. Nothing else is: \
-                     the person has asked for no other task and no plan.";
+                     without being asked. So the list of tasks or the steps for stopped tasks that it asks \
+                     for are wanted. Nothing else is: the person has asked for no other task and no \
+                     plan.";
 
 /// What a lead is told if there is no time to wait for the rest.
 type SoFar = Mutex<Option<String>>;

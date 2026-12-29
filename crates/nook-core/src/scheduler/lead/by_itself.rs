@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::time::SystemTime;
 
 use super::issues::{Made, Room};
-use super::wake::{ISSUES, STOPPED};
+use super::wake::{ISSUES, STOPPED, is_any_on};
 use super::{Scheduler, describe};
 use crate::Error;
 use crate::config::load_project;
@@ -61,7 +61,7 @@ impl Scheduler {
                 may.issues = issues;
                 may.small_things = small_things.unwrap_or(may.small_things);
             })?;
-            if before.issues != now.issues {
+            if before.issues != now.issues || !is_any_on(now) {
                 wakes.turned(&lead);
             }
             if !before.small_things && now.small_things {

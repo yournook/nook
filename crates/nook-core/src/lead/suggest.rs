@@ -59,13 +59,36 @@ pub(crate) struct Suggestion {
 
 impl Suggestion {
     /// Says which of its tasks Nook adds by itself: all if it `adds`, apart from those that the person has
-    /// to choose since one of the `lists` before it.
-    pub(crate) fn share(&mut self, adds: bool, lists: &[Suggestion]) {
-        let before = lists.iter().rfind(|it| it.project == self.project);
-        let is_theirs =
-            |issue: &u64| !adds || before.is_some_and(|it| it.for_person.contains(issue));
+    /// to choose since one of the `lists` before it, and those that come after one of these or that it
+    /// blocks. The lead was `given` the issues.
+    pub(crate) fn share(
+        &mut self,
+        adds: bool,
+        lists: &[Suggestion],
+        given: &BTreeMap<u64, Counted>,
+    ) {
+        let of_project = lists.iter().filter(|it| it.project == self.project);
+        let mut theirs: BTreeSet<_> = { of_project.flat_map(|it| &it.for_person) }
+            .copied()
+            .collect();
+        if !adds {
+            theirs.extend(self.tasks.iter().map(|it| it.read.number));
+        }
+        // One can wait for another that waits for one of them.
+        for _ in 0..self.tasks.len() {
+            for it in &self.tasks {
+                let blockers = { given.get(&it.read.number).into_iter() }
+                    .flat_map(|it| &it.blocked_by)
+                    .filter(|it| it.repository.is_none())
+                    .map(|it| it.number);
+                let mut before = it.task.after.iter().copied().chain(blockers);
+                if before.any(|it| theirs.contains(&it)) {
+                    theirs.insert(it.read.number);
+                }
+            }
+        }
         let issues = self.tasks.iter().map(|it| it.read.number);
-        self.for_person = issues.filter(is_theirs).collect();
+        self.for_person = issues.filter(|it| theirs.contains(it)).collect();
         let own = { self.tasks.iter() }.filter(|it| !self.for_person.contains(&it.read.number));
         self.to_add = own.map(|it| it.number).collect();
     }

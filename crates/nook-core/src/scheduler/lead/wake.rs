@@ -91,7 +91,7 @@ fn both(before: Option<Value>, now: Value) -> Value {
     json!(Seen::of(before).and(Seen::of(Some(now))))
 }
 
-fn is_any_on(may: LeadMay) -> bool {
+pub(super) fn is_any_on(may: LeadMay) -> bool {
     REASONS.iter().any(|reason| (reason.is_on)(may))
 }
 
@@ -184,6 +184,9 @@ impl Scheduler {
         wakes.set_troubles(&lead, turn, Doing::Waking, troubles.clone());
         if let Some(wake) = wake {
             self.wake(lead, wake, troubles).await;
+        } else if troubles.is_empty() {
+            // Whatever it was started for is over, so what comes next is told for the first time.
+            wakes.forget_starts(&lead);
         }
         false
     }

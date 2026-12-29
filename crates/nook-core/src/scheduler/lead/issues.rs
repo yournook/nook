@@ -164,7 +164,7 @@ impl Scheduler {
             let given = program.issues_read(&project.name);
             let mut list = suggest::check(asked, project.name.clone(), &given, &lists)?;
             self.ensure_can_be_made(lead, conversation, &list)?;
-            list.share(adds, &lists);
+            list.share(adds, &lists, &given);
             let judged = list.judged().map(|issue| (issue, digest(&given[&issue])));
             let judged = judged.collect();
             let taken = suggest::take_over(&mut lists, &list);

@@ -3,6 +3,7 @@
 
 use std::fs;
 
+use nook_agent::Said;
 use nook_test_support::TestRepo;
 use tokio::time::timeout;
 
@@ -13,7 +14,7 @@ use crate::scheduler::fixture::DEADLINE;
 use crate::scheduler::lead::fixture::{Run, TOML, Talks, app, project};
 use crate::scheduler::lead::issues::tests::stops;
 use crate::scheduler::lead::wake::NEVER_ANSWERED;
-use crate::scheduler::lead::wake::tests::{exits, message, wakes, wakes_nobody};
+use crate::scheduler::lead::wake::tests::{exits, looks, message, wakes, wakes_nobody};
 use crate::scheduler::{NewTask, Work};
 use crate::task::TaskState;
 
@@ -750,4 +751,58 @@ async fn a_lead_that_twice_does_nothing_about_a_task_is_told_of_it_again_once_th
     lets_deal(&deals, true).await;
     let told = is_told(&mut deals).await;
     assert!(told.contains("\nin app: task 1\n"), "{told}");
+}
+
+/// What the lead was started for can be over before it does anything, and that was not in vain.
+#[tokio::test]
+async fn a_task_that_is_over_by_itself_does_not_keep_the_lead_from_the_next_one() {
+    let mut deals = left_alone().await;
+    lets_deal(&deals, true).await;
+    for number in 1..=3 {
+        deals.runs(&[]).await;
+        let told = is_told(&mut deals).await;
+        assert!(
+            told.contains(&format!("\nin app: task {number}\n")),
+            "{told}"
+        );
+        deals.it.ends_turn(&deals.run).await;
+        exits(&deals.it, &deals.run).await;
+        let drops = deals.it.app.scheduler.drop_task(app(), id(number), None);
+        drops.await.unwrap();
+        wakes_nobody(&deals.it).await;
+    }
+    let said = deals.it.show().await.said;
+    assert!(!said.iter().any(|it| it == NEVER_ANSWERED), "{said:?}");
+}
+
+/// A person who breaks the answer off does not want the same again, and the next end is another one.
+#[tokio::test]
+async fn a_task_that_stops_again_for_the_same_cause_is_news_also_after_an_answer_was_broken_off() {
+    let mut deals = left_alone().await;
+    deals.runs(&[]).await;
+    lets_deal(&deals, true).await;
+    is_told(&mut deals).await;
+    deals.it.hears(&deals.run, Said::Interrupted).await.unwrap();
+    let again = deals.it.app.scheduler.retry(app(), id(1), None, None);
+    again.await.unwrap();
+    deals.it.app.end(id(1)).await;
+    exits(&deals.it, &deals.run).await;
+    let told = is_told(&mut deals).await;
+    assert!(told.contains("\nin app: task 1\n"), "{told}");
+}
+
+#[tokio::test]
+async fn what_kept_nook_from_waking_the_lead_is_over_once_the_lead_may_do_nothing() {
+    let deals = left_alone().await;
+    let database = deals.it.app.nook.database(&app());
+    fs::create_dir_all(&database).unwrap();
+    lets_deal(&deals, true).await;
+    looks(&deals.it).await;
+    let troubles = || {
+        let leads = &deals.it.app.scheduler.0.leads;
+        leads.wakes().troubles(&deals.it.lead).join(" ")
+    };
+    assert!(troubles().contains("cannot read the tasks of app"));
+    lets_deal(&deals, false).await;
+    assert_eq!(troubles(), "");
 }

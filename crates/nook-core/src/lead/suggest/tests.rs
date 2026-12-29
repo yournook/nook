@@ -83,6 +83,47 @@ fn an_issue_is_left_out_for_lack_of_room_only_if_the_list_is_full() {
 
 /// docs/lead.md#what-it-may-do-without-being-asked
 #[test]
+fn what_the_person_was_to_choose_stays_theirs_with_all_that_comes_after_it() {
+    let numbers = |list: &Suggestion| list.waiting().map(|it| it.read.number).collect::<Vec<_>>();
+    let mut read = given(&[1, 2, 3, 4, 5, 6]);
+    let blocks = |number, repository: Option<&str>| IssueRef {
+        repository: repository.map(str::to_owned),
+        number,
+    };
+    read.get_mut(&4).unwrap().blocked_by = vec![blocks(3, None)];
+    // This one is in another repository.
+    read.get_mut(&5).unwrap().blocked_by = vec![blocks(1, Some("yournook/api"))];
+    let mut asked_for = list(vec![task(1, &[]), task(2, &[])], &[]);
+    asked_for.share(false, &[], &read);
+    assert_eq!(numbers(&asked_for), [0; 0]);
+    assert_eq!(asked_for.for_person, BTreeSet::from([1, 2]));
+
+    // Also after a list that says nothing of it.
+    let mut between = list(vec![task(6, &[])], &[]);
+    between.share(true, &[asked_for.clone()], &read);
+    assert_eq!(numbers(&between), [6]);
+    let lists = [asked_for, between];
+    let tasks = [
+        task(4, &[]),
+        task(3, &[1]),
+        task(1, &[]),
+        task(5, &[]),
+        task(6, &[]),
+    ];
+    let mut later = list(tasks.to_vec(), &[]);
+    later.share(true, &lists, &read);
+    assert_eq!(numbers(&later), [5, 6]);
+    assert_eq!(later.for_person, BTreeSet::from([1, 3, 4]));
+
+    // What the person of another project was to choose says nothing.
+    let mut other = list(vec![task(1, &[])], &[]);
+    other.project = project("api");
+    other.share(true, &lists, &read);
+    assert_eq!(numbers(&other), [1]);
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
 fn a_later_list_takes_over_only_what_it_judges_in_its_own_project() {
     let promised = |name: &str| {
         let mut list = list((1..=5).map(|it| task(it, &[])).collect(), &[]);

@@ -76,6 +76,8 @@ pub(super) struct Stopped {
     pub(super) task: TaskId,
     /// Why it stopped, in one line. An agent or a program can have written a part of it.
     pub(super) text: String,
+    /// How many runs it has had. It can stop twice for the same cause.
+    runs: u32,
     /// Whether a lead has already left it to the person for the same causes. Such a task does not wait
     /// for the lead anymore.
     pub(super) is_left: bool,
@@ -427,12 +429,15 @@ impl Scheduler {
     /// The tasks of `project` that stopped and need somebody.
     fn stopped_in(&self, project: &Reached) -> Result<Vec<Stopped>, Error> {
         let tasks = Handle::current().block_on(self.tasks(&project.name))?;
+        let runs = self.open_store(&project.name)?.tasks()?.into_iter();
+        let runs: BTreeMap<_, _> = runs.map(|it| (it.id, it.runs)).collect();
         let stopped = tasks.into_iter().filter_map(|task| {
             let needs = task.needs_you.as_deref().filter(|it| has_stopped(it))?;
             Some(Stopped {
                 project: project.clone(),
                 task: task.id,
                 text: one_line(&described(needs).join("; ")),
+                runs: runs.get(&task.id).copied().unwrap_or_default(),
                 is_left: is_left(needs),
             })
         });
@@ -470,7 +475,12 @@ impl Scheduler {
             };
             let waiting = found.into_iter().filter(|it| !it.is_left);
             let tasks: Issues = waiting
-                .map(|it| (it.task.get(), digest_of(&it.text)))
+                .map(|it| {
+                    (
+                        it.task.get(),
+                        digest_of(&format!("{} {}", it.runs, it.text)),
+                    )
+                })
                 .collect();
             let of_project = news(told, &tasks);
             if !of_project.is_empty() {

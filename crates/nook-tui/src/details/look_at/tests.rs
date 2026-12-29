@@ -576,6 +576,14 @@ fn a_check_that_fails_again_and_another_review_are_new() {
         status.checks[0].job = Some(job);
         status
     };
+    let passed_beside_cut_off = |job: u64| {
+        let mut status = cut_off_on_github(1);
+        status.checks.retain(|check| check.name != "Mutants");
+        let mut checks = status.checks.iter_mut();
+        let passed = checks.find(|check| check.times_cut_off() == 0).unwrap();
+        passed.job = Some(job);
+        status
+    };
     let asked = |id: &str| {
         let requested = ReviewVerdict::ChangesRequested;
         let mut status = with_review(github(), "mika", requested, false);
@@ -593,6 +601,12 @@ fn a_check_that_fails_again_and_another_review_are_new() {
             true,
         ),
         ("another job cut off", cut_off(1), cut_off(2), false),
+        (
+            "another job that passed",
+            passed_beside_cut_off(1),
+            passed_beside_cut_off(2),
+            true,
+        ),
         ("the same review", asked("one"), asked("one"), true),
         ("another review", asked("one"), asked("two"), false),
         ("one of somebody else", asked("one"), approved_too, true),

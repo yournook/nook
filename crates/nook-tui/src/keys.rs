@@ -188,11 +188,15 @@ impl App {
         if self.screen()?.has_for_itself(key) {
             return None;
         }
-        let searches = match &self.details {
-            Some(details) => details.search.is_some(),
-            None => self.search.is_some(),
+        let kept = self.kept().filter(|_| screen == Screen::Closed);
+        let searches = match (kept, &self.details) {
+            (Some(view), _) => view.search.is_some(),
+            (None, Some(details)) => details.search.is_some(),
+            (None, None) => self.search.is_some(),
         };
-        self.settings.keys().action(screen, key, searches)
+        let action = self.settings.keys().action(screen, key, searches)?;
+        kept.is_none_or(|view| Self::works_in_kept(view, action))
+            .then_some(action)
     }
 
     /// Does what was clicked or chosen in the list of keys.

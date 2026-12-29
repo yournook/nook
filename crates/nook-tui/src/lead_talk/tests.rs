@@ -2,7 +2,9 @@ use std::time::Duration;
 
 use nook_core::protocol::{ClearedLead, Lead, LeadState, LeadStatus, Request, Response};
 use nook_core::terminal::TerminalSize;
-use ratatui::crossterm::event::{Event, KeyCode, MouseButton, MouseEventKind};
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
+};
 
 use super::{Asked, Over, Phase};
 use crate::app::{App, Bottom, Link};
@@ -310,6 +312,9 @@ fn a_click_in_the_terminal_types_again_and_the_wheel_scrolls_it() {
     mouse(&mut app, MouseEventKind::ScrollUp, at);
     let screen = shown(&mut app);
     assert!(screen.contains("↓ 3 more"), "{screen}");
+    mouse(&mut app, MouseEventKind::ScrollDown, at);
+    assert!(!shown(&mut app).contains(" more "));
+    mouse(&mut app, MouseEventKind::ScrollUp, at);
     assert_eq!(phase(&app), &Phase::Beside);
     click(&mut app, at);
     assert_eq!(phase(&app), &Phase::Typing);
@@ -330,8 +335,8 @@ fn the_keys_scroll_the_terminal_or_the_notes_whichever_is_shown() {
     press(&mut app, KeyCode::Char('j'));
     assert_eq!(back(&app), 1);
     press(&mut app, control('u'));
-    let half = back(&app) - 1;
-    assert!(half > 5, "{half}");
+    let rows = open_lead(&app).size.unwrap().rows.get();
+    assert_eq!(back(&app) - 1, usize::from(rows / 2));
     press(&mut app, control('d'));
     assert_eq!(back(&app), 1);
     press(&mut app, KeyCode::Char('g'));
@@ -396,6 +401,26 @@ fn the_text_of_the_terminal_and_of_the_notes_can_be_selected() {
     let area = app.hits.text(Place::Changes).unwrap();
     let place = drag(&mut app, (area.x, area.y), (area.x + 4, area.y));
     assert_eq!(place, Some(Place::Changes));
+
+    // What is behind the selection stays where it was scrolled to.
+    let mut app = beside();
+    app.clipboard.copies = true;
+    print_lead(
+        &mut app,
+        numbered("printed", 99).replace('\n', "\r\n").trim_end(),
+    );
+    shown(&mut app);
+    let area = app.hits.text(Place::Agent).unwrap();
+    let to = (area.x + 4, area.y);
+    mouse(
+        &mut app,
+        MouseEventKind::Down(MouseButton::Left),
+        (area.x, area.y),
+    );
+    mouse(&mut app, MouseEventKind::Drag(MouseButton::Left), to);
+    mouse(&mut app, MouseEventKind::ScrollUp, to);
+    mouse(&mut app, MouseEventKind::Up(MouseButton::Left), to);
+    assert!(open_lead(&app).parser.screen().scrollback() > 0);
 
     // One that asked for the mouse selects by itself.
     let mut app = talking();
@@ -620,8 +645,7 @@ fn a_conversation_that_was_cleared_somewhere_else_says_so() {
     let screen = shown(&mut app);
     for word in [
         "Conversation 1 is over, for example because somebody cleared it",
-        "In any directory, `",
-        "nook lead --group shop log 1",
+        "On the board of shop, v lists it and enter opens it.",
         "i goes to the next one, and begins it if nobody has",
     ] {
         assert!(screen.contains(word), "{word}: {screen}");
@@ -659,6 +683,7 @@ fn listed(cleared: &[u32]) -> Response {
         state: Some(LeadState::Waiting),
         lead: None,
         cleared: cleared.to_vec(),
+        ends: Vec::new(),
         error: None,
     };
     let leads = vec![
@@ -887,7 +912,7 @@ fn c_clears_the_conversation_and_what_the_daemon_says_then_stays_readable() {
     let screen = shown(&mut app);
     for word in [
         "Conversation 1 is cleared.",
-        "nook lead --group shop log 1",
+        "On the board of shop, v lists it and enter opens it.",
         "i begins a new one",
         "A process stayed there.",
         "src/lib.rs",
@@ -1137,6 +1162,90 @@ fn what_is_typed_before_the_lead_is_there_does_nothing() {
     let mut app = opens();
     press(&mut app, KeyCode::Esc);
     assert!(app.lead.is_none());
+}
+
+#[test]
+fn what_is_pasted_before_the_lead_is_there_is_not_lost_in_silence() {
+    let mut app = shop_board(Scheme::Plain, SIZE);
+    app.open_lead(of_group("shop"));
+    app.event(Event::Paste("check the coupon".to_owned()));
+    let expected = "The lead is not there yet, so it did not get this. esc goes back.";
+    assert_eq!(said(&app), expected);
+}
+
+#[test]
+fn the_help_over_a_lead_that_starts_has_its_keys() {
+    let mut app = shop_board(Scheme::Plain, SIZE);
+    app.open_lead(of_group("shop"));
+    app.open_help();
+    press(&mut app, KeyCode::Char('q'));
+    assert!(app.help.is_none() && app.lead.is_some());
+}
+
+#[test]
+fn enter_beside_the_lead_types_nothing_and_a_letter_without_a_meaning_says_nothing() {
+    let mut app = beside();
+    typed(&mut app);
+    press(&mut app, KeyCode::Char('x'));
+    assert_eq!(app.bottom, Bottom::Keys);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(phase(&app), &Phase::Typing);
+    assert_eq!(typed(&mut app), b"");
+}
+
+#[test]
+fn a_lead_that_is_gone_has_neither_the_mouse_nor_ctrl_g() {
+    let mut app = talking();
+    print_lead(&mut app, "\x1b[?1000h");
+    assert!(open_lead(&app).has_the_mouse());
+    tell_lead(&mut app, ended());
+    assert!(!open_lead(&app).has_the_mouse());
+    pauses(&mut app);
+    app.asks.clear();
+    press(&mut app, control('g'));
+    assert_eq!(phase(&app), &Phase::Over(Over::Ended));
+    assert!(app.asks.is_empty());
+}
+
+#[test]
+fn alt_with_a_letter_is_not_ctrl() {
+    let mut app = beside();
+    print_lead(&mut app, &numbered("printed", 99).replace('\n', "\r\n"));
+    shown(&mut app);
+    press(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('u'), KeyModifiers::ALT),
+    );
+    assert_eq!(open_lead(&app).parser.screen().scrollback(), 0);
+}
+
+#[test]
+fn a_key_that_is_released_types_nothing() {
+    let mut app = talking();
+    typed(&mut app);
+    let mut key = KeyEvent::from(KeyCode::Char('x'));
+    key.kind = KeyEventKind::Release;
+    app.event(Event::Key(key));
+    assert_eq!(typed(&mut app), b"");
+}
+
+#[test]
+fn how_the_lead_stood_before_it_is_cleared_does_not_count() {
+    let mut app = beside();
+    later(&mut app);
+    let asked = std::mem::take(&mut app.asks);
+    press(&mut app, KeyCode::Char('c'));
+    assert!(open_lead(&app).is_clearing);
+    let screen = shown(&mut app);
+    assert!(!screen.contains("i type"), "{screen}");
+    assert_eq!(listed_ways(&app)[0], None);
+    let now = Lead {
+        conversation: 2,
+        ..lead_of_projects(&["app"])
+    };
+    app.asks = asked;
+    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now)));
+    assert_eq!(phase(&app), &Phase::Beside);
 }
 
 #[test]

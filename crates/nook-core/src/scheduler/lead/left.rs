@@ -2,6 +2,7 @@
 //! and by a group that has other projects now or is dissolved.
 
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
@@ -216,7 +217,7 @@ impl Scheduler {
         let file = self.0.nook.lead_record(lead);
         let mut record = Record::read(&file)?;
         self.remove_all_copies(lead, &mut record)?;
-        record.talk = None;
+        record.end_talk(SystemTime::now());
         record.said.clear();
         record.is_silent = false;
         record.is_removed = false;

@@ -660,6 +660,7 @@ async fn a_project_that_leaves_ends_the_conversation_and_its_changes_are_kept() 
         assert!(!told.contains("api"), "{told}");
         let leads = it.app.scheduler.leads().await.unwrap();
         assert_eq!(leads.last().unwrap().cleared, [1]);
+        assert!(it.record().ended.contains_key(&1));
     }
 }
 

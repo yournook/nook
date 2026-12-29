@@ -27,7 +27,7 @@ a click: projects have keys: true
   wheel: 
 b click: help Some(Columns)
   wheel: 
-c click: closed, chosen Some(TaskId(9))
+c click: asks for ["Kept"]; closed, chosen Some(TaskId(9))
   wheel: 
 d click: 
   wheel: chosen Some(TaskId(16))

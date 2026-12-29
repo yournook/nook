@@ -10,7 +10,7 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use nook_agent::{Arg, Kind, Reader, StartContext};
 use nook_shell::Rules;
@@ -592,7 +592,7 @@ impl Scheduler {
     /// go back to the old conversation.
     async fn give_up_earlier(&self, lead: &LeadKey, record: &mut Record) -> Result<(), Error> {
         let mut without = record.clone();
-        if talk_of(&mut without).follows.take().is_none() {
+        if !without.end_earlier(SystemTime::now()) {
             return Ok(());
         }
         let (without, written) = self.write_lead(lead, without).await;

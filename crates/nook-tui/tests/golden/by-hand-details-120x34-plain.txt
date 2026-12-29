@@ -25,7 +25,7 @@
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
     ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃e ─╮
-    ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃   │
+    ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃s  │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃e  │
     ┃  space keys   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃   │
@@ -278,6 +278,7 @@
 27:29-29 bold
 27:52-52 bold
 27:115-115 bold
+27:116-116 dim
 27:119-119 dim
 28:4-4 bold
 28:115-115 bold

@@ -157,7 +157,7 @@ fn many_behind(count: u64) -> Vec<Task> {
 /// Chooses the task `number` in the open list of the closed ones.
 fn choose_closed(app: &mut App, number: u64) {
     let card = card_of(app, number);
-    app.select_closed(card);
+    app.select_closed(crate::closed::Chosen::Task(card));
 }
 
 /// Whether the dialog is open, and at which step.

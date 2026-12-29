@@ -1,10 +1,12 @@
 //! The examples of the messages for the lead of a project and that of a group.
 
+use std::time::{Duration, UNIX_EPOCH};
+
 use crate::operation::{Message, Said};
 use crate::protocol::samples::Samples;
 use crate::protocol::{
-    AddedTask, AskedTask, ClearedLead, Lead, LeadChange, LeadCopy, LeadKey, LeadState, LeadStatus,
-    LeadTask, Request, Response,
+    AddedTask, AskedTask, ClearedLead, Lead, LeadChange, LeadCopy, LeadEnd, LeadKey, LeadState,
+    LeadStatus, LeadTask, Request, Response,
 };
 use crate::reach::Reached;
 use crate::task::{TaskId, TaskState};
@@ -117,6 +119,10 @@ pub(crate) fn all() -> Samples {
         state,
         lead,
         cleared: vec![1],
+        ends: vec![LeadEnd {
+            conversation: 1,
+            ended_at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+        }],
         error: error.map(str::to_owned),
     };
     let left = Lead {

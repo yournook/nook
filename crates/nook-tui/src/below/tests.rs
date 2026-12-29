@@ -165,7 +165,7 @@ fn the_title_gives_way_down_to_a_rest_and_then_what_comes_last_is_left_out_whole
             let mut buffer = Buffer::empty(Rect::new(0, 0, 10, 4));
             draw_in(&mut buffer, app.look(), |ui| {
                 let inside = frame(ui, area, (&title, Hue::Blue), Some(&then), true);
-                look_at(ui, inside, &[]);
+                look_at(ui, inside, &[], "");
             });
             assert!(!text(&buffer).contains("then"));
         }
@@ -249,10 +249,15 @@ fn reason(name: &str, beside: &str, was_seen: bool) -> (Item, bool) {
 
 /// The two rows of `look at` with these reasons, in a box of this width.
 fn drawn(reasons: &[(Item, bool)], columns: u16) -> [String; 2] {
+    drawn_after("", reasons, columns)
+}
+
+/// The same after what has to be known first.
+fn drawn_after(first: &str, reasons: &[(Item, bool)], columns: u16) -> [String; 2] {
     let area = Rect::new(0, 0, columns, 2);
     let mut buffer = Buffer::empty(area);
     draw_in(&mut buffer, blank_app(Scheme::Plain).look(), |ui| {
-        look_at(ui, area, reasons);
+        look_at(ui, area, reasons, first);
     });
     let shown = text(&buffer);
     let mut rows = shown.lines().map(str::to_owned);
@@ -344,6 +349,41 @@ fn a_path_that_does_not_fit_beside_the_name_is_in_the_second_row_with_its_end() 
     assert_eq!(first, format!("look at  ● aa {}", ["word"; 7].join(" ")));
     assert!(second.trim().starts_with("word word word word word"));
     assert!(second.ends_with('…'), "{second}");
+}
+
+#[test]
+fn what_is_said_first_leaves_half_of_the_room_to_the_reasons() {
+    let reasons = [reason("lint", "", false)];
+    let [row, _] = drawn_after("the branch was rewritten", &reasons, 40);
+    assert_eq!(row.trim_end(), "look at  the branch was…  ● lint");
+}
+
+/// Everything else is about the commit from before them.
+#[test]
+fn what_a_person_committed_since_is_said_before_the_reasons() {
+    let (overview, results) = failed(1);
+    let mut app = answered(Scheme::Plain, with_new_commits(overview), results);
+    let rows = boxed(&mut app, SIZE);
+    let note = app.spaces.shown().selected_task().map(crate::by_hand::note);
+    let note = note.flatten().unwrap();
+    let expected = format!("look at  {note}  ● ");
+    assert!(rows[1].starts_with(&expected), "{expected}: {rows:?}");
+    // In little room, the reason still has half of it.
+    let rows = boxed(&mut app, (110, 34));
+    assert!(rows[1].contains('●'), "{rows:?}");
+}
+
+#[test]
+fn how_old_the_words_of_github_are_is_said_before_the_reasons() {
+    let failing = with_check(github(), "lint", PullRequestCheckOutcome::Failed);
+    let overview = unreachable_for(with_status(1, failing, 60), 12 * 60 + 30);
+    let results = results(&overview);
+    let mut app = answered(Scheme::Plain, overview, results);
+    let rows = boxed(&mut app, SIZE);
+    assert!(
+        rows[1].starts_with("look at  as of 12m ago  ● "),
+        "{rows:?}"
+    );
 }
 
 #[test]

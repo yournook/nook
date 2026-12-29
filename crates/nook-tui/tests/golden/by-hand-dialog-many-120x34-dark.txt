@@ -25,8 +25,8 @@
                      ││                                                                          │
                      ││                                                                          │
                      ││  enter recheck   esc cancel                                              │──── then  t resume ─╮
-                     │╰──────────────────────────────────────────────────────────────────────────╯s interrupted by     │
-                     ││            the user                                                                            │
+                     │╰──────────────────────────────────────────────────────────────────────────╯ped it the check     │
+                     ││                                      "test" was interrupted by the user                        │
                      ││ gates  ✓ test                                                               2 commits, 1 file  │
                      ││ Task number 12 with a second line                                                              │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -344,20 +344,30 @@
 26:118-119 red on panel
 27:21-21 line
 27:22-97 blue on panel
-27:98-98 dim on panel
-27:99-99 on panel
-27:100-110 dim on panel
-27:111-111 on panel
-27:112-113 dim on panel
+27:98-100 on panel bold
+27:101-101 on panel
+27:102-103 on panel bold
+27:104-104 on panel
+27:105-107 dim on panel
+27:108-108 on panel
+27:109-113 dim on panel
 27:114-118 on panel
 27:119-119 red on panel
 28:21-21 line
 28:22-22 red on panel
-28:23-34 on panel
-28:35-37 dim on panel
-28:38-38 on panel
-28:39-42 dim on panel
-28:43-118 on panel
+28:23-60 on panel
+28:61-66 dim on panel
+28:67-67 on panel
+28:68-70 dim on panel
+28:71-71 on panel
+28:72-82 dim on panel
+28:83-83 on panel
+28:84-85 dim on panel
+28:86-86 on panel
+28:87-89 dim on panel
+28:90-90 on panel
+28:91-94 dim on panel
+28:95-118 on panel
 28:119-119 red on panel
 29:21-21 line
 29:22-22 red on panel

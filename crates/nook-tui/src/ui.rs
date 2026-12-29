@@ -1,7 +1,7 @@
 //! What the screens are drawn with: areas that are cut into parts, and one handle that draws
 //! a part and notes what a click or the wheel does there.
 
-use nook_core::protocol::GroupId;
+use nook_core::protocol::{GroupId, LeadKey};
 use nook_core::pull_request::MergeMethod;
 use nook_core::queue::Priority;
 use nook_core::task::TaskId;
@@ -48,6 +48,8 @@ pub(crate) enum Does {
     AddProject,
     /// Chooses a task, or opens the one that is chosen.
     Task(Card),
+    /// Chooses a conversation that is over, or opens the one that is chosen.
+    Kept(LeadKey, u32),
     /// A column of the board.
     Column(Group),
     /// The board as one list.
@@ -116,6 +118,7 @@ impl Does {
                 | Self::Fold(_)
                 | Self::AddProject
                 | Self::Task(_)
+                | Self::Kept(..)
                 | Self::Item(_)
                 | Self::NextReason
         )

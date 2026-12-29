@@ -1099,3 +1099,28 @@ fn only_the_tables_for_the_terminal_count() {
     assert_eq!(app.settings.all().count(), Setting::ALL.len());
     assert!(columns(&row) > 0);
 }
+
+#[test]
+fn a_changed_key_finds_text_in_a_conversation_that_is_over_and_the_default_one_does_not() {
+    let mut app = crate::kept::tests::reading(b"one\r\ntwo\r\none more\r\n");
+    set(&mut app, "find = \"y\"\nnext_match = \"z\"\nhelp = \"f2\"");
+    let shown = screen(&mut app, LARGE);
+    assert!(
+        shown.contains("y find") && !shown.contains("next match"),
+        "{shown}"
+    );
+    // Nothing was looked for yet.
+    type_keys(&mut app, "/zN?");
+    assert!(matches!(app.bottom, Bottom::Keys) && app.help.is_none());
+
+    type_keys(&mut app, "yone\n");
+    let at = |app: &App| app.kept().unwrap().search.clone();
+    assert_eq!(at(&app).as_deref(), Some("one"));
+    assert!(screen(&mut app, LARGE).contains("z next match"));
+    // What is done to a task has no task here.
+    app.asks.clear();
+    type_keys(&mut app, "at");
+    assert!(app.asks.is_empty() && app.form.is_none() && app.talk.is_none());
+    app.key(KeyCode::F(2).into());
+    assert!(app.help.is_some());
+}

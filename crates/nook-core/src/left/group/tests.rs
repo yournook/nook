@@ -115,7 +115,10 @@ impl Unproven {
             proof,
             ..Members::default()
         });
+        let seen_at = all.each_ref().map(|it| it.seen_at);
         prove_by_files(&groups, &mut all, patience, ask).await;
+        // Nobody has asked again who is in the group, however long this took.
+        assert_eq!(all.each_ref().map(|it| it.seen_at), seen_at);
         all.map(|it| (!it.is_unsaid).then_some(it.proof == Proof::Proven))
     }
 }

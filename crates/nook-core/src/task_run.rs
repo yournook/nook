@@ -405,6 +405,9 @@ impl TaskRun<'_> {
                 }
                 let asked = self.ask_to_solve(store, task, loaded, &before.git, *conflict);
                 if let Some(task) = asked.await? {
+                    // The agent can wait for hours until it starts. What a person changes meanwhile
+                    // would be taken for a change by the task if the daemon stopped.
+                    store.forget_refs_read(task.id)?;
                     drop(before);
                     let solved = Box::pin(self.solve(store, &task, around, watch)).await?;
                     let Some(solved) = solved else {
@@ -872,16 +875,11 @@ impl TaskRun<'_> {
         .await
     }
 
-    async fn has_same_refs(&self, task: &Task, before: &Before) -> bool {
-        // Logged there if it fails.
-        let changed = self.changed_refs(task, before).await;
-        changed.is_ok_and(|changed| changed.changes.is_empty())
-    }
-
-    /// Whether the worktree of `task` is on its branch and holds exactly `commit`, or without one the
-    /// last commit of the branch, which has to have the recorded one, and no ref or setting of the
-    /// repository changed since `before`. What
-    /// cannot be found out counts as a change.
+    /// Whether the worktree of `task` is on its branch and holds exactly `commit`, and no ref or
+    /// setting of the repository changed since `before`. What cannot be found out counts as a change.
+    ///
+    /// Without a `commit`, it is the last one of the branch, which has to have the recorded one. The
+    /// gates run on it then, so of the refs only what [`refs::stops`] them counts.
     async fn is_unchanged(
         &self,
         task: &Task,
@@ -890,7 +888,12 @@ impl TaskRun<'_> {
         before: &Before,
         expected: Expected,
     ) -> bool {
-        if !self.has_same_refs(task, before).await {
+        // Logged there if it fails.
+        let Ok(changed) = self.changed_refs(task, before).await else {
+            return false;
+        };
+        let counts = |change| commit.is_some() || refs::stops(change, task);
+        if changed.changes.iter().any(counts) {
             return false;
         }
         let (git, branch) = (before.git.clone(), task.branch.clone());

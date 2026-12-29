@@ -19,7 +19,7 @@ fn a_conflict_with_the_base_branch_is_a_signal_that_names_the_branch_the_files_a
         ..conflict.clone()
     };
     let merged = UpdateConflict {
-        is_merged: true,
+        left_in: Some("c0ffee".to_owned()),
         ..conflict.clone()
     };
     let conflicts = "the last changes of main conflict in src/lib.rs, src/main.rs";

@@ -1196,10 +1196,10 @@ fn the_agent_is_asked_to_solve_a_conflict_once_until_a_person_begins_another_run
     };
     let retry = || by_nook(Trigger::AutoRetry);
     let taken = || Event::ChangesTaken(sample_built_on());
-    let conflict = |is_merged| {
+    let conflict = |is_merged: bool| {
         Event::UpdateConflicted(Box::new(UpdateConflict {
             base: Some("main".into()),
-            is_merged,
+            left_in: is_merged.then(|| "c0ffee".to_owned()),
             ..sample_conflict()
         }))
     };
@@ -1319,7 +1319,7 @@ fn an_agent_that_was_to_solve_a_conflict_got_the_text_only_if_it_was_heard_or_it
 fn a_merge_that_the_branch_has_without_being_solved_is_not_offered_again() {
     let conflict = UpdateConflict {
         base: Some("main".into()),
-        is_merged: true,
+        left_in: Some("c0ffee".to_owned()),
         ..sample_conflict()
     };
     let created = Event::TaskCreated(created("nook/1"));

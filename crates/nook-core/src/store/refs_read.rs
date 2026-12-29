@@ -147,18 +147,20 @@ impl EventStore {
             .map(drop)
     }
 
-    /// Forgets what the current run of the task `id` read, also of other projects, because what
-    /// changed since is recorded. What changes from now on is not from the task, until it reads
-    /// them again.
+    /// Forgets what the current run of the task `id` read, also of other projects, and how its last
+    /// step ended, because what changed since and that end are recorded. What changes from now on is
+    /// not from the task, until it reads them again.
     pub(crate) fn forget_refs_read(&mut self, id: TaskId) -> Result<(), Error> {
         self.keep(
             |of| of == id,
             |kept| {
                 kept.read = None;
                 kept.others.clear();
+                kept.ended = None;
             },
-        )
-        .map(drop)
+        )?;
+        lock(&self.folded).ended.remove(&id);
+        Ok(())
     }
 
     /// Keeps that the agent or the checks of the task `id` `ended` so, until that is recorded for

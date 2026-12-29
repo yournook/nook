@@ -273,7 +273,7 @@ async fn markers_that_the_agent_leaves_need_a_person_and_a_fix_solves_them_there
     let code = fixture.file_at(&commit, "code");
     assert!(code.contains("<<<<<<< ") && code.contains("mine"), "{code}");
     let conflict = task.base_conflict().unwrap();
-    assert!(conflict.is_merged);
+    assert!(conflict.is_merged());
     assert_eq!(conflict.files, ["code"]);
     let says = "the last changes of main are merged, but not solved in code";
     let expected = Some(format!("{says}{IN_VAIN}"));
@@ -353,6 +353,183 @@ async fn a_deleted_file_that_nobody_decided_about_needs_a_person_also_after_the_
     assert!(parents.ends_with(&format!(" {newer}")), "{parents}");
 }
 
+/// Git had left it there, so somebody took it away, also without `git rm`.
+#[tokio::test]
+async fn a_deleted_file_that_the_agent_deletes_too_is_solved() {
+    let fixture = Fixture::solving("$merge >&2 || true; rm code", "true", "");
+    let main = fixture.commit_on_github(|main| {
+        main.delete("code");
+    });
+
+    // Something of the task has to be left.
+    let task = fixture.run("echo mine > code; echo mine > own").await;
+
+    assert_eq!(fixture.times_asked(1), 1);
+    fixture.is_solved(&task, &main);
+}
+
+/// The drop commits the merge that is open, and only the index of the worktree said that nobody had
+/// decided.
+#[tokio::test]
+async fn what_nobody_decided_about_needs_a_person_also_after_a_drop_and_a_retry() {
+    let deletes = |main: &TestRepo| {
+        main.delete("code");
+    };
+    let changes = |main: &TestRepo| {
+        main.write("code", "theirs\n");
+    };
+    // Git leaves the file of the side that still has it, which is another one than before if the
+    // task deleted it.
+    for (own, others, decides) in [
+        (MINE, deletes as fn(&TestRepo), "git rm -q code"),
+        ("git rm -q code", changes, "echo both > code"),
+    ] {
+        let fixture = Fixture::solving("$merge >&2 || true; exit 1", "true", "");
+        let main = fixture.commit_on_github(others);
+        let task = fixture.run(own).await;
+        assert_eq!(task.state, TaskState::Error, "{own}: {}", task.reason);
+
+        let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
+        dropped.unwrap();
+
+        let head = fixture.head_of(1);
+        let parents = fixture.parents(&head);
+        assert!(parents.ends_with(&format!(" {main}")), "{own}: {parents}");
+        let retry = async |script: &str| {
+            let script = Some(script.to_owned());
+            let retried = fixture.scheduler.retry(project(), id(1), script, None);
+            retried.await.unwrap();
+            fixture.end(1).await
+        };
+        let task = retry("echo x > other").await;
+        assert_eq!(task.state, TaskState::NeedsReview, "{own}: {}", task.reason);
+        let says = "the last changes of main are merged, but not solved in code";
+        let said = fixture.said_about_base(1).await;
+        assert_eq!(said.as_deref(), Some(says), "{own}");
+
+        fixture.reject().await;
+        fixture.is_solved(&retry(decides).await, &main);
+    }
+}
+
+/// As if the daemon was killed between the two. The next run finds no trace of it in Git.
+#[tokio::test]
+async fn what_nobody_decided_about_is_recorded_before_the_commit_that_hides_it() {
+    let fixture = Fixture::solving("$merge >&2 || true", "true", "");
+    let main = fixture.commit_on_github(|main| {
+        main.delete("code");
+    });
+    let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON events
+                       WHEN NEW.kind = 'commit_recorded' AND EXISTS (
+                           SELECT 1 FROM events WHERE data LIKE '%its agent is asked once%')
+                       BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+    let store = fixture.store();
+    store.conn().execute_batch(refuses).unwrap();
+    let task = fixture.run(MINE).await;
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let parents = fixture.parents(&fixture.head_of(1));
+    assert!(parents.ends_with(&format!(" {main}")), "{parents}");
+    let accepts = "DROP TRIGGER refusal";
+    store.conn().execute_batch(accepts).unwrap();
+
+    let script = Some("echo x > other".to_owned());
+    let retried = fixture.scheduler.retry(project(), id(1), script, None);
+    retried.await.unwrap();
+
+    let task = fixture.end(1).await;
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    let says = "the last changes of main are merged, but not solved in code";
+    assert_eq!(fixture.said_about_base(1).await.as_deref(), Some(says));
+}
+
+/// Both sides add the same text, and only one of them can be executed.
+#[tokio::test]
+async fn a_conflict_about_the_mode_alone_is_solved_by_another_mode() {
+    let fixture = Fixture::solving("$merge >&2 || true", "true", "");
+    let main = fixture.commit_on_github(|main| {
+        main.write("run.sh", "same\n");
+        let mode = fs::Permissions::from_mode(0o755);
+        fs::set_permissions(main.path().join("run.sh"), mode).unwrap();
+    });
+    let task = fixture.run("echo same > run.sh; echo x > own").await;
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    assert_eq!(task.base_conflict().unwrap().files, ["run.sh"]);
+
+    fixture.reject().await;
+    let script = Some("chmod +x run.sh".to_owned());
+    let retried = fixture.scheduler.retry(project(), id(1), script, None);
+    retried.await.unwrap();
+
+    fixture.is_solved(&fixture.end(1).await, &main);
+}
+
+/// Nobody has decided about what `main` did to it, and the commit does not show that it is there.
+#[tokio::test]
+async fn a_file_that_the_task_took_out_of_git_needs_a_person_if_main_changed_it() {
+    let fixture = Fixture::solving("$merge >&2 || true", "true", "");
+    fixture.conflicts();
+    let own = "git rm -q --cached code; echo code > .gitignore; git add .gitignore; \
+               git commit -qm ignored";
+    let task = fixture.run(own).await;
+
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    assert_eq!(task.base_conflict().unwrap().files, ["code"]);
+}
+
+/// What was recorded before that commit says nothing then, because the index still says it.
+#[tokio::test]
+async fn what_is_staged_after_a_commit_that_failed_is_solved() {
+    let nested = "git init -q nested; git -C nested -c user.name=x -c user.email=x@x commit -q \
+                  --allow-empty -m x";
+    let fixture = Fixture::solving(&format!("$merge >&2 || true; {nested}"), "true", "");
+    let main = fixture.commit_on_github(|main| {
+        main.delete("code");
+    });
+    let task = fixture.run(MINE).await;
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert!(task.reason.contains("nested"), "{}", task.reason);
+    assert!(task.base_conflict().unwrap().is_merged());
+
+    let script = Some("rm -rf nested; git add code".to_owned());
+    let retried = fixture.scheduler.retry(project(), id(1), script, None);
+    retried.await.unwrap();
+
+    fixture.is_solved(&fixture.end(1).await, &main);
+}
+
+/// The branch does not have the newer commit then, so that one still has to be merged.
+#[tokio::test]
+async fn an_open_merge_with_an_older_commit_does_not_count_after_a_drop() {
+    let fixture = Fixture::solving("true", "true", "");
+    let older = fixture.conflicts();
+    fixture.run(MINE).await;
+    fixture.commit_on_github(|main| {
+        main.write("code", "newer\n");
+    });
+    fixture.reject().await;
+    fixture.solves(&format!("git merge {older} >&2 || true; exit 1"));
+    let script = Some("echo x > other".to_owned());
+    let retried = fixture.scheduler.retry(project(), id(1), script, None);
+    retried.await.unwrap();
+    let task = fixture.end(1).await;
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
+    dropped.unwrap();
+
+    assert!(!fixture.task().base_conflict().unwrap().is_merged());
+}
+
+/// The branch still has to get the merge.
+#[tokio::test]
+async fn a_conflict_that_is_not_from_the_merge_does_not_count_as_the_merge() {
+    let picks = "git cherry-pick \"${merge#git merge }\" >&2 || true";
+    let (_fixture, task, _) = asked(picks).await;
+
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    assert!(!task.base_conflict().unwrap().is_merged());
+}
+
 #[tokio::test]
 async fn the_gates_run_if_the_agent_does_not_know_its_conversation_anymore() {
     let solves = "echo \"no rollout found for thread id $session\" >&2; exit 1";
@@ -398,7 +575,7 @@ async fn what_does_not_have_the_merge_needs_a_person_and_the_reason_says_that_th
         assert_eq!(subject == "other", has_commit, "{solves}: {subject}");
         assert!(!subject.contains("conflict with"), "{solves}: {subject}");
         assert_eq!(fixture.file_at(&own, "code"), "mine", "{solves}");
-        assert!(!task.base_conflict().unwrap().is_merged, "{solves}");
+        assert!(!task.base_conflict().unwrap().is_merged(), "{solves}");
         let expected = Some(format!("{CONFLICTS}{IN_VAIN}"));
         assert_eq!(fixture.said_about_base(1).await, expected, "{solves}");
         let ended = fixture.ended().reason;
@@ -413,6 +590,35 @@ async fn an_agent_that_fails_after_its_commit_has_solved_it() {
     fixture.is_solved(&task, &main);
     let ended = fixture.ended().reason;
     assert!(ended.ends_with(NOTHING_LEFT), "{ended}");
+}
+
+/// Only a changed setting is a reason not to run the gates. Another ref is a signal, as in every run.
+#[tokio::test]
+async fn refs_that_a_person_makes_while_the_agent_solves_do_not_hide_what_it_committed() {
+    let fixture = Fixture::solving("", "true", "");
+    fixture.solves(&fixture.holds("solving", &format!("{SOLVES}; exit 1")));
+    let main = fixture.conflicts();
+    fixture.request_after(&[], MINE).await;
+    fixture.until_held("solving").await;
+    fixture.repo.git(&["branch", "by-hand"]);
+    fixture.repo.git(&["tag", "v1"]);
+    fixture.go("solving");
+
+    let task = fixture.end(1).await;
+
+    fixture.is_solved(&task, &main);
+    let ended = fixture.ended().reason;
+    assert!(ended.ends_with(NOTHING_LEFT), "{ended}");
+}
+
+#[tokio::test]
+async fn a_setting_that_an_agent_changes_before_it_fails_ends_the_task_with_that_agent() {
+    let sets = format!("{SOLVES}; git config core.hooksPath elsewhere; exit 1");
+    let (fixture, task, _) = asked(&sets).await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let last = fixture.changes(1).pop().unwrap();
+    assert_eq!(last.from, TaskState::Running, "{}", last.reason);
 }
 
 /// The end that was kept first says that the task is over. If the store fails for a moment during the
@@ -729,6 +935,56 @@ async fn a_daemon_that_is_killed_while_the_agent_works_leaves_everything_to_a_pe
         { &fixture.scheduler }.retry(project(), id(1), Some("echo both > code".to_owned()), None);
     retried.await.unwrap();
     fixture.is_solved(&fixture.end(1).await, &main);
+}
+
+/// The project is stopped right after the question, so the agent waits for its start.
+#[tokio::test]
+async fn what_a_person_changes_before_the_agent_starts_is_not_from_the_task_if_the_daemon_is_killed()
+ {
+    let fixture = Fixture::solving(SOLVES, "true", "");
+    fixture.conflicts();
+    let stops = "CREATE TRIGGER stop AFTER INSERT ON events
+                     WHEN NEW.data LIKE '%its agent is asked once%'
+                     BEGIN INSERT INTO project_stop (id, data) SELECT 1, stop FROM kept; END";
+    let mut store = fixture.store();
+    let stop = store
+        .stop_project(crate::stop::StoppedBy::User, None)
+        .unwrap();
+    let keeps = "CREATE TABLE kept (stop TEXT); INSERT INTO kept SELECT data FROM project_stop";
+    store.conn().execute_batch(keeps).unwrap();
+    store.start_project().unwrap();
+    store.conn().execute_batch(stops).unwrap();
+    fixture.request_after(&[], MINE).await;
+    let forgotten = move || {
+        let task = store.task(id(1)).unwrap();
+        let kept = store.kept(id(1)).unwrap();
+        let is_asked = task.state == TaskState::Running && task.runs == 2;
+        let is_forgotten = kept.read.is_none() && kept.ended.is_none();
+        let is_there = (is_asked && is_forgotten).then_some(());
+        is_there.ok_or(kept.ended.is_some())
+    };
+    spawn_blocking(move || wait_until(LONG, forgotten))
+        .await
+        .unwrap();
+    fixture.repo.git(&["config", "core.hooksPath", "elsewhere"]);
+    fixture.repo.git(&["branch", "by-hand"]);
+
+    // The first daemon does nothing anymore while the project is stopped.
+    recover(&NookDir::new(fixture.home.nook_dir()))
+        .await
+        .unwrap();
+
+    let task = fixture.task();
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let says = ["hookspath", "after the agent had finished"];
+    let is_said = says.iter().any(|it| task.reason.contains(it));
+    assert!(!is_said, "{}", task.reason);
+    let events = fixture.store().events(id(1)).unwrap();
+    let is_blamed = |event: &Event| matches!(event, Event::RefsChanged(_));
+    assert!(!events.iter().any(|it| is_blamed(&it.event)));
+    // It is still the stop of the person.
+    assert_eq!(fixture.store().stop().unwrap(), Some(stop));
+    assert!(!fixture.at("asked-1").exists(), "no agent started");
 }
 
 #[tokio::test]

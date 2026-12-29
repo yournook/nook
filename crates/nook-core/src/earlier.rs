@@ -299,7 +299,7 @@ pub(crate) fn update(
             built_on,
             files: lines(&merged.files),
             base,
-            is_merged: false,
+            left_in: None,
             not_asked: None,
         }));
     }

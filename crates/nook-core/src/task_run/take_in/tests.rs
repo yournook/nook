@@ -316,7 +316,7 @@ fn a_conflict_names_the_base_branch_and_the_files() {
         },
         files: vec!["added".to_owned()],
         base: Some("main".into()),
-        is_merged: false,
+        left_in: None,
         not_asked: None,
     };
     let says = "the last changes of main conflict in added";

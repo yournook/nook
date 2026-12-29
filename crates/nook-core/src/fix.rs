@@ -628,7 +628,7 @@ fn with_base(base: &str) -> String {
 /// than `limit` bytes for the files.
 fn merge(conflict: &UpdateConflict, why: &str, whose: &str, limit: usize) -> String {
     let files = room::listed(&conflict.files, limit).join("\n- ");
-    if conflict.is_merged {
+    if conflict.is_merged() {
         return format!(
             "This branch has the last changes of {whose} already, but the conflict with them is not \
              solved in these files:\n\n- {files}\n\nThey have conflict markers, or were committed while \
@@ -640,7 +640,9 @@ fn merge(conflict: &UpdateConflict, why: &str, whose: &str, limit: usize) -> Str
     format!(
         "{why} in these files:\n\n- {files}\n\nTo solve it, run `git merge {start}`, which has the \
          last changes of {whose}. The repository has it already, so fetch nothing. Do not rebase: \
-         Nook never forces a push."
+         Nook never forces a push. Git writes no conflict markers into some files, such as a picture or \
+         one that a side deleted. If such a file has to stay as Git leaves it, stage it with `git add` \
+         or commit the merge. Otherwise it counts as not solved."
     )
 }
 

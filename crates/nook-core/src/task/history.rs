@@ -721,7 +721,7 @@ impl History {
             // Something else was taken in right before, or the merge is there and not solved.
             self.runs.last_mut().expect("there is a run").has_solved = false;
         }
-        if conflict.is_merged {
+        if conflict.is_merged() {
             return;
         }
         let built_on = conflict.built_on;

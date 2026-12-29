@@ -155,7 +155,7 @@ impl TaskRun<'_> {
         (recorded, changes): (&CommitRecorded, &DiffSummary),
     ) -> Result<Option<Look>, Error> {
         let (task, base) = (store.task(id)?, loaded.base_branch());
-        if { task.base_conflict() }.is_some_and(|conflict| conflict.is_merged) {
+        if { task.base_conflict() }.is_some_and(UpdateConflict::is_merged) {
             // Its branch has a merge that is not solved. What came after that is not merged on top.
             return Ok(None);
         }

@@ -154,6 +154,18 @@ fn another_command_says_that_it_is_not_one() {
 }
 
 #[test]
+fn esc_on_the_board_first_ends_a_search() {
+    let mut app = drawn(132, 40);
+    type_keys(&mut app, "/a\n");
+    assert!(app.search.is_some());
+    press(&mut app, KeyCode::Esc);
+    assert!(app.search.is_none());
+    assert!(!matches!(app.bottom, Bottom::Message(_)));
+    press(&mut app, KeyCode::Esc);
+    assert!(matches!(app.bottom, Bottom::Message(_)));
+}
+
+#[test]
 fn esc_on_the_board_does_not_leave_and_says_to_press_q_twice() {
     let mut app = drawn(132, 40);
 

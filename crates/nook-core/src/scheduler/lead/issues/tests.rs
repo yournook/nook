@@ -6,10 +6,10 @@ use tokio::time::{Instant, timeout};
 
 use super::super::add_task::tests::{adds, asked as asked_for_a_task};
 use super::super::fixture::{Run, Talks, app, project};
-use super::super::hear::Chosen;
+use super::super::hear::{ADDS, NOT_CHOSEN, what_is_said_of};
 use super::*;
 use crate::lead::protocol::{LeftIssue, SuggestedTask};
-use crate::operation::Said;
+use crate::lead::suggest::Choice;
 use crate::project::group::ToGroup;
 use crate::queue::Priority;
 use crate::scheduler::PlannedTask;
@@ -125,7 +125,7 @@ fn types_keys(it: &Talks, keys: &str) {
 /// The person sends `line`. Returns what the lead is told with it, which has answered then.
 async fn sends(it: &Talks, run: &Run, line: &str) -> String {
     types(it, line);
-    let told = it.prompts(run).await;
+    let told = it.prompts_with(run, line).await;
     it.ends_turn(run).await;
     told
 }
@@ -174,8 +174,8 @@ async fn nothing_is_made_of_a_list_before_the_person_types_a_number_and_only_tha
     let told = suggests(&it, &run, list).await.unwrap();
     let lines = [
         &format!(
-            "{HEAD} Type only the numbers of those that you want to it, such as `1`, and Nook adds \
-                  them:"
+            "{HEAD} `nook lead suggestions` shows the whole text of each. Type only the numbers of \
+             those that you want to it, such as `1`, and Nook adds them:"
         ),
         "1 · #3 · Task of 3 · Nothing blocks it. · for: It works. · done when: A test shows it.",
         "2 · #4 · Task of 4 · Nothing blocks it. · for: It works. · done when: A test shows it.",
@@ -185,8 +185,10 @@ async fn nothing_is_made_of_a_list_before_the_person_types_a_number_and_only_tha
     assert_eq!(it.show().await.said, lines);
     it.ends_turn(&run).await;
     let told = sends(&it, &run, "what is 1?").await;
+    // It has written the rest itself.
+    assert!(told.contains("\n1 · #3 · Task of 3\n2 · #4"), "{told}");
     assert!(
-        told.contains(lines[1]) && !told.contains(lines[3]),
+        !told.contains("It works.") && !told.contains("left out #5"),
         "{told}"
     );
     assert_eq!(made(&it), [0; 0]);
@@ -194,7 +196,10 @@ async fn nothing_is_made_of_a_list_before_the_person_types_a_number_and_only_tha
     let told = sends(&it, &run, "1 2").await;
 
     let says = "Nook has added tasks 1, 2 from the issues #3, #4.";
-    assert!(told.contains(says) && !told.contains(HEAD), "{told}");
+    assert!(
+        told.starts_with(says) && !told.contains("your list"),
+        "{told}"
+    );
     let [first, second] = &tasks_of(&it, "app")[..] else {
         panic!("there are two tasks");
     };
@@ -240,6 +245,10 @@ async fn a_lead_cannot_choose_from_its_own_list() {
     let (it, _github, run) = suggested(&TWO).await;
     it.prompts(&run).await;
     it.ends_turn(&run).await;
+    // A command of it can start the hook with any text.
+    let told = it.prompts_with(&run, "1").await;
+    assert!(told.starts_with("If the person has chosen"), "{told}");
+    it.ends_turn(&run).await;
     assert_eq!(made(&it), [0; 0], "nobody has typed anything");
 
     // What the person types while it works is taken for no choice.
@@ -274,14 +283,49 @@ async fn a_lead_cannot_choose_from_its_own_list() {
     assert_eq!(made(&it), [4]);
 }
 
+/// The agent says nothing of a menu, and another session of it can send a message at any time.
+/// docs/lead.md#tasks-from-issues
+#[tokio::test]
+async fn a_number_that_was_typed_into_a_menu_chooses_nothing_later() {
+    let (it, _github, run) = suggested(&TWO).await;
+    types(&it, "1");
+    types(&it, "2");
+    let told = it.prompts_with(&run, "Is it done?").await;
+    assert!(!told.contains("Nook has added"), "{told}");
+    it.ends_turn(&run).await;
+    // The number is gone with that, also for a message that would have it.
+    let told = it.prompts_with(&run, "2").await;
+    assert!(told.contains("Nook has added none"), "{told}");
+    it.ends_turn(&run).await;
+    types(&it, "2");
+    let watch = it.program().terminal.watch.clone();
+    watch.in_session(|session, _| session.passes(Duration::from_secs(30)));
+    let told = it.prompts_with(&run, "2").await;
+    assert!(told.contains("Nook has added none"), "{told}");
+    it.ends_turn(&run).await;
+    assert_eq!(made(&it), [0; 0]);
+}
+
 /// docs/lead.md#tasks-from-issues
 #[tokio::test]
 async fn the_last_line_of_a_longer_message_chooses_nothing() {
     let (it, _github, run) = suggested(&TWO).await;
-    types_keys(&it, "Do not add these:\\\r1 2\r");
-    let told = it.prompts(&run).await;
-    assert!(told.contains("Nook has added none"), "{told}");
-    it.ends_turn(&run).await;
+    for (keys, text) in [
+        ("Do not add these:\\\r1 2\r", "Do not add these:\n1 2"),
+        // Ctrl+U leaves the row before.
+        ("Do not add these:\n1 3\x151 2\r", "Do not add these:\n1 2"),
+        // The keys look like the whole message, and the agent got more.
+        ("1 2\r", "Do not add these:\n1 2"),
+        // The person sees numbers and has typed something that Nook cannot read.
+        ("１ ２\r", "１ ２"),
+        ("4\x1b[D1 2\r", "1 2"),
+    ] {
+        types_keys(&it, keys);
+        let told = it.prompts_with(&run, text).await;
+        assert!(told.starts_with("If the person has chosen"), "{told}");
+        assert!(told.contains("Nook has added none"), "{told}");
+        it.ends_turn(&run).await;
+    }
     assert_eq!(made(&it), [0; 0]);
 }
 
@@ -292,6 +336,11 @@ async fn a_number_says_nothing_to_nook_as_long_as_there_is_no_list() {
     it.ends_turn(&run).await;
     let told = sends(&it, &run, "1").await;
     assert!(!told.contains("Nook has added"), "{told}");
+    // Nor if it is not sure, or if the lead works.
+    for _ in 0..2 {
+        let told = it.prompts_with(&run, "1").await;
+        assert!(!told.contains("Nook has added"), "{told}");
+    }
     assert_eq!(it.show().await.said, [""; 0]);
 }
 
@@ -300,9 +349,14 @@ async fn a_choice_that_comes_while_nook_is_busy_is_not_lost_without_a_word() {
     let (it, _github, run) = suggested(&TWO).await;
     it.app.scheduler.0.leads.set_message_limit(Duration::ZERO);
     let alone = it.seat().alone().await;
-    types(&it, "1");
-    let told = it.prompts(&run).await;
-    assert!(told.contains("Nook has added none"), "{told}");
+    // One that Nook could read, and one that it could not.
+    for line in ["1", "１"] {
+        types(&it, line);
+        let told = it.prompts_with(&run, line).await;
+        assert!(told.contains("Nook has added none"), "{told}");
+    }
+    let told = it.prompts_with(&run, "Is it done?").await;
+    assert!(!told.contains("Nook has added none"), "{told}");
     drop(alone);
     assert_eq!(made(&it), [0; 0]);
 }
@@ -315,16 +369,57 @@ async fn if_the_time_is_over_the_lead_is_told_that_the_tasks_are_being_added() {
     let tells = it.app.scheduler.blocking(move |this| {
         let so_far = std::sync::Mutex::new(None);
         let until = Instant::now() + Duration::from_secs(1000);
-        let chosen = Chosen {
-            numbers: vec![1],
-            is_sure: true,
-        };
-        this.before_message(&lead, &program, (false, &chosen), until, &so_far);
+        let choice = Choice::Numbers(vec![1]);
+        this.before_message(&lead, &program, (false, &choice), until, &so_far);
         so_far.into_inner().unwrap().unwrap()
     });
     let told: String = tells.await;
-    assert!(told.contains("is adding the tasks"), "{told}");
+    assert!(told.contains("Nook is adding them right now."), "{told}");
     assert_eq!(made(&it), [3]);
+}
+
+/// The time can be over before the first look at the issues. The lead could make the tasks itself then,
+/// and Nook would add them once more.
+#[tokio::test]
+async fn while_a_copy_is_brought_up_to_date_the_lead_is_told_what_becomes_of_the_numbers() {
+    // Of numbers that are sure, more is said once the copies are done, see `what_is_said_of`.
+    for (choice, starts) in [
+        (Choice::Unclear, NOT_CHOSEN),
+        (Choice::Nothing, "You are the lead of the project"),
+    ] {
+        let (it, _github, _run) = suggested(&TWO).await;
+        let (lead, program) = (it.lead.clone(), it.program());
+        let tells = it.app.scheduler.blocking(move |this| {
+            let so_far = std::sync::Mutex::new(None);
+            let until = Instant::now() + Duration::from_secs(1000);
+            this.before_message(&lead, &program, (false, &choice), until, &so_far);
+            so_far.into_inner().unwrap().unwrap()
+        });
+        let told: String = tells.await;
+        assert!(told.contains("the copy of app up to date"), "{told}");
+        assert!(told.starts_with(starts), "{told}");
+    }
+}
+
+#[test]
+fn a_lead_hears_of_numbers_before_nook_has_looked_for_them() {
+    let numbers = || Choice::Numbers(vec![1]);
+    for (choice, worked, has_list, says) in [
+        (numbers(), false, true, Some(ADDS)),
+        (numbers(), true, true, Some(NOT_CHOSEN)),
+        (numbers(), false, false, None),
+        (numbers(), true, false, None),
+        (Choice::Unclear, false, true, Some(NOT_CHOSEN)),
+        (Choice::Unclear, true, true, Some(NOT_CHOSEN)),
+        (Choice::Unclear, false, false, None),
+        (Choice::Nothing, false, true, None),
+        (Choice::Nothing, true, true, None),
+    ] {
+        let said = what_is_said_of(&choice, worked, || has_list);
+        assert_eq!(said, says, "{choice:?} {worked} {has_list}");
+    }
+    assert!(ADDS.contains("Never make them yourself."));
+    assert!(NOT_CHOSEN.contains("you never make them yourself"));
 }
 
 /// docs/lead.md#tasks-from-issues
@@ -343,6 +438,7 @@ async fn a_lead_gets_only_issues_that_count_and_are_no_task_yet() {
             labels: &["nook"],
             labeled: &[("nook", Some("noor"), 1)],
             blocked_by: &[(3, true)],
+            body: "A\u{202e}bidi text.",
             ..CountedIssue::new(5)
         },
         CountedIssue::new(6),
@@ -361,7 +457,10 @@ async fn a_lead_gets_only_issues_that_count_and_are_no_task_yet() {
 
     assert!(text.contains(" begin issue #3\n"), "{text}");
     assert!(
-        text.contains(" begin issue #5, blocked by #3, still open\n"),
+        text.contains(
+            " begin issue #5, written by eve, who may not write to the repository as far as Nook \
+             knows, blocked by #3, still open\n"
+        ),
         "{text}"
     );
     assert!(!text.contains(evil) && !text.contains("issue #6"), "{text}");
@@ -371,6 +470,21 @@ async fn a_lead_gets_only_issues_that_count_and_are_no_task_yet() {
     let list = asked("call-1", &[task(3, &[]), task(4, &[])], &[5]);
     let error = suggests(&it, &run, list).await.unwrap_err();
     assert!(error.contains("Nook has not given you issue #4"), "{error}");
+    // The person is told who wrote the text, and can read all of it.
+    let list = asked("call-1", &[task(3, &[]), task(5, &[])], &[]);
+    let told = suggests(&it, &run, list).await.unwrap();
+    let by = "2 · #5 · written by eve, who may not write";
+    assert!(told.contains(by), "{told}");
+    let whole = it.app.scheduler.lead_suggestions(it.lead.clone());
+    let shown = whole.await.unwrap();
+    for says in [
+        "issue #3, https://github.com/yournook/app/issues/3\n\nFix it\n\nIt is broken.",
+        by,
+        "bidi text.",
+        "what its agent is told after the issue:\n\nMend it.",
+    ] {
+        assert!(shown.contains(says), "{says}: {shown}");
+    }
 
     github.set_counted_issues(&[]);
     let text = reads(&it, &run).await;
@@ -586,7 +700,7 @@ async fn nothing_is_added_while_github_does_not_answer() {
         "{told}"
     );
     assert!(
-        told.contains("Bad Gateway") && told.contains(HEAD),
+        told.contains("Bad Gateway") && told.contains("still choose from your list for app"),
         "{told}"
     );
     assert_eq!(made(&it), [0; 0]);
@@ -617,7 +731,7 @@ async fn an_issue_that_becomes_a_task_right_before_the_tasks_are_made_gets_no_se
         another_makes(&it, 3).await;
         github.hand_out("text");
     };
-    let (told, ()) = tokio::join!(it.prompts(&run), another);
+    let (told, ()) = tokio::join!(it.prompts_with(&run, "1 2"), another);
     let says = "No task was made of issue #3: it is task 1 already.";
     assert!(told.contains(says), "{told}");
     // The other one waits for the task that is there.
@@ -641,7 +755,7 @@ async fn an_issue_that_is_closed_right_before_the_tasks_are_made_gets_none() {
         github.close_issue(3);
         github.hand_out("counts");
     };
-    let (told, ()) = tokio::join!(it.prompts(&run), closes);
+    let (told, ()) = tokio::join!(it.prompts_with(&run, "1 2"), closes);
     let says = "No task was made of issue #3: it is not open anymore.";
     assert!(told.contains(says), "{told}");
     assert_eq!(made(&it), [4]);
@@ -674,6 +788,76 @@ async fn nothing_is_added_after_a_task_that_is_never_done() {
     assert_eq!(made(&it), [3, 4]);
 }
 
+/// Somebody can add the blocker after the lead has read the issue.
+/// docs/lead.md#tasks-from-issues
+#[tokio::test]
+async fn an_issue_that_is_blocked_by_now_waits_for_the_task_of_its_blocker_or_is_not_added() {
+    let of = |blocked_by| CountedIssue {
+        blocked_by,
+        ..CountedIssue::new(3)
+    };
+    let four = CountedIssue::new(4);
+    let (it, github, run) = suggested(&TWO).await;
+    github.set_counted_issues(&[of(&[(9, true), (4, true)]), four]);
+    let told = sends(&it, &run, "1").await;
+    let why = "issue #3: it is blocked by #9, which is open and has no task that can still be done";
+    assert!(
+        told.contains(&format!("No task was made of {why}.")),
+        "{told}"
+    );
+    assert_eq!(made(&it), [0; 0]);
+    // The other one is closed now.
+    github.set_counted_issues(&[of(&[(9, false), (4, true)]), four]);
+    sends(&it, &run, "1 2").await;
+    let tasks = tasks_of(&it, "app");
+    let task = |issue: u64| {
+        let mut tasks = tasks.iter();
+        tasks.find(|it| it.issue.as_ref().unwrap().number == issue)
+    };
+    let (three, four) = (task(3).unwrap(), task(4).unwrap());
+    assert_eq!(
+        (&three.after[..], &four.after[..]),
+        (&[four.id][..], &[][..])
+    );
+}
+
+/// The lead can suggest what waits for a task that is there already, and nothing that waits for nobody.
+#[tokio::test]
+async fn a_list_with_a_blocked_issue_is_kept_only_if_its_blocker_has_a_task() {
+    let blocked = CountedIssue {
+        blocked_by: &[(4, true)],
+        ..CountedIssue::new(3)
+    };
+    let (it, _github, run) = lead(&[blocked, CountedIssue::new(4)]).await;
+    reads(&it, &run).await;
+    let error = suggests(&it, &run, asked("call-1", &[task(3, &[])], &[4]))
+        .await
+        .unwrap_err();
+    assert!(
+        error.starts_with("issue #3: it is blocked by #4, which is open"),
+        "{error}"
+    );
+    another_makes(&it, 4).await;
+    reads(&it, &run).await;
+    let list = asked("call-1", &[task(3, &[])], &[]);
+    suggests(&it, &run, list).await.unwrap();
+    it.ends_turn(&run).await;
+    sends(&it, &run, "1").await;
+    let tasks = tasks_of(&it, "app");
+    assert_eq!(made(&it), [4, 3]);
+    assert_eq!(tasks[1].after, [tasks[0].id]);
+}
+
+#[tokio::test]
+async fn whoever_asks_for_the_whole_text_of_no_list_is_told_so() {
+    let it = Talks::new();
+    let asks = || it.app.scheduler.lead_suggestions(it.lead.clone());
+    let error = describe(&asks().await.unwrap_err());
+    assert!(error.contains("nobody has talked"), "{error}");
+    let (_, _run) = it.start_heard().await;
+    assert_eq!(asks().await.unwrap(), NONE_WAITS);
+}
+
 /// docs/lead.md#tasks-from-issues
 #[tokio::test]
 async fn an_issue_whose_task_was_dropped_gets_no_other_one() {
@@ -699,7 +883,7 @@ async fn after_a_daemon_was_killed_before_the_tasks_the_list_is_there_and_none_o
     github.hold_next_answer("counts");
     types(&it, "1 2");
     {
-        let mut hears = std::pin::pin!(it.hears(&run, Said::Prompted));
+        let mut hears = std::pin::pin!(it.prompts_with(&run, "1 2"));
         let asks = until("the issues are asked for", || {
             github.held("counts").exists()
         });
@@ -902,7 +1086,7 @@ async fn nothing_is_added_for_a_project_that_leaves_the_group_while_its_issues_a
         leaves.await.unwrap();
         github.hand_out("counts");
     };
-    let (_, ()) = tokio::join!(it.hears(&run, Said::Prompted), leaves);
+    let (_, ()) = tokio::join!(it.prompts_with(&run, "1"), leaves);
     assert_eq!(tasks_of(&it, "api"), []);
     // It gets no issue of that project anymore.
     let error = reads_with(&it, &run, Some("api"), None).await.unwrap_err();

@@ -221,9 +221,20 @@ impl Talks {
         session: &str,
         said: Said,
     ) -> Result<Response, String> {
+        self.hears_text(run, session, None, said).await
+    }
+
+    async fn hears_text(
+        &self,
+        run: &Run,
+        session: &str,
+        text: Option<&str>,
+        said: Said,
+    ) -> Result<Response, String> {
         let message = Message {
             session: Some(session.to_owned()),
             transcript: Some(self.transcript(session)),
+            text: text.map(str::to_owned),
             said,
         };
         let hears = self.app.scheduler.hear(run.secret(), message);
@@ -235,6 +246,16 @@ impl Talks {
     /// told.
     pub(super) async fn prompts(&self, run: &Run) -> String {
         match self.hears(run, Said::Prompted).await.unwrap() {
+            Response::PromptAnswered { text } => text,
+            other => panic!("expected a text, got {other:?}"),
+        }
+    }
+
+    /// The same for a message of which the hook says this `text`.
+    pub(super) async fn prompts_with(&self, run: &Run, text: &str) -> String {
+        let session = run.session();
+        let hears = self.hears_text(run, &session, Some(text), Said::Prompted);
+        match hears.await.unwrap() {
             Response::PromptAnswered { text } => text,
             other => panic!("expected a text, got {other:?}"),
         }

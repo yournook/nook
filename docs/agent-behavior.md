@@ -833,6 +833,13 @@ besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
   after a new commit on `main`, it named that commit and said that its copy was updated.
   **tried**. Nook assumes that it also gets what a hook with exit code 0 prints that is no JSON,
   and uses that if there is no answer: the command ends with `|| echo '...'`. **Not tried**.
+- The input of this hook has the text of the message in `prompt`, as its documents say. Nook takes the
+  first 200 characters, and compares numbers in it with the ones that the person typed, to
+  [choose tasks from issues](lead.md#tasks-from-issues). Without the field, nothing can be chosen, and the
+  lead tells the person to type the numbers again. **Not tried**.
+- Nook keeps `additionalContext` below 10,000 characters, because Claude Code is said to give the agent
+  only a preview of about 2,000 of a longer one. **Not tried**. What became of a choice comes first in it,
+  and a last sentence says how many lines Nook left out.
 - Nook also assumes that exit code 2 of this hook refuses the message. So the command never ends
   with it, whatever happens to `nook`. **Not tried**.
 - `--mcp-config <file>` with one server, `{"mcpServers": {"nook_<ID>": {"type": "stdio", "command":
@@ -1433,7 +1440,7 @@ The hooks. Codex sends their events in the interactive program too, because it h
 | --- | --- | --- |
 | `SessionStart` | 10 | The program runs, and this is its ID. |
 | `PreToolUse` | 10, `onFailure = "block"` | An operation in a turn. |
-| `UserPromptSubmit` | 65, `additionalContextLimit = 20000` | A message of the person. Codex waits for the answer, whose `additionalContext` the agent gets, as Claude Code does. |
+| `UserPromptSubmit` | 65, `additionalContextLimit = 20000` | A message of the person. Codex waits for the answer, whose `additionalContext` the agent gets, as Claude Code does. Nook takes the beginning of the message from `prompt`, as with Claude Code. **Not tried**. |
 | `Stop` | 65 | The turn is over, and the copy is looked at. |
 | `Interrupt` | 3 | The person has ended the turn. |
 

@@ -267,6 +267,7 @@ fn requests() -> Vec<Request> {
             message: Message {
                 session: Some("caca5620".to_owned()),
                 transcript: Some("/u/caca5620.jsonl".into()),
+                text: Some("1 3".to_owned()),
                 said: Said::Prompted,
             },
         },
@@ -275,6 +276,7 @@ fn requests() -> Vec<Request> {
             message: Message {
                 session: Some("caca5620".to_owned()),
                 transcript: None,
+                text: None,
                 said: Said::Notifies { needs_answer: true },
             },
         },
@@ -304,6 +306,7 @@ fn requests() -> Vec<Request> {
                 lead: lead.clone(),
                 conversation: 2,
             },
+            Request::ShowLeadSuggestions { lead: lead.clone() },
             Request::ShowLeadPlan {
                 lead: lead.clone(),
                 conversation: None,

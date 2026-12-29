@@ -468,6 +468,7 @@ fn what_its_hook_says_of_the_conversation_is_kept() {
     let said = |session: Option<&str>, transcript: Option<&str>| Message {
         session: session.map(str::to_owned),
         transcript: transcript.map(PathBuf::from),
+        text: None,
         said: Said::Started,
     };
     let kept = |it: &Played| {

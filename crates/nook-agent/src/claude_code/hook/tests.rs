@@ -215,11 +215,12 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
             "session_id": "s", "transcript_path": "/t/s.jsonl", "cwd": "/w",
             "hook_event_name": event, "tool_name": "Read",
             "tool_input": { "file_path": "/w/a" }, "tool_use_id": "t1",
-            "tool_response": "the content",
+            "tool_response": "the content", "prompt": "1 3",
         });
         let message = Message {
             session: Some("s".to_owned()),
             transcript: Some("/t/s.jsonl".into()),
+            text: (said == Said::Prompted).then(|| "1 3".to_owned()),
             said,
         };
         assert_eq!(
@@ -228,6 +229,24 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
             "{event}"
         );
     }
+}
+
+/// The daemon needs only what a person can choose with. A text that was cut off is never only numbers.
+#[test]
+fn a_message_goes_to_nook_only_with_its_beginning_and_also_without_a_text() {
+    let long = "1".repeat(201);
+    for (prompt, text) in [
+        (json!("1".repeat(200)), Some("1".repeat(200))),
+        (json!(long), Some("1".repeat(200) + "…")),
+        (json!(1), None),
+        (Value::Null, None),
+    ] {
+        let input = json!({ "hook_event_name": "UserPromptSubmit", "prompt": prompt });
+        let message = (HOOK.read)(input.to_string().as_bytes()).unwrap();
+        assert_eq!((message.text, message.said), (text, Said::Prompted));
+    }
+    let message = (HOOK.read)(br#"{"hook_event_name":"UserPromptSubmit"}"#).unwrap();
+    assert_eq!((message.text, message.said), (None, Said::Prompted));
 }
 
 /// #644: such a command changes files after its call is over.

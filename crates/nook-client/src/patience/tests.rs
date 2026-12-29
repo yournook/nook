@@ -115,6 +115,7 @@ fn a_talk_with_a_lead_has_no_limit_and_its_start_a_long_one() {
         draft,
         read,
         suggest,
+        Request::ShowLeadSuggestions { lead: lead() },
         Request::ShowLeadPlan {
             lead: lead(),
             conversation: None,

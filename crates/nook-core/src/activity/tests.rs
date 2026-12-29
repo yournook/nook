@@ -317,6 +317,11 @@ fn has_message(parts: &[&str]) -> bool {
 }
 
 #[test]
+fn what_ctrl_u_leaves_in_an_earlier_row_is_a_message() {
+    assert!(has_message(&["fix it\nnow\x15", "\r"]));
+}
+
+#[test]
 fn a_line_with_text_is_a_message_once_it_is_sent() {
     let sent: [&[&str]; 9] = [
         &["fix it\r"],
@@ -371,6 +376,16 @@ fn a_line_that_may_not_be_a_whole_new_message_is_not_sure() {
         ("", "/model\r2", true),
         ("", "/model\r21 3\r", false),
         ("", "a/b\r1 3\r", true),
+        // The editor erases only in the row of the cursor, and the row before that stays.
+        ("", "Do not add these:\n1 3\x151 2\r", false),
+        ("", "Do not add these:\n1 3\x15\x15\x7f1 2\r", false),
+        ("", "Do not add these: \x151 2\r", true),
+        // What these keys leave depends on where the cursor is: Ctrl+A, Ctrl+K, Ctrl+W, and Tab.
+        ("", "1 3 4\x01\x0b1 2\r", false),
+        ("", "1 3 4\x171 2\r", false),
+        ("", "1\t2\r", false),
+        // It holds only for the line that it is in.
+        ("", "a\x17\r1 3\r", true),
     ] {
         let mut session = Session::new(at(0), false);
         session.typed(before.as_bytes(), at(0));
@@ -381,11 +396,58 @@ fn a_line_that_may_not_be_a_whole_new_message_is_not_sure() {
     }
 }
 
+/// A client sends such a key alone. After it, the cursor can be anywhere, or another message is there.
+/// docs/lead.md#tasks-from-issues
+#[test]
+fn no_key_makes_a_line_sure_again_after_an_escape_sequence() {
+    // Shift+Enter, Alt+Enter, an arrow, Alt+Backspace, Escape twice, and a paste.
+    for escape in [
+        "\x1b[13;2u",
+        "\x1b\r",
+        "\x1b[D",
+        "\x1b\x7f",
+        "\x1b\x1b",
+        "\x1b[200~4\x1b[201~",
+    ] {
+        for erases in [
+            "",
+            "\x15",
+            "\x03",
+            "\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f",
+        ] {
+            let mut session = Session::new(at(0), false);
+            for part in ["4", escape, erases, "1 2\r"] {
+                session.typed(part.as_bytes(), at(0));
+            }
+            let line = session.take_line().unwrap();
+            assert!(!line.is_sure, "{escape:?} {erases:?}");
+            session.typed(b"1 2\r", at(0));
+            assert!(session.take_line().unwrap().is_sure, "{escape:?}");
+        }
+    }
+}
+
+/// It went into a menu, of which the agent says nothing.
+#[tokio::test(start_paused = true)]
+async fn a_line_of_which_the_agent_says_nothing_for_a_while_is_dropped() {
+    for (seconds, is_there) in [(29, true), (30, false)] {
+        let mut session = Session::new(at(0), false);
+        session.typed(b"1\r", at(0));
+        tokio::time::advance(Duration::from_secs(seconds)).await;
+        assert_eq!(session.take_line().is_some(), is_there, "{seconds}");
+    }
+}
+
 #[test]
 fn the_last_line_that_a_person_sent_is_there_once() {
     for (parts, expected) in [
         (&["1 3\r"][..], Some("1 3")),
         (&["1", " ", "4\x7f3", "\r"], Some("1 3")),
+        // Backspace erases a whole character, however many bytes it has.
+        (&["é1", "\x7f\x7f", "1 3あ😀\x7f\x7f\r"], Some("1 3")),
+        (&["\x7f1\x7f\x7f2\r"], Some("2")),
+        (&["1 4\x151 3\r"], Some("1 3")),
+        (&["1 4\x031 3\r"], Some("1 3")),
         (&["1\r", "2\r"], Some("2")),
         (&["1\r", "fix it"], Some("1")),
         // Whoever leaves with it did not send the one before to anybody anymore.

@@ -10,8 +10,8 @@ use serde_json::{Map, Value, json};
 
 use super::{ClaudeCode, lead, reads, resume, sandbox};
 use crate::operation::{
-    MARGIN, PROMPT_LIMIT, end_hook_command, hook_command, path_in, prompt_hook_command,
-    tell_by_code, tell_with_message, text_of, unknown,
+    MARGIN, PROMPT_LIMIT, beginning_of, end_hook_command, hook_command, path_in,
+    prompt_hook_command, tell_by_code, tell_with_message, text_of, unknown,
 };
 use crate::options::{WithValue, take};
 use crate::sandbox::check_programs;
@@ -190,7 +190,11 @@ struct Input {
 enum HookEvent {
     SessionStart,
     /// The agent gets the message once the hook has ended.
-    UserPromptSubmit,
+    UserPromptSubmit {
+        /// The message. What is no text counts as missing.
+        #[serde(default)]
+        prompt: Value,
+    },
     PreToolUse(Call),
     PostToolUse(Ended),
     PostToolUseFailure(Ended),
@@ -271,9 +275,13 @@ fn read(input: &[u8]) -> Result<Message, String> {
         call: ended.call,
         end,
     };
+    let mut text = None;
     let said = match input.event {
         HookEvent::SessionStart => Said::Started,
-        HookEvent::UserPromptSubmit => Said::Prompted,
+        HookEvent::UserPromptSubmit { prompt } => {
+            text = beginning_of(&prompt);
+            Said::Prompted
+        }
         HookEvent::PreToolUse(call) => Said::Asks {
             call: call.tool_use_id.clone(),
             operation: operation(call)?,
@@ -301,6 +309,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
     Ok(Message {
         session: input.session_id,
         transcript: input.transcript_path,
+        text,
         said,
     })
 }

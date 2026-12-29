@@ -863,6 +863,12 @@ pub enum Request {
         #[serde(flatten)]
         list: AskedSuggestion,
     },
+    /// Asks for the tasks that a lead suggests from issues and that the person can still choose, with the
+    /// whole text of each issue and each prompt. It answers [`Response::LeadAnswered`].
+    ShowLeadSuggestions {
+        #[serde(flatten)]
+        lead: LeadKey,
+    },
     /// Asks for a plan that a lead has drafted. It answers [`Response::LeadPlan`].
     ShowLeadPlan {
         #[serde(flatten)]
@@ -1219,9 +1225,10 @@ pub enum Response {
     /// The answer to [`Request::DraftLeadPlan`], [`Request::ShowLeadPlan`], and
     /// [`Request::TurnDownLeadPlan`].
     LeadPlan(LeadPlan),
-    /// The answer to [`Request::ReadLeadIssues`] and [`Request::SuggestLeadTasks`].
+    /// The answer to [`Request::ReadLeadIssues`], [`Request::SuggestLeadTasks`], and
+    /// [`Request::ShowLeadSuggestions`].
     LeadAnswered {
-        /// What the lead reads.
+        /// What the lead reads, or the person. It can have any characters in it.
         text: String,
     },
     /// The answer to [`Request::ListLeadTasks`].

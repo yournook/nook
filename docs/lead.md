@@ -16,6 +16,7 @@ It shows the terminal of the lead, like [a conversation about a task](terminal-u
 | `nook lead list` | Lists the conversations with the lead of the current project. |
 | `nook lead log [number]` | Prints what was on the screen in a conversation, or in the last one. Use `nook lead log 2 \| less -R` for a long one. |
 | `nook lead plan [number]` | Shows [a plan](#a-plan-of-several-tasks) that the lead has drafted, and creates its tasks if you agree. |
+| `nook lead suggestions` | Shows the [tasks that the lead suggests from issues](#tasks-from-issues), with the whole text of each issue and each prompt. |
 | `nook lead status` | Shows how the leads of all projects and groups stand, with `--json` [as JSON](status-json/lead.md). |
 
 **With `--group shop`, each of them is about the lead of the group `shop`,** from any directory. `nook lead status --group shop` shows only that one. What this page says about the lead of a project holds for that of a group too, except for [what is different](#the-lead-of-a-group).
@@ -81,13 +82,15 @@ Nook checks a plan when the lead drafts it, and tells the lead each mistake with
 Ask the lead which issues can begin, for example "which issues should we do next?". It reads the open issues of the project on GitHub and suggests at most 5 tasks. **No task is made before you choose it.** There is nothing to turn on, and the lead does not look at the issues before you ask.
 
 ```text
-The lead suggests tasks from the issues of app. Type only the numbers of those that you want to it, such as `1`, and Nook adds them:
+The lead suggests tasks from the issues of app. `nook lead suggestions` shows the whole text of each. Type only the numbers of those that you want to it, such as `1`, and Nook adds them:
 1 · #52 · Retry failed uploads · Nothing blocks it. · for: Uploads survive a short loss of the network. · done when: A test cuts the connection and the upload ends.
-2 · #57 · Show the retries · It changes the same file as #52. · for: People see why an upload is slow. · done when: The list names the number of retries.
+2 · #57 · written by eve, who may not write to the repository as far as Nook knows · Show the retries · It changes the same file as #52. · for: People see why an upload is slow. · done when: The list names the number of retries.
 left out #53: it does not say when it is done
 ```
 
 Type `1 2` or `1,2` to the lead and press Enter, and nothing else in that message. Nook adds these tasks and tells the lead, and the notes of `nook lead` and `nook lead status` say so too. The list also stands there until each of its tasks is made.
+
+**`nook lead suggestions` shows everything that the agent of each task would get:** the whole text of the issue as the lead has read it, and the whole prompt. Run it in another terminal, for a project in its directory. Do that before you choose an issue that says `written by`: it counts only because somebody put the label on it, and its text is that of somebody who may not write to the repository. If the text changes after the lead has read it, no task is made.
 
 **Nook decides which issues the lead gets, and not the lead.** Anybody can write an issue in a public repository, and its text can try to steer the lead. So an issue counts only if it is open, if there was never a task for it, and if one of these is true:
 
@@ -99,9 +102,10 @@ Being a member of the organization is not enough: Nook asks GitHub for the right
 - **Every task says what it is for and when it is done.** Nook refuses a list in which that is missing, or the reason. It is in the prompt of the task, after what the lead wrote. The agent of the task also gets the text of the issue.
 - **For each issue that it leaves out, the lead has to say why.** You see that below the list, also if it suggests nothing.
 - **Tasks that would change the same files wait for each other** if the lead says so. Nook refuses an order in which they would wait in a circle. If you choose a task but not the one that it comes after, it is not added, unless that one is a task already. The lead can order only the tasks of its list, and not after others that are in the queue.
+- **A task waits for the issues that block its own on GitHub,** as [one from the label](terminal-ui/issues.md#tasks-from-a-label) does: for each open one under "Blocked by" that has a task, or gets one from the same choice. If one has none, or if somebody dropped its task, the blocked issue is not added, and Nook names the one that blocks it. That also holds if somebody added it after the lead read the issue. Nook looks at this only when you choose: later changes on GitHub do not change what the task waits for.
 - **Nook looks at each issue again when you choose it.** It adds none for an issue that is closed, that changed after the lead read it, that does not count anymore, or that is a task by now. The others are added all the same, those of one project together in one step: if the daemon is killed meanwhile, all of them are there or none. What is not there is still in the list, and you can type the numbers again. A task is not added either if it comes after one that was dropped, because it would wait for ever.
 - **One issue never gets two tasks this way,** also if the label makes one at the same moment. If you dropped its task, make the next one yourself, with `nook run --issue 52`.
-- **Only what you type to the lead chooses.** Nook reads it from the keys that reach the terminal, and not from what the lead says. So numbers that you paste do not count, and neither do numbers with other words, also in another line of the message. They have to be typed after the last answer, so that you have seen the list. If you began to type them before that, or right after a command such as `/model`, Nook adds nothing and has the lead tell you to type them again. Numbers that answer a question of its program, such as one for a permission, choose nothing.
+- **Only what you type to the lead chooses.** Nook reads it from the keys that reach the terminal, and the program of the lead has to say within 30 seconds that it got just these numbers. So a number that you type into a menu chooses nothing, and neither do numbers with other words, also in another line of the message. They have to be typed after the last answer, so that you have seen the list. Nook adds nothing and has the lead tell you to type them again if you pasted them, if you used an arrow key or a key that erases more than one character or the row, if they are other digits than `0` to `9`, if you began to type them before the last answer, or right after a command such as `/model`. Numbers that answer a question of its program, such as one for a permission, choose nothing.
 - **While a list waits, a message that is only a number is a choice.** If you mean something else by it, write a word too. A task that you did not want can be cancelled with `nook task drop`.
 - **A later list takes the place of an earlier one for the same project.** The numbers go on, so an old number never means a new task. If the conversation is over, its lists are gone: ask again.
 

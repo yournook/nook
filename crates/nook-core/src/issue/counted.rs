@@ -37,7 +37,9 @@ const FRAGMENT: &str = "fragment counted on Issue {
   author { login }
   repository { nameWithOwner }
   labels(first: 100) { nodes { name } }
-  blockedBy(first: 50) { nodes { number state repository { nameWithOwner } } }
+  blockedBy(first: 50) {
+    pageInfo { hasNextPage } nodes { number state repository { nameWithOwner } }
+  }
   timelineItems(last: 100, itemTypes: [LABELED_EVENT, RENAMED_TITLE_EVENT]) {
     nodes {
       __typename
@@ -51,8 +53,19 @@ const FRAGMENT: &str = "fragment counted on Issue {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Counted {
     pub(crate) issue: Issue,
+    /// Who wrote it, if it counts only because somebody has chosen it with the label.
+    pub(crate) stranger: Option<String>,
     /// The issues that GitHub lists under "Blocked by" and that are still open.
     pub(crate) blocked_by: Vec<IssueRef>,
+}
+
+/// Because of whom an issue counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Counts {
+    Author,
+    /// Whoever has put the label on it. The author may not write to the repository, or nobody can tell.
+    Label,
+    Nobody,
 }
 
 /// The open issues that were asked for.
@@ -111,8 +124,8 @@ pub(crate) fn read(
         for (number, entry) in entries {
             let counts = entry.and_then(|entry| Ok((entry.counts(label, &mut may_write)?, entry)));
             match counts {
-                Ok((true, entry)) => found.counted.push(entry.into_counted()),
-                Ok((false, _)) => found.others.push(number),
+                Ok((Counts::Nobody, _)) => found.others.push(number),
+                Ok((because_of, entry)) => found.counted.push(entry.into_counted(because_of)),
                 Err(why) => found.unclear.push((number, why)),
             }
         }
@@ -270,7 +283,7 @@ struct Entry {
     author: Option<Person>,
     repository: Repository,
     labels: Nodes<Label>,
-    blocked_by: Nodes<Blocker>,
+    blocked_by: Blockers,
     timeline_items: Nodes<Happened>,
 }
 
@@ -304,6 +317,20 @@ struct Label {
     name: String,
 }
 
+/// Without all of them, an issue would look as if it could begin.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Blockers {
+    page_info: End,
+    nodes: Vec<Blocker>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct End {
+    has_next_page: bool,
+}
+
 #[derive(Deserialize)]
 struct Blocker {
     number: u64,
@@ -326,21 +353,25 @@ enum Happened {
 }
 
 impl Entry {
-    /// Whether this counts, or why nobody can tell.
+    /// Whether this counts and because of whom, or why nobody can tell.
     fn counts(
         &self,
         label: &str,
         may_write: &mut impl FnMut(&str) -> Result<bool, String>,
-    ) -> Result<bool, String> {
+    ) -> Result<Counts, String> {
+        if self.blocked_by.page_info.has_next_page {
+            return Err("more issues block it than Nook reads".to_owned());
+        }
         // GitHub names everybody who can have rights so, which saves a question about each stranger.
         let author = { self.author.as_ref() }.filter(|_| is_member(&self.author_association));
         let by_author = author.map_or(Ok(false), |author| may_write(&author.login));
         if by_author == Ok(true) {
-            return by_author;
+            return Ok(Counts::Author);
         }
         match self.chosen_by(label).map_or(Ok(false), may_write) {
-            Ok(false) => by_author,
-            by_label => by_label,
+            Ok(true) => Ok(Counts::Label),
+            Ok(false) => by_author.map(|_| Counts::Nobody),
+            Err(why) => Err(why),
         }
     }
 
@@ -370,7 +401,8 @@ impl Entry {
         by.filter(|_| is_as_then).map(|by| by.login.as_str())
     }
 
-    fn into_counted(self) -> Counted {
+    fn into_counted(self, because_of: Counts) -> Counted {
+        let author = { self.author }.map_or_else(|| "a deleted account".to_owned(), |it| it.login);
         let own = self.repository.name_with_owner;
         let open = { self.blocked_by.nodes.into_iter() }.filter(|it| it.state == State::Open);
         let blocked_by = open.map(|it| {
@@ -379,6 +411,7 @@ impl Entry {
         });
         Counted {
             blocked_by: blocked_by.collect(),
+            stranger: (because_of != Counts::Author).then_some(author),
             issue: Issue {
                 number: self.number,
                 url: self.url,

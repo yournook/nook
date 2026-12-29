@@ -33,6 +33,10 @@ const QUIET_AFTER: Duration = Duration::from_mins(1);
 /// What a user types to leave an agent, which is no message to it.
 const FAREWELLS: [&[u8]; 4] = [b"/exit", b"/quit", b"exit", b"quit"];
 
+/// How long after Enter the agent says at the latest that it got the line. One of which it says nothing
+/// went somewhere else, such as into a menu.
+const HEARD_WITHIN: Duration = Duration::from_secs(30);
+
 const ENTER: u8 = b'\r';
 const ESCAPE: u8 = 0x1b;
 
@@ -301,9 +305,11 @@ impl Session {
     }
 
     /// The last line that the user typed and sent, once. There is none if it answered a question of the
-    /// agent, or if they sent nothing since the last time.
+    /// agent, if they sent nothing since the last time, or if that was too long ago for a message that
+    /// the agent just got.
     pub(crate) fn take_line(&mut self) -> Option<Line> {
-        self.typed.sent.take()
+        let line = self.typed.sent.take();
+        line.filter(|line| line.at.elapsed() < HEARD_WITHIN)
     }
 
     /// A turn is over, or the agent has started. So what was typed before can be about something else
@@ -363,6 +369,9 @@ impl Session {
     pub(crate) fn passes(&mut self, time: Duration) {
         self.stirred_at -= time;
         self.rests_since -= time;
+        if let Some(sent) = &mut self.typed.sent {
+            sent.at -= time;
+        }
     }
 
     /// Goes on as if the agent had printed something last right before the machine slept for `time`
@@ -391,8 +400,19 @@ struct Typed {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Line {
     pub(crate) text: Vec<u8>,
-    /// Whether it is all of a message that they wrote after the last turn.
+    /// Whether it is all of a message that they wrote after the last turn, as far as the keys tell.
     pub(crate) is_sure: bool,
+    /// When they pressed Enter.
+    at: Instant,
+}
+
+#[cfg(test)]
+impl Line {
+    /// A line that was sent just now.
+    pub(crate) fn new(text: Vec<u8>, is_sure: bool) -> Self {
+        let at = Instant::now();
+        Self { text, is_sure, at }
+    }
 }
 
 impl Typed {
@@ -402,6 +422,8 @@ impl Typed {
             // Something typed may have come with it.
             bytes.contains(&ENTER)
         } else if bytes.starts_with(&[ESCAPE]) {
+            // The cursor can be anywhere now, and an earlier message can stand there.
+            self.is_doubtful = true;
             self.line.extend_from_slice(bytes);
             false
         } else {
@@ -420,6 +442,7 @@ impl Typed {
         const CTRL_C: u8 = 0x03;
         const CTRL_U: u8 = 0x15;
         const BACKSPACE: u8 = 0x7f;
+        const NEW_ROW: u8 = b'\n';
         match byte {
             ENTER => {
                 let line = std::mem::take(&mut self.line);
@@ -430,12 +453,27 @@ impl Typed {
                 let goes_on = line.ends_with(b"\\") || line.starts_with(b"/");
                 let is_sure = !std::mem::replace(&mut self.is_doubtful, goes_on);
                 let text = line.to_vec();
-                self.sent = is_message.then_some(Line { text, is_sure });
+                let at = Instant::now();
+                self.sent = is_message.then_some(Line { text, is_sure, at });
                 return is_message;
             }
-            CTRL_C | CTRL_U => self.line.clear(),
-            BACKSPACE => drop(self.line.pop()),
-            _ => self.line.push(byte),
+            CTRL_C => self.line.clear(),
+            // It erases only in the row of the cursor. The rows before that stay.
+            CTRL_U => {
+                let row = self.line.iter().rposition(|byte| *byte == NEW_ROW);
+                self.line.truncate(row.map_or(0, |at| at + 1));
+            }
+            // A whole character, whose later bytes all begin with the bits 10.
+            BACKSPACE => {
+                let start = self.line.iter().rposition(|byte| byte & 0xc0 != 0x80);
+                self.line.truncate(start.unwrap_or(0));
+            }
+            _ => {
+                // Such as Ctrl+J for another row, or Ctrl+W and Ctrl+K, which erase a part. What is left
+                // then depends on the editor of the agent, whatever is typed or erased later.
+                self.is_doubtful |= byte.is_ascii_control();
+                self.line.push(byte);
+            }
         }
         false
     }

@@ -89,7 +89,11 @@ impl CountedIssue {
             "author": self.author.map(|(login, _)| json!({ "login": login })),
             "repository": repository,
             "labels": { "nodes": labels.collect::<Vec<_>>() },
-            "blockedBy": { "nodes": blockers.collect::<Vec<_>>() },
+            "blockedBy": {
+                // As many as Nook asks for.
+                "pageInfo": { "hasNextPage": self.blocked_by.len() > 50 },
+                "nodes": blockers.take(50).collect::<Vec<_>>(),
+            },
             "timelineItems": { "nodes": labeled.chain(renamed).collect::<Vec<_>>() },
         })
     }

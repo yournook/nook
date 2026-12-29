@@ -7,6 +7,7 @@
   "message": {
     "session": "caca5620",
     "transcript": "/u/caca5620.jsonl",
+    "text": "1 3",
     "said": "prompted"
   }
 }
@@ -151,6 +152,10 @@
   "conversation": 2
 }
 {
+  "type": "show_lead_suggestions",
+  "project": "app"
+}
+{
   "type": "show_lead_plan",
   "project": "app"
 }
@@ -212,6 +217,10 @@
   "type": "list_lead_tasks",
   "group": "shop-1",
   "conversation": 2
+}
+{
+  "type": "show_lead_suggestions",
+  "group": "shop-1"
 }
 {
   "type": "show_lead_plan",

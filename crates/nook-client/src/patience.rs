@@ -98,6 +98,7 @@ impl Patience {
             | Request::DraftLeadPlan { .. }
             | Request::ReadLeadIssues { .. }
             | Request::SuggestLeadTasks { .. }
+            | Request::ShowLeadSuggestions { .. }
             | Request::ShowLeadPlan { .. }
             | Request::AddLeadPlan { .. }
             | Request::TurnDownLeadPlan { .. }

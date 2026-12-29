@@ -22,7 +22,7 @@ use crate::lead::program::Program;
 use crate::lead::protocol::label_of;
 use crate::lead::record::{Known, Record};
 use crate::lead::seat::{Alone, Seat};
-use crate::lead::suggest::numbers_in;
+use crate::lead::suggest::{Choice, choice};
 use crate::lead::told::Told;
 use crate::operation::{Answer, Message, Said, unknown_secret};
 use crate::protocol::Response;
@@ -39,21 +39,15 @@ const NO_TIME: &str = "Nook has not looked yet whether there is a later commit t
 const STILL_BUSY: &str = "Nook is still busy with the copies that you read, or with tasks that it adds, \
                           which took too long for this message. So what you read there can be old, and can change meanwhile.";
 
-/// What a lead is told if the person has typed numbers and Nook has not looked for them in its list.
-const NOT_CHOSEN: &str = "If the person has chosen tasks of your list with this message, Nook has added \
-                          none: tell them to type the numbers again after your answer.";
+/// What a lead is told if the person may have typed numbers and Nook has not looked for them in its list.
+pub(super) const NOT_CHOSEN: &str = "If the person has chosen tasks of your list with this message, Nook has added \
+                          none, and you never make them yourself: tell the person to type only the \
+                          numbers again after your answer, such as `1 3`.";
 
-/// What a lead is told while Nook adds what the person has chosen.
-const ADDS: &str = "Nook is adding the tasks that the person has chosen from your list right now. Tell \
-                    them that `nook lead status` names those that are made.";
-
-/// The tasks of a list that the person has chosen with a message, by their numbers.
-#[derive(Debug, Default)]
-pub(super) struct Chosen {
-    pub(super) numbers: Vec<u32>,
-    /// Whether these are all of the message, and typed after the last answer.
-    pub(super) is_sure: bool,
-}
+/// What a lead is told while Nook adds what the person has chosen, or is about to.
+pub(super) const ADDS: &str = "The person has chosen tasks of your list with this message, and Nook is adding them \
+                    right now. Never make them yourself. Tell the person that `nook lead status` names \
+                    those that are made.";
 
 /// What a lead is told if there is no time to wait for the rest.
 type SoFar = Mutex<Option<String>>;
@@ -75,15 +69,12 @@ impl Scheduler {
             Said::Prompted => {
                 // Before the person can type another line.
                 let line = program.take_line();
-                let chosen = line.map_or_else(Chosen::default, |line| Chosen {
-                    numbers: numbers_in(&line.text).unwrap_or_default(),
-                    is_sure: line.is_sure,
-                });
+                let choice = choice(line.as_ref(), message.text.as_deref());
                 let until = Instant::now() + self.0.leads.message_limit();
                 let Ok(alone) = timeout_at(until, alone_with(&seat, &program)).await else {
                     // Else a daemon that is killed would not know that the lead got a message.
                     self.note_soon(lead, seat, Arc::clone(&program));
-                    let not_chosen = (!chosen.numbers.is_empty()).then_some(NOT_CHOSEN);
+                    let not_chosen = (choice != Choice::Nothing).then_some(NOT_CHOSEN);
                     let text: Vec<_> = [STILL_BUSY].into_iter().chain(not_chosen).collect();
                     let text = text.join("\n");
                     return Ok(Response::PromptAnswered { text });
@@ -93,7 +84,7 @@ impl Scheduler {
                 let tells = Arc::clone(&so_far);
                 let mut looks = pin!(self.blocking(move |this| {
                     let _alone = alone;
-                    this.before_message(&lead, &program, (heard.worked, &chosen), until, &tells)
+                    this.before_message(&lead, &program, (heard.worked, &choice), until, &tells)
                 }));
                 if let Ok(text) = timeout_at(until, &mut looks).await {
                     return Ok(Response::PromptAnswered { text });
@@ -184,17 +175,16 @@ impl Scheduler {
     /// Looks at the copies before the lead reads a message, brings them up to date unless the lead
     /// `worked` when that came, and returns what the lead is told with it. After `until`, no other copy
     /// is begun with, and `so_far` always has what there is to say if that is over in the middle of one.
-    /// The person has `chosen` the tasks with these numbers with the message. The program ends if it must
-    /// not go on.
+    /// The person has made this `choice` with the message. The program ends if it must not go on.
     pub(super) fn before_message(
         &self,
         lead: &LeadKey,
         program: &Program,
-        (worked, chosen): (bool, &Chosen),
+        (worked, choice): (bool, &Choice),
         until: Instant,
         so_far: &SoFar,
     ) -> String {
-        { self.try_before_message(lead, program, (worked, chosen), until, so_far) }
+        { self.try_before_message(lead, program, (worked, choice), until, so_far) }
             .unwrap_or_else(|error| end_because_of(program, &error))
     }
 
@@ -202,7 +192,7 @@ impl Scheduler {
         &self,
         lead: &LeadKey,
         program: &Program,
-        (worked, chosen): (bool, &Chosen),
+        (worked, choice): (bool, &Choice),
         until: Instant,
         so_far: &SoFar,
     ) -> Result<String, Error> {
@@ -211,12 +201,18 @@ impl Scheduler {
         if let Ok(Some(why)) = self.why_over(lead, &record) {
             return Err(Error::other(why));
         }
+        // Without a list that waits, a number is a message like any other.
+        let has_list = || {
+            let waits = self.suggestions_that_wait(lead, number, To::Lead);
+            !waits.is_empty()
+        };
+        // Also while a copy is brought up to date, or the lead could make the tasks itself then.
+        let of_choice = what_is_said_of(choice, worked, has_list);
+        let of_choice: Vec<_> = of_choice.into_iter().map(str::to_owned).collect();
         if worked {
             // While it works, a command of the lead could say that a message has come.
-            let not_chosen = (!chosen.numbers.is_empty()).then_some(NOT_CHOSEN);
-            let said = [STILL_WORKED].into_iter().chain(not_chosen);
-            let said = said.map(str::to_owned).collect();
-            return self.told(lead, program, &record, (number, &knows), said);
+            let said = vec![STILL_WORKED.to_owned()];
+            return self.told(lead, program, &record, (number, &knows), (of_choice, said));
         }
         let names = knows.iter().map(|it| &it.name);
         let mut waiting: Vec<_> = names.clone().collect();
@@ -236,7 +232,8 @@ impl Scheduler {
                  change meanwhile.",
                 label_of(name, &knows)
             );
-            let told = self.told(lead, program, &so_long, (number, &knows), vec![now])?;
+            let said = (of_choice.clone(), vec![now]);
+            let told = self.told(lead, program, &so_long, (number, &knows), said)?;
             *so_far.lock().unwrap_or_else(PoisonError::into_inner) = Some(told);
             waiting.retain(|it| *it != name);
             if let Ok(latest) = &latest[name] {
@@ -245,39 +242,29 @@ impl Scheduler {
             }
             self.update_copy(lead, record, number, name, &latest[name], &program.projects)
         })?;
-        let mut said = said.while_it_runs()?;
-        if chosen.numbers.is_empty() {
-            // It is a message like any other.
-        } else if !chosen.is_sure {
-            if !self
-                .suggestions_that_wait(lead, number, To::Lead)
-                .is_empty()
-            {
-                said.push(NOT_CHOSEN.to_owned());
-            }
-        } else {
-            let mut now = said.clone();
-            now.push(ADDS.to_owned());
-            let told = self.told(lead, program, &record, (number, &knows), now)?;
-            *so_far.lock().unwrap_or_else(PoisonError::into_inner) = Some(told);
-            let became = self.add_suggested(lead, number, &chosen.numbers);
-            for sentence in &became {
-                record.say(sentence.as_str());
-            }
-            record.write(&self.0.nook.lead_record(lead))?;
-            said.extend(became);
+        let said = said.while_it_runs()?;
+        let Choice::Numbers(numbers) = choice else {
+            return self.told(lead, program, &record, (number, &knows), (of_choice, said));
+        };
+        let now = (of_choice, said.clone());
+        let told = self.told(lead, program, &record, (number, &knows), now)?;
+        *so_far.lock().unwrap_or_else(PoisonError::into_inner) = Some(told);
+        let became = self.add_suggested(lead, number, numbers);
+        for sentence in &became {
+            record.say(sentence.as_str());
         }
-        self.told(lead, program, &record, (number, &knows), said)
+        record.write(&self.0.nook.lead_record(lead))?;
+        self.told(lead, program, &record, (number, &knows), (became, said))
     }
 
-    /// What the lead is told now, with what else is `said`.
+    /// What the lead is told now: what became of a choice of the person `first`, and what else is `said`.
     fn told(
         &self,
         lead: &LeadKey,
         program: &Program,
         record: &Record,
         (number, knows): (u32, &[Known]),
-        mut said: Vec<String>,
+        (first, mut said): (Vec<String>, Vec<String>),
     ) -> Result<String, Error> {
         let nook = &self.0.nook;
         let tasks = self.tasks_of_lead(lead, number, knows, &mut said);
@@ -289,6 +276,7 @@ impl Scheduler {
             copies: &nook.lead_copies(lead),
             projects: knows,
             record,
+            first: &first,
             said: &said,
             changes: &changes(nook, lead, number)?,
             tasks: &tasks,
@@ -309,6 +297,21 @@ impl Scheduler {
             end_because_of(program, &error);
         }
     }
+}
+
+/// What a lead is told of the `choice` of the person before Nook has looked for it in its lists, if one
+/// waits as `has_list` says.
+pub(super) fn what_is_said_of(
+    choice: &Choice,
+    worked: bool,
+    has_list: impl FnOnce() -> bool,
+) -> Option<&'static str> {
+    let says = match choice {
+        Choice::Nothing => return None,
+        Choice::Numbers(_) if !worked => ADDS,
+        Choice::Numbers(_) | Choice::Unclear => NOT_CHOSEN,
+    };
+    has_list().then_some(says)
 }
 
 /// Waits until nobody else has something to do with the lead of `seat`. `None` if `program` is over

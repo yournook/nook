@@ -461,6 +461,8 @@ fn a_turn_begins_and_ends_with_the_lead_itself_and_not_with_an_agent_of_it() {
         ("Interrupt", Said::Interrupted),
     ] {
         let of_lead = hears(event, None);
+        let text = (said == Said::Prompted).then_some("hello");
+        assert_eq!(of_lead.text.as_deref(), text);
         assert_eq!((of_lead.session.as_deref(), of_lead.said), (Some(ID), said));
         assert_eq!(of_lead.transcript, Some("/t/s.jsonl".into()));
         // It could count as a message of the person, and allow tasks.

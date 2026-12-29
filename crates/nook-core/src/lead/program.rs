@@ -17,7 +17,7 @@ use super::decide::{Facts, InTurn, in_turn, is_idle, shown};
 use super::protocol::LeadState;
 use super::record::Talk;
 use crate::activity::Line;
-use crate::issue::Issue;
+use crate::issue::counted::Counted;
 use crate::operation::{Guard, is_id};
 use crate::project::{Project, ProjectName};
 use crate::terminal::{Attachment, Terminal, TerminalSize};
@@ -66,7 +66,7 @@ struct State {
     /// message did, or if the turn is over.
     made: Option<u32>,
     /// The issues of each project that it was given to read last, as they were then.
-    issues: BTreeMap<ProjectName, BTreeMap<u64, Issue>>,
+    issues: BTreeMap<ProjectName, BTreeMap<u64, Counted>>,
     clients: usize,
     /// Whether a client has got [`Program::said`] and the record still has it as news.
     is_told: bool,
@@ -277,17 +277,17 @@ impl Program {
 
     /// Takes in that it was given these `issues` of `project` to read. Those before them count too,
     /// unless it `begins_anew`.
-    pub(crate) fn has_read(&self, project: ProjectName, begins_anew: bool, issues: Vec<Issue>) {
+    pub(crate) fn has_read(&self, project: ProjectName, begins_anew: bool, issues: Vec<Counted>) {
         let mut state = self.state();
         let read = state.issues.entry(project).or_default();
         if begins_anew {
             read.clear();
         }
-        read.extend(issues.into_iter().map(|issue| (issue.number, issue)));
+        read.extend(issues.into_iter().map(|it| (it.issue.number, it)));
     }
 
     /// The issues of `project` that it was given to read.
-    pub(crate) fn issues_read(&self, project: &ProjectName) -> BTreeMap<u64, Issue> {
+    pub(crate) fn issues_read(&self, project: &ProjectName) -> BTreeMap<u64, Counted> {
         let state = self.state();
         state.issues.get(project).cloned().unwrap_or_default()
     }

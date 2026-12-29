@@ -80,10 +80,11 @@ pub(super) fn suggest_tasks() -> Value {
         "description":
             "Suggests at most 5 tasks from the issues that read_issues gave you. No task is made: the \
              person gets a numbered list and types the numbers that they want. Leave out an issue that is \
-             blocked, and one that does not say what it is for or when it is done, and ask the person \
-             about that. Name each issue that you were given, as a task or in left_out. A later list for \
-             the same project takes the place of this one. The person reads each goal, done_when, and \
-             reason in one line, so write at most 300 characters.",
+             blocked, unless the one that blocks it is a task already or in this list: its task waits \
+             for that one then. Leave out one that does not say what it is for or when it is done too, \
+             and ask the person about that. Name each issue that you were given, as a task or in \
+             left_out. A later list for the same project takes the place of this one. The person reads \
+             each goal, done_when, and reason in one line, so write at most 300 characters.",
         "inputSchema": {
             "type": "object",
             "properties": {

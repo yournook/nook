@@ -45,6 +45,7 @@ fn told() -> Told<'static> {
         copies: Path::new("/n/copies"),
         projects: &APP.0,
         record: &APP.1,
+        first: &[],
         said: &[],
         changes: &[],
         tasks: &[],
@@ -216,6 +217,69 @@ fn the_lead_is_told_of_the_last_tasks_that_it_has_made() {
     let last: Vec<_> = (3..=12).map(line).collect();
     let earlier = [begins.to_owned(), "- 2 earlier tasks".to_owned()];
     assert_eq!(lines(12), [&earlier, &last[..]].concat());
+}
+
+#[test]
+fn what_became_of_a_choice_comes_before_everything_else() {
+    let (first, said) = (["Added\nit.".to_owned()], ["One.".to_owned()]);
+    let text = Told {
+        first: &first,
+        said: &said,
+        ..told()
+    }
+    .text();
+    assert!(
+        text.starts_with("Added it.\nYou are the lead of the project"),
+        "{text}"
+    );
+    assert!(text.ends_with("\nOne."), "{text}");
+}
+
+/// Claude Code gives its agent only the first 2,000 characters of a text with more than 10,000.
+#[test]
+fn the_text_is_never_too_long_for_the_agent_and_says_what_is_missing() {
+    let length = |text: &str| text.encode_utf16().count();
+    let with = |first: &[String], said: &[String]| {
+        let changes = [change(1, &["src/main.rs"])];
+        Told {
+            first,
+            said,
+            changes: &changes,
+            ..told()
+        }
+        .text()
+    };
+    // Each of these has two of what JavaScript counts.
+    let many = |count: usize| vec!["😀".repeat(500); count];
+    let text = with(&[], &many(8));
+    assert!(text.contains("src/main.rs") && !text.contains("Nook leaves out"));
+    let text = with(&["Added.".to_owned()], &many(20));
+    assert!(
+        (9_000..10_000).contains(&length(&text)),
+        "{}",
+        length(&text)
+    );
+    assert!(text.starts_with("Added.\n"), "{text}");
+    // Those that did not fit, and two about the change.
+    let kept = text.matches(&many(1)[0]).count();
+    let says = format!("\nNook leaves out {} more lines here", 20 - kept + 2);
+    assert!(text.contains(&says), "{text}");
+
+    // One long line takes the place of no other.
+    let text = with(&["x".repeat(1_200), "y".repeat(1_201)], &[]);
+    let lines: Vec<_> = text.lines().collect();
+    assert_eq!(lines[0], "x".repeat(1_200));
+    assert_eq!(lines[1], "y".repeat(1_200) + "…");
+    assert!(text.contains("src/main.rs"));
+
+    // Exactly what fits is there.
+    let base = length(&with(&[], &[])) + 1;
+    let mut fits = vec!["x".repeat(1_000); 8];
+    let rest = MOST - base - 8 * 1_001 - 1;
+    fits.push("x".repeat(rest));
+    assert_eq!(length(&with(&[], &fits)) + 1, MOST);
+    fits[8].push('x');
+    assert!(with(&[], &fits).contains("Nook leaves out 1 more lines"));
 }
 
 #[test]

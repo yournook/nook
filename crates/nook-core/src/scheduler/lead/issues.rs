@@ -18,20 +18,22 @@ use crate::config::load_project;
 use crate::event::ByLead;
 use crate::github::{GitHub, repository_of};
 use crate::issue::counted::{self, Asked, OpenIssues};
+use crate::issue::known::IssueRef;
 use crate::lead::decide::may_make_task;
 use crate::lead::key::LeadKey;
 use crate::lead::plan;
 use crate::lead::program::Program;
 use crate::lead::protocol::{AskedIssues, AskedSuggestion, tasks_in_words};
 use crate::lead::record::Record;
-use crate::lead::suggest::{self, Suggested, Suggestion};
+use crate::lead::suggest::{self, Shown, Suggested, Suggestion};
 use crate::operation::{is_id, new_uuid, unknown_secret};
 use crate::project::{ProjectName, Registry};
 use crate::protocol::Response;
 use crate::reach::Reached;
+use crate::scheduler::follow::was_given_up;
 use crate::scheduler::request::last_task_of;
 use crate::scheduler::{Mistake, PlannedTask};
-use crate::task::{Task, TaskState};
+use crate::task::{Task, TaskId};
 
 impl Scheduler {
     /// Reads the open issues that count and are no task yet, for the lead whose program has the hook
@@ -173,9 +175,19 @@ impl Scheduler {
         list: &Suggestion,
     ) -> Result<(), Error> {
         let all: Vec<_> = list.tasks.iter().collect();
-        let mut refused = self.changed_since(&list.project, &all)?;
-        if refused.is_empty() && !all.is_empty() {
-            let planned = suggest::ready(&all, &mut refused, |_| None)?;
+        let Now {
+            mut refused,
+            blocked_by,
+        } = self.changed_since(&list.project, &all)?;
+        let planned = if refused.is_empty() {
+            let tasks = self.open_store(&list.project)?.tasks()?;
+            suggest::ready(&all, &blocked_by, &mut refused, |issue| {
+                to_wait_for(&tasks, issue)
+            })?
+        } else {
+            Vec::new()
+        };
+        if refused.is_empty() && !planned.is_empty() {
             let by_lead = by_lead(lead, conversation, list, &planned);
             let checked =
                 self.request_all_now(&list.project, &planned, true, None, Some(&by_lead), true)?;
@@ -248,15 +260,15 @@ impl Scheduler {
     ) -> Result<Vec<String>, Error> {
         let project = &list.project;
         let label = { lead.owner(&Registry::load(&self.0.nook)?)? }.label;
-        let mut refused = self.changed_since(project, chosen)?;
+        let Now {
+            mut refused,
+            blocked_by,
+        } = self.changed_since(project, chosen)?;
         let mut said = Vec::new();
         loop {
             let tasks = self.open_store(project)?.tasks()?;
-            let planned = suggest::ready(chosen, &mut refused, |issue| {
-                let task = last_task_of(&tasks, issue)?;
-                // What comes after one that is never done would wait for ever.
-                let is_given_up = matches!(task.state, TaskState::Dropped | TaskState::Cleaned);
-                (!is_given_up && task.stuck_behind().is_empty()).then_some(task.id)
+            let planned = suggest::ready(chosen, &blocked_by, &mut refused, |issue| {
+                to_wait_for(&tasks, issue)
             })?;
             if planned.is_empty() {
                 break;
@@ -286,16 +298,11 @@ impl Scheduler {
         Ok(said)
     }
 
-    /// Those of the `suggested` tasks of `project` whose issue cannot become a task now, and why: it is
-    /// one already, it is not open or does not count anymore, or it is not as the lead has read it.
-    fn changed_since(
-        &self,
-        project: &ProjectName,
-        suggested: &[&Suggested],
-    ) -> Result<BTreeMap<u64, String>, Error> {
-        let mut refused = BTreeMap::new();
+    /// What became of the issues of the `suggested` tasks of `project` since the lead read them.
+    fn changed_since(&self, project: &ProjectName, suggested: &[&Suggested]) -> Result<Now, Error> {
+        let mut looked = Now::default();
         if suggested.is_empty() {
-            return Ok(refused);
+            return Ok(looked);
         }
         let numbers: Vec<_> = suggested.iter().map(|it| it.read.number).collect();
         let now = self.issues_that_count(project, Asked::These(&numbers))?;
@@ -306,7 +313,10 @@ impl Scheduler {
             let found = now.counted.iter().find(|it| it.issue.number == number);
             let why = match (last_task_of(&tasks, number), found) {
                 (Some(task), _) => is_task_already(task),
-                (None, Some(found)) if found.issue.has_text_of(&it.read) => continue,
+                (None, Some(found)) if found.issue.has_text_of(&it.read) => {
+                    looked.blocked_by.insert(number, found.blocked_by.clone());
+                    continue;
+                }
                 (None, Some(_)) => "its text changed after the lead read it".to_owned(),
                 (None, None) if unclear.contains_key(&number) => unclear[&number].clone(),
                 (None, None) if now.others.contains(&number) => {
@@ -315,9 +325,9 @@ impl Scheduler {
                 }
                 (None, None) => NOT_OPEN.to_owned(),
             };
-            refused.insert(number, why);
+            looked.refused.insert(number, why);
         }
-        Ok(refused)
+        Ok(looked)
     }
 
     /// The open issues of `project` that are `asked` for, and which of them count.
@@ -364,6 +374,46 @@ impl Scheduler {
         conversation: u32,
         to: To,
     ) -> Vec<String> {
+        self.each_list(lead, conversation, |list, shown, is_task| match to {
+            To::Person => suggest::lines(list, shown, is_task),
+            To::Lead => suggest::short_lines(list, shown.label, is_task),
+        })
+    }
+
+    /// The lists of `lead` in the conversation that goes on, with the whole text of each issue of which
+    /// the person can still choose the task, and with the whole prompt. The text can have any characters
+    /// in it.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such project or group, or no conversation goes on.
+    pub(crate) async fn lead_suggestions(&self, lead: LeadKey) -> Result<String, Error> {
+        self.blocking(move |this| {
+            lead.owner(&Registry::load(&this.0.nook)?)?;
+            let mut record = Record::read(&this.0.nook.lead_record(&lead))?;
+            // A start that failed can still be there.
+            record.take_back();
+            let talk = record.talk.as_ref().filter(|_| !record.is_removed);
+            let talk = talk.ok_or_else(|| no_talk(&lead, &record))?;
+            let lists = this.each_list(&lead, talk.number, |list, shown, is_task| {
+                suggest::whole(list, shown, is_task).into_iter().collect()
+            });
+            if lists.is_empty() {
+                return Ok(NONE_WAITS.to_owned());
+            }
+            Ok(lists.join("\n\n"))
+        })
+        .await
+    }
+
+    /// What `says` gives for each last list of `lead` in this `conversation`, with what tells whether an
+    /// issue is a task by now. If nobody can tell, a sentence says that.
+    fn each_list(
+        &self,
+        lead: &LeadKey,
+        conversation: u32,
+        says: impl Fn(&Suggestion, Shown<'_>, &dyn Fn(u64) -> bool) -> Vec<String>,
+    ) -> Vec<String> {
         let unknown = |error: &Error| {
             let error = describe(error);
             format!("Nook cannot tell now which tasks the lead has suggested: {error}.")
@@ -377,15 +427,11 @@ impl Scheduler {
             };
             Ok((lists, projects))
         });
-        let (mut lists, projects) = match read {
+        let (lists, projects) = match read {
             Ok(read) => read,
             Err(error) => return vec![unknown(&error)],
         };
-        if to == To::Lead {
-            for list in &mut lists {
-                list.left_out.clear();
-            }
-        }
+        let command = format!("{} suggestions", lead.command());
         let mut lines = Vec::new();
         for list in suggest::current(&lists) {
             if list.tasks.is_empty() && list.left_out.is_empty() {
@@ -395,17 +441,42 @@ impl Scheduler {
             let Some(Reached { label, .. }) = project else {
                 continue;
             };
+            let shown = Shown {
+                label,
+                command: &command,
+            };
             // One project that cannot be read hides no list of another.
             match { self.open_store(&list.project) }.and_then(|store| store.tasks()) {
                 Ok(tasks) => {
                     let is_task = |issue| last_task_of(&tasks, issue).is_some();
-                    lines.extend(suggest::lines(list, label, is_task));
+                    lines.extend(says(list, shown, &is_task));
                 }
                 Err(error) => lines.push(unknown(&error)),
             }
         }
         lines
     }
+}
+
+/// What a person reads who asks for the lists if there is none.
+const NONE_WAITS: &str = "The lead has suggested no task that you can still choose. Ask it which issues \
+                          can begin, and it does.";
+
+/// What became of the issues of a list.
+#[derive(Default)]
+struct Now {
+    /// Those that cannot become a task, and why: one is a task already, is not open or does not count
+    /// anymore, or is not as the lead has read it.
+    refused: BTreeMap<u64, String>,
+    /// The open issues that block each of the others now.
+    blocked_by: BTreeMap<u64, Vec<IssueRef>>,
+}
+
+/// The task of `issue` that another one can wait for. What comes after one that is never done would wait
+/// for ever.
+fn to_wait_for(tasks: &[Task], issue: u64) -> Option<TaskId> {
+    let task = last_task_of(tasks, issue)?;
+    (!was_given_up(task) && task.stuck_behind().is_empty()).then_some(task.id)
 }
 
 /// Who has made the tasks `planned` from `list`. The first of them is in its ID, because the person can

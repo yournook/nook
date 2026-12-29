@@ -21,7 +21,48 @@ fn counts(issue: &CountedIssue) -> (Result<bool, String>, Vec<String>) {
             _ => Err("nobody knows".to_owned()),
         }
     });
-    (counts, asked)
+    (counts.map(|it| it != Counts::Nobody), asked)
+}
+
+/// Somebody with rights has chosen it, so it counts. But they wrote none of its text.
+/// docs/lead.md#tasks-from-issues
+#[test]
+fn who_wrote_an_issue_is_named_if_it_counts_only_by_its_label() {
+    let (_home, github, environment) = repository();
+    let chosen = |number, author| CountedIssue {
+        author,
+        labels: &["nook"],
+        labeled: &[("nook", Some("noor"), 1)],
+        ..CountedIssue::new(number)
+    };
+    github.set_counted_issues(&[
+        chosen(3, Some(("noor", "MEMBER"))),
+        chosen(4, Some(("eve", "NONE"))),
+        chosen(5, None),
+    ]);
+    let found = reads(&environment, None).unwrap();
+    let strangers: Vec<_> = { found.counted.iter() }
+        .map(|it| it.stranger.as_deref())
+        .collect();
+    assert_eq!(strangers, [None, Some("eve"), Some("a deleted account")]);
+}
+
+/// Without the others, it would look as if it could begin.
+#[test]
+fn an_issue_with_more_blockers_than_nook_reads_is_unclear() {
+    let (_home, github, environment) = repository();
+    let blocked = |number, count: u64| {
+        let blockers: Vec<_> = (100..100 + count).map(|it| (it, false)).collect();
+        CountedIssue {
+            blocked_by: Box::leak(blockers.into_boxed_slice()),
+            ..CountedIssue::new(number)
+        }
+    };
+    github.set_counted_issues(&[blocked(3, 50), blocked(4, 51)]);
+    let found = reads(&environment, None).unwrap();
+    assert_eq!(numbers_of(&found), [3]);
+    let why = "more issues block it than Nook reads".to_owned();
+    assert_eq!(found.unclear, [(4, why)]);
 }
 
 /// What it is about, the issue, whether it counts, and whose rights are asked for.

@@ -450,6 +450,9 @@ impl Engine {
             Request::SuggestLeadTasks { secret, list } => Response::LeadAnswered {
                 text: s.suggest_lead_tasks(&secret, list).await?,
             },
+            Request::ShowLeadSuggestions { lead } => Response::LeadAnswered {
+                text: s.lead_suggestions(lead).await?,
+            },
             Request::ShowLeadPlan {
                 lead,
                 conversation,

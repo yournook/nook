@@ -55,6 +55,7 @@ pub(crate) fn all() -> Samples {
         message: Message {
             session: Some(text("caca5620")),
             transcript: Some("/u/caca5620.jsonl".into()),
+            text: None,
             said,
         },
     });

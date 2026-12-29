@@ -110,6 +110,18 @@ fn there_are_four_tools_and_each_takes_only_what_it_names() {
     assert_eq!(tools.iter().map(takes).collect::<Vec<_>>(), expected);
 }
 
+/// The lead of a group learns only from this that it has to say which project it means.
+#[test]
+fn each_tool_says_that_the_lead_of_a_group_names_the_project() {
+    let answer = says(r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
+    for tool in answer["result"]["tools"].as_array().unwrap() {
+        let project = &tool["inputSchema"]["properties"]["project"];
+        assert_eq!(project["type"], "string", "{tool}");
+        let says = project["description"].as_str().unwrap();
+        assert!(says.contains("the lead of a group"), "{tool}");
+    }
+}
+
 /// The arguments that have everything the schema of `suggest_tasks` names.
 fn suggestion() -> Value {
     json!({

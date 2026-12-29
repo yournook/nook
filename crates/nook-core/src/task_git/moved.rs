@@ -195,6 +195,10 @@ impl TaskGit {
                 self.read("HEAD")?;
                 let mut differs = self.differing(&note.added)?;
                 differs.retain(|it| !it.is_new || note.added.get(&it.path) != Some(&it.written));
+                if differs.iter().any(|it| !it.is_new) {
+                    let changed = self.changed_without_filters()?;
+                    differs.retain(|it| it.is_new || changed.contains(&it.path));
+                }
                 if !differs.is_empty() {
                     return Err(self.is_half_moved(&differs));
                 }
@@ -243,6 +247,29 @@ impl TaskGit {
             }
         });
         Ok(all.collect())
+    }
+
+    /// The files of the index that differ from it as they are on the disk. Git also shows a file as
+    /// changed that nobody has touched, if a filter would store it in another way, such as one that
+    /// was committed with CRLF before `.gitattributes` made it a text. Giving everything up does not
+    /// change that.
+    fn changed_without_filters(&self) -> Result<Vec<PathBuf>, Error> {
+        // The tree without files, which Git knows without having it.
+        let empty = self.git(["hash-object", "-t", "tree", "--stdin"]).text()?;
+        let git = |args: &[&str]| {
+            let plain = [
+                "-c",
+                "core.autocrlf=false",
+                "-c",
+                "core.attributesFile=/dev/null",
+            ];
+            self.git(plain).args(args).attributes_from(empty.trim())
+        };
+        // Reads the files. Exits with status 1 if one of them differs.
+        git(&["update-index", "-q", "--refresh"]).find()?;
+        let differs = ["diff-files", "--name-only", "-z", "--no-renames"];
+        let differs = git(&differs).args(["--no-ext-diff", "--ignore-submodules=dirty"]);
+        Ok(paths(&differs.bytes()?))
     }
 
     /// The error for a person who has to decide about the files that `differ`, with the commands

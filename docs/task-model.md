@@ -55,7 +55,7 @@ The table has these triggers for a task that runs again without a person who ret
 | `resources_low` | There is too little disk space or memory to start the task | Queued | Queued, with that as the reason |
 | `checks_restarted` | The daemon stopped while the gates ran, and the next one runs them again | Verifying | Verifying |
 | `conversation_gone` | A person resumed the task, and its agent cannot go on in the conversation: that is gone, or a variable decides about the login | Preparing, Running | Failed, and a person is asked whether to retry, or to resume again without the variable |
-| `conflict_to_solve` | The base branch conflicts with what the agent made, and Nook asks it once to solve that | Verifying | Running, in the slot that the task has |
+| `conflict_to_solve` | The base branch, or [a task whose pull request merges by itself](#a-task-whose-pull-request-merges-by-itself), conflicts with what the agent made, and Nook asks it once to solve that | Verifying | Running, in the slot that the task has |
 | `solving_failed` | That agent failed, but everything is committed | Running | Verifying |
 
 These rules hold for them:
@@ -138,7 +138,7 @@ A pull request that is open already gets the new commits of its task without wai
 
 ## The base branch before the gates
 
-While an agent works, others merge their changes. So that the gates check what will be merged, Nook merges the base branch into the branch of the task once the agent has ended, if the base branch has moved. This is a commit such as `Merge main for task 21`, and nothing is rewritten. The task then counts as started from the commit that was merged, so the diff, the signals, and `NOOK_DIFF` have only its own changes. The base branch is the one in `base` of `[worktree]`, or the default branch.
+While an agent works, others merge their changes. So that the gates check what will be merged, Nook merges the base branch into the branch of the task once the agent has ended, if the base branch has moved. This is a commit such as `Merge main for task 21`, and nothing is rewritten. The task then counts as started from the commit that was merged, so the diff, the signals, and `NOOK_DIFF` have only its own changes. The base branch is the one in `base` of `[worktree]`, or the default branch. If the task conflicts with [another one whose pull request merges by itself](#a-task-whose-pull-request-merges-by-itself), Nook takes that one in instead.
 
 - **Each run with an agent does this once,** right before its first gate: the first run, a retry, a resume, a fix, and a conversation that changed something. Gates that run without an agent check the commit that is there, as after a recheck. A task that has changed nothing stays as it is.
 - **Only if `origin` is on GitHub.** The commit counts that the branch has there. Nook asks before the gates. It fetches that one commit, and no branch of yours moves. If GitHub does not answer within one minute, the newest commit that it named before counts.
@@ -178,6 +178,37 @@ If the merge has a conflict, Nook asks the agent to solve it before any gate run
 - **While the agent works, it keeps nothing from others.** Nook holds no lock of the project and no turn of an [exclusive gate](terminal-ui/gates.md#exclusive-gates). So two tasks that conflict with each other never wait for each other.
 
 Nook does not ask if the run was a conversation with a person, if the agent cannot go on in its conversation, such as [OpenCode](terminal-ui/agents.md#opencode), if the branch has another commit by then, or if the project is stopped. The gates then run on the commit of the task, or wait in a stopped project, and the signal says why the agent was not asked.
+
+### A task whose pull request merges by itself
+
+Another task can have a pull request that GitHub merges by itself once its checks have passed, because auto-merge is on or it is in the merge queue. If the changes of a task conflict with that one, the conflict is certain to come. So before the gates, Nook asks the agent of the task to merge the commit of that pull request, in the same way as [the base branch](#a-conflict-with-the-base-branch). From then on the task comes after the other one, as with `nook run --after`: its diff and its signals have only its own changes, and [its pull request](#the-pull-request-of-a-later-task) opens against the base branch once the other one is merged. The agent of the other task and its branch have nothing to do with it.
+
+- **Only if the two conflict.** Nook merges the two commits in memory right before. Tasks without a conflict stay independent.
+- **Only what passed counts.** The other task is Passed, and its open pull request has exactly the commit that passed, goes into the same branch, and is no draft. A pull request that a person made, one from a fork, and one to which somebody else has pushed are never taken in. Neither is a commit that is not in the repository here.
+- **What Nook does not know counts as no.** Whether GitHub merges a pull request by itself is part of the answer that Nook gets about it once a minute anyway. An answer older than three minutes does not count, nor does one from before the daemon started.
+- **A task that has an open pull request itself takes none in.** So two tasks with such pull requests never take each other in. The one that is merged later gets the conflict with the base branch.
+- **At most one thing is taken in before the gates of a run.** If there are several such tasks, it is the one with the lowest number that conflicts. The base branch is then not taken in. If it moves meanwhile, the check before the pull request finds that.
+- **Tasks never wait for each other in a circle.** If the other task needs this one, directly or through others, nothing is taken in. This is checked in the transaction that records that the task comes after the other one.
+- **If the agent cannot be asked, nothing is taken in,** and the task does not come after the other one. The conflict is only [shown](terminal-ui/conflicts.md) then. The same holds if the look fails or takes longer than 90 seconds, and the log of the daemon says why. The base branch is taken in then as always.
+- **If the agent does not solve it,** the task needs review, with a signal that names the files, and comes after the other one all the same. [A fix](terminal-ui/fix.md) lets the agent try again. A retry does not ask it again by itself. If you solve it by hand, merge the commit that the prompt of the fix names, and not the branch of the other task. That commit can also have what this task started from, and Nook counts the changes of the task from there. If you merged the branch instead, a fix ends the conflict. If you approve the task as it is, its branch does not have the changes of the other one, and the conflict comes back once that is merged.
+- **If the daemon is killed,** the task is as before, unless Nook has recorded already that it takes the other one in. Then it is as if the daemon was killed [while the agent solves](#a-conflict-with-the-base-branch).
+- **It does not matter how GitHub merges the other one,** nor whether it does so while the agent still works. After a squash or a rebase, Nook brings the task up to date [before its pull request opens](#the-pull-request-of-a-later-task).
+
+The other task can change its mind after that. Nook removes nothing from the branch then, because the agent has built on it. The details say what happened and what you can do:
+
+| The other task | What you can do |
+| --- | --- |
+| Was dropped | Retry it |
+| Was cleaned | Only open the pull request of this task early, because Nook does not follow the other one anymore |
+| Its pull request was closed without a merge | Open that again or replace it |
+| Its auto-merge was turned off | Merge the pull request yourself |
+| Has other commits | Nothing until Nook has them and the task has passed. Then an update of this task [brings them in](#when-an-earlier-task-changes) |
+
+In the first four cases, you can also [open the pull request of this task early](#the-pull-request-of-a-later-task). It then shows the changes of the other one too, if the branch has them.
+
+If the branch does not have them, because the conflict was not solved, and you take the other one away with `nook task change --not-after`, the task does not ask for a fix anymore.
+
+`take_in_base = false` turns this off too.
 
 ## What the setup made
 

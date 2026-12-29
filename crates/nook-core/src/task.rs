@@ -42,6 +42,7 @@ use crate::pull_request::{
 use crate::queue::{Priority, PrioritySource, Turn};
 use crate::reach::Reach;
 use crate::retry::auto::AutoRetries;
+use crate::taken_in::TakenTask;
 
 pub use lost_conversation::BeforeResume;
 pub use needs::{Need, NotClosed};
@@ -343,6 +344,9 @@ pub struct Task {
     /// found one and it is not solved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update_conflict: Option<Box<UpdateConflict>>,
+    /// The other tasks whose pull requests Nook had it take in before its gates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taken_in: Vec<TakenTask>,
     /// The priority that the user or the labels of its issue gave it.
     /// [`Task::effective_priority`] is the one that counts.
     pub priority: Priority,
@@ -677,6 +681,7 @@ pub(crate) mod samples {
             held_back_by: Vec::new(),
             earlier: Vec::new(),
             update_conflict: None,
+            taken_in: Vec::new(),
             priority: Priority::Normal,
             priority_from: PrioritySource::Person,
             turn: None,

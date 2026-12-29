@@ -210,7 +210,7 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
         TaskState::Running => {
             let text = overview.solves_conflict_with().map_or_else(
                 || "the agent works".to_owned(),
-                |base| format!("the agent solves the conflict with {base}"),
+                |it| format!("the agent solves the conflict with {}", it.whose()),
             );
             return (text, quiet());
         }

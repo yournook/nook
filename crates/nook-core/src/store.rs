@@ -28,6 +28,7 @@ mod readable;
 mod refs_read;
 mod retry_stop;
 mod stop;
+mod take_in_task;
 mod timeline;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};

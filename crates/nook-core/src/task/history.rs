@@ -492,6 +492,7 @@ impl History {
             | Event::BlockersChanged(_)
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
+            | Event::TaskTakenIn(_)
             | Event::StartFailed(_)
             | Event::ResumeDeclined(_)
             | Event::RetriesAllowed(_) => {}
@@ -717,7 +718,7 @@ impl History {
     }
 
     fn offer(&mut self, conflict: UpdateConflict) {
-        if conflict.base.is_some() {
+        if conflict.is_before_gates() {
             // Something else was taken in right before, or the merge is there and not solved.
             self.runs.last_mut().expect("there is a run").has_solved = false;
         }

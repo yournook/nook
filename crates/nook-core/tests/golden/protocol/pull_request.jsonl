@@ -367,6 +367,7 @@
     ],
     "has_more": false,
     "is_draft": true,
+    "auto_merge": true,
     "rules": "needs_approval",
     "checks_registered": true
   }

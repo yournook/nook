@@ -1,13 +1,13 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
   Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                           fix gives the review to the agent ┃──
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                             f gives the review to the agent ┃──
 ▌ 1 ┃ ? undecided  PR #40 changes requested                                                         tab next task  ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
-    ┃│ asked  from Git╭─ pull request #40 ─────────────────────────────────────────────────── ✕ ─╮                │┃  │
-    ┃│   #47 Delete ac│ Delete accounts never confirmed                                          │it              │┃──╯
-    ┃│ pull request  c│ changes requested, nook/12 into main                                     │                │┃
-    ┃│ ▸ #40 Delete ac│ closes issue #47                                                         │                │┃ ─╮
+    ┃│ asked  from Git╭─ pull request #40 ─────────────────────────────────────────────────── ✕ ─╮by mika         │┃  │
+    ┃│   #47 Delete ac│ Delete accounts never confirmed                                          │                │┃──╯
+    ┃│ look at  ━━  1 │ changes requested, nook/12 into main                                     │it              │┃
+    ┃│ ▸ the review on│ closes issue #47                                                         │                │┃ ─╮
     ┃│ gates          │                                                                          │                │┃… │
     ┃│   ✓ test       │ checks on GitHub  ✓ build  ✓ test                                        │                │┃  │
     ┃│   ✓ mutation   │ review            changes requested by mika                              │                │┃──╯
@@ -15,8 +15,8 @@
     ┃│   ccccccc Delet│ mika                                                                     │                │┃
     ┃│ changes  2 file│   Two things before this can go in.                                      │                │┃
     ┃│   src/export.ts│                                                                          │                │┃
-    ┃│   src/main.ts  │ mika  src/export.ts:73                                                   │the name.       │┃
-    ┃│ logs           │   trim() also removes spaces that belong to the name.                    │                │┃
+    ┃│   src/main.ts  │ mika  src/export.ts:73                                                   │                │┃
+    ┃│ logs           │   trim() also removes spaces that belong to the name.                    │the name.       │┃
     ┃│   setup        │                                                                          │                │┃
     ┃│   agent        │ mika  src/main.ts:15                                                     │                │┃
     ┃│                │   Please add a line to the help text.                                    │                │┃
@@ -24,11 +24,11 @@
     ┃│                │ https://github.com/yournook/app/pull/40                                  │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │  enter open on GitHub   esc close                                        │                │┃
-    ┃│                ╰──────────────────────────────────────────────────────────────────────────╯                │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  f Fix   m Merge, not yet   i Talk to the agent   O Open on GitHub                                           ┃   │
+    ┃╰────────────────╰──────────────────────────────────────────────────────────────────────────╯────────────────╯┃───╮
+    ┃  then  f Fix   or   i Talk to the agent    m Merge, not yet    O Open on GitHub                              ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃s  │
-    ┃  space keys   q close   X close PR   D drop   t resume   tab next     j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   tab next   t resume   X close PR   o task   D drop  j k reason  ctrl+d ctrl+u scroll ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   f fix   i talk…   X close PR   D drop   t resume   n new   o task
@@ -75,7 +75,7 @@
 3:32-32 dim
 3:34-34 bold
 3:36-37 bold
-3:81-83 dim
+3:83-83 dim
 3:85-89 dim
 3:91-93 dim
 3:95-100 dim
@@ -115,7 +115,8 @@
 6:38-40 bold
 6:42-92 bold
 6:94-94 bold
-6:96-97 bold
+6:96-99 bold
+6:101-104 bold
 6:114-114 dim
 6:115-115 bold
 6:118-118 dim
@@ -128,13 +129,14 @@
 7:116-118 dim
 8:4-5 bold
 8:7-10 bold
-8:12-18 bold
-8:21-22 bold
+8:12-13 bold
+8:20-20 dim
+8:22-22 bold
 8:97-97 bold
 8:114-114 dim
 8:115-115 bold
 9:4-5 bold
-9:9-11 bold | underlined
+9:9-11 bold
 9:13-18 bold
 9:20-22 bold
 9:31-35 underlined
@@ -246,45 +248,27 @@
 25:97-97 bold
 25:114-114 dim
 25:115-115 bold
-26:4-5 bold
-26:22-97 bold
-26:114-114 dim
+26:4-97 bold
+26:98-114 dim
 26:115-115 bold
 26:116-119 dim
-27:4-50 bold
-27:52-114 dim
+27:4-4 bold
+27:7-10 bold
+27:12-12 reversed
+27:13-13 bold | reversed
+27:14-14 reversed
+27:15-17 bold | reversed
+27:18-18 reversed
+27:21-22 dim
+27:26-26 bold
+27:49-49 dim
+27:51-56 dim
+27:58-60 dim
+27:62-64 dim
+27:69-69 bold
 27:115-115 bold
 27:119-119 dim
 28:4-4 bold
-28:6-6 reversed
-28:7-7 bold | reversed
-28:8-8 reversed
-28:9-11 bold | reversed
-28:12-12 reversed
-28:15-15 dim
-28:17-22 dim
-28:24-26 dim
-28:28-30 dim
-28:33-33 reversed
-28:34-34 bold | reversed
-28:35-35 reversed
-28:36-39 bold | reversed
-28:40-40 reversed
-28:41-42 bold | reversed
-28:43-43 reversed
-28:44-46 bold | reversed
-28:47-47 reversed
-28:48-52 bold | reversed
-28:53-53 reversed
-28:55-55 reversed
-28:56-56 bold | reversed
-28:57-57 reversed
-28:58-61 bold | reversed
-28:62-62 reversed
-28:63-64 bold | reversed
-28:65-65 reversed
-28:66-71 bold | reversed
-28:72-72 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -294,18 +278,17 @@
 30:4-4 bold
 30:7-11 bold
 30:20-20 bold
-30:30-30 bold
-30:43-43 bold
+30:30-32 bold
+30:41-41 bold
 30:52-52 bold
-30:63-65 bold
-30:76-76 dim
-30:78-78 dim
-30:80-83 dim
+30:65-65 bold
+30:74-74 bold
+30:82-82 dim
+30:84-84 dim
 30:86-91 dim
-30:93-98 dim
-30:100-105 dim
-30:108-108 dim
-30:110-113 dim
+30:94-99 dim
+30:101-106 dim
+30:108-113 dim
 30:115-115 bold
 30:119-119 dim
 31:4-115 bold

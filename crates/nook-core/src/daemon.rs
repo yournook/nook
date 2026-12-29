@@ -40,14 +40,12 @@ use crate::environment::Environment;
 use crate::lock::{ProjectLock, lock_error};
 use crate::paths::NookDir;
 use crate::peer::Peer;
-use crate::project::ProjectName;
-use crate::recovery::recover_within;
+use crate::recovery::{Recovered, recover_within};
 use crate::room::{LOOK_AGAIN, Machine, Told};
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
 pub use crate::start_time::START_TIMEOUT;
 use crate::start_time::StartTime;
 use crate::supervisor::{GRACE, Supervisor};
-use crate::task::TaskId;
 use crate::usage::Asker;
 
 /// Why [`Daemon::run`] returned.
@@ -206,8 +204,8 @@ pub struct Daemon {
     signals: (SignalStream, SignalStream),
     engine: Arc<Engine>,
     environment: Environment,
-    /// The tasks whose checks an earlier daemon left, to run them again.
-    to_check: Vec<(ProjectName, TaskId)>,
+    /// What an earlier daemon left, to go on with it.
+    recovered: Recovered,
     listener: UnixListener,
     socket: PathBuf,
     follow_interval: Duration,
@@ -256,7 +254,7 @@ impl Daemon {
         // What follows can take many seconds, in which an update can replace the program.
         let supervisor = Arc::new(Supervisor::of_daemon(nook)?);
         let environment = Environment::from_login_shell(time).await?;
-        let to_check = recover_within(nook, time).await?;
+        let recovered = recover_within(nook, time).await?;
         let listener = bind_socket(nook)?;
         tracing::info!(
             dir = %nook.root().display(),
@@ -272,7 +270,7 @@ impl Daemon {
             signals,
             engine: Arc::new(Engine::new(scheduler)),
             environment,
-            to_check,
+            recovered,
             listener,
             socket: nook.socket(),
             follow_interval: FOLLOW_INTERVAL,
@@ -344,7 +342,8 @@ impl Daemon {
         let unfinished = accounts.unfinished();
         reclaiming.spawn(accounts.finish(unfinished));
         self.scheduler.look_after_leads().await;
-        let to_check = std::mem::take(&mut self.to_check);
+        let Recovered { to_check, unsaid } = std::mem::take(&mut self.recovered);
+        reclaiming.spawn(self.scheduler.look_again(unsaid));
         self.scheduler.check_again(to_check).await;
         self.scheduler.start_queued().await;
         // Dropping the set aborts it.
@@ -367,11 +366,8 @@ impl Daemon {
         reclaiming.spawn(self.scheduler.clone().wait_for_room(LOOK_AGAIN));
         reclaiming.spawn(self.scheduler.clone().measure_worktrees(MEASURE_INTERVAL));
         reclaiming.spawn(self.scheduler.clone().look_for_commits(COMMITS_INTERVAL));
-        reclaiming.spawn(
-            self.scheduler
-                .clone()
-                .look_for_conflicts(CONFLICTS_INTERVAL),
-        );
+        let scheduler = self.scheduler.clone();
+        reclaiming.spawn(scheduler.look_for_conflicts(CONFLICTS_INTERVAL));
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {

@@ -1,15 +1,16 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
   Pr┏━ 1 of 1  Task number 17 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 25m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                        fix and talk go back ┃──
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
 ▌ 1 ┃ ✗ failed  test: exit code 101                                                                                ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
-    ┃│ asked                                      │ │ running 3 tests                                             │┃
-    ┃│   Task number 17                    claude │ │▸test login_is_limited ... ok                                │┃
-    ┃│ why it stopped                             │ │ test export_has_a_header ... FAILED                         │┃
-    ┃│   test: exit code 101                      │ │ test login_works ... ok                                     │┃
+    ┃│ asked                                      │ │ a gate did not pass: test: exit code 101                    │┃
+    ┃│   Task number 17                    claude │ │ running 3 tests                                             │┃
+    ┃│ look at  ━━  1 of 1                        │ │▸test login_is_limited ... ok                                │┃
+    ┃│ ▸ a gate did not pass  test: exit code 101 │ │ test export_has_a_header ... FAILED                         │┃
+    ┃│   log of test                              │ │ test login_works ... ok                                     │┃
     ┃│ gates                                      │ │                                                             │┃
-    ┃│ ▸ ✗ test  exit code 101               2.3s │ │ error: test failed, to rerun pass `--lib`                   │┃
+    ┃│   ✗ test  exit code 101               2.3s │ │ error: test failed, to rerun pass `--lib`                   │┃
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
@@ -23,12 +24,11 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  f Fix   t Resume   T Retry   i Talk to the agent                                                            ┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃───╮
+    ┃  then  f Fix   or   i Talk to the agent    t Resume    T Retry                                               ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   n next match   c recheck   D drop             j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   n next match   c recheck   o task   D drop  j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   f fix   i talk…   t resume   T retry   c recheck   D drop   n new   o task
@@ -72,10 +72,18 @@
 3:32-32 dim
 3:34-34 dim
 3:36-37 dim
-3:94-96 dim
-3:98-100 dim
-3:102-105 dim
-3:107-108 dim
+3:57-57 dim
+3:59-63 dim
+3:65-67 dim
+3:69-73 dim
+3:75-78 dim
+3:80-81 dim
+3:83-88 dim
+3:90-93 dim
+3:95-97 dim
+3:99-101 dim
+3:103-104 dim
+3:106-108 dim
 3:110-113 dim
 3:115-115 bold
 3:116-117 dim
@@ -101,54 +109,70 @@
 6:7-11 bold
 6:50-50 bold
 6:52-52 dim
+6:54-54 bold
+6:56-59 bold
+6:61-63 bold
+6:65-67 bold
+6:69-73 bold
+6:75-79 bold
+6:81-84 bold
+6:86-89 bold
+6:91-93 bold
 6:114-114 dim
 6:115-115 bold
 7:4-5 bold
 7:43-48 dim
 7:50-50 bold
 7:52-52 dim
-7:53-53 bold
-7:59-63 reversed
 7:114-114 dim
 7:115-115 bold
 8:4-5 bold
-8:7-9 bold
-8:11-12 bold
-8:14-20 bold
+8:7-10 bold
+8:12-13 bold
+8:20-20 dim
+8:22-23 dim
+8:25-25 dim
 8:50-50 bold
 8:52-52 dim
+8:53-53 bold
+8:59-63 reversed
 8:114-114 dim
 8:115-115 bold
 9:4-5 bold
+9:9-9 bold
+9:11-14 bold
+9:16-18 bold
+9:20-22 bold
+9:24-27 bold
+9:30-34 dim
+9:36-39 dim
+9:41-44 dim
+9:46-48 dim
 9:50-50 bold
 9:52-52 dim
-9:59-63 reversed
 9:114-114 dim
 9:115-115 bold
 10:4-5 bold
-10:7-11 bold
 10:50-50 bold
 10:52-52 dim
+10:59-63 reversed
 10:114-114 dim
 10:115-115 bold
 11:4-5 bold
-11:9-9 bold
-11:11-14 bold
-11:17-20 bold
-11:22-25 bold
-11:27-29 bold
-11:45-48 dim
+11:7-11 bold
 11:50-50 bold
 11:52-52 dim
 11:114-114 dim
 11:115-115 bold
 12:4-5 bold
-12:7-10 bold
+12:9-9 bold
+12:45-48 dim
 12:50-50 bold
 12:52-52 dim
 12:114-114 dim
 12:115-115 bold
 13:4-5 bold
+13:7-10 bold
 13:50-50 bold
 13:52-52 dim
 13:114-114 dim
@@ -213,43 +237,30 @@
 25:52-52 dim
 25:114-114 dim
 25:115-115 bold
-26:4-5 bold
-26:50-50 bold
-26:52-52 dim
-26:114-114 dim
+26:4-50 bold
+26:52-53 dim
+26:55-57 dim
+26:59-64 dim
+26:66-67 dim
+26:70-73 bold
+26:76-76 bold
+26:82-114 dim
 26:115-115 bold
 26:116-119 dim
-27:4-50 bold
-27:52-114 dim
+27:4-4 bold
+27:7-10 bold
+27:12-12 reversed
+27:13-13 bold | reversed
+27:14-14 reversed
+27:15-17 bold | reversed
+27:18-18 reversed
+27:21-22 dim
+27:26-26 bold
+27:49-49 bold
+27:61-61 bold
 27:115-115 bold
 27:119-119 dim
 28:4-4 bold
-28:6-6 reversed
-28:7-7 bold | reversed
-28:8-8 reversed
-28:9-11 bold | reversed
-28:12-12 reversed
-28:14-14 reversed
-28:15-15 bold | reversed
-28:16-16 reversed
-28:17-22 bold | reversed
-28:23-23 reversed
-28:25-25 reversed
-28:26-26 bold | reversed
-28:27-27 reversed
-28:28-32 bold | reversed
-28:33-33 reversed
-28:35-35 reversed
-28:36-36 bold | reversed
-28:37-37 reversed
-28:38-41 bold | reversed
-28:42-42 reversed
-28:43-44 bold | reversed
-28:45-45 reversed
-28:46-48 bold | reversed
-28:49-49 reversed
-28:50-54 bold | reversed
-28:55-55 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -262,9 +273,10 @@
 30:30-30 bold
 30:45-45 bold
 30:57-57 bold
+30:66-66 bold
+30:74-74 dim
 30:76-76 dim
-30:78-78 dim
-30:80-83 dim
+30:78-83 dim
 30:86-91 dim
 30:93-98 dim
 30:100-105 dim

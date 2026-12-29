@@ -1,34 +1,34 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
   Pr┏━ 1 of 1  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                        fix and talk go back ┃──
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
 ▌ 1 ┃ ✗ failed  checks failed: "mutants" did not finish in 45m                                                     ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of mutants, standard output ───────────────────────────╮┃
-    ┃│ asked                                      │ │ the output in /logs/check-2.stdout                          │┃
-    ┃│   Task number 21                    claude │ │                                                             │┃
-    ┃│ why it stopped                             │ │                                                             │┃
-    ┃│   checks failed╭─ Give task 21 more time? ──────────────────────────────────────────── ✕ ─╮                │┃
-    ┃│ gates          │ Task number 21                                                           │                │┃
-    ┃│   ✓ lint       │                                                                          │                │┃
-    ┃│ ▸ ✗ mutants  di│ mutants did not finish in 45m.                                           │                │┃
-    ┃│ commits  1     │ They run again on the same commit with these limits,                     │                │┃
-    ┃│   ccccccc Sort │ and go on from where they stopped if they can.                           │                │┃
-    ┃│ changes  1 file│ The other gates keep their results. nook.toml stays.                     │                │┃
-    ┃│   src/search.rs│ An empty field runs every gate again instead.                            │                │┃
-    ┃│ logs           │  mutants 90m                                                             │                │┃
+    ┃│ asked                                      │ │ a gate ran out of time: checks failed: "mutants" did not    │┃
+    ┃│   Task number 21                    claude │ │ finish in 45m                                               │┃
+    ┃│ look at  ━━  1 of 1                        │ │ the output in /logs/check-2.stdout                          │┃
+    ┃│ ▸ a gate ran ou╭─ Give task 21 more time? ──────────────────────────────────────────── ✕ ─╮                │┃
+    ┃│   log of mutant│ Task number 21                                                           │                │┃
+    ┃│ gates          │                                                                          │                │┃
+    ┃│   ✓ lint       │ mutants did not finish in 45m.                                           │                │┃
+    ┃│   ✗ mutants  di│ They run again on the same commit with these limits,                     │                │┃
+    ┃│ commits  1     │ and go on from where they stopped if they can.                           │                │┃
+    ┃│   ccccccc Sort │ The other gates keep their results. nook.toml stays.                     │                │┃
+    ┃│ changes  1 file│ An empty field runs every gate again instead.                            │                │┃
+    ┃│   src/search.rs│  mutants 90m                                                             │                │┃
+    ┃│ logs           │                                                                          │                │┃
     ┃│   setup        │                                                                          │                │┃
     ┃│   agent        │                                                                          │                │┃
-    ┃│                │                                                                          │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │  enter recheck   esc cancel   ctrl+j new line                            │                │┃
     ┃│                ╰──────────────────────────────────────────────────────────────────────────╯                │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  f Fix   t Resume   T Retry   i Talk to the agent                                                            ┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃───╮
+    ┃  then  f Fix   or   i Talk to the agent    t Resume    T Retry                                               ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   c recheck   D drop   e stderr                 j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   c recheck   e stderr   o task   D drop      j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   f fix   i talk…   t resume   T retry   c recheck   D drop   n new   o task
@@ -92,10 +92,18 @@
 3:32-32 line
 3:34-34 dim
 3:36-37 dim
-3:94-96 dim
-3:98-100 dim
-3:102-105 dim
-3:107-108 dim
+3:57-57 dim
+3:59-63 dim
+3:65-67 dim
+3:69-73 dim
+3:75-78 dim
+3:80-81 dim
+3:83-88 dim
+3:90-93 dim
+3:95-97 dim
+3:99-101 dim
+3:103-104 dim
+3:106-108 dim
 3:110-113 dim
 3:115-115 red
 3:116-117 #aac7a9
@@ -128,23 +136,66 @@
 6:7-11 blue bold
 6:50-50 red
 6:52-52 line
+6:53-53 on note
+6:54-54 yellow on note bold
+6:55-55 on note
+6:56-59 yellow on note bold
+6:60-60 on note
+6:61-63 yellow on note bold
+6:64-64 on note
+6:65-67 yellow on note bold
+6:68-68 on note
+6:69-70 yellow on note bold
+6:71-71 on note
+6:72-76 yellow on note bold
+6:77-77 on note
+6:78-83 yellow on note bold
+6:84-84 on note
+6:85-91 yellow on note bold
+6:92-92 on note
+6:93-101 yellow on note bold
+6:102-102 on note
+6:103-105 yellow on note bold
+6:106-106 on note
+6:107-109 yellow on note bold
+6:110-113 on note
 6:114-114 line
 6:115-115 red
 7:4-5 red
 7:43-48 dim
 7:50-50 red
 7:52-52 line
+7:53-53 on note
+7:54-59 yellow on note bold
+7:60-60 on note
+7:61-62 yellow on note bold
+7:63-63 on note
+7:64-66 yellow on note bold
+7:67-113 on note
 7:114-114 line
 7:115-115 red
 8:4-5 red
-8:7-9 red bold
-8:11-12 red bold
-8:14-20 red bold
+8:7-10 yellow bold
+8:12-13 yellow bold
+8:16-17 yellow
+8:20-20 dim
+8:22-23 dim
+8:25-25 dim
 8:50-50 red
 8:52-52 line
 8:114-114 line
 8:115-115 red
 9:4-5 red
+9:6-6 on surface
+9:7-7 yellow on surface
+9:8-8 on surface
+9:9-9 yellow on surface bold
+9:10-10 on surface
+9:11-14 yellow on surface bold
+9:15-15 on surface
+9:16-18 yellow on surface bold
+9:19-19 on surface
+9:20-21 yellow on surface bold
 9:22-23 blue on panel
 9:24-24 on panel
 9:25-28 blue on panel bold
@@ -165,7 +216,7 @@
 9:114-114 line
 9:115-115 red
 10:4-5 red
-10:7-11 blue bold
+10:6-21 on surface
 10:22-22 blue on panel
 10:23-23 on panel
 10:24-27 on panel bold
@@ -178,50 +229,46 @@
 10:114-114 line
 10:115-115 red
 11:4-5 red
-11:9-9 green bold
+11:7-11 blue bold
 11:22-22 blue on panel
 11:23-96 on panel
 11:97-97 blue on panel
 11:114-114 line
 11:115-115 red
 12:4-5 red
-12:6-6 on surface
-12:7-7 blue on surface
-12:8-8 on surface
-12:9-9 red on surface bold
-12:10-10 on surface
-12:11-17 red on surface bold
-12:18-19 on surface
-12:20-21 red on surface bold
+12:9-9 green bold
 12:22-22 blue on panel
 12:23-96 on panel
 12:97-97 blue on panel
 12:114-114 line
 12:115-115 red
 13:4-5 red
-13:7-13 blue bold
-13:16-16 blue bold
+13:9-9 red bold
+13:11-17 red
+13:20-21 red
 13:22-22 blue on panel
 13:23-96 on panel
 13:97-97 blue on panel
 13:114-114 line
 13:115-115 red
 14:4-5 red
+14:7-13 blue bold
+14:16-16 blue bold
 14:22-22 blue on panel
 14:23-96 on panel
 14:97-97 blue on panel
 14:114-114 line
 14:115-115 red
 15:4-5 red
-15:7-13 blue bold
-15:16-16 blue bold
-15:18-21 blue bold
 15:22-22 blue on panel
 15:23-96 on panel
 15:97-97 blue on panel
 15:114-114 line
 15:115-115 red
 16:4-5 red
+16:7-13 blue bold
+16:16-16 blue bold
+16:18-21 blue bold
 16:22-22 blue on panel
 16:23-23 on panel
 16:24-25 dim on panel
@@ -244,7 +291,6 @@
 16:114-114 line
 16:115-115 red
 17:4-5 red
-17:7-10 blue bold
 17:22-22 blue on panel
 17:23-23 on panel
 17:24-95 on surface
@@ -253,6 +299,7 @@
 17:114-114 line
 17:115-115 red
 18:4-5 red
+18:7-10 blue bold
 18:22-22 blue on panel
 18:23-23 on panel
 18:24-95 on surface
@@ -316,44 +363,37 @@
 25:52-52 line
 25:114-114 line
 25:115-115 red
-26:4-5 red
-26:50-50 red
-26:52-52 line
-26:114-114 line
+26:4-50 red
+26:52-53 line
+26:55-57 dim
+26:59-64 dim
+26:66-67 dim
+26:70-73 bold
+26:76-76 yellow bold
+26:82-114 line
 26:115-115 red
 26:116-119 #dfa1b2 on #eceef3
-27:4-50 red
-27:52-114 line
+27:4-4 red
+27:7-10 bold
+27:12-12 on blue
+27:13-13 ink on blue bold
+27:14-14 on blue
+27:15-17 ink on blue bold
+27:18-18 on blue
+27:21-22 dim
+27:25-25 on surface
+27:26-26 yellow on surface bold
+27:27-45 on surface
+27:48-48 on surface
+27:49-49 yellow on surface bold
+27:50-57 on surface
+27:60-60 on surface
+27:61-61 yellow on surface bold
+27:62-68 on surface
 27:115-115 red
 27:116-118 on #eceef3
 27:119-119 #dfa1b2 on #eceef3
 28:4-4 red
-28:6-6 on blue
-28:7-7 ink on blue bold
-28:8-8 on blue
-28:9-11 ink on blue bold
-28:12-12 on blue
-28:14-14 on blue
-28:15-15 ink on blue bold
-28:16-16 on blue
-28:17-22 ink on blue bold
-28:23-23 on blue
-28:25-25 on blue
-28:26-26 ink on blue bold
-28:27-27 on blue
-28:28-32 ink on blue bold
-28:33-33 on blue
-28:35-35 on mauve
-28:36-36 ink on mauve bold
-28:37-37 on mauve
-28:38-41 ink on mauve bold
-28:42-42 on mauve
-28:43-44 ink on mauve bold
-28:45-45 on mauve
-28:46-48 ink on mauve bold
-28:49-49 on mauve
-28:50-54 ink on mauve bold
-28:55-55 on mauve
 28:115-115 red
 28:116-118 on #eceef3
 28:119-119 #dfa1b2 on #eceef3
@@ -378,17 +418,21 @@
 30:40-40 on panel
 30:41-41 on surface
 30:42-42 yellow on surface bold
-30:43-48 on surface
-30:49-49 on panel
-30:50-50 on surface
-30:51-51 yellow on surface bold
-30:52-59 on surface
-30:60-75 on panel
+30:43-50 on surface
+30:51-51 on panel
+30:52-52 on surface
+30:53-53 yellow on surface bold
+30:54-59 on surface
+30:60-60 on panel
+30:61-61 on surface
+30:62-62 yellow on surface bold
+30:63-68 on surface
+30:69-73 on panel
+30:74-74 dim on panel
+30:75-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
-30:78-78 dim on panel
-30:79-79 on panel
-30:80-83 dim on panel
+30:78-83 dim on panel
 30:84-85 on panel
 30:86-91 dim on panel
 30:92-92 on panel

@@ -15,6 +15,7 @@ use crate::help::Topic;
 use crate::project_form::Change;
 use crate::project_group::{Card, Digits};
 use crate::select::Place;
+use crate::then::of_key;
 use crate::ui::Does;
 
 /// What is said when `esc` is pressed on the board.
@@ -258,7 +259,8 @@ impl App {
             _ => {
                 let live = &self.spaces.shown().live;
                 let overview = self.current().and_then(|id| live.task(id));
-                if let Some(action) = Action::of_key(char, overview) {
+                let needs_you = overview.and_then(|it| self.details.as_ref()?.needs_you(it));
+                if let Some(action) = of_key(char, overview, needs_you) {
                     self.act(action, "");
                 }
             }
@@ -284,7 +286,8 @@ impl App {
     }
 
     fn details_key(&mut self, key: KeyEvent) {
-        if key.code == KeyCode::Enter && self.follow_item() {
+        let reads = { self.details.as_ref() }.is_some_and(|details| details.pane == Pane::Text);
+        if key.code == KeyCode::Enter && (reads && self.show_next_reason() || self.follow_item()) {
             return;
         }
         let Some(details) = &mut self.details else {
@@ -531,6 +534,9 @@ impl App {
                     details.choose(at);
                 }
                 self.follow_item();
+            }
+            Does::NextReason => {
+                self.show_next_reason();
             }
             Does::Pane(pane) => self.choose_pane(pane),
             Does::Text(Place::Note | Place::Text) => self.choose_pane(Pane::Text),

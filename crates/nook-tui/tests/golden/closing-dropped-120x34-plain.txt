@@ -26,9 +26,9 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
-    ┃  t Resume   T Retry                                                                                          ┃
+    ┃  t Resume    T Retry                                                                                         ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   O GitHub                                      j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space keys   q close   O GitHub   o task                             j k move  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
   space keys   i talk…   n new
@@ -242,11 +242,11 @@
 28:8-8 reversed
 28:9-14 bold | reversed
 28:15-15 reversed
-28:17-17 reversed
-28:18-18 bold | reversed
-28:19-19 reversed
-28:20-24 bold | reversed
-28:25-25 reversed
+28:18-18 reversed
+28:19-19 bold | reversed
+28:20-20 reversed
+28:21-25 bold | reversed
+28:26-26 reversed
 28:115-115 bold | dim
 29:4-4 bold | dim
 29:115-115 bold | dim
@@ -254,6 +254,7 @@
 30:7-11 bold
 30:20-20 bold
 30:30-30 bold
+30:41-41 bold
 30:76-76 dim
 30:78-78 dim
 30:80-83 dim

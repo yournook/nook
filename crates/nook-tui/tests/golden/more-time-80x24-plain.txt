@@ -1,6 +1,6 @@
  nook app  ? help                                       1 need you  0/4 running
  ┏━ 1 of 1  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                      fix and talk go back ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
  ┃ ✗ failed  checks failed: "mutants" did not finish in 45m                   ┃
  ┃╭─ Give task 21 more time? ──────────────────────────────────────────── ✕ ─╮┃
  ┃│ Task number 21                                                           │┃
@@ -17,9 +17,9 @@
  ┃│                                                                          │┃
  ┃│  enter recheck   esc cancel   ctrl+j new line                            │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╰─ all looked at  then  f fix ─────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   f fix   i talk   t resume   T retry   c recheck    ┃
+ ┃  then  f fix   space keys   q close   i talk   t resume   T retry          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   i talk…   t resume   T retry   c recheck
 --- styles
@@ -59,11 +59,6 @@
 2:29-29 dim
 2:31-31 dim
 2:33-34 dim
-2:57-59 dim
-2:61-63 dim
-2:65-68 dim
-2:70-71 dim
-2:73-76 dim
 2:78-78 bold
 3:1-1 bold
 3:3-3 bold
@@ -126,18 +121,24 @@
 17:77-78 bold
 18:1-78 bold
 19:1-1 bold
-19:2-77 dim
+19:2-3 dim
+19:5-7 dim
+19:9-14 dim
+19:16-17 dim
+19:20-23 bold
+19:26-26 bold
+19:32-77 dim
 19:78-78 bold
 20:1-1 bold
 20:78-78 bold
 21:1-1 bold
-21:4-8 bold
-21:17-17 bold
-21:27-27 bold
-21:35-35 bold
-21:44-44 bold
-21:55-55 bold
-21:65-65 bold
+21:4-7 bold
+21:10-10 bold
+21:18-22 bold
+21:31-31 bold
+21:41-41 bold
+21:50-50 bold
+21:61-61 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

@@ -1,25 +1,25 @@
  nook app  ? help                   4 need you  4/4 running  1 queued  1 closed
  ┏━ 1 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 10m ━ ? ━ ✕ ━┓
- ┃ ? agent ─ · gates ─ · you ─ · PR                         i goes on talking ┃
+ ┃ ? agent ─ · gates ─ · you ─ · PR                                           ┃
  ┃ ? waits for you  quiet 4m                                   tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
- ┃│ ▸ Task number 21                                                  claude │┃
+ ┃│   Task number 21                                                  claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ the agent waits for your answer                                        │┃
  ┃│ logs                                                                     │┃
  ┃│   setup                                                                  │┃
  ┃│   agent                                                                  │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
- ┃│ Task number 21                                                           │┃
- ┃│ with a second line                                                       │┃
+ ┃╭─ the agent waits for your answer ────────────────────────────────────────╮┃
+ ┃│ the agent waits for your answer                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃│                                                                          │┃
+ ┃╰─ all looked at  then  i go on talking ───────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i go on talking   s stop   tab next       j k move ┃
+ ┃  then  i go on talking   space keys   q close   tab next   s stop          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk…   s stop   n new   o task
 --- styles
@@ -88,10 +88,6 @@
 2:29-29 line
 2:31-31 dim
 2:33-34 dim
-2:60-60 dim
-2:62-65 dim
-2:67-68 dim
-2:70-76 dim
 2:78-78 yellow
 2:79-79 on #e3e5ec
 3:1-1 yellow
@@ -116,24 +112,35 @@
 5:4-8 blue bold
 5:77-78 yellow
 6:1-2 yellow
-6:3-3 on surface
-6:4-4 blue on surface
-6:5-5 on surface
-6:6-9 on surface bold
-6:10-10 on surface
-6:11-16 on surface bold
-6:17-17 on surface
-6:18-19 on surface bold
-6:20-69 on surface
-6:70-75 dim on surface
-6:76-76 on surface
+6:70-75 dim
 6:77-78 yellow
 7:1-2 yellow
-7:4-7 blue bold
+7:4-7 yellow bold
+7:9-10 yellow bold
+7:13-14 yellow
+7:17-17 dim
+7:19-20 dim
+7:22-22 dim
 7:77-78 yellow
 8:1-2 yellow
+8:3-3 on surface
+8:4-4 yellow on surface
+8:5-5 on surface
+8:6-8 yellow on surface bold
+8:9-9 on surface
+8:10-14 yellow on surface bold
+8:15-15 on surface
+8:16-20 yellow on surface bold
+8:21-21 on surface
+8:22-24 yellow on surface bold
+8:25-25 on surface
+8:26-29 yellow on surface bold
+8:30-30 on surface
+8:31-36 yellow on surface bold
+8:37-76 on surface
 8:77-78 yellow
 9:1-2 yellow
+9:4-7 blue bold
 9:77-78 yellow
 10:1-2 yellow
 10:77-78 yellow
@@ -142,10 +149,13 @@
 12:1-78 yellow
 13:1-1 yellow
 13:2-3 line
-13:5-8 blue bold
-13:10-12 blue bold
-13:14-18 blue bold
-13:20-77 line
+13:5-7 blue bold
+13:9-13 blue bold
+13:15-19 blue bold
+13:21-23 blue bold
+13:25-28 blue bold
+13:30-35 blue bold
+13:37-77 line
 13:78-78 yellow
 14:1-1 yellow
 14:2-2 line
@@ -168,38 +178,38 @@
 18:77-77 line
 18:78-78 yellow
 19:1-1 yellow
-19:2-77 line
+19:2-3 line
+19:5-7 dim
+19:9-14 dim
+19:16-17 dim
+19:20-23 bold
+19:26-26 yellow bold
+19:42-77 line
 19:78-78 yellow
 20:1-1 yellow
 20:78-78 yellow
 21:1-1 yellow
-21:2-2 on panel
-21:3-3 on surface
-21:4-8 yellow on surface bold
-21:9-14 on surface
-21:15-15 on panel
-21:16-16 on surface
-21:17-17 yellow on surface bold
-21:18-24 on surface
-21:25-25 on panel
-21:26-26 on surface
-21:27-27 yellow on surface bold
-21:28-42 on surface
-21:43-43 on panel
-21:44-44 on surface
-21:45-45 yellow on surface bold
-21:46-51 on surface
-21:52-52 on panel
-21:53-53 on surface
-21:54-56 yellow on surface bold
-21:57-62 on surface
-21:63-68 on panel
-21:69-69 dim on panel
-21:70-70 on panel
-21:71-71 dim on panel
-21:72-72 on panel
-21:73-76 dim on panel
-21:77-77 on panel
+21:2-3 on panel
+21:4-7 on panel bold
+21:8-9 on panel
+21:10-10 yellow on panel bold
+21:11-26 on panel
+21:27-27 on surface
+21:28-32 yellow on surface bold
+21:33-38 on surface
+21:39-39 on panel
+21:40-40 on surface
+21:41-41 yellow on surface bold
+21:42-48 on surface
+21:49-49 on panel
+21:50-50 on surface
+21:51-53 yellow on surface bold
+21:54-59 on surface
+21:60-60 on panel
+21:61-61 on surface
+21:62-62 yellow on surface bold
+21:63-68 on surface
+21:69-77 on panel
 21:78-78 yellow
 22:1-78 yellow
 23:0-0 on #eceef3

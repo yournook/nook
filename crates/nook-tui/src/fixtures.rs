@@ -59,6 +59,7 @@ mod issue;
 mod lead;
 mod left;
 mod limit_wait;
+mod look_at;
 mod machine;
 mod made;
 mod new_project;
@@ -549,7 +550,10 @@ pub(crate) fn open(app: &mut App, results: Results, read: &dyn Fn(&Source) -> [S
     answer(app, read);
 }
 
-pub(crate) fn give_results(app: &mut App, results: Results) {
+pub(crate) fn give_results(app: &mut App, mut results: Results) {
+    if let Some(overview) = app.spaces.shown().live.task(results.details.task.id) {
+        with_needs(overview, &mut results.details);
+    }
     let wanted = app.wanted();
     app.read(Read::Results {
         project: app.spaces.shown().project.clone(),

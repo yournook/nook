@@ -26,9 +26,9 @@ aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhh
 aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
 aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.aaaa
 aaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.aaaa
-aaaa..ttttttttt.uuuuuuuuuuuuuuuuuuuuu...............................................................................aaaa
+aaaa..ttttttttt..uuuuuuuuuuuuuuuuuuuuu..............................................................................aaaa
 aaaa................................................................................................................aaaa
-aaaa..vvvvvvvvvvvv.aaaaaaaaa.wwwwwwwwwwww.xxxxxxxx.yyyyyyyyyy.dddddddddd.zzzzzzzzzz.................................aaaa
+aaaa..vvvvvvvvvvvv.aaaaaaaaa.dddddddddd.wwwwwwwwwwww.xxxxxxxxxx.yyyyyyyyyy.zzzzzzzz.AAAAAAAA........................aaaa
 aaaa................................................................................................................aaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -79,9 +79,11 @@ v click: menu Some(0)
   wheel: 
 w click: form Some(Act(Close, TaskId(12)))
   wheel: 
-x click: form Some(Act(Drop, TaskId(12)))
+x click: form Some(Act(Resume, TaskId(12))); asks for ["Task"]
   wheel: 
-y click: form Some(Act(Resume, TaskId(12))); asks for ["Task"]
+y click: bottom Done { text: "Opening PR #40 in the browser.", since: None }; asks for ["Open"]
   wheel: 
-z click: bottom Done { text: "Opening PR #40 in the browser.", since: None }; asks for ["Open"]
+z click: item Some(0)
+  wheel: 
+A click: form Some(Act(Drop, TaskId(12)))
   wheel: 

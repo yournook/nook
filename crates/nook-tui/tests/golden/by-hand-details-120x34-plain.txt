@@ -1,18 +1,19 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
   Pr┏━ 1 of 1  Task number 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 3m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ! gates ─ ? you ─ · PR                                         c runs the gates on the new commits ┃──
+    ┃ ✓ agent ─ ! gates ─ ? you ─ · PR                                  t lets the agent go on in its conversation ┃──
 ▌ 1 ┃ ! stopped  2 commits by you · the check "test" was interrupted by the user                                   ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ why it stopped ────────────────────────────────────────────╮┃
-    ┃│ asked                                      │ │ the check "test" was interrupted by the user                │┃
-    ┃│   Task number 12                    claude │ │                                                             │┃
-    ┃│ 2 commits by you                           │ │                                                             │┃
-    ┃│   0f3c5a7 Keep the limit of the user (Ada) │ │                                                             │┃
-    ┃│   1f3c5a7 Correct the name of the setting… │ │                                                             │┃
-    ┃│ in the worktree                            │ │                                                             │┃
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
+    ┃│ asked                                      │ │ Nook does not know for sure what stopped it: the check      │┃
+    ┃│   Task number 12                    claude │ │ "test" was interrupted by the user                          │┃
+    ┃│ 2 commits by you                           │ │ running 3 tests                                             │┃
+    ┃│   0f3c5a7 Keep the limit of the user (Ada) │ │ test login_is_limited ... ok                                │┃
+    ┃│   1f3c5a7 Correct the name of the setting… │ │ test export_has_a_header ... FAILED                         │┃
+    ┃│ in the worktree                            │ │ test login_works ... ok                                     │┃
     ┃│   Not committed, so the gates cannot star… │ │                                                             │┃
-    ┃│ why it stopped                             │ │                                                             │┃
-    ┃│ ▸ the check "test" was interrupted by the… │ │                                                             │┃
+    ┃│ look at  ━━  1 of 1                        │ │ error: test failed, to rerun pass `--lib`                   │┃
+    ┃│ ▸ Nook does not know for sure what stoppe… │ │                                                             │┃
+    ┃│   log of test                              │ │                                                             │┃
     ┃│ gates                                      │ │                                                             │┃
     ┃│   ✓ test                              2.3s │ │                                                             │┃
     ┃│ commits  2                                 │ │                                                             │┃
@@ -23,12 +24,11 @@
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  t Resume   T Retry   i Talk to the agent                                                                    ┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃───╮
+    ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   c recheck   D drop                            j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i talk…   t resume   T retry   c recheck   D drop   n new   o task
@@ -72,14 +72,15 @@
 3:32-32 dim
 3:34-34 dim
 3:36-37 dim
-3:79-79 dim
-3:81-84 dim
-3:86-88 dim
-3:90-94 dim
-3:96-97 dim
-3:99-101 dim
-3:103-105 dim
-3:107-113 dim
+3:72-72 dim
+3:74-77 dim
+3:79-81 dim
+3:83-87 dim
+3:89-90 dim
+3:92-93 dim
+3:95-96 dim
+3:98-100 dim
+3:102-113 dim
 3:115-115 bold
 3:116-117 dim
 4:0-0 dim
@@ -95,19 +96,38 @@
 5:52-53 dim
 5:55-57 bold
 5:59-60 bold
-5:62-68 bold
-5:70-114 dim
+5:62-66 bold
+5:68-75 bold
+5:77-82 bold
+5:84-114 dim
 5:115-115 bold
 6:4-5 bold
 6:7-11 bold
 6:50-50 bold
 6:52-52 dim
+6:54-57 bold
+6:59-62 bold
+6:64-66 bold
+6:68-71 bold
+6:73-75 bold
+6:77-80 bold
+6:82-85 bold
+6:87-93 bold
+6:95-97 bold
+6:99-101 bold
+6:103-107 bold
 6:114-114 dim
 6:115-115 bold
 7:4-5 bold
 7:43-48 dim
 7:50-50 bold
 7:52-52 dim
+7:54-59 bold
+7:61-63 bold
+7:65-75 bold
+7:77-78 bold
+7:80-82 bold
+7:84-87 bold
 7:114-114 dim
 7:115-115 bold
 8:4-5 bold
@@ -143,82 +163,85 @@
 12:114-114 dim
 12:115-115 bold
 13:4-5 bold
-13:7-9 bold
-13:11-12 bold
-13:14-20 bold
+13:7-10 bold
+13:12-13 bold
+13:20-20 dim
+13:22-23 dim
+13:25-25 dim
 13:50-50 bold
 13:52-52 dim
 13:114-114 dim
 13:115-115 bold
 14:4-5 bold
-14:9-11 bold
-14:13-17 bold
-14:19-24 bold
-14:26-28 bold
-14:30-40 bold
-14:42-43 bold
-14:45-48 bold
+14:9-12 bold
+14:14-17 bold
+14:19-21 bold
+14:23-26 bold
+14:28-30 bold
+14:32-35 bold
+14:37-40 bold
+14:42-48 bold
 14:50-50 bold
 14:52-52 dim
 14:114-114 dim
 14:115-115 bold
 15:4-5 bold
-15:7-11 bold
 15:50-50 bold
 15:52-52 dim
 15:114-114 dim
 15:115-115 bold
 16:4-5 bold
-16:9-9 bold
-16:45-48 dim
+16:7-11 bold
 16:50-50 bold
 16:52-52 dim
 16:114-114 dim
 16:115-115 bold
 17:4-5 bold
-17:7-13 bold
-17:16-16 bold
+17:9-9 bold
+17:45-48 dim
 17:50-50 bold
 17:52-52 dim
 17:114-114 dim
 17:115-115 bold
 18:4-5 bold
-18:37-38 dim
-18:40-42 dim
-18:44-48 dim
+18:7-13 bold
+18:16-16 bold
 18:50-50 bold
 18:52-52 dim
 18:114-114 dim
 18:115-115 bold
 19:4-5 bold
-19:43-44 dim
-19:46-48 dim
+19:37-38 dim
+19:40-42 dim
+19:44-48 dim
 19:50-50 bold
 19:52-52 dim
 19:114-114 dim
 19:115-115 bold
 20:4-5 bold
-20:7-13 bold
-20:16-16 bold
-20:18-21 bold
+20:43-44 dim
+20:46-48 dim
 20:50-50 bold
 20:52-52 dim
 20:114-114 dim
 20:115-115 bold
 21:4-5 bold
-21:43-45 dim
-21:47-48 dim
+21:7-13 bold
+21:16-16 bold
+21:18-21 bold
 21:50-50 bold
 21:52-52 dim
 21:114-114 dim
 21:115-115 bold
 22:4-5 bold
-22:7-10 bold
+22:43-45 dim
+22:47-48 dim
 22:50-50 bold
 22:52-52 dim
 22:114-114 dim
 22:115-115 bold
 23:4-5 bold
+23:7-10 bold
 23:50-50 bold
 23:52-52 dim
 23:114-114 dim
@@ -233,38 +256,29 @@
 25:52-52 dim
 25:114-114 dim
 25:115-115 bold
-26:4-5 bold
-26:50-50 bold
-26:52-52 dim
-26:114-114 dim
+26:4-50 bold
+26:52-53 dim
+26:55-57 dim
+26:59-64 dim
+26:66-67 dim
+26:70-73 bold
+26:76-76 bold
+26:85-114 dim
 26:115-115 bold
 26:116-119 dim
-27:4-50 bold
-27:52-114 dim
+27:4-4 bold
+27:7-10 bold
+27:12-12 reversed
+27:13-13 bold | reversed
+27:14-14 reversed
+27:15-20 bold | reversed
+27:21-21 reversed
+27:24-25 dim
+27:29-29 bold
+27:52-52 bold
 27:115-115 bold
 27:119-119 dim
 28:4-4 bold
-28:6-6 reversed
-28:7-7 bold | reversed
-28:8-8 reversed
-28:9-14 bold | reversed
-28:15-15 reversed
-28:17-17 reversed
-28:18-18 bold | reversed
-28:19-19 reversed
-28:20-24 bold | reversed
-28:25-25 reversed
-28:27-27 reversed
-28:28-28 bold | reversed
-28:29-29 reversed
-28:30-33 bold | reversed
-28:34-34 reversed
-28:35-36 bold | reversed
-28:37-37 reversed
-28:38-40 bold | reversed
-28:41-41 reversed
-28:42-46 bold | reversed
-28:47-47 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -276,9 +290,10 @@
 30:20-20 bold
 30:30-30 bold
 30:42-42 bold
+30:51-51 bold
+30:74-74 dim
 30:76-76 dim
-30:78-78 dim
-30:80-83 dim
+30:78-83 dim
 30:86-91 dim
 30:93-98 dim
 30:100-105 dim

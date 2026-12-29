@@ -1,18 +1,19 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
   Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                                     c runs the checks again ┃──
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                           c runs the checks on GitHub again ┃──
 ▌ 1 ┃ ? undecided  PR #40 CI cut off, no result: Try mutants (9)                                    tab next task  ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  │
-    ┃│   #47 Delete accounts that were n…  claude │ │ check cut off, nook/12 into main                            │┃──╯
-    ┃│ pull request  check cut off                │ │ closes issue #47                                            │┃
-    ┃│ ▸ #40 Delete accounts never confirmed      │ │                                                             │┃ ─╮
-    ┃│ logs                                       │ │ checks on GitHub  ✓ build  ○ Try mutants (9) cut off, no    │┃… │
-    ┃│   setup                                    │ │ result  ✗ Mutants                                           │┃  │
-    ┃│   agent                                    │ │   log of Try mutants (9)  /logs/pull-request/Try mutants    │┃──╯
-    ┃│                                            │ │ (9).log                                                     │┃
-    ┃│                                            │ │   log of Mutants  /logs/pull-request/Mutants.log            │┃
+    ┃│ asked  from GitHub                         │ │ CI did not finish: cut off, no result: Try mutants (9)      │┃  │
+    ┃│   #47 Delete accounts that were n…  claude │ │ Delete accounts never confirmed                             │┃──╯
+    ┃│ look at  ━━──  1 of 2                      │ │ check cut off, nook/12 into main                            │┃
+    ┃│ ▸ CI did not finish  cut off, no result: … │ │ closes issue #47                                            │┃ ─╮
+    ┃│   pull request #40                         │ │                                                             │┃… │
+    ┃│ ● CI failed  Mutants                       │ │ checks on GitHub  ✓ build  ○ Try mutants (9) cut off, no    │┃  │
+    ┃│   pull request #40                         │ │ result  ✗ Mutants                                           │┃──╯
+    ┃│ logs                                       │ │   log of Try mutants (9)  /logs/pull-request/Try mutants    │┃
+    ┃│   setup                                    │ │ (9).log                                                     │┃
+    ┃│   agent                                    │ │   log of Mutants  /logs/pull-request/Mutants.log            │┃
     ┃│                                            │ │   Try mutants (9): cut off during the step Try the mutants; │┃
     ┃│                                            │ │ it ran for 12m 34s                                          │┃
     ┃│                                            │ │ review            none yet                                  │┃
@@ -23,12 +24,11 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  c Run CI again   f Fix   m Merge, not yet   i Talk to the agent   O Open on GitHub                          ┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ next ● CI failed  pull request #40 ────────────────────────╯┃───╮
+    ┃  then  c Run CI again   or   i Talk to the agent    f Fix    m Merge, not yet    O Open on GitHub            ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   X close PR   D drop   t resume   tab next     j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   tab next   t resume   X close PR   o task   D drop  j k reason  ctrl+d ctrl+u scroll ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   c run CI again   f fix   i talk…   X close PR   D drop   t resume   n new   o task
@@ -75,9 +75,11 @@
 3:32-32 dim
 3:34-34 bold
 3:36-37 bold
-3:91-91 dim
-3:93-96 dim
-3:98-100 dim
+3:81-81 dim
+3:83-86 dim
+3:88-90 dim
+3:92-97 dim
+3:99-100 dim
 3:102-107 dim
 3:109-113 dim
 3:115-115 bold
@@ -110,6 +112,17 @@
 6:19-24 bold
 6:50-50 bold
 6:52-52 dim
+6:54-55 bold
+6:57-59 bold
+6:61-63 bold
+6:65-71 bold
+6:73-75 bold
+6:77-80 bold
+6:82-83 bold
+6:85-91 bold
+6:93-95 bold
+6:97-103 bold
+6:105-107 bold
 6:114-114 dim
 6:115-115 bold
 6:118-118 dim
@@ -123,29 +136,33 @@
 7:116-118 dim
 8:4-5 bold
 8:7-10 bold
-8:12-18 bold
-8:21-25 bold
-8:27-29 bold
-8:31-33 bold
+8:12-13 bold
+8:18-19 dim
+8:22-22 dim
+8:24-25 dim
+8:27-27 dim
 8:50-50 bold
 8:52-52 dim
-8:61-65 underlined
-8:67-69 underlined
 8:114-114 dim
 8:115-115 bold
 9:4-5 bold
-9:9-11 bold | underlined
-9:13-18 bold
-9:20-27 bold
-9:29-33 bold
-9:35-43 bold
+9:9-10 bold
+9:12-14 bold
+9:16-18 bold
+9:20-25 bold
+9:28-30 dim
+9:32-35 dim
+9:37-38 dim
+9:40-46 dim
+9:48-48 dim
 9:50-50 bold
 9:52-52 dim
+9:61-65 underlined
+9:67-69 underlined
 9:114-114 dim
 9:115-115 bold
 9:117-118 dim
 10:4-5 bold
-10:7-10 bold
 10:50-50 bold
 10:52-52 dim
 10:114-114 dim
@@ -153,6 +170,9 @@
 10:116-116 dim
 10:118-118 dim
 11:4-5 bold
+11:9-10 bold
+11:12-17 bold
+11:20-26 dim
 11:50-50 bold
 11:52-52 dim
 11:114-114 dim
@@ -161,34 +181,35 @@
 12:4-5 bold
 12:50-50 bold
 12:52-52 dim
-12:56-58 dim
-12:60-61 dim
-12:63-65 dim
-12:67-73 dim
-12:75-77 dim
-12:80-101 dim
-12:103-109 dim
 12:114-114 dim
 12:115-115 bold
 12:116-118 dim
 13:4-5 bold
+13:7-10 bold
 13:50-50 bold
 13:52-52 dim
-13:54-60 dim
+13:56-58 dim
+13:60-61 dim
+13:63-65 dim
+13:67-73 dim
+13:75-77 dim
+13:80-101 dim
+13:103-109 dim
 13:114-114 dim
 13:115-115 bold
 14:4-5 bold
 14:50-50 bold
 14:52-52 dim
-14:56-58 dim
-14:60-61 dim
-14:63-69 dim
-14:72-101 dim
+14:54-60 dim
 14:114-114 dim
 14:115-115 bold
 15:4-5 bold
 15:50-50 bold
 15:52-52 dim
+15:56-58 dim
+15:60-61 dim
+15:63-69 dim
+15:72-101 dim
 15:114-114 dim
 15:115-115 bold
 16:4-5 bold
@@ -209,19 +230,19 @@
 19:4-5 bold
 19:50-50 bold
 19:52-52 dim
-19:54-92 dim
 19:114-114 dim
 19:115-115 bold
 20:4-5 bold
 20:50-50 bold
 20:52-52 dim
-20:54-59 dim
-20:62-65 dim
+20:54-92 dim
 20:114-114 dim
 20:115-115 bold
 21:4-5 bold
 21:50-50 bold
 21:52-52 dim
+21:54-59 dim
+21:62-65 dim
 21:114-114 dim
 21:115-115 bold
 22:4-5 bold
@@ -244,55 +265,36 @@
 25:52-52 dim
 25:114-114 dim
 25:115-115 bold
-26:4-5 bold
-26:50-50 bold
-26:52-52 dim
-26:114-114 dim
+26:4-50 bold
+26:52-53 dim
+26:55-58 dim
+26:62-63 bold
+26:65-70 bold
+26:90-114 dim
 26:115-115 bold
 26:116-119 dim
-27:4-50 bold
-27:52-114 dim
+27:4-4 bold
+27:7-10 bold
+27:12-12 reversed
+27:13-13 bold | reversed
+27:14-14 reversed
+27:15-17 bold | reversed
+27:18-18 reversed
+27:19-20 bold | reversed
+27:21-21 reversed
+27:22-26 bold | reversed
+27:27-27 reversed
+27:30-31 dim
+27:35-35 bold
+27:58-58 bold
+27:67-67 dim
+27:69-74 dim
+27:76-78 dim
+27:80-82 dim
+27:87-87 bold
 27:115-115 bold
 27:119-119 dim
 28:4-4 bold
-28:6-6 reversed
-28:7-7 bold | reversed
-28:8-8 reversed
-28:9-11 bold | reversed
-28:12-12 reversed
-28:13-14 bold | reversed
-28:15-15 reversed
-28:16-20 bold | reversed
-28:21-21 reversed
-28:23-23 reversed
-28:24-24 bold | reversed
-28:25-25 reversed
-28:26-28 bold | reversed
-28:29-29 reversed
-28:32-32 dim
-28:34-39 dim
-28:41-43 dim
-28:45-47 dim
-28:50-50 reversed
-28:51-51 bold | reversed
-28:52-52 reversed
-28:53-56 bold | reversed
-28:57-57 reversed
-28:58-59 bold | reversed
-28:60-60 reversed
-28:61-63 bold | reversed
-28:64-64 reversed
-28:65-69 bold | reversed
-28:70-70 reversed
-28:72-72 reversed
-28:73-73 bold | reversed
-28:74-74 reversed
-28:75-78 bold | reversed
-28:79-79 reversed
-28:80-81 bold | reversed
-28:82-82 reversed
-28:83-88 bold | reversed
-28:89-89 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -302,18 +304,17 @@
 30:4-4 bold
 30:7-11 bold
 30:20-20 bold
-30:30-30 bold
-30:43-43 bold
+30:30-32 bold
+30:41-41 bold
 30:52-52 bold
-30:63-65 bold
-30:76-76 dim
-30:78-78 dim
-30:80-83 dim
+30:65-65 bold
+30:74-74 bold
+30:82-82 dim
+30:84-84 dim
 30:86-91 dim
-30:93-98 dim
-30:100-105 dim
-30:108-108 dim
-30:110-113 dim
+30:94-99 dim
+30:101-106 dim
+30:108-113 dim
 30:115-115 bold
 30:119-119 dim
 31:4-115 bold

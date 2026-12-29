@@ -19,7 +19,7 @@
  ┃│ Log the address of the receiver too                                      │┃
  ┃╰────────────────────────────────────────────────────────────── 1-5 of 22 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   p pull request   i talk   D drop   t resume        ┃
+ ┃  space keys   q close   tab next   p pull request   i talk   t resume      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   p pull request   i talk…   D drop   t resume
 --- styles
@@ -181,10 +181,10 @@
 21:1-1 bold
 21:4-8 bold
 21:17-17 bold
-21:27-27 bold
-21:44-44 bold
-21:53-53 bold
-21:62-62 bold
+21:27-29 bold
+21:38-38 bold
+21:55-55 bold
+21:64-64 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

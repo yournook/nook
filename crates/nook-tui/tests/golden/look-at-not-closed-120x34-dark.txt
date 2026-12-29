@@ -1,0 +1,443 @@
+ nook app  ? help                                                                               1 need you  0/4 running
+                     │
+  Pr┏━ 1 of 1  Task number 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                        `nook task clean 12` tries at once to close the task ┃──
+▌ 1 ┃ ? undecided  PR #40 was merged, but the task is open                                                         ┃
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃
+    ┃│ asked                                      │ │ the pull request was merged, but Nook cannot close the task │┃
+    ┃│   Task number 12                    claude │ │ and tries again: the worktree has changes that nobody       │┃
+    ┃│ look at  ━━  1 of 1                        │ │ committed: notes.txt                                        │┃
+    ┃│ ▸ the pull request was merged, but Nook c… │ │ Task number 12                                              │┃
+    ┃│   pull request #40                         │ │ merged, nook/12 into main                                   │┃
+    ┃│   the whole reason                         │ │                                                             │┃
+    ┃│   worktree                                 │ │ checks on GitHub  none                                      │┃
+    ┃│ to do yourself                             │ │ review            none yet                                  │┃
+    ┃│   `nook task clean 12` tries at once to c… │ │                                                             │┃
+    ┃│ logs                                       │ │ https://github.com/yournook/app/pull/40                     │┃
+    ┃│   setup                                    │ │ pushed  c0de                                                │┃
+    ┃│   agent                                    │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at ─────────────────────────────────────────────╯┃───╮
+    ┃  then  `nook task clean 12` tries at once to close the t…  or   i Talk to the agent    O Open on GitHub      ┃   │
+    ┃        `nook task clean 12` tries at once to close the task                                                  ┃   │
+    ┃                                                                                                              ┃t  │
+    ┃  space keys   q close   o task                                      j k reason  ctrl+d ctrl+u scroll  / find ┃   │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
+  space keys   enter open   i talk…   D drop   t resume   n new   o task
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-8 #5b5e73 on #1c1c2b bold
+0:9-9 on #1c1c2b
+0:10-10 on #252536
+0:11-11 #6b635b on #252536 bold
+0:12-12 on #252536
+0:13-16 #5b5e73 on #252536
+0:17-17 on #252536
+0:18-94 on #1c1c2b
+0:95-95 on #6b635b
+0:96-96 #191927 on #6b635b bold
+0:97-97 on #6b635b
+0:98-101 #191927 on #6b635b bold
+0:102-102 on #6b635b
+0:103-105 #191927 on #6b635b bold
+0:106-106 on #6b635b
+0:107-107 on #1c1c2b
+0:108-110 hover on #1c1c2b
+0:111-111 on #1c1c2b
+0:112-118 hover on #1c1c2b
+0:119-119 on #1c1c2b
+1:21-21 #323345
+2:2-3 #5b4e74 bold
+2:4-5 yellow
+2:7-7 yellow bold
+2:9-10 yellow bold
+2:12-12 yellow bold
+2:15-18 yellow bold
+2:20-25 yellow bold
+2:27-28 yellow bold
+2:30-91 yellow
+2:93-96 dim
+2:98-99 dim
+2:101-101 dim
+2:103-104 dim
+2:106-106 yellow
+2:107-107 on surface
+2:108-108 yellow on surface bold
+2:109-109 on surface
+2:110-110 yellow
+2:111-111 on surface
+2:112-112 on surface bold
+2:113-113 on surface
+2:114-115 yellow
+2:117-117 #4e6356 bold
+3:4-4 yellow
+3:6-6 green
+3:8-12 green
+3:14-14 line
+3:16-16 green
+3:18-22 green
+3:24-24 line
+3:26-26 dim
+3:28-30 dim
+3:32-32 line
+3:34-34 yellow bold
+3:36-37 yellow bold
+3:62-66 dim
+3:68-71 dim
+3:73-77 dim
+3:79-81 dim
+3:83-87 dim
+3:89-90 dim
+3:92-95 dim
+3:97-98 dim
+3:100-104 dim
+3:106-108 dim
+3:110-113 dim
+3:115-115 yellow
+3:116-117 #4e6356
+4:0-0 hover on #252536
+4:1-1 on #252536
+4:2-2 hover on #252536
+4:3-3 on #252536
+4:4-4 yellow
+4:5-5 on panel
+4:6-6 yellow on panel bold
+4:7-7 on panel
+4:8-16 yellow on panel bold
+4:17-18 on panel
+4:19-20 on panel underlined
+4:21-21 on panel
+4:22-24 on panel underlined
+4:25-114 on panel
+4:115-115 yellow
+5:0-0 hover on #252536
+5:1-2 on #252536
+5:3-3 on #6b635b
+5:4-6 yellow
+5:8-11 yellow bold
+5:13-50 yellow
+5:52-53 line
+5:55-58 blue bold | underlined
+5:60-66 blue bold | underlined
+5:68-70 blue bold | underlined
+5:72-114 line
+5:115-115 yellow
+6:4-5 yellow
+6:7-11 blue bold
+6:50-50 yellow
+6:52-52 line
+6:53-53 on note
+6:54-56 yellow on note bold
+6:57-57 on note
+6:58-61 yellow on note bold
+6:62-62 on note
+6:63-69 yellow on note bold
+6:70-70 on note
+6:71-73 yellow on note bold
+6:74-74 on note
+6:75-81 yellow on note bold
+6:82-82 on note
+6:83-85 yellow on note bold
+6:86-86 on note
+6:87-90 yellow on note bold
+6:91-91 on note
+6:92-97 yellow on note bold
+6:98-98 on note
+6:99-103 yellow on note bold
+6:104-104 on note
+6:105-107 yellow on note bold
+6:108-108 on note
+6:109-112 yellow on note bold
+6:113-113 on note
+6:114-114 line
+6:115-115 yellow
+7:4-5 yellow
+7:43-48 dim
+7:50-50 yellow
+7:52-52 line
+7:53-53 on note
+7:54-56 yellow on note bold
+7:57-57 on note
+7:58-62 yellow on note bold
+7:63-63 on note
+7:64-69 yellow on note bold
+7:70-70 on note
+7:71-73 yellow on note bold
+7:74-74 on note
+7:75-82 yellow on note bold
+7:83-83 on note
+7:84-86 yellow on note bold
+7:87-87 on note
+7:88-94 yellow on note bold
+7:95-95 on note
+7:96-99 yellow on note bold
+7:100-100 on note
+7:101-106 yellow on note bold
+7:107-113 on note
+7:114-114 line
+7:115-115 yellow
+8:4-5 yellow
+8:7-10 yellow bold
+8:12-13 yellow bold
+8:16-17 yellow
+8:20-20 dim
+8:22-23 dim
+8:25-25 dim
+8:50-50 yellow
+8:52-52 line
+8:53-53 on note
+8:54-63 yellow on note bold
+8:64-64 on note
+8:65-73 yellow on note bold
+8:74-113 on note
+8:114-114 line
+8:115-115 yellow
+9:4-5 yellow
+9:6-6 on surface
+9:7-7 yellow on surface
+9:8-8 on surface
+9:9-11 yellow on surface bold
+9:12-12 on surface
+9:13-16 yellow on surface bold
+9:17-17 on surface
+9:18-24 yellow on surface bold
+9:25-25 on surface
+9:26-28 yellow on surface bold
+9:29-29 on surface
+9:30-36 yellow on surface bold
+9:37-37 on surface
+9:38-40 yellow on surface bold
+9:41-41 on surface
+9:42-45 yellow on surface bold
+9:46-46 on surface
+9:47-48 yellow on surface bold
+9:49-49 on surface
+9:50-50 yellow
+9:52-52 line
+9:114-114 line
+9:115-115 yellow
+10:4-5 yellow
+10:6-49 on surface
+10:50-50 yellow
+10:52-52 line
+10:54-60 yellow
+10:62-68 yellow
+10:70-73 yellow
+10:75-78 yellow
+10:114-114 line
+10:115-115 yellow
+11:4-5 yellow
+11:50-50 yellow
+11:52-52 line
+11:114-114 line
+11:115-115 yellow
+12:4-5 yellow
+12:50-50 yellow
+12:52-52 line
+12:114-114 line
+12:115-115 yellow
+13:4-5 yellow
+13:7-8 yellow bold
+13:10-11 yellow bold
+13:13-20 yellow bold
+13:50-50 yellow
+13:52-52 line
+13:114-114 line
+13:115-115 yellow
+14:4-5 yellow
+14:50-50 yellow
+14:52-52 line
+14:114-114 line
+14:115-115 yellow
+15:4-5 yellow
+15:7-10 blue bold
+15:50-50 yellow
+15:52-52 line
+15:54-92 dim
+15:114-114 line
+15:115-115 yellow
+16:4-5 yellow
+16:50-50 yellow
+16:52-52 line
+16:54-59 dim
+16:62-65 dim
+16:114-114 line
+16:115-115 yellow
+17:4-5 yellow
+17:50-50 yellow
+17:52-52 line
+17:114-114 line
+17:115-115 yellow
+18:4-5 yellow
+18:50-50 yellow
+18:52-52 line
+18:114-114 line
+18:115-115 yellow
+19:4-5 yellow
+19:50-50 yellow
+19:52-52 line
+19:114-114 line
+19:115-115 yellow
+20:4-5 yellow
+20:50-50 yellow
+20:52-52 line
+20:114-114 line
+20:115-115 yellow
+21:4-5 yellow
+21:50-50 yellow
+21:52-52 line
+21:114-114 line
+21:115-115 yellow
+22:4-5 yellow
+22:50-50 yellow
+22:52-52 line
+22:114-114 line
+22:115-115 yellow
+23:4-5 yellow
+23:50-50 yellow
+23:52-52 line
+23:114-114 line
+23:115-115 yellow
+24:4-5 yellow
+24:50-50 yellow
+24:52-52 line
+24:114-114 line
+24:115-115 yellow
+25:4-5 yellow
+25:50-50 yellow
+25:52-52 line
+25:114-114 line
+25:115-115 yellow
+26:4-50 yellow
+26:52-53 line
+26:55-57 dim
+26:59-64 dim
+26:66-67 dim
+26:69-114 line
+26:115-115 yellow
+26:116-119 #6b635b on #1c1c2b
+27:4-4 yellow
+27:7-10 bold
+27:65-66 dim
+27:69-69 on surface
+27:70-70 yellow on surface bold
+27:71-89 on surface
+27:92-92 on surface
+27:93-93 yellow on surface bold
+27:94-109 on surface
+27:115-115 yellow
+27:116-118 on #1c1c2b
+27:119-119 #6b635b on #1c1c2b
+28:4-4 yellow
+28:13-17 dim
+28:19-22 dim
+28:24-28 dim
+28:30-32 dim
+28:34-38 dim
+28:40-41 dim
+28:43-46 dim
+28:48-49 dim
+28:51-55 dim
+28:57-59 dim
+28:61-64 dim
+28:115-115 yellow
+28:116-118 on #1c1c2b
+28:119-119 #6b635b on #1c1c2b
+29:4-4 yellow
+29:115-115 yellow
+29:116-116 hover on #1c1c2b
+29:117-118 on #1c1c2b
+29:119-119 #6b635b on #1c1c2b
+30:4-4 yellow
+30:5-5 on panel
+30:6-6 on surface
+30:7-11 yellow on surface bold
+30:12-17 on surface
+30:18-18 on panel
+30:19-19 on surface
+30:20-20 yellow on surface bold
+30:21-27 on surface
+30:28-28 on panel
+30:29-29 on surface
+30:30-30 yellow on surface bold
+30:31-36 on surface
+30:37-73 on panel
+30:74-74 dim on panel
+30:75-75 on panel
+30:76-76 dim on panel
+30:77-77 on panel
+30:78-83 dim on panel
+30:84-85 on panel
+30:86-91 dim on panel
+30:92-92 on panel
+30:93-98 dim on panel
+30:99-99 on panel
+30:100-105 dim on panel
+30:106-107 on panel
+30:108-108 dim on panel
+30:109-109 on panel
+30:110-113 dim on panel
+30:114-114 on panel
+30:115-115 yellow
+30:116-118 on #1c1c2b
+30:119-119 #6b635b on #1c1c2b
+31:4-115 yellow
+31:116-119 #6b635b on #1c1c2b
+32:2-2 hover
+32:4-6 hover
+32:8-8 hover
+32:10-16 hover
+32:21-21 #323345
+33:0-0 on #1c1c2b
+33:1-1 on #252536
+33:2-6 #6b635b on #252536 bold
+33:7-7 on #252536
+33:8-11 #5b5e73 on #252536
+33:12-12 on #252536
+33:13-13 on #1c1c2b
+33:14-14 on #252536
+33:15-19 #6b635b on #252536 bold
+33:20-20 on #252536
+33:21-24 #5b5e73 on #252536
+33:25-25 on #252536
+33:26-26 on #1c1c2b
+33:27-27 on #252536
+33:28-28 #6b635b on #252536 bold
+33:29-29 on #252536
+33:30-34 #5b5e73 on #252536
+33:35-35 on #252536
+33:36-36 on #1c1c2b
+33:37-37 on #252536
+33:38-38 #6b635b on #252536 bold
+33:39-39 on #252536
+33:40-43 #5b5e73 on #252536
+33:44-44 on #252536
+33:45-45 on #1c1c2b
+33:46-46 on #252536
+33:47-47 #6b635b on #252536 bold
+33:48-48 on #252536
+33:49-54 #5b5e73 on #252536
+33:55-55 on #252536
+33:56-56 on #1c1c2b
+33:57-57 on #252536
+33:58-58 #6b635b on #252536 bold
+33:59-59 on #252536
+33:60-62 #5b5e73 on #252536
+33:63-63 on #252536
+33:64-64 on #1c1c2b
+33:65-65 on #252536
+33:66-66 #6b635b on #252536 bold
+33:67-67 on #252536
+33:68-71 #5b5e73 on #252536
+33:72-72 on #252536
+33:73-119 on #1c1c2b

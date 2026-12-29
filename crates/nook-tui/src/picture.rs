@@ -30,6 +30,9 @@ use crate::theme::Scheme;
 const CELL: (u16, u16) = (9, 20);
 const MARGIN: (u16, u16) = (18, 14);
 
+/// The picture of the details in the highest terminal that has no row of buttons.
+const SHORT: &str = "look-at-25-rows";
+
 /// The first 8 colors of a terminal, which an agent in a picture can use, and the gray
 /// after them.
 const ANSI: [&str; 9] = [
@@ -481,11 +484,14 @@ fn write_pictures() {
                 group_screens(scheme, size),
                 project_key_screens(scheme, size),
                 rerun_ci_screens(scheme, size),
+                look_at_screens(scheme, size),
+                vec![(SHORT, six_reasons(scheme))],
             ];
             for (name, mut app) in pictures.into_iter().chain(more.into_iter().flatten()) {
                 let scheme = format!("{scheme:?}").to_lowercase();
                 let file = target.join(format!("{name}-{}-{scheme}.svg", size.0));
-                let picture = svg(&render(&mut app, size.0, size.1), ink, paper);
+                let height = if name == SHORT { 25 } else { size.1 };
+                let picture = svg(&render(&mut app, size.0, height), ink, paper);
                 std::fs::write(&file, picture).unwrap();
                 println!("{}", file.display());
             }

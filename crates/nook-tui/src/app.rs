@@ -24,7 +24,7 @@ use crate::behind::BehindForm;
 use crate::card::{Standing, fit_reason, reason, waits_on_pull_request};
 use crate::clipboard::Clipboard;
 use crate::closed::Closed;
-use crate::details::Details;
+use crate::details::{Details, Told};
 use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
@@ -49,6 +49,7 @@ use crate::talk_to::TalkTo;
 use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::{Hue, Theme};
+use crate::then::with_needed;
 use crate::trial;
 use crate::ui::Hits;
 
@@ -416,6 +417,9 @@ pub(crate) struct App {
     pub(crate) clipboard: Clipboard,
     /// For how long the daemon has not answered, once that is worth a notice.
     pub(crate) waits: Option<Duration>,
+    /// Since when the open details say that the settings have to be corrected, after the last
+    /// answer about them.
+    pub(crate) settings_wrong_since: Option<SystemTime>,
 }
 
 impl App {
@@ -477,6 +481,7 @@ impl App {
             selection: None,
             last_press: None,
             clipboard: Clipboard::default(),
+            settings_wrong_since: None,
         }
     }
 
@@ -560,8 +565,12 @@ impl App {
             let number = self.next_number();
             let live = &self.spaces.shown().live;
             let is_about = |task| match message {
-                Response::Snapshot { .. } => true,
-                Response::Event(recorded) => recorded.task == task,
+                // What helps can have to wait for the last two.
+                Response::Snapshot { .. }
+                | Response::ProjectStop { .. }
+                | Response::NoRoom { .. } => true,
+                // What helps can wait for a task that this one needs.
+                Response::Event(recorded) => with_needed(live, task).contains(&recorded.task),
                 // The details say it too, and no event does.
                 Response::RulesPutOff { tasks } => {
                     let now = tasks.iter().find(|put_off| put_off.task == task);
@@ -574,6 +583,9 @@ impl App {
                     let known = live.task(task).and_then(|task| task.not_closed.as_ref());
                     now.as_ref() != known
                 }
+                // That is why it needs the user, and no event says it.
+                Response::Activity(now) if now.task == task => { live.task(task) }
+                    .is_some_and(|it| it.waits_for_user() != now.activity.waits_for_user),
                 _ => false,
             };
             if let Some(details) = &mut self.details
@@ -796,7 +808,10 @@ impl App {
         self.look_at_selected();
         let number = self.next_number();
         if let Some(details) = &mut self.details {
-            details.name_accounts(Kind::all().any(|kind| self.accounts.has_several(kind)));
+            details.tell(Told {
+                names_accounts: Kind::all().any(|kind| self.accounts.has_several(kind)),
+                machine: self.machine.clone(),
+            });
             let now = Now {
                 at: self.clock,
                 zone: &self.zone,

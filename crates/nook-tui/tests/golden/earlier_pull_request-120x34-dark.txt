@@ -1,17 +1,17 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
   Pr┏━ 1 of 1  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 1m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                 U brings the new changes in ┃──
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                            U brings the changes in and runs the gates again ┃──
 ▌ 1 ┃ ? undecided  tas╭─ Open a pull request for task 3 all the same? ─────────────────────── ✕ ─╮                 ┃
 ▌   ┃╭─ task ─────────│ push      nook/3 to yournook/app, 2 commits                              │────────────────╮┃
-    ┃│ asked          │ into      main                                                           │                │┃
-    ┃│ ▸ Task number 3│                                                                          │                │┃
-    ┃│ logs           │ It is too early: task 1 has commit c0de0002 now, and this one has its    │                │┃
-    ┃│   setup        │ commit c0de0001.                                                         │                │┃
+    ┃│ asked          │ into      main                                                           │ has its commit │┃
+    ┃│   Task number 3│                                                                          │                │┃
+    ┃│ look at  ━━  1 │ It is too early: task 1 has commit c0de0002 now, and this one has its    │                │┃
+    ┃│ ▸ an earlier ta│ commit c0de0001.                                                         │                │┃
+    ┃│   task 1 has co│                                                                          │                │┃
+    ┃│ logs           │ Nook writes into it:                                                     │                │┃
+    ┃│   setup        │   Use the new logger in the mailer.                                      │                │┃
     ┃│   agent        │                                                                          │                │┃
-    ┃│                │ Nook writes into it:                                                     │                │┃
-    ┃│                │   Use the new logger in the mailer.                                      │                │┃
-    ┃│                │                                                                          │                │┃
     ┃│                │   Keep the messages as they are.                                         │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │   Checked by Nook:                                                       │                │┃
@@ -24,11 +24,11 @@
     ┃│                │                                                                          │                │┃
     ┃│                │ [ ] Open it as a draft                                                   │                │┃
     ┃│                │                                                                          │                │┃
-    ┃│                │                                                                          │                │┃───╮
-    ┃╰────────────────│  enter push and open   esc cancel   tab next                             │────────────────╯┃   │
-    ┃  U Update   p Op╰──────────────────────────────────────────────────────────────────────────╯                 ┃   │
+    ┃╰────────────────│                                                                          │────────────────╯┃───╮
+    ┃  then  U Update │  enter push and open   esc cancel   tab next                             │                 ┃   │
+    ┃                 ╰──────────────────────────────────────────────────────────────────────────╯                 ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   D drop   t resume                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   t resume   o task   D drop                  j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i talk…   U update   p pull request   D drop   t resume   n new   o task
@@ -92,12 +92,16 @@
 3:32-32 line
 3:34-34 dim
 3:36-37 dim
-3:87-87 dim
-3:89-94 dim
-3:96-98 dim
-3:100-102 dim
-3:104-110 dim
-3:112-113 dim
+3:66-66 dim
+3:68-73 dim
+3:75-77 dim
+3:79-85 dim
+3:87-88 dim
+3:90-92 dim
+3:94-97 dim
+3:99-101 dim
+3:103-107 dim
+3:109-113 dim
 3:115-115 yellow
 3:116-117 #4e6356
 4:0-0 hover on #252536
@@ -158,21 +162,16 @@
 6:114-114 line
 6:115-115 yellow
 7:4-5 yellow
-7:6-6 on surface
-7:7-7 blue on surface
-7:8-8 on surface
-7:9-12 on surface bold
-7:13-13 on surface
-7:14-19 on surface bold
-7:20-20 on surface
-7:21-21 on surface bold
 7:22-22 green on panel
 7:23-96 on panel
 7:97-97 green on panel
 7:114-114 line
 7:115-115 yellow
 8:4-5 yellow
-8:7-10 blue bold
+8:7-10 yellow bold
+8:12-13 yellow bold
+8:16-17 yellow
+8:20-20 dim
 8:22-22 green on panel
 8:23-23 on panel
 8:24-25 yellow on panel bold
@@ -209,6 +208,14 @@
 8:114-114 line
 8:115-115 yellow
 9:4-5 yellow
+9:6-6 on surface
+9:7-7 yellow on surface
+9:8-8 on surface
+9:9-10 yellow on surface bold
+9:11-11 on surface
+9:12-18 yellow on surface bold
+9:19-19 on surface
+9:20-21 yellow on surface bold
 9:22-22 green on panel
 9:23-23 on panel
 9:24-29 yellow on panel bold
@@ -219,12 +226,14 @@
 9:114-114 line
 9:115-115 yellow
 10:4-5 yellow
+10:6-21 on surface
 10:22-22 green on panel
 10:23-96 on panel
 10:97-97 green on panel
 10:114-114 line
 10:115-115 yellow
 11:4-5 yellow
+11:7-10 blue bold
 11:22-22 green on panel
 11:23-96 on panel
 11:97-97 green on panel
@@ -380,14 +389,20 @@
 25:97-97 green on panel
 25:114-114 line
 25:115-115 yellow
-26:4-5 yellow
+26:4-21 yellow
 26:22-22 green on panel
 26:23-96 on panel
 26:97-97 green on panel
-26:114-114 line
+26:98-114 line
 26:115-115 yellow
 26:116-119 #6b635b on #1c1c2b
-27:4-21 yellow
+27:4-4 yellow
+27:7-10 bold
+27:12-12 on blue
+27:13-13 ink on blue bold
+27:14-14 on blue
+27:15-20 ink on blue bold
+27:21-21 on blue
 27:22-22 green on panel
 27:23-23 on panel
 27:24-24 on green
@@ -409,20 +424,10 @@
 27:64-67 dim on panel
 27:68-96 on panel
 27:97-97 green on panel
-27:98-114 line
 27:115-115 yellow
 27:116-118 on #1c1c2b
 27:119-119 #6b635b on #1c1c2b
 28:4-4 yellow
-28:6-6 on blue
-28:7-7 ink on blue bold
-28:8-8 on blue
-28:9-14 ink on blue bold
-28:15-15 on blue
-28:17-17 on green
-28:18-18 ink on green bold
-28:19-19 on green
-28:20-21 ink on green bold
 28:22-97 green on panel
 28:115-115 yellow
 28:116-118 on #1c1c2b
@@ -444,17 +449,21 @@
 30:28-28 on panel
 30:29-29 on surface
 30:30-30 yellow on surface bold
-30:31-36 on surface
-30:37-37 on panel
-30:38-38 on surface
-30:39-39 yellow on surface bold
-30:40-47 on surface
-30:48-75 on panel
+30:31-38 on surface
+30:39-39 on panel
+30:40-40 on surface
+30:41-41 yellow on surface bold
+30:42-47 on surface
+30:48-48 on panel
+30:49-49 on surface
+30:50-50 yellow on surface bold
+30:51-56 on surface
+30:57-73 on panel
+30:74-74 dim on panel
+30:75-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
-30:78-78 dim on panel
-30:79-79 on panel
-30:80-83 dim on panel
+30:78-83 dim on panel
 30:84-85 on panel
 30:86-91 dim on panel
 30:92-92 on panel

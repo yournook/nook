@@ -6,7 +6,7 @@
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────────────────────────────────────────────╮┃… │
     ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans                                                │┃  │
     ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                                                              │┃──╯
-    ┃│ why it needs you                           │ │ @@ -18,9 +18,9 @@ ## Login                                                                          │┃
+    ┃│ look at  ━━────────  1 of 5                │ │ @@ -18,9 +18,9 @@ ## Login                                                                          │┃
     ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.                                                     │┃ ─╮
     ┃│   docs/spec/auth.md:20                     │ │                                                                                                     │┃… │
     ┃│ ● protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minutes, and an email is sent.                │┃  │
@@ -30,11 +30,11 @@
     ┃│   docs/spec/auth.md                  +2 -2 │ │                                                                                                     │┃
     ┃│   src/auth/limit.rs                 +84 -0 │ │                                                                                                     │┃
     ┃│   src/auth/login.rs                 +12 -5 │ │                                                                                                     │┃
-    ┃│   Cargo.lock                         +9 -0 │ │                                                                                                     │┃───╮
-    ┃╰───────────────────────────────── ↓ 5 more ─╯ ╰─────────────────────────────────────────────────────────────────────────────────────────────────────╯┃   │
-    ┃  a Approve all 5   r Reject   i Talk to the agent                                                                                                    ┃   │
+    ┃╰───────────────────────────────── ↓ 6 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────────────────────────────────────────────╯┃───╮
+    ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                                                                    ┃   │
+    ┃        4 not looked at yet                                                                                                                           ┃   │
     ┃                                                                                                                                                      ┃s  │
-    ┃  space keys   q close   c recheck   D drop   t resume   tab next   O GitHub                                   j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop                                   j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
@@ -164,10 +164,12 @@
 7:155-155 bold
 7:156-158 dim
 8:4-5 bold
-8:7-9 bold
-8:11-12 bold
-8:14-18 bold
-8:20-22 bold
+8:7-10 bold
+8:12-13 bold
+8:18-25 dim
+8:28-28 dim
+8:30-31 dim
+8:33-33 dim
 8:50-50 bold
 8:52-52 dim
 8:154-154 dim
@@ -345,48 +347,33 @@
 31:52-52 dim
 31:154-154 dim
 31:155-155 bold
-32:4-5 bold
-32:44-45 dim
-32:47-48 dim
-32:50-50 bold
-32:52-52 dim
-32:154-154 dim
+32:4-38 bold
+32:40-40 dim
+32:42-42 dim
+32:44-47 dim
+32:49-50 bold
+32:52-53 dim
+32:55-58 dim
+32:62-70 bold
+32:72-75 bold
+32:77-83 bold
+32:108-154 dim
 32:155-155 bold
 32:156-159 dim
-33:4-38 bold
-33:40-40 dim
-33:42-42 dim
-33:44-47 dim
-33:49-50 bold
-33:52-154 dim
+33:4-4 bold
+33:7-10 bold
+33:13-13 bold
+33:15-21 bold
+33:23-25 bold
+33:27-27 bold
+33:32-32 bold
+33:34-39 bold
+33:43-44 dim
+33:48-48 bold
+33:71-71 bold
 33:155-155 bold
 33:159-159 dim
 34:4-4 bold
-34:6-6 reversed
-34:7-7 bold | reversed
-34:8-8 reversed
-34:9-15 bold | reversed
-34:16-16 reversed
-34:17-19 bold | reversed
-34:20-20 reversed
-34:21-21 bold | reversed
-34:22-22 reversed
-34:24-24 reversed
-34:25-25 bold | reversed
-34:26-26 reversed
-34:27-32 bold | reversed
-34:33-33 reversed
-34:35-35 reversed
-34:36-36 bold | reversed
-34:37-37 reversed
-34:38-41 bold | reversed
-34:42-42 reversed
-34:43-44 bold | reversed
-34:45-45 reversed
-34:46-48 bold | reversed
-34:49-49 reversed
-34:50-54 bold | reversed
-34:55-55 reversed
 34:155-155 bold
 34:159-159 dim
 35:4-4 bold
@@ -396,14 +383,14 @@
 36:4-4 bold
 36:7-11 bold
 36:20-20 bold
-36:30-30 bold
-36:42-42 bold
-36:51-51 bold
-36:62-64 bold
+36:30-32 bold
+36:41-41 bold
+36:52-52 bold
+36:64-64 bold
 36:73-73 bold
+36:114-114 dim
 36:116-116 dim
-36:118-118 dim
-36:120-123 dim
+36:118-123 dim
 36:126-131 dim
 36:133-138 dim
 36:140-145 dim

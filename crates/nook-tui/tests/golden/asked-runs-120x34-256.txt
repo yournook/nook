@@ -26,9 +26,9 @@
     ┃│                                            │ │ Use the new logger in the mailer                            │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-14 of 22 ─╯┃   │
-    ┃  p Open a pull request   i Talk to the agent                                                                 ┃   │
+    ┃  p Open a pull request    i Talk to the agent                                                                ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   D drop   t resume   tab next                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   tab next   t resume   o task   D drop         j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   p pull request   i talk…   D drop   t resume   n new   o task
@@ -412,17 +412,17 @@
 28:20-20 on 151
 28:21-27 233 on 151 bold
 28:28-28 on 151
-28:30-30 on 183
-28:31-31 233 on 183 bold
-28:32-32 on 183
-28:33-36 233 on 183 bold
-28:37-37 on 183
-28:38-39 233 on 183 bold
-28:40-40 on 183
-28:41-43 233 on 183 bold
-28:44-44 on 183
-28:45-49 233 on 183 bold
-28:50-50 on 183
+28:31-31 on 183
+28:32-32 233 on 183 bold
+28:33-33 on 183
+28:34-37 233 on 183 bold
+28:38-38 on 183
+28:39-40 233 on 183 bold
+28:41-41 on 183
+28:42-44 233 on 183 bold
+28:45-45 on 183
+28:46-50 233 on 183 bold
+28:51-51 on 183
 28:115-115 151
 28:116-118 on 234
 28:119-119 240 on 234
@@ -442,17 +442,21 @@
 30:21-27 on 237
 30:28-28 on 234
 30:29-29 on 237
-30:30-30 223 on 237 bold
-30:31-36 on 237
-30:37-37 on 234
-30:38-38 on 237
-30:39-39 223 on 237 bold
-30:40-47 on 237
-30:48-48 on 234
-30:49-49 on 237
-30:50-52 223 on 237 bold
+30:30-32 223 on 237 bold
+30:33-38 on 237
+30:39-39 on 234
+30:40-40 on 237
+30:41-41 223 on 237 bold
+30:42-49 on 237
+30:50-50 on 234
+30:51-51 on 237
+30:52-52 223 on 237 bold
 30:53-58 on 237
-30:59-75 on 234
+30:59-59 on 234
+30:60-60 on 237
+30:61-61 223 on 237 bold
+30:62-67 on 237
+30:68-75 on 234
 30:76-76 103 on 234
 30:77-77 on 234
 30:78-78 103 on 234

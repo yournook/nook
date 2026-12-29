@@ -6,7 +6,7 @@
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ note of the agent ─────────────────────────────────────────╮┃… │
     ┃│ asked          ╭─ Open an issue from the note of task 11? ──────────────────────────── ✕ ─╮                │┃  │
     ┃│   Use the new l│ in        yournook/app                                                   │                │┃──╯
-    ┃│ why it needs yo│ Anyone who can read yournook/app can read it. Enter sends it.            │                │┃
+    ┃│ look at  ━━  1 │ Anyone who can read yournook/app can read it. Enter sends it.            │                │┃
     ┃│ ▸ note left    │                                                                          │nd() waits, the │┃
     ┃│   A retry can h│ title    A retry can hang in the mailer                                  │change it,      │┃
     ┃│ gates          │                                                                          │ds an issue of  │┃
@@ -24,11 +24,11 @@
     ┃│                │                                                                          │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │  enter open issue   esc cancel   tab next                                │                │┃
-    ┃│                ╰──────────────────────────────────────────────────────────────────────────╯                │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  a Approve   r Reject   i Talk to the agent                                                                  ┃   │
+    ┃╰────────────────╰──────────────────────────────────────────────────────────────────────────╯────────────────╯┃───╮
+    ┃  then  a Approve   or   i Talk to the agent    r Reject                                                      ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   c recheck   D drop   t resume   tab next      j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   tab next   t resume   o task   D drop       j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
@@ -131,10 +131,10 @@
 7:115-115 bold
 7:116-118 dim
 8:4-5 bold
-8:7-9 bold
-8:11-12 bold
-8:14-18 bold
-8:20-22 bold
+8:7-10 bold
+8:12-13 bold
+8:20-20 dim
+8:22-22 bold
 8:24-29 dim
 8:31-33 dim
 8:35-37 dim
@@ -257,37 +257,23 @@
 25:97-97 bold
 25:114-114 dim
 25:115-115 bold
-26:4-5 bold
-26:22-97 bold
-26:114-114 dim
+26:4-97 bold
+26:98-114 dim
 26:115-115 bold
 26:116-119 dim
-27:4-50 bold
-27:52-114 dim
+27:4-4 bold
+27:7-10 bold
+27:12-12 reversed
+27:13-13 bold | reversed
+27:14-14 reversed
+27:15-21 bold | reversed
+27:22-22 reversed
+27:25-26 dim
+27:30-30 bold
+27:53-53 bold
 27:115-115 bold
 27:119-119 dim
 28:4-4 bold
-28:6-6 reversed
-28:7-7 bold | reversed
-28:8-8 reversed
-28:9-15 bold | reversed
-28:16-16 reversed
-28:18-18 reversed
-28:19-19 bold | reversed
-28:20-20 reversed
-28:21-26 bold | reversed
-28:27-27 reversed
-28:29-29 reversed
-28:30-30 bold | reversed
-28:31-31 reversed
-28:32-35 bold | reversed
-28:36-36 reversed
-28:37-38 bold | reversed
-28:39-39 reversed
-28:40-42 bold | reversed
-28:43-43 reversed
-28:44-48 bold | reversed
-28:49-49 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -297,13 +283,13 @@
 30:4-4 bold
 30:7-11 bold
 30:20-20 bold
-30:30-30 bold
-30:42-42 bold
-30:51-51 bold
-30:62-64 bold
+30:30-32 bold
+30:41-41 bold
+30:52-52 bold
+30:61-61 bold
+30:74-74 dim
 30:76-76 dim
-30:78-78 dim
-30:80-83 dim
+30:78-83 dim
 30:86-91 dim
 30:93-98 dim
 30:100-105 dim

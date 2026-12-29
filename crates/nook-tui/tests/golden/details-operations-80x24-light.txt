@@ -1,6 +1,6 @@
  nook app  ? help                                       1 need you  0/4 running
  ┏━ 1 of 1  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓
- ┃ ! agent ─ · gates ─ ? you ─ · PR           resume, retry, and talk go back ┃
+ ┃ ! agent ─ · gates ─ ? you ─ · PR                                           ┃
  ┃ ! stopped  agent: exit code 1                                              ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│   ✗ command  git push origin HEAD                                  run 2 │┃
@@ -10,7 +10,7 @@
  ┃│   ✗ command  git push                                              run 1 │┃
  ┃│   the rule "git push" of Nook forbids `git push`. It leaves the machine… │┃
  ┃│ ▸ every operation  run 2                                              60 │┃
- ┃╰────────────────────────────────────────────────────────── ↑ 5  ↓ 4 more ─╯┃
+ ┃╰────────────────────────────────────────────────────────── ↑ 6  ↓ 4 more ─╯┃
  ┃╭─ every operation  run 2 ─────────────────────────────────────────────────╮┃
  ┃│ The agent said this before each operation. Nook cannot see what a script │┃
  ┃│ does that the agent started.                                             │┃
@@ -19,7 +19,7 @@
  ┃│   command   cargo test --workspace 2>&1 | tail -40                       │┃
  ┃╰────────────────────────────────────────────────────────────── 1-3 of 60 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   t resume   T retry   c recheck   D drop   ┃
+ ┃  space keys   q close   i talk   t resume   T retry   c recheck   o task   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk…   t resume   T retry   c recheck   D drop
 --- styles
@@ -80,12 +80,6 @@
 2:29-29 line
 2:31-31 dim
 2:33-34 dim
-2:46-52 dim
-2:54-59 dim
-2:61-63 dim
-2:65-68 dim
-2:70-71 dim
-2:73-76 dim
 2:78-78 red
 2:79-79 on #e3e5ec
 3:1-1 red

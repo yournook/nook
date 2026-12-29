@@ -362,6 +362,15 @@ fn a_click_in_the_details_is_for_the_part_that_is_drawn_there() {
 }
 
 #[test]
+fn a_click_on_what_to_look_at_next_or_on_what_then_is_for_what_is_drawn_there() {
+    // With 25 rows, what goes on is in the last one.
+    let sizes = [(80, 24), (120, 25), (120, 34)];
+    map_of("details-look-at", &sizes, state_of, |_| {
+        six_reasons(Scheme::Plain)
+    });
+}
+
+#[test]
 fn a_click_in_the_details_of_a_pull_request_is_for_what_is_drawn_there() {
     let status = with_review(github(), "mika", ReviewVerdict::Approved, false);
     map("details-pull-request", |size| {

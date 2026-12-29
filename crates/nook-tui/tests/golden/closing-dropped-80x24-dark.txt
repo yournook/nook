@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   t resume   T retry   O GitHub             j k move ┃
+ ┃  space keys   q close   t resume   T retry   O GitHub   o task    j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   i talk…   n new
 --- styles
@@ -220,7 +220,11 @@
 21:47-47 on surface
 21:48-48 yellow on surface bold
 21:49-56 on surface
-21:57-68 on panel
+21:57-57 on panel
+21:58-58 on surface
+21:59-59 yellow on surface bold
+21:60-65 on surface
+21:66-68 on panel
 21:69-69 dim on panel
 21:70-70 on panel
 21:71-71 dim on panel

@@ -28,7 +28,7 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃  s Stop                                                                                                      ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   tab next                                      j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   tab next   o task                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i talk…   s stop   n new   o task
@@ -307,7 +307,11 @@
 30:29-29 on 237
 30:30-32 223 on 237 bold
 30:33-38 on 237
-30:39-75 on 234
+30:39-39 on 234
+30:40-40 on 237
+30:41-41 223 on 237 bold
+30:42-47 on 237
+30:48-75 on 234
 30:76-76 103 on 234
 30:77-77 on 234
 30:78-78 103 on 234

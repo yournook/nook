@@ -26,9 +26,9 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  m Merge   i Talk to the agent                                                                               ┃   │
+    ┃  m Merge    i Talk to the agent                                                                              ┃   │
     ┃                                                                                                              ┃s  │
-    ┃  space keys   q close   X close PR   D drop   t resume   tab next   O GitHub  j k move  ctrl+d ctrl+u scroll ┃   │
+    ┃  space keys   q close   tab next   X close PR   t resume   O GitHub   o task   D drop               j k move ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   m merge   i talk…   X close PR   D drop   t resume   n new   o task
@@ -275,17 +275,17 @@
 28:8-8 reversed
 28:9-13 bold | reversed
 28:14-14 reversed
-28:16-16 reversed
-28:17-17 bold | reversed
-28:18-18 reversed
-28:19-22 bold | reversed
-28:23-23 reversed
-28:24-25 bold | reversed
-28:26-26 reversed
-28:27-29 bold | reversed
-28:30-30 reversed
-28:31-35 bold | reversed
-28:36-36 reversed
+28:17-17 reversed
+28:18-18 bold | reversed
+28:19-19 reversed
+28:20-23 bold | reversed
+28:24-24 reversed
+28:25-26 bold | reversed
+28:27-27 reversed
+28:28-30 bold | reversed
+28:31-31 reversed
+28:32-36 bold | reversed
+28:37-37 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -295,17 +295,15 @@
 30:4-4 bold
 30:7-11 bold
 30:20-20 bold
-30:30-30 bold
-30:43-43 bold
-30:52-52 bold
-30:63-65 bold
-30:74-74 bold
-30:84-84 dim
-30:86-86 dim
-30:88-91 dim
-30:94-99 dim
-30:101-106 dim
-30:108-113 dim
+30:30-32 bold
+30:41-41 bold
+30:54-54 bold
+30:65-65 bold
+30:76-76 bold
+30:85-85 bold
+30:106-106 dim
+30:108-108 dim
+30:110-113 dim
 30:115-115 bold
 30:119-119 dim
 31:4-115 bold

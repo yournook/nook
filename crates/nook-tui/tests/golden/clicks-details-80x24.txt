@@ -17,9 +17,9 @@ a.giiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiig.a
 a.giiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiig.a
 a.giiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiig.a
 a.giiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiig.a
-a.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.a
+a.ggjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjgggggggggggggggggggg.a
 a..............................................................................a
-a..jjjjjjjjjjjj.aaaaaaaaa.kkkkkkkkkkk.llllllllll.mmmmmmmm.nnnnnnnnnnn..........a
+a.........kkkkkkkkk..llllllll..mmmmmmmmmmmm.aaaaaaaaa.nnnnnnnnnn.oooooooo......a
 a..............................................................................a
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
@@ -41,13 +41,15 @@ h click: pane Text; selects Some(Note)
   wheel: text from Some((3, 0))
 i click: pane Text; selects Some(Text)
   wheel: text from Some((3, 0))
-j click: menu Some(0)
-  wheel: 
+j click: item Some(2); text from None
+  wheel: text from Some((3, 0))
 k click: form Some(Act(Approve, TaskId(18)))
   wheel: 
 l click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-m click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+m click: menu Some(0)
   wheel: 
-n click: form Some(Act(Recheck, TaskId(18)))
+n click: chosen Some(TaskId(16)); details of 16; item None; text from None
+  wheel: 
+o click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 

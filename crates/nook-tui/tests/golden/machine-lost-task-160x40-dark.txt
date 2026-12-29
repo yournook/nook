@@ -6,7 +6,7 @@
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────────────────────────────────────────────╮┃… │
     ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans                                                │┃  │
     ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                                                              │┃──╯
-    ┃│ why it needs you                           │ │ @@ -18,9 +18,9 @@ ## Login                                                                          │┃
+    ┃│ look at  ━━────────  1 of 5                │ │ @@ -18,9 +18,9 @@ ## Login                                                                          │┃
     ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.                                                     │┃ ─╮
     ┃│   docs/spec/auth.md:20                     │ │                                                                                                     │┃… │
     ┃│ ● protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minutes, and an email is sent.                │┃  │
@@ -30,11 +30,11 @@
     ┃│   docs/spec/auth.md                  +2 -2 │ │                                                                                                     │┃
     ┃│   src/auth/limit.rs                 +84 -0 │ │                                                                                                     │┃
     ┃│   src/auth/login.rs                 +12 -5 │ │                                                                                                     │┃
-    ┃│   Cargo.lock                         +9 -0 │ │                                                                                                     │┃───╮
-    ┃╰───────────────────────────────── ↓ 5 more ─╯ ╰─────────────────────────────────────────────────────────────────────────────────────────────────────╯┃   │
-    ┃  a Approve all 5   r Reject   i Talk to the agent                                                                                                    ┃   │
+    ┃╰───────────────────────────────── ↓ 6 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────────────────────────────────────────────╯┃───╮
+    ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                                                                    ┃   │
+    ┃        4 not looked at yet                                                                                                                           ┃   │
     ┃                                                                                                                                                      ┃s  │
-    ┃  space keys   q close   c recheck   D drop   t resume   tab next   O GitHub                                   j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop                                   j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
@@ -208,10 +208,13 @@
 7:155-155 yellow
 7:156-158 #323345
 8:4-5 yellow
-8:7-9 yellow bold
-8:11-12 yellow bold
-8:14-18 yellow bold
-8:20-22 yellow bold
+8:7-10 yellow bold
+8:12-13 yellow bold
+8:16-17 yellow
+8:18-25 line
+8:28-28 dim
+8:30-31 dim
+8:33-33 dim
 8:50-50 yellow
 8:52-52 line
 8:54-55 cyan
@@ -511,49 +514,52 @@
 31:52-52 line
 31:154-154 line
 31:155-155 yellow
-32:4-5 yellow
-32:44-45 dim
-32:47-48 dim
-32:50-50 yellow
-32:52-52 line
-32:154-154 line
+32:4-38 yellow
+32:40-40 dim
+32:42-42 dim
+32:44-47 dim
+32:49-50 yellow
+32:52-53 line
+32:55-58 dim
+32:60-60 yellow
+32:62-70 bold
+32:72-75 bold
+32:77-83 bold
+32:108-154 line
 32:155-155 yellow
 32:156-159 #6b635b on #1c1c2b
-33:4-38 yellow
-33:40-40 dim
-33:42-42 dim
-33:44-47 dim
-33:49-50 yellow
-33:52-154 line
+33:4-4 yellow
+33:7-10 bold
+33:12-12 on surface
+33:13-13 yellow on surface bold
+33:14-14 on surface
+33:15-21 green on surface bold
+33:22-22 on surface
+33:23-25 green on surface bold
+33:26-26 on surface
+33:27-27 green on surface bold
+33:28-28 on surface
+33:31-31 on surface
+33:32-32 yellow on surface bold
+33:33-33 on surface
+33:34-39 red on surface bold
+33:40-40 on surface
+33:43-44 dim
+33:47-47 on surface
+33:48-48 yellow on surface bold
+33:49-67 on surface
+33:70-70 on surface
+33:71-71 yellow on surface bold
+33:72-87 on surface
 33:155-155 yellow
 33:156-158 on #1c1c2b
 33:159-159 #6b635b on #1c1c2b
 34:4-4 yellow
-34:6-6 on green
-34:7-7 ink on green bold
-34:8-8 on green
-34:9-15 ink on green bold
-34:16-16 on green
-34:17-19 ink on green bold
-34:20-20 on green
-34:21-21 ink on green bold
-34:22-22 on green
-34:24-24 on red
-34:25-25 ink on red bold
-34:26-26 on red
-34:27-32 ink on red bold
-34:33-33 on red
-34:35-35 on mauve
-34:36-36 ink on mauve bold
-34:37-37 on mauve
-34:38-41 ink on mauve bold
-34:42-42 on mauve
-34:43-44 ink on mauve bold
-34:45-45 on mauve
-34:46-48 ink on mauve bold
-34:49-49 on mauve
-34:50-54 ink on mauve bold
-34:55-55 on mauve
+34:13-13 yellow
+34:15-17 yellow
+34:19-24 yellow
+34:26-27 yellow
+34:29-31 yellow
 34:155-155 yellow
 34:156-158 on #1c1c2b
 34:159-159 #6b635b on #1c1c2b
@@ -573,30 +579,30 @@
 36:21-27 on surface
 36:28-28 on panel
 36:29-29 on surface
-36:30-30 yellow on surface bold
-36:31-39 on surface
-36:40-40 on panel
-36:41-41 on surface
-36:42-42 yellow on surface bold
-36:43-48 on surface
-36:49-49 on panel
-36:50-50 on surface
-36:51-51 yellow on surface bold
-36:52-59 on surface
-36:60-60 on panel
-36:61-61 on surface
-36:62-64 yellow on surface bold
+36:30-32 yellow on surface bold
+36:33-38 on surface
+36:39-39 on panel
+36:40-40 on surface
+36:41-41 yellow on surface bold
+36:42-49 on surface
+36:50-50 on panel
+36:51-51 on surface
+36:52-52 yellow on surface bold
+36:53-61 on surface
+36:62-62 on panel
+36:63-63 on surface
+36:64-64 yellow on surface bold
 36:65-70 on surface
 36:71-71 on panel
 36:72-72 on surface
 36:73-73 yellow on surface bold
-36:74-81 on surface
-36:82-115 on panel
+36:74-79 on surface
+36:80-113 on panel
+36:114-114 dim on panel
+36:115-115 on panel
 36:116-116 dim on panel
 36:117-117 on panel
-36:118-118 dim on panel
-36:119-119 on panel
-36:120-123 dim on panel
+36:118-123 dim on panel
 36:124-125 on panel
 36:126-131 dim on panel
 36:132-132 on panel

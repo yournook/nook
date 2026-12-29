@@ -10,7 +10,6 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use vt100::{Cell, Screen};
 
-use crate::action::Action;
 use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK, THIN};
 use crate::card::Standing;
@@ -24,6 +23,7 @@ use crate::select::{Place, Selection};
 use crate::talk::{self, END, Part, Phase, Talk, buttons_with, can_start, is_talking};
 use crate::text::width;
 use crate::theme::{Hue, Theme};
+use crate::then::offered;
 use crate::ui::{Area, Does, Ui};
 
 /// How much of the width the terminal takes if the changes are beside it.
@@ -303,7 +303,8 @@ fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, &'static str
     };
     all.push(Button::new(KeyCode::Char('d'), "d", other));
     let start = talk::button(overview).filter(|_| can_start(overview));
-    all.extend(buttons_with(start, overview, &Action::offered(overview)));
+    let needs_you = { app.details.as_ref() }.and_then(|it| it.needs_you(overview));
+    all.extend(buttons_with(start, overview, &offered(overview, needs_you)));
     (all, moves)
 }
 

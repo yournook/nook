@@ -46,6 +46,38 @@ fn a_line_of_ps_has_the_start_and_the_command_with_its_spaces() {
 }
 
 #[test]
+fn the_list_has_each_process_that_has_not_exited_with_its_group() {
+    let listed = listed_in("    1     1 Ss  \n 4243  4242 S+\n 4244  4242 Z   \n").unwrap();
+    let listed: Vec<_> = listed.iter().map(|it| (it.id, it.group)).collect();
+    assert_eq!(listed, [(1, 1), (4243, 4242)]);
+
+    for broken in ["4242 4242", "4242", "ps: failed", "", "4242 S S"] {
+        let printed = format!("1 1 Ss\n{broken}\n");
+        assert!(listed_in(&printed).is_err(), "{broken:?}");
+    }
+}
+
+#[test]
+fn the_environment_comes_after_the_same_command_and_no_other_one() {
+    let process = LeftProcess {
+        pid: 42,
+        command: "serve --port 1".to_owned(),
+        started: None,
+    };
+    for (whole, environment) in [
+        ("  serve --port 1 A=1 B=2\n", Some("A=1 B=2")),
+        // Of a program of macOS itself.
+        ("serve --port 1\n", Some("")),
+        // It has started another program, or has ended.
+        ("other A=1\n", None),
+        ("", None),
+    ] {
+        let found = environment_in(whole, &process);
+        assert_eq!(found.as_deref(), environment, "{whole:?}");
+    }
+}
+
+#[test]
 fn each_open_file_has_the_process_and_the_mark() {
     // Process 8 has a named pipe twice, and a socket, which has no number. 9 has another one, a
     // file with the number of the first one, and something of which the type is not known.

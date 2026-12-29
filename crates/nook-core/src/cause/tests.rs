@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use nook_test_support::assert_golden;
 use strum::VariantArray as _;
 
 use super::place::Runs;
@@ -22,9 +23,12 @@ use crate::event::{
 };
 use crate::issue::known::IssueRef;
 use crate::next_start::event::samples::sample_start_failed;
+use crate::protocol::TaskNotClosed;
 use crate::pull_request::closing::samples::queued_and_closed;
 use crate::pull_request::event::samples::{sample_pull_request, sample_push_failed, sample_status};
-use crate::pull_request::{Mergeability, PullRequestCheckOutcome, PullRequestState};
+use crate::pull_request::{
+    JobEnd, JobEnded, Mergeability, PullRequestCheckOutcome, PullRequestState,
+};
 use crate::queue::Turn;
 use crate::start::event::samples::sample_conflict as sample_start_conflict;
 use crate::status::{IfResumed, StepLog, TaskDetails, outline};
@@ -531,6 +535,7 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
         (
             Shown::of(vec![Event::TaskCreated(created("nook/1"))]).with(|task| {
                 task.state = Running;
+                task.interactive = true;
                 task.activity = Some(Activity {
                     last_output: None,
                     last_operation: None,
@@ -545,6 +550,30 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             in_review([EarlierTaskChanged]).with(|task| task.earlier = merged_earlier()),
             "review",
             "update, approve, reject, resume, recheck, drop",
+        ),
+        // The earlier task changed after this one had stopped, so no signal says it.
+        (
+            not_passed(&[CheckOutcome::Failed]).with(|task| task.earlier = changed_earlier()),
+            "gate_failed",
+            "fix, resume, retry, recheck, update, drop",
+        ),
+        (
+            in_review([ProtectedFileChanged]).with(|task| task.earlier = changed_earlier()),
+            "review",
+            "approve, reject, resume, recheck, update, drop",
+        ),
+        (
+            in_review([ProtectedFileChanged])
+                .with(|task| task.earlier = changed_earlier())
+                .while_the_other_is(Running),
+            "review",
+            "approve, reject, resume, recheck, drop",
+        ),
+        // It was merged as this one has it, so an update could find nothing new.
+        (
+            in_review([ProtectedFileChanged]).with(|task| task.earlier = merged_earlier()),
+            "review",
+            "approve, reject, resume, recheck, drop",
         ),
         (earlier_changed(), "earlier_changed", "update, resume, drop"),
         // An update waits until the earlier one is done, and a dropped one never is.
@@ -688,6 +717,27 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "fix, resume, rerun_ci, drop",
         ),
         (
+            Shown::on_github(|status| status.checks.clear()),
+            "pull_request_conflict, changes_requested",
+            "fix, resume, drop",
+        ),
+        (
+            Shown::on_github(|status| {
+                status.checks.clear();
+                status.reviews.clear();
+            }),
+            "pull_request_conflict",
+            "fix, resume, drop",
+        ),
+        (
+            Shown::on_github(|status| {
+                status.checks.clear();
+                status.mergeability = Mergeability::Clean;
+            }),
+            "changes_requested",
+            "fix, resume, drop",
+        ),
+        (
             ci(&[Ci::Failed]),
             "ci_failed",
             "fix, rerun_ci, resume, drop",
@@ -701,6 +751,36 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             ci(&[Ci::CutOff, Ci::Failed]),
             "ci_cut_off, ci_failed",
             "rerun_ci, fix, resume, drop",
+        ),
+        // After the second time, the code can be the reason.
+        (
+            ci(&[Ci::CutOff]).with(|task| {
+                let status = task.pull_request_status.as_mut().unwrap();
+                status.checks[0].job_end = Some(JobEnd {
+                    run: 1,
+                    how: JobEnded::CutOff,
+                    step: None,
+                    seconds: Some(90),
+                    cut_off_before: vec![Some(60)],
+                });
+            }),
+            "ci_cut_off",
+            "fix, rerun_ci, resume, drop",
+        ),
+        // One was cut off more often than the other, which are two causes of the same kind.
+        (
+            ci(&[Ci::CutOff, Ci::CutOff]).with(|task| {
+                let status = task.pull_request_status.as_mut().unwrap();
+                status.checks[1].job_end = Some(JobEnd {
+                    run: 1,
+                    how: JobEnded::CutOff,
+                    step: None,
+                    seconds: Some(90),
+                    cut_off_before: vec![Some(60)],
+                });
+            }),
+            "ci_cut_off, ci_cut_off",
+            "fix, rerun_ci, resume, drop",
         ),
     ]
 }
@@ -738,6 +818,60 @@ fn each_way_to_a_person_has_its_cause_and_what_helps_best_first() {
             .unwrap_or_else(|| panic!("way {number}: nothing"));
         let found = (kinds(&told.causes), actions(&told));
         assert_eq!(found, (causes.to_owned(), helps.to_owned()), "way {number}");
+    }
+}
+
+/// Drawn as they are by a test of the terminal UI, `every_way_to_a_person_is_drawn_as_the_core_says`,
+/// so that it cannot forget a cause or an action. Each field is on a line of its own, so that Git
+/// can merge two new ones.
+#[test]
+fn the_terminal_ui_gets_each_way_to_a_person() {
+    let ways = ways().into_iter().map(|(shown, ..)| {
+        let mut details = shown.details();
+        details.runs = shown.task.runs;
+        details.task.needs_you = shown.told().map(Box::new);
+        // A message of its own says that a merged task is not closed.
+        let not_closed = shown.task.not_closed.as_ref();
+        let not_closed = not_closed.map(|not_closed| TaskNotClosed {
+            task: shown.task.id,
+            state_event: shown.task.state_event,
+            why: not_closed.why().map(str::to_owned),
+            by_merge: matches!(not_closed, NotClosed::ByMerge(_)),
+        });
+        let way = serde_json::json!({
+            "task": shown.task,
+            "details": details,
+            "not_closed": not_closed,
+        });
+        serde_json::to_string_pretty(&way).unwrap() + "\n"
+    });
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/ways.jsonl");
+    assert_golden(golden, &ways.collect::<String>());
+}
+
+#[test]
+fn the_first_action_goes_on_and_the_decisions_right_after_it() {
+    let review = in_review([SignalKind::ProtectedFileChanged]);
+    let slow = vec![
+        result("mutants", OnFail::Review, CheckOutcome::TimedOut),
+        signals([SignalKind::GateNotPassed]),
+    ];
+    let slow = Shown::stopped(TaskState::Verifying, Trigger::SignalsFound, slow);
+    let refused = in_review([SignalKind::ProtectedFileChanged])
+        .refused(|it| it.settings = Some("a typo".to_owned()));
+    for (shown, expected) in [
+        (not_passed(&[CheckOutcome::Failed]), "fix"),
+        (review, "approve, reject"),
+        (slow, "more_time, approve, reject"),
+        // The conversation comes before the rejection here.
+        (in_review([SignalKind::NoteLeft]), "approve"),
+        (refused, "approve, reject"),
+    ] {
+        let mut told = shown.told().unwrap();
+        let all = told.actions.len();
+        told.actions.retain(|action| action.goes_on);
+        assert_eq!(actions(&told), expected);
+        assert!(told.actions.len() < all, "{expected}");
     }
 }
 
@@ -1025,6 +1159,39 @@ fn what_a_command_does_fits_the_cause() {
     assert_eq!(does(&by_hand, ActionKind::Recheck), checks);
 }
 
+/// The sentence for a fix speaks of logs only where there are some.
+#[test]
+fn what_a_fix_gives_the_agent_fits_the_cause() {
+    let wrong = "gives the agent what is wrong";
+    let logs = "gives the agent what is wrong, with the end of the logs";
+    let merges = "lets the agent merge the new changes";
+    for (causes, expected) in [
+        ("gate_failed", logs),
+        ("gate_failed, start_failed", logs),
+        ("gate_timed_out", logs),
+        ("ci_failed", logs),
+        ("ci_cut_off", logs),
+        ("changes_requested", "gives the review to the agent"),
+        (
+            "pull_request_conflict",
+            "lets the agent merge the base branch",
+        ),
+        ("pull_request_closed", "lets the agent do it another way"),
+        ("update_conflict", merges),
+        ("review", merges),
+        // The agent gets all of them at once.
+        ("pull_request_conflict, changes_requested", wrong),
+        ("pull_request_conflict, changes_requested, ci_failed", logs),
+    ] {
+        let such = ways().into_iter().filter(|(_, known, _)| *known == causes);
+        let told = such.map(|(shown, ..)| shown.told().unwrap());
+        let mut fixes = told.flat_map(|told| told.actions);
+        let fix = fixes.find(|it| it.kind == ActionKind::Fix);
+        let fix = fix.unwrap_or_else(|| panic!("no way with a fix for {causes}"));
+        assert_eq!(fix.does, expected, "{causes}");
+    }
+}
+
 /// Each command that Nook refuses now is replaced, and the others stay.
 #[test]
 fn what_refuses_a_command_now_is_said_instead_of_it() {
@@ -1054,6 +1221,7 @@ fn what_refuses_a_command_now_is_said_instead_of_it() {
                 kind,
                 command: Some("nook task it 1".to_owned()),
                 does: "does it".to_owned(),
+                goes_on: false,
             };
             let instead = in_the_way.instead_of(action.clone());
             if instead == action {
@@ -1517,6 +1685,7 @@ fn a_program_gets_names_that_stay() {
             "kind": "fix",
             "command": "nook task fix 1",
             "does": "gives the agent what is wrong, with the end of the logs",
+            "goes_on": true,
         })
     );
     assert_eq!(serde_json::from_value::<NeedsYou>(json).unwrap(), told);

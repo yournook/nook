@@ -24,6 +24,10 @@ pub struct Action {
     /// What it does, in a few words. It can have the text of an error, such as why the agent cannot
     /// go on in its conversation, which can name a file.
     pub does: String,
+    /// Whether it takes the task on: the first one, and each decision right after it. The others
+    /// can be done instead.
+    #[serde(default)]
+    pub goes_on: bool,
 }
 
 /// What an [`Action`] is.
@@ -120,6 +124,7 @@ impl InTheWay {
                 kind: ActionKind::CorrectSettings,
                 command: None,
                 does: format!("correct the settings of Nook: {why}"),
+                goes_on: false,
             };
         }
         // The others wait in the queue.
@@ -129,6 +134,7 @@ impl InTheWay {
                 kind: ActionKind::Wait,
                 command: None,
                 does: format!("wait with `{command}`, which {}: {why}", action.does),
+                goes_on: false,
             },
             _ => action,
         }
@@ -201,9 +207,8 @@ fn is_accepted(kind: ActionKind, task: &Task, by: &Accepted, details: &TaskDetai
 
 /// Whether an update helps as soon as every task that it needs is done.
 fn has_to_update(task: &Task, by: &Accepted) -> bool {
-    let has_changes = task.may_need_update() || task.needs_update();
     // It would find the same conflict again.
-    by.update && has_changes && task.update_conflict.is_none()
+    by.update && task.may_need_update() && task.update_conflict.is_none()
 }
 
 /// What has to come first if `kind` would help, but is not accepted yet.
@@ -217,6 +222,7 @@ fn before(kind: ActionKind, task: &Task, by: &Accepted) -> Vec<Action> {
             kind: ActionKind::Recheck,
             command: command(ActionKind::Recheck, task.id),
             does: "runs the gates on the commits that a person made".to_owned(),
+            goes_on: false,
         });
         return recheck.into_iter().collect();
     }
@@ -232,6 +238,7 @@ fn before(kind: ActionKind, task: &Task, by: &Accepted) -> Vec<Action> {
             "let task {} pass, so that this one can get its changes",
             other.task
         ),
+        goes_on: false,
     })
     .collect()
 }
@@ -245,8 +252,13 @@ pub(super) fn for_causes(
     details: &TaskDetails,
 ) -> Vec<Action> {
     let mut actions: Vec<Action> = Vec::new();
+    // An earlier task can change after this one stopped, whatever it stopped for. If one was only
+    // merged, there is often nothing to bring in.
+    let update = ActionKind::Update;
+    let has_news = task.is_behind() && is_accepted(update, task, accepted, details);
+    let update = has_news.then_some(update);
     for &cause in causes {
-        let best = best_for(cause, task, details).into_iter();
+        let best = best_for(cause, task, details).into_iter().chain(update);
         let best = best.flat_map(|kind| {
             if !is_accepted(kind, task, accepted, details) {
                 return before(kind, task, accepted);
@@ -254,7 +266,8 @@ pub(super) fn for_causes(
             vec![Action {
                 kind,
                 command: command(kind, task.id),
-                does: does(kind, cause, details),
+                does: does(kind, cause, causes, details),
+                goes_on: false,
             }]
         });
         let best = best.map(|action| accepted.in_the_way.instead_of(action));
@@ -269,6 +282,12 @@ pub(super) fn for_causes(
         }
     }
     actions.sort_by_key(|action| action.kind == ActionKind::Drop);
+    let mut is_next = true;
+    for (at, action) in actions.iter_mut().enumerate() {
+        let decides = matches!(action.kind, ActionKind::Approve | ActionKind::Reject);
+        is_next &= at == 0 || decides;
+        action.goes_on = is_next;
+    }
     actions
 }
 
@@ -354,15 +373,42 @@ fn command(kind: ActionKind, id: TaskId) -> Option<String> {
     Some(format!("nook task {words}"))
 }
 
-/// What it does for `cause`.
-fn does(kind: ActionKind, cause: CauseKind, details: &TaskDetails) -> String {
+/// What a fix does for all of `causes`, because the agent gets all that is wrong at once. Only
+/// gates and checks have logs.
+fn fix_does(causes: &[CauseKind]) -> &'static str {
+    const WITH_LOGS: &str = "gives the agent what is wrong, with the end of the logs";
+    let each = causes.iter().filter_map(|cause| match cause {
+        CauseKind::GateFailed
+        | CauseKind::GateTimedOut
+        | CauseKind::CiFailed
+        | CauseKind::CiCutOff => Some(WITH_LOGS),
+        CauseKind::ChangesRequested => Some("gives the review to the agent"),
+        CauseKind::PullRequestConflict => Some("lets the agent merge the base branch"),
+        // A review names a fix only after an update that found a conflict.
+        CauseKind::UpdateConflict | CauseKind::Review | CauseKind::ResultChanged => {
+            Some("lets the agent merge the new changes")
+        }
+        CauseKind::PullRequestClosed => Some("lets the agent do it another way"),
+        _ => None,
+    });
+    let mut each: Vec<_> = each.collect();
+    each.dedup();
+    match each[..] {
+        [only] => only,
+        _ if each.contains(&WITH_LOGS) => WITH_LOGS,
+        _ => "gives the agent what is wrong",
+    }
+}
+
+/// What it does for `cause`, which is one of `causes`.
+fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &TaskDetails) -> String {
     let words = match (kind, cause) {
         (ActionKind::Attach, _) => "shows the agent, so that you can answer it",
         (ActionKind::Approve, CauseKind::NoteLeft) => "says that you have read it",
         (ActionKind::Approve, CauseKind::NothingChanged) => "accepts that nothing was to change",
         (ActionKind::Approve, _) => "accepts the changes as they are",
         (ActionKind::Reject, _) => "says that the result is not good, and why",
-        (ActionKind::Fix, _) => "gives the agent what is wrong, with the end of the logs",
+        (ActionKind::Fix, _) => fix_does(causes),
         (ActionKind::Resume, CauseKind::LimitReached) => {
             "once the limit is over, lets the agent go on in its conversation"
         }
@@ -413,6 +459,7 @@ fn ways_on(cause: CauseKind, task: &Task) -> Vec<Action> {
         kind,
         command: None,
         does,
+        goes_on: false,
     };
     let not_after = |others: &[TaskId], does| {
         let change = Reschedule {
@@ -426,6 +473,7 @@ fn ways_on(cause: CauseKind, task: &Task) -> Vec<Action> {
             kind: ActionKind::Change,
             command: Some(command),
             does,
+            goes_on: false,
         })
     };
     let unblock = |issue| {
@@ -456,6 +504,7 @@ fn ways_on(cause: CauseKind, task: &Task) -> Vec<Action> {
                 kind: ActionKind::Behind,
                 command: Some(format!("nook task behind {}", holder.task)),
                 does: format!("shows what helps all that wait for task {}", holder.task),
+                goes_on: false,
             }));
             ways
         }

@@ -6,7 +6,7 @@
  ┃╭─ task ───────────────────────────────────────────────╮┃
  ┃│ asked  from GitHub                                   │┃
  ┃│   #52 Login has no rate limit                 claude │┃
- ┃│ why it needs you                                     │┃
+ ┃│ look at  ━━────────  1 of 5                          │┃
  ┃│ ▸ protected file changed  Specs are approved by hum… │┃
  ┃│   docs/spec/auth.md:20                               │┃
  ┃│ ● protected file changed  Tests are not deleted      │┃
@@ -17,9 +17,9 @@
  ┃│ pts are refused for a minute.                        │┃
  ┃│                                                      │┃
  ┃│  The answer never says whether the email address exi │┃
- ┃╰────────────────────────────────────────── 6-8 of 11 ─╯┃
+ ┃╰─ next ● protected file changed  …gin.rs ─ 6-8 of 11 ─╯┃
  ┃                                                        ┃
- ┃  space keys   q close   a approve   r reject   i talk  ┃
+ ┃  then  a approve  r reject   space keys   q close      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   a approve   r reject   i talk…
 --- styles
@@ -92,10 +92,12 @@
 7:50-55 dim
 7:57-58 bold
 8:1-2 bold
-8:4-6 bold
-8:8-9 bold
-8:11-15 bold
-8:17-19 bold
+8:4-7 bold
+8:9-10 bold
+8:15-22 dim
+8:25-25 dim
+8:27-28 dim
+8:30-30 dim
 8:57-58 bold
 9:1-2 bold
 9:6-14 bold
@@ -158,7 +160,12 @@
 18:57-57 dim
 18:58-58 bold
 19:1-1 bold
-19:2-44 dim
+19:2-3 dim
+19:5-8 dim
+19:12-20 bold
+19:22-25 bold
+19:27-33 bold
+19:44-44 dim
 19:46-48 dim
 19:50-51 dim
 19:53-54 dim
@@ -167,11 +174,11 @@
 20:1-1 bold
 20:58-58 bold
 21:1-1 bold
-21:4-8 bold
-21:17-17 bold
-21:27-27 bold
-21:39-39 bold
-21:50-50 bold
+21:4-7 bold
+21:10-10 bold
+21:21-21 bold
+21:32-36 bold
+21:45-45 bold
 21:58-58 bold
 22:1-58 bold
 23:2-6 dim

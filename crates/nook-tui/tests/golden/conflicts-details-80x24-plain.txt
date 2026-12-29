@@ -19,7 +19,7 @@
  ┃│ the conflict then.                                                       │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   s stop   tab next   j k move  ctrl+d ctrl+u scroll ┃
+ ┃  space keys   q close   tab next   s stop   o task                j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk…   s stop   n new   o task
 --- styles
@@ -132,14 +132,12 @@
 21:1-1 bold
 21:4-8 bold
 21:17-17 bold
-21:27-27 bold
-21:36-38 bold
-21:47-47 dim
-21:49-49 dim
-21:51-54 dim
-21:57-62 dim
-21:64-69 dim
-21:71-76 dim
+21:27-29 bold
+21:38-38 bold
+21:47-47 bold
+21:69-69 dim
+21:71-71 dim
+21:73-76 dim
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

@@ -1,25 +1,25 @@
  nook app  ? help                   4 need you  3/4 running  1 queued  1 closed
  ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                      fix and talk go back ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
  ┃ ✗ failed  test: exit code 101                               tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
  ┃│   Task number 21                                                  claude │┃
- ┃│ why it stopped                                                           │┃
- ┃│   test: exit code 101                                                    │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ a gate did not pass  test: exit code 101                               │┃
+ ┃│   log of lint                                                            │┃
+ ┃│   log of test                                                            │┃
  ┃│ gates                                                                    │┃
- ┃│   ✗ lint  exit code 1                                               2.3s │┃
- ┃│ ▸ ✗ test  exit code 101                                             2.3s │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃
- ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
- ┃│ the output in /logs/check-2.stdout                                       │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 9 more ─╯┃
+ ┃╭─ log of lint, standard output ───────────────────────────────────────────╮┃
+ ┃│ a gate did not pass: test: exit code 101                                 │┃
+ ┃│ the output in /logs/check-1.stdout                                       │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╰─ all looked at  then  f fix ─────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   f fix   i talk   t resume   T retry   c recheck    ┃
+ ┃  then  f fix   space keys   q close   tab next   i talk   t resume         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   i talk…   t resume   T retry   c recheck
 --- styles
@@ -87,11 +87,6 @@
 2:29-29 line
 2:31-31 dim
 2:33-34 dim
-2:57-59 dim
-2:61-63 dim
-2:65-68 dim
-2:70-71 dim
-2:73-76 dim
 2:78-78 red
 3:0-0 on #252536
 3:1-1 red
@@ -116,39 +111,43 @@
 6:70-75 dim
 6:77-78 red
 7:1-2 red
-7:4-6 red bold
-7:8-9 red bold
-7:11-17 red bold
+7:4-7 yellow bold
+7:9-10 yellow bold
+7:13-14 yellow
+7:17-17 dim
+7:19-20 dim
+7:22-22 dim
 7:77-78 red
 8:1-2 red
+8:3-3 on surface
+8:4-4 yellow on surface
+8:5-5 on surface
+8:6-6 yellow on surface bold
+8:7-7 on surface
+8:8-11 yellow on surface bold
+8:12-12 on surface
+8:13-15 yellow on surface bold
+8:16-16 on surface
+8:17-19 yellow on surface bold
+8:20-20 on surface
+8:21-24 yellow on surface bold
+8:25-26 on surface
+8:27-31 dim on surface
+8:32-32 on surface
+8:33-36 dim on surface
+8:37-37 on surface
+8:38-41 dim on surface
+8:42-42 on surface
+8:43-45 dim on surface
+8:46-76 on surface
 8:77-78 red
 9:1-2 red
-9:4-8 blue bold
+9:3-76 on surface
 9:77-78 red
 10:1-2 red
-10:6-6 red bold
-10:8-11 red
-10:14-17 red
-10:19-22 red
-10:24-24 red
-10:72-75 dim
 10:77-78 red
 11:1-2 red
-11:3-3 on surface
-11:4-4 blue on surface
-11:5-5 on surface
-11:6-6 red on surface bold
-11:7-7 on surface
-11:8-11 red on surface bold
-11:12-13 on surface
-11:14-17 red on surface bold
-11:18-18 on surface
-11:19-22 red on surface bold
-11:23-23 on surface
-11:24-26 red on surface bold
-11:27-71 on surface
-11:72-75 dim on surface
-11:76-76 on surface
+11:4-8 blue bold
 11:77-78 red
 12:1-65 red
 12:67-67 dim
@@ -166,6 +165,25 @@
 13:78-78 red
 14:1-1 red
 14:2-2 line
+14:3-3 on note
+14:4-4 yellow on note bold
+14:5-5 on note
+14:6-9 yellow on note bold
+14:10-10 on note
+14:11-13 yellow on note bold
+14:14-14 on note
+14:15-17 yellow on note bold
+14:18-18 on note
+14:19-23 yellow on note bold
+14:24-24 on note
+14:25-29 yellow on note bold
+14:30-30 on note
+14:31-34 yellow on note bold
+14:35-35 on note
+14:36-39 yellow on note bold
+14:40-40 on note
+14:41-43 yellow on note bold
+14:44-76 on note
 14:77-77 line
 14:78-78 red
 15:1-1 red
@@ -185,40 +203,42 @@
 18:77-77 line
 18:78-78 red
 19:1-1 red
-19:2-77 line
+19:2-3 line
+19:5-7 dim
+19:9-14 dim
+19:16-17 dim
+19:20-23 bold
+19:26-26 yellow bold
+19:32-77 line
 19:78-78 red
 20:1-1 red
 20:78-78 red
 21:1-1 red
-21:2-2 on panel
-21:3-3 on surface
-21:4-8 yellow on surface bold
-21:9-14 on surface
-21:15-15 on panel
-21:16-16 on surface
-21:17-17 yellow on surface bold
-21:18-24 on surface
-21:25-25 on panel
-21:26-26 on surface
-21:27-27 yellow on surface bold
-21:28-32 on surface
-21:33-33 on panel
-21:34-34 on surface
-21:35-35 yellow on surface bold
-21:36-41 on surface
-21:42-42 on panel
-21:43-43 on surface
-21:44-44 yellow on surface bold
-21:45-52 on surface
-21:53-53 on panel
-21:54-54 on surface
-21:55-55 yellow on surface bold
-21:56-62 on surface
-21:63-63 on panel
-21:64-64 on surface
-21:65-65 yellow on surface bold
-21:66-74 on surface
-21:75-77 on panel
+21:2-3 on panel
+21:4-7 on panel bold
+21:8-9 on panel
+21:10-10 yellow on panel bold
+21:11-16 on panel
+21:17-17 on surface
+21:18-22 yellow on surface bold
+21:23-28 on surface
+21:29-29 on panel
+21:30-30 on surface
+21:31-31 yellow on surface bold
+21:32-38 on surface
+21:39-39 on panel
+21:40-40 on surface
+21:41-43 yellow on surface bold
+21:44-49 on surface
+21:50-50 on panel
+21:51-51 on surface
+21:52-52 yellow on surface bold
+21:53-58 on surface
+21:59-59 on panel
+21:60-60 on surface
+21:61-61 yellow on surface bold
+21:62-69 on surface
+21:70-77 on panel
 21:78-78 red
 22:1-78 red
 23:0-0 on #1c1c2b

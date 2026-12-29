@@ -28,7 +28,7 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃  s Stop                                                                                                      ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   tab next   e stderr                           j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   tab next   e stderr   o task                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i talk…   s stop   n new   o task
@@ -257,6 +257,7 @@
 30:20-20 bold
 30:30-32 bold
 30:41-41 bold
+30:52-52 bold
 30:76-76 dim
 30:78-78 dim
 30:80-83 dim

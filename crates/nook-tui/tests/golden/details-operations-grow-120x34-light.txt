@@ -28,7 +28,7 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────── 42-60 of 60 ─╯┃   │
     ┃  s Stop                                                                                                      ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close                                                 j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   o task                                        j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i talk…   s stop   n new   o task
@@ -328,7 +328,11 @@
 30:19-19 on surface
 30:20-20 yellow on surface bold
 30:21-27 on surface
-30:28-75 on panel
+30:28-28 on panel
+30:29-29 on surface
+30:30-30 yellow on surface bold
+30:31-36 on surface
+30:37-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel

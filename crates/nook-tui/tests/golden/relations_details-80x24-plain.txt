@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   C change   E edit   D drop   tab next     j k move ┃
+ ┃  space keys   q close   tab next   C change   E edit   o task   D drop     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk…   C change   E edit   D drop   n new
 --- styles
@@ -142,13 +142,11 @@
 21:1-1 bold | dim
 21:4-8 bold
 21:17-17 bold
-21:27-27 bold
+21:27-29 bold
 21:38-38 bold
-21:47-47 bold
-21:56-58 bold
-21:69-69 dim
-21:71-71 dim
-21:73-76 dim
+21:49-49 bold
+21:58-58 bold
+21:67-67 bold
 21:78-78 bold | dim
 22:1-78 bold | dim
 23:2-6 dim

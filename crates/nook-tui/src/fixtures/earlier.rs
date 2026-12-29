@@ -117,9 +117,9 @@ fn the_details_say_what_comes_next_for_a_later_task() {
             later(2, "c0de0001", None),
             "next: a pull request, after the merge",
         ),
-        (behind(), "U brings the new changes in"),
-        (failed, "U brings the new changes in"),
-        (conflicting(), "fix lets the agent merge the new changes"),
+        (behind(), "U brings the changes in and runs the gates again"),
+        (failed, "U brings the changes in and runs the gates again"),
+        (conflicting(), "f lets the agent merge the new changes"),
     ] {
         let mut app = details_after(Scheme::Plain, (160, 34), task, None);
         let screen = text(&render(&mut app, 160, 34));
@@ -131,8 +131,10 @@ fn the_details_say_what_comes_next_for_a_later_task() {
 fn the_details_say_once_where_the_task_stands_and_what_changed() {
     let change = "task 1 has commit c0de0002 now, and this one has its commit c0de0001";
     for (state, says) in [
-        // Nothing else is known about why it needs review.
-        (TaskState::NeedsReview, format!("undecided  {change}")),
+        (
+            TaskState::NeedsReview,
+            format!("undecided  1 reason, all looked at · {change}"),
+        ),
         (TaskState::Passed, format!("undecided  {change}")),
         (
             TaskState::Failed,
@@ -149,8 +151,10 @@ fn the_details_say_once_where_the_task_stands_and_what_changed() {
         for (task, about, says) in tasks {
             let mut app = details_after(Scheme::Plain, (200, 34), task, None);
             let screen = text(&render(&mut app, 200, 34));
-            assert!(screen.contains(&says), "{state}: {says}\n{screen}");
-            assert_eq!(screen.matches(about).count(), 1, "{state}\n{screen}");
+            let mut rows = screen.lines();
+            let row = rows.find(|row| row.contains(&says));
+            let row = row.unwrap_or_else(|| panic!("{state}: {says}\n{screen}"));
+            assert_eq!(row.matches(about).count(), 1, "{state}\n{screen}");
         }
     }
 }

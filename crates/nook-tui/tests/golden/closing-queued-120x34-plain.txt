@@ -28,7 +28,7 @@
     ┃│                                            │ │                                                             │┃   │
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   C change   E edit   D drop   O GitHub         j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   C change   E edit   O GitHub   o task   D drop        j k move  ctrl+d ctrl+u scroll ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i talk…   C change   E edit   D drop   n new   o task
@@ -244,15 +244,14 @@
 30:30-30 bold
 30:41-41 bold
 30:50-50 bold
-30:59-59 bold
-30:76-76 dim
-30:78-78 dim
-30:80-83 dim
-30:86-91 dim
-30:93-98 dim
-30:100-105 dim
-30:108-108 dim
-30:110-113 dim
+30:61-61 bold
+30:70-70 bold
+30:84-84 dim
+30:86-86 dim
+30:88-91 dim
+30:94-99 dim
+30:101-106 dim
+30:108-113 dim
 30:115-115 bold | dim
 30:119-119 dim
 31:4-115 bold | dim

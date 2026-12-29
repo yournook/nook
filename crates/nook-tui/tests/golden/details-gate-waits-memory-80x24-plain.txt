@@ -19,7 +19,7 @@
  ┃│ Its time limit counts from its start.                                    │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   s stop      j k move  ctrl+d ctrl+u scroll  / find ┃
+ ┃  space keys   q close   s stop   o task     j k move  ctrl+d ctrl+u scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk…   s stop   n new   o task
 --- styles
@@ -145,14 +145,13 @@
 21:4-8 bold
 21:17-17 bold
 21:27-27 bold
-21:39-39 dim
-21:41-41 dim
-21:43-46 dim
-21:49-54 dim
-21:56-61 dim
-21:63-68 dim
-21:71-71 dim
-21:73-76 dim
+21:36-36 bold
+21:47-47 dim
+21:49-49 dim
+21:51-54 dim
+21:57-62 dim
+21:64-69 dim
+21:71-76 dim
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

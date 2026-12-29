@@ -1,17 +1,17 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
   Pr┏━ 1 of 1  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 1m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                 U brings the new changes in ┃──
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                            U brings the changes in and runs the gates again ┃──
 ▌ 1 ┃ ? undecided  tas╭─ Open a pull request for task 3 all the same? ─────────────────────── ✕ ─╮                 ┃
 ▌   ┃╭─ task ─────────│ push      nook/3 to yournook/app, 2 commits                              │────────────────╮┃
-    ┃│ asked          │ into      main                                                           │                │┃
-    ┃│ ▸ Task number 3│                                                                          │                │┃
-    ┃│ logs           │ It is too early: task 1 has commit c0de0002 now, and this one has its    │                │┃
-    ┃│   setup        │ commit c0de0001.                                                         │                │┃
+    ┃│ asked          │ into      main                                                           │ has its commit │┃
+    ┃│   Task number 3│                                                                          │                │┃
+    ┃│ look at  ━━  1 │ It is too early: task 1 has commit c0de0002 now, and this one has its    │                │┃
+    ┃│ ▸ an earlier ta│ commit c0de0001.                                                         │                │┃
+    ┃│   task 1 has co│                                                                          │                │┃
+    ┃│ logs           │ Nook writes into it:                                                     │                │┃
+    ┃│   setup        │   Use the new logger in the mailer.                                      │                │┃
     ┃│   agent        │                                                                          │                │┃
-    ┃│                │ Nook writes into it:                                                     │                │┃
-    ┃│                │   Use the new logger in the mailer.                                      │                │┃
-    ┃│                │                                                                          │                │┃
     ┃│                │   Keep the messages as they are.                                         │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │   Checked by Nook:                                                       │                │┃
@@ -24,11 +24,11 @@
     ┃│                │                                                                          │                │┃
     ┃│                │ [ ] Open it as a draft                                                   │                │┃
     ┃│                │                                                                          │                │┃
-    ┃│                │                                                                          │                │┃───╮
-    ┃╰────────────────│  enter push and open   esc cancel   tab next                             │────────────────╯┃   │
-    ┃  U Update   p Op╰──────────────────────────────────────────────────────────────────────────╯                 ┃   │
+    ┃╰────────────────│                                                                          │────────────────╯┃───╮
+    ┃  then  U Update │  enter push and open   esc cancel   tab next                             │                 ┃   │
+    ┃                 ╰──────────────────────────────────────────────────────────────────────────╯                 ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   D drop   t resume                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   t resume   o task   D drop                  j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i talk…   U update   p pull request   D drop   t resume   n new   o task
@@ -70,12 +70,16 @@
 3:32-32 dim
 3:34-34 dim
 3:36-37 dim
-3:87-87 dim
-3:89-94 dim
-3:96-98 dim
-3:100-102 dim
-3:104-110 dim
-3:112-113 dim
+3:66-66 dim
+3:68-73 dim
+3:75-77 dim
+3:79-85 dim
+3:87-88 dim
+3:90-92 dim
+3:94-97 dim
+3:99-101 dim
+3:103-107 dim
+3:109-113 dim
 3:115-115 bold
 3:116-117 dim
 4:0-0 dim
@@ -112,14 +116,14 @@
 6:114-114 dim
 6:115-115 bold
 7:4-5 bold
-7:9-12 bold
-7:14-19 bold
-7:21-22 bold
+7:22-22 bold
 7:97-97 bold
 7:114-114 dim
 7:115-115 bold
 8:4-5 bold
 8:7-10 bold
+8:12-13 bold
+8:20-20 dim
 8:22-22 bold
 8:24-25 bold
 8:27-28 bold
@@ -140,7 +144,9 @@
 8:114-114 dim
 8:115-115 bold
 9:4-5 bold
-9:22-22 bold
+9:9-10 bold
+9:12-18 bold
+9:20-22 bold
 9:24-29 bold
 9:31-39 bold
 9:97-97 bold
@@ -152,6 +158,7 @@
 10:114-114 dim
 10:115-115 bold
 11:4-5 bold
+11:7-10 bold
 11:22-22 bold
 11:97-97 bold
 11:114-114 dim
@@ -258,13 +265,19 @@
 25:97-97 bold
 25:114-114 dim
 25:115-115 bold
-26:4-5 bold
-26:22-22 bold
+26:4-22 bold
 26:97-97 bold
-26:114-114 dim
+26:98-114 dim
 26:115-115 bold
 26:116-119 dim
-27:4-22 bold
+27:4-4 bold
+27:7-10 bold
+27:12-12 reversed
+27:13-13 bold | reversed
+27:14-14 reversed
+27:15-20 bold | reversed
+27:21-21 reversed
+27:22-22 bold
 27:24-24 reversed
 27:25-29 bold | reversed
 27:30-30 reversed
@@ -278,19 +291,9 @@
 27:60-62 dim
 27:64-67 dim
 27:97-97 bold
-27:98-114 dim
 27:115-115 bold
 27:119-119 dim
 28:4-4 bold
-28:6-6 reversed
-28:7-7 bold | reversed
-28:8-8 reversed
-28:9-14 bold | reversed
-28:15-15 reversed
-28:17-17 reversed
-28:18-18 bold | reversed
-28:19-19 reversed
-28:20-21 bold | reversed
 28:22-97 bold
 28:115-115 bold
 28:119-119 dim
@@ -302,10 +305,11 @@
 30:7-11 bold
 30:20-20 bold
 30:30-30 bold
-30:39-39 bold
+30:41-41 bold
+30:50-50 bold
+30:74-74 dim
 30:76-76 dim
-30:78-78 dim
-30:80-83 dim
+30:78-83 dim
 30:86-91 dim
 30:93-98 dim
 30:100-105 dim

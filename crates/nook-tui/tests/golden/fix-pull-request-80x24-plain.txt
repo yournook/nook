@@ -1,6 +1,6 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR             fix lets the agent merge main ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR    f lets the agent merge the base branch ┃
  ┃ ? undecided  PR #40 conflicts with main                     tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮┃
@@ -16,10 +16,10 @@
  ┃│                                                                          │┃
  ┃│  enter fix   e edit   i talk   esc cancel                                │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃│ checks on GitHub  ✓ build  ✗ test  ▸ lint                                │┃
- ┃╰────────────────────────────────────────────────────────────── 1-5 of 12 ─╯┃
+ ┃│                                                                          │┃
+ ┃╰─ next ● CI failed  pull request #40 ───────────────────────── 1-4 of 12 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   f fix   i talk   m no merge   X close PR   D drop  ┃
+ ┃  then  f fix   space keys   q close   tab next   i talk   t resume         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   i talk…   X close PR   D drop   t resume
 --- styles
@@ -62,12 +62,14 @@
 2:29-29 dim
 2:31-31 bold
 2:33-34 bold
-2:48-50 dim
-2:52-55 dim
-2:57-59 dim
-2:61-65 dim
-2:67-71 dim
-2:73-76 dim
+2:39-39 dim
+2:41-44 dim
+2:46-48 dim
+2:50-54 dim
+2:56-60 dim
+2:62-64 dim
+2:66-69 dim
+2:71-76 dim
 2:78-78 bold
 3:1-1 bold
 3:3-3 bold
@@ -134,7 +136,11 @@
 18:77-77 dim
 18:78-78 bold
 19:1-1 bold
-19:2-64 dim
+19:2-3 dim
+19:5-8 dim
+19:12-13 bold
+19:15-20 bold
+19:40-64 dim
 19:66-68 dim
 19:70-71 dim
 19:73-74 dim
@@ -143,15 +149,13 @@
 20:1-1 bold
 20:78-78 bold
 21:1-1 bold
-21:4-8 bold
-21:17-17 bold
-21:27-27 bold
-21:35-35 bold
-21:44-44 dim
-21:46-47 dim
-21:49-53 dim
-21:57-57 bold
-21:70-70 bold
+21:4-7 bold
+21:10-10 bold
+21:18-22 bold
+21:31-31 bold
+21:41-43 bold
+21:52-52 bold
+21:61-61 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

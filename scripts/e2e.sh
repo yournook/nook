@@ -401,12 +401,16 @@ shows() {
         "$screen_file" | grep -F -- "$1"
 }
 
-# close_screen: waits until the program in the terminal has ended.
+# close_screen [exit code]: waits until the program in the terminal has ended, with 0 if nothing else
+# is said.
 close_screen() {
+    local code=0
     wait_for is_gone "$screen"
     exec 8>&-
+    wait "$screen" || code=$?
     # Another process can get its number.
     screen=""
+    expect_same "the program in the terminal exited with ${1-0}" "$code" "${1-0}"
 }
 
 needs_terminal() { command -v script >/dev/null || leave_out "there is no script"; }
@@ -1898,7 +1902,7 @@ EOF
     wait_for is_gone "$lead"
     # The daemon that asked is gone, so this answer cannot count.
     printf '\r' >&8
-    close_screen
+    close_screen 1
     expect "an answer to the daemon that was killed is an error, and not lost without a word" \
         shows "Error: "
     expect_same "it made no task" "$(states)" "passed"
@@ -1947,6 +1951,13 @@ correct() {
     commit="$(git -C "$worktree" rev-parse HEAD)"
 }
 
+# commits_again <count>: a person makes one more commit, which changes nothing. Waits until Nook knows
+# of so many that are not pushed. So it has looked at the branch once more after whatever it did before.
+commits_again() {
+    git -C "$worktree" commit --quiet --allow-empty --message "Say why"
+    wait_for is_task 1 ".by_hand.count == $1"
+}
+
 # push_by_hand: as a person does in the worktree.
 push_by_hand() (
     # shellcheck disable=SC1091 # `fake_github` says there how Git reaches it.
@@ -1958,13 +1969,16 @@ case_by_hand() {
     local worktree commit
     to_correct
     correct
-    look 1
-    expect_json "a commit alone changes nothing about the task" \
-        ".state == \"failed\" and .runs == 1 and .commit != \"$commit\""
-    expect_json "but Nook knows that a person made it" \
+    wait_for is_task 1 '.by_hand.count == 1'
+    expect_json "Nook knows that a person made the commit" \
         '.by_hand | [.count, (.commits | map([.subject, .by]))] == [1, [["Correct it", "person"]]]'
     nook status >"$HOME/status"
     expect "nook status says so" grep -F "1 commit by you" "$HOME/status"
+    commits_again 2
+    commit="$(git -C "$worktree" rev-parse HEAD)"
+    expect_json "commits alone change nothing about the task" \
+        ".state == \"failed\" and .runs == 1 and .commit != \"$commit\""
+    expect_same "and start no gate" "$(counted <"$HOME/checked")" "1 nook-1"
 
     push_by_hand
     wait_for is_task 1 '.state == "passed"'
@@ -1973,7 +1987,7 @@ case_by_hand() {
             and (.checks | map(select(.run == 2) | [.name, .outcome]))
                 == [[\"test\", \"passed\"], [\"is-corrected\", \"passed\"]]"
     expect_json "the task still says who made it" \
-        '.commits_by_hand | map([.subject, .by]) == [["Correct it", "person"]]'
+        '.commits_by_hand | map([.subject, .by]) == [["Correct it", "person"], ["Say why", "person"]]'
     expect_same "no agent started for it" "$(cat "$HOME/started")" "nook-1:"
     nook task pr 1
     expect_same "the pull request has it" \
@@ -1999,13 +2013,14 @@ case_by_hand_killed() {
     wait_for is_gone "$gate"
     rm "$HOME/hold-gate-nook-1"
     wait_for is_task 1 '.state == "passed"'
+    commits_again 1
     expect_json "the push counted once, and the gates began again on its commit" \
         ".commit == \"$commit\" and .runs == 2 and (.began_again | length) == 1"
     expect_json "which is still that of the person" \
-        '.by_hand == null and (.commits_by_hand | map([.subject, .by]) == [["Correct it", "person"]])'
+        '.commits_by_hand | map([.subject, .by]) == [["Correct it", "person"]]'
     expect_same "only the gate that was stopped ran again" "$(counted <"$HOME/checked")" "3 nook-1"
     expect_same "no agent started for it" "$(cat "$HOME/started")" "nook-1:"
-    expect_same "the branch is where the person left it" "$(git rev-parse nook/1)" "$commit"
+    expect_same "the branch is where the person left it" "$(git rev-parse nook/1~1)" "$commit"
 }
 
 # conflicting_tasks: tasks 1 and 2 begin at the same commit and write another name into the same
@@ -2184,8 +2199,9 @@ end_case() {
         fi
         # What the case would have stopped itself does not count as left running.
         [[ ! -d "$HOME/there" ]] || HOME="$HOME/there" nook daemon stop
+        # The program in the terminal can have ended by itself, and another process have its number.
         # shellcheck disable=SC2046 # one argument for each process
-        kill $(jobs -p) ${screen-} $(cat "$HOME"/server-* 2>/dev/null) 2>/dev/null
+        kill $(jobs -p) $(holders | grep -x -- "${screen:-none}") $(cat "$HOME"/server-* 2>/dev/null) 2>/dev/null
         echo "the end of the log of the daemon:"
         tail -n 40 "$HOME/.nook/daemon.log"
     fi

@@ -67,9 +67,9 @@ The lead of a group answers questions about several repositories at once, such a
 - It gets only the `[env]` of `~/.nook/nook.toml`, and that of no project. A relative path in the `command` of an agent begins at that directory, so it does not find a program in a repository.
 - What a `[[forbid]]` of any project refuses is refused for all of them. While a project cannot be read, the rules that Nook read there last hold. A project cannot turn off a rule for the lead, only `~/.nook/nook.toml` can.
 - **A `.mcp.json`, and the settings and hooks in a `.claude/`, that are committed in one of the repositories do not count.** Claude Code reads these from the directory in which it starts. Your own in `~/.claude` count as ever.
-- **A `CLAUDE.md` of a repository is not there at the start.** Claude Code reads one in a directory below only once it reads a file there, so its text can come into the conversation then, and can also steer what the lead says of the other projects. Nook cannot keep it from that.
+- **A `CLAUDE.md` of a repository is not there at the start.** Claude Code can read one in a directory below once it reads a file there, so its text can come into the conversation then, and can also steer what the lead says of the other projects. Nook cannot keep it from that.
 
-The last two are how Claude Code is known to work, and nobody has [tried them with the lead of a group](agent-behavior.md#113-the-lead-of-a-project) yet.
+The last two were [tried once with the real program](agent-behavior.md#113-the-lead-of-a-project), on macOS.
 
 **What it writes beside the copies is taken away too,** such as a `CLAUDE.md` or a `.claude/` there, because Claude Code would read it at the next start. That includes [the answers of yours](#it-changes-nothing) that Claude Code keeps there. A directory of another user, which Nook cannot take away, gets another name there, such as `.claude.kept`, and Nook says which.
 

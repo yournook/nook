@@ -926,16 +926,22 @@ subagent and does not end the turn of the lead. Not tried either are other types
 `Notification`.
 
 **The lead of a group** reads several repositories, `copies/app` and `copies/api`. Its program starts in
-`copies`, which is in no repository. All of this is **not tried**. It is how the documentation of Claude
-Code was remembered when this was written, and nobody could look it up then:
+`copies`, which is in no repository. What is marked as tried was seen once with version 2.1.358 on macOS, with
+the steps below:
 
 - `.claude/settings.json`, `.claude/settings.local.json`, the hooks in them, and `.mcp.json` are read from
   the directory in which Claude Code starts, and not from directories below it. So those of a project have
-  no effect. If the program started in one of the copies, those of that project would hold for all of them.
+  no effect: the hook of `app` did not run, nobody was asked about its server, and the lead had no tool of
+  it. **tried**. The two other files were **not tried**. If the program started in one of the copies, those of that project would hold for all of them.
   `--add-dir` for the others would bring in their skills, see section 1.12.
 - A `CLAUDE.md` of the directory in which it starts, and of each one above it, is read at the start. One in
-  a directory below is read once Claude Code reads a file there. So that of a project comes into the
-  conversation then, and nothing that Nook gives keeps it out.
+  a directory below can be read once Claude Code reads a file there. In the one try, the text of `app` was
+  not there at the start, and also did not come by itself when the lead read a file of `app` with Read. The
+  lead had printed that `CLAUDE.md` with a command before, named what it asks for, and did not follow it.
+  **tried**. This does not show that it never comes, so the documents say that it can.
+- Files in `copies` and in a copy could not be written with Bash. A commit made in `api` between two messages
+  was there for the next one, and the lead named it. A task that it made got the other repository to read.
+  **tried**.
 - What Claude Code keeps for the folder, such as an answer about a permission, is in `copies/.claude/`, and
   the question whether to trust the folder is about `copies`. Nook takes `copies/.claude/` away.
 - Nook gives it the same settings as the lead of a project, with the rules for the directory that has the
@@ -2074,7 +2080,8 @@ These follow from the results above. They are not decisions of those issues.
   other notifications than for a permission; the hook `StopFailure`; a hook that
   fails, and its exit code 2; whether a memory is written; the line about a task in
   backticks; and a message of another session. See section 1.13.
-- Claude Code as the lead of a group: everything that the end of section 1.13 names.
+- Claude Code as the lead of a group: Linux, `.claude/settings.local.json`, and whether a `CLAUDE.md` of one
+  project can come into the conversation by itself. See the end of section 1.13.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook
   refuses.

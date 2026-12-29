@@ -441,6 +441,29 @@ impl Engine {
             Request::AddLeadTask { secret, task } => {
                 Response::LeadTaskAdded(s.add_lead_task(&secret, task).await?)
             }
+            Request::DraftLeadPlan { secret, plan } => {
+                Response::LeadPlan(s.draft_lead_plan(&secret, plan).await?)
+            }
+            Request::ShowLeadPlan {
+                lead,
+                conversation,
+                number,
+            } => Response::LeadPlan(s.lead_plan(lead, conversation, number).await?),
+            Request::AddLeadPlan {
+                lead,
+                conversation,
+                number,
+                read,
+                only_check,
+            } => {
+                s.add_lead_plan(lead, conversation, number, read, only_check)
+                    .await?
+            }
+            Request::TurnDownLeadPlan {
+                lead,
+                conversation,
+                number,
+            } => Response::LeadPlan(s.turn_down_lead_plan(lead, conversation, number).await?),
             Request::RestartDaemon => Response::RestartPlanned {
                 active_tasks: s.plan_restart(),
             },

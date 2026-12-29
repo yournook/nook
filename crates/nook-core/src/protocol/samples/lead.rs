@@ -4,9 +4,10 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use crate::operation::{Message, Said};
 use crate::protocol::samples::Samples;
+use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::{
-    AddedTask, AskedTask, ClearedLead, Lead, LeadChange, LeadCopy, LeadEnd, LeadKey, LeadState,
-    LeadStatus, LeadTask, Request, Response,
+    AddedTask, AskedPlan, AskedTask, ClearedLead, Lead, LeadChange, LeadCopy, LeadEnd, LeadKey,
+    LeadPlan, LeadState, LeadStatus, LeadTask, PlanState, Request, Response,
 };
 use crate::reach::Reached;
 use crate::task::{TaskId, TaskState};
@@ -49,6 +50,42 @@ fn asks_for_a_task(project: Option<&str>) -> Request {
             prompt: "Try each upload\nthree times.".to_owned(),
         },
     }
+}
+
+const PLAN: &str = "[[task]]\nname = \"table\"\ntitle = \"Add a table\"\nprompt = \"Add it.\"\n";
+
+fn drafts_a_plan(project: Option<&str>) -> Request {
+    Request::DraftLeadPlan {
+        secret: "5ec7e7".to_owned(),
+        plan: AskedPlan {
+            call: "toolu_01B".to_owned(),
+            project_name: project.map(str::to_owned),
+            toml: PLAN.to_owned(),
+        },
+    }
+}
+
+/// A plan in each state.
+fn plans() -> impl Iterator<Item = Response> {
+    let tasks = [24, 25].map(|id| TaskId::new(id).unwrap()).to_vec();
+    let states = [
+        PlanState::Open,
+        PlanState::TurnedDown,
+        PlanState::Replaced { by: 3 },
+        PlanState::Added { tasks },
+    ];
+    states.into_iter().map(|state| {
+        Response::LeadPlan(LeadPlan {
+            conversation: 2,
+            number: 1,
+            project: "app".parse().unwrap(),
+            label: "App".to_owned(),
+            toml: PLAN.to_owned(),
+            state,
+            command: "nook lead plan 1 --conversation 2".to_owned(),
+            limits: vec!["Add a table: its agent reads only its own project".to_owned()],
+        })
+    })
 }
 
 fn reads(name: &str, label: &str) -> Reached {
@@ -102,6 +139,7 @@ pub(crate) fn all() -> Samples {
         is_running: true,
         still_runs: None,
         said: vec!["The program of the lead exited with code 1.".to_owned()],
+        plans: vec!["The lead has drafted plan 1.".to_owned()],
         can_make_tasks: true,
         changes: vec![change, unknown],
         tasks: vec![added().task],
@@ -118,6 +156,7 @@ pub(crate) fn all() -> Samples {
         reads: vec![reads("app", "App")],
         state,
         lead,
+        plans: Vec::new(),
         cleared: vec![1],
         ends: vec![LeadEnd {
             conversation: 1,
@@ -145,7 +184,10 @@ pub(crate) fn all() -> Samples {
         status(Some(LeadState::Working), Some(lead.clone()), None),
         status(Some(LeadState::Asking), Some(lead.clone()), None),
         status(Some(LeadState::Answered), Some(lead.clone()), None),
-        status(Some(LeadState::Waiting), None, None),
+        LeadStatus {
+            plans: lead.plans.clone(),
+            ..status(Some(LeadState::Waiting), None, None)
+        },
         status(
             None,
             None,
@@ -153,21 +195,23 @@ pub(crate) fn all() -> Samples {
         ),
         of_group,
     ];
+    let mut responses = vec![
+        Response::Lead(lead),
+        Response::Leads { leads },
+        Response::LeadCleared(cleared),
+        Response::LeadTaskAdded(added()),
+        Response::LeadTasks {
+            tasks: vec![added().task],
+            unread: vec!["api: could not open the database".to_owned()],
+        },
+        Response::PromptAnswered {
+            text: "You are the lead of the project \"app\".".to_owned(),
+        },
+    ];
+    responses.extend(plans());
     Samples {
         requests: requests(),
-        responses: vec![
-            Response::Lead(lead),
-            Response::Leads { leads },
-            Response::LeadCleared(cleared),
-            Response::LeadTaskAdded(added()),
-            Response::LeadTasks {
-                tasks: vec![added().task],
-                unread: vec!["api: could not open the database".to_owned()],
-            },
-            Response::PromptAnswered {
-                text: "You are the lead of the project \"app\".".to_owned(),
-            },
-        ],
+        responses,
         ..Samples::default()
     }
 }
@@ -193,6 +237,8 @@ fn requests() -> Vec<Request> {
         },
         asks_for_a_task(None),
         asks_for_a_task(Some("app")),
+        drafts_a_plan(None),
+        drafts_a_plan(Some("app")),
     ];
     for lead in [project(), group()] {
         requests.extend([
@@ -210,6 +256,28 @@ fn requests() -> Vec<Request> {
             Request::ListLeadTasks {
                 lead: lead.clone(),
                 conversation: 2,
+            },
+            Request::ShowLeadPlan {
+                lead: lead.clone(),
+                conversation: None,
+                number: None,
+            },
+            Request::ShowLeadPlan {
+                lead: lead.clone(),
+                conversation: Some(2),
+                number: Some(1),
+            },
+            Request::AddLeadPlan {
+                lead: lead.clone(),
+                conversation: 2,
+                number: 1,
+                read: vec![sample_issue()],
+                only_check: true,
+            },
+            Request::TurnDownLeadPlan {
+                lead: lead.clone(),
+                conversation: 2,
+                number: 1,
             },
             Request::AttachLead {
                 lead,

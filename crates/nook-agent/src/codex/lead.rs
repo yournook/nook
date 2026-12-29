@@ -8,7 +8,7 @@ use super::args::{CONFIG, NO_DAEMON, SANDBOX, config};
 use super::hook::quoted;
 use super::resume::PROMPT;
 use super::sandbox::{ADD_DIR, PROXY, READS};
-use crate::operation::{ADD_TASK, DIR, LEAD_TOOLS, SECRET};
+use crate::operation::{ADD_TASK, DIR, DRAFT_PLAN, LEAD_TOOLS, SECRET};
 use crate::options::WithValue;
 use crate::{AsLead, Conversation, Sandbox, StartContext};
 
@@ -166,7 +166,7 @@ fn unclear(arg: &str) -> String {
     )
 }
 
-/// The arguments that only a lead gets: the server with the tool that makes a task, and that Codex runs
+/// The arguments that only a lead gets: the server with the tools for tasks and plans, and that Codex runs
 /// hooks, neither uses nor writes memories, and does not ask whether a command may leave the sandbox, as
 /// the arguments of the sandbox say too.
 ///
@@ -177,7 +177,8 @@ pub(super) fn settings(context: &StartContext<'_>) -> Result<Vec<String>, String
     let (Conversation::New(id) | Conversation::Resumed(id)) = context.conversation;
     let nook = { context.nook.to_str() }.ok_or("the path of nook is not UTF-8")?;
     let [nook, arg, secret, dir] = [nook, LEAD_TOOLS, SECRET, DIR].map(quoted);
-    let tools = format!("{ADD_TASK}={{approval_mode=\"approve\"}}");
+    let tools = [ADD_TASK, DRAFT_PLAN].map(|tool| format!("{tool}={{approval_mode=\"approve\"}}"));
+    let tools = tools.join(",");
     let server = format!(
         "{{command={nook},args=[{arg}],env_vars=[{secret},{dir}],tool_timeout_sec={TOOL_TIMEOUT},\
          tools={{{tools}}}}}"

@@ -35,6 +35,19 @@
   "prompt": "Try each upload\nthree times."
 }
 {
+  "type": "draft_lead_plan",
+  "secret": "5ec7e7",
+  "call": "toolu_01B",
+  "toml": "[[task]]\nname = \"table\"\ntitle = \"Add a table\"\nprompt = \"Add it.\"\n"
+}
+{
+  "type": "draft_lead_plan",
+  "secret": "5ec7e7",
+  "call": "toolu_01B",
+  "project_name": "app",
+  "toml": "[[task]]\nname = \"table\"\ntitle = \"Add a table\"\nprompt = \"Add it.\"\n"
+}
+{
   "type": "clear_lead",
   "project": "app"
 }
@@ -59,6 +72,37 @@
   "type": "list_lead_tasks",
   "project": "app",
   "conversation": 2
+}
+{
+  "type": "show_lead_plan",
+  "project": "app"
+}
+{
+  "type": "show_lead_plan",
+  "project": "app",
+  "conversation": 2,
+  "number": 1
+}
+{
+  "type": "add_lead_plan",
+  "project": "app",
+  "conversation": 2,
+  "number": 1,
+  "read": [
+    {
+      "number": 52,
+      "url": "https://github.com/yournook/app/issues/52",
+      "title": "Fix it",
+      "body": "Now."
+    }
+  ],
+  "only_check": true
+}
+{
+  "type": "turn_down_lead_plan",
+  "project": "app",
+  "conversation": 2,
+  "number": 1
 }
 {
   "type": "attach_lead",
@@ -91,6 +135,37 @@
   "type": "list_lead_tasks",
   "group": "shop-1",
   "conversation": 2
+}
+{
+  "type": "show_lead_plan",
+  "group": "shop-1"
+}
+{
+  "type": "show_lead_plan",
+  "group": "shop-1",
+  "conversation": 2,
+  "number": 1
+}
+{
+  "type": "add_lead_plan",
+  "group": "shop-1",
+  "conversation": 2,
+  "number": 1,
+  "read": [
+    {
+      "number": 52,
+      "url": "https://github.com/yournook/app/issues/52",
+      "title": "Fix it",
+      "body": "Now."
+    }
+  ],
+  "only_check": true
+}
+{
+  "type": "turn_down_lead_plan",
+  "group": "shop-1",
+  "conversation": 2,
+  "number": 1
 }
 {
   "type": "attach_lead",
@@ -115,6 +190,9 @@
   "still_runs": null,
   "said": [
     "The program of the lead exited with code 1."
+  ],
+  "plans": [
+    "The lead has drafted plan 1."
   ],
   "can_make_tasks": true,
   "changes": [
@@ -187,6 +265,9 @@
         "still_runs": "its process group 4711 may still run",
         "said": [
           "The program of the lead exited with code 1."
+        ],
+        "plans": [
+          "The lead has drafted plan 1."
         ],
         "can_make_tasks": true,
         "changes": [
@@ -267,6 +348,9 @@
         "still_runs": null,
         "said": [
           "The program of the lead exited with code 1."
+        ],
+        "plans": [
+          "The lead has drafted plan 1."
         ],
         "can_make_tasks": true,
         "changes": [
@@ -348,6 +432,9 @@
         "said": [
           "The program of the lead exited with code 1."
         ],
+        "plans": [
+          "The lead has drafted plan 1."
+        ],
         "can_make_tasks": true,
         "changes": [
           {
@@ -428,6 +515,9 @@
         "said": [
           "The program of the lead exited with code 1."
         ],
+        "plans": [
+          "The lead has drafted plan 1."
+        ],
         "can_make_tasks": true,
         "changes": [
           {
@@ -492,6 +582,9 @@
       ],
       "state": "waiting",
       "lead": null,
+      "plans": [
+        "The lead has drafted plan 1."
+      ],
       "cleared": [
         1
       ],
@@ -562,6 +655,9 @@
         "still_runs": null,
         "said": [
           "The program of the lead exited with code 1."
+        ],
+        "plans": [
+          "The lead has drafted plan 1."
         ],
         "can_make_tasks": true,
         "changes": [
@@ -692,4 +788,69 @@
 {
   "type": "prompt_answered",
   "text": "You are the lead of the project \"app\"."
+}
+{
+  "type": "lead_plan",
+  "conversation": 2,
+  "number": 1,
+  "project": "app",
+  "label": "App",
+  "toml": "[[task]]\nname = \"table\"\ntitle = \"Add a table\"\nprompt = \"Add it.\"\n",
+  "state": {
+    "is": "open"
+  },
+  "command": "nook lead plan 1 --conversation 2",
+  "limits": [
+    "Add a table: its agent reads only its own project"
+  ]
+}
+{
+  "type": "lead_plan",
+  "conversation": 2,
+  "number": 1,
+  "project": "app",
+  "label": "App",
+  "toml": "[[task]]\nname = \"table\"\ntitle = \"Add a table\"\nprompt = \"Add it.\"\n",
+  "state": {
+    "is": "turned_down"
+  },
+  "command": "nook lead plan 1 --conversation 2",
+  "limits": [
+    "Add a table: its agent reads only its own project"
+  ]
+}
+{
+  "type": "lead_plan",
+  "conversation": 2,
+  "number": 1,
+  "project": "app",
+  "label": "App",
+  "toml": "[[task]]\nname = \"table\"\ntitle = \"Add a table\"\nprompt = \"Add it.\"\n",
+  "state": {
+    "is": "replaced",
+    "by": 3
+  },
+  "command": "nook lead plan 1 --conversation 2",
+  "limits": [
+    "Add a table: its agent reads only its own project"
+  ]
+}
+{
+  "type": "lead_plan",
+  "conversation": 2,
+  "number": 1,
+  "project": "app",
+  "label": "App",
+  "toml": "[[task]]\nname = \"table\"\ntitle = \"Add a table\"\nprompt = \"Add it.\"\n",
+  "state": {
+    "is": "added",
+    "tasks": [
+      24,
+      25
+    ]
+  },
+  "command": "nook lead plan 1 --conversation 2",
+  "limits": [
+    "Add a table: its agent reads only its own project"
+  ]
 }

@@ -16,7 +16,7 @@ use crate::reach::Reached;
 use crate::scheduler::fixture::{DEADLINE, until};
 
 impl Talks {
-    async fn status(&self) -> LeadStatus {
+    pub(in crate::scheduler::lead) async fn status(&self) -> LeadStatus {
         let leads = self.app.scheduler.leads();
         let mut leads = timeout(DEADLINE, leads).await.expect("it answers").unwrap();
         assert_eq!(leads.len(), 1);
@@ -132,6 +132,7 @@ async fn all_projects_are_listed_also_with_one_that_cannot_be_read() {
         }],
         state: Some(LeadState::Waiting),
         lead: None,
+        plans: Vec::new(),
         cleared: Vec::new(),
         ends: Vec::new(),
         error: None,

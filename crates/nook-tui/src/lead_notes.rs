@@ -51,6 +51,7 @@ pub(crate) fn lines(lead: &LeadTalk, machine: &Machine, has_board: bool) -> Vec<
     } else {
         parts.push(sentences(&lead.said));
         if let Some(now) = &lead.lead {
+            parts.push(sentences(&now.plans));
             parts.push(still_runs(now));
             parts.push(changes(&now.changes));
             parts.push(tasks(&now.tasks));
@@ -76,8 +77,10 @@ pub(crate) fn news(lead: &LeadTalk, machine: &Machine) -> Option<(String, usize)
     let host = machine.host();
     let now = lead.lead.as_ref();
     let changes = now.map_or(&[][..], |now| &now.changes);
+    let plans = now.map_or(&[][..], |now| &now.plans);
     let runs = now.and_then(|now| now.still_runs.as_ref());
     let count = lead.said.len()
+        + plans.len()
         + changes.len()
         + usize::from(runs.is_some())
         + usize::from(lead.problem.is_some())
@@ -90,6 +93,8 @@ pub(crate) fn news(lead: &LeadTalk, machine: &Machine) -> Option<(String, usize)
         .or_else(|| lead.problem.clone())
         .or_else(|| runs.cloned())
         .or(taken_away)
+        // It waits for an answer, and what is said is only to know.
+        .or_else(|| plans.last().cloned())
         .or_else(|| lead.said.last().cloned())?;
     Some((one_line(&first), count))
 }

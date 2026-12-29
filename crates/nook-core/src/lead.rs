@@ -1,6 +1,7 @@
 //! The lead of a project or a group: an agent that a person talks with outside of any task. It reads a
 //! private copy of the repository, or of each one of the group, and nothing that it changes there is
-//! kept in it. All that it can do is to make a task when the person asks for one.
+//! kept in it. All that it can do is to make a task when the person asks for one, and to draft a [plan]
+//! of several, which the person agrees to.
 //!
 //! Both kinds are one implementation. The [key] says whose lead it is, and the lead of a project is one
 //! that reads a single copy.
@@ -17,6 +18,7 @@ pub(crate) mod event;
 #[cfg(test)]
 mod fixture;
 pub(crate) mod key;
+pub(crate) mod plan;
 pub(crate) mod program;
 pub(crate) mod protocol;
 pub(crate) mod record;

@@ -16,6 +16,8 @@ priority = "urgent"
 
 In a terminal, Nook shows the tasks first, in the order in which they will start and each with what it waits for, and asks. It does not ask without a terminal, with `--yes`, or with `--json`.
 
+[The lead](lead.md#a-plan-of-several-tasks) of the project can write such a file for you: tell it what you want done, and `nook lead plan` shows its plan and asks you.
+
 ## What a task can have
 
 Every task needs a `prompt`, an `issue`, or both. The rest is optional and means the same as the option of `nook run` with that name.

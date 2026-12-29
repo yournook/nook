@@ -208,7 +208,7 @@ fn refusal(nothing: &str, path: &str, file: &TaskFile, found: Vec<Mistake>) -> a
     anyhow!(lines.join("\n"))
 }
 
-fn warn_of_closed(tasks: &[PlannedTask], requested: &[RequestedTask]) {
+pub(crate) fn warn_of_closed(tasks: &[PlannedTask], requested: &[RequestedTask]) {
     for (task, requested) in tasks.iter().zip(requested) {
         if let Some(number) = task.issue.filter(|_| requested.is_issue_closed) {
             eprintln!("warning: issue #{number} is closed");
@@ -217,7 +217,7 @@ fn warn_of_closed(tasks: &[PlannedTask], requested: &[RequestedTask]) {
 }
 
 /// The `planned` tasks in the order in which they start, each with what it waits for.
-fn list(tasks: &[PlannedTask], planned: &[RequestedTask]) -> String {
+pub(crate) fn list(tasks: &[PlannedTask], planned: &[RequestedTask]) -> String {
     // They have no numbers yet that the user could know.
     let names: HashMap<TaskId, &str> = { tasks.iter().zip(planned) }
         .filter_map(|(task, planned)| Some((planned.task.id, task.name.as_deref()?)))
@@ -250,18 +250,24 @@ fn list(tasks: &[PlannedTask], planned: &[RequestedTask]) -> String {
     table("", &rows)
 }
 
-/// Asks until there is an answer that Nook understands.
-fn confirm(count: usize) -> anyhow::Result<bool> {
+pub(crate) fn confirm(count: usize) -> anyhow::Result<bool> {
     let what = if count == 1 { "task" } else { "tasks" };
+    ask(&format!("Create {count} {what}?"), true)
+}
+
+/// Asks the `question` until there is an answer that Nook understands. An empty one is the `default`.
+pub(crate) fn ask(question: &str, default: bool) -> anyhow::Result<bool> {
+    let answers = if default { "[Y/n]" } else { "[y/N]" };
     loop {
-        print!("Create {count} {what}? [Y/n] ");
+        print!("{question} {answers} ");
         io::stdout().flush()?;
         let mut line = String::new();
         if io::stdin().read_line(&mut line)? == 0 {
             bail!("created no task: the input ended without an answer");
         }
         match line.trim().to_lowercase().as_str() {
-            "" | "y" | "yes" => return Ok(true),
+            "" => return Ok(default),
+            "y" | "yes" => return Ok(true),
             "n" | "no" => return Ok(false),
             _ => {}
         }

@@ -115,6 +115,12 @@ fn a_person_can_take_tools_from_a_lead_and_give_it_no_other() {
         // Only the first word belongs to it here.
         ("--tools=Read Grep", "Read", "Grep"),
         ("--tools Read --tools=Bash Grep", "Bash,Read", "Grep"),
+        // Behind `--add-dir /x`, the words would be directories.
+        (
+            "--add-dir /x --tools=Read Greet me --b c",
+            "Read",
+            "Greet me --add-dir /x --b c",
+        ),
         ("--a --tools Read --tools Grep", "Grep,Read", "--a"),
         ("--tools Workflow", "", ""),
         ("--tools", "", ""),

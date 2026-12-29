@@ -800,9 +800,10 @@ besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
   of Claude Code refused that. **tried**. So Nook names what the lead has, and not what it has not: a
   list of denied names is never complete. `claude --help` calls the option "Built-in tools to make
   available". It says of other options that they only work with `--print`, and not of this one, and
-  names `--strict-mcp-config` as the way to leave out MCP servers. So Nook assumes that the option
-  holds for the interactive program and for subagents, that the tools of MCP servers stay, and that a
-  name that this version does not know does no harm. All of that is **not tried**. `--restricted`
+  names `--strict-mcp-config` as the way to leave out MCP servers. With the option, the lead and a
+  subagent of it named only tools of this list as theirs, besides `EndConversation` and, for the
+  subagent, `SubagentHandback`. The tools of MCP servers stayed, and `Task`, which this version does
+  not know, did no harm. **tried**. `--restricted`
   removes `Bash` and `WebFetch` "unless --tools names them", so Nook does not name them then.
 - `"permissions": {"deny": ["Edit", "Write", "NotebookEdit"]}`. The list above has none of them, but
   this also refuses a command that
@@ -835,7 +836,7 @@ besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
   The ID is that of the session with which the program starts, without its `-`. It is random, so neither
   the settings of the user nor a `.mcp.json` of the repository can have a server of that name.
   `claude --help` says that the option takes several files, so another option has to follow.
-  **tried**, before Nook gave the lead `--tools`:
+  **tried**:
   - The server gets the environment of Claude Code, with the secret of the lead, and reaches the socket
     of the daemon from outside of the sandbox. The task was in the queue.
   - Claude Code asks neither whether to trust this server nor before it calls the tool. A server `mine`
@@ -848,7 +849,7 @@ besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
     `Stop`. Nobody has looked at the order of the hooks themselves. After an answer that a person broke
     off, the hook had come before, see `Interrupt` below.
   - The agent says the line about the task. Claude Code shows it as Markdown, so `+ task 1 …` became
-    `- task 1 …`, an item of a list. Now the tool asks for the line in backticks. **Not tried**.
+    `- task 1 …`, an item of a list. With backticks around the line, the `+` stays.
 - `CLAUDE_CODE_DISABLE_CRON=1` and `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, in the environment and in
   the `env` of the settings. With them, and while `CronCreate`, `ScheduleWakeup`, and `Monitor` were
   denied too, the lead had no `CronCreate` and no `ScheduleWakeup`, and its `Bash` had no option for the
@@ -857,7 +858,8 @@ besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
   scheduled, when work in the background is done, or for a message of another session of Claude Code,
   and whether it says then who wrote it.
 - A prompt that begins with `/` is a command: `claude --print -- "/cost"` ran it, and a text with an
-  unknown name after the slash was taken as text. **tried**. So a lead can make no task with one.
+  unknown name after the slash was taken as text. **tried**. So a lead can make no task with one: it
+  got the refusal and told the person its words.
 - Claude Code writes the answer about a server in the `.mcp.json` into `.claude/settings.local.json` of
   the copy, such as `{"disabledMcpjsonServers": ["mine"]}`. **tried**. Nook takes that away, so the
   question comes again with the next program.

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::clean::{
     Outcome, branch_commit, cannot_be_read, check_no_changes, delete_branch, forgotten,
-    has_worktree, not_removed, with_details, worktrees_on,
+    has_worktree, is_detached, not_removed, with_details, worktrees_on,
 };
 use super::gone::is_gone;
 use super::protocol::{Ended, Problems};
@@ -238,7 +238,8 @@ pub(crate) fn close_merged(
     if was_in_error || merge.is_err() {
         return Ok(None);
     }
-    let (outcome, problems) = close_worktree(store, place, &task)?;
+    let (outcome, problems) = close_worktree(store, place, &task)
+        .map_err(|error| or_how_to_close(error, place.repo, &task))?;
     let kept = delete_merged_branch(place.repo, &task.branch, merged)?;
     let branch_deleted = kept.is_none();
     // `was_branch_deleted` needs the problems to be the last.
@@ -248,6 +249,21 @@ pub(crate) fn close_merged(
     let task = store.record_merged(id, status, change)?;
     let outcome = Outcome::Merged { branch_deleted };
     Ok(Some(Ended::new(task, outcome, problems)))
+}
+
+/// `error`, because of which the merged `task` was not closed. If its worktree was refused because it
+/// has no branch, this says what a person has to do. Nook cannot tell a rebase that goes on from a
+/// commit that somebody looked at, and either can have work that is on no branch.
+fn or_how_to_close(error: Error, repo: &Path, task: &Task) -> Error {
+    let is_refused = matches!(error, Error::Refused { .. });
+    if !is_refused || !is_detached(repo, task).unwrap_or(false) {
+        return error;
+    }
+    error.reworded(format!(
+        "{error}; finish or abort what is in progress there, such as a rebase, or switch the \
+         worktree back to that branch, and then run `nook task clean {}` again",
+        task.id
+    ))
 }
 
 /// The reason of a task that was closed because `pull_request` was merged, without details.
@@ -442,3 +458,6 @@ pub(super) fn untouched_copies(
     }
     Ok(untouched)
 }
+
+#[cfg(test)]
+mod tests;

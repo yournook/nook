@@ -54,7 +54,7 @@ fn a_task_that_needs_nobody_says_nothing() {
         zone: &UTC,
     };
     assert_eq!(sections(&here(), &task(None), now), "");
-    assert_eq!(in_the_list(&here(), &task(None)), None);
+    assert_eq!(in_the_list(&task(None)), None);
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn only_the_first_places_are_named() {
 }
 
 #[test]
-fn the_commands_are_for_the_daemon_that_was_asked() {
+fn only_the_command_of_a_place_has_yet_to_name_the_daemon_that_was_asked() {
     let action = |kind, command: Option<&str>, does: &str| Action {
         kind,
         command: command.map(str::to_owned),
@@ -178,60 +178,31 @@ fn the_commands_are_for_the_daemon_that_was_asked() {
     };
     let nook = NookDir::new("/home/me/.nook");
     let there = Host::new("build", &nook).unwrap().into();
-    let shown = |daemon: &Address| text_for(daemon, vec![diff.clone()], actions.clone());
-    assert_eq!(
-        shown(&here()),
-        "\nwhy it needs you\n  x\n    see `nook task diff 1`\n\n\
-         what you can do, with what helps best first\n  \
-         nook task fix 1  fixes\\u{1b} it\n  \
-         by hand          reopen it\n  \
-         later            wait with it\n"
-    );
-    let there = shown(&there);
-    assert!(
-        there.contains("see `nook --host build task diff 1`\n"),
-        "{there}"
-    );
-    assert!(
-        there.contains("\n  nook --host build task fix 1  fixes"),
-        "{there}"
-    );
-}
-
-/// What Nook wrote can name a command too, such as the one that has to wait.
-#[test]
-fn a_command_in_a_text_is_for_the_daemon_that_was_asked() {
-    let nook = NookDir::new("/home/me/.nook");
-    let there = Host::new("build", &nook).unwrap().into();
-    let wait = Action {
-        kind: ActionKind::Wait,
-        command: None,
-        does: "wait with `nook task recheck 1`: `nook project start` starts it again".to_owned(),
-    };
-    let detail = Some("run `nook task stop 1`");
-    let causes = vec![cause(CauseKind::NotClosed, "it is open", detail)];
-    assert_eq!(
-        text_for(&there, causes.clone(), vec![wait]),
-        "\nwhy it needs you\n  it is open: run `nook --host build task stop 1`\n\n\
-         what you can do, with what helps best first\n  \
-         later  wait with `nook --host build task recheck 1`: \
-         `nook --host build project start` starts it again\n"
-    );
-    let actions = Vec::new();
-    let listed = |daemon| in_the_list(daemon, &task(Some(NeedsYou { causes, actions })));
-    let says = "it is open: run `nook --host build task stop 1`";
-    assert_eq!(listed(&there).as_deref(), Some(says));
+    for (daemon, diff_command) in [
+        (here(), "nook task diff 1"),
+        (there, "nook --host build task diff 1"),
+    ] {
+        assert_eq!(
+            text_for(&daemon, vec![diff.clone()], actions.clone()),
+            format!(
+                "\nwhy it needs you\n  x\n    see `{diff_command}`\n\n\
+                 what you can do, with what helps best first\n  \
+                 nook task fix 1  fixes\\u{{1b}} it\n  \
+                 by hand          reopen it\n  \
+                 later            wait with it\n"
+            )
+        );
+    }
 }
 
 #[test]
 fn the_list_says_what_the_reason_of_the_task_does_not() {
     let listed = |kinds: &[CauseKind]| {
         let causes = kinds.iter().map(|&kind| cause(kind, "it", Some("a\nb")));
-        let needs_you = NeedsYou {
+        in_the_list(&task(Some(NeedsYou {
             causes: causes.collect(),
             actions: Vec::new(),
-        };
-        in_the_list(&here(), &task(Some(needs_you)))
+        })))
     };
     // What the state, the reason, or the note about earlier tasks says is not repeated.
     for said in [

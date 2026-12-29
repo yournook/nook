@@ -65,13 +65,11 @@ pub(crate) struct History {
     pub(crate) found: Found,
     /// What it was before the last run of the agent. It holds again if that changes nothing.
     pub(crate) before: Found,
-    /// The last run that ended, without those in which nothing happened.
-    stopped_in: u32,
     /// The run that the state is from, if every later one was a conversation in which
     /// nothing happened.
     pub(crate) back_in_run: Option<u32>,
-    /// The change that ended the task last, without the runs in which nothing happened.
-    pub(crate) stopped: Option<StateChanged>,
+    /// What ended the task last, without the runs in which nothing happened.
+    pub(crate) stopped: Option<Stopped>,
     /// What happens to the task if the last run changes nothing, if that is not for the
     /// gates to say: it is as it was before the run.
     pub(crate) if_unchanged: Option<Trigger>,
@@ -276,17 +274,40 @@ impl Run {
     }
 }
 
+/// What ended a task.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Stopped {
+    /// The run that the state is from since. A decision is about the run before it, and so is the
+    /// end of one that changed nothing. But a conversation that was gone stopped its own run.
+    pub(crate) run: u32,
+    pub(crate) change: StateChanged,
+}
+
 /// What the checks and a person found about the changes of a task. A retry and a
 /// conversation start without any of it, because the agent may change them.
 #[derive(Debug, Default)]
 pub(crate) struct Found {
     /// The run that found it: the last one, but not one in which the agent changed nothing.
     pub(crate) run: u32,
+    /// The run of the agent whose work it is about: not a recheck, which has none, and not a
+    /// conversation in which nothing happened.
+    pub(crate) agent_run: u32,
     pub(crate) commit: Option<String>,
     pub(crate) diff: Option<DiffSummary>,
     pub(crate) risk: Option<Risk>,
     pub(crate) signals: Vec<Signal>,
     pub(crate) decision: Option<Decision>,
+}
+
+impl Found {
+    /// Before anything is found about what the agent of the run `run` did.
+    fn in_run(run: u32) -> Self {
+        Self {
+            run,
+            agent_run: run,
+            ..Self::default()
+        }
+    }
 }
 
 /// How far the worktree of a task is.
@@ -327,11 +348,8 @@ impl History {
     pub(crate) fn new() -> Self {
         Self {
             runs: vec![Run::default()],
-            found: Found {
-                run: 1,
-                ..Found::default()
-            },
-            stopped_in: 1,
+            found: Found::in_run(1),
+            before: Found::in_run(1),
             ..Self::default()
         }
     }
@@ -748,7 +766,7 @@ impl History {
         if change.back_from.is_some() {
             // Its agent did nothing that a person has to look at.
             self.unheard.retain(|(unheard, _)| *unheard != run);
-            self.back_in_run = Some(self.stopped_in);
+            self.back_in_run = Some(self.stopped_in());
         }
         // Its checks can run all the same, because something else needs a look.
         let is_checked_anyway = change.unused.is_some() && change.to == TaskState::Verifying;
@@ -756,12 +774,20 @@ impl History {
         if change.from == TaskState::Running && (change.back_from.is_some() || is_checked_anyway) {
             self.conversations.go_back();
         }
+        if is_checked_anyway {
+            self.found.agent_run = self.before.agent_run;
+        }
+        let changed_nothing = change.goes_back() && !change.conversation_gone;
+        let stopped_in = if change.from.is_finished() || changed_nothing {
+            self.stopped_in()
+        } else {
+            run
+        };
         if change.goes_back() {
             self.found = std::mem::take(&mut self.before);
             self.process_group = self.group_before.take();
             self.agent_left = self.agent_left_before.take();
         } else if change.to.is_finished() && !change.from.is_finished() {
-            self.stopped_in = run;
             // Only the run that it started brings it in.
             self.update = None;
             self.taken = None;
@@ -798,13 +824,19 @@ impl History {
             if change.conversation_gone {
                 change.decision = self.rejection().cloned();
             }
-            self.stopped = Some(change);
+            let run = stopped_in;
+            self.stopped = Some(Stopped { run, change });
         }
+    }
+
+    /// The run that the state of a task that has ended is from.
+    pub(crate) fn stopped_in(&self) -> u32 {
+        self.stopped.as_ref().map_or(1, |stopped| stopped.run)
     }
 
     /// The decision with which a person rejected the task, if that ended it last.
     pub(crate) fn rejection(&self) -> Option<&Decision> {
-        let decision = self.stopped.as_ref()?.decision.as_ref();
+        let decision = self.stopped.as_ref()?.change.decision.as_ref();
         decision.filter(|decision| matches!(decision.verdict, Verdict::Rejected { .. }))
     }
 
@@ -889,7 +921,8 @@ impl History {
                 if says_all {
                     change.reason.clone()
                 } else {
-                    format!("nook {how} the task by itself after: {}", stop.reason)
+                    let after = &stop.change.reason;
+                    format!("nook {how} the task by itself after: {after}")
                 }
             }),
             talks: change.interactive().unwrap_or(self.talks()),
@@ -901,7 +934,7 @@ impl History {
         let run = self.run();
         // Every run but one of the checks alone has an agent, which can change everything.
         if change.to != TaskState::Verifying {
-            self.before = std::mem::take(&mut self.found);
+            self.before = std::mem::replace(&mut self.found, Found::in_run(run));
         }
         if let Some(retry) = change.retry.clone() {
             self.replaces_closed |= retry.fix.contains(&Fault::Closed);
@@ -1127,7 +1160,7 @@ impl History {
     /// run. `None` in the first run, and if the user resumed a Passed task: that one is Passed
     /// again only after its gates or by a person.
     pub(crate) fn if_untouched(&self) -> Option<StateChanged> {
-        let stopped = self.stopped.clone()?;
+        let stopped = self.stopped.clone()?.change;
         (!self.resumes() || stopped.to != TaskState::Passed).then_some(stopped)
     }
 

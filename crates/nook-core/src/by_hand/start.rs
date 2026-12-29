@@ -32,7 +32,7 @@ pub(crate) async fn ensure_may_start(
     if !task.state.is_active() {
         return Err(Error::other(format!("task {id} is not to start anymore")));
     }
-    let stop = history.stopped.clone();
+    let stop = history.stopped.clone().map(|stopped| stopped.change);
     let looked = {
         let (repo, base) = (repo.to_owned(), base.to_owned());
         let branch = task.branch.clone();

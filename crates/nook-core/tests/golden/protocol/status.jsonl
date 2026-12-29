@@ -854,6 +854,14 @@
     {
       "kind": "nothing_changed",
       "subject": {
+        "type": "agent",
+        "run": 2
+      },
+      "detail": "nothing changed compared to the base commit ba5e"
+    },
+    {
+      "kind": "nothing_changed",
+      "subject": {
         "type": "repository",
         "run": 2,
         "project": "api-k3x9",

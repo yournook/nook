@@ -230,6 +230,38 @@ async fn a_clean_in_the_middle_of_a_rebase_does_not_make_a_merged_task_a_cleaned
     assert_eq!(fixture.task().state, TaskState::Merged);
 }
 
+/// Git says the same of a worktree in the middle of a rebase, so Nook does not take it for one that
+/// nobody needs. The person has to hear what to do, because no command closes the task.
+#[tokio::test]
+async fn a_merged_task_whose_worktree_has_no_branch_says_what_to_do_until_it_has_its_own_again() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let worktree = fixture.task().worktree;
+    let place = worktree.to_str().unwrap();
+    fixture.repo.git(&["-C", place, "checkout", "--detach"]);
+    fixture.github.merge(1, Merge::Squash);
+    fixture.round().await;
+
+    let refused = fixture.scheduler.clean(project(), id(1)).await;
+    let refused = refused.unwrap_err();
+    assert!(matches!(refused, Error::Refused { .. }), "{refused:?}");
+    assert_eq!(
+        refused.to_string(),
+        "the worktree is on a detached HEAD, not on the task's branch \"nook/1\"; finish or abort \
+         what is in progress there, such as a rebase, or switch the worktree back to that branch, \
+         and then run `nook task clean 1` again"
+    );
+    fixture.assert_open();
+
+    fixture.next_try().await;
+    let needs = fixture.needs().await.expect("it needs a person");
+    assert_eq!(needs.causes[0].kind, CauseKind::NotClosed);
+    assert_eq!(needs.causes[0].detail, Some(refused.to_string()));
+
+    fixture.repo.git(&["-C", place, "switch", "nook/1"]);
+    fixture.scheduler.clean(project(), id(1)).await.unwrap();
+    fixture.assert_closed();
+}
+
 /// What is in the way can be work that only a person can judge.
 #[tokio::test]
 async fn a_clean_of_a_merged_task_removes_no_edited_copy() {

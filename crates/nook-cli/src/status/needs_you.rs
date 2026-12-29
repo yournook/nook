@@ -14,7 +14,8 @@ use crate::host;
 /// The most places that are named for one cause. The details name the others too.
 const PLACES: usize = 3;
 
-/// The causes with where each can be seen, and then the commands, with what helps best first.
+/// The causes with where each can be seen, and then the commands, with what helps best first. The
+/// texts of `task` name the commands for `daemon` already, and a [`Place`] has none.
 pub(super) fn sections(daemon: &Address, task: &TaskReport, now: Now<'_>) -> String {
     let Some(needs_you) = &task.needs_you else {
         return String::new();
@@ -27,7 +28,7 @@ pub(super) fn sections(daemon: &Address, task: &TaskReport, now: Now<'_>) -> Str
     let mut text = section("why it needs you", &rows);
     if !needs_you.actions.is_empty() {
         let actions = needs_you.actions.iter();
-        let actions: Vec<_> = actions.map(|action| row_of(daemon, action)).collect();
+        let actions: Vec<_> = actions.map(row_of).collect();
         text += &section("what you can do, with what helps best first", &actions);
     }
     text
@@ -54,7 +55,7 @@ fn rows_of(daemon: &Address, task: &TaskReport, cause: &Cause, now: Now<'_>) -> 
     let places = places.map(|place| format!("  see {}", place_of(daemon, task, place)));
     let more = cause.look_at.len().saturating_sub(PLACES);
     let more = (more > 0).then(|| format!("  and {more} more"));
-    [one_line(&host::commands_in(daemon, &text)) + &over]
+    [one_line(&text) + &over]
         .into_iter()
         .chain(places)
         .chain(more)
@@ -88,28 +89,21 @@ fn place_of(daemon: &Address, task: &TaskReport, place: &Place) -> String {
     }
 }
 
-fn row_of(daemon: &Address, action: &Action) -> [String; 2] {
-    let command = action.command.as_deref();
-    let command = command.map(|command| {
-        let words = command.strip_prefix("nook ").unwrap_or(command);
-        host::command_for(daemon, words)
-    });
-    let command = command.unwrap_or_else(|| {
+fn row_of(action: &Action) -> [String; 2] {
+    let command = action.command.clone().unwrap_or_else(|| {
         let is_later = action.kind == ActionKind::Wait;
         if is_later { "later" } else { "by hand" }.to_owned()
     });
-    // It names a command that has to wait, or one that is in an error.
-    let does = host::commands_in(daemon, &action.does);
-    [command, one_line(&does)]
+    [command, one_line(&action.does)]
 }
 
 /// The first cause that the rest of the line about `task` in the list does not say, and how many
 /// more there are.
-pub(super) fn in_the_list(daemon: &Address, task: &TaskReport) -> Option<String> {
+pub(super) fn in_the_list(task: &TaskReport) -> Option<String> {
     let mut causes = { task.needs_you.iter() }
         .flat_map(|needs_you| &needs_you.causes)
         .filter(|cause| !is_in_the_line(cause.kind));
-    let first = one_line(&host::commands_in(daemon, &causes.next()?.describe()));
+    let first = one_line(&causes.next()?.describe());
     Some(match causes.count() {
         0 => first,
         1 => format!("{first} · 1 more reason"),

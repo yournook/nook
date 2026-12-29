@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use strum::VariantArray as _;
 
+use super::place::Runs;
 use super::{Accepted, Action, ActionKind, Cause, CauseKind, InTheWay, NeedsYou, Place, needs_you};
 use crate::activity::Activity;
 use crate::by_hand::samples::sample_by_hand;
@@ -17,7 +18,7 @@ use crate::earlier::Earlier;
 use crate::earlier::event::samples::sample_conflict as sample_update_conflict;
 use crate::event::{
     CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, Event, PushFailed, Retry, Signal,
-    SignalKind, SignalsFound, StateChanged, Subject, Verdict,
+    SignalKind, SignalsFound, StateChanged, Subject, Unused, Verdict,
 };
 use crate::issue::known::IssueRef;
 use crate::next_start::event::samples::sample_start_failed;
@@ -1118,6 +1119,15 @@ fn what_is_left_to_do_elsewhere_names_what_it_is_about() {
     );
 }
 
+/// Every cause is from the run `run`, in which nobody talked to the agent.
+fn runs(run: u32) -> Runs {
+    Runs {
+        stopped: run,
+        judged: run,
+        talks: Vec::new(),
+    }
+}
+
 #[test]
 fn a_cause_leads_to_where_it_can_be_seen() {
     use CheckOutcome::{Failed, Passed};
@@ -1131,23 +1141,20 @@ fn a_cause_leads_to_where_it_can_be_seen() {
     let mut details =
         Shown::stopped(TaskState::Running, Trigger::AgentFailed, Vec::new()).details();
     let kind = CauseKind::AgentFailed;
-    let look_at = |details: &TaskDetails| super::place::of(kind, details, false);
-    assert_eq!(look_at(&details), [place_of("check-2", 1)]);
+    let look_at = |details: &TaskDetails, stopped| super::place::of(kind, details, &runs(stopped));
+    assert_eq!(look_at(&details, 1), [place_of("check-2", 1)]);
     details.logs.truncate(3);
-    assert_eq!(look_at(&details), [place_of("agent", 1)]);
+    assert_eq!(look_at(&details, 1), [place_of("agent", 1)]);
     let worktree = Place::Worktree {
         path: details.worktree.clone(),
     };
-    let not_committed = super::place::of(CauseKind::CommitFailed, &details, false);
+    let not_committed = super::place::of(CauseKind::CommitFailed, &details, &runs(1));
     assert_eq!(not_committed, [place_of("agent", 1), worktree.clone()]);
-    // An earlier run did not stop it.
-    details.runs = 2;
-    assert_eq!(look_at(&details), []);
-    // Unless nothing happened in the later one.
+    // Another run did not stop it.
+    assert_eq!(look_at(&details, 2), []);
     details.logs.push(log("agent", 2));
-    assert_eq!(look_at(&details), [place_of("agent", 2)]);
-    details.back_in_run = Some(1);
-    assert_eq!(look_at(&details), [place_of("agent", 1)]);
+    assert_eq!(look_at(&details, 2), [place_of("agent", 2)]);
+    assert_eq!(look_at(&details, 1), [place_of("agent", 1)]);
 
     let page = Place::Page {
         url: sample_pull_request().url,
@@ -1222,14 +1229,15 @@ fn a_signal_leads_to_what_it_is_about_once() {
     assert_eq!(said, [Place::Message { run: 1 }]);
     let mut details = in_review([SignalKind::NothingChanged]).details();
     let nothing = CauseKind::NothingChanged;
-    let look_at = |details: &TaskDetails, talked| super::place::of(nothing, details, talked);
-    assert_eq!(look_at(&details, true), [place_of("agent", 1)]);
+    let look_at = |details: &TaskDetails| super::place::of(nothing, details, &runs(1));
     details.logs[1].ended = false;
-    assert_eq!(look_at(&details, false), [place_of("agent", 1)]);
+    assert_eq!(look_at(&details), [place_of("agent", 1)]);
     details.logs.clear();
-    assert_eq!(look_at(&details, false), []);
-    // The detail of the signal names the task.
-    assert_eq!(found(SignalKind::EarlierTaskChanged, vec![None]), []);
+    assert_eq!(look_at(&details), []);
+    // The detail of the signal names the task, or the run of one that an older Nook recorded.
+    for named in [SignalKind::EarlierTaskChanged, SignalKind::AgentUnheard] {
+        assert_eq!(found(named, vec![None]), []);
+    }
     let unknown = Subject::Check {
         name: "unknown".to_owned(),
     };
@@ -1273,44 +1281,141 @@ fn logs_of_runs(kind: SignalKind) -> Vec<Place> {
         .collect();
     details.logs = (1..=4).map(|run| log(&format!("run-{run}"), run)).collect();
     let kind = CauseKind::of_signals(&details.signals);
-    super::place::of(kind, &details, false)
+    super::place::of(kind, &details, &runs(4))
 }
 
-/// In the first run, the agent changed nothing. `talked` says whether the user talked to it there.
-/// In the conversation after it, nothing happened.
-fn back_after_a_conversation(talked: bool) -> Shown {
-    let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
-    let mut first = created("nook/1");
-    first.interactive = talked;
-    let found = step(TaskState::Verifying, Trigger::SignalsFound);
-    let talk = step(TaskState::NeedsReview, Trigger::Talk).with_retry(Retry {
+fn step(from: TaskState, trigger: Trigger) -> StateChanged {
+    StateChanged::new(from, trigger, "test".to_owned()).unwrap()
+}
+
+/// The start of another run of an agent. The user talks to it only if they began a conversation.
+fn again(from: TaskState, trigger: Trigger) -> Event {
+    Event::StateChanged(step(from, trigger).with_retry(Retry {
         prompt: None,
         agent: "fake".to_owned(),
-        interactive: true,
+        interactive: trigger == Trigger::Talk,
         fix: Vec::new(),
-    });
-    Shown::of(vec![
-        Event::TaskCreated(first),
-        signals([SignalKind::NothingChanged]),
-        Event::StateChanged(found.clone()),
-        Event::StateChanged(talk),
-        Event::StateChanged(StateChanged::back_to(found)),
-    ])
+    }))
+}
+
+/// The first cause of a task after `then`, if the gates of its first run ended with `found`.
+/// `talked` says whether the user talked to the agent in the first run. Each run has the log of its
+/// agent.
+fn after_runs(talked: bool, found: &Event, then: Vec<Event>) -> Cause {
+    let mut first = created("nook/1");
+    first.interactive = talked;
+    let review = Event::StateChanged(step(TaskState::Verifying, Trigger::SignalsFound));
+    let mut events = vec![Event::TaskCreated(first), found.clone(), review];
+    events.extend(then);
+    let shown = Shown::of(events);
+    let mut details = shown.details();
+    details.logs = vec![
+        log("agent", 1),
+        log("run-2/agent", 2),
+        log("run-3/agent", 3),
+    ];
+    let told = needs_you(&shown.task, &shown.accepted(), &details).unwrap();
+    told.causes[0].clone()
+}
+
+/// The last run can be one that says nothing about why the task needs a person.
+#[test]
+fn what_the_agent_said_is_that_of_the_run_that_the_cause_is_from() {
+    let (review, verifying) = (TaskState::NeedsReview, TaskState::Verifying);
+    let nothing = signals([SignalKind::NothingChanged]);
+    let found = || Event::StateChanged(step(verifying, Trigger::SignalsFound));
+    let talk = || again(review, Trigger::Talk);
+    let back = || {
+        Event::StateChanged(StateChanged::back_to(step(
+            verifying,
+            Trigger::SignalsFound,
+        )))
+    };
+    let recheck = || Event::StateChanged(step(review, Trigger::Recheck));
+    let did = |unused| {
+        let ended = step(TaskState::Running, Trigger::AgentSucceeded);
+        Event::StateChanged(ended.with_unused(unused))
+    };
+    for (then, run) in [
+        (vec![], 1),
+        (vec![talk(), back()], 1),
+        (vec![recheck(), nothing.clone(), found()], 1),
+        (vec![talk(), back(), recheck(), nothing.clone(), found()], 1),
+        // The gates ran after a conversation in which nothing happened, because of something else.
+        (
+            vec![
+                talk(),
+                did(Some(Unused::DidNothing)),
+                nothing.clone(),
+                found(),
+            ],
+            1,
+        ),
+        (vec![talk(), did(None), nothing.clone(), found()], 2),
+    ] {
+        for talked in [false, true] {
+            let cause = after_runs(talked, &nothing, then.clone());
+            assert_eq!(cause.kind, CauseKind::NothingChanged);
+            // A person who talked to the agent read what it said there, so that has no message.
+            let expected = match run {
+                1 if !talked => Place::Message { run },
+                1 => place_of("agent", 1),
+                _ => place_of("run-2/agent", 2),
+            };
+            assert_eq!(cause.look_at, [expected], "{then:?}");
+        }
+    }
 }
 
 #[test]
-fn a_conversation_in_which_nothing_happened_said_nothing_about_the_task() {
+fn an_agent_that_was_not_heard_leads_to_its_own_run() {
+    let unheard = Event::SignalsFound(SignalsFound {
+        signals: vec![Signal {
+            kind: SignalKind::AgentUnheard,
+            subject: Some(Subject::Agent { run: 1 }),
+            detail: "test".to_owned(),
+        }],
+    });
+    let ready = step(TaskState::Preparing, Trigger::PreparationSucceeded);
+    let ended = step(TaskState::Running, Trigger::AgentSucceeded);
+    let found = step(TaskState::Verifying, Trigger::SignalsFound);
+    // The agent of the second run was heard.
+    let resumed = vec![
+        again(TaskState::NeedsReview, Trigger::Resume),
+        Event::StateChanged(ready),
+        Event::StateChanged(ended),
+        unheard.clone(),
+        Event::StateChanged(found),
+    ];
     for (talked, expected) in [
         (false, Place::Message { run: 1 }),
         (true, place_of("agent", 1)),
     ] {
-        let shown = back_after_a_conversation(talked);
-        let mut details = shown.details();
-        assert_eq!((details.runs, details.agent_runs.len()), (2, 2));
-        details.logs = vec![log("agent", 1), log("run-2/agent", 2)];
-        let told = needs_you(&shown.task, &shown.accepted(), &details).unwrap();
-        assert_eq!(told.causes[0].kind, CauseKind::NothingChanged);
-        assert_eq!(told.causes[0].look_at, [expected], "{talked}");
+        let cause = after_runs(talked, &unheard, resumed.clone());
+        assert_eq!(
+            (cause.kind, cause.look_at),
+            (CauseKind::Review, vec![expected])
+        );
+    }
+}
+
+#[test]
+fn a_conversation_that_was_gone_leads_to_the_run_that_was_to_go_on_in_it() {
+    let gone = step(TaskState::Preparing, Trigger::ConversationGone);
+    let resumed = vec![
+        again(TaskState::NeedsReview, Trigger::Resume),
+        Event::StateChanged(gone.clone()),
+    ];
+    // Nothing happened in the third run.
+    let talked = vec![
+        again(TaskState::Failed, Trigger::Talk),
+        Event::StateChanged(StateChanged::back_to(gone)),
+    ];
+    let found = signals([SignalKind::HighRisk]);
+    for then in [resumed.clone(), [resumed, talked].concat()] {
+        let cause = after_runs(false, &found, then);
+        assert_eq!(cause.kind, CauseKind::ConversationGone);
+        assert_eq!(cause.look_at, [place_of("run-2/agent", 2)]);
     }
 }
 

@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::CauseKind;
+use super::place::Runs;
 use crate::dependency::{Holder, issue_of};
 use crate::event::SignalKind;
 use crate::queue::Reschedule;
@@ -68,7 +69,7 @@ pub enum ActionKind {
     Drop,
 }
 
-/// What only the history of a task says: how the user worked in it, and the rules that need it. The
+/// What only the history of a task says: which run a cause is from, and the rules that need it. The
 /// other rules need only the task and its details, see [`is_accepted`].
 #[expect(clippy::struct_excessive_bools, reason = "each is one rule")]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,8 +80,7 @@ pub(crate) struct Accepted {
     update_waits_for: Vec<Holder>,
     recheck: bool,
     more_time: bool,
-    /// Whether the user talked to the agent in the run that the state is from.
-    pub(super) talked: bool,
+    pub(super) runs: Runs,
     in_the_way: InTheWay,
 }
 
@@ -155,8 +155,7 @@ impl Accepted {
             update_waits_for: not_done,
             recheck: is_checkable(&[]),
             more_time: !slow.is_empty() && is_checkable(&slow),
-            talked: { (1..).zip(&history.runs) }
-                .any(|(number, run)| number == history.found.run && run.talks),
+            runs: Runs::of(history),
             in_the_way,
         }
     }

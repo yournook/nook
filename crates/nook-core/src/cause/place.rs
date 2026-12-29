@@ -9,6 +9,7 @@ use crate::event::{Signal, SignalKind, Subject};
 use crate::fix;
 use crate::pull_request::PullRequestCheck;
 use crate::status::{CheckReport, StepLog, TaskDetails};
+use crate::task::history::History;
 use crate::task_log::{self, Step};
 
 /// A place where something about a [`Cause`](super::Cause) can be seen.
@@ -50,9 +51,31 @@ pub enum Place {
     },
 }
 
-/// Where `cause` can be seen, each place once. `talked` says whether the user talked to the agent in
-/// the run that the state of the task is from.
-pub(super) fn of(cause: CauseKind, details: &TaskDetails, talked: bool) -> Vec<Place> {
+/// Which run a cause is from. Only the [history](History) knows it, because the last run can be one
+/// that says nothing about it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Runs {
+    /// The one that ended the task as it is.
+    pub(super) stopped: u32,
+    /// The one of the agent whose work is to be judged.
+    pub(super) judged: u32,
+    /// Those in which the user talked to the agent on a terminal.
+    pub(super) talks: Vec<u32>,
+}
+
+impl Runs {
+    pub(super) fn of(history: &History) -> Self {
+        let talks = { (1..).zip(&history.runs) }.filter(|(_, run)| run.talks);
+        Self {
+            stopped: history.stopped_in(),
+            judged: history.found.agent_run,
+            talks: talks.map(|(number, _)| number).collect(),
+        }
+    }
+}
+
+/// Where `cause` can be seen, each place once. `runs` are those of the same task.
+pub(super) fn of(cause: CauseKind, details: &TaskDetails, runs: &Runs) -> Vec<Place> {
     let page = || { details.pull_request.iter() }.map(|open| page_of(&open.url));
     let worktree = || Place::Worktree {
         path: details.worktree.clone(),
@@ -63,7 +86,7 @@ pub(super) fn of(cause: CauseKind, details: &TaskDetails, talked: bool) -> Vec<P
         | CauseKind::NothingChanged
         | CauseKind::ResultChanged => {
             let signals = details.signals.iter();
-            { signals.flat_map(|it| of_signal(it, details, talked)) }.collect()
+            { signals.flat_map(|it| of_signal(it, details, runs)) }.collect()
         }
         CauseKind::GateFailed | CauseKind::GateTimedOut => {
             let gates = fix::failed_gates(details);
@@ -79,8 +102,11 @@ pub(super) fn of(cause: CauseKind, details: &TaskDetails, talked: bool) -> Vec<P
         | CauseKind::DaemonStopped
         | CauseKind::GitSettingsChanged
         | CauseKind::GateNotRun
-        | CauseKind::Unknown => last_log(details).into_iter().collect(),
-        CauseKind::CommitFailed => last_log(details).into_iter().chain([worktree()]).collect(),
+        | CauseKind::Unknown => last_log(details, runs.stopped).into_iter().collect(),
+        CauseKind::CommitFailed => {
+            let log = last_log(details, runs.stopped).into_iter();
+            log.chain([worktree()]).collect()
+        }
         CauseKind::PullRequestClosed
         | CauseKind::PullRequestMerged
         | CauseKind::PullRequestConflict
@@ -121,22 +147,27 @@ fn page_of(url: &str) -> Place {
 }
 
 /// The places of `signal`.
-fn of_signal(signal: &Signal, details: &TaskDetails, talked: bool) -> Vec<Place> {
+fn of_signal(signal: &Signal, details: &TaskDetails, runs: &Runs) -> Vec<Place> {
     match &signal.subject {
         Some(Subject::File { path, line }) => vec![Place::File {
             path: path.clone(),
             line: *line,
         }],
         Some(Subject::Note { run }) => vec![Place::Message { run: *run }],
+        Some(Subject::Agent { run }) => last_words(details, *run, runs).into_iter().collect(),
         Some(Subject::Check { name }) => logs_of(name, signal.kind, details),
         // These are not in the diff, and the detail of the signal names them.
         Some(Subject::Ref { .. } | Subject::Refs { .. } | Subject::Repository(_)) => Vec::new(),
         Some(Subject::MovedTests { .. }) => vec![Place::Diff],
         None => match signal.kind {
-            SignalKind::NothingChanged | SignalKind::AgentUnheard => {
-                last_words(details, talked).into_iter().collect()
+            SignalKind::NothingChanged => {
+                let said = last_words(details, runs.judged, runs);
+                said.into_iter().collect()
             }
-            SignalKind::EarlierTaskChanged | SignalKind::RefChanged => Vec::new(),
+            // An unheard agent that an older Nook recorded has its run only in the detail.
+            SignalKind::AgentUnheard | SignalKind::EarlierTaskChanged | SignalKind::RefChanged => {
+                Vec::new()
+            }
             SignalKind::NoGate
             | SignalKind::GateNotPassed
             | SignalKind::ProtectedFileChanged
@@ -151,16 +182,12 @@ fn of_signal(signal: &Signal, details: &TaskDetails, talked: bool) -> Vec<Place>
     }
 }
 
-/// What the agent said last, without the later runs in which nothing changed. An agent that `talked`
-/// to the user on a terminal has no last message.
-fn last_words(details: &TaskDetails, talked: bool) -> Option<Place> {
-    let until = details.checked_run();
-    let run = { details.agent_runs.iter() }
-        .rfind(|it| it.run <= until)?
-        .run;
+/// What the agent of the run `run` said last. One that talked to the user on a terminal has no last
+/// message, so its log is there.
+fn last_words(details: &TaskDetails, run: u32, runs: &Runs) -> Option<Place> {
     let step = task_log::step_id(run, &Step::Agent.id());
     let log = details.logs.iter().find(|log| log.step == step)?;
-    let message = log.ended && !talked;
+    let message = log.ended && !runs.talks.contains(&run);
     Some(if message {
         Place::Message { run }
     } else {
@@ -193,10 +220,9 @@ fn log_of(check: &CheckReport, details: &TaskDetails) -> Option<Place> {
     Some(of_step(log))
 }
 
-/// The log of the last step that ran in the run that stopped the task, if there is one. A
-/// conversation in which nothing happened is no such run, and a teardown stopped nothing.
-fn last_log(details: &TaskDetails) -> Option<Place> {
-    let run = details.back_in_run.unwrap_or(details.runs);
+/// The log of the last step that ran in the run `run`, which stopped the task, if there is one. A
+/// teardown stopped nothing.
+fn last_log(details: &TaskDetails, run: u32) -> Option<Place> {
     let mut logs = details.logs.iter().filter(|log| log.run == run);
     logs.rfind(|log| !log.step.ends_with("teardown"))
         .map(of_step)

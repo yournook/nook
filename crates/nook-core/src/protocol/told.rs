@@ -73,7 +73,7 @@ impl Request {
 
 impl Response {
     /// Every task that this tells of.
-    pub(crate) fn tasks_mut(&mut self) -> Vec<&mut TaskReport> {
+    pub fn tasks_mut(&mut self) -> Vec<&mut TaskReport> {
         match self {
             Self::Task(task) => vec![task],
             Self::TaskDecided { task, .. } | Self::PullRequest { task, .. } => vec![task],

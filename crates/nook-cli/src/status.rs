@@ -196,7 +196,7 @@ pub fn status(
             };
             to_json(&here.project, list)?
         } else if closed {
-            closed_list(daemon, &here.label, &tasks)
+            closed_list(&here.label, &tasks)
         } else {
             let mut text = stops_text(daemon, stop.as_deref(), retry_stop);
             text += &list(daemon, &here.label, &tasks, next.as_ref());
@@ -282,7 +282,7 @@ fn list(daemon: &Address, project: &str, tasks: &[TaskReport], next: Option<&Nex
     let mut text = if open.is_empty() {
         format!("the project \"{project}\" has no open tasks\n")
     } else {
-        rows(daemon, &open, now)
+        rows(&open, now)
     };
     text += &queue::order(tasks, next, now);
     if !closed.is_empty() {
@@ -328,19 +328,18 @@ pub fn issues_text(issues: &IssueSync, now: SystemTime) -> String {
     )
 }
 
-fn closed_list(daemon: &Address, project: &str, tasks: &[TaskReport]) -> String {
+fn closed_list(project: &str, tasks: &[TaskReport]) -> String {
     if tasks.is_empty() {
         return format!(
             "the project \"{}\" has no closed tasks\n",
             one_line(project)
         );
     }
-    let tasks: Vec<_> = tasks.iter().collect();
-    rows(daemon, &tasks, SystemTime::now())
+    rows(&tasks.iter().collect::<Vec<_>>(), SystemTime::now())
 }
 
-/// `tasks`, which are those of `daemon`, as a table with a header.
-pub fn rows(daemon: &Address, tasks: &[&TaskReport], now: SystemTime) -> String {
+/// `tasks` as a table with a header.
+pub fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
     let header = ["ID", "STATE", "BRANCH", "REASON"].map(str::to_owned);
     let zone = &TimeZone::system();
     let now = Now { at: now, zone };
@@ -349,14 +348,14 @@ pub fn rows(daemon: &Address, tasks: &[&TaskReport], now: SystemTime) -> String 
             task.id.to_string(),
             task.state.to_string(),
             one_line(&task.branch),
-            short_reason(daemon, task, now),
+            short_reason(task, now),
         ]
     });
     table("", &[header].into_iter().chain(rows).collect::<Vec<_>>())
 }
 
 /// What the task waits for, or why it is in its state and how long it has been quiet.
-fn short_reason(daemon: &Address, task: &TaskReport, now: Now<'_>) -> String {
+fn short_reason(task: &TaskReport, now: Now<'_>) -> String {
     if let Some(waits) = waits_for(task) {
         return one_line(&waits);
     }
@@ -378,7 +377,7 @@ fn short_reason(daemon: &Address, task: &TaskReport, now: Now<'_>) -> String {
     }
     let failed = task.starts.start_failed.as_ref();
     parts.extend(failed.map(|failed| one_line(&failed.to_string())));
-    parts.extend(needs_you::in_the_list(daemon, task));
+    parts.extend(needs_you::in_the_list(task));
     parts.extend(task.starts.no_resume.map(|why| why.to_string()));
     parts.extend(quiet(task.activity, now.at));
     parts.join(" · ")
@@ -565,7 +564,7 @@ fn signal_rows(details: &TaskDetails, signals: &[Signal]) -> Vec<[String; 2]> {
             };
             let detail = match &signal.subject {
                 // It names all of that itself.
-                Some(Subject::Repository(_)) => signal.detail.clone(),
+                Some(Subject::Repository(_) | Subject::Agent { .. }) => signal.detail.clone(),
                 Some(subject) if below.is_empty() => format!("{subject}: {}", signal.detail),
                 _ => signal.detail.clone(),
             };

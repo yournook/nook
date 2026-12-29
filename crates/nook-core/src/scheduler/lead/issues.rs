@@ -421,11 +421,10 @@ impl Scheduler {
         let file = self.0.nook.lead_suggestions(lead, conversation);
         let read = plan::read(&file).and_then(|lists: Vec<Suggestion>| {
             // Most conversations have none.
-            let projects = match &lists[..] {
-                [] => Vec::new(),
-                _ => lead.owner(&Registry::load(&self.0.nook)?)?.projects,
-            };
-            Ok((lists, projects))
+            if lists.is_empty() {
+                return Ok((lists, Vec::new()));
+            }
+            Ok((lists, lead.owner(&Registry::load(&self.0.nook)?)?.projects))
         });
         let (lists, projects) = match read {
             Ok(read) => read,
@@ -534,4 +533,4 @@ fn of_chosen(chosen: &[&Suggested]) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

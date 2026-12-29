@@ -204,7 +204,11 @@ Other events. **tried**, in one `--print` run, in this order: `SessionStart`,
 `PostToolBatch`, then `SubagentStart` and `SubagentStop` around a subagent,
 `MessageDisplay`, `Stop`, and `SessionEnd`.
 
-- `PostToolUse` adds `tool_response` and `duration_ms`.
+- `PostToolUse` adds `tool_response` and `duration_ms`. For a `Bash` with
+  `run_in_background`, it comes while the command goes on. Nook takes that field, a
+  `backgroundTaskId` in `tool_response`, a `Monitor`, and an `&` in the command as a
+  sign that something goes on. None of these was tried, so more can go on than Nook
+  knows.
 - `PostToolBatch` has `tool_calls`, a list of `{tool_name, tool_input, tool_use_id, tool_response}`.
 - `SubagentStart` has `agent_id` and `agent_type`.
 - `SubagentStop` adds `stop_hook_active`, `agent_transcript_path`,

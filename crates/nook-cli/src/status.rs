@@ -15,6 +15,7 @@ use std::time::{Duration, SystemTime};
 use anyhow::Context;
 use clap::Args;
 use nook_core::config::OnFail;
+use nook_core::conflicts::TaskConflicts;
 use nook_core::disk_use::ProjectDiskUse;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
@@ -43,6 +44,7 @@ use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
 use nook_client::clock::{Now, TimeZone};
+use nook_client::conflicts::describe;
 use nook_client::text::{
     KEPT_ADVICE, MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, disk_use, left_command, made_rule,
     next_start, one_line, project_disk_use, quiet,
@@ -515,6 +517,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         made_by_setup,
         disk: _,
         kept_output,
+        conflicts,
         logs,
     } = details;
     let facts = facts(daemon, details, now);
@@ -522,6 +525,9 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
 
     let zone = &TimeZone::system();
     text += &needs_you::sections(daemon, task, Now { at: now, zone });
+    if let Some(known) = conflicts {
+        text += &conflicts_with(daemon, task.id, known);
+    }
     text += &agent_sections(agent_runs, asked);
     text += &by_hand::sections(details);
     text += &check_sections(details);
@@ -549,6 +555,16 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     }
     text += &logs_section(logs);
     text
+}
+
+/// What the task `id` conflicts with, after a blank line, or nothing if there is nothing to say.
+fn conflicts_with(daemon: &Address, id: TaskId, known: &TaskConflicts) -> String {
+    let fix = host::command_for(daemon, &format!("task fix {id}"));
+    let said = describe(known, &format!("`{fix}`"));
+    if said.is_empty() {
+        return said;
+    }
+    format!("\n{said}\n")
 }
 
 /// The rows about `signals`, each with what it is about below it.

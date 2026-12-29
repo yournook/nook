@@ -1042,6 +1042,7 @@ $ nook status 1 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": null,
     "kept_output": [],
     "logs": []
   }
@@ -1146,6 +1147,7 @@ $ nook status 2 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -1265,6 +1267,7 @@ $ nook status 3 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -1419,6 +1422,11 @@ $ nook status 4 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": {
+      "looked_at_ms": null,
+      "not_known": "Nook has not looked since its daemon started",
+      "with": []
+    },
     "kept_output": [],
     "logs": [
       {
@@ -1583,6 +1591,7 @@ $ nook status 5 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -1853,6 +1862,11 @@ $ nook status 6 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": {
+      "looked_at_ms": null,
+      "not_known": "Nook has not looked since its daemon started",
+      "with": []
+    },
     "kept_output": [],
     "logs": [
       {
@@ -2044,6 +2058,7 @@ $ nook status 7 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -2176,6 +2191,7 @@ $ nook status 8 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -2463,6 +2479,7 @@ $ nook status 9 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -2709,6 +2726,7 @@ $ nook status 10 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -2987,6 +3005,7 @@ $ nook status 11 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -3211,6 +3230,11 @@ $ nook status 12 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": {
+      "looked_at_ms": null,
+      "not_known": "Nook has not looked since its daemon started",
+      "with": []
+    },
     "kept_output": [],
     "logs": [
       {
@@ -3445,6 +3469,11 @@ $ nook status 13 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": {
+      "looked_at_ms": null,
+      "not_known": "Nook has not looked since its daemon started",
+      "with": []
+    },
     "kept_output": [],
     "logs": [
       {
@@ -3721,6 +3750,11 @@ $ nook status 14 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": {
+      "looked_at_ms": null,
+      "not_known": "Nook has not looked since its daemon started",
+      "with": []
+    },
     "kept_output": [],
     "logs": []
   }
@@ -3907,6 +3941,7 @@ $ nook status 15 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": null,
     "kept_output": [],
     "logs": []
   }
@@ -4065,6 +4100,11 @@ $ nook status 16 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": {
+      "looked_at_ms": null,
+      "not_known": "Nook has not looked since its daemon started",
+      "with": []
+    },
     "kept_output": [],
     "logs": [
       {
@@ -4240,6 +4280,11 @@ $ nook status 17 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": {
+      "looked_at_ms": null,
+      "not_known": "Nook has not looked since its daemon started",
+      "with": []
+    },
     "kept_output": [],
     "logs": [
       {
@@ -4420,6 +4465,11 @@ $ nook status 18 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": {
+      "looked_at_ms": null,
+      "not_known": "Nook has not looked since its daemon started",
+      "with": []
+    },
     "kept_output": [],
     "logs": [
       {
@@ -4665,6 +4715,11 @@ $ nook status 19 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": {
+      "looked_at_ms": null,
+      "not_known": "Nook has not looked since its daemon started",
+      "with": []
+    },
     "kept_output": [],
     "logs": [
       {
@@ -4922,6 +4977,11 @@ $ nook status 20 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": {
+      "looked_at_ms": null,
+      "not_known": "Nook has not looked since its daemon started",
+      "with": []
+    },
     "kept_output": [],
     "logs": [
       {
@@ -5139,6 +5199,11 @@ $ nook status 21 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": {
+      "looked_at_ms": null,
+      "not_known": "Nook has not looked since its daemon started",
+      "with": []
+    },
     "kept_output": [],
     "logs": [
       {
@@ -5316,6 +5381,7 @@ $ nook status 22 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": null,
     "kept_output": [],
     "logs": []
   }
@@ -5454,6 +5520,7 @@ $ nook status 23 --json
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": null,
     "kept_output": [],
     "logs": []
   }

@@ -6,6 +6,7 @@ use std::time::SystemTime;
 use nook_client::clock::Now;
 pub(crate) use nook_client::text::age;
 use nook_client::text::{WAITS_FOR_YOU, next_start, next_start_within, quiet};
+use nook_core::conflicts::TaskConflicts;
 use nook_core::dependency;
 use nook_core::hold;
 use nook_core::note::NOTE_LEFT;
@@ -266,12 +267,45 @@ const SHORTEST_BEFORE_QUIET: usize = 12;
 /// The [`reason`] in at most `room` columns, with the number of the pull request only if
 /// `names_pull_request`. The name of a gate is cut first, and what is at the end last. What
 /// a task waits for is said in fewer words.
+///
+/// What the task conflicts with is there too. It comes after whatever a person has to act on. If
+/// nobody has to and there is no room for both, it has the line for itself.
 pub(crate) fn fit_reason(
     overview: &Task,
     now: Now<'_>,
     room: usize,
     names_pull_request: bool,
 ) -> String {
+    let own = |room| fit_own_reason(overview, now, room, names_pull_request);
+    let known = overview.conflicts.as_deref();
+    let Some(hint) = known.and_then(TaskConflicts::hint) else {
+        return own(room);
+    };
+    let whole = own(usize::MAX);
+    // GitHub can have found the same.
+    if whole.contains(&hint) {
+        return own(room);
+    }
+    let is_last = overview.needs_person() || by_hand::note(overview).is_some();
+    let both = if is_last {
+        format!("{whole} · {hint}")
+    } else {
+        format!("{hint} · {whole}")
+    };
+    if width(&both) <= room {
+        both
+    } else if is_last {
+        own(room)
+    } else if width(&hint) <= room {
+        hint
+    } else {
+        // Which task it is says more than the words before it.
+        fit(&hint.replacen(" with ", ": ", 1), room)
+    }
+}
+
+/// The same without the conflicts.
+fn fit_own_reason(overview: &Task, now: Now<'_>, room: usize, names_pull_request: bool) -> String {
     let (mut text, end) = match overview.state {
         TaskState::Waiting
             if closed_in_queue(overview).is_none() && overview.open_conflict().is_none() =>

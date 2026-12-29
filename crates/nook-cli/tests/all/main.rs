@@ -30,6 +30,8 @@ mod by_hand;
 mod clean;
 #[path = "../cli.rs"]
 mod cli;
+#[path = "../conflicts.rs"]
+mod conflicts;
 #[path = "../conversation.rs"]
 mod conversation;
 #[path = "../daemon.rs"]

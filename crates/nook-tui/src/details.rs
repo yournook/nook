@@ -47,6 +47,7 @@ use crate::theme::Hue;
 
 mod by_hand;
 mod closing;
+mod conflicts;
 pub(crate) mod disk;
 mod history;
 pub(crate) mod operations;
@@ -81,6 +82,9 @@ impl Tone {
 pub(crate) type Looked = BTreeSet<LookedAt>;
 
 type LookedAt = (TaskId, u32, Option<String>, Signal);
+
+/// The section with the logs of the steps that are no gates.
+const LOGS: &str = "logs";
 
 /// What tells an item from the others, also after the results have changed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,6 +137,8 @@ enum ItemId {
     Rule(usize),
     /// Where the branch of the task started.
     Start,
+    /// What the task conflicts with.
+    Conflicts,
     /// What the worktree takes on the disk.
     Disk,
     /// What Nook has moved out of the worktree and does not delete.
@@ -1060,7 +1066,7 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
     let before = details.logs.iter().filter(|log| !log.is_gate());
     let before: Vec<Item> = before.map(step).collect();
     if !before.is_empty() {
-        all.push(section("logs", Tone::Busy, before));
+        all.push(section(LOGS, Tone::Busy, before));
     }
     let earlier = (1..details.runs).rev().filter(|&run| run != last);
     all.extend(earlier.filter_map(|run| gates(results, run)));

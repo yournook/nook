@@ -73,6 +73,9 @@ const LEFTOVERS_INTERVAL: Duration = Duration::from_hours(24);
 /// How often is looked for commits that a person added to the branch of a task.
 const COMMITS_INTERVAL: Duration = Duration::from_secs(10);
 
+/// How often is looked for conflicts between tasks while an agent works.
+const CONFLICTS_INTERVAL: Duration = Duration::from_mins(5);
+
 /// How often is looked for worktrees to measure if no run ends.
 const MEASURE_INTERVAL: Duration = Duration::from_mins(10);
 
@@ -364,6 +367,11 @@ impl Daemon {
         reclaiming.spawn(self.scheduler.clone().wait_for_room(LOOK_AGAIN));
         reclaiming.spawn(self.scheduler.clone().measure_worktrees(MEASURE_INTERVAL));
         reclaiming.spawn(self.scheduler.clone().look_for_commits(COMMITS_INTERVAL));
+        reclaiming.spawn(
+            self.scheduler
+                .clone()
+                .look_for_conflicts(CONFLICTS_INTERVAL),
+        );
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {

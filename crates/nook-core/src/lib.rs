@@ -13,6 +13,7 @@ pub mod check;
 pub mod commit;
 pub mod commits;
 pub mod config;
+pub mod conflicts;
 mod connection;
 mod conversation;
 pub mod daemon;

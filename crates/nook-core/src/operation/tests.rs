@@ -185,6 +185,7 @@ fn an_operation_that_starts_or_ends_is_a_sign_of_the_agent_and_its_own_start_is_
     let ended = Said::Ended {
         call: "a".to_owned(),
         end: OperationEnd::Failed,
+        leaves_running: false,
     };
     for (said, is_sign) in [
         (Said::Started, false),
@@ -212,6 +213,47 @@ fn an_operation_that_starts_or_ends_is_a_sign_of_the_agent_and_its_own_start_is_
         });
         assert_eq!(heard, listed, "{said:?}");
         assert_eq!(heard.is_some(), is_sign, "{said:?}");
+    }
+}
+
+/// #644: what Nook refuses does not begin, so nothing goes on after it. A command in the background can
+/// go on to the end of the run.
+#[test]
+fn an_agent_does_something_from_an_allowed_operation_until_its_end() {
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let task = store.create_task(|_| created("nook/1")).unwrap();
+    let asks_as = |call: &str, text| Said::Asks {
+        call: Some(call.to_owned()),
+        operation: command(text),
+    };
+    let asks = |text| asks_as("a", text);
+    let ended = |call: &str, leaves_running| Said::Ended {
+        call: call.to_owned(),
+        end: OperationEnd::Failed,
+        leaves_running,
+    };
+    let after_another = vec![
+        asks("ls"),
+        ended("a", true),
+        asks_as("b", "ls"),
+        ended("b", false),
+    ];
+    for (said, rests) in [
+        (vec![asks("ls")], false),
+        (vec![asks("ls"), ended("a", false)], true),
+        (vec![asks("ls"), ended("a", true)], false),
+        (after_another, false),
+        (vec![asks("git push")], true),
+    ] {
+        let watch = Watch::default();
+        let messages = said.into_iter().map(|said| Message {
+            session: None,
+            transcript: None,
+            said,
+        });
+        tell(&fixture, &task, &watch, messages);
+        assert_eq!(watch.rests_since().is_some(), rests);
     }
 }
 

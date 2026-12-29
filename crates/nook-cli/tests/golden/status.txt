@@ -78,6 +78,8 @@ task 4 verifying
   agent     plain
   commit    c0ffee
 
+conflicts not known: Nook has not looked since its daemon started
+
 checks
   fmt  passed in 0.3s
 
@@ -137,6 +139,8 @@ what you can do, with what helps best first
   nook task retry 6  starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it
   later              wait with `nook task recheck 6`, which runs the gates again, without the agent: all 3 slots are in use
   nook task drop 6   gives the task up, and keeps its branch
+
+conflicts not known: Nook has not looked since its daemon started
 
 prompt
   fix the login
@@ -352,6 +356,8 @@ what you can do, with what helps best first
   later                              wait with `nook task recheck 12`, which runs the gates again, without the agent: all 3 slots are in use
   nook task drop 12                  gives the task up, and keeps its branch
 
+conflicts not known: Nook has not looked since its daemon started
+
 in the worktree now
   Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
 
@@ -389,6 +395,8 @@ what you can do, with what helps best first
   nook task reject 13 --reason TEXT  says that the result is not good, and why
   later                              wait with `nook task recheck 13`, which runs the gates again, without the agent: all 3 slots are in use
   nook task drop 13                  gives the task up, and keeps its branch
+
+conflicts not known: Nook has not looked since its daemon started
 
 in the worktree now
   Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
@@ -437,6 +445,8 @@ what you can do, with what helps best first
   nook task rerun-ci 14  runs the checks on GitHub again
   nook task drop 14      gives the task up, and keeps its branch
 
+conflicts not known: Nook has not looked since its daemon started
+
 in the worktree now
   Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
 
@@ -472,6 +482,8 @@ task 16 verifying
   agent     plain
   commit    c0ffee
 
+conflicts not known: Nook has not looked since its daemon started
+
 checks
   fmt       passed in 0.3s
   mutants   waits for task 19
@@ -494,6 +506,8 @@ task 17 verifying
   agent     plain
   commit    c0ffee
 
+conflicts not known: Nook has not looked since its daemon started
+
 checks
   fmt       passed in 0.3s
   mutants   waits for task 19 of web
@@ -514,6 +528,8 @@ task 18 verifying
   worktree  /home/dev/.nook/worktrees/app/nook-18
   agent     plain
   commit    c0ffee
+
+conflicts not known: Nook has not looked since its daemon started
 
 checks
   fmt                passed in 0.3s
@@ -548,6 +564,8 @@ what you can do, with what helps best first
   nook task retry 19  starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it
   later               wait with `nook task recheck 19`, which runs the gates again, without the agent: all 3 slots are in use
   nook task drop 19   gives the task up, and keeps its branch
+
+conflicts not known: Nook has not looked since its daemon started
 
 prompt
   fix the login
@@ -590,6 +608,8 @@ what you can do, with what helps best first
   later               wait with `nook task recheck 20`, which runs the gates again, without the agent: all 3 slots are in use
   nook task drop 20   gives the task up, and keeps its branch
 
+conflicts not known: Nook has not looked since its daemon started
+
 prompt
   fix the login
 
@@ -620,6 +640,8 @@ task 21 passed
   agent     plain
   resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
+
+conflicts not known: Nook has not looked since its daemon started
 
 in the worktree now
   Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good

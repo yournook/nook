@@ -50,8 +50,9 @@ pub enum Place {
     },
 }
 
-/// Where `cause` can be seen, each place once.
-pub(super) fn of(cause: CauseKind, details: &TaskDetails) -> Vec<Place> {
+/// Where `cause` can be seen, each place once. `talked` says whether the user talked to the agent in
+/// the run that the state of the task is from.
+pub(super) fn of(cause: CauseKind, details: &TaskDetails, talked: bool) -> Vec<Place> {
     let page = || { details.pull_request.iter() }.map(|open| page_of(&open.url));
     let worktree = || Place::Worktree {
         path: details.worktree.clone(),
@@ -62,7 +63,7 @@ pub(super) fn of(cause: CauseKind, details: &TaskDetails) -> Vec<Place> {
         | CauseKind::NothingChanged
         | CauseKind::ResultChanged => {
             let signals = details.signals.iter();
-            signals.flat_map(|it| of_signal(it, details)).collect()
+            { signals.flat_map(|it| of_signal(it, details, talked)) }.collect()
         }
         CauseKind::GateFailed | CauseKind::GateTimedOut => {
             let gates = fix::failed_gates(details);
@@ -120,7 +121,7 @@ fn page_of(url: &str) -> Place {
 }
 
 /// The places of `signal`.
-fn of_signal(signal: &Signal, details: &TaskDetails) -> Vec<Place> {
+fn of_signal(signal: &Signal, details: &TaskDetails, talked: bool) -> Vec<Place> {
     match &signal.subject {
         Some(Subject::File { path, line }) => vec![Place::File {
             path: path.clone(),
@@ -133,7 +134,7 @@ fn of_signal(signal: &Signal, details: &TaskDetails) -> Vec<Place> {
         Some(Subject::MovedTests { .. }) => vec![Place::Diff],
         None => match signal.kind {
             SignalKind::NothingChanged | SignalKind::AgentUnheard => {
-                last_words(details).into_iter().collect()
+                last_words(details, talked).into_iter().collect()
             }
             SignalKind::EarlierTaskChanged | SignalKind::RefChanged => Vec::new(),
             SignalKind::NoGate
@@ -150,12 +151,16 @@ fn of_signal(signal: &Signal, details: &TaskDetails) -> Vec<Place> {
     }
 }
 
-/// What the agent said last. An agent that talks to the user on a terminal has no last message.
-fn last_words(details: &TaskDetails) -> Option<Place> {
-    let run = details.agent_runs.last()?.run;
+/// What the agent said last, without the later runs in which nothing changed. An agent that `talked`
+/// to the user on a terminal has no last message.
+fn last_words(details: &TaskDetails, talked: bool) -> Option<Place> {
+    let until = details.checked_run();
+    let run = { details.agent_runs.iter() }
+        .rfind(|it| it.run <= until)?
+        .run;
     let step = task_log::step_id(run, &Step::Agent.id());
     let log = details.logs.iter().find(|log| log.step == step)?;
-    let message = log.ended && !details.interactive;
+    let message = log.ended && !talked;
     Some(if message {
         Place::Message { run }
     } else {
@@ -188,9 +193,11 @@ fn log_of(check: &CheckReport, details: &TaskDetails) -> Option<Place> {
     Some(of_step(log))
 }
 
-/// The log of the last step that ran in the last run, if there is one. A teardown stopped nothing.
+/// The log of the last step that ran in the run that stopped the task, if there is one. A
+/// conversation in which nothing happened is no such run, and a teardown stopped nothing.
 fn last_log(details: &TaskDetails) -> Option<Place> {
-    let mut logs = details.logs.iter().filter(|log| log.run == details.runs);
+    let run = details.back_in_run.unwrap_or(details.runs);
+    let mut logs = details.logs.iter().filter(|log| log.run == run);
     logs.rfind(|log| !log.step.ends_with("teardown"))
         .map(of_step)
 }

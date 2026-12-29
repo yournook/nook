@@ -5,6 +5,9 @@ use std::collections::BTreeMap;
 
 use super::Scheduler;
 use super::disk::Which;
+use super::retry::retry_by_the_user;
+use super::retry_stop::Asked;
+use super::run_again::GoesOn;
 use crate::Error;
 use crate::activity::Activity;
 use crate::cause::{Accepted, InTheWay, NeedsYou, needs_you};
@@ -102,11 +105,19 @@ impl Scheduler {
                 ..InTheWay::default()
             },
             Ok((project, loaded)) => {
-                let agent = loaded.config.agent(history.agent());
+                let (name, config) = (&project.name, &loaded.config);
+                let agent = config.agent(history.agent());
+                let fix = agent.and_then(|agent| task.check_reach(name, agent));
+                // As if the user asked for it without a text. It counts only if the task allows it.
+                let asked = Asked::of(store, task, history)?;
+                let retry = retry_by_the_user(asked, config, None, None, GoesOn::No);
+                let retry = retry.and_then(|again| again.ensure_reach(name, task, config));
+                let why = |refused: Result<(), Error>| refused.err().map(|error| describe(&error));
                 InTheWay {
                     settings: None,
-                    agent: agent.err().map(|error| describe(&error)),
-                    room: self.no_room_for(store, task, project, &loaded.config)?,
+                    fix: why(fix),
+                    retry: why(retry),
+                    room: self.no_room_for(store, task, project, config)?,
                 }
             }
         };

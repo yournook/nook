@@ -53,7 +53,7 @@ fn sync(daemon: &Address) -> anyhow::Result<()> {
     let tasks = if tasks.is_empty() {
         "no task changed\n".to_owned()
     } else {
-        rows(&tasks.iter().collect::<Vec<_>>(), now)
+        rows(daemon, &tasks.iter().collect::<Vec<_>>(), now)
     };
     terminal::print(&format!("{tasks}\n{}", issues_text(&issues, now)))?;
     if issues.problem.is_some() {

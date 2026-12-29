@@ -95,7 +95,7 @@ Each item of `actions`:
 | `clean` | `nook task clean` |
 | `drop` | `nook task drop`, always the last one. It is left out for `not_closed`, because the same is in its way. |
 | `correct_other` | None. Another task has to change, or to pass first. |
-| `correct_settings` | None. Nook cannot read its settings, or they do not have the agent of the task anymore. `does` says which. The commands that Nook refuses for that are left out until it is corrected. |
+| `correct_settings` | None. Nook cannot read its settings, they do not have the agent of the task anymore, or that agent cannot run the task as they are: it cannot talk to you although the task was created for that, or it cannot be given the other projects that the task reads. `does` says which. The commands that Nook refuses for that are left out until it is corrected. |
 | `wait` | None. Something holds back a command that would help, for example because every slot is in use or the project is stopped. `does` names the command and what holds it back. |
 | `on_github` | None. You change something on GitHub. |
 

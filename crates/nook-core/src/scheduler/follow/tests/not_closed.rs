@@ -192,13 +192,40 @@ async fn a_problem_that_passes_does_not_make_a_merged_task_a_cleaned_one() {
                    WHEN NEW.kind = 'state_changed' AND NEW.data LIKE '%\"to\":\"merged\"%'
                    BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
     fixture.store().conn().execute_batch(refuses).unwrap();
-    let cleaned = fixture.scheduler.clean(project(), id(1)).await;
-    let error = cleaned.unwrap_err();
-    assert!(matches!(error, Error::EventStore { .. }), "{error}");
-    assert_eq!(fixture.task().state, TaskState::Passed);
+    // The first one has removed the worktree, so the second one finds none.
+    for _ in 0..2 {
+        let cleaned = fixture.scheduler.clean(project(), id(1)).await;
+        let error = cleaned.unwrap_err();
+        assert!(matches!(error, Error::EventStore { .. }), "{error}");
+        assert_eq!(fixture.task().state, TaskState::Passed);
+        assert!(!fixture.task().worktree.exists());
+    }
 
     let accepts = "DROP TRIGGER refusal";
     fixture.store().conn().execute_batch(accepts).unwrap();
+    fixture.scheduler.clean(project(), id(1)).await.unwrap();
+    assert_eq!(fixture.task().state, TaskState::Merged);
+}
+
+/// Git has no branch for the worktree until the rebase is over.
+#[tokio::test]
+async fn a_clean_in_the_middle_of_a_rebase_does_not_make_a_merged_task_a_cleaned_one() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let worktree = fixture.task().worktree;
+    let place = worktree.to_str().unwrap();
+    let stops = "sequence.editor=echo break >>";
+    let rebase = ["-C", place, "-c", stops, "rebase", "-q", "-i", "HEAD~1"];
+    fixture.repo.git(&rebase);
+    let status = fixture.repo.git(&["-C", place, "status"]);
+    assert!(status.contains("rebase in progress"), "{status}");
+    fixture.github.merge(1, Merge::Squash);
+    fixture.round().await;
+
+    let refused = fixture.scheduler.clean(project(), id(1)).await;
+    refused.unwrap_err();
+    fixture.assert_open();
+
+    fixture.repo.git(&["-C", place, "rebase", "--abort"]);
     fixture.scheduler.clean(project(), id(1)).await.unwrap();
     assert_eq!(fixture.task().state, TaskState::Merged);
 }

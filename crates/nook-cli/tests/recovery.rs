@@ -26,7 +26,7 @@ use nook_core::paths::NookDir;
 use nook_core::protocol::PROTOCOL_VERSION;
 use nook_core::recovery::{REASON, boot_id};
 use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskState};
+use nook_core::task::{StoppedBy, Task, TaskState};
 use nook_core::transition::Trigger;
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, end_with_the_parent, git, kill_process_group,
@@ -186,6 +186,7 @@ fn only_tasks_left_active_become_error_if_nothing_was_committed() {
                     state_since: found.state_since,
                     state_event: found.state_event,
                     previous_state: Some(task.state),
+                    stopped_by: Some(StoppedBy::Daemon),
                     ..task
                 }
             }

@@ -1690,7 +1690,7 @@ $ nook status 6 --json
     "worktree": "/home/dev/.nook/worktrees/app/nook-6",
     "agent": "plain",
     "interactive": false,
-    "prompt": null,
+    "prompt": "fix the login",
     "issue": null,
     "issue_change": {
       "state": "open",
@@ -1709,7 +1709,7 @@ $ nook status 6 --json
         "repositories": null,
         "repositories_changed": null,
         "resumed": false,
-        "prompt": null,
+        "prompt": "fix the login",
         "agent_prompt": null,
         "added": {
           "args": [],
@@ -1730,7 +1730,13 @@ $ nook status 6 --json
         "gates_during": null
       }
     ],
-    "asked": [],
+    "asked": [
+      {
+        "text": "fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -1951,7 +1957,7 @@ $ nook status 7 --json
     "worktree": "/home/dev/.nook/worktrees/app/nook-7",
     "agent": "plain",
     "interactive": false,
-    "prompt": null,
+    "prompt": "fix the login",
     "issue": null,
     "issue_change": {
       "state": "open",
@@ -1970,7 +1976,7 @@ $ nook status 7 --json
         "repositories": null,
         "repositories_changed": null,
         "resumed": false,
-        "prompt": null,
+        "prompt": "fix the login",
         "agent_prompt": null,
         "added": {
           "args": [],
@@ -1991,7 +1997,13 @@ $ nook status 7 --json
         "gates_during": null
       }
     ],
-    "asked": [],
+    "asked": [
+      {
+        "text": "fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": null,
     "commit": null,
     "commits_by_hand": [],
@@ -2757,7 +2769,7 @@ $ nook status 11 --json
     "worktree": "/home/dev/.nook/worktrees/app/nook-11",
     "agent": "plain",
     "interactive": false,
-    "prompt": null,
+    "prompt": "fix the login",
     "issue": null,
     "issue_change": {
       "state": "open",
@@ -2776,7 +2788,7 @@ $ nook status 11 --json
         "repositories": null,
         "repositories_changed": null,
         "resumed": false,
-        "prompt": null,
+        "prompt": "fix the login",
         "agent_prompt": null,
         "added": {
           "args": [],
@@ -2797,7 +2809,13 @@ $ nook status 11 --json
         "gates_during": null
       }
     ],
-    "asked": [],
+    "asked": [
+      {
+        "text": "fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -4477,7 +4495,7 @@ $ nook status 19 --json
     "worktree": "/home/dev/.nook/worktrees/app/nook-19",
     "agent": "plain",
     "interactive": false,
-    "prompt": null,
+    "prompt": "fix the login",
     "issue": null,
     "issue_change": {
       "state": "open",
@@ -4496,7 +4514,7 @@ $ nook status 19 --json
         "repositories": null,
         "repositories_changed": null,
         "resumed": false,
-        "prompt": null,
+        "prompt": "fix the login",
         "agent_prompt": null,
         "added": {
           "args": [],
@@ -4517,7 +4535,13 @@ $ nook status 19 --json
         "gates_during": null
       }
     ],
-    "asked": [],
+    "asked": [
+      {
+        "text": "fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -4719,7 +4743,7 @@ $ nook status 20 --json
     "worktree": "/home/dev/.nook/worktrees/app/nook-20",
     "agent": "plain",
     "interactive": false,
-    "prompt": null,
+    "prompt": "fix the login",
     "issue": null,
     "issue_change": {
       "state": "open",
@@ -4738,7 +4762,7 @@ $ nook status 20 --json
         "repositories": null,
         "repositories_changed": null,
         "resumed": false,
-        "prompt": null,
+        "prompt": "fix the login",
         "agent_prompt": null,
         "added": {
           "args": [],
@@ -4759,7 +4783,13 @@ $ nook status 20 --json
         "gates_during": null
       }
     ],
-    "asked": [],
+    "asked": [
+      {
+        "text": "fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": {
       "commit": "ba5e",
       "contains": []

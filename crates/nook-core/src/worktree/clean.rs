@@ -416,6 +416,25 @@ pub(crate) fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
     is_in_list(repo, &list, &task.worktree).map(|_| false)
 }
 
+/// Whether the worktree of `task` is there and has another branch than that of the task. One without
+/// a branch, as in the middle of a rebase, has none, and neither has one that is gone.
+pub(crate) fn is_on_another_branch(repo: &Path, task: &Task) -> Result<bool, Error> {
+    let list = list_worktrees(repo)?;
+    let worktree = canonical(&task.worktree);
+    let own = format!("refs/heads/{}", task.branch);
+    // In each entry, the `worktree` field comes first.
+    let mut is_it = false;
+    for field in list.split(|&byte| byte == 0) {
+        if let Some(path) = field.strip_prefix(b"worktree ") {
+            is_it = canonical(Path::new(OsStr::from_bytes(path))) == worktree;
+        } else if is_it && let Some(branch) = field.strip_prefix(b"branch ") {
+            // Git also lists one whose directory is gone.
+            return Ok(branch != own.as_bytes() && task.worktree.is_dir());
+        }
+    }
+    Ok(false)
+}
+
 /// What `git worktree list` says now.
 fn list_worktrees(repo: &Path) -> Result<Vec<u8>, Error> {
     git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()

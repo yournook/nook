@@ -532,7 +532,8 @@ fn a_task_with_one_run_is_shown_as_before() {
 
     let text = stdout_of(&fixture.nook(&["status", "1"], 0));
 
-    assert!(!text.contains("runs"), "{text}");
+    // What a command does can have the word too.
+    assert!(!text.contains("\n  runs "), "{text}");
     assert!(
         text.contains("\nchecks\n  test  failed with exit code 9 after"),
         "{text}"

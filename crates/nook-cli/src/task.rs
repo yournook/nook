@@ -281,13 +281,16 @@ pub enum TaskCommand {
     /// for it need you. In a terminal, the command shows them and asks what to do with them,
     /// as `nook task behind` does later.
     ///
-    /// A task whose pull request was merged is closed as merged, as Nook does by itself, unless
-    /// it has work that the pull request does not have.
-    ///
     /// The branch is deleted only if it is merged into the base branch. A
     /// worktree with uncommitted changes is not removed, and a task that is
     /// active or being pushed cannot be cleaned. The logs of the task are kept until
     /// `nook task delete-logs` deletes them.
+    ///
+    /// A task whose pull request was merged is closed as merged, as Nook does by itself, unless
+    /// its last checked commit is not the one that was pushed, or it ended in an error. Changes
+    /// that are not committed are then committed to its branch, and the worktree is removed. The
+    /// branch is deleted if its last commit is the one that GitHub merged. Otherwise it stays, for
+    /// example because of such changes, and the command says why.
     Clean {
         /// The ID of the task to clean.
         task_id: TaskId,

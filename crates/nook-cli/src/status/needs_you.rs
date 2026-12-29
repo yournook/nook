@@ -54,7 +54,7 @@ fn rows_of(daemon: &Address, task: &TaskReport, cause: &Cause, now: Now<'_>) -> 
     let places = places.map(|place| format!("  see {}", place_of(daemon, task, place)));
     let more = cause.look_at.len().saturating_sub(PLACES);
     let more = (more > 0).then(|| format!("  and {more} more"));
-    [one_line(&text) + &over]
+    [one_line(&host::commands_in(daemon, &text)) + &over]
         .into_iter()
         .chain(places)
         .chain(more)
@@ -98,16 +98,18 @@ fn row_of(daemon: &Address, action: &Action) -> [String; 2] {
         let is_later = action.kind == ActionKind::Wait;
         if is_later { "later" } else { "by hand" }.to_owned()
     });
-    [command, one_line(&action.does)]
+    // It names a command that has to wait, or one that is in an error.
+    let does = host::commands_in(daemon, &action.does);
+    [command, one_line(&does)]
 }
 
 /// The first cause that the rest of the line about `task` in the list does not say, and how many
 /// more there are.
-pub(super) fn in_the_list(task: &TaskReport) -> Option<String> {
+pub(super) fn in_the_list(daemon: &Address, task: &TaskReport) -> Option<String> {
     let mut causes = { task.needs_you.iter() }
         .flat_map(|needs_you| &needs_you.causes)
         .filter(|cause| !is_in_the_line(cause.kind));
-    let first = one_line(&causes.next()?.describe());
+    let first = one_line(&host::commands_in(daemon, &causes.next()?.describe()));
     Some(match causes.count() {
         0 => first,
         1 => format!("{first} · 1 more reason"),

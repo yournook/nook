@@ -76,7 +76,8 @@ pub use around::worktree_around;
 pub(crate) use by_rule::drop_by_rule;
 pub use clean::{KeptBecause, Outcome, clean};
 pub(crate) use clean::{
-    branch_commit, canonical, delete_branch, has_worktree, is_locked, worktrees_on,
+    branch_commit, canonical, delete_branch, has_worktree, is_locked, is_on_another_branch,
+    worktrees_on,
 };
 pub(crate) use commits::unfinished;
 pub use drop_task::DropOutcome;

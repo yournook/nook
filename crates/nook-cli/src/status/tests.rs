@@ -30,8 +30,16 @@ use nook_client::clock::{Now, TimeZone};
 
 use super::{
     CloseRule, DropRule, activity, after_limit, agent_sections, issues_text, not_started,
-    operations, pull_request_line, retries, rows, short_reason, stops_text,
+    operations, pull_request_line, retries, rows, stops_text,
 };
+
+fn here() -> Address {
+    Address::Local(NookDir::new("/home/me/.nook"))
+}
+
+fn short_reason(task: &TaskReport, now: Now<'_>) -> String {
+    super::short_reason(&here(), task, now)
+}
 
 #[test]
 fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
@@ -59,7 +67,7 @@ fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
         needs_you: None,
     };
     let lines = |task: &TaskReport| {
-        let rows = rows(&[task], now);
+        let rows = rows(&here(), &[task], now);
         let row = rows.lines().nth(1).expect("the task has a row").to_owned();
         (row, activity(task, now))
     };

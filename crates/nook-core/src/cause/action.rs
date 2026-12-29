@@ -68,8 +68,8 @@ pub enum ActionKind {
     Drop,
 }
 
-/// What the rules that need the history of a task say about it. The others need only the task and
-/// its details, see [`is_accepted`].
+/// What only the history of a task says: how the user worked in it, and the rules that need it. The
+/// other rules need only the task and its details, see [`is_accepted`].
 #[expect(clippy::struct_excessive_bools, reason = "each is one rule")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Accepted {
@@ -79,6 +79,8 @@ pub(crate) struct Accepted {
     update_waits_for: Vec<Holder>,
     recheck: bool,
     more_time: bool,
+    /// Whether the user talked to the agent in the run that the state is from.
+    pub(super) talked: bool,
     in_the_way: InTheWay,
 }
 
@@ -87,8 +89,11 @@ pub(crate) struct Accepted {
 pub(crate) struct InTheWay {
     /// Why the settings of the project cannot be read.
     pub(crate) settings: Option<String>,
-    /// Why the settings do not have the agent of the task.
-    pub(crate) agent: Option<String>,
+    /// Why the agent that a fix would start cannot have the task, as the settings are. Whether a
+    /// resume is possible says [`TaskDetails::if_resumed`].
+    pub(crate) fix: Option<String>,
+    /// The same for a retry.
+    pub(crate) retry: Option<String>,
     /// Why no gate starts.
     pub(crate) room: Option<String>,
 }
@@ -105,8 +110,12 @@ impl InTheWay {
             Fix | Resume | Retry | Recheck | MoreTime | Update | OpenPullRequest | Clean | Drop
         );
         let settings = self.settings.as_ref().filter(|_| reads_settings);
-        let agent = { self.agent.as_ref() }.filter(|_| matches!(kind, Fix | Retry));
-        if let Some(why) = settings.or(agent) {
+        let agent = match kind {
+            Fix => &self.fix,
+            Retry => &self.retry,
+            _ => &None,
+        };
+        if let Some(why) = settings.or(agent.as_ref()) {
             return Action {
                 kind: ActionKind::CorrectSettings,
                 command: None,
@@ -146,6 +155,8 @@ impl Accepted {
             update_waits_for: not_done,
             recheck: is_checkable(&[]),
             more_time: !slow.is_empty() && is_checkable(&slow),
+            talked: { (1..).zip(&history.runs) }
+                .any(|(number, run)| number == history.found.run && run.talks),
             in_the_way,
         }
     }

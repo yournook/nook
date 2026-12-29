@@ -10,7 +10,7 @@ use crate::project::ProjectName;
 use crate::pull_request::PullRequestState;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
-use crate::worktree::{self, DropOutcome, Ended, Outcome, Teardown, has_worktree};
+use crate::worktree::{self, DropOutcome, Ended, Outcome, Teardown, is_on_another_branch};
 
 /// How long the user waits for the end of a push before the answer is that it goes on. A
 /// push that fails at once, for example because there is no remote, does not refuse anything.
@@ -55,16 +55,17 @@ impl Scheduler {
         if let Some(status) = status.filter(|status| status.state == PullRequestState::Merged)
             && let Some(pull_request) = &task.pull_request
         {
-            // Before the try, because that can remove it and fail all the same.
-            let has_worktree = has_worktree(&registered.git_dir, &task);
             match self.close_merged(&pushing, project, id, pull_request, &status.commit, None) {
                 Ok(Some(closed)) => return Ok(closed),
                 Ok(None) => {}
-                // What is there is not on the branch of the task, for example because somebody
-                // switched it. Then a clean closes the task and leaves it alone. After another
-                // error, the task would be Cleaned for good because of something that may pass.
-                Err(_) if matches!(has_worktree, Ok(false)) => {}
-                Err(error) => return Err(error),
+                // Somebody switched the worktree. Then a clean closes the task and leaves it alone.
+                // After any other error, also of an earlier try that removed the worktree, the task
+                // would be Cleaned for good because of something that may pass.
+                Err(error) => {
+                    if !is_on_another_branch(&registered.git_dir, &task).unwrap_or(false) {
+                        return Err(error);
+                    }
+                }
             }
         }
         let lock = self.0.nook.project_lock(project);

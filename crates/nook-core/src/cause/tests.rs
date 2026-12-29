@@ -16,7 +16,7 @@ use crate::dependency::{Blocker, BlockerStatus, Holder};
 use crate::earlier::Earlier;
 use crate::earlier::event::samples::sample_conflict as sample_update_conflict;
 use crate::event::{
-    CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, Event, PushFailed, Signal,
+    CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, Event, PushFailed, Retry, Signal,
     SignalKind, SignalsFound, StateChanged, Subject, Verdict,
 };
 use crate::issue::known::IssueRef;
@@ -637,9 +637,18 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "approve, reject, correct_settings",
         ),
         (
-            stopped(Running, AgentFailed).refused(|it| it.agent = Some("no agent".to_owned())),
+            stopped(Running, AgentFailed).refused(|it| it.retry = Some("no agent".to_owned())),
             "agent_failed",
             "resume, correct_settings, recheck, drop",
+        ),
+        // Both say the same, and it is named once.
+        (
+            not_passed(&[Failed]).refused(|it| {
+                it.fix = Some("no agent".to_owned());
+                it.retry.clone_from(&it.fix);
+            }),
+            "gate_failed",
+            "correct_settings, resume, recheck, drop",
         ),
         (
             stopped(Running, AgentFailed).refused(|it| it.room = Some("no slot".to_owned())),
@@ -1005,7 +1014,8 @@ fn what_refuses_a_command_now_is_said_instead_of_it() {
     let settings = InTheWay {
         settings: why(),
         // It cannot be known then.
-        agent: Some("another".to_owned()),
+        fix: Some("another".to_owned()),
+        retry: Some("another".to_owned()),
         room: why(),
     };
     let (found, does) = replaced(&settings, CorrectSettings);
@@ -1024,11 +1034,16 @@ fn what_refuses_a_command_now_is_said_instead_of_it() {
     let says = "correct the settings of Nook: a reason";
     assert!(does.iter().all(|does| does == says), "{does:?}");
 
-    let agent = InTheWay {
-        agent: why(),
+    let of_fix = InTheWay {
+        fix: why(),
         ..InTheWay::default()
     };
-    assert_eq!(replaced(&agent, CorrectSettings).0, [Fix, Retry]);
+    assert_eq!(replaced(&of_fix, CorrectSettings).0, [Fix]);
+    let of_retry = InTheWay {
+        retry: why(),
+        ..InTheWay::default()
+    };
+    assert_eq!(replaced(&of_retry, CorrectSettings).0, [Retry]);
 
     let room = InTheWay {
         room: why(),
@@ -1096,6 +1111,7 @@ fn what_is_left_to_do_elsewhere_names_what_it_is_about() {
             "correct the settings of Nook: a typo",
             "correct the settings of Nook: a typo",
             "correct the settings of Nook: no agent",
+            "correct the settings of Nook: no agent",
             "wait with `nook task recheck 1`, which runs the gates again, without the agent: \
              no slot",
         ]
@@ -1115,17 +1131,23 @@ fn a_cause_leads_to_where_it_can_be_seen() {
     let mut details =
         Shown::stopped(TaskState::Running, Trigger::AgentFailed, Vec::new()).details();
     let kind = CauseKind::AgentFailed;
-    assert_eq!(super::place::of(kind, &details), [place_of("check-2", 1)]);
+    let look_at = |details: &TaskDetails| super::place::of(kind, details, false);
+    assert_eq!(look_at(&details), [place_of("check-2", 1)]);
     details.logs.truncate(3);
-    assert_eq!(super::place::of(kind, &details), [place_of("agent", 1)]);
+    assert_eq!(look_at(&details), [place_of("agent", 1)]);
     let worktree = Place::Worktree {
         path: details.worktree.clone(),
     };
-    let not_committed = super::place::of(CauseKind::CommitFailed, &details);
+    let not_committed = super::place::of(CauseKind::CommitFailed, &details, false);
     assert_eq!(not_committed, [place_of("agent", 1), worktree.clone()]);
     // An earlier run did not stop it.
     details.runs = 2;
-    assert_eq!(super::place::of(kind, &details), []);
+    assert_eq!(look_at(&details), []);
+    // Unless nothing happened in the later one.
+    details.logs.push(log("agent", 2));
+    assert_eq!(look_at(&details), [place_of("agent", 2)]);
+    details.back_in_run = Some(1);
+    assert_eq!(look_at(&details), [place_of("agent", 1)]);
 
     let page = Place::Page {
         url: sample_pull_request().url,
@@ -1199,14 +1221,13 @@ fn a_signal_leads_to_what_it_is_about_once() {
     let said = found(SignalKind::NothingChanged, vec![None]);
     assert_eq!(said, [Place::Message { run: 1 }]);
     let mut details = in_review([SignalKind::NothingChanged]).details();
-    let look_at = |details: &TaskDetails| super::place::of(CauseKind::NothingChanged, details);
-    details.interactive = true;
-    assert_eq!(look_at(&details), [place_of("agent", 1)]);
-    details.interactive = false;
+    let nothing = CauseKind::NothingChanged;
+    let look_at = |details: &TaskDetails, talked| super::place::of(nothing, details, talked);
+    assert_eq!(look_at(&details, true), [place_of("agent", 1)]);
     details.logs[1].ended = false;
-    assert_eq!(look_at(&details), [place_of("agent", 1)]);
+    assert_eq!(look_at(&details, false), [place_of("agent", 1)]);
     details.logs.clear();
-    assert_eq!(look_at(&details), []);
+    assert_eq!(look_at(&details, false), []);
     // The detail of the signal names the task.
     assert_eq!(found(SignalKind::EarlierTaskChanged, vec![None]), []);
     let unknown = Subject::Check {
@@ -1252,7 +1273,45 @@ fn logs_of_runs(kind: SignalKind) -> Vec<Place> {
         .collect();
     details.logs = (1..=4).map(|run| log(&format!("run-{run}"), run)).collect();
     let kind = CauseKind::of_signals(&details.signals);
-    super::place::of(kind, &details)
+    super::place::of(kind, &details, false)
+}
+
+/// In the first run, the agent changed nothing. `talked` says whether the user talked to it there.
+/// In the conversation after it, nothing happened.
+fn back_after_a_conversation(talked: bool) -> Shown {
+    let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
+    let mut first = created("nook/1");
+    first.interactive = talked;
+    let found = step(TaskState::Verifying, Trigger::SignalsFound);
+    let talk = step(TaskState::NeedsReview, Trigger::Talk).with_retry(Retry {
+        prompt: None,
+        agent: "fake".to_owned(),
+        interactive: true,
+        fix: Vec::new(),
+    });
+    Shown::of(vec![
+        Event::TaskCreated(first),
+        signals([SignalKind::NothingChanged]),
+        Event::StateChanged(found.clone()),
+        Event::StateChanged(talk),
+        Event::StateChanged(StateChanged::back_to(found)),
+    ])
+}
+
+#[test]
+fn a_conversation_in_which_nothing_happened_said_nothing_about_the_task() {
+    for (talked, expected) in [
+        (false, Place::Message { run: 1 }),
+        (true, place_of("agent", 1)),
+    ] {
+        let shown = back_after_a_conversation(talked);
+        let mut details = shown.details();
+        assert_eq!((details.runs, details.agent_runs.len()), (2, 2));
+        details.logs = vec![log("agent", 1), log("run-2/agent", 2)];
+        let told = needs_you(&shown.task, &shown.accepted(), &details).unwrap();
+        assert_eq!(told.causes[0].kind, CauseKind::NothingChanged);
+        assert_eq!(told.causes[0].look_at, [expected], "{talked}");
+    }
 }
 
 #[test]

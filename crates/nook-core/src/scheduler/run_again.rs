@@ -35,6 +35,21 @@ pub(super) struct Again {
     pub(super) rule: Option<Box<AppliedRule>>,
 }
 
+impl Again {
+    /// Fails if it starts an agent that cannot read what the agents of `task` are to read.
+    pub(super) fn ensure_reach(
+        &self,
+        project: &ProjectName,
+        task: &Task,
+        config: &Config,
+    ) -> Result<(), Error> {
+        let Some(retry) = self.runs.agent() else {
+            return Ok(());
+        };
+        task.check_reach(project, config.agent(Some(&retry.agent))?)
+    }
+}
+
 /// Whether an agent goes on in the conversation that it had.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum GoesOn {
@@ -152,9 +167,7 @@ impl Scheduler {
                 task = look.show_in(task);
             }
             let again = ask(&task, &history, store, &loaded.config)?;
-            if let Some(retry) = again.runs.agent() {
-                task.check_reach(project, loaded.config.agent(Some(&retry.agent))?)?;
-            }
+            again.ensure_reach(project, &task, &loaded.config)?;
             Ok((task, history, again))
         };
         let look_and_ask = || {

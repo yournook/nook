@@ -425,8 +425,8 @@ const WORKS_LATE: &str = "; echo ran >> ~/runs; echo left > left; rm -f code; \
                           git -C sub update-ref refs/heads/late $(cat ~/late); rm ~/late; }";
 
 impl WithSubmodule {
-    /// Lets the task end as `end`, a merged one in a round of its own. Returns why it did not, which
-    /// only the log says of a merged one.
+    /// Lets the task end as `end`, a merged one in the next try of Nook. Returns why it did not, which
+    /// this does not say of a merged one.
     async fn close(&mut self, end: TaskState) -> Result<(), String> {
         let scheduler = &self.fixture.scheduler;
         let closed = match end {
@@ -436,7 +436,7 @@ impl WithSubmodule {
                 dropped.await.map(drop)
             }
             _ => {
-                self.fixture.round().await;
+                self.fixture.next_try().await;
                 let is_closed = self.fixture.task().state == end;
                 return is_closed.then_some(()).ok_or_else(String::new);
             }
@@ -560,7 +560,7 @@ async fn a_merged_task_with_a_change_in_a_submodule_stays_and_no_program_of_it_r
 
     // Nothing else keeps it.
     fs::write(&file, "x\n").unwrap();
-    task.fixture.round().await;
+    task.fixture.next_try().await;
     assert!(!task.has_run());
     assert!(task.was_torn_down());
     assert_eq!(task.fixture.task().state, TaskState::Merged);

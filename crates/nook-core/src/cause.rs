@@ -330,7 +330,7 @@ pub(crate) fn needs_you(
         };
         cause.kind = kind;
         kind.text().clone_into(&mut cause.text);
-        cause.look_at = place::of(kind, details);
+        cause.look_at = place::of(kind, details, accepted.talked);
     }
     let kinds: Vec<_> = causes.iter().map(|cause| cause.kind).collect();
     (!causes.is_empty()).then(|| NeedsYou {

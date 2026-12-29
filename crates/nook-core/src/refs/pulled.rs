@@ -51,19 +51,22 @@ pub(crate) fn is_from_github(repo: &Path, environment: &Environment) -> Result<b
     }
 }
 
-/// The names of those of `changes` that moved a branch of `repo` forward to a commit that the
+/// The commit to which `change` moved a branch of `repo` forward, if it did. Nothing else can be a pull.
+pub(super) fn moved_forward<'a>(repo: &Path, change: &'a RefChange) -> Option<&'a str> {
+    let (old, new) = (change.old.as_ref()?, change.new.as_ref()?);
+    let is_forward =
+        change.name.starts_with("refs/heads/") && or_not_known(change, is_ancestor(repo, old, new));
+    is_forward.then_some(new)
+}
+
+/// The names of those of the changes that [`moved`](moved_forward) a branch of `repo` to a commit that the
 /// branch with the same name has on the remote now. If the remote does not answer, there are
 /// none. No ref of the repository changes. This blocks.
-pub(super) fn among(repo: &Path, environment: &Environment, changes: &[&RefChange]) -> Vec<String> {
-    let mut moved: Vec<(&RefChange, &str)> = Vec::new();
-    for change in changes {
-        if let (Some(old), Some(new)) = (&change.old, &change.new)
-            && change.name.starts_with("refs/heads/")
-            && or_not_known(change, is_ancestor(repo, old, new))
-        {
-            moved.push((change, new));
-        }
-    }
+pub(super) fn among(
+    repo: &Path,
+    environment: &Environment,
+    mut moved: Vec<(&RefChange, &str)>,
+) -> Vec<String> {
     if moved.is_empty() {
         return Vec::new();
     }

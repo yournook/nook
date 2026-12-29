@@ -1,5 +1,5 @@
 use std::cell::{Cell, RefCell};
-use std::io::BufRead as _;
+use std::io::{BufRead as _, Write as _};
 use std::os::unix::process::CommandExt as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -377,11 +377,12 @@ async fn a_large_group_keeps_no_other_one_from_its_proof() {
         sleep(Duration::from_millis(200)).await;
         Some(found_again(id))
     };
-    // Half of the time is left for the question who has a file open.
+    // Half of the time is left for the question who has a file open. No look goes on for longer than what the
+    // list has shown holds.
     for (looks, left, takes) in [
         (LooksFor::Signal, 60, 5),
         (LooksFor::Signal, 3, 3),
-        (LooksFor::Proof, 60, 25),
+        (LooksFor::Proof, 60, 5),
         (LooksFor::Proof, 4, 2),
     ] {
         let start = Instant::now();
@@ -602,6 +603,133 @@ async fn a_look_that_hangs_ends_before_the_answer_about_the_others_is_too_old() 
         members.each_ref().map(|(_, is_whole)| *is_whole),
         [false, true]
     );
+}
+
+/// After a signal, what was seen proves the group for a moment only. A slow look at a process of another
+/// group must not move that (#665).
+#[tokio::test(start_paused = true)]
+async fn what_is_in_a_group_was_seen_right_after_the_list_however_long_the_looks_take() {
+    let leads = [(); 2].map(|()| Waits::in_group(None));
+    let [slow, stays] = leads.each_ref().map(Waits::id);
+    let groups = [slow, stays].map(|id| ProcessGroup::orphan(id).unwrap());
+    let nowhere = std::path::Path::new("/nowhere");
+    let owner = Owner::new(crate::task_dir::Whose::Trial, nowhere, nowhere, Vec::new());
+    let recorded = groups.each_ref().map(|group| Recorded {
+        group,
+        owner: &owner,
+        mark: None,
+        proven: &[],
+        asked: &NOT_ASKED,
+    });
+    let list_takes = Duration::from_secs(1);
+    let look_takes = Duration::from_millis(1_900);
+    let list = async || {
+        sleep(list_takes).await;
+        Ok([std::process::id(), slow, stays].map(alone).to_vec())
+    };
+    let look = |id| async move {
+        if id == slow {
+            sleep(look_takes).await;
+        }
+        Some(found(id))
+    };
+    for looks in [LooksFor::Proof, LooksFor::Signal, LooksFor::Starts] {
+        let start = Instant::now();
+        let patience = Patience::until(start + LONG);
+
+        let few = few_in_time(&recorded, &patience, looks, list, look).await;
+
+        let (members, _) = recorded[1].members(&few.unwrap());
+        assert_eq!(start.elapsed(), list_takes + look_takes, "{looks:?}");
+        assert_eq!(members.processes.len(), 1, "{looks:?}");
+        assert_eq!(members.seen_at, Some(start + list_takes), "{looks:?}");
+    }
+}
+
+/// The ID can have been given out again since the list, so this says nothing about the group that had it.
+#[tokio::test]
+async fn what_got_into_a_group_only_after_the_list_was_not_seen_there() {
+    // Whether the list still had it in a group with that ID.
+    for was_listed in [false, true] {
+        let mut command = std::process::Command::new("perl");
+        let script = "$| = 1; <STDIN>; setpgrp(0, 0); print qq(leads\\n); <STDIN>";
+        command.args(["-e", script]);
+        command.stdin(std::process::Stdio::piped());
+        command.stdout(std::process::Stdio::piped());
+        let mut child = spawn_blocking(&mut command).unwrap();
+        let (input, output) = (child.stdin.take().unwrap(), child.stdout.take().unwrap());
+        let (id, pipes) = (
+            child.id(),
+            RefCell::new((input, std::io::BufReader::new(output))),
+        );
+        let group = ProcessGroup::orphan(id).unwrap();
+        let nowhere = std::path::Path::new("/nowhere");
+        let owner = Owner::new(crate::task_dir::Whose::Trial, nowhere, nowhere, Vec::new());
+        let recorded = Recorded {
+            group: &group,
+            owner: &owner,
+            mark: None,
+            proven: &[],
+            asked: &NOT_ASKED,
+        };
+        let listed = Listed {
+            id,
+            group: if was_listed { id } else { 0 },
+        };
+        let look = |id| {
+            let (input, output) = &mut *pipes.borrow_mut();
+            input.write_all(b"\n").unwrap();
+            output.read_line(&mut String::new()).unwrap();
+            std::future::ready(Some(found(id)))
+        };
+        let until = Instant::now() + LONG;
+
+        let few = few(&[recorded], vec![listed], until, LooksFor::Proof, look).await;
+
+        let recorded = Recorded {
+            group: &group,
+            owner: &owner,
+            mark: None,
+            proven: &[],
+            asked: &NOT_ASKED,
+        };
+        let (members, _) = recorded.members(&few);
+        drop(pipes);
+        child.wait().unwrap();
+        assert_eq!(members.processes.len(), 1, "{was_listed}");
+        assert_eq!(members.seen_at, None, "{was_listed}");
+    }
+}
+
+/// What the step still starts gets there after the list, and must not hide what was there before.
+#[test]
+fn one_process_that_was_seen_in_a_group_is_enough_whatever_got_there_later() {
+    let leader = Waits::in_group(None);
+    let other = Waits::in_group(Some(leader.id()));
+    let group = ProcessGroup::orphan(leader.id()).unwrap();
+    let nowhere = std::path::Path::new("/nowhere");
+    let owner = Owner::new(crate::task_dir::Whose::Trial, nowhere, nowhere, Vec::new());
+    let recorded = Recorded {
+        group: &group,
+        owner: &owner,
+        mark: None,
+        proven: &[],
+        asked: &NOT_ASKED,
+    };
+    let now = Some(Instant::now());
+    for seen in [[now, None], [None, now]] {
+        let few = [(&leader, seen[0]), (&other, seen[1])].map(|(process, seen_at)| Counted {
+            id: process.id(),
+            was_in: [(leader.id(), seen_at)].into(),
+            is_asked: false,
+            looked: None,
+        });
+
+        let (members, _) = recorded.members(&few);
+
+        assert_eq!(members.processes.len(), 2);
+        assert_eq!(members.seen_at, now);
+    }
 }
 
 /// Reading the arguments of all processes is what is slow on a busy Mac (#665).

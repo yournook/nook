@@ -248,30 +248,42 @@ impl Snapshot {
         repo: &Path,
         environment: &Environment,
     ) -> RefsChanged {
-        let mut names = Vec::new();
-        // With another setting, the remote can be another repository.
-        if changes
-            .iter()
-            .all(|change| change.name.starts_with("refs/"))
-        {
-            let others = { self.others.as_ref() }.filter(|_| heard == HeardOfRefs::NoChange);
-            let is_not_from_agent = |change: &&RefChange| {
-                others.is_some_and(|others| others.moved(change))
-                    || pulled::is_from_github(repo, environment).unwrap_or_else(|error| {
-                        let error = describe(&error);
-                        tracing::warn!(error, "could not find out where the remote is");
-                        false
-                    })
-            };
-            let asked: Vec<&RefChange> = changes.iter().filter(is_not_from_agent).collect();
-            names = pulled::among(repo, environment, &asked);
-        }
+        let to_ask = self.to_ask(&changes, heard, repo, environment);
+        let names = pulled::among(repo, environment, to_ask);
         let (pulled, changes) = { changes.into_iter() }.partition(|it| names.contains(&it.name));
         RefsChanged {
             changes,
             pulled,
             heard,
         }
+    }
+
+    /// Those of `changes` about which [`sort_out`](Self::sort_out) asks the remote, each with the commit
+    /// to which its branch moved.
+    pub(crate) fn to_ask<'a>(
+        &self,
+        changes: &'a [RefChange],
+        heard: HeardOfRefs,
+        repo: &Path,
+        environment: &Environment,
+    ) -> Vec<(&'a RefChange, &'a str)> {
+        // With another setting, the remote can be another repository.
+        if !{ changes.iter() }.all(|change| change.name.starts_with("refs/")) {
+            return Vec::new();
+        }
+        let others = { self.others.as_ref() }.filter(|_| heard == HeardOfRefs::NoChange);
+        let is_not_from_agent = |change: &&RefChange| {
+            others.is_some_and(|others| others.moved(change))
+                || pulled::is_from_github(repo, environment).unwrap_or_else(|error| {
+                    let error = describe(&error);
+                    tracing::warn!(error, "could not find out where the remote is");
+                    false
+                })
+        };
+        let asked = changes.iter().filter(is_not_from_agent);
+        asked
+            .filter_map(|change| Some((change, pulled::moved_forward(repo, change)?)))
+            .collect()
     }
 
     /// Whether `change` is to the branch of one of `tasks` that is active, or that ran

@@ -1,5 +1,6 @@
 //! The clones of other projects that an agent could read when its daemon was gone.
 
+use std::cell::Cell;
 use std::fs;
 use std::os::unix::process::CommandExt as _;
 use std::process::{Child, Command};
@@ -209,6 +210,28 @@ fn a_repository_is_unknown_while_a_process_of_the_agent_may_still_run() {
     fixture.settle_while(Some("its process group 7 may still run"));
     assert_eq!(fixture.held_for(), [MAY_STILL_RUN]);
     assert_eq!(fixture.comparisons(), 1);
+}
+
+/// The answer can take seconds. What the agent does until then is found all the same.
+#[test]
+fn whether_the_agent_runs_is_asked_right_before_a_repository_is_compared_and_only_then() {
+    for is_compared in [false, true] {
+        let (mut fixture, api) = Fixture::reading();
+        if is_compared {
+            fixture.compare();
+        }
+        let asked = Cell::new(0);
+
+        fixture.settle_asking(None, || {
+            asked.set(asked.get() + 1);
+            api.write("file", "new\n");
+            false
+        });
+
+        assert_eq!(asked.get(), usize::from(!is_compared));
+        let held: &[&str] = if is_compared { &[] } else { &["file"] };
+        assert_eq!(fixture.held_for(), held);
+    }
 }
 
 /// Nothing proves that the group is that of the agent, so the next daemon does not stop it.

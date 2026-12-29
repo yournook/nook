@@ -134,8 +134,9 @@ pub(super) struct Listed {
 /// A process of the list that counts for one of the groups that are asked for.
 struct Counted {
     id: u32,
-    /// Those of the groups that it was in then, by their IDs.
-    was_in: Vec<u32>,
+    /// Those of the groups that it was in then, by their IDs. Each has the moment right after the list if
+    /// it was still in it, before anybody looked at a process.
+    was_in: BTreeMap<u32, Option<Instant>>,
     /// Whether somebody began to look at it.
     is_asked: bool,
     /// What a look at it said. `None` if the system said nothing or nobody has looked, which says
@@ -171,9 +172,10 @@ pub(crate) enum Proof {
 #[derive(Debug)]
 pub(crate) struct Members {
     pub(crate) processes: Vec<LeftProcess>,
-    /// Right before somebody asked which of them are in the group. The answer can come much later, once
-    /// it is known who has a file open.
-    pub(crate) seen_at: Instant,
+    /// When one of them was seen in the group first: right after the list. The answer can come much later,
+    /// once somebody has looked at the processes of all groups and it is known who has a file open. `None`
+    /// if each was seen there only after the looks. Nobody knows what was there before then.
+    pub(crate) seen_at: Option<Instant>,
     /// The IDs of those at which somebody looked for this, whatever came of it.
     pub(crate) asked: Vec<u32>,
     pub(crate) proof: Proof,
@@ -185,12 +187,12 @@ pub(crate) struct Members {
     pub(crate) is_all_said: bool,
 }
 
-/// Nothing was found, and nothing was said, until now.
+/// Nothing was said until now, and whatever is found is there now.
 impl Default for Members {
     fn default() -> Self {
         Self {
             processes: Vec::new(),
-            seen_at: Instant::now(),
+            seen_at: Some(Instant::now()),
             asked: Vec::new(),
             proof: Proof::default(),
             is_unsaid: false,
@@ -258,7 +260,10 @@ impl Recorded<'_> {
     /// left it since the list. It can have ended at any moment until now, also after a look that said all
     /// of it, and what it started before that is not in the list.
     fn members(&self, few: &[Counted]) -> (Members, bool) {
-        let mut members = Members::default();
+        let mut members = Members {
+            seen_at: None,
+            ..Members::default()
+        };
         let mut looked = few.iter().filter_map(|it| it.looked.as_ref());
         if looked.any(|it| self.owner.is_after_a_named_one(&it.running.process)) {
             members.proof = Proof::Gone;
@@ -270,10 +275,12 @@ impl Recorded<'_> {
                 id, was_in, looked, ..
             } = counted;
             // Asked only once, or it could be in the group for one answer and not for the other.
+            let was_in = was_in.get(&self.group.id());
             if !self.group.reaches(id.cast_signed()) {
-                are_whole &= !was_in.contains(&self.group.id());
+                are_whole &= was_in.is_none();
                 continue;
             }
+            members.seen_at = members.seen_at.or(was_in.copied().flatten());
             members.asked.extend(counted.is_asked.then_some(*id));
             // It must not be taken for one that has ended.
             let silent = Looked::silent(*id);
@@ -305,7 +312,7 @@ impl Recorded<'_> {
     fn to_look_at(&self, few: &[Counted], looks: LooksFor) -> Vec<u32> {
         let leader = self.group.id();
         let place = |it: &Counted| {
-            let is_in = it.was_in.contains(&leader);
+            let is_in = it.was_in.contains_key(&leader);
             let is_known = self.proven.iter().any(|proven| proven.pid == it.id);
             match looks {
                 LooksFor::Starts => (is_in && !is_known).then_some(0),
@@ -421,9 +428,11 @@ async fn in_groups(
 /// is missing in the answer, and all the rest is in it.
 ///
 /// If the `looks` are [for any proof](LooksFor::Proof), half of the time that is left after the list stays
-/// for the question who has a file open, which can prove a group with hundreds of processes at once. If
-/// not, they end before the first of them no longer [holds](HOLDS). The list can be older: it only says at
-/// which processes to look, and whether one is in a group is asked again after the looks.
+/// for the question who has a file open, which can prove a group with hundreds of processes at once.
+///
+/// They go on for no longer than what was seen right after the list [holds](HOLDS). So the group that a
+/// process is in after them is still the one in which it was [seen](Members::seen_at) then. The list can be
+/// older: it only says at which processes to look, and whether one is in a group is asked again.
 async fn few_in_time<I, L>(
     groups: &[Recorded<'_>],
     patience: &Patience,
@@ -445,11 +454,12 @@ where
     };
     let listed = in_time(patience, whole).await?;
     let now = Instant::now();
-    let until = if looks == LooksFor::Proof {
+    let end = if looks == LooksFor::Proof {
         patience.half().unwrap_or(now)
     } else {
-        patience.end.min(now + HOLDS)
+        patience.end
     };
+    let until = end.min(now + HOLDS);
     Ok(few(groups, listed, until, looks, look).await)
 }
 
@@ -484,11 +494,13 @@ async fn few<L>(
 where
     L: Future<Output = Option<Looked>> + Send + 'static,
 {
+    let now = Instant::now();
     let counts = |Listed { id, group }: Listed| {
-        let is_in =
-            |it: &&Recorded<'_>| it.group.id() == group || it.group.reaches(id.cast_signed());
-        let was_in = groups.iter().filter(is_in).map(|it| it.group.id());
-        let was_in: Vec<_> = was_in.collect();
+        let was_in = groups.iter().filter_map(|it| {
+            let (its, is_in) = (it.group.id(), it.group.reaches(id.cast_signed()));
+            (is_in || its == group).then_some((its, is_in.then_some(now)))
+        });
+        let was_in: BTreeMap<_, _> = was_in.collect();
         let leads = groups.iter().any(|it| it.group.id() == id);
         (leads || !was_in.is_empty()).then_some(Counted {
             id,

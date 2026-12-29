@@ -16,7 +16,7 @@
 //! never came to its agent [is tried again](crate::limit_wait::start). A Verifying
 //! task becomes an Error if its checks cannot run again as they were, and nothing is committed here.
 
-use std::cell::Cell;
+use std::cell::{Cell, LazyCell};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -60,8 +60,9 @@ pub(super) struct Left<'a> {
     /// That a process of it may still run, if so. No other run may start then.
     pub(super) still_runs: Option<String>,
     /// Whether that may be so of its agent. It can still change the clones of other projects then, and
-    /// where the remote is.
-    pub(super) agent_may_run: bool,
+    /// where the remote is. To find that out can take seconds, and hardly any task needs it, so nobody asks
+    /// before the answer matters. What the agent can change is trusted only as it is after the answer.
+    pub(super) agent_may_run: LazyCell<bool, Box<dyn FnOnce() -> bool + 'a>>,
     /// Whether the caller settles it again after an error of the store, which can be over soon.
     /// Otherwise such an error counts as one of the comparison, so that the task ends.
     pub(super) is_repeated: bool,
@@ -185,8 +186,10 @@ impl Left<'_> {
     fn compare_others(&self, store: &mut EventStore, others: &[CloneRead]) -> Result<(), Error> {
         let mut compare = || {
             if !others.is_empty() && !store.history(self.task.id)?.uncompared.is_empty() {
+                // Not in the time for the clones, because it says nothing about their disks.
+                let may_run = *self.agent_may_run;
                 let (left, start) = (self.patience.get(), Instant::now());
-                let changed = if self.agent_may_run {
+                let changed = if may_run {
                     compare::not_compared(others.to_vec(), MAY_STILL_RUN)
                 } else if left.is_zero() {
                     compare::not_compared(others.to_vec(), NO_TIME)
@@ -232,25 +235,38 @@ impl Left<'_> {
         };
         let (id, project) = (self.task.id, self.project);
         let snapshot = Snapshot::kept(store, read)?;
-        // The refs can still be compared if the agent removed the worktree.
-        let git = self.reopen();
         let lock = self.nook.project_lock(project);
-        let changes = snapshot.changes(store, &lock, self.git_dir, git.as_ref().ok())?;
         // What the remote said in this run before still holds.
         let run = store.history(id)?.runs.pop().expect("there is a run");
         let known = run.ref_changes.iter().flat_map(|changed| &changed.pulled);
-        let (pulled, changes): (Vec<_>, _) =
-            { changes.into_iter() }.partition(|change| known.clone().any(|it| it == change));
+        let compare = |store: &EventStore| -> Result<_, Error> {
+            // The refs can still be compared if the agent removed the worktree.
+            let git = self.reopen();
+            let changes = snapshot.changes(store, &lock, self.git_dir, git.as_ref().ok())?;
+            let (pulled, changes): (Vec<_>, Vec<_>) =
+                { changes.into_iter() }.partition(|change| known.clone().any(|it| it == change));
+            Ok((git, pulled, changes))
+        };
+        let (mut git, mut pulled, mut changes) = compare(store)?;
         // Nobody knows anymore what the agent told.
         let heard = HeardOfRefs::Nothing;
-        // If nobody knows whether a setting changed, the remote can be another repository, and what still
-        // runs can change that at any moment.
-        let can_trust = git.is_ok() && !self.agent_may_run;
-        let mut found = match self.asks_with {
-            // As in a run that goes on, for a person can pull while the daemon serves them.
-            Some(environment) if can_trust && !changes.is_empty() => {
-                // Or the remote would be asked again and again while nothing can be recorded.
-                store.ensure_writable(id)?;
+        // As in a run that goes on, for a person can pull while the daemon serves them. If nobody knows
+        // whether a setting changed, the remote can be another repository.
+        let mut asks_with = self.asks_with.filter(|environment| {
+            let to_ask = || snapshot.to_ask(&changes, heard, self.git_dir, environment);
+            git.is_ok() && !to_ask().is_empty()
+        });
+        if asks_with.is_some() {
+            // Or it would be asked again and again while nothing can be recorded.
+            store.ensure_writable(id)?;
+            if *self.agent_may_run {
+                asks_with = None;
+            }
+            // Until that was known, the agent could change all of it, also where the remote is.
+            (git, pulled, changes) = compare(store)?;
+        }
+        let mut found = match asks_with {
+            Some(environment) if git.is_ok() => {
                 snapshot.sort_out(changes, heard, self.git_dir, environment)
             }
             _ => RefsChanged {

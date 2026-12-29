@@ -1,7 +1,7 @@
 mod others;
 mod pulled;
 
-use std::cell::Cell;
+use std::cell::{Cell, LazyCell};
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
@@ -179,6 +179,15 @@ impl Fixture {
 
     /// What becomes of the task while `still_runs` may still run.
     fn settle_while(&mut self, still_runs: Option<&str>) -> StateChanged {
+        self.settle_asking(still_runs, || still_runs.is_some())
+    }
+
+    /// The same if `agent_may_run` says whether that is so of the agent.
+    fn settle_asking(
+        &mut self,
+        still_runs: Option<&str>,
+        agent_may_run: impl FnOnce() -> bool,
+    ) -> StateChanged {
         let task = self.task();
         let left = Left {
             nook: &self.nook,
@@ -186,7 +195,7 @@ impl Fixture {
             git_dir: &self.repo.path().join(".git"),
             task: &task,
             still_runs: still_runs.map(str::to_owned),
-            agent_may_run: still_runs.is_some(),
+            agent_may_run: LazyCell::new(Box::new(agent_may_run)),
             is_repeated: false,
             patience: &self.patience,
             asks_with: None,

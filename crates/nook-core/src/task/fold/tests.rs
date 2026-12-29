@@ -347,6 +347,72 @@ fn a_task_whose_last_diff_is_empty_has_no_commit() {
     assert_eq!(after(&before, Event::DiffSummaryRecorded(empty)), expected);
 }
 
+/// #644: what an agent left is compared with other tasks, although Nook has not committed it.
+#[test]
+fn a_task_has_uncommitted_files_from_the_start_of_an_agent_until_they_are_recorded_or_gone() {
+    use TaskState::{
+        Dropped, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
+    };
+    let with = |(was_uncommitted, is_uncommitted)| Task {
+        is_uncommitted,
+        was_uncommitted,
+        ..known(Passed)
+    };
+    let to = |from, to, back_from| {
+        let change = StateChanged::new(Passed, Trigger::Drop, "why".to_owned()).unwrap();
+        Event::StateChanged(StateChanged {
+            from,
+            to,
+            back_from,
+            ..change
+        })
+    };
+    let empty = DiffSummary {
+        files: Vec::new(),
+        ..sample_diff()
+    };
+    let commit = CommitRecorded {
+        commit: "c2".to_owned(),
+        created: true,
+    };
+    // After none, after some of the last agent, and after some that were there before it.
+    for (event, expected) in vec![
+        (to(Preparing, Running, None), [true, true, true]),
+        // Also if it was stopped or has failed, and while it waits for its next run.
+        (to(Running, Error, None), [false, true, true]),
+        (to(Running, Verifying, None), [false, true, true]),
+        (to(Error, Queued, None), [false, true, true]),
+        (to(Queued, Preparing, None), [false, true, true]),
+        // Nothing happened, or the conversation was gone. What was there before still is.
+        (
+            to(Running, NeedsReview, Some(Verifying)),
+            [false, false, true],
+        ),
+        (to(Running, Passed, None), [false, false, true]),
+        (to(Running, Failed, None), [false, false, true]),
+        (to(Running, Error, Some(Running)), [false, false, true]),
+        // No agent has worked since.
+        (to(Preparing, Failed, None), [false, true, true]),
+        (to(Error, Dropped, None), [false, false, false]),
+        (Event::CommitRecorded(commit), [false, false, false]),
+        (Event::DiffSummaryRecorded(empty), [false, false, false]),
+        (
+            Event::DiffSummaryRecorded(sample_diff()),
+            [false, true, true],
+        ),
+    ] {
+        let found = [(false, false), (false, true), (true, true)]
+            .map(|before| after(&with(before), event.clone()).is_uncommitted);
+        assert_eq!(found, expected, "{event:?}");
+    }
+    // The start of an agent keeps what was there.
+    for before in [false, true] {
+        let works = after(&with((!before, before)), to(Preparing, Running, None));
+        let gone = after(&works, to(Running, Failed, None));
+        assert_eq!(gone.is_uncommitted, before);
+    }
+}
+
 #[test]
 fn a_conflict_with_newer_changes_ends_once_it_is_solved_or_approved() {
     // Another commit is still behind an earlier task, but nothing else says that the base branch

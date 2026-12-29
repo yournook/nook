@@ -11,6 +11,7 @@
 //! only at their end, so the time of the last operation that Nook heard of is kept too, see
 //! [`crate::operation`].
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
@@ -101,6 +102,9 @@ struct Watched {
     session: Option<Session>,
     /// When the agent last told of an operation.
     last_operation: Option<SystemTime>,
+    /// The operations of the agent that have not ended, as it calls them. One without a name is
+    /// there for good, because nobody can tell when it ends.
+    under_way: BTreeSet<Option<String>>,
     /// Whether the agent waits for Nook, so that it can give no sign.
     waits_for_nook: bool,
 }
@@ -135,6 +139,24 @@ impl Watch {
     pub(crate) fn heard_operation(&self, at: SystemTime) {
         let mut watched = self.watched();
         watched.last_operation = watched.last_operation.max(Some(at));
+    }
+
+    /// Keeps that the operation `call` goes on from now on. What Nook refuses does not begin.
+    pub(crate) fn begin_operation(&self, call: Option<String>) {
+        self.watched().under_way.insert(call);
+    }
+
+    /// Keeps that the operation `call` has ended.
+    pub(crate) fn end_operation(&self, call: String) {
+        self.watched().under_way.remove(&Some(call));
+    }
+
+    /// Since when an agent that works on its own has done nothing, as far as it tells. `None` if it
+    /// can do something now: if an operation goes on, or if it has told of none.
+    pub(crate) fn rests_since(&self) -> Option<SystemTime> {
+        let watched = self.watched();
+        let is_known = watched.session.is_none() && watched.under_way.is_empty();
+        watched.last_operation.filter(|_| is_known)
     }
 
     /// Keeps whether the agent `waits` for Nook from now on. It is not quiet while it does.

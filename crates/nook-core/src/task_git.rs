@@ -8,6 +8,7 @@
 //! The settings of the worktree and those that the repository shares with it are not
 //! covered here: [`refs`](crate::refs) compares them.
 
+pub(crate) mod apart;
 #[cfg(test)]
 pub(crate) mod fixture;
 mod inventory;
@@ -94,6 +95,8 @@ pub struct TaskGit {
     objects: Option<PathBuf>,
     /// The submodules that [`remember_submodules`](Self::remember_submodules) found.
     filled_in: Vec<PathBuf>,
+    /// Whether it works [apart](Self::apart) from the repository.
+    is_apart: bool,
 }
 
 /// The worktree of a task that was to run again is gone, or is no longer one of the
@@ -135,6 +138,7 @@ impl TaskGit {
             index,
             objects: None,
             filled_in: Vec::new(),
+            is_apart: false,
         };
         git.unlock()?;
         remove(&git.index)?;
@@ -801,6 +805,11 @@ impl TaskGit {
                 "core.checkStat=default",
             ])
             .args(args);
+        let git = if self.is_apart {
+            apart::alone(git)
+        } else {
+            git
+        };
         match &self.objects {
             Some(objects) => git
                 .env("GIT_OBJECT_DIRECTORY", objects)

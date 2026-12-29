@@ -63,6 +63,8 @@ pub(crate) mod samples {
     use crate::account::event::samples::sample_account;
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
+    use crate::conflicts::FoundConflicts;
+    use crate::conflicts::samples::sample_found;
     use crate::dependency::Holder;
     use crate::disk_use::samples::sample_worktrees_disk;
     use crate::earlier::Earlier;
@@ -140,6 +142,8 @@ pub(crate) mod samples {
             waiting_check: None,
             checks_passed: Some(false),
             commit: Some("c0ffee".to_owned()),
+            is_uncommitted: true,
+            was_uncommitted: true,
             pull_request: Some(sample_pull_request()),
             pull_request_status: Some(sample_status()),
             pull_request_unreachable: Some(sample_unreachable()),
@@ -172,6 +176,7 @@ pub(crate) mod samples {
             rule_put_off: None,
             stopped_by: Some(StoppedBy::Preparation),
             not_closed: None,
+            conflicts: None,
             worktrees: Worktrees::default(),
         }
     }
@@ -243,6 +248,8 @@ pub(crate) mod samples {
                 ],
             },
             Response::WorktreesDisk(sample_worktrees_disk()),
+            Response::Conflicts(sample_found()),
+            Response::Conflicts(FoundConflicts::default()),
         ]
     }
 

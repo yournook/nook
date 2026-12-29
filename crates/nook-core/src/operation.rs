@@ -230,6 +230,7 @@ impl Hooks {
                 return Ok(Answer::Allow);
             }
             Said::Ended { call, end } => {
+                run.watch.end_operation(call.clone());
                 let ended = Line::Ended {
                     run: number,
                     at,
@@ -250,6 +251,8 @@ impl Hooks {
                         refusal: refusal.clone(),
                     };
                     self.record(&run, |store| store.record_operation_refused(task, refused));
+                } else {
+                    run.watch.begin_operation(call.clone());
                 }
                 let line = Line::Operation(LoggedOperation {
                     run: number,

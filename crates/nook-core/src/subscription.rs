@@ -24,6 +24,9 @@
 //! once all of that is handed out, and again whenever it changes. Adding it up takes longer in a
 //! project with many tasks, so nothing else waits for it.
 //!
+//! What was found about conflicts between the tasks comes last of the messages at the start, also if
+//! nobody has looked yet, and again whenever somebody has looked.
+//!
 //! What the agents and the gates do is not in the store ([`crate::activity`]). While a
 //! task of the project is active, the subscription looks at it every [`INTERVAL`], and
 //! hands out what is new after everything else.
@@ -43,12 +46,14 @@ use tokio::time::timeout;
 
 use crate::Error;
 use crate::activity::{Activity, INTERVAL};
+use crate::conflicts::FoundConflicts;
 use crate::disk_use::WorktreesDisk;
 use crate::hold::Hold;
 use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
 use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
 use crate::retry_stop::RetryStop;
+use crate::scheduler::conflicts::AllFound;
 use crate::scheduler::{Held, Measures, PutOffs, Scheduler, Unclosed, moves_worktree};
 use crate::stop::Stop;
 use crate::store::EventStore;
@@ -92,13 +97,14 @@ pub struct LiveTasks {
     /// Each with the event of the state that the task had.
     not_closed: BTreeMap<TaskId, (u64, NotClosed)>,
     disk: Option<WorktreesDisk>,
+    conflicts: Option<FoundConflicts>,
 }
 
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
     /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
-    /// `retry_stop`, `issue_sync`, `no_room`, `rules_put_off`, `tasks_not_closed`, and
-    /// `worktrees_disk` replace what they are about. Any other message is ignored.
+    /// `retry_stop`, `issue_sync`, `no_room`, `rules_put_off`, `tasks_not_closed`,
+    /// `worktrees_disk`, and `conflicts` replace what they are about. Any other message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
@@ -125,9 +131,12 @@ impl LiveTasks {
                 self.not_closed = tasks.collect();
             }
             Response::WorktreesDisk(disk) => self.disk = Some(disk),
+            Response::Conflicts(found) => self.conflicts = Some(found),
             _ => {}
         }
         let hold = self.hold_of_queue();
+        let mut conflicts =
+            { self.conflicts.as_ref() }.map_or_default(|found| found.of_all(&self.tasks));
         for task in self.tasks.values_mut() {
             // One that only a person can go on with would not start without the stop either.
             let is_held_retry = self.retry_stop.is_some()
@@ -148,6 +157,7 @@ impl LiveTasks {
             let not_closed = self.not_closed.get(&task.id);
             let not_closed = not_closed.filter(|(state_event, _)| *state_event == task.state_event);
             task.not_closed = not_closed.map(|(_, why)| why.clone());
+            task.conflicts = conflicts.remove(&task.id).map(Box::new);
         }
     }
 
@@ -234,6 +244,10 @@ pub struct Subscription {
     unclosed: watch::Receiver<Unclosed>,
     /// The same as `stop` about those of this one.
     not_closed: Option<Box<Response>>,
+    /// What was found about conflicts between tasks, in every project.
+    found: watch::Receiver<AllFound>,
+    /// That of this one, as it was handed out last.
+    conflicts: Option<Arc<FoundConflicts>>,
     /// What is known about the worktrees of all projects.
     measures: watch::Receiver<Measures>,
     /// Its revision for this project when the sum was asked for last, or `None` if an event since
@@ -258,6 +272,7 @@ impl Subscription {
             held: scheduler.held(),
             put_offs: scheduler.put_offs(),
             unclosed: scheduler.unclosed(),
+            found: scheduler.found_conflicts(),
             measures: scheduler.measures(),
             scheduler,
             project,
@@ -270,6 +285,7 @@ impl Subscription {
             no_room: None,
             rules_put_off: None,
             not_closed: None,
+            conflicts: None,
             revision: None,
             adding: None,
             disk: None,
@@ -362,6 +378,12 @@ impl Subscription {
                 let has_events = matches!(messages.first(), Some(Response::Event(_)));
                 messages.insert(if has_events { 0 } else { messages.len() }, message);
             }
+            let found = self.found.borrow_and_update().get(&self.project).cloned();
+            let found = found.unwrap_or_default();
+            if self.conflicts.as_ref() != Some(&found) {
+                messages.push(Response::Conflicts(FoundConflicts::clone(&found)));
+                self.conflicts = Some(found);
+            }
             let activities = self.scheduler.activities(&self.project).await;
             for (&task, &activity) in &activities {
                 if self.activities.get(&task) != Some(&activity) {
@@ -400,6 +422,7 @@ impl Subscription {
                 held = self.held.changed() => held,
                 put_off = self.put_offs.changed() => put_off,
                 tried = self.unclosed.changed() => tried,
+                looked = self.found.changed() => looked,
                 measured = self.measures.wait_for(is_new) => measured.map(drop),
                 added = added => return Some(added),
             };

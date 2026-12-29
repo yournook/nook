@@ -125,6 +125,7 @@ use crate::account::{AccountKey, AccountList, AccountName, AccountReport};
 use crate::behind::{Behind, Way};
 use crate::changes::ChangesSoFar;
 use crate::commits::TaskCommit;
+use crate::conflicts::FoundConflicts;
 use crate::disk_use::{ProjectDiskUse, WorktreesDisk};
 use crate::engine::Engine;
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
@@ -1153,6 +1154,8 @@ pub enum Response {
     },
     /// What the worktrees of a project take on the disk, in a subscription.
     WorktreesDisk(WorktreesDisk),
+    /// What was found last about conflicts between the tasks of a project, in a subscription.
+    Conflicts(FoundConflicts),
     Usage {
         /// One for each account of each kind of agent that can tell its usage, always in the
         /// same order.

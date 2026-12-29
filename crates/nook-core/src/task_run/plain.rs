@@ -98,7 +98,7 @@ fn failed(path: &Path, error: std::io::Error) -> Error {
 
 /// The first file with a filter, and that, in what `git check-attr -z` printed: a path, the
 /// attribute, and its value for each file.
-fn first_filter(printed: &[String]) -> Option<(&str, &str)> {
+pub(crate) fn first_filter(printed: &[String]) -> Option<(&str, &str)> {
     printed.chunks(3).find_map(|entry| match entry {
         [_, _, value] if ["unspecified", "unset"].contains(&&**value) => None,
         [path, _, value] => Some((&**path, &**value)),

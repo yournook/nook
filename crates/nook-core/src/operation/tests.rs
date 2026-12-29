@@ -215,6 +215,36 @@ fn an_operation_that_starts_or_ends_is_a_sign_of_the_agent_and_its_own_start_is_
     }
 }
 
+/// #644: what Nook refuses does not begin, so nothing goes on after it.
+#[test]
+fn an_agent_does_something_from_an_allowed_operation_until_its_end() {
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let task = store.create_task(|_| created("nook/1")).unwrap();
+    let asks = |text| Said::Asks {
+        call: Some("a".to_owned()),
+        operation: command(text),
+    };
+    let ended = Said::Ended {
+        call: "a".to_owned(),
+        end: OperationEnd::Failed,
+    };
+    for (said, rests) in [
+        (vec![asks("ls")], false),
+        (vec![asks("ls"), ended], true),
+        (vec![asks("git push")], true),
+    ] {
+        let watch = Watch::default();
+        let messages = said.into_iter().map(|said| Message {
+            session: None,
+            transcript: None,
+            said,
+        });
+        tell(&fixture, &task, &watch, messages);
+        assert_eq!(watch.rests_since().is_some(), rests);
+    }
+}
+
 #[test]
 fn a_refused_operation_and_each_new_id_of_the_conversation_are_events() {
     let fixture = Fixture::new();

@@ -1084,6 +1084,53 @@
     "reclaimable_bytes": 5800000000,
     "measured_at_ms": 1700000000123
   },
+  "conflicts": {
+    "looked_at_ms": 1700000000123,
+    "not_known": "it took too long",
+    "with": [
+      {
+        "base": "main",
+        "task": null,
+        "files": [
+          "src/lib.rs"
+        ],
+        "more_files": 0,
+        "comes": "after_the_agent"
+      },
+      {
+        "base": "main",
+        "task": null,
+        "files": [
+          "src/lib.rs"
+        ],
+        "more_files": 0,
+        "comes": "after_another_run"
+      },
+      {
+        "base": "main",
+        "task": null,
+        "files": [
+          "src/lib.rs"
+        ],
+        "more_files": 0,
+        "comes": "now"
+      },
+      {
+        "base": "main",
+        "task": {
+          "id": 8,
+          "title": "Add \"it\"",
+          "state": "verifying",
+          "pull_request": 40
+        },
+        "files": [
+          "src/lib.rs"
+        ],
+        "more_files": 3,
+        "comes": "after_a_merge"
+      }
+    ]
+  },
   "kept_output": [
     "/n/tmp/app/7.kept/1"
   ],

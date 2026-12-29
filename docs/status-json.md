@@ -582,6 +582,11 @@ If the command fails, for example because the task does not exist, it prints not
     "pulled": [],
     "made_by_setup": [],
     "disk": null,
+    "conflicts": {
+      "looked_at_ms": null,
+      "not_known": "Nook has not looked since its daemon started",
+      "with": []
+    },
     "kept_output": [],
     "logs": [
       {
@@ -659,6 +664,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `pulled` | array | The branches that moved forward to what the remote has while the agent or the checks of a run went on, so that they are [no signal](security-model.md#what-nook-protects). Ordered by run and then by name. If a run had a second agent, because the conversation of the first one was gone, the branches that were pulled during the first one come first. Each item has the `name` of the ref, such as `refs/heads/main`, and the commits `old` and `new`. Empty if there are none. |
 | [`made_by_setup`](status-json/made-by-setup.md) | array | What the setup made and Git does not ignore, sorted by path. Empty if there is nothing. |
 | [`disk`](status-json/disk.md) | object or null | What the worktree of the task took on the disk when Nook measured it last, or null if it has none or was not measured yet, also not since Nook removed output from it. |
+| [`conflicts`](status-json/conflicts.md) | object or null | What is known about conflicts of the task with other tasks and with the base branch, or null if it has nothing that could conflict. |
 | `kept_output` | array | The paths of what Nook [took out of the worktree and does not delete](terminal-ui/disk.md#what-nook-took-out-and-keeps), because it cannot tell whether you need it. It stays after the task is closed. Empty if there is nothing, also once you have moved it away or deleted it. |
 | `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`. |
 

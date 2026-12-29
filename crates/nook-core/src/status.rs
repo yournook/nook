@@ -16,6 +16,7 @@ use crate::activity::Activity;
 use crate::by_hand::{ByHand, NewCommit, WorktreeNow};
 use crate::cause::NeedsYou;
 use crate::config::OnFail;
+use crate::conflicts::TaskConflicts;
 use crate::dependency::{Blocker, Holder};
 use crate::disk_use::DiskUse;
 use crate::during::GatesDuring;
@@ -260,6 +261,11 @@ pub struct TaskDetails {
     /// it is gone. Only the [scheduler](crate::scheduler::Scheduler::task_details) knows it.
     #[serde(default)]
     pub disk: Option<DiskUse>,
+    /// What is known about its conflicts with other tasks and with the base branch. `None` if it has
+    /// nothing that is not merged. Only the
+    /// [scheduler](crate::scheduler::Scheduler::task_details) knows it.
+    #[serde(default)]
+    pub conflicts: Option<TaskConflicts>,
     /// Where the things are that Nook has moved out of the worktree to delete them, and then did
     /// not delete, because it could not tell whether somebody needs them. Nook never deletes them.
     /// They are in here until a person has moved them away or deleted them. Only the
@@ -762,6 +768,7 @@ pub(crate) fn outline(task: Task, logs: &Path, history: History) -> TaskDetails 
         made_by_setup: { history.placed.and_then(|placed| placed.made) }
             .map_or_default(|made| made.entries),
         disk: None,
+        conflicts: None,
         kept_output: Vec::new(),
         gate_runs_since: gate_runs_since(&logs),
         logs,

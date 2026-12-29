@@ -78,6 +78,11 @@ pub enum Subject {
         /// The run of the agent, counted from 1.
         run: u32,
     },
+    /// What the agent of a run did.
+    Agent {
+        /// The run, counted from 1.
+        run: u32,
+    },
     /// The clone of another project that an agent could read.
     Repository(ChangedRepository),
 }
@@ -95,6 +100,7 @@ impl fmt::Display for Subject {
             Self::Ref { name, .. } => f.write_str(name),
             Self::Refs { refs } => write!(f, "changed branches and tags ({})", refs.len()),
             Self::Note { run } => write!(f, "note of run {run}"),
+            Self::Agent { run } => write!(f, "agent of run {run}"),
             Self::Repository(repo) => f.write_str(&repo.naming(&repo.changed)),
         }
     }
@@ -232,6 +238,8 @@ pub enum SignalKind {
     /// An earlier task whose changes the task started from has another commit now, which the
     /// task does not have.
     EarlierTaskChanged,
+    /// The base branch conflicts with the task, so the gates ran without its last changes.
+    BaseConflict,
     /// The clone of another project that an agent could read is not as it was before, or Nook does
     /// not know that, and nobody has decided about the task since.
     OtherRepositoryChanged,
@@ -306,6 +314,7 @@ pub(crate) mod samples {
                     .to_vec(),
             }),
             Some(Subject::Note { run: 2 }),
+            Some(Subject::Agent { run: 2 }),
             Some(Subject::Repository(ChangedRepository {
                 run: 2,
                 project: "api-k3x9".parse().unwrap(),

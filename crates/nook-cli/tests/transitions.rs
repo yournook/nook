@@ -1217,9 +1217,13 @@ fn tasks_that_conflict_keep_another_from_starting() {
     let list = shown(&["status"]);
     assert!(list.contains(&format!("{says} · needs you\n")), "{list}");
     let details = shown(&["status", "3"]);
-    let ways_out = "correct task 1 or task 2, or run `nook task change 3` with --not-after 1 or \
-                    --not-after 2, or give it up with `nook task drop 3`\n";
-    assert!(details.contains(ways_out), "{details}");
+    let helps = "\nwhat you can do, with what helps best first\n  \
+                 by hand                           \
+                 correct task 1 or task 2, and this one starts by itself\n  \
+                 nook task change 3 --not-after 1  starts it without the changes of task 1\n  \
+                 nook task change 3 --not-after 2  starts it without the changes of task 2\n  \
+                 nook task drop 3                  gives the task up, and keeps its branch\n";
+    assert!(details.contains(helps), "{details}");
 
     // Another change does not solve it.
     let changed = shown(&["task", "change", "3", "--priority", "urgent"]);

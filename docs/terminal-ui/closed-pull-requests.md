@@ -132,7 +132,7 @@ Nobody looks at the worktree before such a drop. So apart from ignored files, ev
 - A submodule needs objects that go with the worktree or with the temporary files of the task, keeps no reflog, or has worktrees of its own. Something that is only staged in what is left of a submodule counts too.
 - It has a change that Nook cannot commit, such as a file outside the patterns of a sparse checkout.
 - Its branch is gone, or Git does not take it for a worktree of the repository anymore.
-- Nook was stopped while it brought new changes of [earlier tasks](earlier-tasks.md) into the worktree, and has not finished that.
+- Nook was stopped while it brought new changes of [earlier tasks](../task-model.md#when-an-earlier-task-changes) or of [the base branch](../task-model.md#the-base-branch-before-the-gates) into the worktree, and has not finished that.
 
 ## What Nook says about it
 

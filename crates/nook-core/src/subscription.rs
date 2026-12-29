@@ -16,6 +16,10 @@
 //! they change. The events are handed out in batches, so that a client that is far behind catches
 //! up without the daemon reading everything at once.
 //!
+//! The merged tasks that could not be closed come after these, and later before the events. The
+//! daemon knows of a try that failed before it records the merge, so a client never
+//! shows a task that needs a person only until the next try.
+//!
 //! What its worktrees take on the disk, as far as the daemon knows it, comes in a message of its own
 //! once all of that is handed out, and again whenever it changes. Adding it up takes longer in a
 //! project with many tasks, so nothing else waits for it.
@@ -45,11 +49,11 @@ use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
 use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
 use crate::retry_stop::RetryStop;
-use crate::scheduler::{Held, Measures, PutOffs, Scheduler, moves_worktree};
+use crate::scheduler::{Held, Measures, PutOffs, Scheduler, Unclosed, moves_worktree};
 use crate::stop::Stop;
 use crate::store::EventStore;
 use crate::task::fold::fold;
-use crate::task::{Task, TaskId, TaskState};
+use crate::task::{NotClosed, Task, TaskId, TaskState};
 
 /// The most events that one batch holds.
 const BATCH: usize = 100;
@@ -85,14 +89,16 @@ pub struct LiveTasks {
     issues: Option<IssueSync>,
     no_room: Option<Box<NoRoom>>,
     put_off: BTreeMap<TaskId, String>,
+    /// Each with the event of the state that the task had.
+    not_closed: BTreeMap<TaskId, (u64, NotClosed)>,
     disk: Option<WorktreesDisk>,
 }
 
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
     /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
-    /// `retry_stop`, `issue_sync`, `no_room`, `rules_put_off`, and `worktrees_disk` replace what
-    /// they are about. Any other message is ignored.
+    /// `retry_stop`, `issue_sync`, `no_room`, `rules_put_off`, `tasks_not_closed`, and
+    /// `worktrees_disk` replace what they are about. Any other message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
@@ -112,6 +118,11 @@ impl LiveTasks {
             Response::RulesPutOff { tasks } => {
                 let tasks = tasks.into_iter();
                 self.put_off = tasks.map(|put_off| (put_off.task, put_off.why)).collect();
+            }
+            Response::TasksNotClosed { tasks } => {
+                let tasks = tasks.into_iter();
+                let tasks = tasks.map(|it| (it.task, (it.state_event, NotClosed::from(it.why))));
+                self.not_closed = tasks.collect();
             }
             Response::WorktreesDisk(disk) => self.disk = Some(disk),
             _ => {}
@@ -133,6 +144,10 @@ impl LiveTasks {
             // It can be from before a person decided. A conversation decides nothing.
             let put_off = self.put_off.get(&task.id);
             task.rule_put_off = put_off.filter(|_| task.closing.is_some()).cloned();
+            // The task may have gone on since.
+            let not_closed = self.not_closed.get(&task.id);
+            let not_closed = not_closed.filter(|(state_event, _)| *state_event == task.state_event);
+            task.not_closed = not_closed.map(|(_, why)| why.clone());
         }
     }
 
@@ -215,6 +230,10 @@ pub struct Subscription {
     put_offs: watch::Receiver<PutOffs>,
     /// The same as `stop` about the tasks of this one that are put off.
     rules_put_off: Option<Box<Response>>,
+    /// The merged tasks that could not be closed, in every project.
+    unclosed: watch::Receiver<Unclosed>,
+    /// The same as `stop` about those of this one.
+    not_closed: Option<Box<Response>>,
     /// What is known about the worktrees of all projects.
     measures: watch::Receiver<Measures>,
     /// Its revision for this project when the sum was asked for last, or `None` if an event since
@@ -238,6 +257,7 @@ impl Subscription {
         Self {
             held: scheduler.held(),
             put_offs: scheduler.put_offs(),
+            unclosed: scheduler.unclosed(),
             measures: scheduler.measures(),
             scheduler,
             project,
@@ -249,6 +269,7 @@ impl Subscription {
             issues: None,
             no_room: None,
             rules_put_off: None,
+            not_closed: None,
             revision: None,
             adding: None,
             disk: None,
@@ -333,6 +354,14 @@ impl Subscription {
                     messages.push(message);
                 }
             }
+            // Read after the events, so it knows at least of the tries before them.
+            let tasks = self.unclosed.borrow_and_update().of(&self.project);
+            let message = Response::TasksNotClosed { tasks };
+            if self.not_closed.as_deref() != Some(&message) {
+                self.not_closed = Some(Box::new(message.clone()));
+                let has_events = matches!(messages.first(), Some(Response::Event(_)));
+                messages.insert(if has_events { 0 } else { messages.len() }, message);
+            }
             let activities = self.scheduler.activities(&self.project).await;
             for (&task, &activity) in &activities {
                 if self.activities.get(&task) != Some(&activity) {
@@ -370,6 +399,7 @@ impl Subscription {
                 recorded = self.recorded.changed() => recorded,
                 held = self.held.changed() => held,
                 put_off = self.put_offs.changed() => put_off,
+                tried = self.unclosed.changed() => tried,
                 measured = self.measures.wait_for(is_new) => measured.map(drop),
                 added = added => return Some(added),
             };

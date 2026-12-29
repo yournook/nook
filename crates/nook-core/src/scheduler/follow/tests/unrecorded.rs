@@ -319,7 +319,7 @@ async fn a_task_knows_that_an_earlier_one_is_merged_wherever_that_was_cut_off() 
         assert_eq!(fixture.task().state, TaskState::Passed, "{kind}");
         fixture.record_everything_again();
 
-        fixture.round().await;
+        fixture.next_try().await;
 
         assert_eq!(fixture.task().state, TaskState::Merged, "{kind}");
         assert_eq!(fixture.status().state, PullRequestState::Merged, "{kind}");

@@ -6,6 +6,7 @@ use std::iter::empty;
 
 use super::start::{EVERY_WAY, changed, start};
 use super::*;
+use crate::cause::ActionKind;
 use crate::event::Event;
 use crate::fix::{Fault, with_added};
 use crate::prompt::LONGEST_TEXT;
@@ -209,6 +210,28 @@ async fn a_change_after_the_later_one_passed_keeps_it_from_a_pull_request() {
     assert!(fixture.is_pushed_next());
     fixture.push(id(2)).await;
     assert_eq!(fixture.shown_on_github(), "added");
+}
+
+/// The details name an update only while it is accepted.
+#[tokio::test]
+async fn an_update_waits_until_the_earlier_task_is_done_again() {
+    let fixture = Fixture::with_first().await;
+    fixture.pass_after(&[1], MORE).await;
+    fixture.change_the_first("echo better > code").await;
+    let first = async || {
+        let needs = fixture.details_of(2).await.task.needs_you.unwrap();
+        needs.actions[0].kind
+    };
+    assert_eq!(first().await, ActionKind::Update);
+
+    fixture.talk().await;
+    assert_eq!(first().await, ActionKind::CorrectOther);
+    let refused = "task 1 is running by now, and its changes are needed";
+    assert_eq!(fixture.update_error(2).await, refused);
+
+    fixture.say("echo best > code").await;
+    assert_eq!(first().await, ActionKind::Update);
+    fixture.update().await;
 }
 
 /// What a person approved is right for them with the changes that the earlier task had then.
@@ -641,6 +664,58 @@ async fn an_update_that_nook_wants_waits_until_the_project_is_started_again() {
     let _pushes = fixture.push_unasked();
     fixture.until(|task| task.pull_request.is_some()).await;
     assert_eq!(fixture.shown_on_github(), "added");
+}
+
+/// Nobody has interrupted that, so the reason is what Git says.
+#[tokio::test]
+async fn an_update_that_git_refuses_says_why() {
+    let fixture = Fixture::with_first().await;
+    fixture
+        .change_while_the_second_runs(MORE, "echo better > code")
+        .await;
+    let second = fixture.second();
+    // A person has begun a merge, which has changed no file so far.
+    let git_dir = ["rev-parse", "--absolute-git-dir"];
+    let git_dir = nook_test_support::git(&second.worktree, &git_dir);
+    let begun = Path::new(&git_dir).join("MERGE_HEAD");
+    fs::write(&begun, second.commit.unwrap() + "\n").unwrap();
+
+    fixture.scheduler.update(project(), id(2)).await.unwrap();
+
+    let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+    assert_eq!(task.state, TaskState::Error);
+    assert!(task.reason.contains("MERGE_HEAD"), "{}", task.reason);
+    assert!(begun.exists());
+}
+
+#[tokio::test]
+async fn a_commit_that_fails_says_so() {
+    let fixture = Fixture::with_gate("true");
+    let script = "echo x > added; lock=$(git rev-parse --git-common-dir)/refs/heads/nook/1.lock; \
+                  touch \"$lock\"";
+    let failed = fixture.request_after(&[], script).await;
+    let task = fixture.scheduler.wait(&project(), failed).await.unwrap();
+    assert_eq!(task.state, TaskState::Error);
+    let says = "could not commit the changes: ";
+    assert!(task.reason.starts_with(says), "{}", task.reason);
+}
+
+/// Others can merge something meanwhile. That comes in when a run takes the base branch in.
+#[tokio::test]
+async fn an_update_brings_in_no_more_of_the_base_branch_than_the_task_has() {
+    let fixture = Fixture::with_first().await;
+    fixture
+        .change_while_the_second_runs(MORE, "echo better > code")
+        .await;
+    fixture.go_on_here();
+    let main = fixture.repo.git(&["rev-parse", "main"]);
+
+    let task = fixture.update().await;
+
+    let commit = task.commit.unwrap();
+    let common = fixture.repo.git(&["merge-base", &main, &commit]);
+    assert_ne!(common, main);
+    assert_eq!(fixture.repo.git(&["show", "nook/2:code"]), "better");
 }
 
 #[tokio::test]

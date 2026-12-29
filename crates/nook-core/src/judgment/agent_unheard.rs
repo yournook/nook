@@ -5,7 +5,7 @@
 //! agent ignores them. So nothing that it did was seen, and nothing could have been refused.
 
 use super::Facts;
-use crate::event::{Signal, SignalKind};
+use crate::event::{Signal, SignalKind, Subject};
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     facts
@@ -13,7 +13,7 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
         .iter()
         .map(|(run, unheard)| Signal {
             kind: SignalKind::AgentUnheard,
-            subject: None,
+            subject: Some(Subject::Agent { run: *run }),
             detail: format!(
                 "{} never told Nook in run {run} that it had started, so Nook does not know what \
                  it did and could not have refused anything{}",

@@ -4,7 +4,7 @@
 //! | --- | --- |
 //! | Preparing | Error |
 //! | Running | Error, with how its agent ended if that daemon still knew it |
-//! | Verifying | Verifying, and its checks run again on the commit that was recorded |
+//! | Verifying | Verifying, and its checks run again on the commit that was recorded, or on the merge with the base branch if its branch has that already |
 //!
 //! Each of them becomes an Error, and nothing goes on by itself, if somebody had stopped it on
 //! purpose: the user the task or its project, or the daemon everything when it stopped in order.
@@ -25,10 +25,12 @@ use super::kept::{Kept, StopOf};
 use crate::Error;
 use crate::branch::ensure_at;
 use crate::config::Failure;
+use crate::earlier::event::Update;
 use crate::error::describe;
 use crate::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::pull_request::BaseBranch;
 use crate::reach::compare::{self, CloneRead, MAY_STILL_RUN};
 use crate::recheck;
 use crate::refs::{self, Snapshot, why_not_compared};
@@ -78,7 +80,13 @@ impl Left<'_> {
     pub(super) fn settle(&self, store: &mut EventStore) -> Result<Task, Error> {
         // Before the task ends, so that this is done again if this daemon is killed too.
         // Why the worktree cannot be opened at all is said where its settings are compared.
-        let not_moved = self.reopen().ok().and_then(|git| git.finish_move().err());
+        // Whether a merge was interrupted is left to who opens it next. For that, Git reads every file,
+        // which can run filters, and the daemon would start only after it.
+        let not_moved = { self.reopen().ok() }.and_then(|git| match git.has_old_index() {
+            Ok(true) => git.finish_move().err(),
+            Ok(false) => None,
+            Err(error) => Some(error),
+        });
         if let Some(error) = &not_moved {
             tracing::error!(
                 project = self.project.as_str(),
@@ -292,24 +300,27 @@ impl Left<'_> {
             None => { self.next_restart(store) }.map_err(|error| describe(&error)),
         };
         match restart {
-            Ok(number) => {
-                let reason = format!(
-                    "{REASON}, so the checks run again on the same commit ({number} of \
-                     {MAX_RESTARTS})"
-                );
+            Ok((number, base)) => {
+                let on = match base {
+                    Some(base) => format!("on the merge with {base}"),
+                    None => "again on the same commit".to_owned(),
+                };
+                let reason =
+                    format!("{REASON}, so the checks run {on} ({number} of {MAX_RESTARTS})");
                 StateChanged::new(self.task.state, Trigger::ChecksRestarted, reason)
             }
             Err(why) => self.crash(format!("{REASON}; {why}")),
         }
     }
 
-    /// How often the checks of the run have begun again if they do so now.
+    /// How often the checks of the run have begun again if they do so now, and the base branch if
+    /// they run on the merge with that, which the last daemon had not recorded as the commit yet.
     ///
     /// # Errors
     ///
     /// Fails if they must not, because they have too often, or because the commit that was recorded
     /// is not there to be checked.
-    fn next_restart(&self, store: &EventStore) -> Result<u32, Error> {
+    fn next_restart(&self, store: &EventStore) -> Result<(u32, Option<BaseBranch>), Error> {
         let (repo, task) = (self.git_dir, self.task);
         let history = store.history(task.id)?;
         let restarts = history.restarts();
@@ -318,27 +329,39 @@ impl Left<'_> {
                 "its checks have begun again {restarts} times already"
             )));
         }
-        // It takes a commit that nothing has recorded for the task yet.
-        if history.update.is_some() {
-            return Err(Error::other(
-                "the new changes of the earlier tasks were not brought in yet",
-            ));
-        }
-        let commit = recheck::to_check(task.id, &history)?;
-        ensure_at(repo, task.id, &task.branch, commit, "checked again").map_err(|error| {
-            match error {
-                // Its text is about a wrong name in the settings.
-                Error::BranchNotFound { branch } => Error::other(format!(
-                    "the branch {branch:?} or its commit {commit} is gone"
-                )),
-                other => other,
+        let ensure_at = |commit: &str| {
+            ensure_at(repo, task.id, &task.branch, commit, "checked again").map_err(|error| {
+                match error {
+                    // Its text is about a wrong name in the settings.
+                    Error::BranchNotFound { branch } => Error::other(format!(
+                        "the branch {branch:?} or its commit {commit} is gone"
+                    )),
+                    other => other,
+                }
+            })
+        };
+        let base = match &history.update {
+            Some(Update {
+                base: Some(base),
+                merged,
+                ..
+            }) => ensure_at(merged).is_ok().then(|| base.clone()),
+            // It takes a commit that nothing has recorded for the task yet.
+            Some(_) => {
+                return Err(Error::other(
+                    "the new changes of the earlier tasks were not brought in yet",
+                ));
             }
-        })?;
+            None => None,
+        };
+        if base.is_none() {
+            ensure_at(recheck::to_check(task.id, &history)?)?;
+        }
         if !has_worktree(repo, task)? {
             return Err(worktree_gone(task.id, &task.worktree));
         }
         self.reopen()?;
-        Ok(restarts + 1)
+        Ok((restarts + 1, base))
     }
 
     /// The end of the task that was stopped `by` somebody. `after` says how far it was, if that is

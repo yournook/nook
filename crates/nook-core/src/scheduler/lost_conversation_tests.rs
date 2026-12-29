@@ -236,10 +236,8 @@ fn a_rejection_and_a_verdict_are_not_forgotten_with_the_conversation() {
     );
 
     // An approval was for a Passed task. It does not come back with one that is Failed.
-    assert_eq!(
-        lost(End::Approved).history().stopped.unwrap().decision,
-        None
-    );
+    let stopped = lost(End::Approved).history().stopped.unwrap();
+    assert_eq!(stopped.change.decision, None);
 }
 
 #[test]

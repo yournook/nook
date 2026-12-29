@@ -156,6 +156,66 @@
         ],
         "after_run": true
       },
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "limit_reached",
+            "text": "the agent reached a limit of its plan",
+            "detail": "exit code 1",
+            "over_at_ms": 1700010000123,
+            "look_at": [
+              {
+                "type": "log",
+                "name": "test",
+                "run": 2,
+                "files": [
+                  "/n/projects/app/logs/7/run-2/check-1.stdout"
+                ]
+              },
+              {
+                "type": "log",
+                "name": "test",
+                "run": null,
+                "files": [
+                  "/n/projects/app/logs/7/pull-request/2.log"
+                ]
+              },
+              {
+                "type": "file",
+                "path": "src/lib.rs",
+                "line": 12
+              },
+              {
+                "type": "message",
+                "run": 2
+              },
+              {
+                "type": "diff"
+              },
+              {
+                "type": "page",
+                "url": "https://github.com/yournook/app/pull/40"
+              },
+              {
+                "type": "worktree",
+                "path": "/n/worktrees/app/nook-7"
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "kind": "resume",
+            "command": "nook task resume 7",
+            "does": "lets the agent go on in its conversation"
+          },
+          {
+            "kind": "on_github",
+            "command": null,
+            "does": "reopen the pull request on GitHub"
+          }
+        ]
+      },
       "title": "Fix \"it\"",
       "is_issue_closed": true
     }

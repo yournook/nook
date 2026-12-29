@@ -123,7 +123,6 @@ impl Interruption {
     }
 
     /// Whether the run has to end.
-    #[cfg(test)]
     pub(crate) fn is_requested(&self) -> bool {
         self.stop.borrow().ends_the_run()
     }

@@ -12,7 +12,7 @@ use nook_core::event::Event;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Response, TaskActivity};
 use nook_core::subscription::LiveTasks;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::task::{NotClosed, Task, TaskId, TaskState};
 use nook_core::ui_settings::{InUse, Said, Setting};
 use nook_core::usage::Usage;
 use ratatui::layout::Position;
@@ -553,6 +553,12 @@ impl App {
                     let known = live.task(task).and_then(|task| task.rule_put_off.as_ref());
                     now.map(|put_off| &put_off.why) != known
                 }
+                Response::TasksNotClosed { tasks } => {
+                    let now = tasks.iter().find(|not_closed| not_closed.task == task);
+                    let now = now.map(|not_closed| NotClosed::from(not_closed.why.clone()));
+                    let known = live.task(task).and_then(|task| task.not_closed.as_ref());
+                    now.as_ref() != known
+                }
                 _ => false,
             };
             if let Some(details) = &mut self.details
@@ -583,6 +589,9 @@ impl App {
             Update::Message(Response::Activity(TaskActivity { task, .. })) => {
                 on_screen != Some(*task)
             }
+            // The first try to close a merged task can fail without a word, and no event says that
+            // a later one failed too.
+            Update::Message(Response::TasksNotClosed { .. }) => true,
             _ => false,
         };
         let was_lost = matches!(space.link, Link::Lost(_));

@@ -1064,7 +1064,7 @@ pub enum Response {
     /// The answer to [`Request::DecideTask`].
     TaskDecided {
         /// The task as it is then.
-        task: TaskReport,
+        task: Box<TaskReport>,
         /// Whether Nook now pushes the task to a pull request without being asked.
         is_pushed: bool,
     },
@@ -1181,6 +1181,11 @@ pub enum Response {
     RulesPutOff {
         /// One for each task about which they cannot decide now, ordered by ID.
         tasks: Vec<RulePutOff>,
+    },
+    /// The merged tasks that Nook could not close, in a subscription. It tries again.
+    TasksNotClosed {
+        /// One for each of them, ordered by ID.
+        tasks: Vec<TaskNotClosed>,
     },
     /// What the worktrees of a project take on the disk, in a subscription.
     WorktreesDisk(WorktreesDisk),

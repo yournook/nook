@@ -47,6 +47,7 @@ mod issues;
 mod job_log;
 mod label;
 mod names;
+mod not_closed;
 mod one_daemon;
 mod plan_issues;
 mod priority;
@@ -54,6 +55,7 @@ mod rerun;
 mod sparse;
 mod start;
 mod submodules;
+mod take_in;
 mod teardown;
 mod unrecorded;
 
@@ -127,6 +129,10 @@ impl Fixture {
         repo.commit("initial commit");
         github.be_origin_of(&repo);
         home.register_project("app", repo.path());
+        // The tests here are about what a person or the agent merges. Those of `take_in.rs` turn it
+        // on again. Not in the project, because some add a `[worktree]` of their own there.
+        let settings = home.nook_dir().join("nook.toml");
+        fs::write(settings, "[worktree]\ntake_in_base = false\n").unwrap();
         Self::in_home(home)
     }
 

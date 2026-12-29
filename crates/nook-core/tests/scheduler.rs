@@ -815,9 +815,17 @@ async fn a_retry_keeps_the_settings_that_the_worktree_was_prepared_with() {
 }
 
 /// The daemon was killed after it had created the worktree and before it recorded that.
+///
+/// The base branch is not taken in, or the diff would start at its newest commit.
 #[tokio::test]
 async fn a_retry_uses_a_worktree_whose_base_commit_was_not_recorded() {
     let mut fixture = Fixture::new(1);
+    let path = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(path).unwrap();
+    fixture
+        .repo
+        .write_nook_toml(&format!("{text}[worktree]\ntake_in_base = false\n"))
+        .commit("leave the base branch where it is");
     fixture.let_agent_succeed();
     let base_commit = fixture.repo.head();
     let id = fixture.cut_short("fake").id;

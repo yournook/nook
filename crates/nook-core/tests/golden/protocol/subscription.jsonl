@@ -17,6 +17,7 @@
       "worktree": "/n/worktrees/app/nook-7",
       "state": "verifying",
       "reason": "the agent exited",
+      "stopped_by": "preparation",
       "prompt": "fix \"it\"\nnow",
       "has_own_prompt": true,
       "interactive": true,
@@ -404,6 +405,7 @@
       "worktree": "/n/worktrees/app/nook-7",
       "state": "verifying",
       "reason": "the agent exited",
+      "stopped_by": "preparation",
       "prompt": null,
       "has_own_prompt": true,
       "interactive": true,
@@ -836,6 +838,21 @@
     {
       "task": 7,
       "why": "Nook could not drop the task yet, and tries again"
+    }
+  ]
+}
+{
+  "type": "tasks_not_closed",
+  "tasks": [
+    {
+      "task": 7,
+      "state_event": 41,
+      "why": "the worktree has a file that Nook does not know"
+    },
+    {
+      "task": 8,
+      "state_event": 43,
+      "why": null
     }
   ]
 }

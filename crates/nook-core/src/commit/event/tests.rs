@@ -1,6 +1,7 @@
 use super::CommitRecorded;
 use super::samples::sample_diff;
 use crate::by_hand::samples::sample_by_hand;
+use crate::earlier::event::samples::sample_base_conflict;
 use crate::event::{BuiltOn, CommitsFound, Event};
 use crate::store::fixture::{Fixture, created};
 
@@ -28,18 +29,22 @@ fn what_a_run_came_to_is_recorded_as_a_whole_or_not_at_all() {
         without_base: false,
     };
     let result = || (&commit, Some(found.clone()));
-    let recorded = store.record_result(id, Some(taken.clone()), result(), &sample_diff());
+    let unsolved = sample_base_conflict();
+    let changes = || Some((taken.clone(), Some(unsolved.clone())));
+    let recorded = store.record_result(id, changes(), result(), &sample_diff());
     recorded.unwrap_err();
     assert_eq!(store.events(id).unwrap().len(), 1);
 
     let accepts = store.conn().execute_batch("DROP TRIGGER refusal");
     accepts.unwrap();
-    let recorded = store.record_result(id, Some(taken.clone()), result(), &sample_diff());
+    let recorded = store.record_result(id, changes(), result(), &sample_diff());
     recorded.unwrap();
+    assert_eq!(store.task(id).unwrap().base_conflict(), Some(&unsolved));
     let events = store.events(id).unwrap().into_iter().skip(1);
     let events: Vec<_> = events.map(|recorded| recorded.event).collect();
     let expected = [
         Event::ChangesTaken(taken),
+        Event::UpdateConflicted(Box::new(unsolved)),
         Event::CommitRecorded(commit),
         Event::CommitsFound(found),
         Event::DiffSummaryRecorded(sample_diff()),

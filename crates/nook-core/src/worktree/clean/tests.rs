@@ -7,7 +7,7 @@ use nook_test_support::{TempHome, TestRepo};
 
 use super::{
     branch_commit, can_be_read, canonical, check_no_changes, check_nothing_remains, delete_branch,
-    has_worktree, is_listed, is_locked, remove_worktree,
+    has_worktree, is_detached, is_listed, is_locked, is_on_another_branch, remove_worktree,
 };
 use crate::Error;
 use crate::event::{CopiedFile, WorktreePrepared};
@@ -200,6 +200,33 @@ fn a_task_has_its_worktree_only_on_its_branch_and_nobody_can_tell_if_git_cannot_
     symlink("gitdir", &pointer).unwrap();
     let error = has_worktree(&task).unwrap_err();
     assert!(error.to_string().contains("gitdir"), "{error}");
+}
+
+/// In the middle of a rebase, Git has no branch for it, but it is still that of the task.
+#[test]
+fn a_worktree_is_on_another_branch_or_on_none_only_if_it_is_there() {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write("file", "one").commit("one");
+    let mut task = task(TaskState::Failed);
+    task.worktree = home.path().join("worktree");
+    let found = || {
+        let is_on_another = is_on_another_branch(repo.path(), &task).unwrap();
+        (is_on_another, is_detached(repo.path(), &task).unwrap())
+    };
+    let (on_another, detached, neither) = ((true, false), (false, true), (false, false));
+    // The repository itself is on another one.
+    assert_eq!(found(), neither);
+    let worktree = task.worktree.to_str().unwrap();
+    repo.git(&["worktree", "add", "-q", "-b", &task.branch, worktree]);
+    assert_eq!(found(), neither);
+    repo.git(&["-C", worktree, "switch", "-q", "--detach"]);
+    assert_eq!(found(), detached);
+    repo.git(&["-C", worktree, "switch", "-q", "-c", "other"]);
+    assert_eq!(found(), on_another);
+
+    fs::remove_dir_all(&task.worktree).unwrap();
+    assert_eq!(found(), neither);
 }
 
 #[test]

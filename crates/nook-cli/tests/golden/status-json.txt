@@ -27,7 +27,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     },
     {
       "id": 2,
@@ -45,7 +46,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     },
     {
       "id": 3,
@@ -63,7 +65,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     },
     {
       "id": 4,
@@ -81,7 +84,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     },
     {
       "id": 5,
@@ -99,7 +103,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     },
     {
       "id": 6,
@@ -117,7 +122,73 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "gate_failed",
+            "text": "a gate did not pass",
+            "detail": "checks failed: \"test\" exited with code 101, \"lint\" was killed by signal 9, \"e2e\" timed out after 600s",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "log",
+                "name": "test",
+                "run": 1,
+                "files": [
+                  "/home/dev/.nook/projects/app/logs/6/check-2.stdout",
+                  "/home/dev/.nook/projects/app/logs/6/check-2.stderr"
+                ]
+              },
+              {
+                "type": "log",
+                "name": "lint",
+                "run": 1,
+                "files": [
+                  "/home/dev/.nook/projects/app/logs/6/check-3.stdout",
+                  "/home/dev/.nook/projects/app/logs/6/check-3.stderr"
+                ]
+              },
+              {
+                "type": "log",
+                "name": "e2e",
+                "run": 1,
+                "files": [
+                  "/home/dev/.nook/projects/app/logs/6/check-4.stdout",
+                  "/home/dev/.nook/projects/app/logs/6/check-4.stderr"
+                ]
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "kind": "fix",
+            "command": "nook task fix 6",
+            "does": "gives the agent what is wrong, with the end of the logs"
+          },
+          {
+            "kind": "wait",
+            "command": null,
+            "does": "wait with `nook task recheck 6 --more-time`, which runs the gates that ran out of time again, with more of it: all 3 slots are in use"
+          },
+          {
+            "kind": "retry",
+            "command": "nook task retry 6",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+          },
+          {
+            "kind": "wait",
+            "command": null,
+            "does": "wait with `nook task recheck 6`, which runs the gates again, without the agent: all 3 slots are in use"
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 6",
+            "does": "gives the task up, and keeps its branch"
+          }
+        ]
+      }
     },
     {
       "id": 7,
@@ -135,7 +206,40 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "unknown",
+            "text": "Nook does not know for sure what stopped it",
+            "detail": "setup exited with code 1:\nno \u001b[31mlockfile\n",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "log",
+                "name": "setup",
+                "run": 1,
+                "files": [
+                  "/home/dev/.nook/projects/app/logs/7/setup.stdout",
+                  "/home/dev/.nook/projects/app/logs/7/setup.stderr"
+                ]
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "kind": "retry",
+            "command": "nook task retry 7",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 7",
+            "does": "gives the task up, and keeps its branch"
+          }
+        ]
+      }
     },
     {
       "id": 8,
@@ -153,7 +257,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     },
     {
       "id": 9,
@@ -171,7 +276,62 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "nothing_changed",
+            "text": "the agent changed nothing",
+            "detail": "every check passed, but nothing changed compared to the base commit ba5e",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "message",
+                "run": 1
+              },
+              {
+                "type": "file",
+                "path": "src/lib.rs",
+                "line": null
+              },
+              {
+                "type": "file",
+                "path": "src/lib.rs",
+                "line": 12
+              },
+              {
+                "type": "diff"
+              },
+              {
+                "type": "log",
+                "name": "fmt",
+                "run": 1,
+                "files": [
+                  "/home/dev/.nook/projects/app/logs/9/check-1.stdout",
+                  "/home/dev/.nook/projects/app/logs/9/check-1.stderr"
+                ]
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "kind": "approve",
+            "command": "nook task approve 9",
+            "does": "accepts that nothing was to change"
+          },
+          {
+            "kind": "reject",
+            "command": "nook task reject 9 --reason TEXT",
+            "does": "says that the result is not good, and why"
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 9",
+            "does": "gives the task up, and keeps its branch"
+          }
+        ]
+      }
     },
     {
       "id": 10,
@@ -189,7 +349,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     },
     {
       "id": 11,
@@ -207,7 +368,34 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "rejected",
+            "text": "a person rejected the changes",
+            "detail": "not wanted:\n\u001b[31mred",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "diff"
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "kind": "retry",
+            "command": "nook task retry 11",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 11",
+            "does": "gives the task up, and keeps its branch"
+          }
+        ]
+      }
     },
     {
       "id": 12,
@@ -225,7 +413,50 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "review",
+            "text": "the changes need your decision",
+            "detail": "the gate \"mutants\" exited with code 2",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "log",
+                "name": "mutants",
+                "run": 1,
+                "files": [
+                  "/home/dev/.nook/projects/app/logs/12/check-2.stdout",
+                  "/home/dev/.nook/projects/app/logs/12/check-2.stderr"
+                ]
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "kind": "approve",
+            "command": "nook task approve 12",
+            "does": "accepts the changes as they are"
+          },
+          {
+            "kind": "reject",
+            "command": "nook task reject 12 --reason TEXT",
+            "does": "says that the result is not good, and why"
+          },
+          {
+            "kind": "wait",
+            "command": null,
+            "does": "wait with `nook task recheck 12`, which runs the gates again, without the agent: all 3 slots are in use"
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 12",
+            "does": "gives the task up, and keeps its branch"
+          }
+        ]
+      }
     },
     {
       "id": 13,
@@ -243,7 +474,46 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "review",
+            "text": "the changes need your decision",
+            "detail": "every check passed, but the risk is high because src/lib.rs changed (public API)",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "file",
+                "path": "src/lib.rs",
+                "line": null
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "kind": "approve",
+            "command": "nook task approve 13",
+            "does": "accepts the changes as they are"
+          },
+          {
+            "kind": "reject",
+            "command": "nook task reject 13 --reason TEXT",
+            "does": "says that the result is not good, and why"
+          },
+          {
+            "kind": "wait",
+            "command": null,
+            "does": "wait with `nook task recheck 13`, which runs the gates again, without the agent: all 3 slots are in use"
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 13",
+            "does": "gives the task up, and keeps its branch"
+          }
+        ]
+      }
     },
     {
       "id": 14,
@@ -261,7 +531,72 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "pull_request_conflict",
+            "text": "the pull request conflicts with its base branch",
+            "detail": "main",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "page",
+                "url": "https://github.com/yournook/app/pull/40"
+              }
+            ]
+          },
+          {
+            "kind": "changes_requested",
+            "text": "changes were requested on the pull request",
+            "detail": "by mika",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "page",
+                "url": "https://github.com/yournook/app/pull/40"
+              }
+            ]
+          },
+          {
+            "kind": "ci_cut_off",
+            "text": "CI did not finish",
+            "detail": "cut off 2 times, maybe by the code: test",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "log",
+                "name": "test",
+                "run": null,
+                "files": [
+                  "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
+                ]
+              },
+              {
+                "type": "page",
+                "url": "https://github.com/yournook/app/pull/40"
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "kind": "fix",
+            "command": "nook task fix 14",
+            "does": "gives the agent what is wrong, with the end of the logs"
+          },
+          {
+            "kind": "rerun_ci",
+            "command": "nook task rerun-ci 14",
+            "does": "runs the checks on GitHub again"
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 14",
+            "does": "gives the task up, and keeps its branch"
+          }
+        ]
+      }
     },
     {
       "id": 15,
@@ -279,7 +614,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     },
     {
       "id": 16,
@@ -305,7 +641,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     },
     {
       "id": 17,
@@ -331,7 +668,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     },
     {
       "id": 18,
@@ -349,7 +687,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     },
     {
       "id": 19,
@@ -367,7 +706,45 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "unknown",
+            "text": "Nook does not know for sure what stopped it",
+            "detail": "stopped by the user",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "log",
+                "name": "test",
+                "run": 1,
+                "files": [
+                  "/home/dev/.nook/projects/app/logs/19/check-3.stdout",
+                  "/home/dev/.nook/projects/app/logs/19/check-3.stderr"
+                ]
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "kind": "retry",
+            "command": "nook task retry 19",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+          },
+          {
+            "kind": "wait",
+            "command": null,
+            "does": "wait with `nook task recheck 19`, which runs the gates again, without the agent: all 3 slots are in use"
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 19",
+            "does": "gives the task up, and keeps its branch"
+          }
+        ]
+      }
     },
     {
       "id": 20,
@@ -385,7 +762,50 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "gate_failed",
+            "text": "a gate did not pass",
+            "detail": "checks failed: \"clippy\" exited with code 101",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "log",
+                "name": "clippy",
+                "run": 1,
+                "files": [
+                  "/home/dev/.nook/projects/app/logs/20/check-2.stdout",
+                  "/home/dev/.nook/projects/app/logs/20/check-2.stderr"
+                ]
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "kind": "fix",
+            "command": "nook task fix 20",
+            "does": "gives the agent what is wrong, with the end of the logs"
+          },
+          {
+            "kind": "retry",
+            "command": "nook task retry 20",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+          },
+          {
+            "kind": "wait",
+            "command": null,
+            "does": "wait with `nook task recheck 20`, which runs the gates again, without the agent: all 3 slots are in use"
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 20",
+            "does": "gives the task up, and keeps its branch"
+          }
+        ]
+      }
     },
     {
       "id": 21,
@@ -403,7 +823,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     },
     {
       "id": 22,
@@ -442,7 +863,35 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "stuck_behind",
+            "text": "a task that it waits for was dropped or cleaned",
+            "detail": "waits for task 8 (cleaned, so it never passes), task 11 (failed)",
+            "over_at_ms": null,
+            "look_at": []
+          }
+        ],
+        "actions": [
+          {
+            "kind": "change",
+            "command": "nook task change 22 --not-after 8",
+            "does": "does not let it wait for what was given up"
+          },
+          {
+            "kind": "behind",
+            "command": "nook task behind 8",
+            "does": "shows what helps all that wait for task 8"
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 22",
+            "does": "gives the task up, and keeps its branch"
+          }
+        ]
+      }
     },
     {
       "id": 23,
@@ -460,7 +909,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     }
   ],
   "next": {
@@ -509,6 +959,7 @@ $ nook status 1 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -618,6 +1069,7 @@ $ nook status 2 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-2",
     "agent": "plain",
     "interactive": false,
@@ -730,6 +1182,7 @@ $ nook status 3 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/feature-login",
     "agent": "pstack",
     "interactive": false,
@@ -856,6 +1309,7 @@ $ nook status 4 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-4",
     "agent": "plain",
     "interactive": false,
@@ -1017,6 +1471,7 @@ $ nook status 5 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-5",
     "agent": "plain",
     "interactive": false,
@@ -1171,10 +1626,76 @@ $ nook status 6 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "gate_failed",
+          "text": "a gate did not pass",
+          "detail": "checks failed: \"test\" exited with code 101, \"lint\" was killed by signal 9, \"e2e\" timed out after 600s",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "log",
+              "name": "test",
+              "run": 1,
+              "files": [
+                "/home/dev/.nook/projects/app/logs/6/check-2.stdout",
+                "/home/dev/.nook/projects/app/logs/6/check-2.stderr"
+              ]
+            },
+            {
+              "type": "log",
+              "name": "lint",
+              "run": 1,
+              "files": [
+                "/home/dev/.nook/projects/app/logs/6/check-3.stdout",
+                "/home/dev/.nook/projects/app/logs/6/check-3.stderr"
+              ]
+            },
+            {
+              "type": "log",
+              "name": "e2e",
+              "run": 1,
+              "files": [
+                "/home/dev/.nook/projects/app/logs/6/check-4.stdout",
+                "/home/dev/.nook/projects/app/logs/6/check-4.stderr"
+              ]
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "kind": "fix",
+          "command": "nook task fix 6",
+          "does": "gives the agent what is wrong, with the end of the logs"
+        },
+        {
+          "kind": "wait",
+          "command": null,
+          "does": "wait with `nook task recheck 6 --more-time`, which runs the gates that ran out of time again, with more of it: all 3 slots are in use"
+        },
+        {
+          "kind": "retry",
+          "command": "nook task retry 6",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+        },
+        {
+          "kind": "wait",
+          "command": null,
+          "does": "wait with `nook task recheck 6`, which runs the gates again, without the agent: all 3 slots are in use"
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 6",
+          "does": "gives the task up, and keeps its branch"
+        }
+      ]
+    },
     "worktree": "/home/dev/.nook/worktrees/app/nook-6",
     "agent": "plain",
     "interactive": false,
-    "prompt": null,
+    "prompt": "fix the login",
     "issue": null,
     "issue_change": {
       "state": "open",
@@ -1194,7 +1715,7 @@ $ nook status 6 --json
         "repositories": null,
         "repositories_changed": null,
         "resumed": false,
-        "prompt": null,
+        "prompt": "fix the login",
         "agent_prompt": null,
         "added": {
           "args": [],
@@ -1215,7 +1736,13 @@ $ nook status 6 --json
         "gates_during": null
       }
     ],
-    "asked": [],
+    "asked": [
+      {
+        "text": "fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -1400,10 +1927,43 @@ $ nook status 7 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "unknown",
+          "text": "Nook does not know for sure what stopped it",
+          "detail": "setup exited with code 1:\nno \u001b[31mlockfile\n",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "log",
+              "name": "setup",
+              "run": 1,
+              "files": [
+                "/home/dev/.nook/projects/app/logs/7/setup.stdout",
+                "/home/dev/.nook/projects/app/logs/7/setup.stderr"
+              ]
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "kind": "retry",
+          "command": "nook task retry 7",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 7",
+          "does": "gives the task up, and keeps its branch"
+        }
+      ]
+    },
     "worktree": "/home/dev/.nook/worktrees/app/nook-7",
     "agent": "plain",
     "interactive": false,
-    "prompt": null,
+    "prompt": "fix the login",
     "issue": null,
     "issue_change": {
       "state": "open",
@@ -1423,7 +1983,7 @@ $ nook status 7 --json
         "repositories": null,
         "repositories_changed": null,
         "resumed": false,
-        "prompt": null,
+        "prompt": "fix the login",
         "agent_prompt": null,
         "added": {
           "args": [],
@@ -1444,7 +2004,13 @@ $ nook status 7 --json
         "gates_during": null
       }
     ],
-    "asked": [],
+    "asked": [
+      {
+        "text": "fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": null,
     "commit": null,
     "commits_by_hand": [],
@@ -1512,6 +2078,7 @@ $ nook status 8 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-8",
     "agent": "plain",
     "interactive": false,
@@ -1643,6 +2210,61 @@ $ nook status 9 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "nothing_changed",
+          "text": "the agent changed nothing",
+          "detail": "every check passed, but nothing changed compared to the base commit ba5e",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "message",
+              "run": 1
+            },
+            {
+              "type": "file",
+              "path": "src/lib.rs",
+              "line": null
+            },
+            {
+              "type": "file",
+              "path": "src/lib.rs",
+              "line": 12
+            },
+            {
+              "type": "diff"
+            },
+            {
+              "type": "log",
+              "name": "fmt",
+              "run": 1,
+              "files": [
+                "/home/dev/.nook/projects/app/logs/9/check-1.stdout",
+                "/home/dev/.nook/projects/app/logs/9/check-1.stderr"
+              ]
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "kind": "approve",
+          "command": "nook task approve 9",
+          "does": "accepts that nothing was to change"
+        },
+        {
+          "kind": "reject",
+          "command": "nook task reject 9 --reason TEXT",
+          "does": "says that the result is not good, and why"
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 9",
+          "does": "gives the task up, and keeps its branch"
+        }
+      ]
+    },
     "worktree": "/home/dev/.nook/worktrees/app/nook-9",
     "agent": "plain",
     "interactive": false,
@@ -1882,6 +2504,7 @@ $ nook status 10 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-10",
     "agent": "plain",
     "interactive": false,
@@ -2126,10 +2749,37 @@ $ nook status 11 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "rejected",
+          "text": "a person rejected the changes",
+          "detail": "not wanted:\n\u001b[31mred",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "diff"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "kind": "retry",
+          "command": "nook task retry 11",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 11",
+          "does": "gives the task up, and keeps its branch"
+        }
+      ]
+    },
     "worktree": "/home/dev/.nook/worktrees/app/nook-11",
     "agent": "plain",
     "interactive": false,
-    "prompt": null,
+    "prompt": "fix the login",
     "issue": null,
     "issue_change": {
       "state": "open",
@@ -2149,7 +2799,7 @@ $ nook status 11 --json
         "repositories": null,
         "repositories_changed": null,
         "resumed": false,
-        "prompt": null,
+        "prompt": "fix the login",
         "agent_prompt": null,
         "added": {
           "args": [],
@@ -2170,7 +2820,13 @@ $ nook status 11 --json
         "gates_during": null
       }
     ],
-    "asked": [],
+    "asked": [
+      {
+        "text": "fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2370,6 +3026,49 @@ $ nook status 12 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "review",
+          "text": "the changes need your decision",
+          "detail": "the gate \"mutants\" exited with code 2",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "log",
+              "name": "mutants",
+              "run": 1,
+              "files": [
+                "/home/dev/.nook/projects/app/logs/12/check-2.stdout",
+                "/home/dev/.nook/projects/app/logs/12/check-2.stderr"
+              ]
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "kind": "approve",
+          "command": "nook task approve 12",
+          "does": "accepts the changes as they are"
+        },
+        {
+          "kind": "reject",
+          "command": "nook task reject 12 --reason TEXT",
+          "does": "says that the result is not good, and why"
+        },
+        {
+          "kind": "wait",
+          "command": null,
+          "does": "wait with `nook task recheck 12`, which runs the gates again, without the agent: all 3 slots are in use"
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 12",
+          "does": "gives the task up, and keeps its branch"
+        }
+      ]
+    },
     "worktree": "/home/dev/.nook/worktrees/app/nook-12",
     "agent": "plain",
     "interactive": false,
@@ -2558,6 +3257,45 @@ $ nook status 13 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "review",
+          "text": "the changes need your decision",
+          "detail": "every check passed, but the risk is high because src/lib.rs changed (public API)",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "file",
+              "path": "src/lib.rs",
+              "line": null
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "kind": "approve",
+          "command": "nook task approve 13",
+          "does": "accepts the changes as they are"
+        },
+        {
+          "kind": "reject",
+          "command": "nook task reject 13 --reason TEXT",
+          "does": "says that the result is not good, and why"
+        },
+        {
+          "kind": "wait",
+          "command": null,
+          "does": "wait with `nook task recheck 13`, which runs the gates again, without the agent: all 3 slots are in use"
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 13",
+          "does": "gives the task up, and keeps its branch"
+        }
+      ]
+    },
     "worktree": "/home/dev/.nook/worktrees/app/nook-13",
     "agent": "plain",
     "interactive": false,
@@ -2744,6 +3482,71 @@ $ nook status 14 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "pull_request_conflict",
+          "text": "the pull request conflicts with its base branch",
+          "detail": "main",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "page",
+              "url": "https://github.com/yournook/app/pull/40"
+            }
+          ]
+        },
+        {
+          "kind": "changes_requested",
+          "text": "changes were requested on the pull request",
+          "detail": "by mika",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "page",
+              "url": "https://github.com/yournook/app/pull/40"
+            }
+          ]
+        },
+        {
+          "kind": "ci_cut_off",
+          "text": "CI did not finish",
+          "detail": "cut off 2 times, maybe by the code: test",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "log",
+              "name": "test",
+              "run": null,
+              "files": [
+                "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
+              ]
+            },
+            {
+              "type": "page",
+              "url": "https://github.com/yournook/app/pull/40"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "kind": "fix",
+          "command": "nook task fix 14",
+          "does": "gives the agent what is wrong, with the end of the logs"
+        },
+        {
+          "kind": "rerun_ci",
+          "command": "nook task rerun-ci 14",
+          "does": "runs the checks on GitHub again"
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 14",
+          "does": "gives the task up, and keeps its branch"
+        }
+      ]
+    },
     "worktree": "/home/dev/.nook/worktrees/app/nook-14",
     "agent": "plain",
     "interactive": false,
@@ -2937,6 +3740,7 @@ $ nook status 15 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-15",
     "agent": "plain",
     "interactive": false,
@@ -3130,6 +3934,7 @@ $ nook status 16 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-16",
     "agent": "plain",
     "interactive": false,
@@ -3304,6 +4109,7 @@ $ nook status 17 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-17",
     "agent": "plain",
     "interactive": false,
@@ -3470,6 +4276,7 @@ $ nook status 18 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-18",
     "agent": "plain",
     "interactive": false,
@@ -3665,10 +4472,48 @@ $ nook status 19 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "unknown",
+          "text": "Nook does not know for sure what stopped it",
+          "detail": "stopped by the user",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "log",
+              "name": "test",
+              "run": 1,
+              "files": [
+                "/home/dev/.nook/projects/app/logs/19/check-3.stdout",
+                "/home/dev/.nook/projects/app/logs/19/check-3.stderr"
+              ]
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "kind": "retry",
+          "command": "nook task retry 19",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+        },
+        {
+          "kind": "wait",
+          "command": null,
+          "does": "wait with `nook task recheck 19`, which runs the gates again, without the agent: all 3 slots are in use"
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 19",
+          "does": "gives the task up, and keeps its branch"
+        }
+      ]
+    },
     "worktree": "/home/dev/.nook/worktrees/app/nook-19",
     "agent": "plain",
     "interactive": false,
-    "prompt": null,
+    "prompt": "fix the login",
     "issue": null,
     "issue_change": {
       "state": "open",
@@ -3688,7 +4533,7 @@ $ nook status 19 --json
         "repositories": null,
         "repositories_changed": null,
         "resumed": false,
-        "prompt": null,
+        "prompt": "fix the login",
         "agent_prompt": null,
         "added": {
           "args": [],
@@ -3709,7 +4554,13 @@ $ nook status 19 --json
         "gates_during": null
       }
     ],
-    "asked": [],
+    "asked": [
+      {
+        "text": "fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -3865,10 +4716,53 @@ $ nook status 20 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "gate_failed",
+          "text": "a gate did not pass",
+          "detail": "checks failed: \"clippy\" exited with code 101",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "log",
+              "name": "clippy",
+              "run": 1,
+              "files": [
+                "/home/dev/.nook/projects/app/logs/20/check-2.stdout",
+                "/home/dev/.nook/projects/app/logs/20/check-2.stderr"
+              ]
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "kind": "fix",
+          "command": "nook task fix 20",
+          "does": "gives the agent what is wrong, with the end of the logs"
+        },
+        {
+          "kind": "retry",
+          "command": "nook task retry 20",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+        },
+        {
+          "kind": "wait",
+          "command": null,
+          "does": "wait with `nook task recheck 20`, which runs the gates again, without the agent: all 3 slots are in use"
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 20",
+          "does": "gives the task up, and keeps its branch"
+        }
+      ]
+    },
     "worktree": "/home/dev/.nook/worktrees/app/nook-20",
     "agent": "plain",
     "interactive": false,
-    "prompt": null,
+    "prompt": "fix the login",
     "issue": null,
     "issue_change": {
       "state": "open",
@@ -3888,7 +4782,7 @@ $ nook status 20 --json
         "repositories": null,
         "repositories_changed": null,
         "resumed": false,
-        "prompt": null,
+        "prompt": "fix the login",
         "agent_prompt": null,
         "added": {
           "args": [],
@@ -3909,7 +4803,13 @@ $ nook status 20 --json
         "gates_during": null
       }
     ],
-    "asked": [],
+    "asked": [
+      {
+        "text": "fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -4072,6 +4972,7 @@ $ nook status 21 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-21",
     "agent": "plain",
     "interactive": false,
@@ -4300,6 +5201,34 @@ $ nook status 22 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "stuck_behind",
+          "text": "a task that it waits for was dropped or cleaned",
+          "detail": "waits for task 8 (cleaned, so it never passes), task 11 (failed)",
+          "over_at_ms": null,
+          "look_at": []
+        }
+      ],
+      "actions": [
+        {
+          "kind": "change",
+          "command": "nook task change 22 --not-after 8",
+          "does": "does not let it wait for what was given up"
+        },
+        {
+          "kind": "behind",
+          "command": "nook task behind 8",
+          "does": "shows what helps all that wait for task 8"
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 22",
+          "does": "gives the task up, and keeps its branch"
+        }
+      ]
+    },
     "worktree": "/home/dev/.nook/worktrees/app/nook-22",
     "agent": "plain",
     "interactive": false,
@@ -4403,6 +5332,7 @@ $ nook status 23 --json
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-23",
     "agent": "plain",
     "interactive": false,

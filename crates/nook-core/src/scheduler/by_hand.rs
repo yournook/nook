@@ -338,7 +338,7 @@ impl Scheduler {
             running.as_ref().ok_or_else(Error::daemon_stopping)?;
             let now = store.task(task.id)?;
             if is_same_wait(&now, task) {
-                start::give_back(&mut store, &now, stop, &why)?;
+                start::give_back(&mut store, &now, stop.change, &why)?;
             }
         }
         // No run of it ends, so nothing else tells those who wait for the task.

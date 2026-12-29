@@ -89,7 +89,7 @@ fn give_agents(app: &mut App, names: &[&str]) {
 fn done(app: &mut App, (form, purpose, request): (u64, super::Purpose, Request), task: TaskReport) {
     let response = match request {
         Request::DecideTask { .. } => Response::TaskDecided {
-            task,
+            task: Box::new(task),
             is_pushed: false,
         },
         _ => Response::Task(task),
@@ -1046,6 +1046,26 @@ fn an_approved_task_with_changes_stays_chosen_for_its_pull_request() {
 }
 
 #[test]
+fn after_the_approval_of_a_task_without_changes_the_board_goes_to_the_next_one() {
+    let mut app = board(TaskState::NeedsReview, (120, 34));
+    let without_changes = |state| Task {
+        commit: None,
+        ..task(1, state, "why", 1)
+    };
+    put(&mut app, without_changes(TaskState::NeedsReview));
+    type_keys(&mut app, "a");
+    screen(&mut app, (120, 34));
+    let shown = results(&without_changes(TaskState::NeedsReview));
+    give_results(&mut app, shown);
+    screen(&mut app, (120, 34));
+    press(&mut app, KeyCode::Enter);
+    let sent = only_request(&mut app);
+    done(&mut app, sent, without_changes(TaskState::Passed).into());
+
+    assert_eq!(app.spaces.shown().selected, Some(id(2)));
+}
+
+#[test]
 fn a_decision_names_the_run_that_was_shown() {
     let decided_run = |app: &mut App| {
         press(app, KeyCode::Enter);
@@ -1098,7 +1118,7 @@ fn after_an_approval_the_message_asks_for_no_key_if_nook_pushes_the_task() {
     ] {
         let task = task.clone();
         let decided = Response::TaskDecided {
-            task: task.into(),
+            task: Box::new(task.into()),
             is_pushed,
         };
         let said = format!("Approved task 1. {says} Nothing is merged.");

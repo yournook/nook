@@ -33,7 +33,7 @@ pub(crate) fn all() -> Samples {
             },
         ],
         responses: vec![Response::TaskDecided {
-            task: sample_task(),
+            task: Box::new(sample_task()),
             is_pushed: true,
         }],
         ..Samples::default()

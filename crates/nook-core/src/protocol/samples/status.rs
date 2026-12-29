@@ -6,6 +6,7 @@ use crate::account::event::samples::sample_account;
 use crate::agent::event::samples::sample_extended;
 use crate::by_hand::WorktreeNow;
 use crate::by_hand::samples::sample_by_hand;
+use crate::cause::samples::sample_needs_you;
 use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
 use crate::dependency::Holder;
@@ -84,6 +85,7 @@ pub(crate) fn sample_task() -> TaskReport {
         }),
         from_file: Some(Box::new((*sample_from_file()).into())),
         by_hand: Some(Box::new(sample_by_hand())),
+        needs_you: Some(Box::new(sample_needs_you())),
     }
 }
 

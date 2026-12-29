@@ -6,7 +6,7 @@ use super::{Change, Label, id_in, repository_of_issue};
 use crate::activity::Activity;
 use crate::dependency::{Blocker, BlockerStatus, Holder};
 use crate::earlier::Earlier;
-use crate::earlier::event::samples::sample_conflict;
+use crate::earlier::event::samples::{sample_base_conflict, sample_conflict};
 use crate::event::{PullRequest, PushFailed, SignalKind, StartConflict};
 use crate::issue::Issue;
 use crate::issue::known::IssueRef;
@@ -21,7 +21,7 @@ use crate::queue::Turn;
 use crate::retry::auto::samples::will_be_retried;
 use crate::task::BeforeResume;
 use crate::task::samples::task;
-use crate::task::{LimitStop, Task, TaskId, TaskState};
+use crate::task::{LimitStop, NotClosed, Task, TaskId, TaskState};
 
 /// What the issue says of `task`, without its first words, and the label.
 fn said(task: &Task, signals: &[SignalKind]) -> (String, Option<Label>) {
@@ -118,7 +118,7 @@ fn a_task_that_nook_retries_waits_for_nobody() {
 
 #[test]
 fn each_kind_of_signal_is_named_once() {
-    use SignalKind::{NoteLeft, ProtectedFileChanged};
+    use SignalKind::{BaseConflict, NoteLeft, ProtectedFileChanged};
 
     let task = task(TaskState::NeedsReview);
     let signals = [ProtectedFileChanged, ProtectedFileChanged, NoteLeft];
@@ -126,6 +126,13 @@ fn each_kind_of_signal_is_named_once() {
     assert_eq!(said(&task, &signals), waits("needs review", both));
     let none = "somebody has to look at the changes";
     assert_eq!(said(&task, &[]), waits("needs review", none));
+
+    let conflicts = Task {
+        update_conflict: Some(Box::new(sample_base_conflict())),
+        ..task
+    };
+    let once = waits("needs review", "it conflicts with the base branch");
+    assert_eq!(said(&conflicts, &[BaseConflict]), once);
 }
 
 #[test]
@@ -270,6 +277,14 @@ fn a_task_whose_pull_request_was_merged_while_it_stays_open_says_so() {
         let (text, label) = waits(says, needs);
         assert_eq!(said(&open, &[]), (text + link, label));
     }
+    // An issue can be read by anybody, and the reason can have a path.
+    let fails = Task {
+        commit: Some("0ther".to_owned()),
+        not_closed: Some(NotClosed::Fails("/home/me/app is busy".to_owned())),
+        ..in_pull_request(merged.clone())
+    };
+    let (text, label) = waits("passed", need);
+    assert_eq!(said(&fails, &[]), (text + link, label));
     let closed = Task {
         state: TaskState::Merged,
         ..in_pull_request(merged)

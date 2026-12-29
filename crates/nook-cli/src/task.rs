@@ -285,6 +285,12 @@ pub enum TaskCommand {
     /// worktree with uncommitted changes is not removed, and a task that is
     /// active or being pushed cannot be cleaned. The logs of the task are kept until
     /// `nook task delete-logs` deletes them.
+    ///
+    /// A task whose pull request was merged is closed as merged, as Nook does by itself, unless
+    /// its last checked commit is not the one that was pushed, or it ended in an error. Changes
+    /// that are not committed are then committed to its branch, and the worktree is removed. The
+    /// branch is deleted if its last commit is the one that GitHub merged. Otherwise it stays, for
+    /// example because of such changes, and the command says why.
     Clean {
         /// The ID of the task to clean.
         task_id: TaskId,
@@ -681,5 +687,16 @@ fn clean_summary(task: &TaskReport, worktree: &Path, outcome: &Outcome) -> Strin
         Outcome::NothingFound => {
             format!("cleaned task {id}\nfound no worktree or branch to remove\n")
         }
+        Outcome::Merged { branch_deleted } => {
+            let deleted = format!("deleted the branch {branch}, which was merged\n");
+            let deleted = if *branch_deleted { &*deleted } else { "" };
+            format!(
+                "closed task {id} as merged: {}\nthe worktree {worktree} is gone\n{deleted}",
+                one_line(&task.reason)
+            )
+        }
     }
 }
+
+#[cfg(test)]
+mod tests;

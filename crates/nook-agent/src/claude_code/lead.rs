@@ -80,22 +80,26 @@ pub(super) fn tools(user: &mut Vec<String>) -> [String; 2] {
 }
 
 /// Takes [`TOOLS_OPTION`] out of `args` with all words that belong to it, and returns those, if the
-/// option was there.
+/// option was there. Words that belong to no option because they followed `--tools=<names>` go to the
+/// front, where they belong to none either.
 fn take_tools(args: &mut Vec<String>) -> Option<Vec<String>> {
-    let (mut taken, mut others, mut is_value) = (None, Vec::new(), false);
+    let (mut taken, mut free, mut others) = (None, Vec::new(), Vec::new());
+    let (mut is_value, mut is_free) = (false, false);
     let mut rest = std::mem::take(args).into_iter();
     while let Some(arg) = rest.next() {
         let value = { arg.strip_prefix(TOOLS_OPTION) }.and_then(|rest| rest.strip_prefix('='));
         if let Some(value) = value {
             taken.get_or_insert_with(Vec::new).push(value.to_owned());
-            is_value = false;
+            (is_value, is_free) = (false, true);
         } else if arg == TOOLS_OPTION {
             taken.get_or_insert_with(Vec::new);
             is_value = true;
         } else if is_value && !arg.starts_with('-') {
             taken.get_or_insert_with(Vec::new).push(arg);
+        } else if is_free && !arg.starts_with('-') {
+            free.push(arg);
         } else {
-            is_value = false;
+            (is_value, is_free) = (false, false);
             let is_end = arg == "--";
             others.push(arg);
             if is_end {
@@ -103,7 +107,8 @@ fn take_tools(args: &mut Vec<String>) -> Option<Vec<String>> {
             }
         }
     }
-    *args = others;
+    free.append(&mut others);
+    *args = free;
     taken
 }
 

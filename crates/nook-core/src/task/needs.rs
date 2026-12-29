@@ -33,8 +33,26 @@ pub enum Need<'a> {
     UpdateConflict,
     /// Nook could not bring in what an earlier task became with its merge.
     UpdateFailed,
+    /// Its pull request was merged and Nook could not close it, because of this. It tries again.
+    NotClosed(&'a str),
     /// Something is wrong with its pull request.
     PullRequest(Problem<'a>),
+}
+
+/// That Nook could not close a task whose pull request was merged. It tries again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotClosed {
+    /// Only the first try after the merge failed. That can pass by itself, so nobody has to know.
+    MayPass,
+    /// It failed again, because of this.
+    Fails(String),
+}
+
+impl From<Option<String>> for NotClosed {
+    /// What [`TaskNotClosed::why`](crate::protocol::TaskNotClosed::why) says.
+    fn from(why: Option<String>) -> Self {
+        why.map_or(Self::MayPass, Self::Fails)
+    }
 }
 
 impl Task {
@@ -75,7 +93,14 @@ impl Task {
             TaskState::Passed => self.needs_for_update(),
         };
         let problems = self.pull_request_problems();
-        needs.extend(problems.into_iter().map(Need::PullRequest));
+        needs.extend(
+            problems
+                .into_iter()
+                .map(|problem| match (&problem, &self.not_closed) {
+                    (Problem::Merged, Some(NotClosed::Fails(why))) => Need::NotClosed(why),
+                    _ => Need::PullRequest(problem),
+                }),
+        );
         needs
     }
 
@@ -95,7 +120,7 @@ impl Task {
                 self.changed_earlier().next().is_some(),
                 Need::EarlierChanged,
             ),
-            (self.update_conflict.is_some(), Need::UpdateConflict),
+            (self.conflicts_with_earlier(), Need::UpdateConflict),
             (
                 failed.is_some_and(|failed| failed.in_update),
                 Need::UpdateFailed,

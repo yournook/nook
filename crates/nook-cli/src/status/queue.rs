@@ -11,7 +11,7 @@ use nook_core::hold::{self, Hold};
 use nook_core::pull_request::ClosedInQueue;
 use nook_core::queue::{Next, Priority};
 use nook_core::status::TaskReport;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::TaskState;
 
 use super::section;
 
@@ -108,7 +108,7 @@ fn open_conflict(task: &TaskReport) -> Option<&StartConflict> {
 }
 
 /// The rows of the details about when the task starts.
-pub(super) fn facts(task: &TaskReport, now: SystemTime) -> [(&'static str, Option<String>); 3] {
+pub(super) fn facts(task: &TaskReport, now: SystemTime) -> [(&'static str, Option<String>); 2] {
     let turn = task.turn.as_ref();
     let has_priority =
         task.priority != Priority::Normal || turn.is_some_and(|turn| turn.taken_over.is_some());
@@ -123,63 +123,7 @@ pub(super) fn facts(task: &TaskReport, now: SystemTime) -> [(&'static str, Optio
     [
         ("priority", has_priority.then(|| priority(task))),
         ("queue", queue),
-        ("needs you", ways_out(task)),
     ]
-}
-
-/// What the user can do about a task that waits for one that was dropped or cleaned, for an
-/// issue that is not planned, or for changes that conflict, or whose drop by a rule was refused.
-fn ways_out(task: &TaskReport) -> Option<String> {
-    let id = task.id;
-    if is_refused(task) {
-        return Some(format!(
-            "give it up with `nook task drop {id}`, or reopen its pull request on GitHub"
-        ));
-    }
-    if let Some(conflict) = open_conflict(task) {
-        return Some(conflict.ways_out(id));
-    }
-    let stuck_behind = stuck_behind(task);
-    let given_up: Vec<TaskId> = { stuck_behind.iter() }
-        .filter(|holder| task.held_back_by.contains(holder))
-        .map(|holder| holder.task)
-        .collect();
-    let mut free = Vec::new();
-    if given_up.is_empty() && !stuck_behind.is_empty() {
-        let between = { task.held_back_by.iter() }.filter(|it| it.state == TaskState::Waiting);
-        let between: Vec<_> = between.map(|it| format!("task {}", it.task)).collect();
-        free.push(format!("free {}", between.join(" and ")));
-    }
-    // Only GitHub ends what comes from there.
-    let issue_of = |&on: &TaskId| dependency::issue_of(on, &task.blocked_by);
-    let options: Vec<String> = { given_up.iter() }
-        .filter(|on| issue_of(on).is_none())
-        .map(|on| format!(" --not-after {on}"))
-        .collect();
-    if !options.is_empty() {
-        let options = options.concat();
-        free.push(format!("run `nook task change {id}{options}`"));
-    }
-    let not_planned = { task.blocked_by.iter() }
-        .filter(|blocker| task.state == TaskState::Waiting && blocker.is_not_planned());
-    let on_github: Vec<_> = { given_up.iter().filter_map(issue_of) }
-        .chain(not_planned.map(|blocker| &blocker.issue))
-        .map(|issue| format!("remove {issue} from what blocks the issue on GitHub"))
-        .collect();
-    free.extend(on_github);
-    if free.is_empty() {
-        return None;
-    }
-    let free = free.join(" and ");
-    let this_one = format!("{free}, or give it up with `nook task drop {id}`");
-    let all: Vec<_> = { stuck_behind.iter() }
-        .map(|holder| format!("`nook task behind {}`", holder.task))
-        .collect();
-    if all.is_empty() {
-        return Some(this_one);
-    }
-    let all = all.join(" and ");
-    Some(format!("{this_one}; for all that are stuck, run {all}"))
 }
 
 #[cfg(test)]

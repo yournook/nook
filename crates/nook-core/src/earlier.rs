@@ -26,9 +26,9 @@ use crate::Error;
 use crate::bases::is_ancestor;
 use crate::git::git;
 use crate::github::lines;
-use crate::pull_request::{PullRequestState, Push, fetch, lacks_commit};
+use crate::pull_request::{BaseBranch, PullRequestState, Push, fetch, lacks_commit};
 use crate::recheck;
-use crate::start::{commit_tree, merge};
+use crate::start::{commit_tree, merge, needed_by};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use event::{BuiltOn, Taken, Update, UpdateConflict};
@@ -95,10 +95,22 @@ impl Task {
         self.earlier.iter().filter(|earlier| earlier.has_changed())
     }
 
-    /// Whether an earlier task has changed since, so that a person has to look at the task.
+    /// Whether an earlier task has changed since, so that a person has to look at the task. Not if
+    /// only the base branch conflicts, because an update brings nothing of that in.
     #[must_use]
     pub fn is_behind(&self) -> bool {
-        self.changed_earlier().next().is_some() || self.update_conflict.is_some()
+        self.changed_earlier().next().is_some() || self.conflicts_with_earlier()
+    }
+
+    /// Whether an update with the newer changes of the earlier tasks conflicted.
+    pub(crate) fn conflicts_with_earlier(&self) -> bool {
+        { self.update_conflict.as_ref() }.is_some_and(|conflict| conflict.base.is_none())
+    }
+
+    /// The conflict with the base branch that Nook found before the last gates, if there was one.
+    #[must_use]
+    pub fn base_conflict(&self) -> Option<&UpdateConflict> {
+        { self.update_conflict.as_deref() }.filter(|conflict| conflict.base.is_some())
     }
 
     /// Whether the user has to bring new changes of an earlier task in: it has changed since, or
@@ -109,11 +121,13 @@ impl Task {
     }
 
     /// Whether an update can bring something in. After a squash only git can tell, so the
-    /// merge of an earlier task is enough as long as there is no pull request.
+    /// merge of an earlier task is enough as long as there is no pull request. A conflict with the
+    /// base branch comes first.
     #[must_use]
     pub fn may_need_update(&self) -> bool {
         let is_merged = self.earlier.iter().any(Earlier::is_merged);
-        self.is_behind() || is_merged && self.pull_request.is_none()
+        let has_news = self.is_behind() || is_merged && self.pull_request.is_none();
+        has_news && self.base_conflict().is_none()
     }
 
     /// Why it is too early for a pull request of the task, if it is. One that is open
@@ -124,11 +138,7 @@ impl Task {
             return Some(changed.change());
         }
         if let Some(conflict) = &self.update_conflict {
-            return Some(format!(
-                "the last changes of {} conflict in {}",
-                conflict.built_on.tasks(),
-                conflict.files.join(", ")
-            ));
+            return Some(conflict.describe());
         }
         let status = self.pull_request_status.as_ref();
         let is_open = status.map_or(self.pull_request.is_some(), |status| {
@@ -150,13 +160,15 @@ impl Task {
     }
 
     /// What the user has to know about the earlier tasks, if the task has ended but is not
-    /// closed: that one has changed since, or that the pull request waits for them. `None` if
-    /// the reason of the state says it already, because the last run found it.
+    /// closed: that one has changed since, or that the pull request waits for them. Also that the
+    /// base branch conflicts. `None` if the reason of the state says it already, because the last
+    /// run found it.
     #[must_use]
     pub fn about_earlier(&self) -> Option<String> {
         let is_open = self.state.is_finished() && !self.state.is_closed();
+        let matters = self.is_behind() || self.base_conflict().is_some() || lacks_commit(self);
         { self.too_early() }
-            .filter(|_| is_open && (self.is_behind() || lacks_commit(self)))
+            .filter(|_| is_open && matters)
             .filter(|about| !self.reason.contains(about))
     }
 
@@ -173,13 +185,15 @@ impl Task {
         }
     }
 
-    /// Forgets a conflict with another commit of an earlier task than it has now.
+    /// Forgets a conflict with another commit of an earlier task than it has now. One with the base
+    /// branch is not with those.
     fn leave_old_conflict(&mut self) {
         let earlier = &self.earlier;
         let is_now =
             |of: &Taken| { earlier.iter() }.any(|it| (it.task, &it.now) == (of.task, &of.commit));
-        self.update_conflict
-            .take_if(|conflict| !conflict.built_on.of.iter().all(is_now));
+        self.update_conflict.take_if(|conflict| {
+            conflict.base.is_none() && !conflict.built_on.of.iter().all(is_now)
+        });
     }
 }
 
@@ -223,7 +237,8 @@ pub(crate) enum Merged {
 }
 
 /// Merges the changes in `built_on`, where the task `id` would start now, into its `commit`,
-/// which is recorded to be built on `recorded`. No branch moves.
+/// which is recorded to be built on `recorded`. No branch moves. If Nook does that by itself, they
+/// are those of the branch `base`.
 ///
 /// # Errors
 ///
@@ -231,6 +246,7 @@ pub(crate) enum Merged {
 pub(crate) fn update(
     repo: &Path,
     id: TaskId,
+    base: Option<BaseBranch>,
     mut built_on: BuiltOn,
     commit: &str,
     recorded: &BuiltOn,
@@ -257,24 +273,31 @@ pub(crate) fn update(
             commit: commit.to_owned(),
             merged: commit.to_owned(),
             built_on,
+            base,
         }));
     }
+    let message = match &base {
+        Some(base) => format!("Merge {base} for task {id}"),
+        None => needed_by(id),
+    };
     if !is_on_top {
-        built_on.start = commit_tree(repo, id, &new_tree, [&new, old])?;
+        built_on.start = commit_tree(repo, &message, &new_tree, [&new, old])?;
     }
-    let merged = merge(repo, commit, &built_on.start)?;
+    let merged = merge(repo, &built_on.start, commit, &built_on.start)?;
     if !merged.files.is_empty() {
         return Ok(Merged::Conflict(UpdateConflict {
             commit: commit.to_owned(),
             built_on,
             files: lines(&merged.files),
+            base,
         }));
     }
     let parents = [commit, built_on.start.as_str()];
     Ok(Merged::To(Update {
         commit: commit.to_owned(),
-        merged: commit_tree(repo, id, &merged.tree, parents)?,
+        merged: commit_tree(repo, &message, &merged.tree, parents)?,
         built_on,
+        base,
     }))
 }
 

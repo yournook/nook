@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use nook_core::dependency::Holder;
 use nook_core::issue::Issue;
-use nook_core::protocol::{Response, RulePutOff};
+use nook_core::protocol::{Response, RulePutOff, TaskNotClosed};
 use nook_core::pull_request::{
     AppliedRule, CloseRule, Closing, NotDropped, PullRequestState, RetryComment, RuleReport,
 };
@@ -282,6 +282,40 @@ fn tell_put_off(app: &mut App, tasks: &[(u64, &str)]) {
     });
     let tasks = tasks.collect();
     from_daemon(app, Update::Message(Response::RulesPutOff { tasks }));
+}
+
+/// Tells the app which merged tasks could not be closed, and why.
+/// `state_event` is the one of the state that they had.
+pub(crate) fn tell_not_closed(app: &mut App, state_event: u64, tasks: &[(u64, Option<&str>)]) {
+    let tasks = tasks.iter().map(|&(task, why)| TaskNotClosed {
+        task: id(task),
+        state_event,
+        why: why.map(str::to_owned),
+    });
+    let tasks = tasks.collect();
+    from_daemon(app, Update::Message(Response::TasksNotClosed { tasks }));
+}
+
+/// No event says that Nook could not close a merged task, or that this is over.
+#[test]
+fn what_is_shown_of_a_merged_task_is_read_again_whenever_it_is_not_closed_for_another_reason() {
+    let merged = with_status(12, in_state(github(), PullRequestState::Merged), 5);
+    let mut app = app(Scheme::Plain, vec![merged]);
+    render(&mut app, 120, 34);
+    app.open_details();
+    app.settle_details();
+    let mut is_read_again = |tasks: &[(u64, Option<&str>)]| {
+        let before = app.wanted().unwrap().revision;
+        tell_not_closed(&mut app, 1, tasks);
+        app.wanted().unwrap().revision != before
+    };
+    assert!(!is_read_again(&[]));
+    assert!(is_read_again(&[(12, None)]));
+    assert!(!is_read_again(&[(11, Some("a lock")), (12, None)]));
+    assert!(is_read_again(&[(12, Some("a lock"))]));
+    assert!(!is_read_again(&[(12, Some("a lock"))]));
+    assert!(is_read_again(&[(11, Some("a lock"))]));
+    assert!(!is_read_again(&[]));
 }
 
 /// No event says that a drop is put off, or that this is over.

@@ -43,12 +43,23 @@ pub struct RulePutOff {
     pub why: String,
 }
 
+/// That the pull request of a task was merged and Nook could not close the task, but tries again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskNotClosed {
+    /// The task.
+    pub task: TaskId,
+    /// The [event](Task::state_event) of the state that it had. In another one, this is over.
+    pub state_event: u64,
+    /// What is in the way. `None` after the first try, because that can pass by itself.
+    pub why: Option<String>,
+}
+
 #[cfg(test)]
 pub(crate) mod samples {
     use std::num::NonZeroUsize;
     use std::time::{Duration, UNIX_EPOCH};
 
-    use super::{NoRoom, RulePutOff, Snapshot, TaskActivity};
+    use super::{NoRoom, RulePutOff, Snapshot, TaskActivity, TaskNotClosed};
     use crate::account::event::samples::sample_account;
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
@@ -75,7 +86,7 @@ pub(crate) mod samples {
     use crate::retry::auto::samples::sample_retries;
     use crate::subscription::Slots;
     use crate::task::event::samples::sample_limit;
-    use crate::task::{BeforeResume, LimitStop, Task, TaskId, TaskState, Worktrees};
+    use crate::task::{BeforeResume, LimitStop, StoppedBy, Task, TaskId, TaskState, Worktrees};
 
     fn sample_activity() -> Activity {
         Activity {
@@ -160,6 +171,8 @@ pub(crate) mod samples {
             no_room: None,
             queue_hold: None,
             rule_put_off: None,
+            stopped_by: Some(StoppedBy::Preparation),
+            not_closed: None,
             worktrees: Worktrees::default(),
         }
     }
@@ -215,6 +228,20 @@ pub(crate) mod samples {
                     task: TaskId::new(7).unwrap(),
                     why: "Nook could not drop the task yet, and tries again".to_owned(),
                 }],
+            },
+            Response::TasksNotClosed {
+                tasks: vec![
+                    TaskNotClosed {
+                        task: TaskId::new(7).unwrap(),
+                        state_event: 41,
+                        why: Some("the worktree has a file that Nook does not know".to_owned()),
+                    },
+                    TaskNotClosed {
+                        task: TaskId::new(8).unwrap(),
+                        state_event: 43,
+                        why: None,
+                    },
+                ],
             },
             Response::WorktreesDisk(sample_worktrees_disk()),
         ]

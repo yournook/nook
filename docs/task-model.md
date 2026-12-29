@@ -16,6 +16,8 @@ You need Lean only to change the table or the proofs, not to build or test Nook.
 
 The proofs are in [Rules.lean](../formal/Nook/Rules.lean), under one heading for each rule.
 
+A task that does not go on without a person says why, and what helps. `nook status <task-id>` prints that, and [its JSON output](status-json/needs-you.md) lists every cause and every action. [cause.rs](../crates/nook-core/src/cause.rs) decides it for each state and reason, and asks the same rules that accept or refuse a command. So Nook does not name a command that these rules would refuse.
+
 ## The rules of the tasks of a project
 
 `nook run --after 12 --after 13 "Write the guide"` starts a task once the tasks 12 and 13 are Passed or Merged. Until then it is Waiting. [A file](task-files.md) can describe several tasks that need each other. `nook project stop` [stops a project](terminal-ui/projects.md#stopping).
@@ -130,6 +132,33 @@ Nook opens it once all the tasks that it needs are merged. Until then the card s
 - **If the update conflicts or fails,** the task stays Passed and moves to Needs you with the reason. Nook does not try again on its own.
 
 A pull request that is open already gets the new commits of its task without waiting, unless an earlier task has changed.
+
+## The base branch before the gates
+
+While an agent works, others merge their changes. So that the gates check what will be merged, Nook merges the base branch into the branch of the task once the agent has ended, if the base branch has moved. This is a commit such as `Merge main for task 21`, and nothing is rewritten. The task then counts as started from the commit that was merged, so the diff, the signals, and `NOOK_DIFF` have only its own changes. The base branch is the one in `base` of `[worktree]`, or the default branch.
+
+- **Each run with an agent does this once,** right before its first gate: the first run, a retry, a resume, a fix, and a conversation that changed something. Gates that run without an agent check the commit that is there, as after a recheck. A task that has changed nothing stays as it is.
+- **Only if `origin` is on GitHub.** The commit counts that the branch has there. Nook asks before the gates. It fetches that one commit, and no branch of yours moves. If GitHub does not answer within one minute, the newest commit that it named before counts.
+- **In a repository from elsewhere, or without an `origin`,** nothing is taken in by itself. The gates run on the commit of the task, however far the branch here has moved, because the agent can move that branch too. The same holds if Nook cannot find out where `origin` is, and then the log of the daemon says so.
+- **If the base branch conflicts,** the branch of the task stays as it was. The gates run, and the task needs review, with a signal that names the files. [A fix](terminal-ui/fix.md) lets the agent merge the base branch. To leave the task as it is, approve it. A new commit alone does not end the conflict: the task needs review until its branch has the base branch or until you approve it. An update with newer changes of an earlier task is refused until then.
+- **No failure holds the task up.** If the base branch cannot be taken in, the gates run on the commit of the task alone, and the log of the daemon says why. The same holds if asking GitHub and making the merge take longer than 90 seconds together. So a slow network costs each run 90 seconds at most, once.
+- **Nook does not stop while the branch gets the merge.** Git only has to write files then, which usually takes moments. If you stop the task or the daemon meanwhile, that waits for it. Only if a disk hangs does Nook stop Git, after 10 minutes.
+- **If Git was interrupted while it wrote the files,** for example because the computer went down, the task ends in an Error that says why, if Nook still knows it, and names the files that differ. A file that Git ignores and that was there before, such as a `.env`, is not among them, because Git does not write over it. Only in an update with the changes of an earlier task can Git do that, so there it counts if it has changed since. A file of the merge and a change that you made can both be among them, so Nook touches none of them, and nothing runs in the worktree and nothing there is committed or dropped until you decide. The Error has the commands for both ways out: `git reset --hard`, with the new files to delete, or a commit of everything. The same holds for [an update](#when-an-earlier-task-changes) that you stopped while its files were written.
+- **Nothing but the merge is committed.** If somebody changes a file in the worktree while the branch gets the merge, no gate runs. The task ends in an Error that names the file. Commit or undo the change, and then recheck the task.
+- **The setup does not run again.** So a gate can fail because the base branch now needs another version of a dependency. A recheck alone does not help then, because it does not run the setup either. Install what is missing in the worktree and recheck the task, or let the command of the gate install it, such as `npm ci && npm test`.
+
+Nook does not take the base branch in where that would do harm, or where Git has to do more than write files. For the reasons about the merge, the log of the daemon says which one it was:
+
+- It does not have everything that the task started with: an earlier task is not merged yet, or the task started at commits of the branch here that nobody has pushed.
+- The pull request of the task goes into another branch, or Nook does not know yet where it goes.
+- The merge would move a submodule, or would write over a file in the worktree that Git ignores.
+- The merge would remove or change a line of a `.gitignore`, or add one with `!`. A file that was ignored, such as one with a password, could then be committed.
+- The merge would change a file that needs a filter, such as one in Git LFS. The filter can download the file, or hang.
+- The merge would change a `.gitattributes`, or a file that does not fit its attributes, such as one with Windows line endings that is marked as `text`. Git would show files as changed that nobody has touched.
+- The merge would add a file whose path differs from another one only in upper and lower case, such as `readme.md` beside `README.md`, and the disk does not tell the two apart, as is usual on macOS.
+- Somebody else changed or committed something in the worktree after the agent had ended.
+
+To turn all of this off, set `take_in_base = false` under `[worktree]` in the `nook.toml` of the project or in `~/.nook/nook.toml`. This also counts for the next run of a task that has started already.
 
 ## What the setup made
 

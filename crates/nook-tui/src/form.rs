@@ -636,7 +636,16 @@ impl App {
                 no_resume::why_not(id)
             } else if is_fix {
                 format!("Nothing is wrong with task {id} that its agent could fix.")
-            } else if action == Action::Update && !overview.may_need_update() {
+            } else if action == Action::Update
+                && let Some(conflict) = overview.base_conflict()
+                && Action::Fix.is_possible(overview)
+            {
+                let conflict = sentence(&conflict.describe());
+                format!("{conflict}. A fix lets the agent of task {id} solve that first.")
+            } else if action == Action::Update
+                && overview.base_conflict().is_none()
+                && !overview.may_need_update()
+            {
                 format!("Task {id} has the last changes of the tasks that it needs.")
             } else if !action.is_allowed_in(state) {
                 format!("Task {id} is {state}, so it cannot be {done}.")
@@ -1332,7 +1341,8 @@ impl App {
     fn go_on(&mut self, open: Form, response: &Response, goes_on: bool) {
         let (purpose, place) = (open.purpose, open.place);
         let task = match response {
-            Response::Task(task) | Response::TaskDecided { task, .. } => task,
+            Response::Task(task) => task,
+            Response::TaskDecided { task, .. } => task.as_ref(),
             Response::TaskDropped(dropped) => dropped.task.as_ref(),
             Response::TasksRequested { tasks } => match tasks.first() {
                 Some(first) => &first.task,
@@ -1750,7 +1760,8 @@ fn unexpected(response: &Response) -> Bottom {
 fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     let (task, dropped) = match response {
         Response::ChecksRunAgain(answer) => return rerun_ci::said(purpose, answer),
-        Response::Task(task) | Response::TaskDecided { task, .. } => (task, None),
+        Response::Task(task) => (task, None),
+        Response::TaskDecided { task, .. } => (task.as_ref(), None),
         Response::PullRequest { task, pull_request } => {
             return Bottom::Message(format!(
                 "Task {} is in pull request #{}. m merges it once GitHub allows it.",

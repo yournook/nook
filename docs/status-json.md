@@ -34,7 +34,113 @@ If the command fails, for example because the task does not exist, it prints not
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "gate_failed",
+            "text": "a gate did not pass",
+            "detail": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "log",
+                "name": "test",
+                "run": 1,
+                "files": [
+                  "/home/dev/.nook/projects/app/logs/1/check-1.stdout",
+                  "/home/dev/.nook/projects/app/logs/1/check-1.stderr"
+                ]
+              },
+              {
+                "type": "log",
+                "name": "e2e",
+                "run": 1,
+                "files": [
+                  "/home/dev/.nook/projects/app/logs/1/check-2.stdout",
+                  "/home/dev/.nook/projects/app/logs/1/check-2.stderr"
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "pull_request_conflict",
+            "text": "the pull request conflicts with its base branch",
+            "detail": "main",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "page",
+                "url": "https://github.com/yournook/app/pull/40"
+              }
+            ]
+          },
+          {
+            "kind": "changes_requested",
+            "text": "changes were requested on the pull request",
+            "detail": "by mika",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "page",
+                "url": "https://github.com/yournook/app/pull/40"
+              }
+            ]
+          },
+          {
+            "kind": "ci_cut_off",
+            "text": "CI did not finish",
+            "detail": "cut off 2 times, maybe by the code: test",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "log",
+                "name": "test",
+                "run": null,
+                "files": [
+                  "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
+                ]
+              },
+              {
+                "type": "page",
+                "url": "https://github.com/yournook/app/pull/40"
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "kind": "fix",
+            "command": "nook task fix 1",
+            "does": "gives the agent what is wrong, with the end of the logs"
+          },
+          {
+            "kind": "more_time",
+            "command": "nook task recheck 1 --more-time",
+            "does": "runs the gates that ran out of time again, with more of it"
+          },
+          {
+            "kind": "retry",
+            "command": "nook task retry 1",
+            "does": "starts the agent in a new conversation, because it cannot go on: the ID of its last conversation is not known"
+          },
+          {
+            "kind": "recheck",
+            "command": "nook task recheck 1",
+            "does": "runs the gates again, without the agent"
+          },
+          {
+            "kind": "rerun_ci",
+            "command": "nook task rerun-ci 1",
+            "does": "runs the checks on GitHub again"
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 1",
+            "does": "gives the task up, and keeps its branch"
+          }
+        ]
+      }
     },
     {
       "id": 2,
@@ -52,7 +158,8 @@ If the command fails, for example because the task does not exist, it prints not
       "next_start": null,
       "start_failed": null,
       "from_file": null,
-      "by_hand": null
+      "by_hand": null,
+      "needs_you": null
     }
   ],
   "next": null,
@@ -83,7 +190,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `waiting_check` | object or null | The check of a `verifying` task that waits because [only one exclusive gate](terminal-ui/gates.md#exclusive-gates) runs at a time, or because [memory is short](task-model.md#space-and-memory), or null if none waits. The check that waits has not started, so it is not among the `checks` or `logs` of the task. |
 | `held_back_by` | array | The tasks that a `waiting` task needs and that are not `passed` or `merged`. Each has the ID of the `task` and the `state` that it is in now. A task that is `cleaned` never passes. Empty for every other task. |
 | [`blocked_by`](status-json/issues.md#what-blocks-an-issue) | array | The issues that block the issue of a task [from a label](terminal-ui/issues.md#tasks-from-a-label), as they were when it started, or as they are now if it has not. A task in `held_back_by` that is not in here is one that a person named. |
-| `about_earlier` | string or null | What the user has to know about the [earlier tasks that this one started from](task-model.md#when-an-earlier-task-changes): that one has another commit now, with both commits, that its last changes conflict, with the files, or that the pull request waits for their merge. It is a sentence for a person, and its wording may change. Null if there is nothing to say, if `reason` says it already, and for a task that has not ended or is closed. |
+| `about_earlier` | string or null | What the user has to know about the [earlier tasks that this one started from](task-model.md#when-an-earlier-task-changes): that one has another commit now, with both commits, that its last changes conflict, with the files, or that the pull request waits for their merge. Also that the last changes of the [base branch](task-model.md#the-base-branch-before-the-gates) conflict. It is a sentence for a person, and its wording may change. Null if there is nothing to say, if `reason` says it already, and for a task that has not ended or is closed. |
 | `priority` | string | The priority that the user or [the labels of its issue](terminal-ui/issues.md#labels-for-the-priority) gave the task: `urgent`, `normal`, or `low`. |
 | [`turn`](status-json/turn.md) | object or null | Where a `waiting` or `queued` task is among those that are to start, and whether it needs the user first. Null for every other task. |
 | `activity` | object or null | What Nook sees of the agent or the check that runs now, or null if neither has started, also during the setup. |
@@ -94,6 +201,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`queued_by`](status-json/next-start.md) | string | Only if the task is `queued` or `waiting` and Nook began that run by itself: why. |
 | `from_file` | object or null | The [file](task-files.md#giving-a-file-again) that the task was created from: its `path` from the root of the repository, and the `name` of the task in it, or null if it has none. Null if there is no such file, if it is outside of the repository, if the task is from before Nook recorded this, and if the file dropped the task. |
 | [`by_hand`](status-json/by-hand.md) | object or null | The commits that the branch of a task that has stopped has besides `commit`, because somebody committed after the checks. Null if there are none, or if Nook has not looked yet. |
+| [`needs_you`](status-json/needs-you.md) | object or null | Why the task needs you, where you can see it, and the commands that help, the best one first. Null if it needs nobody, and in the answer of any command other than `nook status`. |
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`, the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
 | `stop` | object or null | Next to `tasks`, that the project is [stopped](terminal-ui/projects.md#stopping), or null if it is not. |
@@ -148,6 +256,112 @@ If the command fails, for example because the task does not exist, it prints not
     "start_failed": null,
     "from_file": null,
     "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "gate_failed",
+          "text": "a gate did not pass",
+          "detail": "checks failed: \"test\" exited with code 101, \"e2e\" timed out after 600s",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "log",
+              "name": "test",
+              "run": 1,
+              "files": [
+                "/home/dev/.nook/projects/app/logs/1/check-1.stdout",
+                "/home/dev/.nook/projects/app/logs/1/check-1.stderr"
+              ]
+            },
+            {
+              "type": "log",
+              "name": "e2e",
+              "run": 1,
+              "files": [
+                "/home/dev/.nook/projects/app/logs/1/check-2.stdout",
+                "/home/dev/.nook/projects/app/logs/1/check-2.stderr"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "pull_request_conflict",
+          "text": "the pull request conflicts with its base branch",
+          "detail": "main",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "page",
+              "url": "https://github.com/yournook/app/pull/40"
+            }
+          ]
+        },
+        {
+          "kind": "changes_requested",
+          "text": "changes were requested on the pull request",
+          "detail": "by mika",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "page",
+              "url": "https://github.com/yournook/app/pull/40"
+            }
+          ]
+        },
+        {
+          "kind": "ci_cut_off",
+          "text": "CI did not finish",
+          "detail": "cut off 2 times, maybe by the code: test",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "log",
+              "name": "test",
+              "run": null,
+              "files": [
+                "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
+              ]
+            },
+            {
+              "type": "page",
+              "url": "https://github.com/yournook/app/pull/40"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "kind": "fix",
+          "command": "nook task fix 1",
+          "does": "gives the agent what is wrong, with the end of the logs"
+        },
+        {
+          "kind": "more_time",
+          "command": "nook task recheck 1 --more-time",
+          "does": "runs the gates that ran out of time again, with more of it"
+        },
+        {
+          "kind": "retry",
+          "command": "nook task retry 1",
+          "does": "starts the agent in a new conversation, because it cannot go on: the ID of its last conversation is not known"
+        },
+        {
+          "kind": "recheck",
+          "command": "nook task recheck 1",
+          "does": "runs the gates again, without the agent"
+        },
+        {
+          "kind": "rerun_ci",
+          "command": "nook task rerun-ci 1",
+          "does": "runs the checks on GitHub again"
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 1",
+          "does": "gives the task up, and keeps its branch"
+        }
+      ]
+    },
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -400,7 +614,7 @@ If the command fails, for example because the task does not exist, it prints not
 }
 ```
 
-`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, `start_failed`, `no_resume`, `queued_by`, `from_file`, and `by_hand` from the list, and these fields:
+`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, `start_failed`, `no_resume`, `queued_by`, `from_file`, `by_hand`, and `needs_you` from the list, and these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -519,7 +733,8 @@ Each item of `logs`:
     "next_start": null,
     "start_failed": null,
     "from_file": null,
-    "by_hand": null
+    "by_hand": null,
+    "needs_you": null
   },
   "pull_request": {
     "number": 1,

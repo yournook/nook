@@ -9,7 +9,7 @@ use nook_core::retry_stop::RetryStop;
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState};
 
-use super::{facts, order, waits_for_tasks, ways_out};
+use super::{facts, order, waits_for_tasks};
 
 #[test]
 fn the_details_name_a_priority_that_is_not_normal_or_was_taken_over() {
@@ -40,6 +40,7 @@ fn the_details_name_a_priority_that_is_not_normal_or_was_taken_over() {
             starts: Box::default(),
             from_file: None,
             by_hand: None,
+            needs_you: None,
         };
         let [(name, said), ..] = facts(&task, UNIX_EPOCH);
         assert_eq!(name, "priority");
@@ -84,6 +85,7 @@ fn a_task_whose_pull_request_was_closed_says_so_wherever_it_says_when_it_starts(
         starts: Box::default(),
         from_file: None,
         by_hand: None,
+        needs_you: None,
     };
     let (rule, person) = (
         "a rule may drop the task",
@@ -126,17 +128,10 @@ fn a_task_whose_pull_request_was_closed_says_so_wherever_it_says_when_it_starts(
     assert_eq!(waits_for_tasks(&queued), None);
     let waits = format!("waits for task 2 (running); {held}");
     assert_eq!(waits_for_tasks(&waiting), Some(waits));
-    for task in [&queued, &waiting] {
-        assert_eq!(ways_out(task), None);
-    }
 
     for state in [TaskState::Queued, TaskState::Waiting] {
         let refused = report(6, state, person, None);
         assert_eq!(waits_for_tasks(&refused), None);
-        assert_eq!(
-            ways_out(&refused).as_deref(),
-            Some("give it up with `nook task drop 6`, or reopen its pull request on GitHub")
-        );
         let says = queue(&refused);
         assert!(says.starts_with("no place in the order"), "{says}");
         assert!(says.ends_with(person), "{says}");
@@ -171,6 +166,7 @@ fn a_retry_that_is_held_back_says_so_wherever_it_says_when_it_starts() {
         }),
         from_file: None,
         by_hand: None,
+        needs_you: None,
     };
     let stop = Some(RetryStop {
         task: id(2),
@@ -182,7 +178,7 @@ fn a_retry_that_is_held_back_says_so_wherever_it_says_when_it_starts() {
     for task in [report(stop, &[]), report(stop, &[2])] {
         let rows = order(std::slice::from_ref(&task), None, UNIX_EPOCH);
         assert!(rows.trim_end().ends_with(&format!(" · {held}")), "{rows}");
-        let [_, (_, queue), _] = facts(&task, UNIX_EPOCH);
+        let [_, (_, queue)] = facts(&task, UNIX_EPOCH);
         let says = format!("number 1 to start, waited 0s, {held}");
         assert_eq!(queue, Some(says));
     }
@@ -199,7 +195,7 @@ fn a_retry_that_is_held_back_says_so_wherever_it_says_when_it_starts() {
 }
 
 #[test]
-fn a_task_says_how_to_end_the_wait_for_what_nobody_does() {
+fn a_task_says_whether_it_waits_for_what_nobody_does() {
     let id = |id| TaskId::new(id).expect("the ID is valid");
     let dropped = |task| Holder {
         task: id(task),
@@ -234,6 +230,7 @@ fn a_task_says_how_to_end_the_wait_for_what_nobody_does() {
         starts: Box::default(),
         from_file: None,
         by_hand: None,
+        needs_you: None,
     };
     let task = waiting(
         &[1, 2],
@@ -250,25 +247,12 @@ fn a_task_says_how_to_end_the_wait_for_what_nobody_does() {
              #5 (closed as not planned), #6 (open) · needs you"
         )
     );
-    assert_eq!(
-        ways_out(&task).as_deref(),
-        Some(
-            "run `nook task change 9 --not-after 1` and \
-             remove #4 from what blocks the issue on GitHub and \
-             remove #5 from what blocks the issue on GitHub, \
-             or give it up with `nook task drop 9`; \
-             for all that are stuck, run `nook task behind 1` and `nook task behind 2`"
-        )
-    );
 
-    // No task was given up, so nothing is behind one.
+    // No task was given up.
     let task = waiting(&[], vec![blocker(5, BlockerStatus::NotPlanned)]);
     assert_eq!(
-        ways_out(&task).as_deref(),
-        Some(
-            "remove #5 from what blocks the issue on GitHub, \
-             or give it up with `nook task drop 9`"
-        )
+        waits_for_tasks(&task).as_deref(),
+        Some("waits for #5 (closed as not planned) · needs you")
     );
 
     // Somebody will close it.
@@ -277,5 +261,4 @@ fn a_task_says_how_to_end_the_wait_for_what_nobody_does() {
         waits_for_tasks(&task).as_deref(),
         Some("waits for #6 (open)")
     );
-    assert_eq!(ways_out(&task), None);
 }

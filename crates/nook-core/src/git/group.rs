@@ -53,6 +53,11 @@ pub(crate) fn in_group<T>(
     work()
 }
 
+/// The process group that every git of this thread joins, if it is in [`in_group`].
+pub(crate) fn group_of_thread() -> Option<u32> {
+    GROUP.with_borrow(|group| group.as_ref().map(|group| group.id))
+}
+
 /// Starts `command` in the group of this thread, if there is one.
 pub(super) fn start(command: &mut Command) -> io::Result<Child> {
     match GROUP.with_borrow(Clone::clone) {
@@ -62,7 +67,7 @@ pub(super) fn start(command: &mut Command) -> io::Result<Child> {
 }
 
 /// Like [`spawn::output_with`], but through files if this thread has a group.
-pub(super) fn output(command: &mut Command, input: Stdio) -> io::Result<Output> {
+pub(crate) fn output(command: &mut Command, input: Stdio) -> io::Result<Output> {
     let Some(Group { printed, .. }) = GROUP.with_borrow(Clone::clone) else {
         return spawn::output_with(command, input);
     };

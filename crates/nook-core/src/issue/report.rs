@@ -183,6 +183,7 @@ fn needs_care(need: &Need<'_>) -> &'static str {
         Need::EarlierChanged => "an earlier task that it is built on changed",
         Need::UpdateConflict => "it conflicts with an earlier task",
         Need::UpdateFailed => "the changes of an earlier task could not be brought in",
+        Need::NotClosed(_) => "the pull request was merged, but the task is still open",
         Need::PullRequest(problem) => match problem {
             Problem::Closed => "the pull request was closed without a merge",
             Problem::Merged => "the pull request was merged, but the task is still open",
@@ -212,6 +213,7 @@ fn needs_look(signal: SignalKind) -> &'static str {
         SignalKind::NoteLeft => "the agent left a note",
         SignalKind::AgentUnheard => "the agent did not tell what it did",
         SignalKind::EarlierTaskChanged => "an earlier task that it is built on changed",
+        SignalKind::BaseConflict => "it conflicts with the base branch",
         SignalKind::OtherRepositoryChanged => {
             "the repository of another project changed meanwhile, or Nook does not know whether it \
              did"

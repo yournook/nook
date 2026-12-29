@@ -123,6 +123,9 @@ pub(crate) mod samples {
             })),
             sample_cleaned(Outcome::BranchKept(KeptBecause::WorktreeNotFound)),
             sample_cleaned(Outcome::NothingFound),
+            sample_cleaned(Outcome::Merged {
+                branch_deleted: true,
+            }),
             sample_dropped(DropOutcome::Cancelled),
             sample_dropped(DropOutcome::WorktreeRemoved { saved: None }),
             sample_dropped(DropOutcome::WorktreeRemoved {

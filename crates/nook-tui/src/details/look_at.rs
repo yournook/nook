@@ -205,8 +205,7 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
             if let Some(open) = open.filter(|open| open.url == *url) {
                 let shown = pull_request(results, open).items.pop();
                 if let Some(shown) = shown {
-                    let id = id.clone();
-                    return (Item { id, ..shown }, true);
+                    return (shown, true);
                 }
             }
             let can_open = url.starts_with(GITHUB);
@@ -264,8 +263,9 @@ impl Details {
     pub(crate) fn next_reason(&self, looked: &Looked) -> Option<(usize, &Item)> {
         let at = self.at()?;
         let is_left = |(of, item): &(usize, &Item)| *of != at && !self.was_looked_at(item, looked);
-        let after = self.reasons().filter(is_left).find(|(of, _)| *of > at);
-        after.or_else(|| self.reasons().find(is_left))
+        // From the chosen one on, and around the end.
+        let left = self.reasons().filter(is_left);
+        left.min_by_key(|(of, _)| of.wrapping_sub(at))
     }
 
     /// The reasons after the chosen one, if a reason is chosen.

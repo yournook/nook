@@ -705,7 +705,9 @@ impl App {
         let is_text = match event {
             Event::Paste(_) => true,
             Event::Key(key) => {
-                key.code != KeyCode::Esc && !key.modifiers.contains(KeyModifiers::CONTROL)
+                key.code != KeyCode::Esc
+                    && (!key.modifiers.contains(KeyModifiers::CONTROL)
+                        || self.action_of(*key).is_some())
             }
             _ => false,
         };

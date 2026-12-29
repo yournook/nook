@@ -465,7 +465,6 @@ fn what_the_text_says_about_enter_is_true_while_another_reason_was_not_seen() {
         let mut app = app.clone();
         let file = Look::Text(format!("[keys.details]\nopen = {keys}\n"));
         app.settings_changed(&file, Ok(BTreeMap::new()));
-        app.settle_details();
         let (_, edge) = progress(&mut app);
         assert!(edge.starts_with(next), "{edge}");
         let screen = shown(&mut app);

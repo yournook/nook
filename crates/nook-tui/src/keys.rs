@@ -112,7 +112,9 @@ pub(crate) fn after_typing(keys: &Keys, action: KeyAction, is_typing: bool) -> S
 /// The [`label`] of `action` for a text that has to say something: without a key, what else does it.
 pub(crate) fn name(keys: &Keys, action: KeyAction) -> String {
     let key = label(keys, action);
-    match command(action) {
+    // `:talk` is about the agent of a task.
+    let has_task = !matches!(keys.window(), Window::Projects | Window::Lead);
+    match command(action).filter(|_| has_task || action != KeyAction::Talk) {
         _ if !key.is_empty() => key,
         // It leaves nook on every screen.
         _ if action == KeyAction::Leave => "ctrl+c".to_owned(),

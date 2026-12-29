@@ -82,6 +82,8 @@ impl App {
         let keys = self.settings.keys().clone();
         let said = self.settings.change(look, old);
         self.use_settings();
+        // Their text can name keys.
+        self.settle_details();
         if let Bottom::Message(text) | Bottom::Done { text, .. } | Bottom::Wrong(text) =
             &self.bottom
             && { said.took_keys.iter() }

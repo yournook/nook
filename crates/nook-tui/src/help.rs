@@ -372,7 +372,7 @@ const GITHUB: Page = Page {
         says(
             "review",
             "If it asks for changes, or a check fails, the task needs you. \
-                 <fix> lets the agent fix it, <talk> talks to it.",
+                 <details.fix> lets the agent fix it, <details.talk> talks to it.",
         ),
         says("<recheck>", "Runs its failed checks there again."),
         says("<merge>", "Merges it, once you confirm."),
@@ -442,7 +442,7 @@ const KEYS: Page = Page {
             says("<back> esc", "Goes one step back."),
             says(
                 "ctrl+c x2",
-                "Leaves nook. On the board, <leave> <leave> too.",
+                "Leaves nook. On the board, <board.leave> <board.leave> too.",
             ),
         ],
         &[

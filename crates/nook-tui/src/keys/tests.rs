@@ -920,6 +920,31 @@ fn the_help_says_only_what_is_true_with_the_keys_in_use() {
     );
 }
 
+/// From the list of projects, whose keys are others than those of the board.
+#[test]
+fn the_help_names_the_keys_of_the_window_that_a_text_is_about() {
+    let says = |topic: Topic, lines: &str| {
+        let mut app = board();
+        save(&mut app, &format!("[keys.projects]\n{lines}\n"));
+        press(&mut app, default_of(KeyAction::Projects));
+        assert_eq!(app.top(), Top::Projects);
+        app.help = Some(topic);
+        let shown = screen(&mut app, (120, 60));
+        let words = shown.split(|char: char| char.is_whitespace() || char == '│');
+        let words: Vec<&str> = words.filter(|word| !word.is_empty()).collect();
+        words.join(" ")
+    };
+    let other = "leave = \"x\"\ntalk = \"y\"";
+    let keys = says(Topic::Keys, other);
+    assert!(keys.contains("On the board, q q too."), "{keys}");
+    let github = says(Topic::GitHub, other);
+    assert!(github.contains("i talks to it."), "{github}");
+    // `:talk` would be about the agent of a task.
+    let without = says(Topic::Projects, "talk = []");
+    assert!(without.contains("an entry after space"), "{without}");
+    assert!(!without.contains(":talk"), "{without}");
+}
+
 /// The letters that are left belong to a dialog, and the text beside them says so.
 #[test]
 fn the_help_names_no_default_key_that_was_changed() {

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use nook_core::protocol::{ClearedLead, Lead, LeadState, LeadStatus, Request, Response};
 use nook_core::terminal::TerminalSize;
-use nook_core::ui_settings::KeyAction;
+use nook_core::ui_settings::{KeyAction, Look};
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
 };
@@ -989,6 +989,28 @@ fn a_lead_that_is_refused_can_be_cleared() {
     assert!(shown(&mut app).contains("Conversation 1 is cleared."));
     press(&mut app, KeyCode::Char('c'));
     assert_eq!(said(&app), "There is nothing to clear.");
+}
+
+/// A person can give what clears a conversation a key that the program of the lead knows too.
+#[test]
+fn a_ctrl_key_that_was_meant_for_the_lead_does_nothing_once_it_is_gone() {
+    let mut app = talking();
+    let file = Look::Text("[keys.lead]\nclear = \"ctrl+l\"\n".to_owned());
+    app.settings_changed(&file, Ok([].into()));
+    tell_lead(&mut app, ended());
+    app.asks.clear();
+    let key = KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    app.event(Event::Key(key));
+    assert_eq!(said(&app), "The lead is gone, so it did not get this.");
+    assert!(app.asks.is_empty());
+
+    pauses(&mut app);
+    app.event(Event::Key(key));
+    assert!(
+        !app.asks.is_empty() || app.bottom.asks(),
+        "{:?}",
+        app.bottom
+    );
 }
 
 #[test]

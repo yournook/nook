@@ -459,6 +459,25 @@ fn what_has_no_key_in_only_some_windows_is_said_with_them() {
 }
 
 /// `docs/terminal-ui/keys.md#for-only-one-of-the-two`
+/// The conversation with an agent is the only window that has `decided`.
+#[test]
+fn a_line_for_all_windows_that_counts_in_none_takes_no_key_away() {
+    let keys = |file: &str| {
+        let (settings, wrong) = InUse::begin(&Look::Text(file.to_owned()), Ok([].into()));
+        (settings.keys().clone(), wrong)
+    };
+    let one = "[keys.board]\ndecided = \"s\"\n";
+    let (found, wrong) = keys(one);
+    assert_eq!(found.of(KeyAction::Stop), []);
+    assert_eq!(wrong.len(), 1, "{wrong:?}");
+
+    let (found, wrong) = keys(&format!("{one}[keys.talk]\ndecided = \"x\"\n"));
+    assert_eq!(found.of(KeyAction::Stop), KeyAction::Stop.defaults());
+    assert_eq!(wrong, [""; 0]);
+    let in_talk = found.on(Window::Talk);
+    assert_eq!(in_talk.of(KeyAction::Decided)[0].to_string(), "x");
+}
+
 #[test]
 fn a_key_of_the_terminal_ui_alone_wins_over_one_of_a_window() {
     let file = "\

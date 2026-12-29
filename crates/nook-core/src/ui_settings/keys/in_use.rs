@@ -164,12 +164,20 @@ impl Found {
             lines.iter().partition(|line| line.window == Window::Board);
         let for_all = self.without_clashes(Window::Board, &for_all, &line_of);
         let mut lost = Vec::new();
-        let mut on = Window::ALL.map(|window| {
+        let in_window = Window::ALL.map(|window| {
             let mut here = own.clone();
             here.retain(|line| line.window == window);
             here.extend(for_all.iter().filter(|line| window.has(line.action)));
             here.sort_by_key(|line| (line.of, line.window == Window::Board, line.at));
-            let here = self.without_clashes(window, &here, &line_of);
+            self.without_clashes(window, &here, &line_of)
+        });
+        // Its own tables can say something else in each window that has the action.
+        let counts = |line: &Line| {
+            let mut windows = line.action.windows().into_iter();
+            windows.any(|window| in_window[window as usize].iter().any(|it| it.at == line.at))
+        };
+        let mut on = Window::ALL.map(|window| {
+            let here = &in_window[window as usize];
             let used = KeyAction::ALL.iter().map(|&action| {
                 if let Some(line) = here.iter().find(|line| line.action == action) {
                     return (line.keys.clone(), Source::File(line_of(line.at)));
@@ -180,9 +188,12 @@ impl Found {
                 // A key for all windows is gone in each, also where its action does nothing.
                 let line_with = |key: &Key| {
                     let elsewhere = for_all.iter().filter(|line| !window.has(line.action));
+                    let elsewhere = elsewhere.filter(|line| counts(line));
                     let mut elsewhere = elsewhere.filter(|line| has_it(key, Window::Board, line));
                     let mut here = here.iter().filter(|line| has_it(key, window, line));
-                    here.next().or_else(|| elsewhere.next()).copied()
+                    here.find(|line| counts(line))
+                        .or_else(|| elsewhere.next())
+                        .copied()
                 };
                 let (free, gone) = without_the_taken(action, line_with);
                 if let Some((at, what)) = gone.filter(|_| action.windows().contains(&window)) {
@@ -324,6 +335,12 @@ impl Keys {
             on: Arc::clone(&self.on),
             here: window,
         }
+    }
+
+    /// The window whose keys [`Self::of`] says.
+    #[must_use]
+    pub fn window(&self) -> Window {
+        self.here
     }
 
     #[must_use]

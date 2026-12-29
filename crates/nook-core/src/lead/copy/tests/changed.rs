@@ -539,6 +539,18 @@ fn names_that_the_disk_takes_for_one_are_no_change() {
     assert_eq!(settled.caught[0].paths, ["Dir/new"]);
 }
 
+/// Two links to one file stand for two names that the disk takes for one, which not every disk does.
+#[test]
+fn another_name_of_a_file_is_found_after_the_checkout() {
+    let fixture = Fixture::at_one();
+    fs::remove_file(fixture.at("src/main")).unwrap();
+    fs::hard_link(fixture.at("readme"), fixture.at("src/main")).unwrap();
+    let copy = fixture.copy();
+    let git = copy.git().unwrap();
+    let same = look::same_files(&git, &copy.copy()).unwrap();
+    assert_eq!(same, ["src/main"]);
+}
+
 #[test]
 fn only_what_was_no_change_after_the_checkout_is_none_later() {
     let fixture = Fixture::at_one();

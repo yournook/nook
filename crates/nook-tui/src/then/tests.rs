@@ -804,3 +804,41 @@ fn a_window_without_room_for_more_says_how_the_task_is() {
     let mut inside = shown.lines().filter(|line| line.contains('┃'));
     assert!(inside.next_back().unwrap().contains("undecided"), "{shown}");
 }
+
+/// `then` for `overview` with these steps, of which the first one goes on.
+fn made_of<'a>(overview: &'a Task, steps: &[(By, &str)]) -> Then<'a> {
+    let steps = steps.iter().enumerate().map(|(at, &(by, does))| Step {
+        by,
+        goes_on: at == 0,
+        does: does.to_owned(),
+    });
+    Then {
+        overview,
+        steps: steps.collect(),
+        reasons: 1,
+        left: 0,
+    }
+}
+
+#[test]
+fn only_a_task_with_which_one_can_talk_says_that_talk_goes_back() {
+    let overview = task(1, TaskState::NeedsReview, "high risk", 60);
+    let approve = (By::Act(Action::Approve), "goes on");
+    let both = "approve goes on, talk goes back";
+    let page = made_of(&overview, &[approve, (By::Page, "opens it")]).next();
+    assert_ne!(page, both);
+    assert!(page.ends_with(" goes on"), "{page}");
+    let talk = made_of(&overview, &[approve, (By::Talk, "opens it")]).next();
+    assert_eq!(talk, both);
+}
+
+#[test]
+fn a_sentence_has_all_of_the_row_only_if_nothing_comes_after_it() {
+    let overview = task(1, TaskState::Error, "no remote", 60);
+    let sentence = (By::Hand, "add a remote with git");
+    let width = columns("then") + 2 + columns(sentence.1);
+    let alone = made_of(&overview, &[sentence]);
+    assert!(alone.fits(width));
+    assert!(!alone.fits(width - 1));
+    assert!(!made_of(&overview, &[sentence, (By::Page, "opens it")]).fits(width));
+}

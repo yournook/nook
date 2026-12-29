@@ -723,6 +723,20 @@ pub(crate) mod tests {
         });
     }
 
+    #[test]
+    fn a_conversation_that_goes_on_can_be_opened_from_the_board() {
+        for (interactive, expected) in [(true, 1), (false, 0)] {
+            let talks = Task {
+                interactive,
+                ..task(1, TaskState::Running, "setup finished", 60)
+            };
+            let app = app(Scheme::Plain, vec![talks]);
+            let entries = app.sections().into_iter().flat_map(|it| it.entries);
+            let opens = entries.filter(|it| it.label == "i" && it.name == "go on talking");
+            assert_eq!(opens.count(), expected, "{interactive}");
+        }
+    }
+
     fn every_entry_works(name: &str, size: (u16, u16), shown: &App) {
         let before = seen(&mut shown.clone(), size);
         for (at, key) in shown.choices().into_iter().enumerate() {

@@ -1352,6 +1352,47 @@ fn the_state_line_says_that_a_task_is_stuck_and_that_new_commits_are_pushed() {
 }
 
 #[test]
+fn no_pull_request_is_announced_for_a_task_that_changed_nothing() {
+    let changed = task(1, TaskState::Passed, "all checks passed", 60);
+    assert!(changed.commit.is_some());
+    assert_eq!(super::next_of_ready(&changed), "next: a pull request");
+
+    let nothing = Task {
+        commit: None,
+        ..changed
+    };
+    assert_eq!(super::next_of_ready(&nothing), "");
+}
+
+/// The user knows the rest already.
+#[test]
+fn a_task_that_passed_after_a_fix_opens_at_what_the_fix_changed() {
+    let overview = task(1, TaskState::Passed, "all checks passed", 60);
+    let files = [("src/mailer.rs", Some((12, 5)))];
+    let messages = ["Use the new logger", "Correct the test", "Correct the docs"];
+    let results = changed(results(&overview), &messages, &files);
+    let mut results = checked(
+        checked(results, "test", 1, OnFail::Fail),
+        "test",
+        0,
+        OnFail::Fail,
+    );
+    let commits = results.commits.as_ref().unwrap();
+    let [first, second] = [0, 1].map(|at| commits[at].hash.clone());
+    results.details.checks[0].result.commit = first;
+    results.details.checks[1].run = 2;
+    let run = agent_run(1, "claude", "Change the mailer", "Change the mailer");
+    let fix = fix_run(2, "claude", "Fix what is wrong", "Fix what is wrong");
+    let mut results = asked_in(results, vec![run, fix]);
+    results.details.settled_in_run = None;
+
+    let app = opened(overview, results, &named);
+
+    let chosen = &app.details.as_ref().unwrap().current().unwrap().id;
+    assert_eq!(*chosen, ItemId::Commit(second));
+}
+
+#[test]
 fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
     use PullRequestCheckOutcome::{CutOff, Failed, Running};
     use ReviewVerdict::ChangesRequested;

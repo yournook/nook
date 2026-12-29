@@ -549,7 +549,7 @@ fn draw_next(
     let next = details.next_reason(looked);
     // The last one can still be read.
     let then = then.filter(|_| details.signals(looked).1 == 0);
-    if row.width < 12 || (next.is_none() && then.is_none()) {
+    if matches!(row.width, ..12) || (next.is_none() && then.is_none()) {
         return;
     }
     ui.fill(row, Hue::Ground);

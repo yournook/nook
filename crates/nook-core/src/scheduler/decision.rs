@@ -12,7 +12,8 @@ impl Scheduler {
     /// [`decision::decide`] does, and returns the task after it, and whether Nook now
     /// pushes it to a pull request without being asked.
     ///
-    /// A `nook.toml` that cannot be read does not stop a decision.
+    /// The branch is looked at first, because the decision comes after whatever a person has
+    /// pushed until then. A branch or a `nook.toml` that cannot be read does not stop a decision.
     ///
     /// # Errors
     ///
@@ -24,21 +25,23 @@ impl Scheduler {
         shown: Option<u32>,
         verdict: Verdict,
     ) -> Result<(Task, bool), Error> {
-        self.blocking(move |this| this.decide_now(&project, id, shown, verdict))
+        let is_branch_read = self.reads_new_commits(&project, id).await;
+        self.blocking(move |this| this.decide_now(&project, (id, is_branch_read), shown, verdict))
             .await
     }
 
     fn decide_now(
         &self,
         project: &ProjectName,
-        id: TaskId,
+        (id, is_branch_read): (TaskId, bool),
         shown: Option<u32>,
         verdict: Verdict,
     ) -> Result<(Task, bool), Error> {
         let registered = Registry::load(&self.0.nook)?.find_by_name(project)?;
         let mut store = self.open_store(project)?;
         let lock = self.0.nook.project_lock(project);
-        let task = decision::decide(&mut store, &lock, &registered.git_dir, id, shown, verdict)?;
+        let (repo, about) = (&registered.git_dir, (id, is_branch_read));
+        let task = decision::decide(&mut store, &lock, repo, about, shown, verdict)?;
         // The decision is recorded, so it is no error if this cannot be found out.
         let is_pushed = { self.tasks_to_push_of(project) }.is_ok_and(|tasks| tasks.contains(&id));
         self.0.to_push.notify_one();

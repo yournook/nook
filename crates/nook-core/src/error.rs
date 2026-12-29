@@ -76,6 +76,22 @@ pub enum Error {
     /// is not, because that can be over in a moment.
     #[error("{text}")]
     Refused { text: String },
+    /// Nook could not find out whether what was merged has everything of a task, so it did not close
+    /// the task. That can be over when it is tried again.
+    #[error(
+        "Nook cannot tell whether pull request #{number} was merged with everything of the task"
+    )]
+    MergeUnknown {
+        number: u64,
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+    /// What was merged has `commit`, which a person took out of the task, so Nook does not close it.
+    #[error(
+        "pull request #{number} was merged with commit {}, which the task does not have anymore; \
+         look at what was merged, and then close the task",
+        commit.get(..12).unwrap_or(commit)
+    )]
+    MergedWithMore { number: u64, commit: String },
     /// What only people read: `text` says what did not work, or why a request was refused
     /// and what to do about it.
     #[error("{text}")]

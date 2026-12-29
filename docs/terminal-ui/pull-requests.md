@@ -70,7 +70,7 @@ The task stays Passed whatever GitHub says, but it moves to Needs you if somethi
 | `PR #40 CI cut off, no result: test` | The machine of the check was stopped or never came, which does not say why. `c`: GitHub [runs the check again](rerun-ci.md). Or `f`: the agent looks for a reason in the code |
 | `PR #40 CI cut off 2 times, maybe by the code: test` | The same, but `f` is offered first |
 | `PR #40 was closed without a merge` | `f`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task. [A label or its issue](closed-pull-requests.md) can drop it too, and a comment can have it done again |
-| `PR #40 was merged, but the task is open` | The task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task |
+| `PR #40 was merged, but the task is open` | Mostly, the task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task. If Nook [could not close it](#a-merged-task-that-stays-open), the details say why, and that Nook tries again |
 
 - **`f` is [a fix](fix.md)** that the agent does alone. With `i`, you talk with the agent about the same things.
 - **After both,** all gates run again. If the task is Passed, its new commit goes to the same pull request. Nothing is fixed until you ask, with one exception: on a closed pull request, [a comment `/nook retry`](closed-pull-requests.md#do-the-task-again-with-a-comment) starts the agent once.
@@ -85,7 +85,9 @@ The task stays Passed whatever GitHub says, but it moves to Needs you if somethi
 
 A task that ended in an error after its last push stays open after the merge, because it can hold work that was never checked. Close it with `nook task clean`.
 
-A task also stays open while Nook cannot get from GitHub what was merged, if it needs that to see whether your commit is in it, for example because `git fetch` cannot log in. `nook task clean` is refused then too, because the tasks that need this one would wait for its merge for ever. If it stays like this, drop the task with `D`, which keeps its branch. Then decide [what the tasks behind it do](../stuck-tasks.md).
+A task also stays open while Nook cannot get from GitHub what was merged, if it needs that to see whether your commit is in it, for example because `git fetch` cannot log in. `nook task clean` is refused then too, because the tasks that need this one would wait for its merge for ever. `p` and `nook task pr` are refused as well, because they could open a second pull request for what was merged already. If it stays like this, drop the task with `D`, which keeps its branch. Then decide [what the tasks behind it do](../stuck-tasks.md).
+
+A task also stays open if the pull request was merged with a commit of the task that you took out of its branch since, for example with `git reset`. The base branch then has something that the task does not have anymore. The reason names the commit that was merged. Look at what was merged, and then close the task with `nook task clean`, or with `D`. If you had not been told yet, `nook task clean` is refused once with this reason, and works a moment later. The task does not count as merged then, so decide [what the tasks behind it do](../stuck-tasks.md).
 
 A task also stays open if its worktree cannot be removed. That is so for a worktree with a commit that is [only in a submodule](../security-model.md#what-nook-protects), or with an edited file that Nook had copied there, such as `.env`. The task then needs you, and the card says that the pull request was merged, but the task is open.
 

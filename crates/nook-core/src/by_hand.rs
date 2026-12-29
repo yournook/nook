@@ -279,22 +279,35 @@ pub(crate) fn find(
 /// The others are no part of the task anymore. This is the only place that decides that.
 pub(crate) fn kept(repo: &Path, history: &History, has: &[&str]) -> Result<Vec<NewCommit>, Error> {
     let known = &history.commits_by_hand;
-    if known.is_empty() || has.is_empty() {
-        return Ok(Vec::new());
+    let hashes: Vec<_> = known.iter().map(|it| it.line.hash.as_str()).collect();
+    let kept = contained(repo, &hashes, has)?;
+    let kept = known.iter().filter(|it| kept.contains(&it.line.hash));
+    Ok(kept.cloned().collect())
+}
+
+/// Those of the commits `hashes` that one of the commits `has` contains. The repository `repo` has
+/// all of `has`.
+pub(crate) fn contained(
+    repo: &Path,
+    hashes: &[&str],
+    has: &[&str],
+) -> Result<HashSet<String>, Error> {
+    if hashes.is_empty() || has.is_empty() {
+        return Ok(HashSet::new());
     }
     let list = |options: &[&str], from: &[&str]| -> Result<HashSet<String>, Error> {
         let listed = git(repo, ["rev-list"]).args(options).args(from).text()?;
         Ok(listed.lines().map(str::to_owned).collect())
     };
     // Git may have deleted one that no branch has.
-    let hashes: Vec<_> = known.iter().map(|it| it.line.hash.as_str()).collect();
-    let there = list(&["--no-walk", "--ignore-missing", has[0]], &hashes)?;
-    let hashes = hashes.into_iter().filter(|hash| there.contains(*hash));
-    let from: Vec<_> = hashes.chain(["--not"]).chain(has.iter().copied()).collect();
+    let there = list(&["--no-walk", "--ignore-missing", has[0]], hashes)?;
+    let hashes = hashes.iter().copied().filter(|hash| there.contains(*hash));
+    let from: Vec<_> = { hashes.clone().chain(["--not"]) }
+        .chain(has.iter().copied())
+        .collect();
     let gone = list(&[], &from)?;
-    let is_kept = |hash: &String| there.contains(hash) && !gone.contains(hash);
-    let kept = known.iter().filter(|it| is_kept(&it.line.hash));
-    Ok(kept.cloned().collect())
+    let kept = hashes.filter(|hash| !gone.contains(*hash));
+    Ok(kept.map(str::to_owned).collect())
 }
 
 /// What the branch has that is at `commit` instead of at the `recorded` one. `base` is what the

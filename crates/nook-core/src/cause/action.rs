@@ -183,12 +183,11 @@ fn is_accepted(kind: ActionKind, task: &Task, by: &Accepted, details: &TaskDetai
             task.commit_to_push().is_ok() && task.too_early().is_none() && is_as_recorded
         }
         ActionKind::Clean => allows(task.state, Trigger::Clean),
-        // What keeps the task from being closed keeps it from being dropped too, unless Nook could not
-        // find out whether its commit was merged. A drop does not ask for that.
+        // What keeps the task from being closed keeps it from being dropped too, unless that is about
+        // what was merged. A drop does not ask for it.
         ActionKind::Drop => {
-            let merged = task.pull_request.as_ref().map(|it| &it.commit);
             let fails = matches!(task.not_closed, Some(NotClosed::Fails(_)));
-            allows(task.state, Trigger::Drop) && !(fails && task.commit.as_ref() == merged)
+            allows(task.state, Trigger::Drop) && !fails
         }
         // They are named only where they help.
         ActionKind::Change

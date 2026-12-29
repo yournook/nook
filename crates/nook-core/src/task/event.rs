@@ -157,6 +157,10 @@ pub struct StateChanged {
     /// What stopped the task, if it is in Error since this change. An older Nook did not record it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped_by: Option<StoppedBy>,
+    /// Whether a person decided with this change while Nook could not tell which commits the branch
+    /// has. What it finds there next can be from before that, so only a person lets its gates run.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub branch_unread: bool,
 }
 
 /// Follows the reason of a run that ended before the user could stop it.
@@ -330,6 +334,7 @@ pub(crate) mod samples {
                     limit_step: None,
                     run_end: None,
                     stopped_by: None,
+                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -376,6 +381,7 @@ pub(crate) mod samples {
                     limit_step: None,
                     run_end: None,
                     stopped_by: None,
+                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -404,6 +410,7 @@ pub(crate) mod samples {
                     limit_step: None,
                     run_end: None,
                     stopped_by: None,
+                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -435,6 +442,7 @@ pub(crate) mod samples {
                     limit_step: None,
                     run_end: None,
                     stopped_by: None,
+                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -465,6 +473,7 @@ pub(crate) mod samples {
                     limit_step: None,
                     run_end: None,
                     stopped_by: None,
+                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -495,6 +504,7 @@ pub(crate) mod samples {
                     limit_step: None,
                     run_end: None,
                     stopped_by: None,
+                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -520,6 +530,7 @@ pub(crate) mod samples {
                     limit_step: None,
                     run_end: None,
                     stopped_by: None,
+                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -545,6 +556,7 @@ pub(crate) mod samples {
                     limit_step: None,
                     run_end: None,
                     stopped_by: None,
+                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -570,6 +582,7 @@ pub(crate) mod samples {
                     limit_step: None,
                     run_end: None,
                     stopped_by: None,
+                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -600,6 +613,7 @@ pub(crate) mod samples {
                     limit_step: None,
                     run_end: None,
                     stopped_by: None,
+                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -625,6 +639,7 @@ pub(crate) mod samples {
                     limit_step: None,
                     run_end: None,
                     stopped_by: None,
+                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -650,6 +665,7 @@ pub(crate) mod samples {
                     limit_step: None,
                     run_end: None,
                     stopped_by: None,
+                    branch_unread: false,
                 }),
             ),
             sample_recorded(

@@ -13,7 +13,7 @@ use nook_core::limit::GateLimit;
 use nook_core::note::{LastMessage, NOTE_LEFT};
 use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
 use nook_core::status::{AgentReport, CheckReport, StepLog, UnfinishedState};
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::task::{NotClosed, Task, TaskId, TaskState};
 use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
 
 use super::{ItemId, Pane, Show};
@@ -1426,6 +1426,35 @@ fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
     assert!(status.starts_with(state), "{status}");
     let next = "  O opens GitHub, to merge it there";
     assert!(steps.ends_with(next), "{steps}");
+}
+
+#[test]
+fn the_state_line_offers_no_other_pull_request_while_a_merged_task_cannot_be_closed() {
+    let merged_but_open = Task {
+        commit: Some("1a7e".to_owned()),
+        ..with_status(1, in_state(github(), PullRequestState::Merged), 60)
+    };
+    let mut app = of_pull_request(merged_but_open.clone());
+    screen(&mut app);
+    let details = app.details.as_ref().unwrap();
+    let looked = &app.spaces.shown().looked;
+    let tries = "next: Nook tries again to close it";
+    for (not_closed, next) in [
+        (None, "p opens another pull request, D drops it"),
+        (Some(NotClosed::MayPass), tries),
+        (Some(NotClosed::Fails("a lock".to_owned())), tries),
+        (
+            Some(NotClosed::ByMerge("no login".to_owned())),
+            "Nook tries again, D drops it",
+        ),
+    ] {
+        let overview = Task {
+            not_closed,
+            ..merged_but_open.clone()
+        };
+        let status = super::Status::of(&overview, details, looked, here());
+        assert_eq!(status.next, next);
+    }
 }
 
 #[test]

@@ -628,12 +628,18 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "not_closed",
             "clean",
         ),
-        // Nook could not find out whether the commit was merged.
+        // A person pushed that commit, and nothing records that the pull request has it.
         (
             merged().with(|task| {
                 task.commit = Some("c2".to_owned());
-                task.not_closed = Some(NotClosed::Fails("no login".to_owned()));
+                task.not_closed = Some(NotClosed::Fails("busy".to_owned()));
             }),
+            "not_closed",
+            "clean",
+        ),
+        // Nothing is in the way of a drop.
+        (
+            merged().with(|task| task.not_closed = Some(NotClosed::ByMerge("no login".to_owned()))),
             "not_closed",
             "clean, drop",
         ),

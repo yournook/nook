@@ -455,6 +455,7 @@ impl StateChanged {
             },
             run_end: RunEnd::of(trigger),
             stopped_by: StoppedBy::of(trigger),
+            branch_unread: false,
         })
     }
 
@@ -466,6 +467,7 @@ impl StateChanged {
         Self {
             failure: stop.failure,
             stopped_by: stop.stopped_by,
+            branch_unread: false,
             auto_retry: false,
             rule: None,
             limit_step: None,

@@ -86,6 +86,13 @@ pub(super) enum Noted {
     NotOver,
 }
 
+impl Noted {
+    /// Whether every commit that the branch has is known now.
+    fn tells(self) -> bool {
+        self != Self::NotOver
+    }
+}
+
 /// What a look at the branch of a task found. Nothing of it is recorded yet.
 #[derive(Debug)]
 pub(super) struct Look {
@@ -416,6 +423,33 @@ impl Scheduler {
         project: &ProjectName,
         id: TaskId,
     ) -> Option<WorktreeNow> {
+        let read = move |this: &Self, project: &ProjectName| this.worktree_now(project, id);
+        let looked = self.look_for_a_person(project, id, read).await;
+        let now = looked.unwrap_or_else(|error| WorktreeNow {
+            not_known: Some(one_line(&describe(&error))),
+            ..WorktreeNow::default()
+        });
+        Some(now).filter(|now| !now.is_empty())
+    }
+
+    /// [Notes](Self::note_commits) the commits of the task `id` for a person who decides about it.
+    /// Returns whether everything that the branch has is known. If not, that is only logged.
+    pub(super) async fn reads_new_commits(&self, project: &ProjectName, id: TaskId) -> bool {
+        let note = move |this: &Self, project: &ProjectName| this.note_now(project, id);
+        let noted = self.look_for_a_person(project, id, note).await;
+        let is_known = { noted.as_ref() }.is_ok_and(|(_, noted)| noted.tells());
+        log(id, noted);
+        is_known
+    }
+
+    /// What `look` finds in the branch or the worktree of the task `id`, for which a person waits, but
+    /// not for longer than [`PATIENCE`].
+    async fn look_for_a_person<T: Send + 'static>(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        look: impl FnOnce(&Self, &ProjectName) -> Result<T, Error> + Send + 'static,
+    ) -> Result<T, Error> {
         let one_at_a_time = {
             let looks = self.0.looks.lock();
             let mut looks = looks.unwrap_or_else(PoisonError::into_inner);
@@ -426,19 +460,14 @@ impl Scheduler {
             let turn = one_at_a_time.lock_owned().await;
             let read = move || {
                 let _turn = turn;
-                this.worktree_now(&project, id)
+                look(&this, &project)
             };
             spawn_blocking(read)
                 .await
                 .expect("reading the worktree does not panic")
         };
         let too_long = || Err(Error::other("reading the worktree takes too long"));
-        let looked = timeout(PATIENCE, read).await.unwrap_or_else(|_| too_long());
-        let now = looked.unwrap_or_else(|error| WorktreeNow {
-            not_known: Some(one_line(&describe(&error))),
-            ..WorktreeNow::default()
-        });
-        Some(now).filter(|now| !now.is_empty())
+        timeout(PATIENCE, read).await.unwrap_or_else(|_| too_long())
     }
 
     fn worktree_now(&self, project: &ProjectName, id: TaskId) -> Result<WorktreeNow, Error> {

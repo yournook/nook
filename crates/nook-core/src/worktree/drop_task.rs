@@ -24,7 +24,8 @@ use crate::event::{PullRequest, StateChanged};
 use crate::git::{STATUS, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, Comparison, made::LeftOut};
-use crate::pull_request::{AppliedRule, PullRequestStatus, was_merged_with};
+use crate::pull_request::merged::Merged;
+use crate::pull_request::{AppliedRule, PullRequestStatus};
 use crate::retry::Opened;
 use crate::start::unrecorded;
 use crate::store::EventStore;
@@ -213,7 +214,7 @@ pub(crate) fn may_close_merged(task: &Task, pull_request: &PullRequest) -> bool 
 /// local base branch does not matter, because it usually lacks the merge.
 ///
 /// Returns `None` and changes nothing if the [user has to decide](may_close_merged), or if the task
-/// has a commit that the [pull request does not have](was_merged_with). It does not matter who pushed
+/// has a commit that the [pull request does not have](Merged::has_all). It does not matter who pushed
 /// the commit, nor whether its gates passed: it is merged. Otherwise `status`, what GitHub said if
 /// that is new, is recorded with the change of the state. Nobody asks about a closed task again, and
 /// those that are built on it wait until GitHub has named the commit of the merge.
@@ -223,7 +224,8 @@ pub(crate) fn may_close_merged(task: &Task, pull_request: &PullRequest) -> bool 
 ///
 /// # Errors
 ///
-/// Fails as [`drop_task`] does, except for the state of the task, and as [`was_merged_with`] does.
+/// Fails as [`drop_task`] does, except for the state of the task, and as [`Merged::has_all`] does,
+/// also if a person took something out of the task that was merged all the same.
 pub(crate) fn close_merged(
     store: &mut EventStore,
     place: &Place<'_>,
@@ -236,10 +238,12 @@ pub(crate) fn close_merged(
     // branch gone and the task still open.
     let _lock = ProjectLock::acquire(place.lock)?;
     let task = store.task(id)?;
-    let commit = { task.commit.as_deref() }.filter(|_| may_close_merged(&task, pull_request));
-    let has_all = commit
-        .map(|commit| was_merged_with(place.repo, pull_request, merged, commit))
-        .transpose()?;
+    if !may_close_merged(&task, pull_request) {
+        return Ok(None);
+    }
+    let history = store.history(id)?;
+    let known = Merged::new(place.repo, (&task, &history), pull_request)?;
+    let has_all = known.map(|known| known.has_all(merged)).transpose()?;
     if has_all != Some(true) {
         return Ok(None);
     }

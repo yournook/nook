@@ -314,6 +314,18 @@ fn whoever_decides_after_a_commit_was_found_begins_its_gates_too() {
         assert!(starts(vec![act.clone(), is_found(NEW)]), "{act:?}");
         assert!(starts(vec![is_found("before"), act.clone()]), "{act:?}");
     }
+    // Nook could not read the branch then, so what it finds next can have been there. Nothing that it
+    // finds after that was.
+    let unread = || {
+        let mut act = rejects.clone();
+        if let Event::StateChanged(change) = &mut act {
+            change.branch_unread = true;
+        }
+        act
+    };
+    assert!(!starts(vec![unread(), is_found(NEW)]));
+    assert!(!starts(vec![is_found(NEW), unread()]));
+    assert!(starts(vec![unread(), is_found("before"), is_found(NEW)]));
     // Nook decides nothing for them.
     for trigger in [AutoRetry, ConditionMet] {
         let act = change(TaskState::Error, trigger);

@@ -6,6 +6,8 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use super::Unclosed;
+use crate::Error;
+use crate::error::describe;
 use crate::project::ProjectName;
 use crate::protocol::TaskNotClosed;
 use crate::scheduler::fixture::App;
@@ -21,6 +23,10 @@ fn merged(id: u64) -> Task {
         id: TaskId::new(id).unwrap(),
         ..task(TaskState::Passed)
     }
+}
+
+fn fails(why: &str) -> NotClosed {
+    NotClosed::Fails(why.to_owned())
 }
 
 /// The tries to close task 1 of `app`, one after the other, each when it is due.
@@ -42,8 +48,11 @@ impl Tries {
     /// Fails because of `why`. Returns whether that goes to the log, and after how many minutes
     /// the next try is due.
     fn fail(&mut self, why: &str) -> (bool, u64) {
+        self.fail_with(fails(why))
+    }
+
+    fn fail_with(&mut self, why: NotClosed) -> (bool, u64) {
         let app = project("app");
-        let why = why.to_owned();
         let is_new = self.unclosed.note(&app, &self.task, true, why, self.now);
         let mut minutes = 0;
         while !self.unclosed.is_due(&app, &self.task, self.now) {
@@ -91,6 +100,41 @@ fn a_person_is_told_from_the_second_try_on() {
     assert_eq!(tries.told(), [Some("busy".to_owned())]);
 }
 
+/// Only the first keeps a person from dropping the task.
+#[test]
+fn a_client_hears_whether_the_task_or_what_was_merged_is_in_the_way() {
+    let app = project("app");
+    let source = || Box::new(Error::other("no login"));
+    for (error, by_merge) in [
+        (Error::refused("a lock"), false),
+        (Error::other("busy"), false),
+        (
+            Error::MergeUnknown {
+                number: 1,
+                source: source(),
+            },
+            true,
+        ),
+        (
+            Error::MergedWithMore {
+                number: 1,
+                commit: "c0ffee".to_owned(),
+            },
+            true,
+        ),
+    ] {
+        let mut tries = Tries::new();
+        tries.fail_with(NotClosed::from(&error));
+        tries.fail_with(NotClosed::from(&error));
+        let told = tries.unclosed.of(&app).remove(0);
+        assert_eq!(told.why, Some(describe(&error)));
+        assert_eq!(told.by_merge, by_merge, "{error}");
+        // The client has the same as the daemon.
+        let here = tries.unclosed.why(&app, &tries.task);
+        assert_eq!(Some(NotClosed::from(told)), here);
+    }
+}
+
 /// After a restart, everybody sees already that the task is merged and open. The first try must not
 /// hide that.
 #[test]
@@ -98,14 +142,15 @@ fn the_first_try_hides_nothing_that_was_shown_before() {
     let app = project("app");
     let mut unclosed = Unclosed::default();
     let now = Instant::now();
-    unclosed.note(&app, &merged(1), false, "busy".to_owned(), now);
+    unclosed.note(&app, &merged(1), false, fails("busy"), now);
     assert_eq!(unclosed.of(&app), []);
     // What the second one finds is the same as after a merge.
-    unclosed.note(&app, &merged(1), true, "busy".to_owned(), now);
+    unclosed.note(&app, &merged(1), true, fails("busy"), now);
     let told = TaskNotClosed {
         task: TaskId::new(1).unwrap(),
         state_event: merged(1).state_event,
         why: Some("busy".to_owned()),
+        by_merge: false,
     };
     assert_eq!(unclosed.of(&app), [told]);
 }
@@ -143,12 +188,11 @@ fn a_task_in_another_state_begins_anew() {
     tries.fail("busy");
     let app = project("app");
     let mut gone_on = tries.task.clone();
-    let fails = NotClosed::Fails("busy".to_owned());
-    assert_eq!(tries.unclosed.why(&app, &gone_on), Some(fails));
+    assert_eq!(tries.unclosed.why(&app, &gone_on), Some(fails("busy")));
     gone_on.state_event += 1;
     assert_eq!(tries.unclosed.why(&app, &gone_on), None);
     let soon = tries.now;
-    let why = "busy".to_owned();
+    let why = fails("busy");
     tries.unclosed.note(&app, &tries.task, true, why, soon);
     assert!(!tries.unclosed.is_due(&app, &tries.task, soon));
     tries.task.state_event += 1;
@@ -164,7 +208,7 @@ fn each_task_of_each_project_has_its_own_tries() {
     let now = Instant::now();
     for (project, id) in [(&app, 2), (&app, 1), (&web, 1)] {
         assert!(unclosed.is_due(project, &merged(id), now));
-        let why = format!("{} {id}", project.as_str());
+        let why = fails(&format!("{} {id}", project.as_str()));
         for _ in 0..2 {
             unclosed.note(project, &merged(id), true, why.clone(), now);
         }
@@ -197,7 +241,7 @@ async fn clients_hear_only_of_what_changes_for_a_person() {
     let mut hears = scheduler.unclosed();
     // Whether a client hears of a try that failed because of `why`.
     let fail = |why| {
-        scheduler.note_not_closed(project, &merged(1), true, why);
+        scheduler.note_not_closed(project, &merged(1), true, &Error::other(why));
         let is_heard = hears.has_changed().unwrap();
         hears.mark_unchanged();
         is_heard

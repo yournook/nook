@@ -43,6 +43,10 @@ use crate::transition::Trigger;
 const MOST_WITHOUT_GATES: u32 = 3;
 
 /// What was recorded about the runs of a task, up to the one that its events end in.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each one is a fact of its own"
+)]
 #[derive(Debug, Default)]
 pub(crate) struct History {
     /// The last event of the task that is in it.
@@ -125,6 +129,9 @@ pub(crate) struct History {
     /// The commits that were recorded, and those for which only a person begins another run, see
     /// [`Self::end_take_over`] and [`Self::leave_to_person`]. A push of one of them starts no gates.
     pub(crate) had_gates: HashSet<String>,
+    /// Whether the last change was a decision of a person while [the branch could not be
+    /// read](StateChanged::branch_unread), and nothing was found there since.
+    branch_unread: bool,
     /// How many runs that took over a commit ended before they recorded it.
     without_gates: HashMap<String, u32>,
     /// What was said first about who made a commit, by its hash.
@@ -542,6 +549,18 @@ impl History {
         if let Some(found) = self.by_hand.as_ref().filter(|_| decides) {
             self.had_gates.insert(found.commit.clone());
         }
+        self.branch_unread = change.branch_unread;
+    }
+
+    /// Every commit that Nook knows to have been one of the task, also if it is not anymore, in no
+    /// order that means something. One of the base branch is among them only if a person had reset
+    /// the branch to it.
+    pub(crate) fn own_commits(&self) -> Vec<&str> {
+        let own = self.had_gates.iter().chain(self.made_by.keys());
+        let mut own: Vec<_> = own.map(String::as_str).collect();
+        own.sort_unstable();
+        own.dedup();
+        own
     }
 
     /// Takes in what the branch has besides the recorded commit.
@@ -551,6 +570,11 @@ impl History {
         }
         self.commits_by_hand = found.kept;
         self.by_hand = found.by_hand.map(|it| *it);
+        if let Some(found) = self.by_hand.as_ref().filter(|_| self.branch_unread) {
+            // It can have been there when the person decided.
+            self.had_gates.insert(found.commit.clone());
+            self.branch_unread = false;
+        }
     }
 
     /// Takes in who made the commits that were `found`. What was said first stays.

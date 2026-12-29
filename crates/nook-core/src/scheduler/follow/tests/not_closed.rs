@@ -30,7 +30,7 @@ impl Fixture {
     }
 
     /// Lets Git `lock` or `unlock` the worktree of task 1.
-    fn lock_worktree(&self, how: &str) {
+    pub(super) fn lock_worktree(&self, how: &str) {
         let worktree = self.task().worktree;
         self.repo
             .git(&["worktree", how, worktree.to_str().unwrap()]);
@@ -42,7 +42,7 @@ impl Fixture {
     }
 
     /// Why task 1 needs a person, which the list has to say like the details.
-    async fn needs(&self) -> Option<NeedsYou> {
+    pub(super) async fn needs(&self) -> Option<NeedsYou> {
         let of_details = self.details().await.task.needs_you;
         let listed = self.scheduler.tasks(&project()).await.unwrap();
         let listed = listed.into_iter().find(|task| task.id == id(1)).unwrap();

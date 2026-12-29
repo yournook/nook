@@ -2,6 +2,7 @@
 //! `crate::by_hand::pushed`, whose tests have every case.
 
 use super::*;
+use crate::decision;
 use crate::pull_request::event::samples::{sample_pull_request, sample_status};
 use crate::pull_request::{PullRequestState, PullRequestStatus};
 use crate::scheduler::old_git::tests::put_old_git;
@@ -445,7 +446,92 @@ async fn a_rejection_while_a_push_waits_for_a_slot_keeps_the_gates_from_starting
     app.starts(id, 3).await;
 }
 
+/// No round comes between the push and the decision.
+#[tokio::test]
+async fn a_rejection_right_after_a_push_keeps_the_gates_from_starting() {
+    let app = app_with_origin("");
+    let task = app.run("echo x > doubtful").await;
+    let id = task.id;
+    let new = commit(&task, "added");
+    push(&task);
+    assert_eq!(app.open_store().task(id).unwrap().by_hand, None);
+    app.decide(id, reject()).await.unwrap();
+    let rejected = app.starts_nothing(id).await;
+    assert_eq!(rejected.state, TaskState::Failed);
+    assert_eq!(rejected.by_hand.unwrap().commit, new);
+    commit(&task, "more");
+    push(&task);
+    app.starts(id, 2).await;
+}
+
+#[tokio::test]
+async fn an_approval_right_after_a_push_is_refused_and_the_gates_start() {
+    let app = app_with_origin("");
+    let task = app.run("echo x > doubtful").await;
+    let new = commit(&task, "added");
+    push(&task);
+    let approve = Verdict::Approved { reason: None };
+    app.decide(task.id, approve).await.unwrap_err();
+    assert_eq!(app.starts(task.id, 2).await.commit, Some(new));
+}
+
+/// What Nook finds once it can read the branch again may be from before the decision.
+#[tokio::test]
+async fn a_branch_that_cannot_be_read_keeps_no_person_from_rejecting() {
+    let app = app_with_origin("");
+    let task = app.run("echo x > doubtful").await;
+    let id = task.id;
+    let new = commit(&task, "added");
+    push(&task);
+    // The branch names an object that is not there.
+    let refs = app.repo.path().join(".git/refs/heads");
+    let branch = refs.join(&task.branch);
+    fs::write(&branch, format!("{}\n", "1".repeat(40))).unwrap();
+    app.decide(id, reject()).await.unwrap();
+    fs::write(&branch, format!("{new}\n")).unwrap();
+    let rejected = app.starts_nothing(id).await;
+    assert_eq!(rejected.state, TaskState::Failed);
+    assert_eq!(rejected.by_hand.unwrap().commit, new);
+    commit(&task, "more");
+    push(&task);
+    app.starts(id, 2).await;
+}
+
+/// An approval has looked at the branch itself.
+#[tokio::test]
+async fn only_a_rejection_says_that_the_branch_was_not_read() {
+    let app = app_with_origin("");
+    let approve = Verdict::Approved { reason: None };
+    for (verdict, is_branch_read, says_so) in [
+        (approve.clone(), false, false),
+        (approve, true, false),
+        (reject(), false, true),
+        (reject(), true, false),
+    ] {
+        let id = app.run("echo x > doubtful").await.id;
+        let mut store = app.scheduler.open_store(&app.project).unwrap();
+        let lock = app.nook.project_lock(&app.project);
+        let (repo, about) = (app.registered().git_dir, (id, is_branch_read));
+        decision::decide(&mut store, &lock, &repo, about, None, verdict).unwrap();
+        let Some(Event::StateChanged(change)) = app.events(id).pop() else {
+            panic!("it decides");
+        };
+        assert_eq!(change.branch_unread, says_so);
+    }
+}
+
+fn reject() -> Verdict {
+    Verdict::Rejected {
+        reason: "wrong".to_owned(),
+    }
+}
+
 impl App {
+    pub(super) async fn decide(&self, id: TaskId, verdict: Verdict) -> Result<Task, Error> {
+        let decided = { &self.scheduler }.decide(self.project.clone(), id, None, verdict);
+        decided.await.map(|(task, _)| task)
+    }
+
     /// The first round in which the task `id` cannot start, because of `why`.
     async fn starts_nothing_at_first(&self, id: TaskId, why: &str) {
         let before = self.open_store().task(id).unwrap();

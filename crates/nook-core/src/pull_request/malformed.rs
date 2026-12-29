@@ -317,8 +317,7 @@ fn the_pull_requests_of_a_branch_are_refused_if_one_cannot_be_read() {
     listed["head"] = json!({ "sha": "c0ffee" });
     listed["base"] = json!({ "ref": "main" });
     check_github(&json!([listed]), ALLOWED, |github| {
-        let base = || Ok("main".to_owned());
-        github.find("nook/1", "c0ffee", base).map(drop)
+        github.find("nook/1", |_| Ok(true)).map(drop)
     });
 }
 

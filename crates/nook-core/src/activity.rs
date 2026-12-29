@@ -103,7 +103,8 @@ struct Watched {
     /// When the agent last told of an operation.
     last_operation: Option<SystemTime>,
     /// The operations of the agent that have not ended, as it calls them. One without a name is
-    /// there for good, because nobody can tell when it ends.
+    /// there for good, because nobody can tell when it ends, and so is one that has left something
+    /// running.
     under_way: BTreeSet<Option<String>>,
     /// Whether the agent waits for Nook, so that it can give no sign.
     waits_for_nook: bool,

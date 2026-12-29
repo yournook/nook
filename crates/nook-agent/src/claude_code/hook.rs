@@ -189,12 +189,8 @@ enum HookEvent {
     /// The agent gets the message once the hook has ended.
     UserPromptSubmit,
     PreToolUse(Call),
-    PostToolUse {
-        tool_use_id: String,
-    },
-    PostToolUseFailure {
-        tool_use_id: String,
-    },
+    PostToolUse(Ended),
+    PostToolUseFailure(Ended),
     Notification {
         /// What is no text counts as unknown.
         #[serde(default)]
@@ -225,10 +221,53 @@ struct Call {
     tool_use_id: Option<String>,
 }
 
+/// A call that is over. What is missing in it says nothing.
+#[derive(Debug, Deserialize)]
+struct Ended {
+    #[serde(rename = "tool_use_id")]
+    call: String,
+    #[serde(default, rename = "tool_name")]
+    tool: String,
+    #[serde(default, rename = "tool_input")]
+    input: Value,
+    #[serde(default, rename = "tool_response")]
+    response: Value,
+}
+
+impl Ended {
+    /// Whether something that it started can go on. The call of such a command is over at once.
+    fn leaves_running(&self) -> bool {
+        let command = self.input["command"].as_str();
+        self.input["run_in_background"] == true
+            // Claude Code can also move a command there that takes long.
+            || !self.response["backgroundTaskId"].is_null()
+            || self.tool == "Monitor"
+            || command.is_some_and(has_background)
+    }
+}
+
+/// Whether the shell may leave a part of `command` in the background: if there is an `&` that is not
+/// one of `&&` or of where the output goes. One in a text counts too.
+fn has_background(command: &str) -> bool {
+    let bytes = command.as_bytes();
+    let is_one_of = |at: Option<usize>, others: &[u8]| {
+        let byte = at.and_then(|at| bytes.get(at));
+        byte.is_some_and(|byte| others.contains(byte))
+    };
+    let mut found = { bytes.iter().enumerate() }.filter(|(_, byte)| **byte == b'&');
+    found.any(|(at, _)| {
+        !is_one_of(at.checked_sub(1), b"&<>|") && !is_one_of(at.checked_add(1), b"&>")
+    })
+}
+
 fn read(input: &[u8]) -> Result<Message, String> {
     let input: Input = serde_json::from_slice(input)
         .map_err(|error| format!("what Claude Code sent has an unknown form: {error}"))?;
-    let ended = |call, end| Said::Ended { call, end };
+    let ended = |ended: Ended, end| Said::Ended {
+        leaves_running: ended.leaves_running(),
+        call: ended.call,
+        end,
+    };
     let said = match input.event {
         HookEvent::SessionStart => Said::Started,
         HookEvent::UserPromptSubmit => Said::Prompted,
@@ -236,8 +275,8 @@ fn read(input: &[u8]) -> Result<Message, String> {
             call: call.tool_use_id.clone(),
             operation: operation(call)?,
         },
-        HookEvent::PostToolUse { tool_use_id } => ended(tool_use_id, OperationEnd::Succeeded),
-        HookEvent::PostToolUseFailure { tool_use_id } => ended(tool_use_id, OperationEnd::Failed),
+        HookEvent::PostToolUse(call) => ended(call, OperationEnd::Succeeded),
+        HookEvent::PostToolUseFailure(call) => ended(call, OperationEnd::Failed),
         HookEvent::Notification { notification_type } => Said::Notifies {
             needs_answer: notification_type == NEEDS_ANSWER,
         },

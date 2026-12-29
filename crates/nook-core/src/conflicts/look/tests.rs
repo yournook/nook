@@ -15,6 +15,7 @@ use rustix::fs::OFlags;
 
 use super::*;
 use crate::config;
+use crate::conflicts::Sign;
 use crate::git::limit::{Limit, limited};
 use crate::prepared::event::{MadeBySetup, WorktreePrepared};
 use crate::spawn;
@@ -99,7 +100,8 @@ impl Fixture {
         )
     }
 
-    /// Looks at `tasks` as the scheduler does.
+    /// Looks at `tasks` as the scheduler does, with agents that can have changed anything since the
+    /// last look.
     fn look_at(
         &self,
         tasks: &[Task],
@@ -107,11 +109,52 @@ impl Fixture {
         last: &Merges,
         each: Duration,
     ) -> Seen {
+        let limits = Limits {
+            each,
+            all: 10 * LONG,
+            room: ROOM,
+        };
+        self.look_within(tasks, subjects, last, &Signs::new(), limits)
+    }
+
+    /// Looks at running tasks, whose agents did something last at the second `operations`, with
+    /// `room` for so many bytes.
+    fn look_again<const N: usize>(
+        &self,
+        operations: [(u64, Option<u64>); N],
+        last: &Merges,
+        room: u64,
+    ) -> Seen {
+        let tasks = operations.map(|(task, _)| Task {
+            id: id(task),
+            ..samples::task(TaskState::Running)
+        });
+        let signs = operations.map(|(task, second)| {
+            let at = second.map(|second| UNIX_EPOCH + Duration::from_secs(second));
+            (id(task), Sign::Works(1, at))
+        });
+        let subjects = operations.map(|(task, _)| (task, self.works(task)));
+        let limits = Limits {
+            each: LONG,
+            all: 10 * LONG,
+            room,
+        };
+        self.look_within(&tasks, subjects.into(), last, &signs.into(), limits)
+    }
+
+    fn look_within(
+        &self,
+        tasks: &[Task],
+        subjects: Vec<(u64, Subject)>,
+        last: &Merges,
+        signs: &Signs,
+        limits: Limits,
+    ) -> Seen {
         let dir = self.home.path().join("look");
         fs::create_dir(&dir).unwrap();
         let limit = Limit {
-            each,
-            until: Instant::now() + 10 * LONG,
+            each: limits.each,
+            until: Instant::now() + limits.all,
             stop: Arc::default(),
             printed: dir.clone(),
         };
@@ -125,12 +168,25 @@ impl Fixture {
             base: "main",
             tasks: &tasks,
             subjects: subjects.collect(),
+            signs,
+            room: limits.room,
         };
         let (found, _) = limited(limit, || look.run(UNIX_EPOCH, last));
         fs::remove_dir_all(&dir).unwrap();
         let (found, merges) = found.unwrap();
         Seen { found, merges }
     }
+}
+
+/// What one look may use.
+#[derive(Clone, Copy)]
+struct Limits {
+    /// For one Git.
+    each: Duration,
+    /// For all of them.
+    all: Duration,
+    /// How many bytes it may write.
+    room: u64,
 }
 
 struct Seen {
@@ -398,7 +454,7 @@ fn a_pair_is_merged_again_only_if_one_of_its_sides_has_changed() {
     ];
     let seen = look(&merges);
     assert_eq!(seen.conflicts(), conflicts(all));
-    assert_eq!(seen.merges, merges);
+    assert_eq!(seen.merges.files, merges.files);
 
     first.write("a", lines(&[(1, "another")]));
     let expected = [(1, 2, "a"), (1, 3, "a"), (2, 3, "remembered")];
@@ -471,8 +527,7 @@ fn a_file_that_a_program_merges_is_not_known_unless_only_one_has_changed_it() {
     assert_eq!(seen.conflicts(), []);
 }
 
-/// docs/terminal-ui/conflicts.md, "With others, only its own changes count". What a task started with
-/// is of the base branch or of an earlier task, and only a merge tells what that conflicts with.
+/// docs/terminal-ui/conflicts.md, "Only the own changes of a task count". What a task started with is of the base branch or of an earlier task, and only a merge tells what that conflicts with.
 #[test]
 fn what_two_tasks_started_with_is_no_conflict_between_them() {
     let fixture = Fixture::new();
@@ -527,6 +582,449 @@ fn what_two_tasks_started_with_is_no_conflict_between_them() {
     assert_eq!(seen.conflicts(), conflicts([(8, 0, "a")]));
 }
 
+/// docs/terminal-ui/conflicts.md, "Only the own changes of a task count". The base branch renamed the
+/// file that both change, so each knows it by another name. Only Git finds a rename.
+#[test]
+fn a_file_that_the_base_branch_has_renamed_between_two_starts_is_still_in_conflict() {
+    let fixture = Fixture::new();
+    fixture.begin(1, "main").write("a", lines(&[(1, "one")]));
+    // Its task comes after another one, so neither of the two starts has the other.
+    let earlier = fixture.begin(3, "main");
+    let earlier = earlier.write("b", "3\n").commit("a change");
+    let after = fixture.begin(4, &earlier);
+    after.write("a", lines(&[(1, "four")]));
+    let after = Subject {
+        start: Some(earlier),
+        ..fixture.works(4)
+    };
+    fixture.repo.git(&["mv", "a", "g"]);
+    fixture.repo.commit("a rename");
+    fixture.begin(2, "main").write("g", lines(&[(1, "two")]));
+    fixture.begin(5, "main").write("g", lines(&[(20, "five")]));
+
+    let seen = fixture.look(vec![
+        (1, fixture.works(1)),
+        (2, fixture.works(2)),
+        (4, after),
+        (5, fixture.works(5)),
+    ]);
+
+    let expected = conflicts([(1, 2, "g"), (1, 4, "a"), (2, 4, "g")]);
+    assert_eq!(seen.conflicts(), expected);
+    assert_eq!(seen.found.not_known, []);
+}
+
+/// The same with two changes of the base branch in one file, each of which conflicts with the other
+/// task. Only a merge tells the lines apart.
+#[test]
+fn two_places_that_the_base_branch_has_changed_make_no_conflict_between_two_tasks() {
+    let fixture = Fixture::new();
+    fixture.begin(8, "main").write("a", lines(&[(1, "eight")]));
+    let moved = lines(&[(1, "main"), (10, "main")]);
+    fixture.repo.write("a", moved).commit("main moved");
+    let new = lines(&[(1, "main"), (10, "nine")]);
+    fixture.begin(9, "main").write("a", new);
+    let seen = fixture.look([8, 9].map(|task| (task, fixture.works(task))).into());
+    assert_eq!(seen.conflicts(), conflicts([(8, 0, "a")]));
+    assert_eq!(seen.found.not_known, []);
+}
+
+/// #644, "Not known is never 'no conflict'". The base branch wrote a block anew, and each task changes a
+/// line in the middle of its own version. The marks of a conflict around both versions would hide that
+/// from Git.
+#[test]
+fn a_change_within_a_block_that_the_other_start_has_anew_is_in_conflict() {
+    let fixture = Fixture::new();
+    let block = |text: &'static str| [4, 5, 6, 7, 8].map(|line| (line, text));
+    let in_block = |text: &'static str, own: &'static str| {
+        let mut all = block(text);
+        all[2].1 = own;
+        lines(&all)
+    };
+    fixture.begin(1, "main").write("a", lines(&[(6, "one")]));
+    // The same with what an earlier task has made of the block.
+    let earlier = fixture.begin(3, "main");
+    let earlier = earlier.write("a", lines(&block("x"))).commit("a change");
+    let after = fixture.begin(4, &earlier);
+    after.write("a", in_block("x", "four"));
+    let after = Subject {
+        start: Some(earlier),
+        ..fixture.works(4)
+    };
+    fixture.repo.write("a", lines(&block("main")));
+    fixture.repo.commit("main moved");
+    let new = fixture.begin(2, "main");
+    new.write("a", in_block("main", "two"));
+    // What both have made the same is no conflict.
+    let same = fixture.begin(5, "main");
+    same.write("a", lines(&[(6, "one")]));
+
+    let subjects = vec![
+        (1, fixture.works(1)),
+        (2, fixture.works(2)),
+        (4, after),
+        (5, fixture.works(5)),
+    ];
+    let seen = fixture.look(subjects);
+
+    let between = seen.conflicts();
+    let between: Vec<_> = between
+        .iter()
+        .map(|(one, other, _)| (*one, *other))
+        .collect();
+    assert_eq!(between, [(1, 0), (4, 0), (1, 2), (1, 4), (2, 5)]);
+    // What task 4 and these two started with is in conflict there, so nothing is the same for both.
+    let not_known = seen.found.not_known.iter().map(|it| it.about);
+    let expected = [About::Tasks(id(2), id(4)), About::Tasks(id(4), id(5))];
+    assert_eq!(not_known.collect::<Vec<_>>(), expected);
+}
+
+/// #644, "Not known is never 'no conflict'". An agent has solved a conflict between the earlier task and
+/// the base branch, and only Git finds that there was one.
+#[test]
+fn what_an_agent_has_solved_between_two_starts_is_not_known_where_another_one_changes_it() {
+    for solved in ["earlier", "main"] {
+        let fixture = Fixture::new();
+        let earlier = fixture.begin(1, "main");
+        let earlier = earlier.write("a", lines(&[(5, "earlier")]));
+        let earlier = earlier.commit("a change");
+        fixture.repo.write("a", lines(&[(5, "main")]));
+        let new = fixture.repo.commit("main moved");
+        let after = fixture.begin(2, &earlier);
+        after.set_user();
+        let mut merge = git(after.path(), ["merge", "--quiet", "main"]);
+        assert_eq!(merge.output().unwrap().status.code(), Some(1));
+        after.write("a", lines(&[(5, solved)])).commit("a merge");
+        after.write("new", "two\n");
+        let begin = |task| fixture.begin(task, &new);
+        begin(5).write("a", lines(&[(5, "five")]));
+        begin(6).write("c", "six\n");
+        // Another file of it is in conflict in any case.
+        begin(7)
+            .write("a", lines(&[(5, "seven")]))
+            .write("new", "seven\n");
+        let after = Subject {
+            start: Some(earlier),
+            ..fixture.works(2)
+        };
+        let mut subjects = vec![(2, after)];
+        subjects.extend([5, 6, 7].map(|task| (task, fixture.works(task))));
+
+        let seen = fixture.look(subjects);
+
+        let expected = conflicts([(2, 7, "new"), (5, 7, "a")]);
+        assert_eq!(seen.conflicts(), expected, "{solved}");
+        let why = seen.why_not_known(About::Tasks(id(2), id(5)));
+        let expected = "both have changed a file in which what they started with is in conflict";
+        assert_eq!(why, expected);
+        assert_eq!(seen.found.not_known.len(), 1, "{solved}");
+    }
+}
+
+/// The same for a file that an earlier task and the base branch have renamed to different names, so that
+/// it is there twice.
+#[test]
+fn a_file_with_two_new_names_is_not_known_if_both_have_changed_it() {
+    let fixture = Fixture::new();
+    let earlier = fixture.begin(1, "main");
+    earlier.git(&["mv", "a", "b"]);
+    let earlier = earlier.commit("a rename");
+    let after = fixture.begin(2, &earlier);
+    after.write("b", lines(&[(1, "two")]));
+    let after = Subject {
+        start: Some(earlier),
+        ..fixture.works(2)
+    };
+    fixture.repo.git(&["mv", "a", "c"]);
+    fixture.repo.commit("another rename");
+    fixture.begin(3, "main").write("c", lines(&[(1, "three")]));
+    fixture.begin(4, "main").write("d", "four\n");
+
+    let seen = fixture.look(vec![
+        (2, after),
+        (3, fixture.works(3)),
+        (4, fixture.works(4)),
+    ]);
+
+    assert!(seen.conflicts().iter().all(|(_, with, _)| *with == 0));
+    seen.why_not_known(About::Tasks(id(2), id(3)));
+    assert_eq!(seen.found.not_known.len(), 1);
+}
+
+/// docs/terminal-ui/conflicts.md, "Only the own changes of a task count". Its agent has merged the base
+/// branch into what it has of an earlier task, so no single commit has all that is not its own.
+#[test]
+fn a_task_after_another_one_that_took_the_base_branch_in_has_only_its_own_changes() {
+    let fixture = Fixture::new();
+    fixture.begin(3, "main").write("b", "three\n");
+    fixture.begin(4, "main").write("a", lines(&[(20, "four")]));
+    fixture.begin(5, "main").write("a", lines(&[(1, "five")]));
+    let earlier = fixture.begin(1, "main");
+    let earlier = earlier.write("b", "one\n").commit("a change");
+    fixture.repo.write("a", lines(&[(20, "main")]));
+    fixture.repo.commit("main moved");
+    let after = fixture.begin(2, &earlier);
+    after.set_user();
+    after.git(&["merge", "--quiet", "--no-edit", "main"]);
+    after.write("a", lines(&[(1, "two"), (20, "main")]));
+    let after = Subject {
+        start: Some(earlier),
+        ..fixture.works(2)
+    };
+    let mut subjects = vec![(2, after)];
+    subjects.extend([3, 4, 5].map(|task| (task, fixture.works(task))));
+
+    let seen = fixture.look(subjects);
+
+    let expected = conflicts([(4, 0, "a"), (2, 5, "a")]);
+    assert_eq!(seen.conflicts(), expected);
+    assert_eq!(seen.found.not_known, []);
+}
+
+/// #644, "Not known is never 'no conflict'". After a conflict with what the other task started with, Git
+/// keeps only one of the two sides of a file that one has deleted.
+#[test]
+fn what_a_conflict_with_the_other_start_hides_is_not_known() {
+    let fixture = Fixture::new();
+    let bytes = |text: &str| format!("\0{text}");
+    fixture.repo.write("binary", bytes("0")).commit("a binary");
+    fixture.begin(1, "main").delete("a");
+    fixture.begin(2, "main").write("binary", bytes("2"));
+    fixture.begin(5, "main").delete("a");
+    fixture.repo.write("a", lines(&[(1, "main")]));
+    fixture.repo.write("binary", bytes("main"));
+    fixture.repo.commit("main moved");
+    let new = lines(&[(1, "main"), (20, "three")]);
+    fixture.begin(3, "main").write("a", new);
+    fixture.begin(4, "main").write("binary", bytes("4"));
+
+    let subjects = [1, 2, 3, 4, 5].map(|task| (task, fixture.works(task)));
+    let seen = fixture.look(subjects.into());
+
+    let expected = conflicts([(1, 0, "a"), (2, 0, "binary"), (5, 0, "a"), (2, 4, "binary")]);
+    assert_eq!(seen.conflicts(), expected);
+    // Task 4 has not touched it.
+    assert_eq!(seen.found.not_known.len(), 2);
+    let expected =
+        "both have changed a, and one of them conflicts there with what the other one started with";
+    for pair in [About::Tasks(id(1), id(3)), About::Tasks(id(3), id(5))] {
+        assert_eq!(seen.why_not_known(pair), expected);
+    }
+}
+
+/// #644, "sides that have not changed start no Git". The worktrees are away, so whatever is read of
+/// them would fail.
+#[test]
+fn a_task_with_the_same_sign_is_read_again_only_for_a_merge() {
+    let fixture = Fixture::new();
+    fixture.begin(1, "main").write("a", lines(&[(1, "one")]));
+    fixture.begin(2, "main").write("a", lines(&[(1, "two")]));
+    let last = fixture.look_again([(1, Some(1)), (2, Some(1))], &Merges::default(), ROOM);
+    let both = conflicts([(1, 2, "a")]);
+    assert_eq!(last.conflicts(), both);
+
+    let move_all = |from: &str, to: &str| {
+        for task in ["1", "2"] {
+            let [from, to] =
+                [from, to].map(|name| fixture.home.path().join(name.to_owned() + task));
+            fs::rename(from, to).unwrap();
+        }
+    };
+    move_all("w", "away");
+    let seen = fixture.look_again([(1, Some(1)), (2, Some(1))], &last.merges, ROOM);
+    assert_eq!(
+        (seen.conflicts(), &seen.found.not_known[..]),
+        (both, &[][..])
+    );
+    assert_eq!(seen.found.tasks, last.found.tasks);
+    // An agent that can have changed anything, and one that did something.
+    for second in [None, Some(2)] {
+        let seen = fixture.look_again([(1, second), (2, Some(1))], &seen.merges, ROOM);
+        assert!(seen.why_not_known(About::Task(id(1))).contains("is gone"));
+        assert_eq!(seen.found.not_known.len(), 1);
+    }
+    move_all("away", "w");
+
+    // The next look has to write the files of task 2 again, because they are merged with others.
+    let first = fixture.path(1).join("a");
+    fs::write(&first, lines(&[(2, "one"), (20, "one")])).unwrap();
+    let seen = fixture.look_again([(1, Some(2)), (2, Some(1))], &seen.merges, ROOM);
+    assert_eq!(seen.conflicts(), conflicts([(1, 2, "a")]));
+    assert_eq!(seen.found.not_known, []);
+
+    // Somebody else has changed them.
+    fs::write(&first, lines(&[(20, "one")])).unwrap();
+    fs::write(fixture.path(2).join("a"), lines(&[(20, "two")])).unwrap();
+    let seen = fixture.look_again([(1, Some(3)), (2, Some(1))], &seen.merges, ROOM);
+    assert_eq!(seen.conflicts(), []);
+    let why = seen.why_not_known(About::Tasks(id(1), id(2)));
+    assert_eq!(why, "the files of task 2 have changed without its agent");
+    let seen = fixture.look_again([(1, Some(3)), (2, Some(1))], &seen.merges, ROOM);
+    assert_eq!(seen.conflicts(), conflicts([(1, 2, "a")]));
+
+    // Each is merged with a new commit of the base branch, which needs its files.
+    fixture.repo.write("a", lines(&[(20, "main")]));
+    fixture.repo.commit("main moved");
+    let seen = fixture.look_again([(1, Some(3)), (2, Some(1))], &seen.merges, ROOM);
+    let expected = conflicts([(1, 0, "a"), (2, 0, "a"), (1, 2, "a")]);
+    assert_eq!(seen.conflicts(), expected);
+}
+
+/// docs/terminal-ui/conflicts.md, "Nook begins with it the next time". Each worktree has half of what a
+/// look may write.
+#[test]
+fn what_had_no_room_in_a_look_comes_first_in_the_next_one() {
+    let fixture = Fixture::new();
+    for (task, text) in [(1, "1111\n"), (2, "2222\n"), (3, "3333\n")] {
+        fixture.begin(task, "main").write("new", text);
+    }
+    let all = [(1, 2, "new"), (1, 3, "new"), (2, 3, "new")];
+    let no_room = "the new and changed files of all tasks have more than 0 MB, and a later look \
+                   begins with it";
+    // Agents that change something all the time.
+    let mut last = Merges::default();
+    for (expected, too_many) in [(all[0], 3), (all[1], 2), (all[2], 1)] {
+        let seen = fixture.look_again([1, 2, 3].map(|task| (task, None)), &last, 10);
+        assert_eq!(seen.conflicts(), conflicts([expected]));
+        assert_eq!(seen.why_not_known(About::Task(id(too_many))), no_room);
+        last = seen.merges;
+    }
+    // Agents that rest. What was found of two of them stays.
+    let mut last = Merges::default();
+    for expected in [1, 2, 3] {
+        let seen = fixture.look_again([1, 2, 3].map(|task| (task, Some(1))), &last, 10);
+        assert_eq!(seen.conflicts(), conflicts(all)[..expected]);
+        last = seen.merges;
+        if expected == 2 {
+            // Of these two, one had no room any more, and still needs not be read anew.
+            let pair = |one, other| (id(one), Some(id(other)));
+            let next = last.turns.in_order(vec![pair(1, 2), pair(2, 3)]);
+            assert_eq!(next, [pair(2, 3), pair(1, 2)]);
+            assert_eq!(last.sides.len(), 3);
+        }
+    }
+    // One that is broken has had its turn, also right after one that had no room.
+    fixture.begin(4, "main");
+    fs::remove_dir_all(fixture.path(4)).unwrap();
+    let all = [1, 2, 3, 4].map(|task| (task, None));
+    let turns = fixture.look_again(all, &Merges::default(), 10).merges.turns;
+    let next = turns.in_order(vec![(id(4), None), (id(3), None)]);
+    assert_eq!(next, [(id(3), None), (id(4), None)]);
+}
+
+/// The same for a merge that hangs: Git reads the FIFO for a file that both have changed.
+#[test]
+fn a_pair_that_takes_all_of_the_time_does_not_come_first_again() {
+    let fixture = Fixture::new();
+    let ends = |task: u64, text: &str| {
+        let worktree = fixture.begin(task, "main");
+        let commit = worktree.write("a", lines(&[(1, text)])).commit("a change");
+        let subject = Subject {
+            start: Some(fixture.start(task)),
+            changes: Own::Commit(commit),
+        };
+        (task, subject)
+    };
+    let subjects = vec![ends(1, "one"), ends(2, "two")];
+    let attributes = fixture.home.path().join("attributes");
+    make_fifo(&attributes);
+    let path = attributes.to_str().unwrap();
+    fixture.repo.git(&["config", "core.attributesFile", path]);
+    let tasks = [1, 2].map(|task| Task {
+        id: id(task),
+        ..samples::task(TaskState::Running)
+    });
+    let all = [(id(1), None), (id(2), None), (id(1), Some(id(2)))];
+    // Both had their turn with the base branch, so this one is the first.
+    let mut turns = Merges::default().turns.next(&all);
+    turns.had(all[0]);
+    turns.had(all[1]);
+    let last = Merges {
+        turns,
+        ..Merges::default()
+    };
+    let limits = Limits {
+        each: LONG,
+        all: Duration::from_secs(3),
+        room: ROOM,
+    };
+    let seen = fixture.look_within(&tasks, subjects, &last, &Signs::new(), limits);
+    seen.why_not_known(About::Tasks(id(1), id(2)));
+    let next = seen.merges.turns.in_order(vec![all[2], all[0], all[1]]);
+    assert_eq!(next, all);
+}
+
+/// docs/terminal-ui/conflicts.md, "Nook begins with it the next time". A FIFO makes a real Git hang until
+/// the time of the whole look is over.
+#[test]
+fn what_had_no_time_in_a_look_comes_first_unless_it_had_all_of_the_time() {
+    for hangs in [1, 2] {
+        let fixture = Fixture::new();
+        for task in [1, 2, 3] {
+            fixture.begin(task, "main").write("new", "x\n");
+        }
+        let config = ["config", "extensions.worktreeConfig", "true"];
+        fixture.repo.git(&config);
+        let git_dir = fixture.repo.path().join(format!(".git/worktrees/w{hangs}"));
+        make_fifo(&git_dir.join("config.worktree"));
+        let tasks = [1, 2, 3].map(|task| Task {
+            id: id(task),
+            ..samples::task(TaskState::Running)
+        });
+        let subjects = [1, 2, 3].map(|task| (task, fixture.works(task)));
+        let limits = Limits {
+            each: LONG,
+            all: Duration::from_secs(5),
+            room: ROOM,
+        };
+        let (none, last) = (Signs::new(), Merges::default());
+        let seen = fixture.look_within(&tasks, subjects.into(), &last, &none, limits);
+        assert_eq!(seen.conflicts(), []);
+        let with_base = [1, 2, 3].map(|task| (id(task), None));
+        let next = seen.merges.turns.in_order(with_base.into());
+        assert_eq!(next, [2, 3, 1].map(|task| (id(task), None)), "{hangs}");
+    }
+}
+
+/// `merge.default` and `merge.renormalize` say how Git merges, and only Git reads them.
+#[test]
+fn the_settings_of_the_person_about_merges_count() {
+    let fixture = Fixture::new();
+    fixture
+        .repo
+        .write("f", "0\n")
+        .write(".gitattributes", "f filter=x\n");
+    fixture.repo.commit("attributes");
+    let ends = |task: u64, text: &str| {
+        let worktree = fixture.begin(task, "main");
+        worktree.write("a", lines(&[(1, text)]));
+        (task, worktree.write("f", text).commit("a change"))
+    };
+    let commits = [ends(1, "one"), ends(2, "two")];
+    let look = || {
+        let subjects = commits.clone().map(|(task, commit)| {
+            let subject = Subject {
+                start: Some(fixture.start(task)),
+                changes: Own::Commit(commit),
+            };
+            (task, subject)
+        });
+        fixture.look(subjects.into())
+    };
+    let set = |name: &str, value: &str| fixture.repo.git(&["config", name, value]);
+    assert_eq!(look().conflicts(), conflicts([(1, 2, "a f")]));
+    // Git keeps the lines of both.
+    set("merge.default", "union");
+    let seen = look();
+    assert_eq!((seen.conflicts(), seen.found.not_known.len()), (vec![], 0));
+    set("merge.default", "x");
+    let why = |seen: &Seen| seen.why_not_known(About::Tasks(id(1), id(2))).to_owned();
+    assert_eq!(why(&look()), "a needs the merge driver \"x\"");
+    set("merge.default", "text");
+    set("merge.renormalize", "yes");
+    assert_eq!(why(&look()), "f needs the filter \"x\"");
+}
+
 /// #644, "Not known is never 'no conflict'". Only Git can say that there is a conflict without a file.
 #[test]
 fn a_conflict_without_a_file_is_not_known() {
@@ -578,6 +1076,8 @@ fn a_link_in_place_of_a_directory_and_a_split_index_are_compared() {
     let between: Vec<_> = found.iter().map(|(one, other, _)| (*one, *other)).collect();
     assert_eq!(between, [(1, 2), (3, 4)]);
     assert_eq!(found[1].2, "a");
+    // Git calls it so only while it is in the way of the directory.
+    assert!(!found[0].2.contains('~'), "{found:?}");
 }
 
 /// #644, "A submodule must not make the look fail". Git cannot tell whether one commit has the other
@@ -621,25 +1121,47 @@ fn two_commits_of_a_submodule_are_not_known_and_a_file_in_conflict_is() {
     assert_eq!(seen.found.not_known.len(), 2);
 }
 
-/// The tests above have what a real Git prints.
 #[test]
-fn what_git_says_of_a_merge_is_read_and_anything_else_is_no_answer() {
-    let read = |printed: &str| Merged::read(printed.as_bytes());
-    assert_eq!(read("7ee\0\0"), Some(Merged::default()));
-    let printed = "7ee\0a\0sub\0\0\
-                   1\0a\0Auto-merging\0Auto-merging a\n\0\
-                   1\0b\0Auto-merging\0Auto-merging b\n\0\
-                   2\0a\0b\0CONFLICT (contents)\0Merge conflict in a\n\0\
-                   1\0sub\0CONFLICT (submodule not initialized)\0no sub\n\0";
-    let expected = Merged {
-        files: vec!["a".to_owned()],
-        submodules: vec!["sub".to_owned()],
-        both_changed: vec![b"a".to_vec(), b"b".to_vec()],
+fn a_status_that_cannot_be_read_is_no_worktree_without_changes() {
+    let entries: [(&[u8], &[u8]); 2] = [(b" M ", b"a"), (b"?? ", b"b c")];
+    assert_eq!(read_status(b" M a\0?? b c\0"), Some(entries.into()));
+    assert_eq!(read_status(b""), Some(Vec::new()));
+    assert_eq!(read_status(b" M a\0??\0"), None);
+}
+
+#[test]
+fn one_task_and_all_of_them_have_so_much_room() {
+    let mut room = Room::new(ROOM);
+    let why = |result: Result<(), Error>| result.unwrap_err().to_string();
+    let too_large = why(room.take(MAX_BYTES + 1));
+    assert_eq!(too_large, "its new and changed files have more than 100 MB");
+    // That is its own fault, whatever others have.
+    assert!(!room.was_full);
+    room.take(MAX_BYTES).unwrap();
+    room.take(MAX_BYTES).unwrap();
+    room.take(0).unwrap();
+    assert!(!room.was_full);
+    let full = why(room.take(1));
+    assert!(
+        full.contains("of all tasks have more than 200 MB"),
+        "{full}"
+    );
+    assert!(room.was_full);
+}
+
+/// Only a real Git says less than it was asked for.
+#[test]
+fn a_file_whose_attributes_git_does_not_tell_is_an_error() {
+    let fixture = Fixture::new();
+    let ask = |path: &[u8]| {
+        let git = git(fixture.repo.path(), [""; 0]);
+        let found = attributes(git, fixture.home.path(), &["filter"], &[path]);
+        found.map_err(|error| error.to_string())
     };
-    assert_eq!(read(printed), Some(expected));
-    for odd in ["7ee\0\0x\0a\0", "7ee\0\x001", "7ee\0\x001\0a\0Auto-merging"] {
-        assert_eq!(read(odd), None, "{odd:?}");
-    }
+    let known = ["a", "filter", "unspecified"].map(str::to_owned);
+    assert_eq!(ask(b"a"), Ok(known.into()));
+    let expected = "Git does not say the attributes of each file".to_owned();
+    assert_eq!(ask(b"a\0b"), Err(expected));
 }
 
 /// #644, "A failure of one task leaves the others alone" and "Not known is never 'no conflict'". Each
@@ -705,6 +1227,9 @@ fn what_cannot_be_read_is_not_known_and_the_others_are_still_compared() {
     assert_eq!(seen.found.not_known.len(), 8);
     let looked: Vec<_> = seen.found.tasks.iter().map(|looked| looked.task).collect();
     assert_eq!(looked, [1, 2, 9, 10, 12].map(id));
+    // Each has had its turn, so what fails each time does not come before the others.
+    let natural = pairs(&BTreeMap::new(), &(1..=12).map(id).collect::<Vec<_>>());
+    assert_eq!(seen.merges.turns.in_order(natural.clone()), natural);
 }
 
 /// #644, "a Git that hangs". A FIFO makes a real one hang.
@@ -820,7 +1345,10 @@ fn no_program_of_the_settings_runs() {
     let seen = fixture.look([1, 2, 3].map(|task| (task, fixture.works(task))).into());
 
     assert!(!ran.exists());
-    assert_eq!(seen.conflicts(), conflicts([(1, 2, "a")]));
+    // Git itself would merge them with the program.
+    assert_eq!(seen.conflicts(), []);
+    let why = seen.why_not_known(About::Tasks(id(1), id(2)));
+    assert_eq!(why, "a needs the merge driver \"x\"");
     let why = seen.why_not_known(About::Task(id(3)));
     assert!(why.contains("needs the filter \"x\""), "{why}");
 }
@@ -887,10 +1415,13 @@ fn a_submodule_is_compared_by_its_commit() {
             dir: &dir,
             base: "main",
             tasks: &tasks,
-            subjects: Vec::new(),
+            subjects: BTreeMap::new(),
+            signs: &Signs::new(),
+            room: ROOM,
         };
         apart::share_objects(&dir, look.repo).unwrap();
-        let commit = look.commit_of(id(1), &subject).unwrap();
+        let mut room = Room::new(ROOM);
+        let commit = look.commit_of(id(1), &subject, &mut room).unwrap();
         let is_changed = subject.start.as_ref() != Some(&commit);
         let entry = is_changed.then(|| {
             let own = dir.join("1");
@@ -960,7 +1491,9 @@ fn a_repository_without_the_base_branch_makes_the_look_fail() {
         dir: &dir,
         base: "main",
         tasks: &BTreeMap::new(),
-        subjects: Vec::new(),
+        subjects: BTreeMap::new(),
+        signs: &Signs::new(),
+        room: ROOM,
     };
     let failed = look.run(UNIX_EPOCH, &Merges::default()).unwrap_err();
     assert_eq!(failed.to_string(), "there is no branch \"main\"");

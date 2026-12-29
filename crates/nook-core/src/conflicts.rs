@@ -69,7 +69,7 @@ pub struct NotKnown {
 }
 
 /// What a [`NotKnown`] is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum About {
     /// Everything in the project.
@@ -198,6 +198,13 @@ pub(crate) enum Sign {
     Rests(String),
 }
 
+impl Sign {
+    /// Whether a task that has the same sign later has changed nothing in between.
+    pub(crate) fn holds(&self) -> bool {
+        !matches!(self, Self::Works(_, None))
+    }
+}
+
 /// The signs of every task that has something.
 pub(crate) type Signs = BTreeMap<TaskId, Sign>;
 
@@ -224,8 +231,8 @@ pub(crate) fn signs(
 /// `is_end` is whether that is because an agent has ended. Otherwise, one has to work.
 pub(crate) fn is_due(last: Option<&Signs>, now: &Signs, is_end: bool) -> bool {
     let works = |sign: &Sign| matches!(sign, Sign::Works(..));
-    let is_silent = |sign: &Sign| matches!(sign, Sign::Works(_, None));
-    (is_end || now.values().any(works)) && (last != Some(now) || now.values().any(is_silent))
+    let is_same = last == Some(now) && now.values().all(Sign::holds);
+    (is_end || now.values().any(works)) && !is_same
 }
 
 /// The changes that a look compares, as commits.
@@ -233,8 +240,9 @@ pub(crate) fn is_due(last: Option<&Signs>, now: &Signs, is_end: bool) -> bool {
 pub(crate) struct Side {
     pub(crate) commit: String,
     /// Where its own changes begin: what is before that is of the base branch or of an earlier task.
-    /// `None` for the base branch itself, which begins somewhere else for each task.
-    pub(crate) start: Option<String>,
+    /// There are two if it has something of both that these do not have of each other. None for the
+    /// base branch itself, which begins somewhere else for each task.
+    pub(crate) starts: Vec<String>,
 }
 
 /// What a look keeps for the next one.
@@ -243,6 +251,50 @@ pub(crate) struct Merges {
     pub(crate) rules: Rules,
     /// The files in conflict between two sides, in the order in which they were compared.
     pub(crate) files: HashMap<[Side; 2], Vec<String>>,
+    /// What the tasks had whose sign [holds](Sign::holds).
+    pub(crate) sides: BTreeMap<TaskId, Kept>,
+    pub(crate) turns: Turns,
+}
+
+/// What a task had while it had this sign.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Kept {
+    pub(crate) sign: Sign,
+    /// `None` if it had changed nothing.
+    pub(crate) side: Option<Side>,
+}
+
+/// In which look each pair had its turn last, whatever came of it. Not every look gets to all of
+/// them. So the one whose turn is the longest ago comes first, and one that fails each time does not
+/// keep the others from theirs.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Turns {
+    /// The number of the last look.
+    look: u64,
+    /// A pair that is missing had none yet.
+    last: BTreeMap<Pair, u64>,
+}
+
+impl Turns {
+    /// `pairs` in the order of their turns. Those with the same number stay as they are.
+    pub(crate) fn in_order(&self, mut pairs: Vec<Pair>) -> Vec<Pair> {
+        pairs.sort_by_key(|pair| self.last.get(pair));
+        pairs
+    }
+
+    /// The turns of `pairs` for the next look. The others are forgotten.
+    pub(crate) fn next(&self, pairs: &[Pair]) -> Self {
+        let last = { pairs.iter() }.filter_map(|pair| Some((*pair, *self.last.get(pair)?)));
+        Self {
+            look: self.look + 1,
+            last: last.collect(),
+        }
+    }
+
+    /// Keeps that `pair` has had its turn in this look.
+    pub(crate) fn had(&mut self, pair: Pair) {
+        self.last.insert(pair, self.look);
+    }
 }
 
 /// What says how Git merges files, besides the files. Other rules can give another result.
@@ -257,12 +309,12 @@ pub(crate) struct Rules {
 /// What to compare: a task with another one, or with the base branch if there is none.
 pub(crate) type Pair = (TaskId, Option<TaskId>);
 
-/// Every pair of the tasks that have a side in `sides`, those with the base branch first. A task and
-/// one that it comes after are none.
-pub(crate) fn pairs(tasks: &BTreeMap<TaskId, Task>, sides: &BTreeMap<TaskId, Side>) -> Vec<Pair> {
-    let with_base = sides.keys().map(|&id| (id, None));
-    let with_tasks = sides.keys().flat_map(|&one| {
-        let later = sides.keys().filter(move |&&other| other > one);
+/// Every pair of the tasks `ids`, those with the base branch first. A task and one that it comes after
+/// are none.
+pub(crate) fn pairs(tasks: &BTreeMap<TaskId, Task>, ids: &[TaskId]) -> Vec<Pair> {
+    let with_base = ids.iter().map(|&id| (id, None));
+    let with_tasks = ids.iter().flat_map(|&one| {
+        let later = ids.iter().filter(move |&&other| other > one);
         let later = later.filter(move |&&other| !is_after(tasks, one, other));
         later.map(move |&other| (one, Some(other)))
     });

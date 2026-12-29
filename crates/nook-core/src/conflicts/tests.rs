@@ -32,14 +32,6 @@ fn by_id(tasks: impl IntoIterator<Item = Task>) -> BTreeMap<TaskId, Task> {
     { tasks.into_iter() }.map(|task| (task.id, task)).collect()
 }
 
-fn sides<const N: usize>(ids: [u64; N]) -> BTreeMap<TaskId, Side> {
-    let side = |number| Side {
-        commit: format!("c{number}"),
-        start: None,
-    };
-    ids.map(|number| (id(number), side(number))).into()
-}
-
 fn looked(number: u64, commit: Option<&str>) -> LookedTask {
     LookedTask {
         task: id(number),
@@ -189,12 +181,34 @@ fn each_two_tasks_are_compared_unless_one_comes_after_the_other() {
             .iter()
             .map(|&(one, other)| (id(one), Some(id(other))));
         let expected: Vec<_> = with_base.into_iter().chain(expected).collect();
-        assert_eq!(pairs(&by_id(tasks), &sides([1, 2, 3])), expected);
+        assert_eq!(pairs(&by_id(tasks), &[1, 2, 3].map(id)), expected);
     }
-    // A task without a side is in no pair.
+    // Only those that have something.
     let tasks = by_id([free(1), free(2), free(3)]);
     let expected = [(id(1), None), (id(3), None), (id(1), Some(id(3)))];
-    assert_eq!(pairs(&tasks, &sides([1, 3])), expected);
+    assert_eq!(pairs(&tasks, &[1, 3].map(id)), expected);
+}
+
+/// docs/terminal-ui/conflicts.md, "Nook begins with it the next time"
+#[test]
+fn the_pair_whose_turn_is_the_longest_ago_comes_first() {
+    let [a, b, c] = [1, 2, 3].map(|number| (id(number), None));
+    let all = vec![a, b, c];
+    let first = Turns::default();
+    assert_eq!(first.in_order(all.clone()), all);
+    // The time is over after the first two.
+    let mut second = first.next(&all);
+    second.had(a);
+    second.had(b);
+    assert_eq!(second.in_order(all.clone()), [c, a, b]);
+    let mut third = second.next(&all);
+    third.had(c);
+    third.had(a);
+    assert_eq!(third.in_order(all.clone()), [b, a, c]);
+    // One that is new has had none, and neither has one that comes back.
+    let last = third.next(&[a, c]);
+    assert_eq!(last.in_order(all), [b, a, c]);
+    assert_eq!(last.last.len(), 2);
 }
 
 /// #644, "When"

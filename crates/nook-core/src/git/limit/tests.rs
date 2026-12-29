@@ -44,6 +44,18 @@ fn until_gone(pid: Pid) {
     });
 }
 
+#[test]
+fn the_time_of_all_is_over_only_where_there_is_a_limit() {
+    let home = TempHome::new();
+    assert!(!is_over());
+    assert_eq!(limited(limit(home.path()), is_over), (false, 0));
+    let over = Limit {
+        until: Instant::now(),
+        ..limit(home.path())
+    };
+    assert_eq!(limited(over, is_over), (true, 0));
+}
+
 /// Real processes, because a limit is about killing them.
 #[test]
 fn a_git_that_hangs_is_killed_with_what_it_has_started() {

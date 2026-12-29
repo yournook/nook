@@ -117,6 +117,14 @@ pub(crate) fn limited<T>(limit: Limit, work: impl FnOnce() -> T) -> (T, u32) {
     (done, started)
 }
 
+/// Whether the time for all git of this thread is over.
+pub(crate) fn is_over() -> bool {
+    LIMIT.with_borrow(|limit| {
+        let limit = limit.as_ref();
+        limit.is_some_and(|(limit, _)| ensure_in_time(limit.until).is_err())
+    })
+}
+
 /// The limit for the next git of this thread, if there is one.
 pub(super) fn of_next() -> Option<Limit> {
     LIMIT.with_borrow_mut(|limit| {

@@ -229,8 +229,15 @@ impl Hooks {
             | Said::Ends { .. } => {
                 return Ok(Answer::Allow);
             }
-            Said::Ended { call, end } => {
-                run.watch.end_operation(call.clone());
+            Said::Ended {
+                call,
+                end,
+                leaves_running,
+            } => {
+                // Otherwise it is under way to the end of the run.
+                if !leaves_running {
+                    run.watch.end_operation(call.clone());
+                }
                 let ended = Line::Ended {
                     run: number,
                     at,

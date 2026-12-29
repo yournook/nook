@@ -84,6 +84,9 @@ fn a_directory_apart_has_the_settings_about_files_and_none_that_names_a_program(
         ("core.autocrlf", "input"),
         ("core.excludesFile", odd),
         ("merge.renameLimit", "7"),
+        ("merge.default", "x"),
+        ("merge.renormalize", "yes"),
+        ("diff.algorithm", "patience"),
         ("core.fsmonitor", "true"),
         ("core.hooksPath", "/hooks"),
         ("filter.x.clean", "program"),
@@ -103,6 +106,9 @@ fn a_directory_apart_has_the_settings_about_files_and_none_that_names_a_program(
     assert_eq!(get("core.autocrlf"), said("input"));
     assert_eq!(get("core.excludesFile"), said(odd));
     assert_eq!(get("merge.renameLimit"), said("7"));
+    assert_eq!(get("merge.default"), said("x"));
+    assert_eq!(get("merge.renormalize"), said("yes"));
+    assert_eq!(get("diff.algorithm"), said("patience"));
     let list = fs::read_to_string(own.join("config")).unwrap();
     for name in ["fsmonitor", "hookspath", "filter", "driver", "include"] {
         assert!(!list.contains(name), "{list}");

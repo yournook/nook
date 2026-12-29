@@ -3,6 +3,11 @@
 //! The files of a task whose agent works are first written to a commit that only this look has. Git
 //! works [apart](TaskGit::apart) from the repository for all of it, so no file, no ref, and no lock
 //! there changes, and no program starts that somebody has put into the settings.
+//!
+//! A look may not get to everything. So it begins with the pairs whose last turn is the longest ago,
+//! and reads a task only once one of its pairs has its turn.
+
+mod merge;
 
 use std::borrow::Borrow;
 use std::collections::{BTreeMap, HashMap};
@@ -12,11 +17,14 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use super::{About, Conflict, FoundConflicts, LookedTask, Merges, NotKnown, Rules, Side, pairs};
+use self::merge::Merger;
+use super::{
+    About, Conflict, FoundConflicts, Kept, LookedTask, Merges, NotKnown, Rules, Side, Signs, pairs,
+};
 use crate::Error;
 use crate::by_hand::refs_of_base;
 use crate::error::describe;
-use crate::git::{Git, STATUS, git, is_merged};
+use crate::git::{Git, STATUS, git, limit};
 use crate::prepared::made::{LeftOut, is_below};
 use crate::task::{Task, TaskId};
 use crate::task_git::{TaskGit, apart, file_error};
@@ -26,9 +34,9 @@ use crate::task_run::plain::first_filter;
 /// own directory for a moment.
 const MAX_BYTES: u64 = 100_000_000;
 
-/// What merges do that name no program. Git merges a file with any other value of the attribute
-/// `merge` with a program of the settings.
-const KNOWN_MERGES: [&str; 6] = ["unspecified", "unset", "set", "text", "binary", "union"];
+/// The same for all tasks of a look together. Two tasks of [`MAX_BYTES`] fit, so each pair can be
+/// compared once it is the first.
+pub(crate) const ROOM: u64 = 2 * MAX_BYTES;
 
 /// What to compare of a task.
 #[derive(Debug)]
@@ -61,86 +69,140 @@ pub(crate) struct Look<'a> {
     pub(crate) base: &'a str,
     /// All tasks of the project.
     pub(crate) tasks: &'a BTreeMap<TaskId, Task>,
-    /// Those that have changes, ordered by ID, or why nobody can tell where these are.
-    pub(crate) subjects: Vec<(TaskId, Result<Subject, Error>)>,
+    /// Those that have changes, or why nobody can tell where these are.
+    pub(crate) subjects: BTreeMap<TaskId, Result<Subject, Error>>,
+    /// Their signs from before anything of them is read.
+    pub(crate) signs: &'a Signs,
+    /// How many bytes this may write for all worktrees together, such as [`ROOM`].
+    pub(crate) room: u64,
 }
 
 impl Look<'_> {
-    /// Compares the changes of each two tasks, and those of each task with the base branch. A pair
-    /// that is in `last` is not merged again. Returns what was found by a look that began `now`, and
-    /// the merges for the next one.
+    /// Compares the changes of each two tasks, and those of each task with the base branch. What is in
+    /// `last` is neither read nor merged again. Returns what was found by a look that began `now`, and
+    /// what the next one needs.
     ///
     /// # Errors
     ///
     /// Fails if nothing can be compared. If only one task or one pair cannot, what was found says so.
     pub(crate) fn run(
-        self,
+        &self,
         now: SystemTime,
         last: &Merges,
     ) -> Result<(FoundConflicts, Merges), Error> {
         apart::share_objects(self.dir, self.repo)?;
         let own = self.dir.join("merges");
         apart::create_dir(&own, git(self.repo, [""; 0]), self.repo)?;
-        let base = Side {
-            commit: self.base_commit(&own)?,
-            start: None,
+        let base = self.base_commit(&own)?;
+        let rules = Rules {
+            base: base.clone(),
+            settings: apart::settings_of(&own)?,
+        };
+        let known = is_same(&own, &last.rules, &rules).then_some(&last.files);
+        // With another base branch, each task is merged with that again, and needs its commit for it.
+        let kept = (last.rules == rules).then_some(&last.sides);
+        let mut git = Merger::new(&own, &base)?;
+        let mut sides = Sides {
+            look: self,
+            own: &own,
+            base: &base,
+            room: Room::new(self.room),
+            kept: kept.cloned().unwrap_or_default(),
+            read: BTreeMap::new(),
+            written: BTreeMap::new(),
         };
         let mut found = FoundConflicts {
             looked_at: Some(now),
             base: self.base.to_owned(),
             ..FoundConflicts::default()
         };
-        let mut sides = BTreeMap::new();
-        for (task, subject) in &self.subjects {
-            let task = *task;
-            let side = subject.as_ref().map_err(describe);
-            let side = side.and_then(|subject| {
-                let side = self.side(&own, &base.commit, task, subject);
-                Ok((subject, side.map_err(|error| describe(&error))?))
+        let ids: Vec<_> = self.subjects.keys().copied().collect();
+        let pairs = pairs(self.tasks, &ids);
+        let mut turns = last.turns.next(&pairs);
+        let mut files = HashMap::new();
+        for (turn, pair) in last.turns.in_order(pairs).into_iter().enumerate() {
+            let (task, with) = pair;
+            let both = [Some(task), with].map(|task| match task {
+                Some(task) => sides.of(task),
+                None => Ok(Some(Side {
+                    commit: base.clone(),
+                    starts: Vec::new(),
+                })),
             });
-            match side {
-                Ok((subject, side)) => {
-                    let commit = match &subject.changes {
-                        Own::Commit(commit) => Some(commit.clone()),
-                        Own::Worktree { .. } => None,
-                    };
-                    found.tasks.push(LookedTask { task, commit });
-                    sides.extend(side.map(|side| (task, side)));
+            // It had all of the time and the room. If that was not enough, it never is.
+            let is_first = turn == 0;
+            let both = match both {
+                [Ok(Some(one)), Ok(Some(other))] => [one, other],
+                both => {
+                    // Nothing to compare, or nobody knows, which is said of the task.
+                    let mut missed = both.iter().filter_map(|side| side.as_ref().err());
+                    if is_first || missed.all(|missed| missed.had_turn) {
+                        turns.had(pair);
+                    }
+                    continue;
                 }
-                Err(why) => found.not_known.push(NotKnown {
-                    about: About::Task(task),
-                    why,
-                }),
-            }
-        }
-        let rules = Rules {
-            base: base.commit.clone(),
-            settings: apart::settings_of(&own)?,
-        };
-        let last = Some(last).filter(|last| is_same(&own, &last.rules, &rules));
-        let mut merges = Merges {
-            rules,
-            files: HashMap::new(),
-        };
-        for pair @ (task, with) in pairs(self.tasks, &sides) {
-            let other = with.map_or(&base, |with| &sides[&with]);
-            let both = [sides[&task].clone(), other.clone()];
-            let compared = match last.and_then(|last| last.files.get(&both)) {
-                Some(files) => Ok(files.clone()),
-                None => compare(&own, &base.commit, &both),
             };
+            let compared = match known.and_then(|known| known.get(&both)) {
+                Some(files) => Ok(files.clone()),
+                None => { [Some(task), with].into_iter().flatten() }
+                    .try_for_each(|task| sides.write(task))
+                    .and_then(|()| git.compare(&both).map_err(|error| Missed::new(&error))),
+            };
+            if is_first
+                || compared
+                    .as_ref()
+                    .map_or_else(|missed| missed.had_turn, |_| true)
+            {
+                turns.had(pair);
+            }
             match compared {
-                Ok(files) => {
-                    found.conflicts.extend(Conflict::new(pair, &files));
-                    merges.files.insert(both, files);
+                Ok(in_conflict) => {
+                    found.conflicts.extend(Conflict::new(pair, &in_conflict));
+                    files.insert(both, in_conflict);
                 }
-                Err(error) => found.not_known.push(NotKnown {
+                Err(missed) => found.not_known.push(NotKnown {
                     about: with.map_or(About::Base(task), |with| About::Tasks(task, with)),
-                    why: describe(&error),
+                    why: missed.why,
                 }),
             }
         }
+        for (task, side) in sides.read {
+            match side {
+                Ok(_) => found.tasks.push(LookedTask {
+                    task,
+                    commit: self.commit(task).cloned(),
+                }),
+                Err(missed) => found.not_known.push(NotKnown {
+                    about: About::Task(task),
+                    why: missed.why,
+                }),
+            }
+        }
+        // Not in the order of their turns.
+        let place = |found: &Conflict| (found.with.is_some(), found.task, found.with);
+        found.conflicts.sort_by_key(place);
+        found.not_known.sort_by_key(|not_known| not_known.about);
+        sides
+            .kept
+            .retain(|task, _| self.subjects.contains_key(task));
+        let merges = Merges {
+            rules,
+            files,
+            sides: sides.kept,
+            turns,
+        };
         Ok((found, merges))
+    }
+
+    /// The commit of `task`, if its changes are in one.
+    fn commit(&self, task: TaskId) -> Option<&String> {
+        match self.subjects.get(&task) {
+            Some(Ok(Subject {
+                changes: Own::Commit(commit),
+                ..
+            })) => Some(commit),
+            _ => None,
+        }
     }
 
     /// The last commit of the base branch that the repository has: the one on GitHub as it was
@@ -168,24 +230,8 @@ impl Look<'_> {
         Ok(newest)
     }
 
-    /// The changes of a task. `None` if it has changed nothing.
-    fn side(
-        &self,
-        own: &Path,
-        base: &str,
-        id: TaskId,
-        subject: &Subject,
-    ) -> Result<Option<Side>, Error> {
-        side_of(
-            own,
-            base,
-            self.commit_of(id, subject)?,
-            subject.start.as_deref(),
-        )
-    }
-
     /// What a task has now as a commit.
-    fn commit_of(&self, id: TaskId, subject: &Subject) -> Result<String, Error> {
+    fn commit_of(&self, id: TaskId, subject: &Subject, room: &mut Room) -> Result<String, Error> {
         match &subject.changes {
             Own::Commit(commit) => Ok(commit.clone()),
             Own::Worktree {
@@ -197,13 +243,160 @@ impl Look<'_> {
                 let git = TaskGit::reopen_as_it_is(id, self.repo, path, index)?;
                 let before = checked_out(&git, branch)?;
                 let own = self.dir.join(id.to_string());
-                let commit = write_commit(&git, &own, &before, left_out)?;
+                let commit = write_commit(&git, &own, &before, left_out, room)?;
                 if checked_out(&git, branch)? != before {
                     return Err(Error::other("its branch moved while Nook looked"));
                 }
                 Ok(commit)
             }
         }
+    }
+}
+
+/// Why something was not found out.
+#[derive(Debug, Clone)]
+struct Missed {
+    why: String,
+    /// Whether that is its own fault. Otherwise the look was over or full before.
+    had_turn: bool,
+}
+
+impl Missed {
+    fn new(error: &Error) -> Self {
+        Self {
+            why: describe(error),
+            had_turn: !limit::is_over(),
+        }
+    }
+}
+
+/// The changes of the tasks, as far as this look has read them.
+struct Sides<'a> {
+    look: &'a Look<'a>,
+    /// The Git directory for merges.
+    own: &'a Path,
+    base: &'a str,
+    room: Room,
+    /// What holds as long as the sign of a task is the same, also for the next look.
+    kept: BTreeMap<TaskId, Kept>,
+    /// `None` in it stands for a task that has changed nothing.
+    read: BTreeMap<TaskId, Result<Option<Side>, Missed>>,
+    /// The tasks whose commit is there, or why it is not.
+    written: BTreeMap<TaskId, Result<(), Missed>>,
+}
+
+impl<'a> Sides<'a> {
+    /// The changes of `task`. No Git starts if its sign says that they are those of the last look.
+    fn of(&mut self, task: TaskId) -> Result<Option<Side>, Missed> {
+        if let Some(side) = self.read.get(&task) {
+            return side.clone();
+        }
+        let sign = self.look.signs.get(&task).filter(|sign| sign.holds());
+        let kept = self.kept.remove(&task);
+        let kept = kept.filter(|kept| Some(&kept.sign) == sign);
+        let side = if let Some(kept) = kept {
+            Ok(kept.side)
+        } else {
+            let side = self.commit_of(task).and_then(|(commit, start)| {
+                let side = side_of(self.own, self.base, commit, start);
+                side.map_err(|error| Missed::new(&error))
+            });
+            let written = side.as_ref().map(drop).map_err(Missed::clone);
+            self.written.insert(task, written);
+            side
+        };
+        if let (Ok(side), Some(sign)) = (&side, sign) {
+            let (sign, side) = (sign.clone(), side.clone());
+            self.kept.insert(task, Kept { sign, side });
+        }
+        self.read.insert(task, side.clone());
+        side
+    }
+
+    /// Makes sure that Git has the commit of `task`. That of a worktree is gone after each look, and
+    /// only a pair that is merged needs it.
+    fn write(&mut self, task: TaskId) -> Result<(), Missed> {
+        if self.look.commit(task).is_some() {
+            return Ok(());
+        }
+        if let Some(written) = self.written.get(&task) {
+            return written.clone();
+        }
+        let expected = self.kept.get(&task).and_then(|kept| kept.side.as_ref());
+        let expected = expected.map(|side| side.commit.clone());
+        let written = self.commit_of(task).and_then(|(commit, _)| {
+            if Some(&commit) == expected.as_ref() {
+                return Ok(());
+            }
+            Err(Missed {
+                why: format!("the files of task {task} have changed without its agent"),
+                had_turn: true,
+            })
+        });
+        if written.as_ref().is_err_and(|missed| missed.had_turn) {
+            // The next look reads it anew.
+            self.kept.remove(&task);
+        }
+        self.written.insert(task, written.clone());
+        written
+    }
+
+    /// What `task` has now as a commit, and the commit at which its branch started.
+    fn commit_of(&mut self, task: TaskId) -> Result<(String, Option<&'a str>), Missed> {
+        let subject = match &self.look.subjects[&task] {
+            Ok(subject) => subject,
+            Err(error) => return Err(Missed::new(error)),
+        };
+        let commit = self.look.commit_of(task, subject, &mut self.room);
+        let was_full = std::mem::take(&mut self.room.was_full);
+        let commit = commit.map_err(|error| {
+            let missed = Missed::new(&error);
+            Missed {
+                had_turn: missed.had_turn && !was_full,
+                ..missed
+            }
+        });
+        Ok((commit?, subject.start.as_deref()))
+    }
+}
+
+/// How much a look may still write.
+#[derive(Debug)]
+struct Room {
+    left: u64,
+    all: u64,
+    /// Whether something had no room.
+    was_full: bool,
+}
+
+impl Room {
+    fn new(all: u64) -> Self {
+        Self {
+            left: all,
+            all,
+            was_full: false,
+        }
+    }
+
+    /// Takes the room for the files of one task, which have `bytes`.
+    fn take(&mut self, bytes: u64) -> Result<(), Error> {
+        let megabytes = |bytes| bytes / 1_000_000;
+        if bytes > MAX_BYTES {
+            return Err(Error::other(format!(
+                "its new and changed files have more than {} MB",
+                megabytes(MAX_BYTES)
+            )));
+        }
+        let Some(left) = self.left.checked_sub(bytes) else {
+            self.was_full = true;
+            return Err(Error::other(format!(
+                "the new and changed files of all tasks have more than {} MB, and a later look \
+                 begins with it",
+                megabytes(self.all)
+            )));
+        };
+        self.left = left;
+        Ok(())
     }
 }
 
@@ -227,122 +420,12 @@ fn side_of(
     commit: String,
     start: Option<&str>,
 ) -> Result<Option<Side>, Error> {
-    // The last commit that it shares with a merge of the other two.
-    let shared = apart::git_at(own).args(["merge-base", &commit, base]);
-    let start = shared.args(start).text()?.trim().to_owned();
-    Ok((commit != start).then_some(Side {
-        commit,
-        start: Some(start),
-    }))
-}
-
-/// The files in conflict between the own changes of both sides.
-///
-/// If they started with different commits, the own changes of one can also conflict with what the
-/// other one started with. That is only so if they are merged from the start of that one's own, so a
-/// file counts if it is in conflict from both starts.
-fn compare(own: &Path, base: &str, sides: &[Side; 2]) -> Result<Vec<String>, Error> {
-    let [one, other] = sides;
-    let first = merge(own, base, other.start.as_deref(), [one, other]);
-    if first.as_ref().is_ok_and(Vec::is_empty) || one.start == other.start {
-        return first;
-    }
-    let second = merge(own, base, one.start.as_deref(), [other, one]);
-    if second.as_ref().is_ok_and(Vec::is_empty) {
-        return second;
-    }
-    let (mut files, second) = (first?, second?);
-    files.retain(|file| second.contains(file));
-    Ok(files)
-}
-
-/// Merges two commits as if both had begun at `start`, or where Git finds that they did, and returns
-/// the files in conflict. Fails if Git alone cannot say what comes of it: if a file needs a program,
-/// or if it names no file for a conflict, such as one about submodules, whose commits it does not
-/// have here.
-fn merge(
-    own: &Path,
-    base: &str,
-    start: Option<&str>,
-    [ours, theirs]: [&Side; 2],
-) -> Result<Vec<String>, Error> {
-    let merge = ["merge-tree", "--write-tree", "--name-only"];
-    let merge = { apart::git_at(own) }.attributes_from(base).args(merge);
-    let merge = merge.args(start.map(|start| format!("--merge-base={start}")));
-    let mut merge = merge.args(["--messages", "-z", &ours.commit, &theirs.commit]);
-    let output = merge.output()?;
-    if !is_merged(&output) {
-        return Err(merge.failure(&output));
-    }
-    let merged = Merged::read(&output.stdout);
-    let merged = merged.ok_or_else(|| merge.failed("Nook cannot read what it printed"))?;
-    ensure_no_driver(own, base, &merged.both_changed)?;
-    if output.status.success() || !merged.files.is_empty() {
-        return Ok(merged.files);
-    }
-    Err(Error::other(match merged.submodules.first() {
-        Some(submodule) => format!("both have another commit of the submodule {submodule}"),
-        None => "there is a conflict for which Git names no file".to_owned(),
-    }))
-}
-
-/// Fails if a program is to merge one of the files at `paths`. Git has merged it as a text instead.
-fn ensure_no_driver(own: &Path, base: &str, paths: &[Vec<u8>]) -> Result<(), Error> {
-    if paths.is_empty() {
-        return Ok(());
-    }
-    let drivers = ["check-attr", "-z", "--stdin", "merge"];
-    let drivers = apart::git_at(own).attributes_from(base).args(drivers);
-    let drivers = drivers.input(write_list(own, paths)?).entries()?;
-    for driver in drivers.chunks(3) {
-        if let [path, _, value] = driver
-            && !KNOWN_MERGES.contains(&&**value)
-        {
-            return Err(Error::other(format!(
-                "{path} needs the merge driver {value:?}"
-            )));
-        }
-    }
-    Ok(())
-}
-
-/// What `git merge-tree` made of two commits.
-#[derive(Debug, Default, PartialEq, Eq)]
-struct Merged {
-    /// The files in conflict that are no submodules.
-    files: Vec<String>,
-    /// The submodules in conflict.
-    submodules: Vec<String>,
-    /// The files that both sides have changed, so that Git merged what is in them.
-    both_changed: Vec<Vec<u8>>,
-}
-
-impl Merged {
-    /// Reads what `git merge-tree --name-only --messages -z` printed: the tree, the files in conflict,
-    /// an empty entry, and then of each message the number of its paths, these, its kind, and its text.
-    /// `None` if it is anything else.
-    fn read(printed: &[u8]) -> Option<Self> {
-        let mut entries = printed.split(|&byte| byte == 0);
-        let text = |entry: &[u8]| String::from_utf8_lossy(entry).into_owned();
-        let mut merged = Self::default();
-        let _tree = entries.next()?;
-        let files = entries.by_ref().take_while(|entry| !entry.is_empty());
-        merged.files = files.map(text).collect();
-        while let Some(count) = entries.next().filter(|entry| !entry.is_empty()) {
-            let count = std::str::from_utf8(count).ok()?.parse().ok()?;
-            let paths: Vec<_> = entries.by_ref().take(count).collect();
-            let (kind, _text) = (entries.next()?, entries.next()?);
-            if kind == b"Auto-merging" {
-                let paths = paths.into_iter().map(<[u8]>::to_vec);
-                merged.both_changed.extend(paths);
-            } else if kind.starts_with(b"CONFLICT (submodule") {
-                merged.submodules.extend(paths.into_iter().map(text));
-            }
-        }
-        let submodules = &merged.submodules;
-        merged.files.retain(|file| !submodules.contains(file));
-        Some(merged)
-    }
+    // The last commits that it shares with a merge of the other two.
+    let shared = apart::git_at(own).args(["merge-base", "--all", &commit, base]);
+    let shared = shared.args(start).text()?;
+    let mut starts: Vec<_> = shared.lines().map(str::to_owned).collect();
+    starts.sort();
+    Ok((!starts.contains(&commit)).then_some(Side { commit, starts }))
 }
 
 /// Makes a commit that is the same each time for the same files and parents.
@@ -385,26 +468,26 @@ fn write_commit(
     own: &Path,
     parents: &[String],
     left_out: &LeftOut,
+    room: &mut Room,
 ) -> Result<String, Error> {
     let head = &parents[0];
     let git = git.apart(own, head)?;
     git.ensure_shows_all()?;
     let left_out = left_out.paths_in(git.worktree());
-    let status = git
-        .git(STATUS)
-        .args(["--ignore-submodules=dirty"])
-        .bytes()?;
-    let entries = status.split(|&byte| byte == 0);
-    let entries: Vec<_> = { entries.filter_map(|entry| entry.split_at_checked(3)) }
+    let status = git.git(STATUS).args(["--ignore-submodules=dirty"]);
+    let status = status.bytes()?;
+    let entries = read_status(&status);
+    let entries = entries.ok_or_else(|| Error::other("Nook cannot read what Git says of it"))?;
+    let entries = entries
+        .into_iter()
         // A repository of its own that is no submodule. A commit of the task would not have it.
-        .filter(|(kind, path)| *kind != b"?? " || !path.ends_with(b"/"))
-        .collect();
+        .filter(|(kind, path)| *kind != b"?? " || !path.ends_with(b"/"));
     // What the setup made is no change, also if the agent has staged it.
     let is_left_out = |(kind, path): &(&[u8], &[u8])| {
         let is_new = kind.contains(&b'?') || kind.contains(&b'A');
         is_new && is_below(&left_out, Path::new(OsStr::from_bytes(path)))
     };
-    let (made, changed): (Vec<_>, Vec<_>) = entries.into_iter().partition(is_left_out);
+    let (made, changed): (Vec<_>, Vec<_>) = entries.partition(is_left_out);
     if changed.is_empty() && parents.len() == 1 {
         return Ok(head.clone());
     }
@@ -415,7 +498,7 @@ fn write_commit(
         let paths = entries.into_iter().map(|(_, path)| path);
         paths.collect::<Vec<_>>()
     });
-    ensure_plain(&git, own, &changed)?;
+    ensure_plain(&git, own, &changed, room)?;
     // First what is gone: a new link can be where its directory was, and Git looks at no path
     // behind a link.
     for (how, paths) in [("--force-remove", &gone), ("--add", &changed)] {
@@ -435,9 +518,16 @@ fn write_commit(
     commit_tree(git.git([""; 0]), tree.trim(), parents)
 }
 
+/// The kind and the path of each entry that [`STATUS`] printed. `None` if one is anything else.
+fn read_status(printed: &[u8]) -> Option<Vec<(&[u8], &[u8])>> {
+    let entries = printed.split(|&byte| byte == 0);
+    let entries = entries.filter(|entry| !entry.is_empty());
+    entries.map(|entry| entry.split_at_checked(3)).collect()
+}
+
 /// Fails if Git cannot just read the files at `paths`: if they are too large, or if one needs a
 /// filter.
-fn ensure_plain(git: &TaskGit, dir: &Path, paths: &[&[u8]]) -> Result<(), Error> {
+fn ensure_plain(git: &TaskGit, dir: &Path, paths: &[&[u8]], room: &mut Room) -> Result<(), Error> {
     let mut bytes = 0;
     let mut files = Vec::new();
     for path in paths {
@@ -448,21 +538,31 @@ fn ensure_plain(git: &TaskGit, dir: &Path, paths: &[&[u8]]) -> Result<(), Error>
             files.push(*path);
         }
     }
-    if bytes > MAX_BYTES {
-        return Err(Error::other(format!(
-            "its new and changed files have more than {} MB",
-            MAX_BYTES / 1_000_000
-        )));
-    }
+    room.take(bytes)?;
     if files.is_empty() {
         return Ok(());
     }
-    let filters = git.git(["check-attr", "-z", "--stdin", "filter"]);
-    let filters = filters.input(write_list(dir, &files)?).entries()?;
+    let filters = attributes(git.git([""; 0]), dir, &["filter"], &files)?;
     match first_filter(&filters) {
         Some((path, filter)) => Err(Error::other(format!("{path} needs the filter {filter:?}"))),
         None => Ok(()),
     }
+}
+
+/// The attributes `names` of each of `paths`: its path, the name, and the value. Fails if `git` does not
+/// tell all of them.
+fn attributes(
+    git: Git,
+    dir: &Path,
+    names: &[&str],
+    paths: &[impl Borrow<[u8]>],
+) -> Result<Vec<String>, Error> {
+    let git = git.args(["check-attr", "-z", "--stdin"]).args(names);
+    let found = git.input(write_list(dir, paths)?).entries()?;
+    if found.len() != 3 * names.len() * paths.len() {
+        return Err(Error::other("Git does not say the attributes of each file"));
+    }
+    Ok(found)
 }
 
 /// Writes `paths` to a file in `dir` for `git --stdin -z`.

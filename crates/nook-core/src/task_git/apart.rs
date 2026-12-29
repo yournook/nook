@@ -15,12 +15,13 @@ use super::{TaskGit, alternate, file_error, read_if_exists};
 use crate::Error;
 use crate::git::{Git, Hooks, PROTOCOLS};
 
-/// The settings that count, as `git config` writes their names.
+/// The settings that count, as `git config` writes their names. `merge.default` is only the name of a
+/// driver. Without the program of that one, which is not here, Git merges as text.
 const SETTINGS: &str = concat!(
     "^(core[.](autocrlf|eol|ignorecase|filemode|symlinks|precomposeunicode|excludesfile|",
     "attributesfile|sparsecheckout|sparsecheckoutcone)|",
-    "merge[.](renames|renamelimit|directoryrenames)|",
-    "diff[.](renames|renamelimit)|extensions[.]objectformat)$"
+    "merge[.](default|renormalize|renames|renamelimit|directoryrenames)|",
+    "diff[.](algorithm|renames|renamelimit)|extensions[.]objectformat)$"
 );
 
 /// The directory for objects next to the Git directories that share it.

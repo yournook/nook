@@ -25,7 +25,7 @@ use tokio::time::{sleep_until, timeout};
 use super::Scheduler;
 use crate::Error;
 use crate::config::load_project;
-use crate::conflicts::look::{Look, Own, Subject};
+use crate::conflicts::look::{Look, Own, ROOM, Subject};
 use crate::conflicts::{Changes, FoundConflicts, Merges, Signs, TaskConflicts, is_due, signs};
 use crate::error::describe;
 use crate::git::limit::{Limit, Stop, limited};
@@ -284,6 +284,8 @@ impl Scheduler {
                 base: loaded.base_branch(),
                 tasks: &tasks,
                 subjects: tasks.values().filter_map(subject).collect(),
+                signs: &signs,
+                room: ROOM,
             };
             let none = Merges::default();
             look.run(now, last.map_or(&none, |last| &last.merges))

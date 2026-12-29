@@ -34,11 +34,15 @@ Nook compares each two tasks of a project whose changes are not merged, and each
 - **Not compared** are tasks that have not started or have changed nothing, and those that are merged, cleaned, or dropped.
 - **A task and one that it comes after** are not compared with each other, because it has the changes of that one.
 
-Only the own changes of a task count. What it has from an earlier task, or from the base branch because it started later or has taken that in, is no conflict between it and another task.
+Only the own changes of a task count. What it has from an earlier task, or from the base branch because it started later or has taken that in, is no conflict between it and another task. If two tasks started with different commits, Nook first moves the changes of both onto what the two started with together, and then merges them there. So a file that the base branch has renamed in between is found, and named as it is called now. Where one of them conflicts with what the other one started with, Nook takes the whole place as changed by it. If the other one has changed something there too, both show it.
 
 ## When Nook looks
 
-Every 5 minutes while an agent of the project works, once when an agent has ended, and once when a task gets a commit without one, such as from `nook task update`. Nook merges two tasks again only if one of them has changed since, or if the settings and attributes that say how Git merges have. In a project in which nobody works, no Git starts by itself. While an agent works, none starts if no agent has done anything since the last look, unless something was not known then. An agent in the middle of an operation, such as a long command, or one that does not tell Nook what it does, can have changed anything, so Nook looks each time. If only the base branch moves, the next look sees it that something else causes.
+Every 5 minutes while an agent of the project works, once when an agent has ended, and once when a task gets a commit without one, such as from `nook task update`. Nook merges two tasks again only if one of them has changed since, or if the settings or the attributes of the repository that say how Git merges have. In a project in which nobody works, no Git starts by itself. While an agent works, none starts if no agent has done anything since the last look, unless something was not known then. An agent in the middle of an operation, such as a long command, or one that does not tell Nook when an operation ends, as Codex and OpenCode do not, can have changed anything, so Nook looks each time. The same goes for Claude Code to the end of its run once it has started a command in the background. What a command leaves running without saying so, such as `docker compose up -d`, Nook does not know, and sees what it changes only after the next operation. If only the base branch moves, the next look sees it that something else causes.
+
+A look reads only the worktrees in which something can have changed, and those that are merged with one of these. What you change by hand in the worktree of a task whose agent has ended counts once the task has a new commit or its agent has run again.
+
+A look may not get to everything within [its limits](#when-nook-does-not-know). What it did not get to is not known, and Nook begins with it the next time.
 
 What was found holds until the next look. If one of the two is merged, cleaned, or dropped, or comes after the other one now, both stop to show it at once.
 
@@ -54,13 +58,15 @@ What was found holds until the next look. If one of the two is merged, cleaned, 
 
 ## When Nook does not know
 
-A card says nothing then. The details and `nook status <task-id>` have one line, such as `conflicts not known: Nook has not looked since its daemon started`. What was found about other tasks still counts, with `not known if there are more` below it.
+A card says nothing then. The details and `nook status <task-id>` have one line, such as `conflicts not known: Nook has not looked since its daemon started`. What was found about other tasks still counts, with `not known if there are more` below it. If two tasks conflict in one file and another one is not known, Nook names only the first.
 
 - **After a start of the daemon,** nothing is known until Nook looks. The result is only in the memory of the daemon.
-- **A file that a program has to read or merge,** such as one of Git LFS, with a `filter` or a driver in `merge` of the `.gitattributes`. Nook starts no such program, because an agent could have chosen it. A driver counts only if both tasks have changed the file.
+- **A file that a program has to read or merge,** such as one of Git LFS, with a `filter` or a driver in `merge` of the `.gitattributes`. The setting `merge.default` of Git can name such a driver for every other file. Nook starts no such program, because an agent could have chosen it. A driver counts only if both tasks have changed the file. With `merge.renormalize`, the same goes for a `filter`.
 - **A submodule of which both tasks have another commit.** Only the repository of the submodule could say whether one of them has the other. If files are in conflict too, Nook names these.
 - **A conflict for which Git names no file,** such as a new file in a directory that the other task has split into several.
-- **More than 100 MB of new and changed files** in one worktree. Nook would have to write them a second time.
+- **A file that one task has deleted or replaced** and that the base branch has changed before the other task started, if that one has changed it too. Git keeps only one side of such a file.
+- **A file in which two starts are in conflict with each other,** such as an earlier task and the base branch, if both tasks have changed it. Nobody can tell then what is a change of their own.
+- **More than 100 MB of new and changed files** in one worktree, or 200 MB in all that a look reads. Nook has to write them a second time.
 - **A worktree in which Git does not say what is there:** it is gone, another branch is checked out, a merge has left files in conflict, or `git update-index` has hidden files.
 - **An object that is missing,** as in a partial clone. Nook does not fetch it.
 - **Git takes longer** than 30 seconds for one step or 4 minutes for a whole look.

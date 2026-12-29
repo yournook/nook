@@ -2,9 +2,10 @@
 //!
 //! `lead/run.rs` runs the program, `lead/hear.rs` answers what its hook tells, `lead/kept.rs` lists,
 //! clears and reads conversations, and `lead/left.rs` looks after the leads of an earlier daemon and
-//! of removed projects. Whoever changes the record or the copy of a lead holds its [`Seat::alone`],
-//! and nothing here holds `running`.
+//! of removed projects. `lead/add_task.rs` makes a task for a lead. Whoever changes the record or the
+//! copy of a lead holds its [`Seat::alone`]. Nothing here waits for that while it holds `running`.
 
+mod add_task;
 #[cfg(test)]
 mod fixture;
 mod hear;
@@ -30,9 +31,17 @@ use crate::recovery;
 use crate::terminal::{Attachment, TerminalSize};
 
 /// What a person is told whose lead got a message and says nothing through its hook.
-const SILENT: &str = "Nook hears nothing from the lead, perhaps because its settings turn off all \
-                      hooks. So its copy of the repository is not brought up to date before a \
-                      message, and what it changes is found only when its program has ended.";
+const SILENT: &str = "Nook hears nothing from the lead, perhaps because its settings or its \
+                      `interactive_args` turn off all hooks. So it can make no tasks, its copy of \
+                      the repository is not brought up to date before a message, and what it \
+                      changes is found only when its program has ended.";
+
+/// The same if that was so with the last program, and this one can still say something.
+const WAS_SILENT: &str = "Nook heard nothing from an earlier program of the lead, perhaps because it \
+                          ended at a question at its start, or because its settings or its \
+                          `interactive_args` turn off all hooks. If they still do, the lead can make no tasks, its copy of the repository is not \
+                          brought up to date before a message, and what it changes is found only \
+                          when its program has ended.";
 
 impl Scheduler {
     /// Starts the lead of `project` unless its program runs, and returns it once a client can
@@ -142,9 +151,14 @@ impl Scheduler {
             .collect();
         said.extend(news);
         said.extend(record.behind.clone());
-        if program.is_some_and(Program::is_silent) {
-            said.push(SILENT.to_owned());
-        }
+        let silence = if program.is_some_and(Program::is_silent) {
+            Some(SILENT)
+        } else if record.is_silent && !program.is_some_and(Program::is_heard) {
+            Some(WAS_SILENT)
+        } else {
+            None
+        };
+        said.extend(silence.map(str::to_owned));
         // The person can talk without knowing them.
         let changes = self.private_copy(project).changes(talk.number);
         let changes = changes.unwrap_or_else(|error| {
@@ -154,6 +168,7 @@ impl Scheduler {
             ));
             Vec::new()
         });
+        let tasks = self.tasks_of_lead(project, talk.number, &mut said);
         // Asked each time, because it can end by itself or by the hand of the person.
         let ran = talk.process.as_ref().filter(|_| program.is_none());
         let still_runs = ran.and_then(|ran| {
@@ -168,7 +183,9 @@ impl Scheduler {
             commit: record.commit().map(str::to_owned),
             is_running: program.is_some(),
             said,
+            can_make_tasks: silence.is_none(),
             changes: changes.into_iter().map(LeadChange::from).collect(),
+            tasks,
         })
     }
 

@@ -1,6 +1,31 @@
 use super::*;
 
 #[test]
+fn the_line_about_a_task_is_one_line_that_a_terminal_can_show() {
+    let task = LeadTask {
+        id: TaskId::new(24).unwrap(),
+        project: "app-k3x9".parse().unwrap(),
+        label: "app".to_owned(),
+        title: "Retry failed uploads".to_owned(),
+        state: TaskState::Queued,
+    };
+    assert_eq!(
+        task.line(),
+        "+ task 24 for app · Retry failed uploads · queued"
+    );
+    let odd = LeadTask {
+        label: "a\u{202e}b".to_owned(),
+        title: "One\n\u{1b}two".to_owned(),
+        state: TaskState::NeedsReview,
+        ..task
+    };
+    assert_eq!(
+        odd.line(),
+        "+ task 24 for a\\u{202e}b · One \\u{1b}two · needs review"
+    );
+}
+
+#[test]
 fn a_client_gets_the_first_paths_of_a_change_and_how_many_more_there_are() {
     let change = |paths: usize| Change {
         number: 3,

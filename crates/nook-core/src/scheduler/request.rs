@@ -7,7 +7,7 @@ use crate::Error;
 use crate::branch::{BranchName, known_names};
 use crate::config::load_project;
 use crate::dependency::Blocker;
-use crate::event::TaskCreated;
+use crate::event::{ByLead, TaskCreated};
 use crate::hold::{self, Hold};
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
@@ -157,6 +157,16 @@ impl Scheduler {
         new: NewTask,
         by_label: Option<&ByLabel>,
     ) -> Result<Task, Error> {
+        self.request_by(new, by_label, None)
+    }
+
+    /// The same for a task that the lead `by_lead` makes, if there is one.
+    pub(super) fn request_by(
+        &self,
+        new: NewTask,
+        by_label: Option<&ByLabel>,
+        by_lead: Option<Box<ByLead>>,
+    ) -> Result<Task, Error> {
         let NewTask {
             project,
             branch,
@@ -251,6 +261,7 @@ impl Scheduler {
                     TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?;
                 let created = TaskCreated {
                     by_label: by_label.is_some(),
+                    by_lead,
                     priority,
                     ..created
                 };

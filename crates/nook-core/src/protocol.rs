@@ -784,6 +784,13 @@ pub enum Request {
         #[serde(flatten)]
         size: TerminalSize,
     },
+    /// Asks which tasks the lead of a project has made in a conversation, also in one that is over. It
+    /// answers [`Response::LeadTasks`].
+    ListLeadTasks {
+        project: ProjectName,
+        /// The number of the conversation.
+        conversation: u32,
+    },
     /// Asks how the leads of all projects stand. It answers [`Response::Leads`].
     ListLeads,
     /// Ends the conversation with the lead of a project, also if it works, so that the next talk
@@ -813,6 +820,15 @@ pub enum Request {
         secret: String,
         message: Message,
     },
+    /// Makes a task that a person asked their lead for. Only the lead sends this, with the secret of
+    /// its program, and nothing else that changes something. It answers [`Response::LeadTaskAdded`],
+    /// or an error if no task was made. The same call can be sent again and makes no second one.
+    AddLeadTask {
+        /// As in [`Request::HearAgent`].
+        secret: String,
+        #[serde(flatten)]
+        task: AskedTask,
+    },
     /// Starts the daemon again, with the program that is now where its own was, as soon as no
     /// task is active. Until then it goes on as before. It answers
     /// [`Response::RestartPlanned`].
@@ -830,6 +846,8 @@ impl Request {
     /// Everything that changes something is for a person, and so is a plan of a change, which
     /// is refused at once instead of after GitHub was asked. `Attach` is for a person too,
     /// because a client that is attached can type.
+    ///
+    /// `AddLeadTask` is the only exception. It has the secret of a lead, which decides about it.
     ///
     /// `ProposeProject` is such a plan. `FindRepositories` only reads, but it is for a person
     /// too: it reads up to thousands of folders of the home directory, and what it finds is
@@ -866,6 +884,7 @@ impl Request {
                 | Self::RefreshUsage
                 | Self::ListAccounts
                 | Self::HearAgent { .. }
+                | Self::AddLeadTask { .. }
         )
     }
 }
@@ -1121,6 +1140,13 @@ pub enum Response {
     },
     /// The answer to [`Request::ClearLead`].
     LeadCleared(ClearedLead),
+    /// The answer to [`Request::AddLeadTask`].
+    LeadTaskAdded(AddedTask),
+    /// The answer to [`Request::ListLeadTasks`].
+    LeadTasks {
+        /// The tasks as they are now, the first one first.
+        tasks: Vec<LeadTask>,
+    },
     OperationAnswered(Answer),
     /// The answer to a lead that a person has just sent a message.
     PromptAnswered {

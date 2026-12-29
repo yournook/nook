@@ -37,6 +37,15 @@
           "files": "/home/me/.nook/leads/app/conversations/2/changes/1/files"
         }
       ],
+      "tasks": [
+        {
+          "task": 1,
+          "project": "app",
+          "label": "app",
+          "title": "Retry failed uploads",
+          "state": "queued"
+        }
+      ],
       "cleared": [
         1
       ],
@@ -63,6 +72,7 @@ There is one item for each project, sorted by `lead`, also if nobody has talked 
 | `still_runs` | string or null | What may still run of an earlier program that Nook could not stop, such as `its process group 4711 may still run`. Null as soon as it has ended. The wording can change. |
 | `said` | array | Sentences for a person, such as why the copy is not up to date or how the program ended. Their wording can change. |
 | `changes` | array | What it changed in its copy in this conversation, and what Nook took away, the oldest first. |
+| `tasks` | array | The tasks that it has [made](../lead.md#making-a-task) in this conversation, as they are now, the oldest first. Without those that the project does not have anymore. If Nook cannot read them, the array is empty and `said` has a sentence about that. |
 | `cleared` | array | The numbers of the earlier conversations, which `nook lead log <number>` prints. |
 | `error` | string or null | Why nobody can tell how this lead stands. The other leads are not affected. |
 
@@ -78,3 +88,24 @@ Each item of `changes`:
 | `problems` | array | Sentences for a person, at most 50, about what Nook [could not move, open, or rename](../lead.md#it-changes-nothing) as usual. Their wording can change. They can have control characters in them. |
 | `more_problems` | number | How many problems there are besides those. |
 | `files` | string | The directory on the machine of the daemon with everything that was in the copy then, also the files that did not change. |
+
+Each item of `tasks`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `task` | number | The ID of the task in its project. |
+| `project` | string | The internal name of that project. |
+| `label` | string | The name that is shown for that project. |
+| `title` | string | The title of the task, which the lead wrote. |
+| `state` | string | The [state](../status-json.md) of the task. |
+
+## The task of a lead
+
+`by_lead` is a field of [one task](../status-json.md#one-task), and null for a task that no lead has made. It stays as it was when the task was made, also if the conversation is over or the project gets another name:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `project` | string | The internal name of the project whose lead made the task. |
+| `label` | string | The name that was shown for that project. |
+| `conversation` | number | The number of the conversation in which the lead made it. |
+| `call` | string | The ID of the call with which the agent asked for it. One call makes at most one task. |

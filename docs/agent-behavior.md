@@ -791,7 +791,22 @@ A lead only reads a copy of the repository and talks with a person. Tried with `
 Claude Code 2.1.358 on macOS, except for what says that it was not. What Nook writes for it,
 besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
 
-- `"permissions": {"deny": ["Edit", "Write", "NotebookEdit"]}`. This also refuses a command that
+- `--tools Agent,AskUserQuestion,Bash,Glob,Grep,Read,Task,ToolSearch,WebFetch,WebSearch`. `Task` is
+  what the list of 2.1.355 had in place of `Agent`, and there only a subagent had `WebFetch`, see
+  section 1.2. Without the option, the lead also had, among others, `Skill`, `Workflow`,
+  `RemoteTrigger`, `SendMessage`, `ListAgents`, `SendToProject`, `SendToProjectContext`, `PushNotification`, `SendUserFile`, `EnterWorktree`,
+  `ExitWorktree`, `SavePlugin`, `TaskStop`, `ReadNotifications`, and `FetchInboxMessage`. It tried to
+  plan a prompt in the cloud through the skill `schedule` and `RemoteTrigger`, and only the auto mode
+  of Claude Code refused that. **tried**. So Nook names what the lead has, and not what it has not: a
+  list of denied names is never complete. `claude --help` calls the option "Built-in tools to make
+  available". It says of other options that they only work with `--print`, and not of this one, and
+  names `--strict-mcp-config` as the way to leave out MCP servers. With the option, the lead and a
+  subagent of it named only tools of this list as theirs, besides `EndConversation` and, for the
+  subagent, `SubagentHandback`. The tools of MCP servers stayed, and `Task`, which this version does
+  not know, did no harm. **tried**. `--restricted`
+  removes `Bash` and `WebFetch` "unless --tools names them", so Nook does not name them then.
+- `"permissions": {"deny": ["Edit", "Write", "NotebookEdit"]}`. The list above has none of them, but
+  this also refuses a command that
   writes: `echo hi > probe.txt` in Bash was refused before the sandbox was asked. **tried**. Nook
   assumes that a rule with only the name of a tool holds for every path. **Not tried** with the
   three tools themselves. The hook refuses such an operation too.
@@ -816,6 +831,38 @@ besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
   and uses that if there is no answer: the command ends with `|| echo '...'`. **Not tried**.
 - Nook also assumes that exit code 2 of this hook refuses the message. So the command never ends
   with it, whatever happens to `nook`. **Not tried**.
+- `--mcp-config <file>` with one server, `{"mcpServers": {"nook_<ID>": {"type": "stdio", "command":
+  "<nook>", "args": ["lead-tools"]}}}`, and `"permissions": {"allow": ["mcp__nook_<ID>__add_task"]}`.
+  The ID is that of the session with which the program starts, without its `-`. It is random, so neither
+  the settings of the user nor a `.mcp.json` of the repository can have a server of that name.
+  `claude --help` says that the option takes several files, so another option has to follow.
+  **tried**:
+  - The server gets the environment of Claude Code, with the secret of the lead, and reaches the socket
+    of the daemon from outside of the sandbox. The task was in the queue.
+  - Claude Code asks neither whether to trust this server nor before it calls the tool. A server `mine`
+    in the `.mcp.json` of the repository got its usual question.
+  - `_meta` of `tools/call` has the ID of the call in `claudecode/toolUseId`, which begins with
+    `toolu_`. Without one, Nook makes an ID itself, and then only a request that is sent again by the
+    server itself is known to be the same.
+  - A message that was sent while the lead still answered began a turn of its own after the answer, and
+    the lead could make a task in it. Nook allows that only if `UserPromptSubmit` came after the last
+    `Stop`. Nobody has looked at the order of the hooks themselves. After an answer that a person broke
+    off, the hook had come before, see `Interrupt` below.
+  - The agent says the line about the task. Claude Code shows it as Markdown, so `+ task 1 …` became
+    `- task 1 …`, an item of a list. With backticks around the line, the `+` stays.
+- `CLAUDE_CODE_DISABLE_CRON=1` and `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, in the environment and in
+  the `env` of the settings. With them, and while `CronCreate`, `ScheduleWakeup`, and `Monitor` were
+  denied too, the lead had no `CronCreate` and no `ScheduleWakeup`, and its `Bash` had no option for the
+  background. **tried**. Nook takes the word of Claude Code that `UserPromptSubmit` comes only for
+  messages of the person. **Not tried** is whether it also comes for a prompt that the agent has
+  scheduled, when work in the background is done, or for a message of another session of Claude Code,
+  and whether it says then who wrote it.
+- A prompt that begins with `/` is a command: `claude --print -- "/cost"` ran it, and a text with an
+  unknown name after the slash was taken as text. **tried**. So a lead can make no task with one: it
+  got the refusal and told the person its words.
+- Claude Code writes the answer about a server in the `.mcp.json` into `.claude/settings.local.json` of
+  the copy, such as `{"disabledMcpjsonServers": ["mine"]}`. **tried**. Nook takes that away, so the
+  question comes again with the next program.
 
 What else was seen. **tried**:
 
@@ -1997,7 +2044,9 @@ These follow from the results above. They are not decisions of those issues.
 - Claude Code and other repositories: what the end of section 1.12 names.
 - Claude Code as the lead of a project: Linux; Edit, Write, and NotebookEdit by themselves;
   other notifications than for a permission; the hook `StopFailure`; a hook that
-  fails, and its exit code 2; and whether a memory is written. See section 1.13.
+  fails, and its exit code 2; whether a memory is written; the list of its tools in
+  `--tools`; the line about a task in backticks; and a message of another session. See
+  section 1.13.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook
   refuses.

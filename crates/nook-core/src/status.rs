@@ -26,6 +26,7 @@ use crate::event::{
 use crate::file_plan::PlaceInFile;
 use crate::fix::Fault;
 use crate::issue::Issue;
+use crate::lead::event::ByLead;
 use crate::limit::{self, GateLimit};
 use crate::next_start::StartReport;
 use crate::note::{self, LastMessage};
@@ -130,6 +131,9 @@ pub struct TaskDetails {
     pub scope: Vec<PathPattern>,
     /// The projects that its agents can read, or `None` if that is only its own.
     pub reach: Option<Reach>,
+    /// The lead that made the task, or `None` if no lead did.
+    #[serde(default)]
+    pub by_lead: Option<Box<ByLead>>,
     /// The whole text that the agent got in its last run, once it was started with
     /// one.
     pub agent_prompt: Option<String>,
@@ -710,6 +714,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         cannot_resume: None,
         if_resumed: None,
         reach: task.reach.clone(),
+        by_lead: task.by_lead.clone(),
         task: task.into(),
         agent,
         interactive,

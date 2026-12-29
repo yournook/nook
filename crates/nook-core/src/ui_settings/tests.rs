@@ -93,15 +93,14 @@ fn a_line_that_is_wrong_is_named_and_left_out_and_the_others_count() {
         [[clipboard]]\ncopy = false\n\
         [screen]\nhints = false\n";
     let expected = [
-        "~/.nook/ui.toml, line 1: keys: the keys cannot be changed yet",
+        "~/.nook/ui.toml, line 2: keys.approve: only the table [keys.board] can have keys yet",
         "~/.nook/ui.toml, line 4: notify.sound: expected a boolean, found integer",
         "~/.nook/ui.toml, line 5: notify.volume: unknown name, expected one of: desktop, sound",
-        "~/.nook/ui.toml, line 7: tui: a setting for only the terminal UI or only the GUI is not \
-         possible yet",
-        "~/.nook/ui.toml, line 9: gui: a setting for only the terminal UI or only the GUI is not \
-         possible yet",
+        "~/.nook/ui.toml, line 7: tui.notify: only keys can be for the terminal UI or the GUI \
+         alone yet",
+        "~/.nook/ui.toml, line 10: gui.keys.new: only the table [keys.board] can have keys yet",
         "~/.nook/ui.toml, line 11: colors: unknown name, expected one of: notify, clipboard, \
-         screen",
+         screen, keys, tui, gui",
         "~/.nook/ui.toml, line 12: clipboard: expected a table, found array",
     ];
     assert_eq!(problems(file), expected);
@@ -225,9 +224,9 @@ fn a_setting_without_a_line_stays_while_the_file_has_a_mistake_and_the_others_ch
         let said = settings.change(&text("[clipboard]\ncopy = false\n"), old(&[]));
         assert_eq!(said.took, [(Sound, true)], "{sound}");
     }
-    // What is not possible yet is no mistake, so a setting can still go.
-    let mut settings = begin("[notify]\nsound = false\n[keys]\n");
-    let said = settings.change(&text("[keys]\n[tui.keys]\n"), old(&[]));
+    // A mistake in the keys is not about a setting, which can still go.
+    let mut settings = begin("[notify]\nsound = false\n");
+    let said = settings.change(&text("[keys.board]\naprove = \"x\"\n"), old(&[]));
     assert_eq!(said.took, [(Sound, true)]);
 
     // Somebody moves one by hand and mistypes it. A default has no line that could be mistyped.
@@ -249,12 +248,12 @@ fn what_nobody_has_heard_is_said_together_with_what_comes_next() {
     let first = Said {
         took: vec![(Sound, false), (Copy, false)],
         wrong: vec![of_the_file(1), of_the_old_place.clone()],
-        is_right_again: false,
+        ..Said::default()
     };
     let next = Said {
         took: vec![(Sound, true), (Motion, false)],
         wrong: vec![of_the_file(2)],
-        is_right_again: false,
+        ..Said::default()
     };
     let both = first.and_then(next);
     assert_eq!(both.took, [(Copy, false), (Sound, true), (Motion, false)]);

@@ -9,13 +9,15 @@ use nook_core::behind::{Behind, Way, listed};
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
 use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::ui_settings::Keys;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Got, Then};
 use crate::field::Field;
-use crate::form::sentence;
+use crate::form::{SHOWS_CLOSED, sentence};
 use crate::input::Top;
+use crate::keys::fill;
 use crate::schedule::matching;
 
 /// What an answer about the tasks behind the task `id` is for.
@@ -189,7 +191,7 @@ impl App {
         let why = match got {
             Ok(Got::Response(Response::BehindChanged { tasks })) => {
                 let ids: Vec<_> = tasks.iter().map(|task| task.id).collect();
-                let done = Bottom::done(said(id, way, &listed(&ids)));
+                let done = Bottom::done(said(id, way, &listed(&ids), self.settings.keys()));
                 return self.tell_about(&about.project, done);
             }
             Ok(Got::Response(Response::Behind { behind, titles })) => {
@@ -250,7 +252,8 @@ impl App {
         let space = on_the_board.find(|space| space.project == project);
         let Some(number) = space.map(|space| space.number).filter(|_| is_free) else {
             let tasks = listed(&behind.changed_by(Way::DropAll));
-            let wait = format!("Still behind task {id}: {tasks}. B on one of them helps.");
+            let helps = fill(self.settings.keys(), "<behind> on one of them helps.");
+            let wait = format!("Still behind task {id}: {tasks}. {helps}");
             self.tell_about(&project, Bottom::Message(wants.told(wait)));
             return;
         };
@@ -399,10 +402,10 @@ fn is_given_up(task: &Task) -> bool {
 }
 
 /// What is said after `way` was taken for these `tasks` behind the task `id`.
-fn said(id: TaskId, way: Way, tasks: &str) -> String {
+fn said(id: TaskId, way: Way, tasks: &str, keys: &Keys) -> String {
     match way {
         Way::DoNotWait => format!("Took task {id} away from {tasks}."),
         Way::WaitFor(other) => format!("Made {tasks} wait for task {other}."),
-        Way::DropAll => format!("Dropped {tasks}. v shows the closed tasks."),
+        Way::DropAll => format!("Dropped {tasks}. {}", fill(keys, SHOWS_CLOSED)),
     }
 }

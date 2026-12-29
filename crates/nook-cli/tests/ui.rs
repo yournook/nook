@@ -76,15 +76,28 @@ fn the_settings_are_listed_with_where_each_comes_from() {
         clipboard.copy = true  the default\n\
         screen.motion = true   the default\n\
         screen.hints = true    the default\n";
-    assert_eq!(
-        fixture.nook(&["ui"]),
-        (true, defaults.to_owned(), String::new())
-    );
+    // The keys come after the settings.
+    let ui = |args: &[&str]| {
+        let (is_fine, says, wrong) = fixture.nook(args);
+        let (settings, keys) = says.split_once("\n\n").unwrap();
+        (
+            (is_fine, format!("{settings}\n"), wrong),
+            keys.lines()
+                .map(|it| it.split_once("  ").unwrap())
+                .map(|(value, source)| format!("{value}: {}", source.trim_start()))
+                .collect::<Vec<_>>(),
+        )
+    };
+    let (settings, keys) = ui(&["ui"]);
+    assert_eq!(settings, (true, defaults.to_owned(), String::new()));
+    let default = |value: &str| format!("keys.board.{value}: the default");
+    let next = default("next_project = [\"ctrl+j\", \"ctrl+down\"]");
+    assert!(keys.contains(&default("approve = \"a\"")) && keys.contains(&next));
 
     fixture.write("nook.toml", "[clipboard]\ncopy = false\n");
     fixture.write(
         "ui.toml",
-        "[notify]\nsound = false\n[screen]\nmotion = 1\n[keys]\n",
+        "[notify]\nsound = false\n[screen]\nmotion = 1\n[keys.board]\napprove = \"r\"\n",
     );
     let used = "\
         notify.desktop = true   the default\n\
@@ -94,12 +107,15 @@ fn the_settings_are_listed_with_where_each_comes_from() {
         screen.hints = true     the default\n";
     let wrong = "\
         ~/.nook/ui.toml, line 4: screen.motion: expected a boolean, found integer\n\
-        ~/.nook/ui.toml, line 5: keys: the keys cannot be changed yet\n\
+        ~/.nook/ui.toml, line 6: keys.board.approve: it has r now, so keys.board.reject has no key\n\
         Run `nook ui --move`: ~/.nook/nook.toml still has [clipboard], now for ~/.nook/ui.toml.\n";
     // It is about this machine with a host too, and does not log in there.
     for args in [&["ui"][..], &["--host", "nowhere.invalid", "ui"]] {
         let expected = (true, used.to_owned(), wrong.to_owned());
-        assert_eq!(fixture.nook(args), expected, "{args:?}");
+        let (settings, keys) = ui(args);
+        assert_eq!(settings, expected, "{args:?}");
+        let approve = "keys.board.approve = \"r\": ~/.nook/ui.toml, line 6".to_owned();
+        assert!(keys.contains(&approve) && keys.contains(&default("reject = []")));
     }
     // Nothing of this needs a daemon.
     assert!(!fixture.file("daemon.sock").exists());

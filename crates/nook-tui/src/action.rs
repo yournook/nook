@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::{Trigger, transitions};
-use ratatui::crossterm::event::KeyCode;
+use nook_core::ui_settings::{KeyAction, Keys};
 
 use crate::card::has_other_commits;
 use crate::parts::Button;
@@ -177,7 +177,7 @@ impl Action {
     /// on GitHub and the gates run again with the same key. If the branch has new commits, that is
     /// about them. Otherwise the gates of a task that passed never run again, so it says what there
     /// is to say about the checks. What stops a task that works also stops the plan to resume one.
-    pub(crate) fn of_key(key: char, overview: Option<&Task>) -> Option<Self> {
+    pub(crate) fn of_key(key: KeyAction, overview: Option<&Task>) -> Option<Self> {
         let action = Self::ALL.into_iter().find(|action| action.key() == key)?;
         if action == Self::Stop && overview.is_some_and(|it| Self::NoResume.is_possible(it)) {
             return Some(Self::NoResume);
@@ -195,30 +195,25 @@ impl Action {
         })
     }
 
-    /// The key, as it is shown.
-    pub(crate) fn label(self) -> &'static str {
+    /// What has its key.
+    pub(crate) fn key(self) -> KeyAction {
         match self {
-            Self::Approve => "a",
-            Self::Reject => "r",
+            Self::Approve => KeyAction::Approve,
+            Self::Reject => KeyAction::Reject,
             // No task has both.
-            Self::Stop | Self::NoResume => "s",
-            Self::Change => "C",
-            Self::Fix => "f",
-            Self::Resume => "t",
-            Self::Retry => "T",
-            // `e` shows the other output of a log.
-            Self::Prompt => "E",
-            Self::Update => "U",
-            Self::RerunCi | Self::Recheck => "c",
-            Self::PullRequest => "p",
-            Self::Merge => "m",
-            Self::Close => "X",
-            Self::Drop => "D",
+            Self::Stop | Self::NoResume => KeyAction::Stop,
+            Self::Change => KeyAction::Change,
+            Self::Fix => KeyAction::Fix,
+            Self::Resume => KeyAction::Resume,
+            Self::Retry => KeyAction::Retry,
+            Self::Prompt => KeyAction::Prompt,
+            Self::Update => KeyAction::Update,
+            Self::RerunCi | Self::Recheck => KeyAction::Recheck,
+            Self::PullRequest => KeyAction::PullRequest,
+            Self::Merge => KeyAction::Merge,
+            Self::Close => KeyAction::ClosePullRequest,
+            Self::Drop => KeyAction::Drop,
         }
-    }
-
-    pub(crate) fn key(self) -> char {
-        self.label().chars().next().unwrap_or_default()
     }
 
     /// One word for it, which is also its command after `:`.
@@ -245,7 +240,7 @@ impl Action {
     }
 
     /// A small button for it, for the task `overview`.
-    pub(crate) fn button(self, overview: &Task) -> Button {
+    pub(crate) fn button(self, overview: &Task, keys: &Keys) -> Button {
         let name = match self {
             Self::RerunCi => "run CI again",
             Self::Prompt => prompt_form::verb(overview.prompt_edit()),
@@ -254,13 +249,17 @@ impl Action {
             Self::Close => "close PR",
             _ => self.name(),
         };
-        Button::new(KeyCode::Char(self.key()), self.label(), name)
+        Button::of(keys, self.key(), name)
     }
 
-    /// The button for a merge that is not possible now, if the task has an open pull
-    /// request. Its key says why. The small one has to fit beside the others in 80 columns.
-    pub(crate) fn merge_that_waits(overview: &Task, is_small: bool) -> Option<Button> {
-        let waits = Self::Close.is_possible(overview) && !Self::Merge.is_possible(overview);
+    /// Whether the task has an open pull request that cannot be merged now.
+    pub(crate) fn merge_waits(overview: &Task) -> bool {
+        Self::Close.is_possible(overview) && !Self::Merge.is_possible(overview)
+    }
+
+    /// The button for a [merge that waits](Self::merge_waits). Its key says why. The small one has
+    /// to fit beside the others in 80 columns.
+    pub(crate) fn waiting_merge(overview: &Task, is_small: bool, keys: &Keys) -> Option<Button> {
         let name = if is_small {
             "no merge"
         } else if has_other_commits(overview) {
@@ -269,8 +268,7 @@ impl Action {
         } else {
             "Merge, not yet"
         };
-        let key = KeyCode::Char(Self::Merge.key());
-        waits.then(|| Button::new(key, Self::Merge.label(), name).dimmed())
+        Self::merge_waits(overview).then(|| Button::of(keys, KeyAction::Merge, name).dimmed())
     }
 
     /// What is said of a task that it cannot be, or of its pull request that it was not.

@@ -21,6 +21,7 @@ use crate::session::{Command, Update, What};
 use crate::theme::Scheme;
 use crate::ui::Does;
 use nook_core::changes::{Change, ChangesSoFar};
+use nook_core::ui_settings::Keys;
 
 const SIZE: (u16, u16) = (120, 34);
 
@@ -933,7 +934,7 @@ fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
     assert!(app.talk.is_none());
     assert_eq!(
         app.bottom,
-        Bottom::Message(crate::app::waits_for_you(id(5)))
+        Bottom::Message(crate::app::waits_for_you(id(5), &Keys::default()))
     );
 }
 

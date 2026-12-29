@@ -4,6 +4,7 @@ use std::ops::Range;
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
+use nook_core::ui_settings::KeyAction;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Modifier;
@@ -43,9 +44,10 @@ const MEMBER_NAME_AT: u16 = 7;
 /// What the last row says while the list has the keys, in the order of the
 /// buttons.
 pub(crate) fn buttons(app: &App) -> Vec<Button> {
+    let keys = app.settings.keys();
     let add = Button::new(KeyCode::Char('n'), "n", "add");
     if app.spaces.is_empty() {
-        return vec![add, Button::new(KeyCode::Char(' '), "space", "keys")];
+        return vec![add, Button::of(keys, KeyAction::Menu, "keys")];
     }
     let edit = Button::new(KeyCode::Char('e'), "e", "edit");
     let next = if let Some(group) = app.spaces.shown_group() {
@@ -77,7 +79,7 @@ pub(crate) fn buttons(app: &App) -> Vec<Button> {
         Button::new(KeyCode::Esc, "esc", "back"),
     ]);
     if app.is_docked() {
-        all.push(Button::new(KeyCode::Char('b'), "b", "hide"));
+        all.push(Button::of(keys, KeyAction::SwitchList, "hide"));
     }
     all
 }

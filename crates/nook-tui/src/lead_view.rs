@@ -3,6 +3,7 @@
 
 use nook_client::text::one_line;
 use nook_core::protocol::{Lead, LeadState, LeadTask};
+use nook_core::ui_settings::{KeyAction, Keys};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
@@ -67,7 +68,7 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
         ui.put(row, &text, ui.theme().fg(Hue::Green));
     }
     if frame.height > 4 && !matches!(app.bottom, Bottom::Command(_)) {
-        let (all, moves) = keys_of(lead);
+        let (all, moves) = keys_of(lead, app.settings.keys());
         ui.hints(last, &all, moves);
     }
     // This is on the frame, and not inside it.
@@ -227,7 +228,7 @@ fn task_row(task: &LeadTask, before: usize, room: usize) -> String {
 }
 
 /// What can be done now, and what is said beside that.
-fn keys_of(lead: &LeadTalk) -> (Vec<Button>, &'static str) {
+fn keys_of(lead: &LeadTalk, keys: &Keys) -> (Vec<Button>, &'static str) {
     if lead.phase == Phase::Typing {
         let all = vec![
             Button::new(control('g'), "ctrl+g", "stop typing"),
@@ -244,7 +245,7 @@ fn keys_of(lead: &LeadTalk) -> (Vec<Button>, &'static str) {
     if lead.is_starting() {
         return (vec![Button::new(KeyCode::Esc, "esc", "back")], "");
     }
-    let mut all = vec![Button::new(KeyCode::Char(' '), "space", "keys")];
+    let mut all = vec![Button::of(keys, KeyAction::Menu, "keys")];
     all.extend(can_do(lead));
     all.push(Button::new(KeyCode::Char('q'), "q", "back"));
     (all, "j k scroll")

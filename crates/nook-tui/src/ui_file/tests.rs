@@ -130,7 +130,7 @@ fn a_mistake_in_the_file_is_said_with_its_line_and_with_what_was_taken() {
             format!("{line_2} New: notify.desktop = false."),
         ),
         (
-            "[notify]\nsound = 1\ndesktop = false\nvolume = 1\n[keys]\n",
+            "[notify]\nsound = 1\ndesktop = false\nvolume = 1\n[colors]\n",
             format!("{line_2} `nook ui` lists 2 more."),
         ),
     ] {

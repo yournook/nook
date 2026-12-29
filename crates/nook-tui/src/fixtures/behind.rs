@@ -220,7 +220,7 @@ fn the_dialog_shows_which_tasks_wait_and_what_each_way_changes() {
 /// Lets the user do `action` with the chosen task, and answers that it was done.
 #[track_caller]
 fn act(app: &mut App, action: Action) {
-    type_keys(app, &action.key().to_string());
+    press(app, crate::keys::default_of(action.key()));
     now_shown(app);
     app.asks.clear();
     press(app, KeyCode::Enter);

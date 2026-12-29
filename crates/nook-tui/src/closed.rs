@@ -2,6 +2,7 @@
 
 use nook_client::clock::Now;
 use nook_core::task::{Task, TaskId};
+use nook_core::ui_settings::KeyAction;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
@@ -9,6 +10,7 @@ use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::card::{Standing, age, reason, title};
 use crate::dialog::frame_in;
+use crate::keys;
 use crate::number::Numbered;
 use crate::parts::{Button, out_of_view, scrolled};
 use crate::project_group::Card;
@@ -93,16 +95,14 @@ impl App {
     pub(crate) fn closed_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Esc if self.search.is_some() => self.search = None,
-            KeyCode::Char('q' | 'v') | KeyCode::Esc => self.closed = None,
+            KeyCode::Char('q') | KeyCode::Esc => self.closed = None,
             KeyCode::Char('j') | KeyCode::Down => self.step_closed(1),
             KeyCode::Char('k') | KeyCode::Up => self.step_closed(-1),
             // The second `g` of `g g` changes nothing.
             KeyCode::Char('g') | KeyCode::Home => self.step_closed(isize::MIN),
             KeyCode::Char('G') | KeyCode::End => self.step_closed(isize::MAX),
             KeyCode::Enter => self.open_details(),
-            KeyCode::Char('n') if self.search.is_some() => self.find_again(true),
-            KeyCode::Char('N') => self.find_again(false),
-            code => self.common_key(code),
+            code => self.other_key(code),
         }
     }
 }
@@ -122,11 +122,12 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let last = inner.row(inner.height.saturating_sub(1));
     inner.take_bottom(ui.last_rows());
     let note = inner.take_top(2).row(0).inset();
+    let keys = app.settings.keys();
     let (said, moves) = if tasks.is_empty() {
-        ("No task is closed yet.", "")
+        ("No task is closed yet.", String::new())
     } else {
         let said = "Their worktrees are gone. A dropped task can run again from its branch.";
-        (said, "j k move  / find")
+        (said, keys::with_find(keys, "j k move"))
     };
     ui.put(note, said, theme.fg(Hue::Dim));
 
@@ -151,19 +152,19 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
 
     if !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let mut all = vec![
-            Button::new(KeyCode::Char(' '), "space", "keys"),
+            Button::of(keys, KeyAction::Menu, "keys"),
             Button::new(KeyCode::Char('q'), "q", "close"),
         ];
         let chosen = closed.selected.and_then(|card| app.spaces.find(card));
         if let Some((_, overview)) = chosen {
             all.push(Button::new(KeyCode::Enter, "enter", "open"));
             let actions = Action::offered(overview).into_iter();
-            all.extend(actions.map(|action| action.button(overview)));
+            all.extend(actions.map(|action| action.button(overview, keys)));
         }
         if app.search.is_some() {
-            all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
+            all.push(Button::of(keys, KeyAction::NextMatch, "next match"));
         }
-        ui.hints(last, &all, moves);
+        ui.hints(last, &all, &moves);
     }
     Some(last)
 }

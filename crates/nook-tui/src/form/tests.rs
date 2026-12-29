@@ -23,11 +23,18 @@ use crate::app::{App, Bottom};
 use crate::asker::{Answer, Ask};
 use crate::fixtures::answers::{self, Asked};
 use crate::fixtures::*;
+use crate::keys::action_with;
 use crate::parts::control;
 use crate::reader::{Read, Results};
 use crate::theme::Scheme;
 use nook_core::event::{IssueOpened, NoteIssue};
 use nook_core::note_issue::IssueDraft;
+use nook_core::ui_settings::Keys;
+
+/// What is said with the default keys.
+fn said_of(purpose: super::Purpose, response: &Response, goes_on: bool) -> Bottom {
+    super::said(purpose, response, goes_on, &Keys::default())
+}
 
 const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
 
@@ -356,7 +363,7 @@ fn a_task_that_never_ran_is_said_to_be_cancelled_and_not_dropped() {
             left: None,
         };
         let expected = format!("{expected} v shows the closed tasks.");
-        assert_eq!(super::said_of_drop(&ended), expected);
+        assert_eq!(super::said_of_drop(&ended, &Keys::default()), expected);
     }
 }
 
@@ -1133,7 +1140,8 @@ fn after_an_approval_the_message_asks_for_no_key_if_nook_pushes_the_task() {
             is_pushed,
         };
         let said = format!("Approved task 1. {says} Nothing is merged.");
-        assert_eq!(super::said(approve, &decided, true), Bottom::Message(said));
+        let expected = Bottom::Message(said);
+        assert_eq!(said_of(approve, &decided, true), expected);
     }
 }
 
@@ -1863,7 +1871,7 @@ fn a_new_task_says_which_task_with_the_same_files_it_waits_for() {
 fn a_changed_task_says_what_holds_it_back_now() {
     let said = |task: Task| {
         let purpose = super::Purpose::Act(Action::Change, id(4));
-        super::said(purpose, &Response::Task(task.into()), false)
+        said_of(purpose, &Response::Task(task.into()), false)
     };
     let lacked = |state, reason: &str| task(4, state, reason, 0);
     // As the daemon says it.
@@ -1919,7 +1927,7 @@ fn a_changed_task_says_what_holds_it_back_now() {
 fn a_new_conversation_on_a_full_disk_says_so() {
     let reason = "a conversation needs no slot, although the disk of / has 1 GB free";
     let created = task(4, TaskState::Preparing, reason, 0);
-    let said = super::said(super::Purpose::New, &Response::Task(created.into()), false);
+    let said = said_of(super::Purpose::New, &Response::Task(created.into()), false);
     let says = "Created task 4 on nook/4. But the disk of / has 1 GB free.";
     assert_eq!(said, Bottom::done(says));
 }
@@ -2269,7 +2277,7 @@ fn a_refusal_is_shown_in_the_dialog_and_nothing_else_happens() {
 fn what_the_user_can_do_next_stays_and_what_is_only_confirmed_goes_away() {
     let answer = |purpose, state| {
         let response = Response::Task(task(1, state, "why", 1).into());
-        super::said(purpose, &response, false)
+        said_of(purpose, &response, false)
     };
     let act = |action| super::Purpose::Act(action, id(1));
     let ended = TaskState::Error;
@@ -2327,7 +2335,7 @@ fn a_run_that_does_not_start_yet_says_what_it_waits_for() {
         ] {
             let purpose = super::Purpose::Act(action, id(1));
             assert_eq!(
-                super::said(purpose, &response, false),
+                said_of(purpose, &response, false),
                 Bottom::done(format!("Task 1 waits for {what} and {then}."))
             );
         }
@@ -2425,7 +2433,7 @@ fn a_command_does_the_same_as_the_key() {
         let name = match key {
             'n' => "new",
             'I' => "issue",
-            key => Action::of_key(key, None).unwrap().name(),
+            key => Action::of_key(action_with(key), None).unwrap().name(),
         };
         let mut by_key = board(state, (120, 34));
         press(&mut by_key, KeyCode::Char(key));

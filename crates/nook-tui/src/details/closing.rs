@@ -43,7 +43,7 @@ pub(super) fn how_to_drop(rules: &[DropRule]) -> Vec<String> {
     if !refused.is_empty() {
         let refused = refused.join(" and ");
         lines.push(format!("The drop {refused} was refused"));
-        lines.push("  Nook does not try it again, but D drops the task".to_owned());
+        lines.push("  Nook does not try it again, but you can drop it".to_owned());
     }
     lines
 }

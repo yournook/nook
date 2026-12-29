@@ -133,11 +133,11 @@ fn first_of(wrong: &[String]) -> Option<String> {
 
 /// What to say about a change of the file, if anything.
 fn message(said: &Said) -> Option<Bottom> {
-    let took = said.took.iter();
-    let took: Vec<_> = took
-        .map(|(setting, is_on)| format!("{setting} = {is_on}"))
-        .collect();
-    let took = took.join(", ");
+    let settings = said.took.iter();
+    let settings = settings.map(|(setting, is_on)| format!("{setting} = {is_on}"));
+    let keys = said.took_keys.iter();
+    let keys = keys.map(|(action, keys)| format!("{action} = {keys}"));
+    let took = settings.chain(keys).collect::<Vec<_>>().join(", ");
     if let Some(wrong) = first_of(&said.wrong) {
         return Some(Bottom::Wrong(if took.is_empty() {
             wrong

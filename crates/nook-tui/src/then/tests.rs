@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use nook_core::cause::{Action as Helps, CauseKind};
 use nook_core::config::OnFail;
 use nook_core::event::{Event, PushFailed, RecordedEvent, StartFailed, StateChanged};
@@ -7,16 +9,18 @@ use nook_core::pull_request::ReviewVerdict;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::usage::LimitKind;
-use ratatui::crossterm::event::MouseEventKind;
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 use ratatui::style::Modifier;
 
 use super::*;
 use crate::app::{App, Update};
 use crate::fixtures::*;
 use crate::form::Purpose;
+use crate::keys::action_with;
 use crate::reader::{Read, Results};
 use crate::session::What;
 use crate::theme::Scheme;
+use crate::ui::Does;
 
 /// Wide enough that nothing is left out.
 const LARGE: (u16, u16) = (400, 60);
@@ -223,7 +227,7 @@ fn without_anything_that_helps_that_is_said_before_what_can_be_done_anyway() {
 
 /// Where the button with `key` was drawn, in the lowest row that has one.
 fn button(app: &App, key: char) -> Rect {
-    let wanted = Does::Key(KeyCode::Char(key).into());
+    let wanted = Does::Action(action_with(key));
     let mut places = app.hits.places.iter().rev();
     let place = places.find(|(_, does)| *does == wanted);
     place.unwrap_or_else(|| panic!("no button {key}")).0
@@ -977,7 +981,7 @@ fn nor_is_it_below_a_conversation_that_ended() {
 fn the_row_of_the_board_has_no_merge_that_waits() {
     let status = with_review(github(), "mika", ReviewVerdict::ChangesRequested, false);
     let overview = with_status(1, status, 60);
-    assert!(Action::merge_that_waits(&overview, true).is_some());
+    assert!(Action::merge_waits(&overview));
     let results = results(&overview);
     let mut app = app(Scheme::Dark, vec![overview]);
     app.settle_details();
@@ -1018,6 +1022,8 @@ fn what_was_read_is_only_about_its_own_task() {
     assert!(results.needs_you(&other).is_none());
 }
 
+static DEFAULTS: LazyLock<Keys> = LazyLock::new(Keys::default);
+
 /// `then` for `overview` with these steps, of which the first one goes on.
 fn made_of<'a>(overview: &'a Task, steps: &[(By, &str)]) -> Then<'a> {
     let steps = steps.iter().enumerate().map(|(at, &(by, does))| Step {
@@ -1030,6 +1036,7 @@ fn made_of<'a>(overview: &'a Task, steps: &[(By, &str)]) -> Then<'a> {
         steps: steps.collect(),
         reasons: 1,
         left: 0,
+        keys: &DEFAULTS,
     }
 }
 

@@ -13,9 +13,8 @@ use nook_core::project::ProjectName;
 use nook_core::protocol::{LeadMark, Response, TaskActivity};
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{NotClosed, Task, TaskId, TaskState};
-use nook_core::ui_settings::{InUse, Said, Setting};
+use nook_core::ui_settings::{InUse, KeyAction, Keys, Said, Setting};
 use nook_core::usage::Usage;
-use ratatui::crossterm::event::KeyEvent;
 use ratatui::layout::Position;
 
 use crate::accounts::AccountsDialog;
@@ -29,6 +28,7 @@ use crate::details::{Details, Told};
 use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
+use crate::keys::{label, name};
 use crate::last::Last;
 use crate::lead_talk::LeadTalk;
 use crate::machine::Machine;
@@ -361,9 +361,9 @@ pub(crate) struct App {
     /// The spaces that have no thread yet that follows their projects, until the
     /// loop starts them.
     pub(crate) to_follow: Vec<ToFollow>,
-    /// The list of what can be done, with the key of the chosen entry: others can come before it
+    /// The list of what can be done, with what the chosen entry does: others can come before it
     /// while the list is open.
-    pub(crate) menu: Option<KeyEvent>,
+    pub(crate) menu: Option<crate::keys::Press>,
     /// The topic that the help shows, if it is open. It is over everything else, and
     /// what is behind it stays as it is.
     pub(crate) help: Option<Topic>,
@@ -884,7 +884,7 @@ impl App {
     pub(crate) fn open_followed(&mut self, id: TaskId) {
         if self.list_has_keys() || self.lead.is_some() {
             // The conversation opens neither over the list of projects nor over one with a lead.
-            self.bottom = Bottom::Message(waits_for_you(id));
+            self.bottom = Bottom::Message(waits_for_you(id, self.settings.keys()));
         } else {
             self.open_talk(id);
         }
@@ -1031,8 +1031,12 @@ pub(crate) fn around<T: PartialEq>(mut all: Vec<T>, from: Option<T>, forward: bo
 }
 
 /// What is said about a conversation that was not opened.
-pub(crate) fn waits_for_you(task: TaskId) -> String {
-    format!("The agent of task {task} waits for you. On the board, i t opens the conversation.")
+pub(crate) fn waits_for_you(task: TaskId, keys: &Keys) -> String {
+    let opens = match label(keys, KeyAction::Talk) {
+        key if key.is_empty() => name(keys, KeyAction::Talk),
+        key => format!("{key} t"),
+    };
+    format!("The agent of task {task} waits for you. On the board, {opens} opens the conversation.")
 }
 
 /// Whether the number, the prompt, the reason (as it is shown on the card and below the

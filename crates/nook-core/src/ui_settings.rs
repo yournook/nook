@@ -4,16 +4,19 @@
 //! These settings were in `~/.nook/nook.toml` before, which is still read: a value in `ui.toml`
 //! wins. [`move_over`] moves them. The daemon uses none of them.
 
+mod keys;
 mod move_over;
 
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::{fmt, fs, io};
 
-use toml::de::DeTable;
+use toml::de::{DeTable, DeValue};
 
 use crate::config::home_settings;
 use crate::paths::NookDir;
+pub use keys::{Code, Key, KeyAction, Keys, Screen};
+use keys::{Found, Of};
 pub use move_over::move_over;
 
 /// How a person reads the path of the file.
@@ -72,14 +75,26 @@ impl fmt::Display for Setting {
 /// The tables of the file.
 pub(crate) const TABLES: [&str; 3] = ["notify", "clipboard", "screen"];
 
-/// Why a table that the format keeps free for later cannot be used yet.
-fn not_yet(table: &str) -> Option<&'static str> {
-    match table {
-        "keys" => Some("the keys cannot be changed yet"),
-        "tui" | "gui" => {
-            Some("a setting for only the terminal UI or only the GUI is not possible yet")
+/// The tables that are not about a [`Setting`].
+const OTHER_TABLES: [&str; 3] = ["keys", "tui", "gui"];
+
+/// Takes in the table `name`, which is for only the terminal UI or only the GUI.
+fn read_for_one(found: &mut Found, of: Of, name: &str, at: usize, value: &DeValue<'_>) {
+    let Some(tables) = value.as_table() else {
+        let what = value.type_str();
+        let what = format!("{name}: expected a table, found {what}");
+        found.problems.push((at, what));
+        return;
+    };
+    for (table, value) in tables {
+        let (at, table) = (table.span().start, table.get_ref());
+        let name = format!("{name}.{table}");
+        if table == "keys" {
+            found.add(of, &name, at, value.get_ref());
+        } else {
+            let why = "only keys can be for the terminal UI or the GUI alone yet";
+            found.problems.push((at, format!("{name}: {why}")));
         }
-        _ => None,
     }
 }
 
@@ -185,8 +200,9 @@ struct Written {
     tables: BTreeMap<&'static str, usize>,
     /// What is left out, in the order of the file.
     problems: Vec<Problem>,
-    /// Whether a problem is a mistake, and not only something that is not possible yet.
+    /// Whether a problem can be about a [`Setting`]. The keys have tables of their own.
     has_mistake: bool,
+    keys: Keys,
 }
 
 /// Reads `text`. A line that is wrong is left out, and the others count.
@@ -202,13 +218,20 @@ fn read(text: &str) -> Result<Written, Problem> {
     })?;
     let mut written = Written::default();
     let mut problems = Vec::new();
+    let mut keys = Found::default();
     for (name, value) in root.get_ref() {
         let (at, name) = (name.span().start, name.get_ref());
         let Some(table) = TABLES.into_iter().find(|table| *table == name.as_ref()) else {
-            let later = not_yet(name);
-            written.has_mistake |= later.is_none();
-            let why = later.map_or_else(|| unknown(&TABLES), str::to_owned);
-            problems.push((at, format!("{name}: {why}")));
+            match name.as_ref() {
+                "keys" => keys.add(Of::Both, name, at, value.get_ref()),
+                "tui" => read_for_one(&mut keys, Of::Tui, name, at, value.get_ref()),
+                "gui" => read_for_one(&mut keys, Of::Gui, name, at, value.get_ref()),
+                _ => {
+                    written.has_mistake = true;
+                    let why = unknown(&[&TABLES[..], &OTHER_TABLES].concat());
+                    problems.push((at, format!("{name}: {why}")));
+                }
+            }
             continue;
         };
         written.tables.insert(table, at);
@@ -245,6 +268,8 @@ fn read(text: &str) -> Result<Written, Problem> {
             written.chosen.insert(setting, choice);
         }
     }
+    written.keys = keys.settle(line);
+    problems.append(&mut keys.problems);
     problems.sort();
     let problems = problems.into_iter();
     written.problems = problems
@@ -300,6 +325,8 @@ const DEFAULT: Used = Used {
 pub struct Said {
     /// The settings that have another value now.
     pub took: Vec<(Setting, bool)>,
+    /// The actions that have other keys now, with those as the file has them.
+    pub took_keys: Vec<(KeyAction, String)>,
     /// What is wrong, each without a full stop.
     pub wrong: Vec<String>,
     /// Whether something was wrong before and nothing is now.
@@ -313,6 +340,12 @@ impl Said {
         let is_old = |(setting, _): &(Setting, bool)| next.took.iter().any(|(it, _)| it == setting);
         self.took.retain(|it| !is_old(it));
         self.took.extend(next.took);
+        let is_old = |(action, _): &(KeyAction, String)| {
+            let mut new = next.took_keys.iter();
+            new.any(|(it, _)| it == action)
+        };
+        self.took_keys.retain(|it| !is_old(it));
+        self.took_keys.extend(next.took_keys);
         // What is wrong in `ui.toml` is said anew each time, but for the old place only once.
         self.wrong.retain(|it| !it.starts_with(UI_FILE));
         self.wrong.splice(0..0, next.wrong);
@@ -326,6 +359,7 @@ impl Said {
 pub struct InUse {
     /// In the order of [`Setting::ALL`].
     used: [Used; Setting::ALL.len()],
+    keys: Keys,
     /// What the old place had when it could be read last.
     old: BTreeMap<Setting, bool>,
     /// Why the old place could not be read the last time.
@@ -338,6 +372,7 @@ impl Default for InUse {
     fn default() -> Self {
         Self {
             used: [DEFAULT; Setting::ALL.len()],
+            keys: Keys::default(),
             old: BTreeMap::new(),
             old_is_wrong: None,
             is_wrong: false,
@@ -387,7 +422,7 @@ impl InUse {
 
     fn uses_the_file(&self) -> bool {
         let mut used = self.used.iter();
-        used.any(|used| matches!(used.source, Source::File(_)))
+        self.keys.use_the_file() || used.any(|used| matches!(used.source, Source::File(_)))
     }
 
     fn apply(&mut self, written: &Written, old: OldPlace) -> Said {
@@ -423,12 +458,22 @@ impl InUse {
             }
             *used = now;
         }
+        // A wrong line gives an action its default back at once: beside the other lines, a key from
+        // before could be that of something else.
+        let took_keys = self.keys.changed(&written.keys);
+        self.keys = written.keys.clone();
         let was_wrong = std::mem::replace(&mut self.is_wrong, !written.problems.is_empty());
         Said {
             is_right_again: was_wrong && wrong.is_empty(),
             took,
+            took_keys,
             wrong,
         }
+    }
+
+    #[must_use]
+    pub fn keys(&self) -> &Keys {
+        &self.keys
     }
 
     #[must_use]

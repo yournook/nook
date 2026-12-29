@@ -12,6 +12,7 @@ use nook_core::protocol::{
     SessionOutput,
 };
 use nook_core::terminal::TerminalSize;
+use nook_core::ui_settings::KeyAction;
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
@@ -24,6 +25,7 @@ use crate::clipboard::FromAgent;
 use crate::doc::{Doc, LineKind, Pager};
 use crate::encode;
 use crate::input::LETTER_HINT;
+use crate::keys::{in_the_list, label as key_of};
 use crate::parts::control;
 use crate::select::Place;
 use crate::session::{Command, Update, What};
@@ -646,7 +648,15 @@ impl App {
         }
         if !matches!(lead.phase, Phase::Over(_)) {
             let label = one_line(&lead.label);
-            let says = format!("The lead of {label} is still there. i goes back to it.");
+            let keys = self.settings.keys();
+            let in_list = "i goes back to it.";
+            let goes_back = match key_of(keys, KeyAction::Talk) {
+                _ if self.list_has_keys() => in_list.to_owned(),
+                // `:talk` is about the agent of a task.
+                key if key.is_empty() => in_the_list(keys, in_list),
+                key => format!("{key} goes back to it."),
+            };
+            let says = format!("The lead of {label} is still there. {goes_back}");
             self.bottom = Bottom::Message(says);
         }
         self.close_lead();
@@ -795,8 +805,6 @@ impl App {
             }
             KeyCode::Char('i') | KeyCode::Enter => self.go_on_with_lead(),
             KeyCode::Char('c') => self.clear_lead(),
-            KeyCode::Char(' ') => self.open_menu(),
-            KeyCode::Char('?') => self.open_help(),
             KeyCode::Char(char) if !char.is_ascii() => {
                 self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
             }

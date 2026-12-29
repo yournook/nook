@@ -791,12 +791,14 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         }
         Action::Prompt => {
             says.title = overview.map_or_default(|it| prompt_form::title(form, it));
-            let lines = overview.map(|it| prompt_form::says(form, it, app.now(), theme, room));
+            let (now, keys) = (app.now(), app.settings.keys());
+            let lines = overview.map(|it| prompt_form::says(form, it, now, theme, room, keys));
             says.before.extend(lines.into_iter().flatten());
         }
         Action::NoResume => {
             says.title = no_resume::title(task);
-            for said in overview.map_or_default(|it| no_resume::says(it, app.now())) {
+            let keys = app.settings.keys();
+            for said in overview.map_or_default(|it| no_resume::says(it, app.now(), keys)) {
                 line(&said, text);
             }
         }

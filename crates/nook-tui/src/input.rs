@@ -1,5 +1,6 @@
 //! What the keys, the mouse and pasted text do.
 
+use nook_core::ui_settings::KeyAction;
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
@@ -9,23 +10,20 @@ use unicode_normalization::UnicodeNormalization;
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, LeaveKey};
 use crate::details::{Details, Pane};
-use crate::field::{Field, Typed};
+use crate::field::Typed;
 use crate::form::Purpose;
 use crate::help::Topic;
+use crate::keys::{self, Press};
 use crate::project_form::Change;
 use crate::project_group::{Card, Digits};
 use crate::select::Place;
-use crate::then::of_key;
 use crate::ui::Does;
 
 /// What is said when `esc` is pressed on the board.
-const ESCAPE_HINT: &str = "Press q twice to leave nook. The tasks keep running.";
+const ESCAPE_HINT: &str = "Press <leave> twice to leave nook. The tasks keep running.";
 
 /// How far the wheel moves a text.
 pub(crate) const WHEEL_ROWS: isize = 3;
-
-/// How many cards `ctrl+d` and `ctrl+u` move.
-const CARDS: isize = 3;
 
 /// What is said when a key of the board is a letter of another script.
 pub(crate) const LETTER_HINT: &str = "The keys are English letters. Switch the input to English.";
@@ -134,10 +132,13 @@ impl App {
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 Some(LeaveKey::CtrlC)
             }
-            KeyCode::Char('q') if !modified => Some(LeaveKey::Q),
+            _ if self.action_of(key) == Some(KeyAction::Leave) => Some(LeaveKey::Q),
             _ => None,
         };
         if let Bottom::Leave(asked) = self.bottom {
+            // The file can take the key away while the question is there, which names `ctrl+c` then.
+            let has_key = !self.settings.keys().of(KeyAction::Leave).is_empty();
+            let asked = if has_key { asked } else { LeaveKey::CtrlC };
             if pressed == Some(asked) {
                 self.leave = true;
                 return;
@@ -158,11 +159,15 @@ impl App {
         }
         // Another key closed the list of keys, and is for what was behind it.
         let top = self.top();
+        let action = self.action_of(key);
         let before = if top == Top::Field {
             None
         } else {
             Some(std::mem::replace(&mut self.bottom, Bottom::Keys))
         };
+        if let Some(action) = action {
+            return self.perform(action);
+        }
         // With exact keys, `ctrl+c` on a Russian keyboard is a letter of its script too.
         let other_script = matches!(key.code, KeyCode::Char(char) if !char.is_ascii());
         let modified = modified && !other_script;
@@ -199,87 +204,34 @@ impl App {
 
     /// `typed` are the digits that came just before.
     fn board_key(&mut self, key: KeyEvent, typed: Option<Digits>) {
-        let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         match key.code {
-            KeyCode::Char('q') => self.bottom = Bottom::Leave(LeaveKey::Q),
             KeyCode::Esc if self.search.is_some() => self.search = None,
-            KeyCode::Esc => self.bottom = Bottom::Message(ESCAPE_HINT.to_owned()),
-            KeyCode::Char('j') | KeyCode::Down => self.step(1),
-            KeyCode::Char('k') | KeyCode::Up => self.step(-1),
-            KeyCode::Char('h') | KeyCode::Left => {
-                if !self.sideways(false) {
-                    self.give_the_list_the_keys();
-                }
+            KeyCode::Esc => {
+                let hint = keys::fill(self.settings.keys(), ESCAPE_HINT);
+                self.bottom = Bottom::Message(hint);
             }
-            KeyCode::Char('l') | KeyCode::Right => {
-                self.sideways(true);
-            }
-            // The second `g` of `g g` changes nothing.
-            KeyCode::Char('g') | KeyCode::Home => self.step(isize::MIN),
-            KeyCode::Char('G') | KeyCode::End => self.step(isize::MAX),
-            KeyCode::Tab if shift => self.next_that_needs_you(false),
-            KeyCode::Tab => self.next_that_needs_you(true),
-            KeyCode::BackTab => self.next_that_needs_you(false),
-            KeyCode::Enter => self.open_details(),
-            KeyCode::Char('i') => self.ask_who_to_talk_to(),
-            KeyCode::Char('v') => self.open_closed(),
-            KeyCode::Char('u') => self.open_usage(),
-            KeyCode::Char('A') => self.open_waiting_issues(),
-            KeyCode::Char('S') => self.read_issues_now(),
-            KeyCode::Char('b') => self.switch_the_list(),
             KeyCode::Char(digit @ '0'..='9') => self.number_on_the_board(typed, digit),
-            KeyCode::Char('n') if self.search.is_some() => self.find_again(true),
-            KeyCode::Char('N') => self.find_again(false),
-            code => self.common_key(code),
+            code => self.other_key(code),
         }
     }
 
-    /// The keys that do the same on the board, in the details, and in a conversation. Only on the
-    /// board, `i` asks first who it is for.
-    pub(crate) fn common_key(&mut self, code: KeyCode) {
-        let KeyCode::Char(char) = code else {
-            return;
-        };
-        match char {
-            ' ' => self.open_menu(),
-            '?' => self.open_help(),
-            '/' => self.bottom = Bottom::Find(Field::line()),
-            ':' => {
-                self.bottom = Bottom::Command(Field::line());
-                self.command_for = self.current_card();
-            }
-            'n' => self.open_form(Purpose::New, "", ""),
-            'i' => self.talk_to_current(),
-            'o' => self.show_asked(),
-            'O' => self.open_page(),
-            'P' => self.show_current_number(),
-            'I' => self.offer_issue_from_chosen_note(),
-            'B' => self.show_behind(),
-            _ if !char.is_ascii() => self.bottom = Bottom::Wrong(LETTER_HINT.to_owned()),
-            _ => {
-                let live = &self.spaces.shown().live;
-                let overview = self.current().and_then(|id| live.task(id));
-                let needs_you = overview.and_then(|it| self.needs_you(it));
-                if let Some(action) = of_key(char, overview, needs_you) {
-                    self.act(action, "");
-                }
-            }
+    /// A key that does nothing. If it is a letter of another script, the user may not know why.
+    pub(crate) fn other_key(&mut self, code: KeyCode) {
+        if matches!(code, KeyCode::Char(char) if !char.is_ascii()) {
+            self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
         }
     }
 
     /// `ctrl+d` and `ctrl+u` move the text of the details, whichever part has the
-    /// keys, on the board by some cards, and in the list of the closed tasks by half of
-    /// its height.
-    pub(crate) fn half_page(&mut self, code: KeyCode) {
+    /// keys, and in the list of the closed tasks by half of its height.
+    fn half_page(&mut self, code: KeyCode) {
         let down = match code {
             KeyCode::Char('d') => true,
             KeyCode::Char('u') => false,
             _ => return,
         };
-        if self.details.is_none() && self.closed.is_some() {
+        if self.details.is_none() {
             self.half_page_closed(down);
-        } else if self.details.is_none() {
-            self.step(if down { CARDS } else { -CARDS });
         } else if let Some(pager) = self.details.as_mut().and_then(Details::pager) {
             pager.half_page(down);
         }
@@ -310,24 +262,22 @@ impl App {
             KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => details.pane = Pane::Text,
             KeyCode::Char('h') | KeyCode::Left => details.pane = Pane::List,
             KeyCode::Char('e') => details.switch_stream(),
-            KeyCode::Tab if key.modifiers.contains(KeyModifiers::SHIFT) => self.next_details(false),
-            KeyCode::Tab => self.next_details(true),
-            KeyCode::BackTab => self.next_details(false),
-            KeyCode::Char('n') if details.search.is_some() => self.find_in_text(None, true),
-            KeyCode::Char('N') => self.find_in_text(None, false),
-            code => self.common_key(code),
+            code => self.other_key(code),
         }
     }
 
     /// Offers an issue from the note that is chosen in the details, or else from the
     /// last note of the task without one.
-    fn offer_issue_from_chosen_note(&mut self) {
+    pub(crate) fn offer_issue_from_chosen_note(&mut self) {
         let run = self.details.as_ref().and_then(Details::chosen_note);
         self.offer_issue(run);
     }
 
-    /// Opens the details of the next task that needs the user.
-    fn next_details(&mut self, forward: bool) {
+    /// Chooses the next task that needs the user, and opens its details if some are open.
+    pub(crate) fn next_waiting(&mut self, forward: bool) {
+        if self.details.is_none() {
+            return self.next_that_needs_you(forward);
+        }
         let has_some = !self.board().column(Group::NeedsYou).is_empty();
         if has_some {
             // The next one is on the board, not among the closed ones.
@@ -348,8 +298,11 @@ impl App {
         }
     }
 
-    pub(crate) fn find_again(&mut self, forward: bool) {
-        if let Some(text) = self.search.clone() {
+    /// Finds again what was looked for last, in the details or among the tasks.
+    pub(crate) fn find_next(&mut self, forward: bool) {
+        if self.details.is_some() {
+            self.find_in_text(None, forward);
+        } else if let Some(text) = self.search.clone() {
             self.find(&text, forward);
         }
     }
@@ -512,6 +465,7 @@ impl App {
         match does {
             Does::Close => self.close_window(),
             Does::Key(key) => self.key(key),
+            Does::Action(action) => self.press(Press::Do(action)),
             Does::Number(number) => {
                 if let Some(card) = on {
                     self.turn_to(card.space);

@@ -5,7 +5,8 @@ use nook_core::protocol::GroupId;
 use nook_core::pull_request::MergeMethod;
 use nook_core::queue::Priority;
 use nook_core::task::TaskId;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use nook_core::ui_settings::KeyAction;
+use ratatui::crossterm::event::KeyEvent;
 use ratatui::layout::{Margin, Position, Rect};
 use ratatui::style::{Modifier, Style};
 
@@ -14,6 +15,7 @@ use crate::canvas::{Border, Canvas, THICK, THIN};
 use crate::details::Pane;
 use crate::form::Row;
 use crate::help::Topic;
+use crate::keys::Press;
 use crate::number::{Numbered, link};
 use crate::parts::{self, Button, Look, columns, cross};
 use crate::project_group::{Card, Entry};
@@ -31,6 +33,8 @@ pub(crate) enum Does {
     Close,
     /// The same as this key.
     Key(KeyEvent),
+    /// The same as the key of this action, if it has one.
+    Action(KeyAction),
     /// Shows a pull request or an issue.
     Number(Numbered),
     /// Gives the keys to the list of projects, which is opened if it was hidden.
@@ -62,8 +66,8 @@ pub(crate) enum Does {
     Page,
     /// Shows a topic of the help.
     Topic(Topic),
-    /// Chooses the entry with this key in the list of what can be done.
-    Entry(KeyEvent),
+    /// Chooses the entry that does this in the list of what can be done.
+    Entry(Press),
     /// Beside a dialog, which closes unless it has something that the user wrote.
     Leave,
     /// Gives a row of a dialog the keys.
@@ -90,12 +94,22 @@ pub(crate) enum Does {
     Pick(usize),
 }
 
+impl From<Press> for Does {
+    fn from(press: Press) -> Self {
+        match press {
+            Press::Key(key) => Self::Key(key),
+            Press::Do(action) => Self::Action(action),
+        }
+    }
+}
+
 impl Does {
     /// Whether the wheel is for what is behind it.
     fn lets_the_wheel_through(&self) -> bool {
         matches!(
             self,
             Self::Key(_)
+                | Self::Action(_)
                 | Self::Number(_)
                 | Self::OpenProjects
                 | Self::Show(_)
@@ -353,8 +367,7 @@ impl Ui<'_> {
             self.fill(help, ground);
             let style = self.theme().bold(Hue::Yellow);
             self.canvas.put(help.x, help.y, " ? ", style);
-            let key = KeyCode::Char('?');
-            self.hits.push((help, Does::Key(key.into())));
+            self.hits.push((help, Does::Action(KeyAction::Help)));
         }
         inside
     }
@@ -453,9 +466,11 @@ impl Hits {
         places.collect()
     }
 
+    /// Each button with its key, or with the default one of what it does.
     pub(crate) fn buttons(&self) -> Vec<(Rect, KeyEvent)> {
         self.seen(|does| match does {
             Does::Key(key) => Some(*key),
+            Does::Action(action) => Some(crate::keys::default_of(*action)),
             _ => None,
         })
     }
@@ -463,7 +478,8 @@ impl Hits {
     /// The button with `key`, if there is one.
     pub(crate) fn button(&self, key: impl Into<KeyEvent>) -> Option<Rect> {
         let key = key.into();
-        self.place(&Does::Key(key))
+        let mut all = self.buttons().into_iter();
+        all.find(|(_, it)| *it == key).map(|(area, _)| area)
     }
 
     pub(crate) fn numbers(&self) -> Vec<(Rect, Numbered)> {

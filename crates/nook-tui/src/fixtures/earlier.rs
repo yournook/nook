@@ -25,7 +25,7 @@ fn later(id: u64, now: &str, closed: Option<TaskState>) -> Task {
 }
 
 /// The task 3, whose earlier task has another commit by now.
-fn behind() -> Task {
+pub(crate) fn behind() -> Task {
     later(3, "c0de0002", None)
 }
 

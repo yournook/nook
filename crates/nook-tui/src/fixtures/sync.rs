@@ -7,6 +7,7 @@ use nook_core::issue::agreement::{Agreement, AgreementPlan};
 use nook_core::issue::known::{IssueRef, IssueSync, KnownIssueState, LeftOut};
 use nook_core::protocol::Request;
 use nook_core::subscription::LiveTasks;
+use nook_core::ui_settings::KeyAction;
 use ratatui::buffer::Cell;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseEventKind};
 
@@ -965,7 +966,7 @@ fn a_click_opens_an_issue_and_the_page_of_the_text() {
         let area = app.hits.place(does).unwrap();
         super::click(app, (area.right() - 1, area.y));
     };
-    click(&mut app, &Does::Key(KeyCode::Char('A').into()));
+    click(&mut app, &Does::Action(KeyAction::WaitingIssues));
     click(&mut app, &Does::Pick(1));
     let (request, then) = asked(&mut app);
     assert!(matches!(request, Request::PlanAgreement { number: 58, .. }));

@@ -7,8 +7,8 @@ use nook_client::clock::Now;
 use nook_core::event::CheckOutcome;
 use nook_core::status::UnfinishedState;
 use nook_core::task::Task;
+use nook_core::ui_settings::KeyAction;
 use ratatui::Frame;
-use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 
@@ -16,6 +16,7 @@ use crate::app::{App, Board, Bottom, Group, Layout, LeaveKey, Link};
 use crate::canvas::Canvas;
 use crate::card::{self, CARD_HEIGHT, Standing, age, fit_reason, reason, text_styles, title};
 use crate::form_view::centered;
+use crate::keys::name;
 use crate::motion::{Mark, Motion};
 use crate::number::Numbered;
 use crate::parts::{Button, Look, columns, message, scrolled};
@@ -89,7 +90,8 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let field_is_open = app.bottom.asks();
     if field_is_open {
         // In an open field, their keys would be letters.
-        ui.hits.retain(|(_, does)| !matches!(does, Does::Key(_)));
+        ui.hits
+            .retain(|(_, does)| !matches!(does, Does::Key(_) | Does::Action(_)));
     }
     let mut beside = area;
     if app.is_docked() {
@@ -283,7 +285,7 @@ fn counts(app: &App, board: &Board<Card>) -> Vec<Count> {
     }
     if board.closed > 0 {
         all.push(Count {
-            does: Some(Does::Key(KeyCode::Char('v').into())),
+            does: Some(Does::Action(KeyAction::Closed)),
             ..count(format!("{} closed", board.closed))
         });
     }
@@ -340,7 +342,8 @@ fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
         ui.hits.extend(count.does.map(|does| (place, does)));
     }
 
-    let help_width = columns(" ? help ") + 1;
+    let help = Button::of(app.settings.keys(), KeyAction::Help, "help");
+    let help_width = help.width() + 1;
     let has_help = rest.width >= help_width + 2 + project_keeps;
     let mut room = rest;
     room.take_right(if has_help { help_width } else { 0 });
@@ -356,7 +359,6 @@ fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
     }
     if has_help {
         rest.take_left(name.width + u16::from(name.width > 0));
-        let help = Button::new(KeyCode::Char('?'), "?", "help");
         ui.buttons(rest, &[help]);
     }
 }
@@ -377,8 +379,8 @@ fn empty(app: &App, ui: &mut Ui<'_>, area: Rect) {
     let row = centered(area.row(middle), columns(&text), 1);
     ui.put(row, &text, ui.theme().bold(Hue::Text));
     if *link == Link::Live && has_projects && middle + 4 < area.height {
-        let button = Button::new(KeyCode::Char('n'), "n", "new task");
-        let width = columns(" n new task ").min(area.width);
+        let button = Button::of(app.settings.keys(), KeyAction::New, "new task");
+        let width = button.width().min(area.width);
         ui.buttons(centered(area.row(middle + 2), width, 1), &[button]);
     }
 }
@@ -523,7 +525,8 @@ fn box_below(app: &App, (space, overview): (&Space, &Task), ui: &mut Ui<'_>, are
     // Behind a dialog about another project, what is read is of a task of that one.
     let is_of_it = space.number == app.spaces.shown().number;
     let results = app.glance().filter(|_| is_of_it);
-    let then = results.and_then(|it| Then::read(it, overview, 0, false));
+    let keys = app.settings.keys();
+    let then = results.and_then(|it| Then::read(it, overview, 0, false, keys));
     // For the list of projects and in a field, the keys mean something else.
     let has_the_keys = !app.list_has_keys() && !app.bottom.asks();
     let mut inner = below::frame(ui, area, (&heading, hue), then.as_ref(), has_the_keys);
@@ -898,25 +901,26 @@ fn task_row(
 
 /// What can be done on the board.
 fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
-    let mut all = vec![Button::new(KeyCode::Char(' '), "space", "keys")];
+    let keys = app.settings.keys();
+    let mut all = vec![Button::of(keys, KeyAction::Menu, "keys")];
     if !board.is_empty() {
-        all.push(Button::new(KeyCode::Enter, "enter", "open"));
+        all.push(Button::of(keys, KeyAction::Open, "open"));
     }
     let searches = app.search.is_some();
     if searches {
         // In 80 columns the actions can take the rest of the row.
-        all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
+        all.push(Button::of(keys, KeyAction::NextMatch, "next match"));
     }
     if let Some(overview) = app.spaces.shown().selected_task() {
         all.extend(app.buttons_on_the_board(overview));
     } else {
-        all.push(talk::on_the_board());
+        all.push(talk::on_the_board(keys));
     }
     if !searches {
-        all.push(Button::new(KeyCode::Char('n'), "n", "new"));
+        all.push(Button::of(keys, KeyAction::New, "new"));
     }
     if !board.is_empty() {
-        all.push(Button::new(KeyCode::Char('o'), "o", "task"));
+        all.push(Button::of(keys, KeyAction::Asked, "task"));
     }
     all
 }
@@ -966,8 +970,8 @@ fn bottom(app: &mut App, ui: &mut Ui<'_>, mut last: Rect, left: u16) -> Option<(
         }
         Bottom::Leave(key) => {
             let name = match key {
-                LeaveKey::Q => "q",
-                LeaveKey::CtrlC => "ctrl+c",
+                LeaveKey::Q => name(app.settings.keys(), KeyAction::Leave),
+                LeaveKey::CtrlC => "ctrl+c".to_owned(),
             };
             let question = format!("Press {name} again to leave nook. The tasks keep running.");
             say(&question, Hue::Yellow);

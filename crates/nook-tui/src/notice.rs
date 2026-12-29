@@ -8,6 +8,7 @@ use ratatui::layout::Rect;
 
 use crate::agree_view;
 use crate::app::{App, Link};
+use crate::keys::in_the_list;
 use crate::project_form::stop_sentence;
 use crate::retry_stop;
 use crate::space::Space;
@@ -77,21 +78,19 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, mut row: Rect, at: usize) {
         }
         Notice::Stop(space, stop) => {
             let said = named(app, space, &stop_sentence(stop));
-            let keys = [
+            let keys = (
                 "Choose it in the list, and s starts it again.",
                 "s starts it again.",
-                "ctrl+p and then s starts it again.",
-            ];
+            );
             (stopped(app, ("■", &said), keys, room), Hue::Yellow)
         }
         Notice::RetryStop(space, stop) => {
             let said = named(app, space, &retry_stop::sentence_of(*stop));
-            let keys = [
+            let keys = (
                 // Shorter than the other one, so that 80 columns still say what is stopped.
                 "In the list, r allows them again.",
                 "r allows them again.",
-                "ctrl+p and then r allows them again.",
-            ];
+            );
             (
                 stopped(app, (retry_stop::MARK, &said), keys, room),
                 Hue::Yellow,
@@ -112,16 +111,16 @@ fn named(app: &App, space: &Space, said: &str) -> String {
 
 /// What is `said` after its `mark`, cut so that the keys that end the stop are seen in `room`
 /// columns. They are those for the board of a group, where the project has to be chosen first,
-/// for the list of projects, and for the board of one project.
-fn stopped(app: &App, (mark, said): (&str, &str), keys: [&str; 3], room: u16) -> String {
-    let [in_a_group, in_the_list, on_the_board] = keys;
+/// and for the list of projects. On the board of one project, the key of the list is before those.
+fn stopped(app: &App, (mark, said): (&str, &str), keys: (&str, &str), room: u16) -> String {
+    let (in_a_group, there) = keys;
     let keys = if app.spaces.shown_group().is_some() {
-        in_a_group
+        in_a_group.to_owned()
     } else if app.list_has_keys() {
-        in_the_list
+        there.to_owned()
     } else {
-        on_the_board
+        in_the_list(app.settings.keys(), there)
     };
-    let room = usize::from(room).saturating_sub(width(keys) + 4);
+    let room = usize::from(room).saturating_sub(width(&keys) + 4);
     format!("{mark} {}. {keys}", fit(said, room))
 }

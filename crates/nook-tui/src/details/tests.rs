@@ -1273,7 +1273,8 @@ fn the_details_of_a_failed_task_say_what_became_of_its_retries() {
         screen(&mut app);
         let details = app.details.as_ref().unwrap();
         let looked = &app.spaces.shown().looked;
-        let status = super::Status::of(&overview, details, looked, here());
+        let keys = app.settings.keys();
+        let status = super::Status::of(&overview, details, looked, here(), keys);
         (status.more, status.next)
     };
     let by_itself = "next: the agent, by itself";
@@ -1319,7 +1320,8 @@ fn of_a_conversation_and_of_an_agent_that_waits_only_how_long_it_is_quiet_is_sai
         screen(&mut app);
         let details = app.details.as_ref().unwrap();
         let looked = &app.spaces.shown().looked;
-        let status = super::Status::of(&overview, details, looked, here());
+        let keys = app.settings.keys();
+        let status = super::Status::of(&overview, details, looked, here(), keys);
         assert_eq!(status.more, more, "{interactive} {waits_for_user}");
     }
 }

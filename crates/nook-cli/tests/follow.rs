@@ -329,7 +329,7 @@ fn the_status_says_what_keeps_a_rule_from_dropping_the_task_and_whether_it_is_tr
         "Nook does not try again to drop the task for the label \"nook: wontfix\", but `nook \
          task drop 1` drops it",
     );
-    terminal.wait_for_text(LONG, "Nook does not try it again, but D drops the task");
+    terminal.wait_for_text(LONG, "Nook does not try it again, but you can drop it");
     assert_eq!(fixture.task().state, TaskState::Passed);
 }
 

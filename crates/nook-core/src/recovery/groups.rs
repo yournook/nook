@@ -300,9 +300,15 @@ pub(super) async fn stop(groups: Vec<&mut Group>, knows_boot: bool, time: ToStop
 
 /// Finds out what may still run of each of `groups`, and stops nothing. What the system does not say in
 /// [`TO_LOOK`] may still run.
+///
+/// The end of each run asks this, and nearly always, nothing runs. Of an agent, only the second empty list
+/// says so. It comes without a pause, because it only has to begin after the first one was looked through.
+/// In a test whose clock stands still, a pause would never end here, for a blocking thread waits for it.
 pub(super) async fn look_at(mut groups: Vec<&mut Group>) {
     let end = Instant::now() + TO_LOOK;
-    look_until(end, end, members_of, &mut groups).await;
+    if !look(members_of, &mut groups, &Patience::until(end)).await {
+        look_until(end, end, members_of, &mut groups).await;
+    }
 }
 
 /// Does what [`stop`] says, with these ways to find out what runs.
@@ -400,11 +406,13 @@ fn told_of<'a>(groups: &'a [&mut Group]) -> impl Iterator<Item = &'a Group> {
 }
 
 /// Sends SIGKILL to those of `groups` that got SIGTERM and are proven, right after the list that says
-/// so. Writing to the log can take long, so that comes after it.
+/// so. Writing to the log can take long, so that comes after it. As with SIGTERM, each [is
+/// certain](Group::is_certain) from right before the signal on: the looks after the list can take long.
 fn kill_proven(groups: &mut [&mut Group]) {
     let mut pgids = Vec::new();
     for it in groups {
         if it.has_to_end() && it.now == Proof::Proven {
+            it.certain = Some(Instant::now());
             let ids = it.left.iter().flatten().map(|process| process.pid);
             it.orphan.kill_groups_of(ids);
             pgids.push(it.orphan.id());
@@ -505,7 +513,8 @@ fn recorded<'a>(groups: &'a [&mut Group]) -> Vec<Recorded<'a>> {
 /// Of one of which it is not, everything that was known before stays, except what has ended for certain.
 ///
 /// Whatever was seen in a group while that [was certain](Group::is_certain) proves it, whoever asked, and
-/// whether its start is known or not. What proves a group that got a signal makes it certain once more.
+/// whether its start is known or not. What proves a group that got a signal makes it certain once more,
+/// from the moment at which it was [seen](Members::seen_at) there.
 ///
 /// A group of which nothing runs is gone. One that is gone never comes back, whatever is found of what
 /// has its ID.
@@ -527,7 +536,8 @@ fn take(groups: &mut [&mut Group], found: io::Result<Vec<Members>>) -> bool {
         for id in &found.asked {
             *it.asked.entry(*id).or_default() += 1;
         }
-        if found.proof == Proof::Unknown && it.is_certain(found.seen_at) {
+        let is_certain = found.seen_at.is_some_and(|at| it.is_certain(at));
+        if found.proof == Proof::Unknown && is_certain {
             found.proof = Proof::Proven;
         }
         if [it.proof, found.proof].contains(&Proof::Gone) {
@@ -535,7 +545,7 @@ fn take(groups: &mut [&mut Group], found: io::Result<Vec<Members>>) -> bool {
         } else if !found.processes.is_empty() {
             it.now = found.proof;
             if found.proof == Proof::Proven && it.certain.is_some() {
-                it.certain = Some(found.seen_at);
+                it.certain = found.seen_at.or(it.certain);
             }
             it.heed_proof(&found);
             // The next answer can prove it again with a start that is only missing in this one.

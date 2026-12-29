@@ -1123,7 +1123,8 @@ listed as one of the task, and is stopped before the worktree goes.
 **A signal can end what proved the group,** such as its leader, and leave a process that ignores SIGTERM. Before the
 signal, Nook waits for no more than one proof, so nobody may know when that one started. But an ID that was in use at the signal
 is not given out again within 5 seconds, so whatever is seen in the group in that time is of the step and proves it. It does not
-matter which question found it, and whether the system says when it started. From then on, the 5 seconds count anew, and a start that was
+matter which question found it, and whether the system says when it started. What counts is the moment right after the list that had it, however
+long the looks at single processes and the rest of the answer take. From that moment on, the 5 seconds count anew, as they do from right before SIGKILL, and a start that was
 said proves the group for good. So the list that SIGKILL needs is often enough by itself. It comes when the time to end is over, or right after a late SIGTERM.
 
 Until then, Nook looks at the groups that got SIGTERM every half second, and asks for the start of each process that it does not know yet. That
@@ -1132,8 +1133,8 @@ over before SIGKILL could be sent, the next look of the same daemon goes on in t
 
 What remains is a process that goes on if nothing else proves it, such as the pipe. It is listed without its start. There are three cases:
 
-- SIGTERM ended whatever proved the group, and for 5 seconds after that, or after the last answer, Nook did not learn what is in it. The
-  system did not say it, or a daemon that starts had to record the end of other tasks first.
+- SIGTERM ended whatever proved the group, and for 5 seconds after that, or after the last list that had one of its processes, Nook got no
+  new list of what is in it. The system did not say it, or a daemon that starts had to record the end of other tasks first.
 - The daemon ended between SIGTERM and SIGKILL. The next one knows only what was recorded when the step started.
 - Whatever proved the group ended by itself before SIGTERM, and nobody had time to ask when the process started.
 

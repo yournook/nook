@@ -20,7 +20,7 @@ mod left;
 mod teardown;
 pub(crate) mod unsaid;
 
-use std::cell::Cell;
+use std::cell::{Cell, LazyCell};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -290,13 +290,14 @@ fn settle(
         groups,
     } = found;
     let still_runs = groups.iter().find_map(|group| group.still_runs(task.id));
+    let may_run = still_runs.is_some();
     trim_logs(&nook.task_logs(project, task.id), store, task);
     let left = Left {
         nook,
         project,
         git_dir,
         task,
-        agent_may_run: still_runs.is_some(),
+        agent_may_run: LazyCell::new(Box::new(move || may_run)),
         still_runs,
         is_repeated: asks_with.is_some(),
         patience,
@@ -363,7 +364,7 @@ pub(crate) fn record_kept_end(
     // The comparison can take a while, and the next daemon has to know it if this one stops then.
     // While nothing can be written, it would be made for nothing.
     store.try_keep_end(task.id, &ended)?;
-    let agent_may_run = ensure_over(task, store.history(task.id)?.process_group).is_err();
+    let started = store.history(task.id)?.process_group;
     let left = Left {
         nook,
         project,
@@ -371,7 +372,7 @@ pub(crate) fn record_kept_end(
         task,
         // The end says so itself.
         still_runs: None,
-        agent_may_run,
+        agent_may_run: LazyCell::new(Box::new(|| ensure_over(task, started).is_err())),
         is_repeated: true,
         patience: &Cell::new(LIMIT_IF_STOPPED),
         asks_with: Some(environment),

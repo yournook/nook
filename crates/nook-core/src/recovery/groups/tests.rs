@@ -1998,6 +1998,31 @@ async fn whatever_is_in_a_group_soon_after_a_signal_proves_it_whether_its_start_
     }
 }
 
+/// If nothing was seen in the group right after the list, nobody knows whether the ID was given out again
+/// before the looks were over.
+#[tokio::test(start_paused = true)]
+async fn what_got_into_a_group_after_the_list_does_not_prove_it_and_changes_nothing() {
+    let app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    let mut group = after_sigterm(&app, &running);
+    for (proof, seen_at, expected) in [
+        (Proof::Unknown, None, Proof::Unknown),
+        // Its start is enough by itself, and the signal still counts for the next answer.
+        (Proof::Proven, None, Proof::Proven),
+        (Proof::Unknown, Some(Instant::now()), Proof::Proven),
+    ] {
+        let found = Members {
+            seen_at,
+            proof,
+            ..job(&running, None)
+        };
+
+        take(&mut [&mut group], Ok(vec![found]));
+
+        assert_eq!(group.now, expected, "{proof:?} {seen_at:?}");
+    }
+}
+
 /// It takes all of the time that it has to end, which is longer than an answer holds. So Nook looks at it
 /// again and again meanwhile, but not without a pause.
 #[tokio::test(start_paused = true)]
@@ -2138,11 +2163,20 @@ async fn what_sigkill_has_missed_gets_the_next_one() {
     };
     let ask = async |_: &[Recorded<'_>], _: &Patience| Ok(vec![parent()]);
     let listed = Cell::new(0);
+    // The looks before SIGKILL take long, and so does the next list. The time counts from the signal on.
     let list = async |_: &[Recorded<'_>], _: &Patience| {
         listed.set(listed.get() + 1);
         Ok(vec![match listed.get() {
-            1 | 2 => parent(),
-            3 => job(&running, None),
+            1 => parent(),
+            2 => {
+                let found = parent();
+                tokio::time::sleep(HOLDS * 3 / 4).await;
+                found
+            }
+            3 => {
+                tokio::time::sleep(HOLDS / 2).await;
+                job(&running, None)
+            }
             _ => {
                 wait_until_ended(&running);
                 Members::default()

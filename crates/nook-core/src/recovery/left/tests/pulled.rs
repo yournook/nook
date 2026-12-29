@@ -80,6 +80,15 @@ impl Cloned {
 
     /// The same while `still_runs` may still run.
     fn settle_while(&mut self, still_runs: Option<&str>) -> Result<Task, Error> {
+        self.settle_asking(still_runs, || still_runs.is_some())
+    }
+
+    /// The same if `agent_may_run` says whether that is so of the agent.
+    fn settle_asking(
+        &mut self,
+        still_runs: Option<&str>,
+        agent_may_run: impl FnOnce() -> bool,
+    ) -> Result<Task, Error> {
         let task = self.fixture.task();
         let Fixture {
             nook,
@@ -95,7 +104,7 @@ impl Cloned {
             git_dir: &repo.path().join(".git"),
             task: &task,
             still_runs: still_runs.map(str::to_owned),
-            agent_may_run: still_runs.is_some(),
+            agent_may_run: LazyCell::new(Box::new(agent_may_run)),
             is_repeated: true,
             patience,
             asks_with: Some(&self.environment),
@@ -186,7 +195,123 @@ fn the_remote_is_not_trusted_if_nobody_knows_that_it_is_still_the_same() {
     }
 }
 
-/// It is tried again every second then.
+/// The answer can take seconds, and each run that ends so would wait for it.
+#[test]
+fn nobody_asks_whether_the_agent_runs_unless_the_remote_would_be_asked() {
+    type Before = fn(&Cloned);
+    let cases: [(&str, Before, usize); 9] = [
+        ("nothing", |_| {}, 0),
+        (
+            "a new branch",
+            |it| drop(it.fixture.repo.git(&["branch", "b"])),
+            0,
+        ),
+        (
+            "a deleted branch",
+            |it| drop(it.fixture.repo.git(&["branch", "-D", "a"])),
+            0,
+        ),
+        (
+            "a branch that did not move forward",
+            |it| drop(it.fixture.repo.git(&["commit", "-q", "--amend", "-m", "x"])),
+            0,
+        ),
+        (
+            "a setting",
+            |it| {
+                it.moves("main", true);
+                it.fixture.change_setting();
+            },
+            0,
+        ),
+        (
+            "settings that cannot be read",
+            |it| {
+                it.moves("main", true);
+                it.fixture.break_settings();
+            },
+            0,
+        ),
+        (
+            "no worktree",
+            |it| {
+                it.moves("main", true);
+                fs::remove_dir_all(&it.fixture.worktree).unwrap();
+            },
+            0,
+        ),
+        ("a pull", |it| drop(it.moves("main", true)), 1),
+        (
+            "two pulls",
+            |it| {
+                it.moves("a", true);
+                it.moves("main", true);
+            },
+            1,
+        ),
+    ];
+    for (what, before, expected) in cases {
+        let mut cloned = Cloned::new(true);
+        before(&cloned);
+        let asked = Cell::new(0);
+
+        let agent_may_run = || {
+            asked.set(asked.get() + 1);
+            false
+        };
+        cloned.settle_asking(None, agent_may_run).unwrap();
+
+        assert_eq!(asked.get(), expected, "{what}");
+        assert_eq!(cloned.was_asked(), expected == 1, "{what}");
+    }
+}
+
+/// Until it is known whether the agent runs, it can still change what was compared before.
+#[test]
+fn what_changed_until_the_agent_had_ended_is_not_trusted() {
+    let config = "config remote.origin.url";
+    for (what, may_run, changed, asks) in [
+        ("remote", false, vec![config, MAIN], false),
+        ("remote", true, vec![config, MAIN], false),
+        ("worktree", false, vec![MAIN], false),
+        ("branch", false, vec![MAIN], true),
+    ] {
+        let mut cloned = Cloned::new(true);
+        cloned.moves("main", true);
+        let (repo, worktree) = (
+            cloned.fixture.repo.path().to_owned(),
+            cloned.fixture.worktree.clone(),
+        );
+
+        let ended = cloned.settle_asking(None, || {
+            match what {
+                "remote" => {
+                    let url = "git@github.com:another/app.git";
+                    git(&repo, &["remote", "set-url", "origin", url]);
+                }
+                "worktree" => fs::remove_dir_all(&worktree).unwrap(),
+                _ => {
+                    let commit = ["commit", "-q", "--allow-empty", "-m", "not pushed"];
+                    git(&repo, &commit);
+                }
+            }
+            may_run
+        });
+
+        let state = ended.unwrap().state;
+        let expected = if asks {
+            TaskState::Verifying
+        } else {
+            TaskState::Error
+        };
+        assert_eq!(state, expected, "{what} {may_run}");
+        assert_eq!(cloned.was_asked(), asks, "{what} {may_run}");
+        let changed = changed.into_iter().map(str::to_owned).collect();
+        assert_eq!(cloned.found(), [changed, vec![]], "{what} {may_run}");
+    }
+}
+
+/// It is tried again every second then. Nobody asks what runs either, which can take seconds.
 #[test]
 fn the_remote_is_not_asked_while_nothing_can_be_recorded() {
     let mut cloned = Cloned::new(true);
@@ -195,7 +320,8 @@ fn the_remote_is_not_asked_while_nothing_can_be_recorded() {
                    BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
     cloned.fixture.store.conn().execute_batch(refuses).unwrap();
 
-    let error = cloned.settle().unwrap_err();
+    let nobody_asks = || panic!("somebody asked whether the agent runs");
+    let error = cloned.settle_asking(None, nobody_asks).unwrap_err();
 
     assert!(matches!(error, Error::EventStore { .. }), "{error}");
     assert!(!cloned.was_asked());

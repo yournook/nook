@@ -10,13 +10,14 @@ use crate::by_hand::samples::sample_by_hand;
 use crate::check::event::samples::sample_result;
 use crate::config::event::samples::sample_config;
 use crate::config::{Failure, OnFail, RetryRule};
-use crate::earlier::event::samples::sample_built_on;
+use crate::earlier::event::samples::{sample_base_conflict, sample_built_on};
 use crate::event::{
-    AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, ConfigRecorded,
-    ConversationLeft, Decider, Decision, Event, HeardOfRefs, PromptAdded, RecordedEvent, RefChange,
-    RefsChanged, Rescheduled, ResumeDeclined, Retry, RetryTakenOver, StartFailed, StateChanged,
-    TakenConversation, Unused, Update, Verdict,
+    AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
+    ConfigRecorded, ConversationLeft, Decider, Decision, Event, HeardOfRefs, PromptAdded,
+    RecordedEvent, RefChange, RefsChanged, Rescheduled, ResumeDeclined, Retry, RetryTakenOver,
+    StartFailed, StateChanged, TakenConversation, Unused, Update, Verdict,
 };
+use crate::fix::Fault;
 use crate::limit::GateLimit;
 use crate::limit_wait::LimitStep;
 use crate::next_start::StartReason;
@@ -279,7 +280,9 @@ fn entry_of(from: TaskState, trigger: Trigger) -> Option<What> {
         | Trigger::SlotFreed
         | Trigger::PreparationSucceeded
         | Trigger::AgentSucceeded
+        | Trigger::SolvingFailed
         | Trigger::ResourcesLow => return None,
+        Trigger::ConflictToSolve => What::Fixing,
         // From Queued, the disk has room again.
         Trigger::ConditionMet if from == TaskState::Queued => return None,
         Trigger::ConditionMet
@@ -668,6 +671,56 @@ fn a_start_says_who_wanted_it() {
     for (change, expected) in cases {
         assert_eq!(started(change), expected);
     }
+}
+
+/// #644: the history says that Nook asked the agent, why, and what came of it.
+#[test]
+fn a_conflict_before_the_gates_shows_that_nook_asked_the_agent_and_what_came_of_it() {
+    let commit = || {
+        Event::CommitRecorded(CommitRecorded {
+            commit: "c0ffee".to_owned(),
+            created: true,
+        })
+    };
+    let conflict = || Event::UpdateConflicted(Box::new(sample_base_conflict()));
+    let ended = |is_solved: bool, trigger, reason: &str| {
+        let mut told = Told::new();
+        told.run();
+        // What the first agent made says nothing about a conflict.
+        told.take(commit());
+        told.take(conflict());
+        let mut asked = told.change(Trigger::ConflictToSolve, "main conflicts, so it is asked");
+        asked.retry = retry(Some("solve it")).map(|retry| Retry {
+            fix: vec![Fault::BaseConflict {
+                base: "main".to_owned(),
+            }],
+            ..retry
+        });
+        asked.resumes = true;
+        told.changes(asked);
+        told.prompted("solve it");
+        told.started();
+        told.fire(trigger, reason);
+        if is_solved {
+            told.take(Event::ChangesTaken(sample_built_on()));
+        }
+        told.take(commit());
+        told.check(&[passed("test")], Trigger::ChecksPassed);
+        told.shown()
+    };
+    let asked = "Fixing [Nook]: main conflicts, so it is asked";
+    assert_eq!(
+        ended(true, Trigger::AgentSucceeded, "it is done"),
+        [asked, "Solved", "GatesPassed"]
+    );
+    assert_eq!(
+        ended(false, Trigger::SolvingFailed, "exit code 1"),
+        [
+            asked,
+            "NotSolved: exit code 1: the last changes of main conflict in src/lib.rs",
+            "GatesPassed"
+        ]
+    );
 }
 
 #[test]
@@ -1594,6 +1647,8 @@ fn each_entry_has_its_sign_and_word() {
         (What::Retried, "↻ retried"),
         (What::WentOn, "↻ went on"),
         (What::Fixing, "↻ fixing"),
+        (What::Solved, "✓ solved"),
+        (What::NotSolved, "! not solved"),
         (What::Talked, "↻ talked"),
         (What::Rechecked, "↻ rechecked"),
         (What::Updated, "↻ updated"),

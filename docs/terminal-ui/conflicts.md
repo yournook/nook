@@ -17,7 +17,7 @@ In the details, `conflicts` in the list says how much there is and how old that 
 conflicts with 23 · Show unread messages (working)
   src/settings.rs
   src/config.rs
-Nothing to do now. The one that is merged later takes in main and gets the conflict then.
+Nothing to do now. The one that is merged later gets the conflict with main then. Before its gates, Nook can ask its agent once to solve that. Later, a fix does it.
 ```
 
 The brackets have the state of the other task and its pull request. At most ten files are named, and then how many more there are. `nook status <task-id>` prints the same, and [the JSON output](../status-json/conflicts.md) has it as fields.
@@ -50,8 +50,9 @@ What was found holds until the next look. If one of the two is merged, cleaned, 
 
 | The conflict | What happens |
 |---|---|
-| With another task | Nothing to do now. The one that is merged later takes in the base branch and gets the conflict then. |
-| With the base branch, while the agent works | It comes once the base branch is taken in. That is [before the gates](../task-model.md#the-base-branch-before-the-gates) if Nook does it there, or else with the pull request. |
+| With another task | Nothing to do now. The one that is merged later gets the conflict with the base branch then. If its gates have not run yet, Nook can [ask its agent once](../task-model.md#a-conflict-with-the-base-branch) to solve that. Later, a fix does it. |
+| With the base branch, while the agent works | It comes once the base branch is taken in. That is [before the gates](../task-model.md#the-base-branch-before-the-gates) if Nook does it there, and then Nook can ask the agent once to solve it. Otherwise it comes with the pull request. |
+| With the base branch, while the agent solves it | Nothing to do now. Nook has asked the agent, and the card says `the agent solves the conflict with main`. |
 | With the base branch, once the agent has ended | It comes after the next run of the agent or with the pull request. If the gates or GitHub have found it already, [`f` or `nook task fix`](fix.md) lets the agent solve it now. |
 
 `nook task update` is not for this. It takes in [the changes of earlier tasks](../task-model.md#when-an-earlier-task-changes).

@@ -270,6 +270,11 @@ fn a_conversation_and_a_recheck_decide_nothing() {
 
     let checked = changed(&closed(TaskState::Failed), Trigger::Recheck, None);
     assert!(checked.closing.is_some());
+
+    // Nook asks the agent to solve a conflict before the gates, and no person has decided.
+    let verifying = closed(TaskState::Verifying);
+    let solves = changed(&verifying, Trigger::ConflictToSolve, Some(retry(false)));
+    assert!(solves.closing.is_some());
 }
 
 #[test]

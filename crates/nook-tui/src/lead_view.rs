@@ -6,7 +6,7 @@ use nook_core::protocol::{Lead, LeadState, LeadTask};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
-use crate::app::{App, Bottom};
+use crate::app::App;
 use crate::dialog::{frame_in, pager_rows, still_in};
 use crate::lead_notes::{lines, news};
 use crate::lead_talk::{LeadTalk, Over, Phase};
@@ -66,7 +66,8 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
         let text = task_row(task, made.len() - 1, row.width.into());
         ui.put(row, &text, ui.theme().fg(Hue::Green));
     }
-    if frame.height > 4 && !matches!(app.bottom, Bottom::Command(_)) {
+    // A frame without a body has how it stands in the last row.
+    if frame.height > 4 {
         let (all, moves) = keys_of(lead);
         ui.hints(last, &all, moves);
     }

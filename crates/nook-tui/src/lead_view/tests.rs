@@ -7,6 +7,7 @@ use crate::app::App;
 use crate::fixtures::*;
 use crate::lead_talk::Asked;
 use crate::parts::control;
+use crate::session::What;
 use crate::text::width;
 use crate::theme::{Hue, Scheme};
 
@@ -300,4 +301,34 @@ fn the_cursor_is_where_the_lead_has_it_while_the_user_types() {
     print_lead(&mut app, "\x1b[?25h");
     press(&mut app, control('g'));
     elsewhere(&mut app);
+}
+
+/// What does not fit is one of the two, and never a part of both.
+#[test]
+fn that_it_makes_tasks_is_said_only_beside_all_of_the_names() {
+    let mut seen = [0, 0];
+    for columns in 150..200 {
+        let shown = screen(&mut long((columns, 34)), (columns, 34));
+        let says = shown.contains("makes a task when you ask");
+        assert!(!says || shown.contains("too, docs "), "{columns}: {shown}");
+        seen[usize::from(says)] += 1;
+    }
+    assert!(!seen.contains(&0), "{seen:?}");
+}
+
+#[test]
+fn a_frame_without_a_body_says_how_the_lead_stands() {
+    let mut app = grouped(Scheme::Plain);
+    let lead = lead_of_projects(&["app"]);
+    talk_to_lead(&mut app, of_group("shop"), NARROW, (lead, "ready"));
+    tell_lead(&mut app, What::Message(Response::SessionEnded));
+    for (rows, has_keys) in [(6, false), (7, true)] {
+        let shown = screen(&mut app, (60, rows));
+        let stands = shown.contains("its program has ended");
+        assert_eq!(
+            (stands, shown.contains("i start again")),
+            (true, has_keys),
+            "{rows}: {shown}"
+        );
+    }
 }

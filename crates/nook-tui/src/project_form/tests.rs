@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 use super::{Added, Change, Changed, How, PATH_HINT, ProjectForm, Row, name_of, path_of};
 use crate::app::{App, Bottom, Update};
-use crate::asker::{Ask, File, Work};
+use crate::asker::{Ask, File, Then, Work};
 use crate::fixtures::*;
 use crate::project_group::Entry;
 use crate::theme::Scheme;
@@ -50,6 +50,9 @@ fn adding() -> App {
 fn about(key: char) -> App {
     let mut app = managing(Scheme::Plain);
     type_keys(&mut app, &format!("\u{10}{key}"));
+    // `may_form` has the tests of what this dialog asks about the lead.
+    app.asks
+        .retain(|ask| !matches!(ask.then, Then::LeadMay { .. }));
     app
 }
 

@@ -182,6 +182,9 @@ async fn nothing_of_a_plan_is_made_before_the_person_agrees_and_all_of_it_after(
         label: "app".to_owned(),
         conversation: 1,
         call: "call-1".to_owned(),
+        by_itself: false,
+        reason: None,
+        reasons: [].into(),
     };
     for task in [table, form] {
         assert_eq!(task.by_lead.as_deref(), Some(&by_lead));

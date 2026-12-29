@@ -1,3 +1,4 @@
+use nook_agent::beginning;
 use tokio::time::advance;
 
 use super::super::fixture::{ENDS, Played};
@@ -70,6 +71,120 @@ fn a_lead_makes_tasks_only_for_a_message_until_that_turn_is_over() {
         assert_eq!(it.program.made(), made.map(|made| made + 1), "{said:?}");
         it.hears(Said::Prompted).unwrap();
         assert_eq!(it.program.made(), Some(0), "{said:?}");
+    }
+}
+
+/// The message with which Nook has started it is none of the person, and what comes later is one only if
+/// somebody was there to send it.
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn a_message_of_nook_gives_a_lead_no_task_and_ends_with_its_turn() {
+    let it = Played::new("secret");
+    assert_eq!(it.program.made_woken(), None);
+    it.program.wake(wake(), wake().text.clone());
+    let made = || (it.program.made_woken(), it.program.made());
+    it.hears(Said::Started).unwrap();
+    assert_eq!(made(), (None, None));
+    it.hears_with(Some(&beginning(&wake().text)), Said::Prompted)
+        .unwrap();
+    assert_eq!(made(), (Some(0), None));
+    it.program.has_listed(&"app".parse().unwrap());
+    it.hears(asks(runs("ls"))).unwrap();
+    assert_eq!(made(), (Some(1), None));
+    it.hears(ENDS).unwrap();
+    assert_eq!(made(), (None, None));
+
+    // Nobody is there who could have sent this.
+    it.hears(Said::Prompted).unwrap();
+    assert_eq!(made(), (None, None));
+    it.hears(ENDS).unwrap();
+    let there = it.program.attach(TerminalSize::DEFAULT).unwrap();
+    it.hears(Said::Prompted).unwrap();
+    assert_eq!(made(), (None, Some(0)));
+    it.hears(ENDS).unwrap();
+    // They have typed it and left.
+    it.terminal
+        .watch
+        .in_session(|session, now| session.typed(b"go on\r", now));
+    drop(there);
+    it.hears(Said::Prompted).unwrap();
+    assert_eq!(made(), (None, Some(0)));
+    // A list for them counts as a task does.
+    it.program.has_listed(&"app".parse().unwrap());
+    assert_eq!(made(), (None, Some(1)));
+}
+
+/// A message of Nook that is longer than what a hook tells of one.
+fn wake() -> Arc<Wake> {
+    Arc::new(Wake {
+        text: "This is from Nook.\n".repeat(20),
+        ..Wake::default()
+    })
+}
+
+/// The hook can miss the message of Nook. The next one is of the person then, for whom a list only waits.
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn the_first_message_of_a_woken_lead_is_of_the_person_unless_it_has_the_text_of_nook() {
+    let whole = wake().text.clone();
+    for (text, is_nook) in [
+        (Some(beginning(&whole)), true),
+        (None, false),
+        (Some(String::new()), false),
+        (Some("This".to_owned()), false),
+        (Some("Which issues can begin?".to_owned()), false),
+        (Some(format!("Look: {}", beginning(&whole))), false),
+    ] {
+        for is_there in [true, false] {
+            let it = Played::new("secret");
+            it.program.wake(wake(), whole.clone());
+            let there = is_there.then(|| it.program.attach(TerminalSize::DEFAULT).unwrap());
+            it.hears_with(text.as_deref(), Said::Prompted).unwrap();
+            let made = (it.program.made_woken(), it.program.made());
+            let of_nook = is_nook.then_some(0);
+            // Without anybody there, a command of the lead could have said it.
+            let of_person = (!is_nook && is_there).then_some(0);
+            assert_eq!(made, (of_nook, of_person), "{text:?} {is_there}");
+            drop(there);
+        }
+    }
+    // A short one is told as a whole.
+    assert!(is_message("Look.\n", "Look.") && !is_message("Look.\n", "Loo"));
+}
+
+/// The person can have put something around the message in the arguments of the agent.
+#[test]
+fn a_message_of_nook_is_known_by_the_text_that_was_sent() {
+    let sent = format!("Answer briefly. {}", wake().text);
+    for (text, made) in [(&sent, Some(0)), (&wake().text, None)] {
+        let it = Played::new("secret");
+        it.program.wake(wake(), sent.clone());
+        it.hears_with(Some(&beginning(text)), Said::Prompted)
+            .unwrap();
+        assert_eq!(it.program.made_woken(), made, "{text}");
+    }
+}
+
+/// A person who breaks it off does not want it again. Another message ends the answer to that of Nook too.
+/// Until then, nobody has to tell of an end.
+#[test]
+fn an_answer_to_nook_is_over_however_it_ends() {
+    for then in [Said::Interrupted, Said::Prompted, ENDS] {
+        let it = Played::doubted("Trust them.");
+        it.program.wake(wake(), wake().text.clone());
+        let broken_off = it.hears(Said::Interrupted).unwrap().broken_off;
+        assert_eq!(broken_off, None, "it has not begun");
+        assert!(!it.program.hears_ends());
+        it.hears_with(Some(&beginning(&wake().text)), Said::Prompted)
+            .unwrap();
+        assert!(it.program.hears_ends());
+        let broken_off = it.hears(then.clone()).unwrap().broken_off;
+        let expected = (then == Said::Interrupted).then(|| (wake(), Vec::new()));
+        assert_eq!(broken_off, expected, "{then:?}");
+        assert_eq!(it.program.made_woken(), None);
+        assert_eq!(it.program.hears_ends(), then == ENDS, "{then:?}");
+        // It counts once.
+        assert_eq!(it.hears(Said::Interrupted).unwrap().broken_off, None);
     }
 }
 
@@ -311,9 +426,12 @@ fn what_a_client_got_is_news_no_more() {
     let it = Played::new("secret");
     let all = || vec!["Said.".to_owned(), "New.".to_owned()];
     let left = || {
-        let mut news = all();
-        it.program.take_told(&mut news);
-        news
+        let mut record = Record {
+            said: all(),
+            ..Record::default()
+        };
+        it.program.take_told(&mut record);
+        record.said
     };
     assert_eq!(left(), all(), "nobody was there");
     drop(it.program.attach(TerminalSize::DEFAULT).unwrap());

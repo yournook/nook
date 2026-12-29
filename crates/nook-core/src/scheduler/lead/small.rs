@@ -8,14 +8,19 @@
 //! A step is recorded with the run that it starts, and with the ID of the call. So a daemon that is
 //! killed before that has done nothing, and after it the same call finds what it did.
 
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{self, Read as _};
 use std::path::Path;
 
+use nook_agent::{READ_STOPPED, TAKE_STEP};
+use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
 use super::hear::alone_with;
 use super::kept::no_talk;
+use super::wake::Looked as News;
 use super::{Scheduler, describe};
 use crate::Error;
 use crate::cause::small::{Facts, SmallStep, offered};
@@ -25,13 +30,16 @@ use crate::config::{Config, load_project};
 use crate::event::{ByLead, DiffSummary, Event, LeadActed};
 use crate::fix;
 use crate::judgment;
+use crate::lead::did::LeadDid;
 use crate::lead::key::LeadKey;
 use crate::lead::program::Program;
 use crate::lead::protocol::{AskedStep, AskedStopped};
 use crate::lead::record::{Known, Record};
+use crate::lead::seen::{Issues, Seen, digest_of, news};
 use crate::lead::small::{Evidence, Told, check};
 use crate::note::end_of;
 use crate::operation::{is_id, new_uuid, unknown_secret};
+use crate::project::lead_may::LeadMay;
 use crate::project::{ProjectName, Registry};
 use crate::reach::Reached;
 use crate::scheduler::fix::{Confirmed, by_the_user};
@@ -167,6 +175,10 @@ impl Scheduler {
             label: { lead.owner(&Registry::load(&self.0.nook)?)? }.label,
             conversation: talk.number,
             call: asked.call,
+            // These are about a task that a lead makes.
+            by_itself: false,
+            reason: None,
+            reasons: BTreeMap::new(),
         };
         let step = asked.step.step();
         let acts = self.open_store(name)?.acts_of_leads()?;
@@ -193,6 +205,8 @@ impl Scheduler {
                     seen,
                 };
                 self.act(name, id, &looked, &acted, asked.text.as_deref())?;
+                // It does what it was woken for. How often it may is limited for each task.
+                self.0.leads.wakes().forget_starts(lead);
                 acted
             }
         };
@@ -402,26 +416,82 @@ impl Scheduler {
         projects.retain(|it| only.map_or_else(|| is_known(it), |only| only == it));
         let (mut stopped, mut unread) = (Vec::new(), Vec::new());
         for project in projects {
-            let tasks = Handle::current().block_on(self.tasks(&project.name));
-            let tasks = tasks.unwrap_or_else(|error| {
-                unread.push(format!(
-                    "Nook cannot read the tasks of {} now: {}.",
-                    project.label,
-                    describe(&error)
-                ));
-                Vec::new()
-            });
-            stopped.extend(tasks.into_iter().filter_map(|task| {
-                let needs = task.needs_you.as_deref().filter(|it| has_stopped(it))?;
-                Some(Stopped {
-                    project: project.clone(),
-                    task: task.id,
-                    text: one_line(&described(needs).join("; ")),
-                    is_left: is_left(needs),
-                })
-            }));
+            match self.stopped_in(&project) {
+                Ok(found) => stopped.extend(found),
+                Err(error) => unread.push(cannot_read(&project, &error)),
+            }
         }
         Ok((stopped, unread))
+    }
+
+    /// The tasks of `project` that stopped and need somebody.
+    fn stopped_in(&self, project: &Reached) -> Result<Vec<Stopped>, Error> {
+        let tasks = Handle::current().block_on(self.tasks(&project.name))?;
+        let stopped = tasks.into_iter().filter_map(|task| {
+            let needs = task.needs_you.as_deref().filter(|it| has_stopped(it))?;
+            Some(Stopped {
+                project: project.clone(),
+                task: task.id,
+                text: one_line(&described(needs).join("; ")),
+                is_left: is_left(needs),
+            })
+        });
+        Ok(stopped.collect())
+    }
+
+    /// Finds the tasks that stopped, that no lead has left to the person yet, and that `lead` was not
+    /// told of in vain.
+    pub(super) fn look_for_stopped(
+        &self,
+        lead: &LeadKey,
+        _: LeadMay,
+        _: Option<u32>,
+        mark: Option<Value>,
+    ) -> Result<News, Error> {
+        let before = Seen::of(mark);
+        let (mut now, mut new) = (Seen::default(), Seen::default());
+        let (mut lines, mut troubles) = (String::new(), Vec::new());
+        for project in lead.owner(&Registry::load(&self.0.nook)?)?.projects {
+            let told = before.projects.get(&project.name);
+            let found = self.open_store(&project.name).and_then(|store| {
+                // Nothing is to begin in a project that is stopped.
+                let is_stopped = store.stop()?.is_some();
+                (!is_stopped).then(|| self.stopped_in(&project)).transpose()
+            });
+            let found = found.unwrap_or_else(|error| {
+                troubles.push(cannot_read(&project, &error));
+                None
+            });
+            let Some(found) = found else {
+                // What was told stays so until somebody can tell.
+                now.projects
+                    .insert(project.name, told.cloned().unwrap_or_default());
+                continue;
+            };
+            let waiting = found.into_iter().filter(|it| !it.is_left);
+            let tasks: Issues = waiting
+                .map(|it| (it.task.get(), digest_of(&it.text)))
+                .collect();
+            let of_project = news(told, &tasks);
+            if !of_project.is_empty() {
+                let names: Vec<_> = of_project.iter().map(|id| format!("task {id}")).collect();
+                let _ = write!(
+                    lines,
+                    "\nin {}: {}",
+                    one_line(&project.label),
+                    names.join(", ")
+                );
+                let of_project = of_project.into_iter().map(|id| (id, tasks[&id].clone()));
+                new.projects
+                    .insert(project.name.clone(), of_project.collect());
+            }
+            now.projects.insert(project.name, tasks);
+        }
+        Ok(News {
+            news: (!lines.is_empty()).then(|| (about_stopped(&lines), json!(new))),
+            left: json!(before.left_in(&now)),
+            troubles,
+        })
     }
 
     /// The end of the logs that say why the task needs somebody, and the beginning of its changes.
@@ -459,24 +529,31 @@ impl Scheduler {
         found
     }
 
-    /// What `lead` did by itself in the `conversation` that `knows` these projects, a line for each
-    /// thing, the first one first. If nobody can tell, a sentence says that.
-    pub(super) fn acts_of_lead(
+    /// What `lead` did by itself in the `conversation` that `knows` these projects, the first first, with
+    /// what nobody has seen of the earlier ones. For what nobody can tell, `said` gets a sentence.
+    pub(super) fn all_done_by(
         &self,
         lead: &LeadKey,
-        conversation: u32,
-        knows: &[Known],
-    ) -> Vec<String> {
-        let (mut acts, mut unread) = (Vec::new(), Vec::new());
+        record: &Record,
+        (conversation, knows): (u32, &[Known]),
+        said: &mut Vec<String>,
+    ) -> Vec<LeadDid> {
+        let mut did = record.all_did(conversation);
         for known in knows {
             let all = self.open_store(&known.name);
             match all.and_then(|store| store.acts_of_leads()) {
-                Ok(all) => acts.extend(all.into_iter().filter_map(|(recorded, acted)| {
-                    let is_it = (&acted.by.lead, acted.by.conversation) == (lead, conversation);
+                Ok(all) => did.extend(all.into_iter().filter_map(|(recorded, acted)| {
+                    let is_new = record.is_new(recorded.recorded_at);
+                    let is_it =
+                        acted.by.lead == *lead && (acted.by.conversation == conversation || is_new);
                     let of = of_group(lead, &known.label);
-                    is_it.then(|| (recorded.recorded_at, acted.line(recorded.task, &of)))
+                    is_it.then(|| LeadDid {
+                        at: recorded.recorded_at,
+                        text: acted.line(recorded.task, &of),
+                        is_new,
+                    })
                 })),
-                Err(error) => unread.push(format!(
+                Err(error) => said.push(format!(
                     "Nook cannot tell now what the lead did by itself in {}: {}.",
                     known.label,
                     describe(&error)
@@ -484,9 +561,8 @@ impl Scheduler {
             }
         }
         // Each project counts its events for itself, so those say nothing about the order.
-        acts.sort_by_key(|(at, _)| *at);
-        let lines = acts.into_iter().map(|(_, line)| line);
-        lines.chain(unread).collect()
+        did.sort_by_key(|it| it.at);
+        did
     }
 }
 
@@ -529,6 +605,24 @@ fn has_stopped(needs: &NeedsYou) -> bool {
 fn is_left(needs: &NeedsYou) -> bool {
     let mut places = needs.causes.iter().flat_map(|cause| &cause.look_at);
     places.any(|place| matches!(place, Place::FromLead { .. }))
+}
+
+/// What a lead is to do about the tasks in `lines`, for which Nook wakes it.
+fn about_stopped(lines: &str) -> String {
+    format!(
+        "These tasks have stopped and need somebody:{lines}\n\nLook at each of them with the tool \
+         {READ_STOPPED}, and then call {TAKE_STEP} once for it: with the step that Nook offers if you \
+         see that this helps, and otherwise with `leave` and what you found out, so that the person \
+         decides faster."
+    )
+}
+
+fn cannot_read(project: &Reached, error: &Error) -> String {
+    format!(
+        "Nook cannot read the tasks of {} now: {}.",
+        project.label,
+        describe(error)
+    )
 }
 
 /// How the line about a task names the project, which only that of the lead of a group needs.

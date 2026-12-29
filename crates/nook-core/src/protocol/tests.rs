@@ -177,6 +177,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "show_lead_plan",
         "add_lead_plan",
         "turn_down_lead_plan",
+        "let_lead",
     ] {
         assert!(for_people.contains(name), "{name}: {for_people:?}");
     }

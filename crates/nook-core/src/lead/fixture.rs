@@ -82,11 +82,16 @@ impl Played {
 
     /// Its hook says this and nothing of the conversation.
     pub(super) fn hears(&self, said: Said) -> Option<Heard> {
+        self.hears_with(None, said)
+    }
+
+    /// The same with this `text` of a message.
+    pub(super) fn hears_with(&self, text: Option<&str>, said: Said) -> Option<Heard> {
         let (session, transcript) = (None, None);
         self.program.hear(&Message {
             session,
             transcript,
-            text: None,
+            text: text.map(str::to_owned),
             said,
         })
     }

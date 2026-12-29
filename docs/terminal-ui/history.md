@@ -18,4 +18,5 @@ These are the entries that `nook task history` prints. [When and why a task stop
 - **In a narrow terminal, the reason is on the next line,** as in a terminal of 60 columns. No entry is cut.
 - **It follows the task.** When something happens to the task, the text is read again. If its end is in view, you see the new entry. Otherwise the text stays where you are.
 - **It is read only while you look at it.** `Reading…` is there until the daemon has answered. `Could not read it` says why there is none. If only the last entries could not be read, the text stays, and a line above it says so. Nook tries again after some seconds, and when something happens to the task.
-- **The heading is missing** if the task has never stopped, and also if the daemon is of an older version that does not count the stops.
+- **A task that [the lead](lead.md) added by itself** has the heading `history  added by the lead` until it stops for the first time. Its first entry says from which issue it is and why.
+- **The heading is missing** if any other task has never stopped, and also if the daemon is of an older version that does not count the stops.

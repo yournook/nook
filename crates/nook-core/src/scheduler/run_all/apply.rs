@@ -163,7 +163,7 @@ impl Apply<'_> {
             after,
             priority: task.priority,
             from_file: self.source_of(place),
-            by_lead: self.by_lead.cloned().map(Box::new),
+            by_lead: self.by_lead.map(|by| Box::new(by.of_issue(task.issue))),
             reach: self.reaches[place].clone(),
             ..TaskCreated::new(trigger, branch, worktree, reason)?
         })

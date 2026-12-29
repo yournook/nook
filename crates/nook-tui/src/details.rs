@@ -1089,7 +1089,9 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     }
     all.extend(relations::start(details));
     all.extend(disk::disk(details.disk.as_ref()));
-    all.extend(history::section(details.stops));
+    let by_lead = details.by_lead.as_ref();
+    let is_added = by_lead.is_some_and(|by_lead| by_lead.by_itself);
+    all.extend(history::section(details.stops, is_added));
     let before = details.logs.iter().filter(|log| !log.is_gate());
     let before: Vec<Item> = before.map(step).collect();
     if !before.is_empty() {

@@ -1,4 +1,7 @@
-use nook_core::protocol::{Lead, LeadKey, Response};
+use std::time::Duration;
+
+use nook_client::clock::{Now, TimeZone};
+use nook_core::protocol::{Lead, LeadDid, LeadKey, Response};
 
 use super::{lines, news};
 use crate::app::App;
@@ -17,8 +20,62 @@ fn talking(of: LeadKey, lead: Lead) -> App {
 }
 
 fn texts(app: &App, machine: &Machine) -> Vec<String> {
-    let lines = lines(open_lead(app), machine, true).into_iter();
+    let lines = lines(open_lead(app), machine, true, clock()).into_iter();
     lines.map(|(_, text)| text).collect()
+}
+
+/// It is 08:00 where the user is.
+fn clock() -> Now<'static> {
+    static UTC: TimeZone = TimeZone::UTC;
+    Now {
+        at: now(),
+        zone: &UTC,
+    }
+}
+
+/// So many minutes ago.
+fn done(minutes: u64, text: &str, is_new: bool) -> LeadDid {
+    LeadDid {
+        at: now() - Duration::from_mins(minutes),
+        text: text.to_owned(),
+        is_new,
+    }
+}
+
+/// docs/terminal-ui/lead.md
+#[test]
+fn what_the_lead_did_by_itself_has_its_time_and_what_is_new_stays_so_until_they_come_again() {
+    let did = |is_new| Lead {
+        did: vec![
+            done(3, "+ task 7", false),
+            done(2, "+ task 8", is_new),
+            done(1, "left out #9:\nit is not clear", is_new),
+        ],
+        ..lead_of_projects(&["app"])
+    };
+    let mut app = talking(of_project("app"), did(true));
+    let here = Machine::default();
+    let expected = [
+        "The lead did this by itself since you looked last:",
+        "07:59  left out #9: it is not clear",
+        "07:58  + task 8",
+        "",
+        "It did this by itself before:",
+        "07:57  + task 7",
+        "",
+    ];
+    assert_eq!(texts(&app, &here)[..7], expected);
+    let newest = Some(("07:59  left out #9: it is not clear".to_owned(), 2));
+    assert_eq!(news(open_lead(&app), &here, clock()), newest);
+
+    // The daemon counts them as seen as soon as somebody is there.
+    later(&mut app);
+    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(did(false))));
+    assert_eq!(texts(&app, &here)[..7], expected);
+    assert_eq!(news(open_lead(&app), &here, clock()), newest);
+    let app = talking(of_project("app"), did(false));
+    assert_eq!(news(open_lead(&app), &here, clock()), None);
+    assert_eq!(texts(&app, &here)[0], "It did this by itself before:");
 }
 
 /// Everything that a lead can have to say.
@@ -117,7 +174,7 @@ fn the_reason_of_a_refusal_names_the_other_machine_only_once() {
 #[test]
 fn the_news_is_what_matters_most_and_counts_the_rest() {
     let here = Machine::default();
-    let of = |app: &App| news(open_lead(app), &here);
+    let of = |app: &App| news(open_lead(app), &here, clock());
     let plain = talking(of_project("app"), lead_of_projects(&["app"]));
     assert_eq!(of(&plain), None);
 
@@ -141,7 +198,7 @@ fn the_news_is_what_matters_most_and_counts_the_rest() {
     later(&mut app);
     answer_lead(&mut app, Asked::Show, Err("no\nanswer"));
     assert_eq!(of(&app), Some(("no answer".to_owned(), 7)));
-    let first = lines(open_lead(&app), &here, true).remove(0);
+    let first = lines(open_lead(&app), &here, true, clock()).remove(0);
     let why = "The daemon cannot say how the lead stands: no answer";
     assert_eq!(first, (LineKind::Failure, why.to_owned()));
 }
@@ -152,7 +209,7 @@ fn a_conversation_that_was_cleared_is_said_to_be_in_the_list_if_there_is_a_board
     press_keys(&mut app, "c");
     app.lead.as_mut().unwrap().phase = Phase::Over(Over::Cleared(Box::new(cleared(1))));
     let texts = |has_board| {
-        let lines = lines(open_lead(&app), &Machine::default(), has_board);
+        let lines = lines(open_lead(&app), &Machine::default(), has_board, clock());
         let all: Vec<_> = lines.into_iter().map(|(_, text)| text).collect();
         all.join("\n")
     };

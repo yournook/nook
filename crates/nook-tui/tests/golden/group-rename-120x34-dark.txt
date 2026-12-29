@@ -9,18 +9,18 @@
 ▌      ?6 ▸4 ·1 ✓2   │
 ▌                    │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 · app ────── 50m ─╮ ╭─ ✓ 10 · app ────────── 1d ─╮
 ▌   12 api           │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-▌      ?2  ▸1  ✓1    │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-  2  website         │╭─ Group shop ───────────────────────────────────────────────────────── ✕ ─╮
-     ✓1              ││ name     shop                                                            │api ─────────── 1h ─╮
+▌      ?2  ▸1  ✓1    │╭─ Group shop ───────────────────────────────────────────────────────── ✕ ─╮heck passed         │
+                     ││ name     shop                                                            │✓gates -you ·PR ────╯
+  2  website         ││                                                                          │
+     ✓1              ││ app, api                                                                 │api ─────────── 1h ─╮
                      ││                                                                          │mber 4              │
-  3  docs            ││ app, api                                                                 │cks passed          │
-     no open tasks   ││                                                                          │✓gates -you ·PR ────╯
+  3  docs            ││ the lead may, without being asked                                        │cks passed          │
+     no open tasks   ││ issues        …                                                          │✓gates -you ·PR ────╯
+                     ││ needs you     …                                                          │
+                     ││               never merges, approves, or drops                           │
+                     ││                                                                          │
                      ││  enter save   esc cancel                                                 │
                      │╰──────────────────────────────────────────────────────────────────────────╯
-                     │                   │ Replace the ha… │ │ Delete accounts never … │
-                     │                   │ gate 2 of 4: l… │ │ every check passed, bu… │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                      │                     ↓ 1 more            ↓ 4 more
                      │
                      │
@@ -275,55 +275,39 @@
 11:15-16 green on surface
 11:17-20 on surface
 11:21-21 yellow bold
-11:41-41 #3b3d4f
-11:43-45 #56586d
-11:47-51 #56586d
-11:53-57 #56586d
-11:59-59 #3b3d4f
-11:61-61 #3b3d4f
-11:63-67 #8c806f
-11:69-73 #8c806f
-11:75-81 #8c806f
-11:83-85 #8c806f
-11:87-87 #3b3d4f
-11:89-89 #3b3d4f
-11:91-95 #56586d
-11:97-101 #56586d
+11:22-23 blue on panel
+11:24-24 on panel
+11:25-29 blue on panel bold
+11:30-30 on panel
+11:31-34 blue on panel bold
+11:35-35 on panel
+11:36-92 blue on panel
+11:93-93 on surface
+11:94-94 on surface bold
+11:95-95 on surface
+11:96-97 blue on panel
+11:98-101 #56586d
 11:103-108 #56586d
 11:118-118 #3b3d4f
 12:21-21 yellow bold
-12:41-59 #3b3d4f
-12:61-61 #3b3d4f
-12:63-68 #628168
-12:70-75 #89556b bold
-12:77-80 #8c806f bold
-12:82-84 #56586d
-12:86-87 #3b3d4f
-12:89-89 #3b3d4f
-12:91-96 #628168
+12:22-22 blue on panel
+12:23-31 on panel
+12:32-95 on surface
+12:96-96 on panel
+12:97-97 blue on panel
 12:98-103 #628168
 12:105-108 #56586d
 12:110-112 #56586d
 12:114-118 #3b3d4f
 13:2-2 dim
 13:21-21 yellow bold
-13:22-23 blue on panel
-13:24-24 on panel
-13:25-29 blue on panel bold
-13:30-30 on panel
-13:31-34 blue on panel bold
-13:35-35 on panel
-13:36-92 blue on panel
-13:93-93 on surface
-13:94-94 on surface bold
-13:95-95 on surface
-13:96-97 blue on panel
+13:22-22 blue on panel
+13:23-96 on panel
+13:97-97 blue on panel
 14:5-6 green
 14:21-21 yellow bold
 14:22-22 blue on panel
-14:23-31 on panel
-14:32-95 on surface
-14:96-96 on panel
+14:23-96 on panel
 14:97-97 blue on panel
 14:98-100 #56586d
 14:102-112 #3b3d4f
@@ -349,7 +333,9 @@
 17:13-17 dim
 17:21-21 yellow bold
 17:22-22 blue on panel
-17:23-96 on panel
+17:23-37 on panel
+17:38-38 dim on panel
+17:39-96 on panel
 17:97-97 blue on panel
 17:98-103 #628168
 17:105-108 #56586d
@@ -357,54 +343,44 @@
 17:114-118 #3b3d4f
 18:21-21 yellow bold
 18:22-22 blue on panel
-18:23-23 on panel
-18:24-24 on blue
-18:25-29 ink on blue bold
-18:30-30 on blue
-18:31-34 ink on blue bold
-18:35-35 on blue
-18:36-36 on panel
-18:37-37 on surface
-18:38-40 yellow on surface bold
-18:41-48 on surface
-18:49-96 on panel
+18:23-37 on panel
+18:38-38 dim on panel
+18:39-96 on panel
 18:97-97 blue on panel
 19:21-21 yellow bold
-19:22-97 blue on panel
+19:22-22 blue on panel
+19:23-37 on panel
+19:38-42 dim on panel
+19:43-43 on panel
+19:44-50 dim on panel
+19:51-51 on panel
+19:52-60 dim on panel
+19:61-61 on panel
+19:62-63 dim on panel
+19:64-64 on panel
+19:65-69 dim on panel
+19:70-96 on panel
+19:97-97 blue on panel
 20:21-21 yellow bold
-20:41-41 #3b3d4f
-20:43-49 #767a91
-20:51-53 #767a91
-20:55-57 #767a91
-20:59-59 #3b3d4f
-20:61-61 #3b3d4f
-20:63-68 #767a91 bold
-20:70-77 #767a91 bold
-20:79-83 #767a91 bold
-20:85-85 #767a91 bold
-20:87-87 #3b3d4f
+20:22-22 blue on panel
+20:23-96 on panel
+20:97-97 blue on panel
 21:21-21 yellow bold
-21:41-41 #3b3d4f
-21:43-46 #56586d
-21:48-48 #56586d
-21:50-51 #56586d
-21:53-54 #56586d
-21:56-57 #56586d
-21:59-59 #3b3d4f
-21:61-61 #3b3d4f
-21:63-67 #8c806f
-21:69-73 #8c806f
-21:75-81 #8c806f
-21:83-85 #8c806f
-21:87-87 #3b3d4f
+21:22-22 blue on panel
+21:23-23 on panel
+21:24-24 on blue
+21:25-29 ink on blue bold
+21:30-30 on blue
+21:31-34 ink on blue bold
+21:35-35 on blue
+21:36-36 on panel
+21:37-37 on surface
+21:38-40 yellow on surface bold
+21:41-48 on surface
+21:49-96 on panel
+21:97-97 blue on panel
 22:21-21 yellow bold
-22:41-59 #3b3d4f
-22:61-61 #3b3d4f
-22:63-68 #628168
-22:70-75 #628168
-22:77-80 #8c806f bold
-22:82-84 #56586d
-22:86-87 #3b3d4f
+22:22-97 blue on panel
 23:21-21 yellow bold
 23:43-43 #56586d
 23:45-45 #56586d

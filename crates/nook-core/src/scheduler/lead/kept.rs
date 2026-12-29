@@ -79,9 +79,13 @@ impl Scheduler {
             let talk = record.talk.as_ref().filter(|_| !record.is_removed);
             let lead = { talk.map(|_| self.lead_of(key, &record, program)) }.transpose()?;
             // Whoever clears a conversation has not decided about its plans.
-            let plans = match lead {
-                Some(_) => Vec::new(),
-                None => self.plans_that_wait(key, &record),
+            let plans = if lead.is_some() {
+                Vec::new()
+            } else {
+                let mut plans = self.plans_that_wait(key, &record);
+                // Nothing else says that Nook cannot begin one by itself.
+                plans.extend(self.0.leads.wakes().troubles(key));
+                plans
             };
             let mut cleared = conversations(&self.0.nook, key)?;
             cleared.retain(|number| talk.is_none_or(|talk| talk.number != *number));
@@ -188,8 +192,14 @@ impl Scheduler {
         let mut said = std::mem::take(&mut record.said);
         // Also if its last answer was not complete.
         said.retain(|it| !it.starts_with(CLEARED));
-        record.end_talk(SystemTime::now());
+        let now = SystemTime::now();
+        let mut did = self.all_done_by(lead, &record, (number, &knows), &mut said);
+        did.retain(|it| it.is_new);
+        record.see_did(now);
+        record.end_talk(now);
         record.write(&file)?;
+        // Whoever begins anew wants Nook to try it again.
+        self.0.leads.wakes().forget_starts(lead);
         self.0.leads.tell();
         let tasks = self.tasks_of_lead(lead, number, &knows, &mut said);
         said.extend(self.plans_that_wait(lead, &record));
@@ -198,6 +208,7 @@ impl Scheduler {
             tasks,
             said,
             changes: changes.map(|it| LeadChange::new(it, &knows)).collect(),
+            did,
         }))
     }
 

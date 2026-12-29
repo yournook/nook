@@ -82,6 +82,8 @@ Here `sh` was typed for the project `docs`, which is in no group:
 - `no group` takes the project out.
 - `enter` saves the name of the project and its group together.
 
+The dialog of a project and that of a group also say [what the lead may do without being asked](projects.md). Those rows are not shown while the list of the groups is open.
+
 A group whose last project leaves is removed, and a message says so. Two groups cannot have names that look the same, such as `shop`, `Shop`, and `ＳＨＯＰ`.
 
 A change on the command line, or in another terminal UI, shows at once. If the group whose board you look at is removed, you see the board of the project of the chosen card.

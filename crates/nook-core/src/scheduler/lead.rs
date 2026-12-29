@@ -5,11 +5,12 @@
 //! after the leads of an earlier daemon, and after those whose project or group is another one or gone.
 //! `lead/add_task.rs` makes a task for a lead, `lead/plan.rs` keeps the plans that one drafts and adds
 //! them, `lead/issues.rs` does that for what one suggests from issues, `lead/small.rs` takes the small
-//! steps of a lead for tasks that stopped, and `lead/marks.rs` tells the clients that follow the
-//! projects how the leads stand. Whoever changes the record, a copy, or the plans
+//! steps of a lead for tasks that stopped, `lead/wake.rs` wakes one if a person wants that, and
+//! `lead/marks.rs` tells the clients that follow the projects how the leads stand. Whoever changes the record, a copy, or the plans
 //! of a lead holds its [`Seat::alone`]. Nothing here waits for that while it holds `running`.
 
 mod add_task;
+mod by_itself;
 mod copies;
 #[cfg(test)]
 mod fixture;
@@ -21,7 +22,9 @@ mod marks;
 mod plan;
 mod run;
 mod small;
+mod wake;
 
+pub(super) use by_itself::ensure_may_add;
 pub(super) use issues::{NOT_OPEN, is_task_already};
 pub(super) use marks::Marks;
 
@@ -75,7 +78,7 @@ impl Scheduler {
             let (alone, program) = settled(&seat).await;
             let Some(program) = program else {
                 let (tell, told) = oneshot::channel();
-                let runs = self.clone().run_lead(lead, seat, alone, tell);
+                let runs = self.clone().run_lead(lead, seat, alone, tell, None);
                 self.0.leads.run(runs)?;
                 // Without an answer, the daemon has ended it.
                 return told.await.unwrap_or_else(|_| Err(Error::daemon_stopping()));
@@ -167,6 +170,7 @@ impl Scheduler {
             .cloned()
             .collect();
         said.extend(news);
+        said.extend(self.0.leads.wakes().troubles(lead));
         said.extend({ program.and_then(Program::doubt) }.map(str::to_owned));
         said.extend(copies.iter().filter_map(|copy| match (&copy.why, lead) {
             (Some(why), LeadKey::Project(_)) => Some(why.clone()),
@@ -191,7 +195,7 @@ impl Scheduler {
         });
         let tasks = self.tasks_of_lead(lead, talk.number, &talk.projects, &mut said);
         said.extend(self.suggestions_that_wait(lead, talk.number, To::Person));
-        said.extend(self.acts_of_lead(lead, talk.number, &talk.projects));
+        let did = self.all_done_by(lead, record, (talk.number, &talk.projects), &mut said);
         // Asked each time, because it can end by itself or by the hand of the person.
         let ran = talk.process.as_ref().filter(|_| program.is_none());
         let still_runs = ran.and_then(|ran| {
@@ -200,6 +204,8 @@ impl Scheduler {
         });
         let changes = changes.into_iter();
         Ok(Lead {
+            may: Registry::load(&self.0.nook)?.lead_may(lead),
+            did,
             conversation: talk.number,
             still_runs,
             agent: talk.agent.clone(),

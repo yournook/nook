@@ -3,12 +3,13 @@
 use std::time::{Duration, UNIX_EPOCH};
 
 use crate::operation::{Message, Said};
+use crate::project::lead_may::{FromIssues, LeadMay};
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::{
     AddedTask, AskedIssues, AskedPlan, AskedStep, AskedStepKind, AskedStopped, AskedSuggestion,
-    AskedTask, ClearedLead, Lead, LeadChange, LeadCopy, LeadEnd, LeadKey, LeadPlan, LeadState,
-    LeadStatus, LeadTask, LeftIssue, PlanState, Request, Response, SuggestedTask,
+    AskedTask, ClearedLead, Lead, LeadChange, LeadCopy, LeadDid, LeadEnd, LeadKey, LeadPlan,
+    LeadState, LeadStatus, LeadTask, LeftIssue, PlanState, Request, Response, SuggestedTask,
 };
 use crate::queue::Priority;
 use crate::reach::Reached;
@@ -78,7 +79,7 @@ fn reads_issues(project: Option<&str>, after: Option<u64>) -> Request {
 }
 
 fn suggests_tasks(project: Option<&str>) -> Request {
-    let task = |issue, after, priority| SuggestedTask {
+    let task = |issue, after, after_tasks, priority| SuggestedTask {
         issue,
         title: "Retry failed uploads".to_owned(),
         prompt: "Try each upload three times.".to_owned(),
@@ -86,21 +87,26 @@ fn suggests_tasks(project: Option<&str>) -> Request {
         done_when: "A test shows it.".to_owned(),
         reason: "Nothing blocks it.".to_owned(),
         after,
+        after_tasks,
         priority,
     };
+    let on = TaskId::new(24).unwrap();
     Request::SuggestLeadTasks {
         secret: "5ec7e7".to_owned(),
         list: AskedSuggestion {
             call: "toolu_01C".to_owned(),
             project_name: project.map(str::to_owned),
             tasks: vec![
-                task(52, Vec::new(), Priority::Normal),
-                task(54, vec![52], Priority::Urgent),
+                task(52, Vec::new(), Vec::new(), Priority::Normal),
+                task(54, vec![52], vec![on], Priority::Urgent),
             ],
-            left_out: vec![LeftIssue {
-                issue: 53,
-                reason: "it does not say when it is done".to_owned(),
-            }],
+            left_out: [(53, false), (55, true)]
+                .map(|(issue, no_room)| LeftIssue {
+                    issue,
+                    reason: "it does not say when it is done".to_owned(),
+                    no_room,
+                })
+                .to_vec(),
         },
     }
 }
@@ -161,6 +167,15 @@ fn plans() -> impl Iterator<Item = Response> {
     })
 }
 
+/// What a lead may do without being asked, with both parts on and off.
+fn may() -> [Response; 2] {
+    let all = LeadMay {
+        issues: FromIssues::Add,
+        small_things: true,
+    };
+    [all, LeadMay::default()].map(Response::LeadMay)
+}
+
 fn reads(name: &str, label: &str) -> Reached {
     Reached {
         name: name.parse().unwrap(),
@@ -181,6 +196,14 @@ fn added() -> AddedTask {
     }
 }
 
+fn did(is_new: bool) -> LeadDid {
+    LeadDid {
+        at: UNIX_EPOCH + Duration::from_secs(1_700_000_060),
+        text: "left out #53: it does not say when it is done".to_owned(),
+        is_new,
+    }
+}
+
 fn project() -> LeadKey {
     LeadKey::Project("app".parse().unwrap())
 }
@@ -189,8 +212,8 @@ fn group() -> LeadKey {
     LeadKey::Group("shop-1".parse().unwrap())
 }
 
-pub(crate) fn all() -> Samples {
-    let [change, unknown] = changes();
+/// A copy that can be read, and one that cannot.
+fn copies() -> [LeadCopy; 2] {
     let copy = LeadCopy {
         project: "app".parse().unwrap(),
         label: "App".to_owned(),
@@ -205,6 +228,17 @@ pub(crate) fn all() -> Samples {
         commit: None,
         why: Some("The lead cannot read it now: /c/api is gone.".to_owned()),
     };
+    [copy, missing]
+}
+
+const SUGGESTS: LeadMay = LeadMay {
+    issues: FromIssues::Suggest,
+    small_things: false,
+};
+
+pub(crate) fn all() -> Samples {
+    let [change, unknown] = changes();
+    let [copy, missing] = copies();
     let lead = Lead {
         conversation: 2,
         agent: "claude".to_owned(),
@@ -216,12 +250,15 @@ pub(crate) fn all() -> Samples {
         can_make_tasks: true,
         changes: vec![change, unknown],
         tasks: vec![added().task],
+        may: SUGGESTS,
+        did: [false, true].map(did).to_vec(),
     };
     let cleared = ClearedLead {
         conversation: 2,
         said: lead.said.clone(),
         changes: lead.changes.clone(),
         tasks: lead.tasks.clone(),
+        did: vec![did(true)],
     };
     let status = |state, lead, error: Option<&str>| LeadStatus {
         of: project(),
@@ -284,7 +321,8 @@ pub(crate) fn all() -> Samples {
             text: "The list is kept.".to_owned(),
         },
     ];
-    responses.extend(plans().chain(crate::lead::event::samples::all()));
+    responses.extend(may().into_iter().chain(plans()));
+    responses.extend(crate::lead::event::samples::all());
     Samples {
         requests: requests(),
         responses,
@@ -352,6 +390,16 @@ fn requests() -> Vec<Request> {
                 lead: lead.clone(),
                 conversation: Some(2),
                 number: Some(1),
+            },
+            Request::LetLead {
+                lead: lead.clone(),
+                issues: None,
+                small_things: None,
+            },
+            Request::LetLead {
+                lead: lead.clone(),
+                issues: Some(FromIssues::Suggest),
+                small_things: Some(true),
             },
             Request::AddLeadPlan {
                 lead: lead.clone(),

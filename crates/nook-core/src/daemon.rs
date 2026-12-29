@@ -74,6 +74,10 @@ const COMMITS_INTERVAL: Duration = Duration::from_secs(10);
 /// How often is looked for conflicts between tasks while an agent works.
 const CONFLICTS_INTERVAL: Duration = Duration::from_mins(5);
 
+/// How often is looked for something for which a lead has to be woken. Each time asks GitHub for the
+/// issues of its projects.
+const WAKE_INTERVAL: Duration = Duration::from_mins(5);
+
 /// How often is looked for worktrees to measure if no run ends.
 const MEASURE_INTERVAL: Duration = Duration::from_mins(10);
 
@@ -376,6 +380,8 @@ impl Daemon {
         };
         metering.spawn(Arc::clone(self.engine.meter()).run_all(asker));
         metering.spawn(self.scheduler.clone().look_again_when_projects_change());
+        let (scheduler, meter) = (self.scheduler.clone(), Arc::clone(self.engine.meter()));
+        metering.spawn(scheduler.wake_leads(WAKE_INTERVAL, meter));
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();

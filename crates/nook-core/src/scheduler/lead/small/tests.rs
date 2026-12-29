@@ -11,6 +11,9 @@ use crate::lead::protocol::AskedStepKind::{self, Fix, Leave, Retry, Update};
 use crate::project::lead_may::{self, LeadMay};
 use crate::scheduler::fixture::DEADLINE;
 use crate::scheduler::lead::fixture::{Run, TOML, Talks, app, project};
+use crate::scheduler::lead::issues::tests::stops;
+use crate::scheduler::lead::wake::NEVER_ANSWERED;
+use crate::scheduler::lead::wake::tests::{exits, message, wakes, wakes_nobody};
 use crate::scheduler::{NewTask, Work};
 use crate::task::TaskState;
 
@@ -159,10 +162,10 @@ impl Deals {
             .collect()
     }
 
-    /// The lines in the conversation about what the lead did by itself.
+    /// What the lead did by itself, as the conversation shows it.
     async fn says(&self) -> Vec<String> {
-        let said = self.it.show().await.said.into_iter();
-        said.filter(|it| it.contains("task 1")).collect()
+        let did = self.it.show().await.did.into_iter();
+        did.map(|it| it.text).collect()
     }
 }
 
@@ -635,9 +638,11 @@ async fn the_lead_of_a_group_deals_with_the_tasks_of_each_project() {
         text: None,
     };
     deals.asks(&deals.run.secret(), asked).await.unwrap();
+    assert_eq!(
+        deals.says().await,
+        ["left task 1 of app to you: the network is away"]
+    );
     let said = deals.it.show().await.said;
-    let line = "left task 1 of app to you: the network is away";
-    assert!(said.iter().any(|it| it == line), "{said:?}");
     let unread = "Nook cannot tell now what the lead did by itself in api: ";
     assert!(said.iter().any(|it| it.starts_with(unread)), "{said:?}");
 }
@@ -651,4 +656,98 @@ fn the_beginning_of_a_file_says_if_there_is_more() {
     let cut = "1234\n[Nook left out the rest.]";
     assert_eq!(beginning(&file, 4).unwrap(), cut);
     assert!(beginning(&home.path().join("none"), 5).is_err());
+}
+
+/// A lead that nobody asked, and that may only deal with small things. The person has gone.
+async fn left_alone() -> Deals {
+    let deals = Deals::new().await;
+    deals.may(false);
+    exits(&deals.it, &deals.run).await;
+    deals
+}
+
+/// Waits until Nook has started the lead with a message about tasks that stopped, which it returns.
+async fn is_told(deals: &mut Deals) -> String {
+    deals.run = wakes(&deals.it).await;
+    let text = message(&deals.run);
+    deals.it.hears_nook(&deals.run).await;
+    text
+}
+
+async fn lets_deal(deals: &Deals, small_things: bool) {
+    let (scheduler, lead) = (&deals.it.app.scheduler, deals.it.lead.clone());
+    let lets = scheduler.let_lead(lead, None, Some(small_things));
+    assert_eq!(lets.await.unwrap().small_things, small_things);
+}
+
+#[tokio::test]
+async fn a_task_that_stopped_wakes_the_lead_until_the_lead_has_dealt_with_it() {
+    let mut deals = left_alone().await;
+    deals.runs(&[]).await;
+    wakes_nobody(&deals.it).await;
+
+    lets_deal(&deals, true).await;
+    let told = is_told(&mut deals).await;
+    assert!(told.contains("\nin app: task 1\n"), "{told}");
+    assert!(!told.contains("issue"), "{told}");
+    deals.reads(Some(1)).await.unwrap();
+    deals.takes("call-1", Leave).await.unwrap();
+    let did = deals.it.show().await.did;
+    let of_it: Vec<_> = did.iter().map(|it| (it.text.as_str(), it.is_new)).collect();
+    assert_eq!(of_it, [("left task 1 to you: because of call-1", true)]);
+    deals.it.ends_turn(&deals.run).await;
+    exits(&deals.it, &deals.run).await;
+    wakes_nobody(&deals.it).await;
+
+    // It stops again, and the lead knows nothing of that.
+    let again = deals.it.app.scheduler.retry(app(), id(1), None, None);
+    again.await.unwrap();
+    deals.it.app.end(id(1)).await;
+    let told = is_told(&mut deals).await;
+    assert!(told.contains("\nin app: task 1\n"), "{told}");
+}
+
+#[tokio::test]
+async fn a_stopped_project_and_a_part_that_was_turned_off_meanwhile_wake_nobody() {
+    let deals = left_alone().await;
+    deals.runs(&[]).await;
+    lets_deal(&deals, true).await;
+    stops(&deals.it, "app").await;
+    wakes_nobody(&deals.it).await;
+    deals.it.app.scheduler.start_project(app()).await.unwrap();
+
+    let lead = deals.it.lead.clone();
+    let turn = deals.it.app.scheduler.0.leads.wakes().turn(&lead);
+    let of = lead.clone();
+    let news = deals
+        .it
+        .app
+        .scheduler
+        .blocking(move |this| this.news_for(&of, turn));
+    let wake = news.await.0.expect("there is something new");
+    lets_deal(&deals, false).await;
+    deals.it.app.scheduler.wake(lead, wake, Vec::new()).await;
+    assert_eq!(deals.it.runs(), 1);
+}
+
+#[tokio::test]
+async fn a_lead_that_twice_does_nothing_about_a_task_is_told_of_it_again_once_the_person_wants_that()
+ {
+    let mut deals = left_alone().await;
+    deals.runs(&[]).await;
+    lets_deal(&deals, true).await;
+    for _ in 0..2 {
+        is_told(&mut deals).await;
+        deals.it.ends_turn(&deals.run).await;
+        exits(&deals.it, &deals.run).await;
+    }
+    wakes_nobody(&deals.it).await;
+    let said = deals.it.show().await.said;
+    assert!(said.iter().any(|it| it == NEVER_ANSWERED), "{said:?}");
+    wakes_nobody(&deals.it).await;
+
+    lets_deal(&deals, false).await;
+    lets_deal(&deals, true).await;
+    let told = is_told(&mut deals).await;
+    assert!(told.contains("\nin app: task 1\n"), "{told}");
 }

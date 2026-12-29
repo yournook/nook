@@ -5,7 +5,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use nook_agent::ReachedLimit;
 
-use super::{MOST, Reader, Timeline, What};
+use super::{By, Entry, MOST, Reader, Timeline, What};
 use crate::by_hand::samples::sample_by_hand;
 use crate::cause::SmallStep;
 use crate::check::event::samples::sample_result;
@@ -19,11 +19,14 @@ use crate::event::{
     StartFailed, StateChanged, TakenConversation, Unused, Update, Verdict,
 };
 use crate::fix::Fault;
-use crate::lead::event::samples::sample_acted;
+use crate::issue::Issue;
+use crate::lead::event::ByLead;
+use crate::lead::event::samples::{sample_acted, sample_by_lead};
 use crate::limit::GateLimit;
 use crate::limit_wait::LimitStep;
 use crate::next_start::StartReason;
 use crate::protocol::samples::fix::sample_faults;
+use crate::protocol::samples::issue::sample_issue;
 use crate::pull_request::closing::samples::sample_retry;
 use crate::queue::Priority;
 use crate::resume::ask;
@@ -1667,10 +1670,47 @@ fn a_long_text_is_shortened() {
     assert_eq!(reason, "é".repeat(500) + "…");
 }
 
+/// Only what nobody has asked for needs a reason.
+/// docs/task-history.md#what-the-entries-say
+#[test]
+fn a_task_that_a_lead_added_by_itself_says_so_first_with_its_reason() {
+    let first = |by_itself, reason: Option<&str>, issue| {
+        let mut told = Told {
+            reader: Reader::new(),
+            seq: 0,
+        };
+        let mut task = created("nook/1");
+        task.issue = issue;
+        task.by_lead = Some(Box::new(ByLead {
+            by_itself,
+            reason: reason.map(str::to_owned),
+            ..sample_by_lead()
+        }));
+        told.take(Event::TaskCreated(task));
+        let Timeline { stops, entries, .. } = told.reader.finish();
+        assert_eq!(stops, 0);
+        let said = |it: Entry| (it.run, it.what, it.by, it.reason.unwrap());
+        entries.into_iter().map(said).collect::<Vec<_>>()
+    };
+    let issue = Issue {
+        number: 52,
+        ..sample_issue()
+    };
+    let expected = |reason: &str| [(1, What::Added, Some(By::Lead), reason.to_owned())];
+    let why = Some("Nothing\nblocks it.");
+    assert_eq!(
+        first(true, why, Some(issue.clone())),
+        expected("by the lead, from #52: Nothing blocks it.")
+    );
+    assert_eq!(first(true, None, None), expected("by the lead"));
+    assert_eq!(first(false, why, Some(issue)), []);
+}
+
 /// The words and the signs were agreed on in #478, and the terminal UI shows the same ones.
 #[test]
 fn each_entry_has_its_sign_and_word() {
     let cases = [
+        (What::Added, "+ added"),
         (What::Stopped, "✗ stopped"),
         (What::Paused, "‖ stopped"),
         (What::Unreadable, "? unreadable"),

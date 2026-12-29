@@ -6,23 +6,23 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
                      ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
  ●2 api              │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-    ?2  ▸1  ✓1       │
-                     │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
-  3 website          │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-    ✓1               │      ╭─ Project app ──────────────────────────────────────────── ✕ ─╮very check passed         │
-                     │      │ name     app                                                 │agent ✓gates -you ·PR ────╯
-  4 docs             │      │ folder   /code/app                                           │
-    no open tasks    │      │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, 1 not   │
-                     │      │          fully measured, the oldest 3h ago                   │
-                     │      │                                                              │
-                     │      │ group    no group                                            │
+    ?2  ▸1  ✓1       │      ╭─ Project app ──────────────────────────────────────────── ✕ ─╮
+                     │      │ name     app                                                 │✓ 10 ──────────────── 1d ─╮
+  3 website          │      │ folder   /code/app                                           │emove the unused feature… │
+    ✓1               │      │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, 1 not   │very check passed         │
+                     │      │          fully measured, the oldest 3h ago                   │agent ✓gates -you ·PR ────╯
+  4 docs             │      │                                                              │
+    no open tasks    │      │ group    no group                                            │
                      │      │ A project is in one group at most. Its board shows the tasks │
                      │      │ of its projects together.                                    │
                      │      │                                                              │
+                     │      │ the lead may, without being asked                            │
+                     │      │ issues        …                                              │
+                     │      │ needs you     …                                              │
+                     │      │               never merges, approves, or drops               │
+                     │      │                                                              │
                      │      │  enter save   esc cancel   tab  group                        │
                      │      ╰──────────────────────────────────────────────────────────────╯
-                     │                                         ↓ 2 more
-                     │
                      │
                      │╭─ task 18  Add rate limiting to the login endpoint ─────────────────────────────────────────────╮
                      ││ every check passed, but Specs are approved by humans                                           │
@@ -169,20 +169,15 @@
 8:4-5 bold | reversed
 8:6-6 reversed
 8:21-21 bold
+8:28-29 bold
+8:31-37 bold
+8:39-41 bold
+8:43-86 bold
+8:88-88 bold
+8:90-91 bold
 9:21-21 bold
-9:41-42 dim
-9:44-44 dim
-9:46-47 dim
-9:49-52 dim
-9:54-56 dim
-9:58-59 dim
-9:61-62 dim
-9:64-64 dim
-9:66-67 dim
-9:69-80 dim
-9:82-84 dim
-9:86-87 dim
-9:89-90 dim
+9:28-28 bold
+9:91-91 bold
 9:92-92 dim
 9:94-95 dim
 9:97-112 dim
@@ -190,30 +185,18 @@
 9:117-118 dim
 10:2-2 dim
 10:21-21 bold
-10:41-41 dim
-10:43-48 dim
-10:50-52 dim
-10:54-57 dim
-10:59-59 dim
-10:61-61 dim
-10:63-72 dim
-10:74-76 dim
-10:78-80 dim
-10:82-85 dim
-10:87-87 dim
-10:89-89 dim
-10:91-96 dim
+10:28-28 bold
+10:30-35 dim
+10:91-91 bold
+10:92-96 dim
 10:98-100 dim
 10:102-107 dim
 10:109-116 dim
 10:118-118 dim
 11:21-21 bold
-11:28-29 bold
-11:31-37 bold
-11:39-41 bold
-11:43-86 bold
-11:88-88 bold
-11:90-91 bold
+11:28-28 bold
+11:30-33 dim
+11:91-91 bold
 11:92-95 dim
 11:97-101 dim
 11:103-108 dim
@@ -229,14 +212,12 @@
 13:2-2 dim
 13:21-21 bold
 13:28-28 bold
-13:30-35 dim
 13:91-91 bold
 14:4-5 dim
 14:7-10 dim
 14:12-16 dim
 14:21-21 bold
 14:28-28 bold
-14:30-33 dim
 14:91-91 bold
 15:21-21 bold
 15:28-28 bold
@@ -252,28 +233,36 @@
 18:91-91 bold
 19:21-21 bold
 19:28-28 bold
+19:44-44 dim
 19:91-91 bold
 20:21-21 bold
 20:28-28 bold
+20:44-44 dim
 20:91-91 bold
 21:21-21 bold
 21:28-28 bold
-21:30-30 reversed
-21:31-35 bold | reversed
-21:36-36 reversed
-21:37-40 bold | reversed
-21:41-41 reversed
-21:44-46 bold
-21:57-59 dim
-21:62-66 dim
+21:44-48 dim
+21:50-56 dim
+21:58-66 dim
+21:68-69 dim
+21:71-75 dim
 21:91-91 bold
 22:21-21 bold
-22:28-91 bold
+22:28-28 bold
+22:91-91 bold
 23:21-21 bold
-23:63-63 dim
-23:65-65 dim
-23:67-70 dim
+23:28-28 bold
+23:30-30 reversed
+23:31-35 bold | reversed
+23:36-36 reversed
+23:37-40 bold | reversed
+23:41-41 reversed
+23:44-46 bold
+23:57-59 dim
+23:62-66 dim
+23:91-91 bold
 24:21-21 bold
+24:28-91 bold
 25:21-21 bold
 26:21-21 bold
 26:22-23 dim

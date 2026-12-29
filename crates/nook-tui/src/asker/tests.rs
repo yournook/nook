@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use nook_core::init::{Draft, NookToml, Preset};
 use nook_core::paths::NookDir;
+use nook_core::project::lead_may::{FromIssues, LeadMay};
 use nook_core::protocol::{
     AddedProject, ArrangedProject, ChangedGroup, ErrorCode, HowAdded, LeadKey, ListedProject,
     Place, ProjectGroup, ProjectList, ProposedFile, Request, Response, ToGroup,
@@ -16,6 +17,7 @@ use super::{Ask, File, Got, Then, Want, Work, open, serve};
 use crate::Message;
 use crate::daemon::Access;
 use crate::fixtures::{FakeDaemon, name, now, project, retry_stop};
+use crate::may_form::MayChange;
 
 fn draft() -> Draft {
     Draft {
@@ -170,9 +172,9 @@ fn the_list_is_read_again_after_each_change() {
         Work::AllowRetries(shop()),
     ] {
         let adds = matches!(work, Work::Add(..));
-        let renames = matches!(work, Work::Arrange(_, Some(_), _));
+        let renames = matches!(work, Work::Arrange(_, Some(_), _) | Work::RenameGroup(..));
         let regroups = matches!(work, Work::Arrange(_, _, Some(_)));
-        let leaves = renames || regroups || matches!(work, Work::Remove(_));
+        let leaves = matches!(work, Work::Arrange(..) | Work::Remove(_));
         let writes = matches!(work, Work::Add(_, File::Write(_)));
         let (got, asked) = get(Want::Projects(work.clone()), agree);
         let Ok(Got::Projects(changed)) = got else {
@@ -206,6 +208,63 @@ fn the_list_is_read_again_after_each_change() {
         }
     });
     assert!(got.is_err());
+}
+
+#[test]
+fn what_a_lead_may_do_is_saved_before_the_rest_and_a_refusal_says_what_is_saved() {
+    let may = MayChange {
+        issues: Some(FromIssues::Add),
+        small_things: None,
+    };
+    let work = |then: Option<Work>| {
+        Want::Projects(Work::LetLead {
+            lead: LeadKey::Project(name("shop")),
+            may,
+            then: then.map(Box::new),
+        })
+    };
+    let now = LeadMay {
+        issues: FromIssues::Add,
+        small_things: true,
+    };
+    let agree = move |request: &Request| match request {
+        Request::LetLead { .. } => Response::LeadMay(now),
+        request => agree(request),
+    };
+    let renames = || Work::Arrange(name("shop"), Some("Shop".parse().unwrap()), None);
+    for (then, is_renamed) in [(None, false), (Some(renames()), true)] {
+        let (got, asked) = get(work(then), agree);
+        let Ok(Got::Projects(changed)) = got else {
+            panic!("{got:?}");
+        };
+        assert_eq!(changed.lead_may, Some(now));
+        assert_eq!(changed.is_renamed, is_renamed);
+        assert_eq!(changed.projects.len(), 1);
+        let first = Request::LetLead {
+            lead: LeadKey::Project(name("shop")),
+            issues: Some(FromIssues::Add),
+            small_things: None,
+        };
+        assert_eq!(asked[0], first);
+        assert_eq!(asked.len(), if is_renamed { 3 } else { 2 });
+    }
+
+    let (got, _) = get(work(Some(renames())), move |request| match request {
+        Request::ArrangeProject { .. } => Response::error(ErrorCode::RequestFailed, "it is taken"),
+        request => agree(request),
+    });
+    let error = got.unwrap_err();
+    let says = "What the lead may do is saved. After that: it is taken";
+    assert_eq!(error, says);
+    // Nothing else is done if the first is refused, or answered with something else.
+    for refusal in [
+        Response::error(ErrorCode::RequestFailed, "it is taken"),
+        Response::Pong,
+    ] {
+        let (got, asked) = get(work(Some(renames())), move |_| refusal.clone());
+        assert!(!got.unwrap_err().contains("is saved"));
+        assert_eq!(asked.len(), 1);
+    }
 }
 
 #[test]

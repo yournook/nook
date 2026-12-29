@@ -1,3 +1,4 @@
+use nook_core::project::lead_may::{FromIssues, LeadMay};
 use nook_core::protocol::{Lead, LeadMark, LeadState, Response};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::style::Color;
@@ -314,6 +315,63 @@ fn that_it_makes_tasks_is_said_only_beside_all_of_the_names() {
         seen[usize::from(says)] += 1;
     }
     assert!(!seen.contains(&0), "{seen:?}");
+}
+
+/// docs/terminal-ui/lead.md
+#[test]
+fn the_top_row_names_each_part_that_is_on_also_where_there_is_little_room() {
+    let top = |may, can_make_tasks, columns| {
+        let mut app = grouped(Scheme::Plain);
+        let lead = Lead {
+            may,
+            can_make_tasks,
+            ..lead_of_projects(&["app", "api"])
+        };
+        talk_to_lead(&mut app, of_group("shop"), (columns, 24), (lead, "ready"));
+        screen(&mut app, (columns, 24))
+    };
+    let both = LeadMay {
+        issues: FromIssues::Add,
+        small_things: true,
+    };
+    let suggests = LeadMay {
+        issues: FromIssues::Suggest,
+        small_things: false,
+    };
+    for (may, can, columns, says) in [
+        (
+            both,
+            true,
+            80,
+            "reads app, api    adds tasks from issues · deals with small things",
+        ),
+        (
+            both,
+            true,
+            160,
+            "changes nothing itself · adds tasks from issues · deals with small things",
+        ),
+        (suggests, true, 80, "suggests tasks from issues"),
+        (
+            suggests,
+            false,
+            160,
+            "changes nothing itself · cannot make a task now",
+        ),
+        (
+            LeadMay::default(),
+            true,
+            160,
+            "changes nothing itself · makes a task when you ask",
+        ),
+    ] {
+        let shown = top(may, can, columns);
+        let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            words(&shown).contains(&words(says)),
+            "{columns} {may:?}: {shown}"
+        );
+    }
 }
 
 #[test]

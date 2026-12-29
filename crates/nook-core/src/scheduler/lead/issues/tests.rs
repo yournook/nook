@@ -17,7 +17,7 @@ use crate::scheduler::fixture::{DEADLINE, until};
 use crate::task::{Task, TaskId, TaskState};
 
 /// Makes the repository of `it` one on a GitHub on which `noor` may write.
-fn github(it: &Talks) -> FakeGitHub {
+pub(in crate::scheduler::lead) fn github(it: &Talks) -> FakeGitHub {
     let home = it.app.home.path();
     let github = FakeGitHub::new(home);
     github.be_origin_of(&it.app.repo);
@@ -30,7 +30,7 @@ fn github(it: &Talks) -> FakeGitHub {
     github
 }
 
-async fn stops(it: &Talks, name: &str) {
+pub(in crate::scheduler::lead) async fn stops(it: &Talks, name: &str) {
     let stops = it.app.scheduler.stop_project(project(name), None, false);
     stops.await.unwrap();
 }
@@ -47,7 +47,7 @@ async fn lead(issues: &[CountedIssue]) -> (Talks, FakeGitHub, Run) {
     (it, github, run)
 }
 
-async fn reads_with(
+pub(in crate::scheduler::lead) async fn reads_with(
     it: &Talks,
     run: &Run,
     name: Option<&str>,
@@ -63,11 +63,11 @@ async fn reads_with(
     read.map_err(|error| describe(&error))
 }
 
-async fn reads(it: &Talks, run: &Run) -> String {
+pub(in crate::scheduler::lead) async fn reads(it: &Talks, run: &Run) -> String {
     reads_with(it, run, None, None).await.unwrap()
 }
 
-fn task(issue: u64, after: &[u64]) -> SuggestedTask {
+pub(in crate::scheduler::lead) fn task(issue: u64, after: &[u64]) -> SuggestedTask {
     SuggestedTask {
         issue,
         title: format!("Task of {issue}"),
@@ -76,14 +76,20 @@ fn task(issue: u64, after: &[u64]) -> SuggestedTask {
         done_when: "A test shows it.".to_owned(),
         reason: "Nothing blocks it.".to_owned(),
         after: after.to_vec(),
+        after_tasks: Vec::new(),
         priority: Priority::Normal,
     }
 }
 
-fn asked(call: &str, tasks: &[SuggestedTask], left_out: &[u64]) -> AskedSuggestion {
+pub(in crate::scheduler::lead) fn asked(
+    call: &str,
+    tasks: &[SuggestedTask],
+    left_out: &[u64],
+) -> AskedSuggestion {
     let left_out = left_out.iter().map(|issue| LeftIssue {
         issue: *issue,
         reason: "it does not say when it is done".to_owned(),
+        no_room: false,
     });
     AskedSuggestion {
         call: call.to_owned(),
@@ -93,7 +99,11 @@ fn asked(call: &str, tasks: &[SuggestedTask], left_out: &[u64]) -> AskedSuggesti
     }
 }
 
-async fn suggests(it: &Talks, run: &Run, asked: AskedSuggestion) -> Result<String, String> {
+pub(in crate::scheduler::lead) async fn suggests(
+    it: &Talks,
+    run: &Run,
+    asked: AskedSuggestion,
+) -> Result<String, String> {
     let secret = run.secret();
     let suggests = it.app.scheduler.suggest_lead_tasks(&secret, asked);
     let answer = timeout(DEADLINE, suggests).await.expect("it answers");
@@ -123,20 +133,20 @@ fn types_keys(it: &Talks, keys: &str) {
 }
 
 /// The person sends `line`. Returns what the lead is told with it, which has answered then.
-async fn sends(it: &Talks, run: &Run, line: &str) -> String {
+pub(in crate::scheduler::lead) async fn sends(it: &Talks, run: &Run, line: &str) -> String {
     types(it, line);
     let told = it.prompts_with(run, line).await;
     it.ends_turn(run).await;
     told
 }
 
-fn tasks_of(it: &Talks, name: &str) -> Vec<Task> {
+pub(in crate::scheduler::lead) fn tasks_of(it: &Talks, name: &str) -> Vec<Task> {
     let store = it.app.scheduler.open_store(&project(name)).unwrap();
     store.tasks().unwrap()
 }
 
 /// The issues of the tasks of the project, the first task first.
-fn made(it: &Talks) -> Vec<u64> {
+pub(in crate::scheduler::lead) fn made(it: &Talks) -> Vec<u64> {
     let tasks = tasks_of(it, "app").into_iter();
     tasks
         .filter_map(|it| it.issue.map(|it| it.number))
@@ -144,7 +154,7 @@ fn made(it: &Talks) -> Vec<u64> {
 }
 
 /// Makes a task of `issue`, as somebody else than the lead does.
-async fn another_makes(it: &Talks, issue: u64) {
+pub(in crate::scheduler::lead) async fn another_makes(it: &Talks, issue: u64) {
     let planned = PlannedTask {
         issue: Some(issue),
         ..PlannedTask::default()
@@ -208,6 +218,9 @@ async fn nothing_is_made_of_a_list_before_the_person_types_a_number_and_only_tha
         label: "app".to_owned(),
         conversation: 1,
         call: "call-1-3".to_owned(),
+        by_itself: false,
+        reason: None,
+        reasons: [].into(),
     };
     for task in [first, second] {
         assert_eq!(task.by_lead.as_deref(), Some(&by_lead));

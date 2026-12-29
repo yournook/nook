@@ -6,7 +6,9 @@
 # title after `task `, and answers. After `task for `, there is the name of the project first. After
 # `plan ` or `plan for ` and a project, there is the name of a file in the home directory with the
 # plan that it drafts. After `suggest `, there is the issue from which it suggests a task. After
-# `small `, there is the step that it takes, the number of the stopped task, and the reason.
+# `small `, there is the step that it takes, the number of the stopped task, and the reason. If Nook
+# starts it with a message, it suggests a task from #52 and leaves out #53. With any other prompt, it
+# is the agent of a task.
 #
 # Needs perl with JSON::PP.
 use strict;
@@ -75,8 +77,31 @@ sub hook {
     return $said;
 }
 
+sub suggest {
+    my ($issue, @left_out) = @_;
+    call_tool('read_issues');
+    my %task = (
+        issue => $issue + 0, title => 'Limit it', prompt => 'Count the tries.', goal => 'It is safe.',
+        done_when => 'A test shows it.', reason => 'Nothing blocks it.',
+    );
+    call_tool('suggest_tasks', tasks => [\%task], left_out => \@left_out);
+}
+
+my $prompt = shift;
+if (defined $prompt && $prompt !~ /^This message is from Nook/) {
+    # It is the agent of a task, and does its work.
+    open my $file, '>', 'work' or die "no file: $!";
+    print $file "done\n";
+    close $file;
+    exit 0;
+}
 hook('SessionStart', source => 'startup');
 print $option{'--resume'} ? "goes on\n" : "is new\n";
+if (defined $prompt) {
+    hook('UserPromptSubmit', prompt => $prompt);
+    suggest(52, { issue => 53, reason => '#99 blocks it' });
+    hook('Stop', stop_hook_active => JSON::PP::false, last_assistant_message => 'done');
+}
 while (my $line = <STDIN>) {
     chomp $line;
     my $answer = decode_json(hook('UserPromptSubmit', prompt => $line));
@@ -96,12 +121,7 @@ while (my $line = <STDIN>) {
         my $toml = do { local $/; <$file> };
         call_tool('draft_plan', plan => $toml, @project);
     } elsif ($line =~ /^suggest (\d+)$/) {
-        call_tool('read_issues');
-        my %task = (
-            issue => $1 + 0, title => 'Limit it', prompt => 'Count the tries.', goal => 'It is safe.',
-            done_when => 'A test shows it.', reason => 'Nothing blocks it.',
-        );
-        call_tool('suggest_tasks', tasks => [\%task], left_out => []);
+        suggest($1);
     } elsif ($line =~ /^small (\w+) (\d+) (.*)/) {
         my %text = $1 eq 'fix' ? (text => "Look at $3.") : ();
         call_tool('read_stopped_tasks', task => $2 + 0);

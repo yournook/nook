@@ -81,6 +81,9 @@
       "after": [
         52
       ],
+      "after_tasks": [
+        24
+      ],
       "priority": "urgent"
     }
   ],
@@ -88,6 +91,11 @@
     {
       "issue": 53,
       "reason": "it does not say when it is done"
+    },
+    {
+      "issue": 55,
+      "reason": "it does not say when it is done",
+      "no_room": true
     }
   ]
 }
@@ -115,6 +123,9 @@
       "after": [
         52
       ],
+      "after_tasks": [
+        24
+      ],
       "priority": "urgent"
     }
   ],
@@ -122,6 +133,11 @@
     {
       "issue": 53,
       "reason": "it does not say when it is done"
+    },
+    {
+      "issue": 55,
+      "reason": "it does not say when it is done",
+      "no_room": true
     }
   ]
 }
@@ -210,6 +226,16 @@
   "number": 1
 }
 {
+  "type": "let_lead",
+  "project": "app"
+}
+{
+  "type": "let_lead",
+  "project": "app",
+  "issues": "suggest",
+  "small_things": true
+}
+{
   "type": "add_lead_plan",
   "project": "app",
   "conversation": 2,
@@ -275,6 +301,16 @@
   "group": "shop-1",
   "conversation": 2,
   "number": 1
+}
+{
+  "type": "let_lead",
+  "group": "shop-1"
+}
+{
+  "type": "let_lead",
+  "group": "shop-1",
+  "issues": "suggest",
+  "small_things": true
 }
 {
   "type": "add_lead_plan",
@@ -364,6 +400,22 @@
       "title": "Retry failed uploads",
       "state": "queued"
     }
+  ],
+  "may": {
+    "issues": "suggest",
+    "small_things": false
+  },
+  "did": [
+    {
+      "at_ms": 1700000060000,
+      "text": "left out #53: it does not say when it is done",
+      "is_new": false
+    },
+    {
+      "at_ms": 1700000060000,
+      "text": "left out #53: it does not say when it is done",
+      "is_new": true
+    }
   ]
 }
 {
@@ -438,6 +490,22 @@
             "label": "App",
             "title": "Retry failed uploads",
             "state": "queued"
+          }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
           }
         ]
       },
@@ -522,6 +590,22 @@
             "title": "Retry failed uploads",
             "state": "queued"
           }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
+          }
         ]
       },
       "cleared": [
@@ -605,6 +689,22 @@
             "title": "Retry failed uploads",
             "state": "queued"
           }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
+          }
         ]
       },
       "cleared": [
@@ -687,6 +787,22 @@
             "label": "App",
             "title": "Retry failed uploads",
             "state": "queued"
+          }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
           }
         ]
       },
@@ -829,6 +945,22 @@
             "title": "Retry failed uploads",
             "state": "queued"
           }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
+          }
         ]
       },
       "cleared": [
@@ -889,6 +1021,13 @@
       "title": "Retry failed uploads",
       "state": "queued"
     }
+  ],
+  "did": [
+    {
+      "at_ms": 1700000060000,
+      "text": "left out #53: it does not say when it is done",
+      "is_new": true
+    }
   ]
 }
 {
@@ -922,6 +1061,16 @@
 {
   "type": "lead_answered",
   "text": "The list is kept."
+}
+{
+  "type": "lead_may",
+  "issues": "add",
+  "small_things": true
+}
+{
+  "type": "lead_may",
+  "issues": "off",
+  "small_things": false
 }
 {
   "type": "lead_plan",

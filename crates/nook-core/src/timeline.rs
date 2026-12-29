@@ -21,6 +21,8 @@ use crate::config::OnFail;
 use crate::event::{
     CheckOutcome, CheckResult, Event, RecordedEvent, StateChanged, Unused, Verdict, unix_millis,
 };
+use crate::issue::Issue;
+use crate::lead::event::ByLead;
 use crate::limit;
 use crate::limit_wait::LimitStep;
 use crate::prompt::parts::{GATES, REJECTED, has_part};
@@ -78,6 +80,8 @@ pub struct Entry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum What {
+    /// It was made without that a person had asked for it. The other tasks begin without an entry.
+    Added,
     /// It stopped because something went wrong.
     Stopped,
     /// It stopped although nothing went wrong: at the limit of the plan, or because of the user.
@@ -129,10 +133,10 @@ pub enum By {
     User,
     /// Nook, by itself.
     Nook,
-    /// The lead of a project or a group, by itself.
-    Lead,
     /// Who wrote a comment on its closed pull request.
     Comment,
+    /// The lead of the project or of its group, by itself.
+    Lead,
 }
 
 impl What {
@@ -140,6 +144,7 @@ impl What {
     #[must_use]
     pub fn sign(self) -> char {
         match self {
+            Self::Added => '+',
             Self::Stopped | Self::Rejected | Self::NoStart | Self::Dropped => '✗',
             Self::Paused | Self::Waits | Self::NoResume => '‖',
             Self::Unreadable => '?',
@@ -161,6 +166,7 @@ impl What {
     #[must_use]
     pub fn word(self) -> &'static str {
         match self {
+            Self::Added => "added",
             Self::Stopped | Self::Paused => "stopped",
             Self::Unreadable => "unreadable",
             Self::Retried => "retried",
@@ -330,10 +336,14 @@ impl Reader {
             Event::ResumeDeclined(_) => self.add(at, by_you(What::NoResume, None)),
             // What is left of the conflict is recorded before the commit.
             Event::CommitRecorded(_) if self.history.solves() => self.add(at, came_of_it(after)),
+            Event::TaskCreated(task) => {
+                if let Some(by_lead) = task.by_lead.as_ref().filter(|it| it.by_itself) {
+                    self.add(at, added(by_lead, task.issue.as_ref()));
+                }
+            }
             // None of these stops or starts a task. The change of the state after it says what came
             // of it, and `nook status` shows the rest.
-            Event::TaskCreated(_)
-            | Event::CommitRecorded(_)
+            Event::CommitRecorded(_)
             | Event::DiffSummaryRecorded(_)
             | Event::ProcessGroupStarted(_)
             | Event::WorktreePrepared(_)
@@ -635,6 +645,18 @@ fn short(text: &str, most: usize) -> String {
     line
 }
 
+/// That a lead made the task by itself, from the `issue`.
+fn added(by_lead: &ByLead, issue: Option<&Issue>) -> Said {
+    let from = issue.map_or_else(String::new, |it| format!(", from #{}", it.number));
+    let why = by_lead.reason.as_ref();
+    let why = why.map_or_else(String::new, |why| format!(": {why}"));
+    (
+        What::Added,
+        Some(By::Lead),
+        Some(format!("by the lead{from}{why}")),
+    )
+}
+
 fn by_you(what: What, detail: Option<String>) -> Said {
     let reason = detail.map_or_else(|| "by you".to_owned(), |detail| format!("by you: {detail}"));
     (what, Some(By::User), Some(reason))
@@ -784,6 +806,14 @@ pub(crate) mod samples {
             stops: 3,
             left_out: 2,
             entries: vec![
+                Entry {
+                    at: at(0),
+                    run: 1,
+                    what: What::Added,
+                    by: Some(By::Lead),
+                    reason: Some("by the lead, from #52: Nothing blocks it.".to_owned()),
+                    told: None,
+                },
                 Entry {
                     at: at(0),
                     run: 1,

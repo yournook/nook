@@ -49,6 +49,11 @@ pub(super) const ADDS: &str = "The person has chosen tasks of your list with thi
                     right now. Never make them yourself. Tell the person that `nook lead status` names \
                     those that are made.";
 
+/// What a lead is told with the message that Nook itself has started its program with.
+pub(super) const WOKEN: &str = "This message is from Nook and not from the person, who has let you do what it says \
+                     without being asked. So the list of tasks that it asks for is wanted. Nothing else is: \
+                     the person has asked for no other task and no plan.";
+
 /// What a lead is told if there is no time to wait for the rest.
 type SoFar = Mutex<Option<String>>;
 
@@ -65,11 +70,21 @@ impl Scheduler {
             return Ok(Response::OperationAnswered(answer));
         };
         let heard = program.hear(&message).ok_or_else(unknown_secret)?;
+        if let Some((wake, listed)) = heard.broken_off {
+            let (of, number) = (lead.clone(), program.conversation);
+            self.blocking(move |this| this.note_all_told(&of, number, &wake, &listed))
+                .await;
+        }
         match message.said {
             Said::Prompted => {
                 // Before the person can type another line.
                 let line = program.take_line();
-                let choice = choice(line.as_ref(), message.text.as_deref());
+                let choice = if program.made_woken().is_some() {
+                    // It is the message of Nook.
+                    Choice::Nothing
+                } else {
+                    choice(line.as_ref(), message.text.as_deref())
+                };
                 let until = Instant::now() + self.0.leads.message_limit();
                 let Ok(alone) = timeout_at(until, alone_with(&seat, &program)).await else {
                     // Else a daemon that is killed would not know that the lead got a message.
@@ -160,7 +175,7 @@ impl Scheduler {
     ) -> Result<(Record, u32, Vec<Known>), Error> {
         let file = self.0.nook.lead_record(lead);
         let mut record = Record::read(&file)?;
-        program.take_told(&mut record.said);
+        program.take_told(&mut record);
         let talk = record.talk.as_mut().ok_or_else(|| {
             Error::other(format!("the conversation is gone from {}", file.display()))
         })?;
@@ -208,7 +223,9 @@ impl Scheduler {
         };
         // Also while a copy is brought up to date, or the lead could make the tasks itself then.
         let of_choice = what_is_said_of(choice, worked, has_list);
-        let of_choice: Vec<_> = of_choice.into_iter().map(str::to_owned).collect();
+        let of_nook = program.made_woken().map(|_| WOKEN);
+        let of_choice = of_nook.or(of_choice).into_iter();
+        let of_choice: Vec<_> = of_choice.map(str::to_owned).collect();
         if worked {
             // While it works, a command of the lead could say that a message has come.
             let said = vec![STILL_WORKED.to_owned()];

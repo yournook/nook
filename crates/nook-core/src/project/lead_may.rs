@@ -38,6 +38,18 @@ impl LeadMay {
     pub fn is_nothing(&self) -> bool {
         *self == Self::default()
     }
+
+    /// What it does, for a person: one text for each part that is on.
+    #[must_use]
+    pub fn does(&self) -> Vec<&'static str> {
+        let issues = match self.issues {
+            FromIssues::Off => None,
+            FromIssues::Suggest => Some("suggests tasks from issues"),
+            FromIssues::Add => Some("adds tasks from issues"),
+        };
+        let small_things = self.small_things.then_some("deals with small things");
+        issues.into_iter().chain(small_things).collect()
+    }
 }
 
 impl Registry {
@@ -66,8 +78,23 @@ impl Registry {
 ///
 /// Fails if there is no such project or group, and if the registry cannot be read or written.
 pub fn set(nook: &NookDir, key: &LeadKey, may: LeadMay) -> Result<LeadMay, Error> {
+    change(nook, key, |it| *it = may).map(|(before, _)| before)
+}
+
+/// Lets `change` say what the lead `key` may do. Returns what it was allowed before, and what it is now.
+///
+/// # Errors
+///
+/// Fails as [`set`] does.
+pub(crate) fn change(
+    nook: &NookDir,
+    key: &LeadKey,
+    change: impl FnOnce(&mut LeadMay),
+) -> Result<(LeadMay, LeadMay), Error> {
     Registry::change(nook, |registry| {
         let before = registry.lead_may(key);
+        let mut may = before;
+        change(&mut may);
         match key {
             LeadKey::Project(name) => {
                 registry.update(name, |entry| entry.lead_may = may)?;
@@ -78,6 +105,6 @@ pub fn set(nook: &NookDir, key: &LeadKey, may: LeadMay) -> Result<LeadMay, Error
                 entry.and_modify(|entry| entry.lead_may = may);
             }
         }
-        Ok(before)
+        Ok((before, may))
     })
 }

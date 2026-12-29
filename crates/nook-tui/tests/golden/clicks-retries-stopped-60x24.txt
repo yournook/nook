@@ -25,7 +25,7 @@ eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 
 a click: projects have keys: true
   wheel: 
-b click: closed, chosen Some(TaskId(9))
+b click: asks for ["Kept"]; closed, chosen Some(TaskId(9))
   wheel: 
 c click: issues that wait list at 0
   wheel: 

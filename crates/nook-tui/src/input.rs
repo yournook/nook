@@ -8,6 +8,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, LeaveKey};
+use crate::closed::Chosen;
 use crate::details::{Details, Pane};
 use crate::field::{Field, Typed};
 use crate::form::Purpose;
@@ -385,6 +386,8 @@ impl App {
                 }
                 if finds && self.details.is_some() {
                     self.find_in_text(Some(&text), true);
+                } else if finds && self.kept().is_some() {
+                    self.find_in_kept(Some(&text), true);
                 } else if finds {
                     self.find(&text, true);
                     self.search = Some(text);
@@ -526,8 +529,9 @@ impl App {
             Does::Fold(group) => self.switch_fold(&group),
             Does::AddProject => self.open_project_form(Change::Add),
             Does::Task(card) if self.chosen_card() == Some(card) => self.open_details(),
-            Does::Task(card) if self.closed.is_some() => self.select_closed(card),
+            Does::Task(card) if self.closed.is_some() => self.select_closed(Chosen::Task(card)),
             Does::Task(card) => self.choose(card),
+            Does::Kept(lead, number) => self.click_kept(Chosen::Talk(lead, number)),
             Does::Item(at) => {
                 if let Some(details) = &mut self.details {
                     details.pane = Pane::List;
@@ -595,6 +599,7 @@ impl App {
             Top::Lead => self.leave_lead(),
             _ if self.talk.is_some() => self.leave_talk(),
             _ if self.details.is_some() => self.details = None,
+            _ if self.leave_kept() => {}
             _ => self.closed = None,
         }
     }
@@ -631,6 +636,7 @@ impl App {
             Top::Behind => return self.scroll_behind(steps),
             Top::ProjectForm => return self.scroll_project_form(steps),
             Top::NewProject => return self.scroll_new_project(steps),
+            Top::Closed if self.kept().is_some() => return self.scroll_kept(rows),
             _ => {}
         }
         match does {

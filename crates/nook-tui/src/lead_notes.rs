@@ -15,8 +15,8 @@ const SHORT: usize = 12;
 type Line = (LineKind, String);
 
 /// Everything there is to know about `lead`, with an empty line between its parts. What matters
-/// most is first.
-pub(crate) fn lines(lead: &LeadTalk, machine: &Machine) -> Vec<Line> {
+/// most is first. `has_board` says whether its project or its group is still in Nook.
+pub(crate) fn lines(lead: &LeadTalk, machine: &Machine, has_board: bool) -> Vec<Line> {
     let host = machine.host();
     let changes = |all: &[LeadChange]| -> Vec<Line> {
         // The last one is the news.
@@ -26,7 +26,7 @@ pub(crate) fn lines(lead: &LeadTalk, machine: &Machine) -> Vec<Line> {
             .collect()
     };
     let quiet = |text: &str| vec![(LineKind::Quiet, machine.commands_in(text))];
-    let mut parts = vec![over(lead, machine)];
+    let mut parts = vec![over(lead, machine, has_board)];
     if let Some(why) = &lead.not_cleared {
         let said = "The daemon did not clear the conversation, or did not say so.".to_owned();
         parts.push(vec![
@@ -110,16 +110,32 @@ fn place(of: &LeadKey) -> &'static str {
     }
 }
 
+/// How a person gets all of the conversation `number` with the lead `of` a project or a group.
+pub(crate) fn prints(of: &LeadKey, number: u32) -> String {
+    let (place, command) = (place(of), command(of));
+    format!("{place}, `{command} log {number}` prints what was on its screen.")
+}
+
 /// Why the lead cannot be talked to now, and what helps.
-fn over(lead: &LeadTalk, machine: &Machine) -> Vec<Line> {
+fn over(lead: &LeadTalk, machine: &Machine, has_board: bool) -> Vec<Line> {
     let Phase::Over(why) = &lead.phase else {
         return Vec::new();
     };
     let conversation = lead.lead.as_ref().map(|it| it.conversation);
-    let prints = |number: u32| {
-        let log = format!("`{} log {number}`", command(&lead.of));
-        let place = place(&lead.of);
-        format!("{place}, {log} prints what was on its screen.")
+    let is_kept = |number: u32| {
+        let label = one_line(&lead.label);
+        if has_board {
+            return format!("On the board of {label}, v lists it and enter opens it.");
+        }
+        // No command prints it then.
+        let folder = match &lead.of {
+            LeadKey::Project(name) => format!("projects/{name}"),
+            LeadKey::Group(id) => format!("groups/{id}"),
+        };
+        format!(
+            "{label} is not in Nook anymore. What was on its screen is kept in the directory of \
+             Nook, in leads/{folder}/conversations/{number}."
+        )
     };
     let lines = match why {
         // Its commands and paths are those of the other machine already.
@@ -135,7 +151,7 @@ fn over(lead: &LeadTalk, machine: &Machine) -> Vec<Line> {
                 LineKind::Waits,
                 "The program of the lead has ended. i starts it again.".to_owned(),
             )];
-            lines.extend(conversation.map(|it| (LineKind::Plain, prints(it))));
+            lines.extend(conversation.map(|it| (LineKind::Plain, prints(&lead.of, it))));
             lines
         }
         Over::Replaced => {
@@ -149,7 +165,7 @@ fn over(lead: &LeadTalk, machine: &Machine) -> Vec<Line> {
                     LineKind::Waits,
                     format!("Conversation {before} is over, for example because {why}."),
                 ),
-                (LineKind::Plain, prints(before)),
+                (LineKind::Plain, is_kept(before)),
                 (
                     LineKind::Plain,
                     "i goes to the next one, and begins it if nobody has.".to_owned(),
@@ -163,7 +179,7 @@ fn over(lead: &LeadTalk, machine: &Machine) -> Vec<Line> {
                     LineKind::Added,
                     format!("Conversation {number} is cleared."),
                 ),
-                (LineKind::Plain, prints(number)),
+                (LineKind::Plain, is_kept(number)),
                 (LineKind::Plain, "i begins a new one.".to_owned()),
             ]
         }

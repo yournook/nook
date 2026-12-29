@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 use tokio::runtime::Handle;
 use tokio::task::spawn_blocking;
@@ -355,7 +356,7 @@ impl Scheduler {
             if !has_none {
                 record.say(kept_in(&self.0.nook, lead, number));
             }
-            record.talk = None;
+            record.end_talk(SystemTime::now());
             record.write(&file)?;
         }
         seat.forget_gone(&gone);

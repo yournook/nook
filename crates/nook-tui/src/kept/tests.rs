@@ -10,6 +10,7 @@ use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::closed::Chosen;
 use crate::fixtures::*;
 use crate::golden::{TWO, golden_screens};
+use crate::input::LETTER_HINT;
 use crate::parts::control;
 use crate::theme::Scheme;
 use crate::ui::Does;
@@ -528,6 +529,11 @@ fn nothing_can_be_typed_into_a_conversation() {
     assert!(app.asks.is_empty(), "{:?}", app.asks);
     assert!(app.kept().is_some() && app.form.is_none() && app.talk.is_none());
     assert!(screen(&mut app, SIZE).contains("What was said"));
+    // Whoever has another keyboard on is told why nothing happens.
+    type_keys(&mut app, "\u{439}");
+    assert!(matches!(&app.bottom, Bottom::Wrong(it) if it == LETTER_HINT));
+    type_keys(&mut app, "?");
+    assert!(app.help.is_some());
 }
 
 #[test]

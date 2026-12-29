@@ -646,6 +646,14 @@ fn in_80_columns_h_and_left_give_the_keys_to_the_list_too_and_so_do_ctrl_p_and_b
         press(&mut app, KeyCode::Enter);
         let screen = text(&render(&mut app, 80, 24));
         assert!(!screen.contains("Projects"), "{key:?}: {screen}");
+
+        // `b` closes it here too, and does not hide it where it has room beside the board.
+        press(&mut app, key);
+        render(&mut app, 80, 24);
+        type_keys(&mut app, "b");
+        assert!(!app.list_has_keys(), "{key:?}");
+        let screen = text(&render(&mut app, 132, 40));
+        assert!(screen.contains("Projects"), "{key:?}: {screen}");
     }
 }
 

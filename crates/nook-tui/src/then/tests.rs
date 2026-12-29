@@ -8,6 +8,7 @@ use nook_core::protocol::Response;
 use nook_core::pull_request::ReviewVerdict;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
+use nook_core::ui_settings::{InUse, Look};
 use nook_core::usage::LimitKind;
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 use ratatui::style::Modifier;
@@ -1050,6 +1051,24 @@ fn only_a_task_with_which_one_can_talk_says_that_talk_goes_back() {
     assert!(page.ends_with(" goes on"), "{page}");
     let talk = made_of(&overview, &[approve, (By::Talk, "opens it")]).next();
     assert_eq!(talk, both);
+}
+
+/// `docs/terminal-ui/keys.md`: an action can have no key.
+#[test]
+fn what_goes_on_without_a_key_is_said_without_one() {
+    let overview = task(1, TaskState::NeedsReview, "high risk", 60);
+    let lines = KeyAction::ALL.iter();
+    let lines: Vec<_> = lines.map(|it| format!("{} = []", it.verb())).collect();
+    let file = Look::Text(format!("[keys.board]\n{}", lines.join("\n")));
+    let (settings, _) = InUse::begin(&file, Ok([].into()));
+    let approve = (By::Act(Action::Approve), "opens the pull request");
+    let then = Then {
+        keys: settings.keys(),
+        ..made_of(&overview, &[approve])
+    };
+    let next = then.next();
+    assert!(!next.starts_with(' '), "{next:?}");
+    assert!(next.ends_with("opens the pull request"), "{next:?}");
 }
 
 #[test]

@@ -520,6 +520,14 @@ fn what_a_terminal_sends_is_the_key_that_the_file_names() {
             KeyEvent::new(KeyCode::Char('x'), KeyModifiers::SUPER),
             "cmd+x",
         ),
+        (
+            KeyEvent::new(KeyCode::Char('x'), KeyModifiers::HYPER),
+            "cmd+x",
+        ),
+        (
+            KeyEvent::new(KeyCode::Char('x'), KeyModifiers::META),
+            "cmd+x",
+        ),
         (KeyCode::Enter.into(), "enter"),
         (KeyCode::Backspace.into(), "backspace"),
         (KeyCode::Delete.into(), "delete"),

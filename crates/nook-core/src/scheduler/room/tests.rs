@@ -364,10 +364,11 @@ async fn a_reason_from_when_the_task_was_queued_never_says_that_the_machine_lack
         details.reason
     };
     fixture.fake.says().is_memory_short = true;
-    for _ in 0..3 {
+    // By the next request, its agent can already run.
+    assert_eq!(fixture.request().await.state, Preparing);
+    for _ in 0..2 {
         fixture.request().await;
     }
-    assert_eq!(fixture.task(1).state, Preparing);
     assert_eq!(told(2).await, "waiting for memory");
     assert_eq!(told(3).await, "waiting for memory");
 

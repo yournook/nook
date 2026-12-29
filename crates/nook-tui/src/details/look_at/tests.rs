@@ -545,6 +545,21 @@ fn a_reason_that_is_too_long_for_the_lines_above_a_log_has_an_item_with_all_of_i
     }
 }
 
+#[test]
+fn a_reason_that_just_fits_above_a_log_has_no_item_of_its_own() {
+    let overview = task(1, TaskState::Failed, "exit code 101", 60);
+    let mut results = results(&overview);
+    with_needs(&overview, &mut results.details);
+    let needs_you = results.details.task.needs_you.unwrap();
+    let mut cause = needs_you.causes[0].clone();
+    cause.detail = Some("x".to_owned());
+    let room = SHORT - cause.describe().chars().count() + 1;
+    for (length, is_long) in [(room, false), (room + 1, true)] {
+        cause.detail = Some("x".repeat(length));
+        assert_eq!(whole(&cause, 0).is_some(), is_long, "{}", cause.describe());
+    }
+}
+
 /// Neither the run of the task nor its commit changes then.
 #[test]
 fn a_check_that_fails_again_and_another_review_are_new() {

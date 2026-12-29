@@ -417,7 +417,7 @@ async fn in_groups(
     patience: &Patience,
     looks: LooksFor,
 ) -> io::Result<Vec<Counted>> {
-    let shows = looks == LooksFor::Proof;
+    let shows = matches!(looks, LooksFor::Proof);
     let list = || timed("which processes run", listed());
     let look = move |id| timed(format!("what process {id} is"), look(id, shows));
     few_in_time(groups, patience, looks, list, look).await

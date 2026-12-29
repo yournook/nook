@@ -9,6 +9,7 @@ use nook_test_support::{FakeGitHub, TempHome, system_path, wait_until, wait_unti
 use tokio::task::spawn_blocking;
 
 use super::*;
+use crate::event::{Event, ProcessGroupStarted};
 use crate::recovery::kept::StopOf;
 use crate::recovery::{Recovered, recover_without_an_answer};
 use crate::scheduler::fixture::{App, DEADLINE, until};
@@ -219,28 +220,46 @@ async fn checks_do_not_begin_if_the_task_is_stopped_right_before() {
     let events = app.open_store().events(id).unwrap();
     let results = { events.iter() }.filter(|it| {
         let event = &it.event;
-        matches!(event, crate::event::Event::CheckResult(result) if result.name == "slow")
+        matches!(event, Event::CheckResult(result) if result.name == "slow")
     });
     assert_eq!(results.count(), 0);
 }
 
-/// So is a task that a person stopped before anybody could say what runs of it, or of which nobody ever
-/// could. A person has to know that, and the next daemon too.
+/// A person can stop the task before anybody could say it, and maybe nobody ever can. A person has to
+/// know of each group what may still run, and the next daemon too. The task has two of them if a gate ran
+/// beside its agent.
 #[tokio::test]
 async fn what_may_still_run_of_a_task_is_recorded_if_nobody_could_say_it() {
     let (mut app, id) = killed_while_agent_runs().await;
     let environment = [("PATH", system_path())].into_iter().collect();
     app.scheduler = Scheduler::new(app.nook.clone(), Arc::new(Supervisor::new()), environment);
+    let events = app.open_store().events(id).unwrap();
+    let agent = events.into_iter().rev().find_map(|it| match it.event {
+        Event::ProcessGroupStarted(started) => Some(started),
+        _ => None,
+    });
+    let agent = agent.unwrap();
+    // Nothing gets a signal here, so it does not matter whether a process has this ID.
+    let gate = ProcessGroupStarted {
+        pgid: 999_999,
+        beside: Some(agent.pgid),
+        ..agent.clone()
+    };
+    app.open_store()
+        .record_process_group(id, gate.clone())
+        .unwrap();
     let recovered = recover_without_an_answer(&app.nook).await;
     let open = recovered.unsaid.into_tasks().remove(0);
-    let left = || app.open_store().processes_left().unwrap();
-    assert!(!left().contains_key(&id));
+    let left = || app.open_store().processes_left().unwrap().remove(&id);
+    assert_eq!(left(), None);
 
     let no_stop = Interruption::default();
     let checks_run = app.scheduler.settle_open(open, &no_stop).await.unwrap();
 
     assert!(!checks_run);
-    assert!(left().contains_key(&id));
+    let mut pids: Vec<_> = left().unwrap().iter().map(|it| it.pid).collect();
+    pids.sort_unstable();
+    assert_eq!(pids, [agent.pgid, gate.pgid]);
     assert!(!task(&app, id).state.is_active());
 }
 

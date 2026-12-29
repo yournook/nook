@@ -366,11 +366,8 @@ impl Daemon {
         reclaiming.spawn(self.scheduler.clone().wait_for_room(LOOK_AGAIN));
         reclaiming.spawn(self.scheduler.clone().measure_worktrees(MEASURE_INTERVAL));
         reclaiming.spawn(self.scheduler.clone().look_for_commits(COMMITS_INTERVAL));
-        reclaiming.spawn(
-            self.scheduler
-                .clone()
-                .look_for_conflicts(CONFLICTS_INTERVAL),
-        );
+        let scheduler = self.scheduler.clone();
+        reclaiming.spawn(scheduler.look_for_conflicts(CONFLICTS_INTERVAL));
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {

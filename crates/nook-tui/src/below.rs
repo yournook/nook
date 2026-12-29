@@ -3,7 +3,6 @@
 
 use ratatui::layout::Rect;
 
-use crate::app::{App, Bottom};
 use crate::canvas::THIN;
 use crate::details::{Item, LOOK_AT};
 use crate::parts::columns;
@@ -17,13 +16,6 @@ const ABOUT_WIDTH: usize = 34;
 
 /// What the title keeps if `then` needs its room: the number of the task and a few words.
 const TITLE_KEEPS: u16 = 24;
-
-impl App {
-    /// Whether what is typed goes into a field in the last row.
-    pub(crate) fn has_a_field_below(&self) -> bool {
-        matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_))
-    }
-}
 
 /// Draws the frame with `heading`, and with `then` at the right of its upper line. Its keys can be
 /// clicked if the board `has_the_keys`. Returns what is inside.

@@ -37,7 +37,7 @@
                      ││ Task number 15 with a second line                                                                                                      │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   t resume   i talk   T retry   c recheck   D drop   n new   o task            claude  ! limit reached, no agent can work until 10:00
+  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop   n new   o task           claude  ! limit reached, no agent can work until 10:00
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -167,11 +167,11 @@
 39:15-19 bold
 39:28-28 bold
 39:39-39 bold
-39:48-48 bold
-39:58-58 bold
-39:70-70 bold
-39:79-79 bold
-39:87-87 bold
+39:49-49 bold
+39:59-59 bold
+39:71-71 bold
+39:80-80 bold
+39:88-88 bold
 39:105-110 dim
 39:113-113 bold
 39:115-119 bold

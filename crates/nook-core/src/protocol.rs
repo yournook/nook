@@ -78,7 +78,7 @@
 //! with what it knows of each account of each kind of agent and with the accounts, and another
 //! one each time that this changes. It finds out the usage only while a client watches.
 //! `watch_projects` does the same with a `projects` message for the projects and their groups,
-//! which any client can change.
+//! which any client can change, and for how their leads stand.
 //!
 //! `add_account` runs the sign-in of an agent in a new account, on a terminal like that of a
 //! session. An accepted one takes over the connection, and both sides send the same messages as

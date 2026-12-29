@@ -122,6 +122,23 @@
   "home": "/home/me"
 }
 {
+  "type": "projects",
+  "projects": [],
+  "groups": [],
+  "place": "elsewhere",
+  "home": null,
+  "leads": [
+    {
+      "project": "app-k3x9",
+      "state": "working"
+    },
+    {
+      "group": "shop",
+      "state": "answered"
+    }
+  ]
+}
+{
   "type": "project_added",
   "project": "app-k3x9",
   "how": "new",

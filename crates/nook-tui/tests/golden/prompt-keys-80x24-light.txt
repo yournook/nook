@@ -2,26 +2,26 @@
  Queued 1
  ▌✗ 1   Sort the search results           test: exit code 1 · retry in 40s  20s
 
+
 ╭─ what you can do here ───────────────────────────────────────────────────╮
 │ task 1                              go                                   │
-│  enter     open                      n         new task                  │
-│  f         let the agent fix it      /         find a task               │
-│  i         talk to the agent         :         type a command            │
-│  t         resume the conversation   ?         what it all means         │
-│  T         retry in a new one        v         closed tasks              │
-│  E         tell the next retry more  ctrl+p    projects                  │
-│  c         run the gates again       h         projects too              │
-│  D         drop                      b         hide or show the list     │
-│  o         what was asked            ctrl+j/k  next, previous project    │
-│ move                                 u         usage of your plan        │
-│  j k       card                      q q       leave nook                │
-│  gg G      first, last card                                              │
-│  ctrl+d/u  3 cards down, up                                              │
+│  enter     open                      i         talk to an agent or a l…  │
+│  f         let the agent fix it      n         new task                  │
+│  t         resume the conversation   /         find a task               │
+│  T         retry in a new one        :         type a command            │
+│  E         tell the next retry more  ?         what it all means         │
+│  c         run the gates again       v         closed tasks              │
+│  D         drop                      ctrl+p    projects                  │
+│  o         what was asked            h         projects too              │
+│ move                                 b         hide or show the list     │
+│  j k       card                      ctrl+j/k  next, previous project    │
+│  gg G      first, last card          u         usage of your plan        │
+│  ctrl+d/u  3 cards down, up          q q       leave nook                │
 │  0-9       a task by its number                                          │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   f fix   i talk   t resume   T retry   E add
+  space keys   enter open   f fix   i talk…   t resume   T retry   E add
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -80,43 +80,36 @@
 2:74-75 on surface
 2:76-78 dim on surface
 2:79-79 on surface
-4:0-1 yellow on panel
-4:2-2 on panel
-4:3-6 yellow on panel bold
-4:7-7 on panel
-4:8-10 yellow on panel bold
-4:11-11 on panel
-4:12-14 yellow on panel bold
-4:15-15 on panel
-4:16-17 yellow on panel bold
-4:18-18 on panel
-4:19-22 yellow on panel bold
-4:23-23 on panel
-4:24-75 yellow on panel
-5:0-0 yellow on panel
-5:1-1 on panel
-5:2-5 blue on panel bold
-5:6-6 on panel
-5:7-7 blue on panel bold
-5:8-37 on panel
-5:38-39 blue on panel bold
-5:40-74 on panel
-5:75-75 yellow on panel
+5:0-1 yellow on panel
+5:2-2 on panel
+5:3-6 yellow on panel bold
+5:7-7 on panel
+5:8-10 yellow on panel bold
+5:11-11 on panel
+5:12-14 yellow on panel bold
+5:15-15 on panel
+5:16-17 yellow on panel bold
+5:18-18 on panel
+5:19-22 yellow on panel bold
+5:23-23 on panel
+5:24-75 yellow on panel
 6:0-0 yellow on panel
 6:1-1 on panel
-6:2-2 on surface
-6:3-7 yellow on surface bold
-6:8-12 on surface
-6:13-16 on surface bold
-6:17-36 on surface
-6:37-38 on panel
-6:39-39 yellow on panel bold
+6:2-5 blue on panel bold
+6:6-6 on panel
+6:7-7 blue on panel bold
+6:8-37 on panel
+6:38-39 blue on panel bold
 6:40-74 on panel
 6:75-75 yellow on panel
 7:0-0 yellow on panel
-7:1-2 on panel
-7:3-3 yellow on panel bold
-7:4-38 on panel
+7:1-1 on panel
+7:2-2 on surface
+7:3-7 yellow on surface bold
+7:8-12 on surface
+7:13-16 on surface bold
+7:17-36 on surface
+7:37-38 on panel
 7:39-39 yellow on panel bold
 7:40-74 on panel
 7:75-75 yellow on panel
@@ -145,8 +138,8 @@
 11:1-2 on panel
 11:3-3 yellow on panel bold
 11:4-38 on panel
-11:39-44 yellow on panel bold
-11:45-74 on panel
+11:39-39 yellow on panel bold
+11:40-74 on panel
 11:75-75 yellow on panel
 12:0-0 yellow on panel
 12:1-2 on panel
@@ -159,21 +152,15 @@
 13:1-2 on panel
 13:3-3 yellow on panel bold
 13:4-38 on panel
-13:39-39 yellow on panel bold
-13:40-74 on panel
+13:39-44 yellow on panel bold
+13:45-74 on panel
 13:75-75 yellow on panel
 14:0-0 yellow on panel
 14:1-2 on panel
 14:3-3 yellow on panel bold
 14:4-38 on panel
-14:39-46 yellow on panel bold
-14:47-48 on panel
-14:49-53 dim on panel
-14:54-54 on panel
-14:55-62 dim on panel
-14:63-63 on panel
-14:64-70 dim on panel
-14:71-74 on panel
+14:39-39 yellow on panel bold
+14:40-74 on panel
 14:75-75 yellow on panel
 15:0-0 yellow on panel
 15:1-1 on panel
@@ -190,10 +177,14 @@
 16:6-12 on panel
 16:13-16 dim on panel
 16:17-38 on panel
-16:39-39 yellow on panel bold
-16:40-40 on panel
-16:41-41 yellow on panel bold
-16:42-74 on panel
+16:39-46 yellow on panel bold
+16:47-48 on panel
+16:49-53 dim on panel
+16:54-54 on panel
+16:55-62 dim on panel
+16:63-63 on panel
+16:64-70 dim on panel
+16:71-74 on panel
 16:75-75 yellow on panel
 17:0-0 yellow on panel
 17:1-2 on panel
@@ -206,7 +197,9 @@
 17:20-23 dim on panel
 17:24-24 on panel
 17:25-28 dim on panel
-17:29-74 on panel
+17:29-38 on panel
+17:39-39 yellow on panel bold
+17:40-74 on panel
 17:75-75 yellow on panel
 18:0-0 yellow on panel
 18:1-2 on panel
@@ -219,7 +212,11 @@
 18:21-25 dim on panel
 18:26-26 on panel
 18:27-28 dim on panel
-18:29-74 on panel
+18:29-38 on panel
+18:39-39 yellow on panel bold
+18:40-40 on panel
+18:41-41 yellow on panel bold
+18:42-74 on panel
 18:75-75 yellow on panel
 19:0-0 yellow on panel
 19:1-2 on panel
@@ -278,17 +275,17 @@
 23:34-34 on panel
 23:35-35 on surface
 23:36-36 yellow on surface bold
-23:37-42 on surface
-23:43-43 on panel
-23:44-44 on surface
-23:45-45 yellow on surface bold
-23:46-53 on surface
-23:54-54 on panel
-23:55-55 on surface
-23:56-56 yellow on surface bold
-23:57-63 on surface
-23:64-64 on panel
-23:65-65 on surface
-23:66-66 yellow on surface bold
-23:67-71 on surface
-23:72-79 on panel
+23:37-43 on surface
+23:44-44 on panel
+23:45-45 on surface
+23:46-46 yellow on surface bold
+23:47-54 on surface
+23:55-55 on panel
+23:56-56 on surface
+23:57-57 yellow on surface bold
+23:58-64 on surface
+23:65-65 on panel
+23:66-66 on surface
+23:67-67 yellow on surface bold
+23:68-72 on surface
+23:73-79 on panel

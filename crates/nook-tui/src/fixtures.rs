@@ -57,6 +57,7 @@ mod groups;
 mod history;
 mod input;
 mod issue;
+mod lead;
 mod left;
 mod limit_wait;
 mod look_at;

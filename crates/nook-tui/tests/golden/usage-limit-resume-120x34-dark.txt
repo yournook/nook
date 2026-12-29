@@ -31,7 +31,7 @@
                      ││ Task number 1 with a second line                                                               │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   n new   o task                       claude  ! limit reached, no agent can work until 11:00
+  space keys   enter open   i talk…   n new   o task             claude  ! limit reached, no agent can work until 11:00
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -348,12 +348,16 @@
 33:26-26 on panel
 33:27-27 on surface
 33:28-28 yellow on surface bold
-33:29-33 on surface
-33:34-34 on panel
-33:35-35 on surface
-33:36-36 yellow on surface bold
-33:37-42 on surface
-33:43-64 on panel
+33:29-35 on surface
+33:36-36 on panel
+33:37-37 on surface
+33:38-38 yellow on surface bold
+33:39-43 on surface
+33:44-44 on panel
+33:45-45 on surface
+33:46-46 yellow on surface bold
+33:47-52 on surface
+33:53-64 on panel
 33:65-70 dim on panel
 33:71-72 on panel
 33:73-73 yellow on panel bold

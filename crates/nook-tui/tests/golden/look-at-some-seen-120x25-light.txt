@@ -22,7 +22,7 @@
     ┃  then  a approve  r reject   space keys   q close   tab next   i talk   t resume   c recheck   O GitHub      ┃…  │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   t resume   c recheck   D drop   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -480,36 +480,36 @@
 24:50-50 on #e3e5ec
 24:51-51 #cdbc9f on #e3e5ec bold
 24:52-52 on #e3e5ec
-24:53-56 #b0b3be on #e3e5ec
-24:57-57 on #e3e5ec
-24:58-58 on #eceef3
-24:59-59 on #e3e5ec
-24:60-60 #cdbc9f on #e3e5ec bold
-24:61-61 on #e3e5ec
-24:62-67 #b0b3be on #e3e5ec
-24:68-68 on #e3e5ec
-24:69-69 on #eceef3
-24:70-70 on #e3e5ec
-24:71-71 #cdbc9f on #e3e5ec bold
-24:72-72 on #e3e5ec
-24:73-79 #b0b3be on #e3e5ec
-24:80-80 on #e3e5ec
-24:81-81 on #eceef3
-24:82-82 on #e3e5ec
-24:83-83 #cdbc9f on #e3e5ec bold
-24:84-84 on #e3e5ec
-24:85-88 #b0b3be on #e3e5ec
-24:89-89 on #e3e5ec
-24:90-90 on #eceef3
-24:91-91 on #e3e5ec
-24:92-92 #cdbc9f on #e3e5ec bold
-24:93-93 on #e3e5ec
-24:94-96 #b0b3be on #e3e5ec
-24:97-97 on #e3e5ec
-24:98-98 on #eceef3
-24:99-99 on #e3e5ec
-24:100-100 #cdbc9f on #e3e5ec bold
-24:101-101 on #e3e5ec
-24:102-105 #b0b3be on #e3e5ec
-24:106-106 on #e3e5ec
-24:107-119 on #eceef3
+24:53-57 #b0b3be on #e3e5ec
+24:58-58 on #e3e5ec
+24:59-59 on #eceef3
+24:60-60 on #e3e5ec
+24:61-61 #cdbc9f on #e3e5ec bold
+24:62-62 on #e3e5ec
+24:63-68 #b0b3be on #e3e5ec
+24:69-69 on #e3e5ec
+24:70-70 on #eceef3
+24:71-71 on #e3e5ec
+24:72-72 #cdbc9f on #e3e5ec bold
+24:73-73 on #e3e5ec
+24:74-80 #b0b3be on #e3e5ec
+24:81-81 on #e3e5ec
+24:82-82 on #eceef3
+24:83-83 on #e3e5ec
+24:84-84 #cdbc9f on #e3e5ec bold
+24:85-85 on #e3e5ec
+24:86-89 #b0b3be on #e3e5ec
+24:90-90 on #e3e5ec
+24:91-91 on #eceef3
+24:92-92 on #e3e5ec
+24:93-93 #cdbc9f on #e3e5ec bold
+24:94-94 on #e3e5ec
+24:95-97 #b0b3be on #e3e5ec
+24:98-98 on #e3e5ec
+24:99-99 on #eceef3
+24:100-100 on #e3e5ec
+24:101-101 #cdbc9f on #e3e5ec bold
+24:102-102 on #e3e5ec
+24:103-106 #b0b3be on #e3e5ec
+24:107-107 on #e3e5ec
+24:108-119 on #eceef3

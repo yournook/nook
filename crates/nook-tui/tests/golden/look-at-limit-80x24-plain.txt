@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  t resume   space keys   q close   i talk   T retry   c recheck      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t resume   i talk       claude  ! limit until 10:00
+  space keys   enter open   t resume   i talk…      claude  ! limit until 10:00
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -173,7 +173,7 @@
 23:28-28 dim
 23:30-35 dim
 23:39-39 dim
-23:41-44 dim
+23:41-45 dim
 23:52-57 dim
 23:60-60 dim
 23:62-66 dim

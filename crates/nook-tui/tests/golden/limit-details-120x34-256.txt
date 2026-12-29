@@ -31,7 +31,7 @@
     ┃  space keys   q close   E add   s no resume   c recheck   o task   D drop     j k move  ctrl+d ctrl+u scroll ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   t resume   T retry          claude  ! limit reached, no agent can work until 11:00
+  space keys   enter open   i talk…   t resume   T retry         claude  ! limit reached, no agent can work until 11:00
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -330,14 +330,14 @@
 33:21-24 241
 33:26-26 on 234
 33:28-28 241 bold
-33:30-33 241
-33:35-35 on 234
-33:37-37 241 bold
-33:39-44 241
-33:46-46 on 234
-33:48-48 241 bold
-33:50-54 241
-33:56-64 on 234
+33:30-34 241
+33:36-36 on 234
+33:38-38 241 bold
+33:40-45 241
+33:47-47 on 234
+33:49-49 241 bold
+33:51-55 241
+33:57-64 on 234
 33:65-70 239 on 234
 33:71-72 on 234
 33:73-73 241 on 234 bold

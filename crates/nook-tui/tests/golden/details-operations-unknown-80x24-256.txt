@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  t resume   space keys   q close   i talk   T retry   c recheck      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t resume   i talk   T retry   c recheck   D drop
+  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -229,14 +229,14 @@
 23:30-35 241
 23:37-37 on 234
 23:39-39 241 bold
-23:41-44 241
-23:46-46 on 234
-23:48-48 241 bold
-23:50-54 241
-23:56-56 on 234
-23:58-58 241 bold
-23:60-66 241
-23:68-68 on 234
-23:70-70 241 bold
-23:72-75 241
-23:77-79 on 234
+23:41-45 241
+23:47-47 on 234
+23:49-49 241 bold
+23:51-55 241
+23:57-57 on 234
+23:59-59 241 bold
+23:61-67 241
+23:69-69 on 234
+23:71-71 241 bold
+23:73-76 241
+23:78-79 on 234

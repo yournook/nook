@@ -12,14 +12,14 @@
        ?2  ▸1  ✓1    │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
                      │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
   2  website         │
-     ✓1              │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ task 18                             move                                go                                     │
-│  enter     open                      h l       column                    tab       next that needs you         │
-│  o         what was asked            j k       card                      shift+tab the one before              │
-│  O         issue #52 on GitHub       gg G      first, last card          n         new task                    │
-│  P         show issue #52            ctrl+d/u  3 cards down, up          /         find a task                 │
-│                                      0-9       a task by its number      :         type a command              │
+│  enter     open                      h l       column                    i         talk to an agent or a l…    │
+│  o         what was asked            j k       card                      tab       next that needs you         │
+│  O         issue #52 on GitHub       gg G      first, last card          shift+tab the one before              │
+│  P         show issue #52            ctrl+d/u  3 cards down, up          n         new task                    │
+│                                      0-9       a task by its number      /         find a task                 │
+│                                                                          :         type a command              │
 │                                                                          ?         what it all means           │
 │                                                                          v         closed tasks                │
 │                                                                          ctrl+p    projects                    │
@@ -31,7 +31,7 @@
 │                                                                                                                │as…  │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   n new   o task
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -203,74 +203,62 @@
 12:114-118 dim
 13:2-2 dim
 13:21-21 dim
-14:21-21 dim
-14:41-42 dim
-14:44-44 bold
-14:46-47 dim
-14:49-53 dim
-14:55-56 dim
-14:58-59 dim
-14:61-62 dim
-14:64-64 bold
-14:66-67 dim
-14:69-69 dim
-14:71-73 dim | underlined
-14:75-81 dim
-14:83-84 dim
-14:86-87 dim
-15:0-1 bold
-15:3-6 bold
-15:8-10 bold
-15:12-14 bold
-15:16-17 bold
-15:19-22 bold
-15:24-113 bold
+14:0-1 bold
+14:3-6 bold
+14:8-10 bold
+14:12-14 bold
+14:16-17 bold
+14:19-22 bold
+14:24-113 bold
+15:0-0 bold
+15:2-5 bold
+15:7-8 bold
+15:38-41 bold
+15:74-75 bold
+15:113-113 bold
 16:0-0 bold
-16:2-5 bold
-16:7-8 bold
-16:38-41 bold
-16:74-75 bold
+16:3-7 bold
+16:13-16 bold
+16:39-39 bold
+16:41-41 bold
+16:49-54 dim
+16:75-75 bold
 16:113-113 bold
 17:0-0 bold
-17:3-7 bold
-17:13-16 bold
+17:3-3 bold
 17:39-39 bold
 17:41-41 bold
-17:49-54 dim
+17:49-52 dim
 17:75-77 bold
 17:113-113 bold
 18:0-0 bold
 18:3-3 bold
-18:39-39 bold
-18:41-41 bold
-18:49-52 dim
+18:39-40 bold
+18:42-42 bold
+18:49-54 dim
+18:56-59 dim
+18:61-64 dim
 18:75-83 bold
 18:113-113 bold
 19:0-0 bold
 19:3-3 bold
-19:39-40 bold
-19:42-42 bold
-19:49-54 dim
-19:56-59 dim
-19:61-64 dim
+19:39-46 bold
+19:49-49 dim
+19:51-55 dim
+19:57-61 dim
+19:63-64 dim
 19:75-75 bold
 19:113-113 bold
 20:0-0 bold
-20:3-3 bold
-20:39-46 bold
+20:39-41 bold
 20:49-49 dim
-20:51-55 dim
-20:57-61 dim
-20:63-64 dim
+20:51-54 dim
+20:56-57 dim
+20:59-61 dim
+20:63-68 dim
 20:75-75 bold
 20:113-113 bold
 21:0-0 bold
-21:39-41 bold
-21:49-49 dim
-21:51-54 dim
-21:56-57 dim
-21:59-61 dim
-21:63-68 dim
 21:75-75 bold
 21:113-113 bold
 22:0-0 bold
@@ -325,4 +313,5 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:36-36 bold
+33:38-38 bold
+33:46-46 bold

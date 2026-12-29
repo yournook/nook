@@ -13,14 +13,14 @@
                      │                                    ╰ ✓agent ✓gates -you ?PR ──╯
                      │
                      │
-                     │
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ task 13                             move                                go                                     │
-│  enter     open                      h l       column                    tab       next that needs you         │
-│  X         close PR #41              j k       card                      shift+tab the one before              │
-│  o         what was asked            gg G      first, last card          n         new task                    │
-│  O         PR #41 on GitHub          ctrl+d/u  3 cards down, up          /         find a task                 │
-│  P         show PR #41               0-9       a task by its number      :         type a command              │
+│  enter     open                      h l       column                    i         talk to an agent or a l…    │
+│  X         close PR #41              j k       card                      tab       next that needs you         │
+│  o         what was asked            gg G      first, last card          shift+tab the one before              │
+│  O         PR #41 on GitHub          ctrl+d/u  3 cards down, up          n         new task                    │
+│  P         show PR #41               0-9       a task by its number      /         find a task                 │
+│                                                                          :         type a command              │
 │                                                                          ?         what it all means           │
 │                                                                          v         closed tasks                │
 │                                                                          ctrl+p    projects                    │
@@ -31,7 +31,7 @@
 │                                                                                                                │     │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   X close PR   n new   o task
+  space keys   enter open   i talk…   X close PR   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -133,61 +133,63 @@
 12:83-85 dim
 13:21-21 dim
 14:21-21 dim
-15:21-21 dim
-16:0-1 bold
-16:3-6 bold
-16:8-10 bold
-16:12-14 bold
-16:16-17 bold
-16:19-22 bold
-16:24-113 bold
+15:0-1 bold
+15:3-6 bold
+15:8-10 bold
+15:12-14 bold
+15:16-17 bold
+15:19-22 bold
+15:24-113 bold
+16:0-0 bold
+16:2-5 bold
+16:7-8 bold
+16:38-41 bold
+16:74-75 bold
+16:113-113 bold
 17:0-0 bold
-17:2-5 bold
-17:7-8 bold
-17:38-41 bold
-17:74-75 bold
+17:3-7 bold
+17:13-16 bold
+17:39-39 bold
+17:41-41 bold
+17:49-54 dim
+17:75-75 bold
 17:113-113 bold
 18:0-0 bold
-18:3-7 bold
-18:13-16 bold
+18:3-3 bold
 18:39-39 bold
 18:41-41 bold
-18:49-54 dim
+18:49-52 dim
 18:75-77 bold
 18:113-113 bold
 19:0-0 bold
 19:3-3 bold
-19:39-39 bold
-19:41-41 bold
-19:49-52 dim
+19:39-40 bold
+19:42-42 bold
+19:49-54 dim
+19:56-59 dim
+19:61-64 dim
 19:75-83 bold
 19:113-113 bold
 20:0-0 bold
 20:3-3 bold
-20:39-40 bold
-20:42-42 bold
-20:49-54 dim
-20:56-59 dim
-20:61-64 dim
+20:39-46 bold
+20:49-49 dim
+20:51-55 dim
+20:57-61 dim
+20:63-64 dim
 20:75-75 bold
 20:113-113 bold
 21:0-0 bold
 21:3-3 bold
-21:39-46 bold
+21:39-41 bold
 21:49-49 dim
-21:51-55 dim
-21:57-61 dim
-21:63-64 dim
+21:51-54 dim
+21:56-57 dim
+21:59-61 dim
+21:63-68 dim
 21:75-75 bold
 21:113-113 bold
 22:0-0 bold
-22:3-3 bold
-22:39-41 bold
-22:49-49 dim
-22:51-54 dim
-22:56-57 dim
-22:59-61 dim
-22:63-68 dim
 22:75-75 bold
 22:113-113 bold
 23:0-0 bold
@@ -233,5 +235,6 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:41-41 bold
-33:49-49 bold
+33:38-38 bold
+33:51-51 bold
+33:59-59 bold

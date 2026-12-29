@@ -37,7 +37,7 @@
                      ││ Task number 15 with a second line                                                                                                      │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   t resume   i talk   T retry   c recheck   D drop   n new   o task            claude  ! limit reached, no agent can work until 10:00
+  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop   n new   o task           claude  ! limit reached, no agent can work until 10:00
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -267,28 +267,28 @@
 39:37-37 on panel
 39:38-38 on surface
 39:39-39 yellow on surface bold
-39:40-45 on surface
-39:46-46 on panel
-39:47-47 on surface
-39:48-48 yellow on surface bold
-39:49-55 on surface
-39:56-56 on panel
-39:57-57 on surface
-39:58-58 yellow on surface bold
-39:59-67 on surface
-39:68-68 on panel
-39:69-69 on surface
-39:70-70 yellow on surface bold
-39:71-76 on surface
-39:77-77 on panel
-39:78-78 on surface
-39:79-79 yellow on surface bold
-39:80-84 on surface
-39:85-85 on panel
-39:86-86 on surface
-39:87-87 yellow on surface bold
-39:88-93 on surface
-39:94-104 on panel
+39:40-46 on surface
+39:47-47 on panel
+39:48-48 on surface
+39:49-49 yellow on surface bold
+39:50-56 on surface
+39:57-57 on panel
+39:58-58 on surface
+39:59-59 yellow on surface bold
+39:60-68 on surface
+39:69-69 on panel
+39:70-70 on surface
+39:71-71 yellow on surface bold
+39:72-77 on surface
+39:78-78 on panel
+39:79-79 on surface
+39:80-80 yellow on surface bold
+39:81-85 on surface
+39:86-86 on panel
+39:87-87 on surface
+39:88-88 yellow on surface bold
+39:89-94 on surface
+39:95-104 on panel
 39:105-110 dim on panel
 39:111-112 on panel
 39:113-113 yellow on panel bold

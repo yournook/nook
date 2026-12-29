@@ -31,7 +31,7 @@
     ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃…  │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   t resume   c recheck   D drop   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -444,20 +444,20 @@
 33:42-47 241
 33:49-49 on 234
 33:51-51 241 bold
-33:53-56 241
-33:58-58 on 234
-33:60-60 241 bold
-33:62-67 241
-33:69-69 on 234
-33:71-71 241 bold
-33:73-79 241
-33:81-81 on 234
-33:83-83 241 bold
-33:85-88 241
-33:90-90 on 234
-33:92-92 241 bold
-33:94-96 241
-33:98-98 on 234
-33:100-100 241 bold
-33:102-105 241
-33:107-119 on 234
+33:53-57 241
+33:59-59 on 234
+33:61-61 241 bold
+33:63-68 241
+33:70-70 on 234
+33:72-72 241 bold
+33:74-80 241
+33:82-82 on 234
+33:84-84 241 bold
+33:86-89 241
+33:91-91 on 234
+33:93-93 241 bold
+33:95-97 241
+33:99-99 on 234
+33:101-101 241 bold
+33:103-106 241
+33:108-119 on 234

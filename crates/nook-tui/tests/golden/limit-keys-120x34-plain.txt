@@ -15,23 +15,23 @@
                      │
                      │
                      │
-                     │
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ task 1                              move                                go                                     │
-│  enter     open                      h l       column                    n         new task                    │
-│  i         talk to the agent         j k       card                      /         find a task                 │
-│  t         resume the conversation   gg G      first, last card          :         type a command              │
-│  T         retry in a new one        ctrl+d/u  3 cards down, up          ?         what it all means           │
-│  E         add to what it is told    0-9       a task by its number      v         closed tasks                │
-│  s         keep it from resuming                                         ctrl+p    projects                    │
-│  c         run the gates again                                           b         hide or show the list       │─────╮
-│  D         drop                                                          ctrl+j/k  next, previous project      │     │
-│  o         what was asked                                                u         usage of your plan          │     │
+│  enter     open                      h l       column                    i         talk to an agent or a l…    │
+│  t         resume the conversation   j k       card                      n         new task                    │
+│  T         retry in a new one        gg G      first, last card          /         find a task                 │
+│  E         add to what it is told    ctrl+d/u  3 cards down, up          :         type a command              │
+│  s         keep it from resuming     0-9       a task by its number      ?         what it all means           │
+│  c         run the gates again                                           v         closed tasks                │
+│  D         drop                                                          ctrl+p    projects                    │
+│  o         what was asked                                                b         hide or show the list       │─────╮
+│                                                                          ctrl+j/k  next, previous project      │     │
+│                                                                          u         usage of your plan          │     │
 │                                                                          q q       leave nook                  │     │
 │                                                                                                                │     │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   i talk   t resume   T retry          claude  ! limit reached, no agent can work until 11:00
+  space keys   enter open   i talk…   t resume   T retry         claude  ! limit reached, no agent can work until 11:00
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -91,61 +91,64 @@
 14:21-21 dim
 15:21-21 dim
 16:21-21 dim
-17:21-21 dim
-18:0-1 bold
-18:3-6 bold
-18:8-10 bold
-18:12-14 bold
-18:16-17 bold
-18:19-22 bold
-18:24-113 bold
+17:0-1 bold
+17:3-6 bold
+17:8-10 bold
+17:12-14 bold
+17:16-17 bold
+17:19-22 bold
+17:24-113 bold
+18:0-0 bold
+18:2-5 bold
+18:7-7 bold
+18:38-41 bold
+18:74-75 bold
+18:113-113 bold
 19:0-0 bold
-19:2-5 bold
-19:7-7 bold
-19:38-41 bold
-19:74-75 bold
+19:3-7 bold
+19:13-16 bold
+19:39-39 bold
+19:41-41 bold
+19:49-54 dim
+19:75-75 bold
 19:113-113 bold
 20:0-0 bold
-20:3-7 bold
-20:13-16 bold
+20:3-3 bold
 20:39-39 bold
 20:41-41 bold
-20:49-54 dim
+20:49-52 dim
 20:75-75 bold
 20:113-113 bold
 21:0-0 bold
 21:3-3 bold
-21:39-39 bold
-21:41-41 bold
-21:49-52 dim
+21:39-40 bold
+21:42-42 bold
+21:49-54 dim
+21:56-59 dim
+21:61-64 dim
 21:75-75 bold
 21:113-113 bold
 22:0-0 bold
 22:3-3 bold
-22:39-40 bold
-22:42-42 bold
-22:49-54 dim
-22:56-59 dim
-22:61-64 dim
+22:39-46 bold
+22:49-49 dim
+22:51-55 dim
+22:57-61 dim
+22:63-64 dim
 22:75-75 bold
 22:113-113 bold
 23:0-0 bold
 23:3-3 bold
-23:39-46 bold
+23:39-41 bold
 23:49-49 dim
-23:51-55 dim
-23:57-61 dim
-23:63-64 dim
+23:51-54 dim
+23:56-57 dim
+23:59-61 dim
+23:63-68 dim
 23:75-75 bold
 23:113-113 bold
 24:0-0 bold
 24:3-3 bold
-24:39-41 bold
-24:49-49 dim
-24:51-54 dim
-24:56-57 dim
-24:59-61 dim
-24:63-68 dim
 24:75-75 bold
 24:113-113 bold
 25:0-0 bold
@@ -157,14 +160,12 @@
 26:75-75 bold
 26:113-113 bold
 27:0-0 bold
-27:3-3 bold
 27:75-82 bold
 27:85-89 dim
 27:91-98 dim
 27:100-106 dim
 27:113-113 bold
 28:0-0 bold
-28:3-3 bold
 28:75-75 bold
 28:113-113 bold
 29:0-0 bold
@@ -189,8 +190,8 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:37-37 bold
-33:48-48 bold
+33:38-38 bold
+33:49-49 bold
 33:65-70 dim
 33:73-73 bold
 33:75-79 bold

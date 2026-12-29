@@ -1,0 +1,131 @@
+ nook app  ? help    6 need you  ●+2 elsewhere  4/4 running  1 queued  3 closed
+ ┏━ ◆  the lead of the group shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ ┃ reads app, api          changes nothing itself · makes a task when you ask ┃
+ ┃  d 2 notes  Nook took away what the lead changed in app:…  ◇ waits for you ┃
+ ┃> make it a task                                                            ┃
+ ┃                                                                            ┃
+ ┃● I made it a task. It is for app: the change is there. Tell                ┃
+ ┃  me if it should be another.                                               ┃
+ ┃                                                                            ┃
+ ┃────────────────────────────────────────────────────────────                ┃
+ ┃>                                                                           ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃ + task 24 for app · Check the coupon only once, in api · queued            ┃
+ ┃  space keys   i type   d notes   c clear   q back               j k scroll ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   i talk…   n new   o task
+--- styles
+0:1-4 dim
+0:6-8 dim
+0:11-11 dim
+0:13-16 dim
+0:21-21 dim
+0:23-26 dim
+0:28-30 dim
+0:33-35 dim
+0:37-45 dim
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-2 bold
+1:4-4 bold
+1:7-9 bold
+1:11-14 bold
+1:16-17 bold
+1:19-21 bold
+1:23-27 bold
+1:29-32 bold
+1:34-69 bold
+1:71-71 bold
+1:73-73 bold
+1:75-75 bold
+1:77-78 bold
+2:1-1 bold
+2:27-33 dim
+2:35-41 dim
+2:43-48 dim
+2:50-50 dim
+2:52-56 dim
+2:58-58 dim
+2:60-63 dim
+2:65-68 dim
+2:70-72 dim
+2:74-76 dim
+2:78-78 bold
+3:1-1 bold
+3:4-4 bold
+3:62-62 dim
+3:64-68 dim
+3:70-72 dim
+3:74-76 dim
+3:78-78 bold
+4:1-1 bold
+4:4-7 dim
+4:9-10 dim
+4:12-12 dim
+4:14-17 dim
+4:78-78 bold
+5:1-1 bold
+5:78-78 bold
+6:1-1 bold
+6:78-78 bold
+7:1-1 bold
+7:78-78 bold
+8:1-1 bold
+8:78-78 bold
+9:1-1 bold
+9:78-78 bold
+10:1-2 bold
+10:78-78 bold
+11:1-1 bold
+11:78-78 bold
+12:1-1 bold
+12:78-78 bold
+13:1-1 bold
+13:78-78 bold
+14:1-1 bold
+14:78-78 bold
+15:1-1 bold
+15:78-78 bold
+16:1-1 bold
+16:78-78 bold
+17:1-1 bold
+17:78-78 bold
+18:1-1 bold
+18:78-78 bold
+19:1-1 bold
+19:78-78 bold
+20:1-1 bold
+20:78-78 bold
+21:1-1 bold
+21:4-8 bold
+21:17-17 bold
+21:26-26 bold
+21:36-36 bold
+21:46-46 bold
+21:67-67 dim
+21:69-69 dim
+21:71-76 dim
+21:78-78 bold
+22:1-78 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-34 dim
+23:38-38 dim
+23:40-42 dim
+23:46-46 dim
+23:48-51 dim

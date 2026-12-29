@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  reopen the pull request on GitHub   space keys   q close            ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   D drop   C change   E edit   n new   o task
+  space keys   enter open   i talk…   D drop   C change   E edit   n new
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -174,12 +174,12 @@
 23:15-19 dim
 23:21-24 dim
 23:28-28 dim
-23:30-33 dim
-23:37-37 dim
-23:39-44 dim
-23:48-48 dim
-23:50-53 dim
-23:57-57 dim
-23:59-61 dim
-23:65-65 dim
-23:67-70 dim
+23:30-34 dim
+23:38-38 dim
+23:40-43 dim
+23:47-47 dim
+23:49-54 dim
+23:58-58 dim
+23:60-63 dim
+23:67-67 dim
+23:69-71 dim

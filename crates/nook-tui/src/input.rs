@@ -44,10 +44,14 @@ pub(crate) enum Top {
     ProjectForm,
     NewProject,
     Menu,
+    /// The conversation with a lead, also over the list of projects.
+    Lead,
     /// The list of projects, while it has the keys.
     Projects,
     /// The field in the last row.
     Field,
+    /// The question who `i` talks to.
+    TalkTo,
     Talk,
     Details,
     Closed,
@@ -96,8 +100,10 @@ impl App {
             _ if self.project_form.is_some() => Top::ProjectForm,
             _ if self.new_project.is_some() => Top::NewProject,
             _ if self.menu.is_some() => Top::Menu,
+            _ if self.lead.is_some() => Top::Lead,
             _ if self.list_has_keys() => Top::Projects,
             Bottom::Find(_) | Bottom::Command(_) => Top::Field,
+            Bottom::TalkTo(_) => Top::TalkTo,
             _ if self.talk.is_some() => Top::Talk,
             _ if self.details.is_some() => Top::Details,
             _ if self.closed.is_some() => Top::Closed,
@@ -152,9 +158,11 @@ impl App {
         }
         // Another key closed the list of keys, and is for what was behind it.
         let top = self.top();
-        if top != Top::Field {
-            self.bottom = Bottom::Keys;
-        }
+        let before = if top == Top::Field {
+            None
+        } else {
+            Some(std::mem::replace(&mut self.bottom, Bottom::Keys))
+        };
         // With exact keys, `ctrl+c` on a Russian keyboard is a letter of its script too.
         let other_script = matches!(key.code, KeyCode::Char(char) if !char.is_ascii());
         let modified = modified && !other_script;
@@ -172,9 +180,16 @@ impl App {
             }
             Top::Projects => self.projects_key(key, digits),
             Top::Field => self.field_key(key),
+            Top::Lead if modified && control => self.lead_control(key.code),
             Top::Talk if modified && control => self.talk_control(key.code),
             Top::Details | Top::Closed if modified && control => self.half_page(key.code),
             _ if modified => {}
+            Top::Lead => self.lead_key(key.code),
+            Top::TalkTo => {
+                if let Some(Bottom::TalkTo(to)) = before {
+                    self.talk_to_key(to, key);
+                }
+            }
             Top::Talk => self.talk_key(key.code),
             Top::Details => self.details_key(key),
             Top::Closed => self.closed_key(key),
@@ -206,6 +221,7 @@ impl App {
             KeyCode::Tab => self.next_that_needs_you(true),
             KeyCode::BackTab => self.next_that_needs_you(false),
             KeyCode::Enter => self.open_details(),
+            KeyCode::Char('i') => self.ask_who_to_talk_to(),
             KeyCode::Char('v') => self.open_closed(),
             KeyCode::Char('u') => self.open_usage(),
             KeyCode::Char('A') => self.open_waiting_issues(),
@@ -218,7 +234,8 @@ impl App {
         }
     }
 
-    /// The keys that do the same on the board, in the details, and in a conversation.
+    /// The keys that do the same on the board, in the details, and in a conversation. Only on the
+    /// board, `i` asks first who it is for.
     pub(crate) fn common_key(&mut self, code: KeyCode) {
         let KeyCode::Char(char) = code else {
             return;
@@ -474,6 +491,11 @@ impl App {
         let does = place.map_or(Does::Nothing, |(_, does)| does);
         self.digits = None;
         self.look_at_the_board();
+        if self.top() == Top::TalkTo && !matches!(does, Does::Key(_)) {
+            // It only takes the question back.
+            self.bottom = Bottom::Keys;
+            return;
+        }
         if self.top() == Top::Projects
             && matches!(
                 does,
@@ -570,6 +592,7 @@ impl App {
             Top::Behind => self.behind = None,
             Top::ProjectForm => self.project_form = None,
             Top::NewProject => self.new_project_key(KeyCode::Esc.into()),
+            Top::Lead => self.leave_lead(),
             _ if self.talk.is_some() => self.leave_talk(),
             _ if self.details.is_some() => self.details = None,
             _ => self.closed = None,

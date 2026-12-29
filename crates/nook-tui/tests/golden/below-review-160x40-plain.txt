@@ -37,7 +37,7 @@
                      ││ Task number 12 with a second line                                                                                                      │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   f fix   i talk   t resume   D drop   X close PR   n new   o task
+  space keys   enter open   f fix   i talk…   t resume   D drop   X close PR   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -164,8 +164,8 @@
 39:15-19 bold
 39:28-28 bold
 39:36-36 bold
-39:45-45 bold
-39:56-56 bold
-39:65-65 bold
-39:78-78 bold
-39:86-86 bold
+39:46-46 bold
+39:57-57 bold
+39:66-66 bold
+39:79-79 bold
+39:87-87 bold

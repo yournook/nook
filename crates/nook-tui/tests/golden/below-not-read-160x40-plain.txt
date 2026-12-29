@@ -37,7 +37,7 @@
                      ││ Task number 17 with a second line                                                                                                      │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   n new   o task
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -144,4 +144,5 @@
 39:2-6 bold
 39:15-19 bold
 39:28-28 bold
-39:36-36 bold
+39:38-38 bold
+39:46-46 bold

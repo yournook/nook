@@ -31,7 +31,7 @@
                      ││ sync #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as …  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   n new   o task
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -506,9 +506,13 @@
 33:26-26 on 234
 33:27-27 on 237
 33:28-28 223 on 237 bold
-33:29-33 on 237
-33:34-34 on 234
-33:35-35 on 237
-33:36-36 223 on 237 bold
-33:37-42 on 237
-33:43-119 on 234
+33:29-35 on 237
+33:36-36 on 234
+33:37-37 on 237
+33:38-38 223 on 237 bold
+33:39-43 on 237
+33:44-44 on 234
+33:45-45 on 237
+33:46-46 223 on 237 bold
+33:47-52 on 237
+33:53-119 on 234

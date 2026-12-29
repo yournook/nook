@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   a approve   i talk   t resume   r reject   D drop
+  space keys   enter open   a approve   i talk…   t resume   r reject   D drop
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -240,17 +240,17 @@
 23:38-38 on panel
 23:39-39 on surface
 23:40-40 yellow on surface bold
-23:41-46 on surface
-23:47-47 on panel
-23:48-48 on surface
-23:49-49 yellow on surface bold
-23:50-57 on surface
-23:58-58 on panel
-23:59-59 on surface
-23:60-60 yellow on surface bold
-23:61-68 on surface
-23:69-69 on panel
-23:70-70 on surface
-23:71-71 yellow on surface bold
-23:72-77 on surface
-23:78-79 on panel
+23:41-47 on surface
+23:48-48 on panel
+23:49-49 on surface
+23:50-50 yellow on surface bold
+23:51-58 on surface
+23:59-59 on panel
+23:60-60 on surface
+23:61-61 yellow on surface bold
+23:62-69 on surface
+23:70-70 on panel
+23:71-71 on surface
+23:72-72 yellow on surface bold
+23:73-78 on surface
+23:79-79 on panel

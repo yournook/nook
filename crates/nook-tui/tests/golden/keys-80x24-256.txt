@@ -1,27 +1,27 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
  ▌? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
-╭─ what you can do here ───────────────────────────────────────────────────╮50m
-│ task 18                             go                                   │ 1h
-│  enter     open                      tab       next that needs you       │ 2h
-│  a         approve all 5 reasons     shift+tab the one before            │25m
-│  r         reject                    n         new task                  │ 1h
-│  i         talk to the agent         /         find a task               │
-│  c         run the gates again       :         type a command            │ 0s
-│  D         drop                      ?         what it all means         │21m
-│  t         resume the conversation   v         closed tasks              │ 8m
-│  o         what was asked            ctrl+p    projects                  │ 1m
-│  O         issue #52 on GitHub       h         projects too              │
-│  P         show issue #52            b         hide or show the list     │ 1m
-│ move                                 ctrl+j/k  next, previous project    │
-│  j k       card                      u         usage of your plan        │ 5h
-│  gg G      first, last card          q q       leave nook                │ 1d
-│  ctrl+d/u  3 cards down, up                                              │
-│  0-9       a task by its number                                          │
+  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+╭─ what you can do here ───────────────────────────────────────────────────╮ 1h
+│ task 18                             go                                   │ 2h
+│  enter     open                      i         talk to an agent or a l…  │25m
+│  a         approve all 5 reasons     tab       next that needs you       │ 1h
+│  r         reject                    shift+tab the one before            │
+│  c         run the gates again       n         new task                  │ 0s
+│  D         drop                      /         find a task               │21m
+│  t         resume the conversation   :         type a command            │ 8m
+│  o         what was asked            ?         what it all means         │ 1m
+│  O         issue #52 on GitHub       v         closed tasks              │
+│  P         show issue #52            ctrl+p    projects                  │ 1m
+│ move                                 h         projects too              │
+│  j k       card                      b         hide or show the list     │ 5h
+│  gg G      first, last card          ctrl+j/k  next, previous project    │ 1d
+│  ctrl+d/u  3 cards down, up          u         usage of your plan        │
+│  0-9       a task by its number      q q       leave nook                │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   i talk   t resume
+  space keys   enter open   a approve   r reject   i talk…   t resume
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -91,64 +91,71 @@
 2:75-75 on 237
 2:76-78 103 on 237
 2:79-79 on 237
-3:0-1 223 on 234
-3:2-2 on 234
-3:3-6 223 on 234 bold
-3:7-7 on 234
-3:8-10 223 on 234 bold
-3:11-11 on 234
-3:12-14 223 on 234 bold
-3:15-15 on 234
-3:16-17 223 on 234 bold
-3:18-18 on 234
-3:19-22 223 on 234 bold
-3:23-23 on 234
-3:24-75 223 on 234
+3:2-2 223 bold
+3:4-5 103
+3:8-17 bold
+3:19-21 bold
+3:23-25 bold
+3:27-32 bold
+3:34-37 bold
+3:39-40 bold
+3:42-46 223
+3:48-52 223
+3:54-60 223
+3:62-64 223
+3:66-70 223
+3:72-74 223
 3:76-78 103
-4:0-0 223 on 234
-4:1-1 on 234
-4:2-5 111 on 234 bold
-4:6-6 on 234
-4:7-8 111 on 234 bold
-4:9-37 on 234
-4:38-39 111 on 234 bold
-4:40-74 on 234
-4:75-75 223 on 234
+4:0-1 223 on 234
+4:2-2 on 234
+4:3-6 223 on 234 bold
+4:7-7 on 234
+4:8-10 223 on 234 bold
+4:11-11 on 234
+4:12-14 223 on 234 bold
+4:15-15 on 234
+4:16-17 223 on 234 bold
+4:18-18 on 234
+4:19-22 223 on 234 bold
+4:23-23 on 234
+4:24-75 223 on 234
 4:77-78 103
 5:0-0 223 on 234
 5:1-1 on 234
-5:2-2 on 237
-5:3-7 223 on 237 bold
-5:8-12 on 237
-5:13-16 on 237 bold
-5:17-36 on 237
-5:37-38 on 234
-5:39-41 223 on 234 bold
-5:42-74 on 234
+5:2-5 111 on 234 bold
+5:6-6 on 234
+5:7-8 111 on 234 bold
+5:9-37 on 234
+5:38-39 111 on 234 bold
+5:40-74 on 234
 5:75-75 223 on 234
 5:77-78 103
 6:0-0 223 on 234
-6:1-2 on 234
-6:3-3 223 on 234 bold
-6:4-38 on 234
-6:39-47 223 on 234 bold
-6:48-74 on 234
+6:1-1 on 234
+6:2-2 on 237
+6:3-7 223 on 237 bold
+6:8-12 on 237
+6:13-16 on 237 bold
+6:17-36 on 237
+6:37-38 on 234
+6:39-39 223 on 234 bold
+6:40-74 on 234
 6:75-75 223 on 234
 6:76-78 103
 7:0-0 223 on 234
 7:1-2 on 234
 7:3-3 223 on 234 bold
 7:4-38 on 234
-7:39-39 223 on 234 bold
-7:40-74 on 234
+7:39-41 223 on 234 bold
+7:42-74 on 234
 7:75-75 223 on 234
 7:77-78 103
 8:0-0 223 on 234
 8:1-2 on 234
 8:3-3 223 on 234 bold
 8:4-38 on 234
-8:39-39 223 on 234 bold
-8:40-74 on 234
+8:39-47 223 on 234 bold
+8:48-74 on 234
 8:75-75 223 on 234
 9:0-0 223 on 234
 9:1-2 on 234
@@ -178,8 +185,8 @@
 12:1-2 on 234
 12:3-3 223 on 234 bold
 12:4-38 on 234
-12:39-44 223 on 234 bold
-12:45-74 on 234
+12:39-39 223 on 234 bold
+12:40-74 on 234
 12:75-75 223 on 234
 12:77-78 103
 13:0-0 223 on 234
@@ -193,22 +200,16 @@
 14:1-2 on 234
 14:3-3 223 on 234 bold
 14:4-38 on 234
-14:39-39 223 on 234 bold
-14:40-74 on 234
+14:39-44 223 on 234 bold
+14:45-74 on 234
 14:75-75 223 on 234
 14:77-78 103
 15:0-0 223 on 234
 15:1-1 on 234
 15:2-5 111 on 234 bold
 15:6-38 on 234
-15:39-46 223 on 234 bold
-15:47-48 on 234
-15:49-53 103 on 234
-15:54-54 on 234
-15:55-62 103 on 234
-15:63-63 on 234
-15:64-70 103 on 234
-15:71-74 on 234
+15:39-39 223 on 234 bold
+15:40-74 on 234
 15:75-75 223 on 234
 16:0-0 223 on 234
 16:1-2 on 234
@@ -234,10 +235,14 @@
 17:24-24 on 234
 17:25-28 103 on 234
 17:29-38 on 234
-17:39-39 223 on 234 bold
-17:40-40 on 234
-17:41-41 223 on 234 bold
-17:42-74 on 234
+17:39-46 223 on 234 bold
+17:47-48 on 234
+17:49-53 103 on 234
+17:54-54 on 234
+17:55-62 103 on 234
+17:63-63 on 234
+17:64-70 103 on 234
+17:71-74 on 234
 17:75-75 223 on 234
 17:77-78 103
 18:0-0 223 on 234
@@ -251,7 +256,9 @@
 18:21-25 103 on 234
 18:26-26 on 234
 18:27-28 103 on 234
-18:29-74 on 234
+18:29-38 on 234
+18:39-39 223 on 234 bold
+18:40-74 on 234
 18:75-75 223 on 234
 19:0-0 223 on 234
 19:1-2 on 234
@@ -266,7 +273,11 @@
 19:23-25 103 on 234
 19:26-26 on 234
 19:27-32 103 on 234
-19:33-74 on 234
+19:33-38 on 234
+19:39-39 223 on 234 bold
+19:40-40 on 234
+19:41-41 223 on 234 bold
+19:42-74 on 234
 19:75-75 223 on 234
 20:0-0 223 on 234
 20:1-74 on 234
@@ -314,9 +325,9 @@
 23:49-49 on 234
 23:50-50 on 237
 23:51-51 223 on 237 bold
-23:52-57 on 237
-23:58-58 on 234
-23:59-59 on 237
-23:60-60 223 on 237 bold
-23:61-68 on 237
-23:69-79 on 234
+23:52-58 on 237
+23:59-59 on 234
+23:60-60 on 237
+23:61-61 223 on 237 bold
+23:62-69 on 237
+23:70-79 on 234

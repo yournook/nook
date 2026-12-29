@@ -31,7 +31,7 @@
                      ││ Task number 15 with a second line                                                              │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   t resume   i talk   T retry          claude  ! limit reached, no agent can work until 10:00
+  space keys   enter open   t resume   i talk…   T retry         claude  ! limit reached, no agent can work until 10:00
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -255,12 +255,12 @@
 33:37-37 on panel
 33:38-38 on surface
 33:39-39 yellow on surface bold
-33:40-45 on surface
-33:46-46 on panel
-33:47-47 on surface
-33:48-48 yellow on surface bold
-33:49-55 on surface
-33:56-64 on panel
+33:40-46 on surface
+33:47-47 on panel
+33:48-48 on surface
+33:49-49 yellow on surface bold
+33:50-56 on surface
+33:57-64 on panel
 33:65-70 dim on panel
 33:71-72 on panel
 33:73-73 yellow on panel bold

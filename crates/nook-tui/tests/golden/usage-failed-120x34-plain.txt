@@ -31,7 +31,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   t resume   c recheck          claude  5% 3h41m   ! 85% 1d8h
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck         claude  5% 3h41m   ! 85% 1d8h
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -304,8 +304,8 @@
 33:28-28 bold
 33:40-40 bold
 33:51-51 bold
-33:60-60 bold
-33:71-71 bold
+33:61-61 bold
+33:72-72 bold
 33:90-95 dim
 33:98-99 dim
 33:101-105 dim

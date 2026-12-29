@@ -31,7 +31,7 @@
     ┃  space keys   q close   tab next   X close PR   t resume   O GitHub   o task   D drop               j k move ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   m merge   i talk   X close PR   D drop   t resume   n new   o task
+  space keys   enter open   m merge   i talk…   X close PR   D drop   t resume   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -310,15 +310,15 @@
 33:28-28 dim
 33:30-34 dim
 33:38-38 dim
-33:40-43 dim
-33:47-47 dim
-33:49-53 dim
-33:55-56 dim
-33:60-60 dim
-33:62-65 dim
-33:69-69 dim
-33:71-76 dim
-33:80-80 dim
-33:82-84 dim
-33:88-88 dim
-33:90-93 dim
+33:40-44 dim
+33:48-48 dim
+33:50-54 dim
+33:56-57 dim
+33:61-61 dim
+33:63-66 dim
+33:70-70 dim
+33:72-77 dim
+33:81-81 dim
+33:83-85 dim
+33:89-89 dim
+33:91-94 dim

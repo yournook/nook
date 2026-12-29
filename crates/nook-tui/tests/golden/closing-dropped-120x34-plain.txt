@@ -31,7 +31,7 @@
     ┃  space keys   q close   O GitHub   o task                             j k move  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   n new
+  space keys   i talk…   n new
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -273,4 +273,6 @@
 33:2-6 dim
 33:8-11 dim
 33:15-15 dim
-33:17-19 dim
+33:17-21 dim
+33:25-25 dim
+33:27-29 dim

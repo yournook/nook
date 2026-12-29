@@ -31,7 +31,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast …  │
                      │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │ shop is not in nook. ctrl+p and then n adds it.
-  space keys   enter open   n new   o task
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -340,4 +340,5 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:36-36 bold
+33:38-38 bold
+33:46-46 bold

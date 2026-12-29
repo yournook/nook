@@ -866,8 +866,9 @@ fn until_the_board_knows_what_helps_it_offers_only_what_is_sure() {
     let (overview, results) = failed(1);
     let mut app = app(Scheme::Dark, vec![overview.clone()]);
     app.settle_details();
+    assert!(!app.offers_a_start(&overview));
     for text in row_and_list(&mut app) {
-        for key in [" f ", " i ", " t ", " T ", " c ", " D "] {
+        for key in [" f ", " t ", " T ", " c ", " D "] {
             assert!(!text.contains(key), "{key}: {text}");
         }
     }
@@ -885,7 +886,7 @@ fn until_the_board_knows_what_helps_it_offers_only_what_is_sure() {
         results: Err("the disk is full".to_owned()),
     });
     for text in row_and_list(&mut fails) {
-        for key in [" f ", " i ", " t ", " T ", " c ", " D "] {
+        for key in [" f ", " t ", " T ", " c ", " D "] {
             assert!(text.contains(key), "{key}: {text}");
         }
     }
@@ -914,7 +915,7 @@ fn what_nobody_refuses_is_offered_at_once() {
     let mut waits = app(Scheme::Dark, vec![waits_for_the_user(1)]);
     waits.settle_details();
     let [row, _] = row_and_list(&mut waits);
-    assert!(row.contains(" i go on talking "), "{row}");
+    assert!(row.contains(" i talk… "), "{row}");
     assert!(row.contains(" s stop "), "{row}");
 
     let mut queued = app(Scheme::Dark, vec![task(1, TaskState::Queued, "", 1)]);
@@ -925,7 +926,7 @@ fn what_nobody_refuses_is_offered_at_once() {
 }
 
 #[test]
-fn a_conversation_that_would_be_refused_is_not_offered_on_the_board() {
+fn a_conversation_that_would_be_refused_is_not_offered() {
     use ActionKind::{CorrectSettings, Resume};
     for (actions, has_talk) in [
         (vec![helps(CorrectSettings, true)], false),
@@ -938,9 +939,7 @@ fn a_conversation_that_would_be_refused_is_not_offered_on_the_board() {
         let mut app = app(Scheme::Dark, vec![overview.clone()]);
         app.settle_details();
         answer_with(&mut app, &overview, actions);
-        for text in row_and_list(&mut app) {
-            assert_eq!(text.contains(" i talk"), has_talk, "{text}");
-        }
+        assert_eq!(app.offers_a_start(&overview), has_talk);
     }
 }
 

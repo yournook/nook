@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   a approve   r reject   i talk             claude  -
+  space keys   enter open   a approve   r reject   i talk…            claude  -
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -260,8 +260,8 @@
 23:49-49 on panel
 23:50-50 on surface
 23:51-51 yellow on surface bold
-23:52-57 on surface
-23:58-69 on panel
+23:52-58 on surface
+23:59-69 on panel
 23:70-75 dim on panel
 23:76-77 on panel
 23:78-78 dim on panel

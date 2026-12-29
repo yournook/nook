@@ -8,6 +8,7 @@ use crate::action::Action;
 use crate::app::{App, Group, Layout};
 use crate::canvas::THIN;
 use crate::details::{Details, Pane};
+use crate::lead_talk::{LeadTalk, Over, Phase};
 use crate::no_resume;
 use crate::parts::control;
 use crate::prompt_form;
@@ -70,6 +71,60 @@ fn moves(label: &'static str, name: &str) -> Entry {
     }
 }
 
+/// What can be done in the conversation with a lead.
+fn sections_of_lead(lead: &LeadTalk) -> Vec<Section> {
+    let goes_on = match &lead.phase {
+        _ if lead.is_clearing => None,
+        Phase::Starting | Phase::Attaching | Phase::Typing => None,
+        Phase::Beside => Some("type to the lead"),
+        Phase::Over(Over::Cleared(_)) => Some("begin a new conversation"),
+        Phase::Over(Over::Replaced) => Some("go to the next conversation"),
+        Phase::Over(Over::Refused(_)) => Some("try again"),
+        Phase::Over(Over::Ended) => Some("start the lead again"),
+    };
+    let mut entries = Vec::from_iter(goes_on.map(|name| does("i", KeyCode::Char('i'), name)));
+    if lead.can_be_cleared() {
+        let clears = "clear the conversation";
+        entries.push(does("c", KeyCode::Char('c'), clears));
+    }
+    let (part, other) = if lead.shows_notes {
+        ("notes", "show the terminal")
+    } else {
+        ("terminal", "show the notes")
+    };
+    entries.push(does("d", KeyCode::Char('d'), other));
+    let mut ways = Vec::new();
+    let leaves_it = match lead.phase {
+        Phase::Over(_) => "back",
+        _ => "back, and the lead goes on",
+    };
+    ways.push(does("q", KeyCode::Char('q'), leaves_it));
+    if lead.phase == Phase::Beside {
+        ways.push(Entry {
+            label: "ctrl+g",
+            name: "send ctrl+g, and type".to_owned(),
+            key: Some(control('g')),
+        });
+    }
+    ways.extend([explains(), leaves()]);
+    let section = |title: &str, entries| Section {
+        title: title.to_owned(),
+        entries,
+    };
+    vec![
+        section("the lead", entries),
+        section(
+            "move",
+            vec![
+                moves("j k", &format!("scroll the {part}")),
+                moves("gg G", "to its start, its end"),
+                moves("ctrl+d/u", "by half of its height"),
+            ],
+        ),
+        section("go", ways),
+    ]
+}
+
 impl App {
     /// How many reasons an approval of the current task is about, if they were read.
     pub(crate) fn reasons(&self) -> Option<usize> {
@@ -89,6 +144,7 @@ impl App {
             entries.extend([
                 does("enter", KeyCode::Enter, "go to the board"),
                 does("esc", KeyCode::Esc, "back to the project from before"),
+                does("i", KeyCode::Char('i'), "talk to its lead"),
             ]);
             if self.is_docked() {
                 entries.push(does("b", KeyCode::Char('b'), "hide the list"));
@@ -152,6 +208,9 @@ impl App {
 
     /// What can be done on the screen now.
     pub(crate) fn sections(&self) -> Vec<Section> {
+        if let Some(lead) = &self.lead {
+            return sections_of_lead(lead);
+        }
         if self.list_has_keys() {
             return self.sections_of_the_list();
         }
@@ -200,7 +259,7 @@ impl App {
                 };
                 entries.push(does(action.label(), KeyCode::Char(action.key()), name));
             }
-            if self.offers_a_start(overview) {
+            if self.offers_a_start(overview) && !self.is_on_the_board() {
                 entries.insert(talk_at, does("i", KeyCode::Char('i'), "talk to the agent"));
             }
             let details = self.details.as_ref().filter(|_| self.talk.is_none());
@@ -224,24 +283,26 @@ impl App {
                 });
             }
         }
-        let entries = self.moves_here();
-        if !entries.is_empty() {
-            all.push(Section {
-                title: "move".to_owned(),
-                entries,
-            });
+        for (title, entries) in [("move", self.moves_here()), ("go", self.ways())] {
+            if !entries.is_empty() {
+                let title = title.to_owned();
+                all.push(Section { title, entries });
+            }
         }
-        all.push(Section {
-            title: "go".to_owned(),
-            entries: self.ways(),
-        });
         all
+    }
+
+    /// Whether nothing is open over the board, so that `i` asks who it is for.
+    fn is_on_the_board(&self) -> bool {
+        self.details.is_none() && self.closed.is_none()
     }
 
     /// What a person can do in a conversation with the agent that did not end.
     fn what_an_open_conversation_has(&self, overview: &Task) -> Vec<Entry> {
         match &self.talk {
-            None if is_open(overview) => vec![does("i", KeyCode::Char('i'), "go on talking")],
+            None if is_open(overview) && !self.is_on_the_board() => {
+                vec![does("i", KeyCode::Char('i'), "go on talking")]
+            }
             Some(talk) if talk.is_open() => {
                 let decided = if self.is_decided(overview) {
                     "it is not decided"
@@ -344,6 +405,9 @@ impl App {
             }
             self.search.is_some()
         };
+        if self.is_on_the_board() {
+            all.push(does("i", KeyCode::Char('i'), "talk to an agent or a lead"));
+        }
         let in_closed = self.closed.is_some() && self.details.is_none();
         if !in_closed && !self.board().column(Group::NeedsYou).is_empty() {
             all.push(does("tab", KeyCode::Tab, "next that needs you"));
@@ -695,6 +759,17 @@ pub(crate) mod tests {
             };
             all.push((format!("a conversation {keys}"), Box::new(make)));
         }
+        for wanted in ["lead-beside", "lead-notes", "lead-refused", "lead-cleared"] {
+            let make = move || {
+                let mut all = lead_screens(Scheme::Plain, size).into_iter();
+                let (_, mut app) = all.find(|(name, _)| *name == wanted).unwrap();
+                // Enough to scroll, also in the notes.
+                app.lead.as_mut().unwrap().said = (1..60).map(|it| it.to_string()).collect();
+                render(&mut app, size.0, size.1);
+                app
+            };
+            all.push((wanted.to_owned(), Box::new(make)));
+        }
         for state in states() {
             if !state.is_closed() {
                 let make = move || board(state, size);
@@ -746,13 +821,14 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_conversation_that_goes_on_can_be_opened_from_the_board() {
+    fn a_conversation_that_goes_on_can_be_opened_from_the_details() {
         for (interactive, expected) in [(true, 1), (false, 0)] {
             let talks = Task {
                 interactive,
                 ..task(1, TaskState::Running, "setup finished", 60)
             };
-            let app = app(Scheme::Plain, vec![talks]);
+            let mut app = app(Scheme::Plain, vec![talks]);
+            press(&mut app, KeyCode::Enter);
             let entries = app.sections().into_iter().flat_map(|it| it.entries);
             let opens = entries.filter(|it| it.label == "i" && it.name == "go on talking");
             assert_eq!(opens.count(), expected, "{interactive}");

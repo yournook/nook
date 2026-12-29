@@ -368,7 +368,10 @@ fn while_the_list_has_the_keys_no_key_acts_on_a_task_or_opens_anything_that_asks
             app.event(Input::Key(key));
 
             let what = format!("{key:?} at {size:?}");
-            assert!(asks_nothing_for_a_task(&app), "{what}");
+            // `i` talks to the lead of the project.
+            let talks = key.code == KeyCode::Char('i') && key.modifiers.is_empty();
+            assert_eq!(app.lead.is_some(), talks, "{what}");
+            assert!(talks || asks_nothing_for_a_task(&app), "{what}");
             assert!(app.to_session.is_empty(), "{what}");
             assert!(app.form.is_none(), "{what}: a dialog for a task opened");
             // The keys that manage projects open a dialog about one.
@@ -591,6 +594,7 @@ fn q_and_ctrl_c_in_the_list_ask_whether_to_leave_and_space_opens_what_works_ther
                 || matches!(app.bottom, Bottom::Leave(_))
                 || app.project_form.is_some()
                 || app.help.is_some()
+                || app.lead.is_some()
                 || app.shows_usage;
             assert!(keys_of_the_board, "{}", entry.label);
         }

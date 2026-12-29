@@ -13,11 +13,11 @@
           │ Gates                  │             you approve it.                                             │·PR ────╯
           │ Approve, reject, drop  │                                                                         │
           │ Talking to the agent   │ {task}      Stands for what you write, in the prompt there.             │
-          │ GitHub                 │ {prompt}    Stands for the whole text, in the arguments there.          │
-          │ Issues                 │ to talk     An agent needs interactive_args.                            │
+          │ Talking to the lead    │ {prompt}    Stands for the whole text, in the arguments there.          │
+          │ GitHub                 │ to talk     An agent needs interactive_args.                            │
+          │ Issues                 │                                                                         │
           │ Agents                 │                                                                         │
           │ Keys                   │                                                                         │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -31,7 +31,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   t resume   c recheck   D drop   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -166,10 +166,10 @@
 16:40-43 bold
 16:109-109 bold
 17:10-10 bold
-17:12-17 bold
 17:35-35 dim
 17:109-109 bold
 18:10-10 bold
+18:12-17 bold
 18:35-35 dim
 18:109-109 bold
 19:10-10 bold
@@ -252,8 +252,8 @@
 33:28-28 bold
 33:40-40 bold
 33:51-51 bold
-33:60-60 bold
-33:71-71 bold
-33:83-83 bold
-33:92-92 bold
-33:100-100 bold
+33:61-61 bold
+33:72-72 bold
+33:84-84 bold
+33:93-93 bold
+33:101-101 bold

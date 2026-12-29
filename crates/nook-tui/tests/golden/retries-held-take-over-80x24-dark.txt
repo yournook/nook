@@ -21,7 +21,7 @@
   │                                                                          │
   │  enter retry   esc cancel   ctrl+j new line  tab next                    │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   C change   T retry   E add   D drop   n new
+  space keys   enter open   i talk…   C change   T retry   E add   D drop
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -184,21 +184,21 @@
 23:26-26 on panel
 23:27-27 on surface
 23:28-28 yellow on surface bold
-23:29-36 on surface
-23:37-37 on panel
-23:38-38 on surface
-23:39-39 yellow on surface bold
-23:40-46 on surface
+23:29-35 on surface
+23:36-36 on panel
+23:37-37 on surface
+23:38-38 yellow on surface bold
+23:39-46 on surface
 23:47-47 on panel
 23:48-48 on surface
 23:49-49 yellow on surface bold
-23:50-54 on surface
-23:55-55 on panel
-23:56-56 on surface
-23:57-57 yellow on surface bold
-23:58-63 on surface
-23:64-64 on panel
-23:65-65 on surface
-23:66-66 yellow on surface bold
-23:67-71 on surface
-23:72-79 on panel
+23:50-56 on surface
+23:57-57 on panel
+23:58-58 on surface
+23:59-59 yellow on surface bold
+23:60-64 on surface
+23:65-65 on panel
+23:66-66 on surface
+23:67-67 yellow on surface bold
+23:68-73 on surface
+23:74-79 on panel

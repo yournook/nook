@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   tab next   p pull request   i talk   t resume      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   i talk   D drop   t resume
+  space keys   enter open   p pull request   i talk…   D drop   t resume
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -282,18 +282,18 @@
 23:44-44 on #e3e5ec
 23:45-45 #cdbc9f on #e3e5ec bold
 23:46-46 on #e3e5ec
-23:47-50 #b0b3be on #e3e5ec
-23:51-51 on #e3e5ec
-23:52-52 on #eceef3
-23:53-53 on #e3e5ec
-23:54-54 #cdbc9f on #e3e5ec bold
-23:55-55 on #e3e5ec
-23:56-59 #b0b3be on #e3e5ec
-23:60-60 on #e3e5ec
-23:61-61 on #eceef3
-23:62-62 on #e3e5ec
-23:63-63 #cdbc9f on #e3e5ec bold
-23:64-64 on #e3e5ec
-23:65-70 #b0b3be on #e3e5ec
-23:71-71 on #e3e5ec
-23:72-79 on #eceef3
+23:47-51 #b0b3be on #e3e5ec
+23:52-52 on #e3e5ec
+23:53-53 on #eceef3
+23:54-54 on #e3e5ec
+23:55-55 #cdbc9f on #e3e5ec bold
+23:56-56 on #e3e5ec
+23:57-60 #b0b3be on #e3e5ec
+23:61-61 on #e3e5ec
+23:62-62 on #eceef3
+23:63-63 on #e3e5ec
+23:64-64 #cdbc9f on #e3e5ec bold
+23:65-65 on #e3e5ec
+23:66-71 #b0b3be on #e3e5ec
+23:72-72 on #e3e5ec
+23:73-79 on #eceef3

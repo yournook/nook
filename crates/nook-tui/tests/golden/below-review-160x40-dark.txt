@@ -37,7 +37,7 @@
                      ││ Task number 12 with a second line                                                                                                      │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   f fix   i talk   t resume   D drop   X close PR   n new   o task
+  space keys   enter open   f fix   i talk…   t resume   D drop   X close PR   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -266,25 +266,25 @@
 39:34-34 on panel
 39:35-35 on surface
 39:36-36 yellow on surface bold
-39:37-42 on surface
-39:43-43 on panel
-39:44-44 on surface
-39:45-45 yellow on surface bold
-39:46-53 on surface
-39:54-54 on panel
-39:55-55 on surface
-39:56-56 yellow on surface bold
-39:57-62 on surface
-39:63-63 on panel
-39:64-64 on surface
-39:65-65 yellow on surface bold
-39:66-75 on surface
-39:76-76 on panel
-39:77-77 on surface
-39:78-78 yellow on surface bold
-39:79-83 on surface
-39:84-84 on panel
-39:85-85 on surface
-39:86-86 yellow on surface bold
-39:87-92 on surface
-39:93-159 on panel
+39:37-43 on surface
+39:44-44 on panel
+39:45-45 on surface
+39:46-46 yellow on surface bold
+39:47-54 on surface
+39:55-55 on panel
+39:56-56 on surface
+39:57-57 yellow on surface bold
+39:58-63 on surface
+39:64-64 on panel
+39:65-65 on surface
+39:66-66 yellow on surface bold
+39:67-76 on surface
+39:77-77 on panel
+39:78-78 on surface
+39:79-79 yellow on surface bold
+39:80-84 on surface
+39:85-85 on panel
+39:86-86 on surface
+39:87-87 yellow on surface bold
+39:88-93 on surface
+39:94-159 on panel

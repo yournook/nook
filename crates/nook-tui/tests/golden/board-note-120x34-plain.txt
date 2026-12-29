@@ -31,7 +31,7 @@
                      ││ Use the new logger in the mailer                                                               │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   i talk   t resume   r reject   D drop   n new   o task
+  space keys   enter open   a approve   i talk…   t resume   r reject   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -310,8 +310,8 @@
 33:15-19 bold
 33:28-28 bold
 33:40-40 bold
-33:49-49 bold
-33:60-60 bold
-33:71-71 bold
-33:80-80 bold
-33:88-88 bold
+33:50-50 bold
+33:61-61 bold
+33:72-72 bold
+33:81-81 bold
+33:89-89 bold

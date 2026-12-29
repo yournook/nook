@@ -31,7 +31,7 @@
                      ││ Task number 12 with a second line                                                              │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   t resume   i talk   T retry   c recheck   D drop   n new   o task
+  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -217,8 +217,8 @@
 33:15-19 bold
 33:28-28 bold
 33:39-39 bold
-33:48-48 bold
-33:58-58 bold
-33:70-70 bold
-33:79-79 bold
-33:87-87 bold
+33:49-49 bold
+33:59-59 bold
+33:71-71 bold
+33:80-80 bold
+33:88-88 bold

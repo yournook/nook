@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  t resume   space keys   q close   i talk   T retry   c recheck      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t resume   i talk   T retry   c recheck   D drop
+  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -245,24 +245,24 @@
 23:38-38 on #e3e5ec
 23:39-39 #cdbc9f on #e3e5ec bold
 23:40-40 on #e3e5ec
-23:41-44 #b0b3be on #e3e5ec
-23:45-45 on #e3e5ec
-23:46-46 on #eceef3
-23:47-47 on #e3e5ec
-23:48-48 #cdbc9f on #e3e5ec bold
-23:49-49 on #e3e5ec
-23:50-54 #b0b3be on #e3e5ec
-23:55-55 on #e3e5ec
-23:56-56 on #eceef3
-23:57-57 on #e3e5ec
-23:58-58 #cdbc9f on #e3e5ec bold
-23:59-59 on #e3e5ec
-23:60-66 #b0b3be on #e3e5ec
-23:67-67 on #e3e5ec
-23:68-68 on #eceef3
-23:69-69 on #e3e5ec
-23:70-70 #cdbc9f on #e3e5ec bold
-23:71-71 on #e3e5ec
-23:72-75 #b0b3be on #e3e5ec
-23:76-76 on #e3e5ec
-23:77-79 on #eceef3
+23:41-45 #b0b3be on #e3e5ec
+23:46-46 on #e3e5ec
+23:47-47 on #eceef3
+23:48-48 on #e3e5ec
+23:49-49 #cdbc9f on #e3e5ec bold
+23:50-50 on #e3e5ec
+23:51-55 #b0b3be on #e3e5ec
+23:56-56 on #e3e5ec
+23:57-57 on #eceef3
+23:58-58 on #e3e5ec
+23:59-59 #cdbc9f on #e3e5ec bold
+23:60-60 on #e3e5ec
+23:61-67 #b0b3be on #e3e5ec
+23:68-68 on #e3e5ec
+23:69-69 on #eceef3
+23:70-70 on #e3e5ec
+23:71-71 #cdbc9f on #e3e5ec bold
+23:72-72 on #e3e5ec
+23:73-76 #b0b3be on #e3e5ec
+23:77-77 on #e3e5ec
+23:78-79 on #eceef3

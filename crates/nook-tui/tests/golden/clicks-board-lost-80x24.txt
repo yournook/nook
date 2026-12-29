@@ -21,7 +21,7 @@ dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ................................................................................
-.vvvvvvvvvvvv.wwwwwwwwwwww.xxxxxxxxxxx.yyyyyyyyyy.zzzzzzzz...AAAAAAAAAAAAAAAAAA.
+.vvvvvvvvvvvv.wwwwwwwwwwww.xxxxxxxxxxx.yyyyyyyyyy.zzzzzzzzz..AAAAAAAAAAAAAAAAAA.
 
 a click: projects have keys: true
   wheel: 
@@ -73,7 +73,7 @@ x click: form Some(Act(Approve, TaskId(18)))
   wheel: 
 y click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-z click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+z click: bottom TalkTo(TalkTo { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")), group: None })
   wheel: 
 A click: usage true; asks for ["RefreshUsage"]
   wheel: 

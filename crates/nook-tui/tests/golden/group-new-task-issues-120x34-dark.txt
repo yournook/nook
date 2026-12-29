@@ -31,7 +31,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   t resume   c recheck   D drop   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -694,25 +694,25 @@
 33:49-49 on panel
 33:50-50 on surface
 33:51-51 yellow on surface bold
-33:52-57 on surface
-33:58-58 on panel
-33:59-59 on surface
-33:60-60 yellow on surface bold
-33:61-68 on surface
-33:69-69 on panel
-33:70-70 on surface
-33:71-71 yellow on surface bold
-33:72-80 on surface
-33:81-81 on panel
-33:82-82 on surface
-33:83-83 yellow on surface bold
-33:84-89 on surface
-33:90-90 on panel
-33:91-91 on surface
-33:92-92 yellow on surface bold
-33:93-97 on surface
-33:98-98 on panel
-33:99-99 on surface
-33:100-100 yellow on surface bold
-33:101-106 on surface
-33:107-119 on panel
+33:52-58 on surface
+33:59-59 on panel
+33:60-60 on surface
+33:61-61 yellow on surface bold
+33:62-69 on surface
+33:70-70 on panel
+33:71-71 on surface
+33:72-72 yellow on surface bold
+33:73-81 on surface
+33:82-82 on panel
+33:83-83 on surface
+33:84-84 yellow on surface bold
+33:85-90 on surface
+33:91-91 on panel
+33:92-92 on surface
+33:93-93 yellow on surface bold
+33:94-98 on surface
+33:99-99 on panel
+33:100-100 on surface
+33:101-101 yellow on surface bold
+33:102-107 on surface
+33:108-119 on panel

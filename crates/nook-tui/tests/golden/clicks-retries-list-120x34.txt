@@ -31,7 +31,7 @@ aaaaaaaaaaaaaaaaaaaaa.ggggggggggggggggggchhhhhhhhhhhhhhhhhhhdiiiiiiiiiijjjiiiiii
 ......................aauuuuuuuuaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ......................aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 vvvvvvvvvvvvvvvvvvvvv.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaavvvvvvvawwwwwwwwawwwwwwwwawwwwwwwwwwwwwwwwwawwwwwwwwwwaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaawwwwwwwwavvvvvvvaxxxxxxxxaxxxxxxxxaxxxxxxxxxxxxxxxxxaxxxxxxxxxxaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: projects have keys: false
   wheel: 
@@ -77,5 +77,7 @@ u click: number Some(Asked(TaskId(18), 52))
   wheel: 
 v click: project form true; asks for ["Repositories"]
   wheel: 
-w click: project form true
+w click: asks for ["Lead"]
+  wheel: 
+x click: project form true
   wheel: 

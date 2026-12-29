@@ -31,7 +31,7 @@
                      ││ Use the new logger in the mailer                                                               │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   i talk   t resume   r reject   D drop   n new   o task
+  space keys   enter open   a approve   i talk…   t resume   r reject   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -454,25 +454,25 @@
 33:38-38 on panel
 33:39-39 on surface
 33:40-40 yellow on surface bold
-33:41-46 on surface
-33:47-47 on panel
-33:48-48 on surface
-33:49-49 yellow on surface bold
-33:50-57 on surface
-33:58-58 on panel
-33:59-59 on surface
-33:60-60 yellow on surface bold
-33:61-68 on surface
-33:69-69 on panel
-33:70-70 on surface
-33:71-71 yellow on surface bold
-33:72-77 on surface
-33:78-78 on panel
-33:79-79 on surface
-33:80-80 yellow on surface bold
-33:81-85 on surface
-33:86-86 on panel
-33:87-87 on surface
-33:88-88 yellow on surface bold
-33:89-94 on surface
-33:95-119 on panel
+33:41-47 on surface
+33:48-48 on panel
+33:49-49 on surface
+33:50-50 yellow on surface bold
+33:51-58 on surface
+33:59-59 on panel
+33:60-60 on surface
+33:61-61 yellow on surface bold
+33:62-69 on surface
+33:70-70 on panel
+33:71-71 on surface
+33:72-72 yellow on surface bold
+33:73-78 on surface
+33:79-79 on panel
+33:80-80 on surface
+33:81-81 yellow on surface bold
+33:82-86 on surface
+33:87-87 on panel
+33:88-88 on surface
+33:89-89 yellow on surface bold
+33:90-95 on surface
+33:96-119 on panel

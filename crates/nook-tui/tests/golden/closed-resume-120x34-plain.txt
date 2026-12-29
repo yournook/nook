@@ -31,7 +31,7 @@
     ┃  space keys   q close   enter open   t resume   T retry                                     j k move  / find ┃…  │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   n new   o task
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -270,6 +270,8 @@
 33:15-19 dim
 33:21-24 dim
 33:28-28 dim
-33:30-32 dim
-33:36-36 dim
-33:38-41 dim
+33:30-34 dim
+33:38-38 dim
+33:40-42 dim
+33:46-46 dim
+33:48-51 dim

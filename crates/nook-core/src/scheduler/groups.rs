@@ -3,6 +3,7 @@
 use tokio::sync::watch;
 
 use super::Scheduler;
+use super::lead::Marks;
 use super::projects::listed;
 use crate::Error;
 use crate::project::protocol::{ArrangedProject, ChangedGroup, ProjectList};
@@ -14,18 +15,38 @@ use group::{GroupKey, GroupName, ToGroup};
 #[derive(Debug)]
 pub struct ProjectsWatcher {
     changed: watch::Receiver<()>,
+    marks: Marks,
+    /// What the client has.
+    list: Option<ProjectList>,
     scheduler: Scheduler,
 }
 
 impl ProjectsWatcher {
-    /// The projects as they are now, and then each time that they were changed. A registry
-    /// that cannot be read is passed over: the requests about it say so.
+    /// The projects as they are now, and then each time that they were changed or that one of their
+    /// leads stands in another way. A registry that cannot be read is passed over: the requests about
+    /// it say so.
     pub(crate) async fn next(&mut self) -> ProjectList {
         loop {
-            // It fails only if the sender is gone, which `self` has.
-            let _ = self.changed.changed().await;
-            if let Ok(list) = self.scheduler.projects(None).await {
-                return list;
+            tokio::select! {
+                biased;
+                // It fails only if the sender is gone, which `self` has.
+                _ = self.changed.changed() => {
+                    // What the client has is not so anymore, also if the new one cannot be read.
+                    self.list = None;
+                    self.marks.projects_changed().await;
+                }
+                () = self.marks.changed() => {}
+            }
+            let is_new = self.list.is_none();
+            if is_new {
+                self.list = self.scheduler.projects(None).await.ok();
+            }
+            if let Some(list) = &mut self.list {
+                let leads = self.marks.of(list);
+                if is_new || list.leads != leads {
+                    list.leads = leads;
+                    return list.clone();
+                }
             }
         }
     }
@@ -37,6 +58,8 @@ impl Scheduler {
         changed.mark_changed();
         ProjectsWatcher {
             changed,
+            marks: Marks::new(self.clone()),
+            list: None,
             scheduler: self.clone(),
         }
     }

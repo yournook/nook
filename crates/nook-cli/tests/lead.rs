@@ -9,7 +9,7 @@ use std::process::Command;
 
 use common::{LONG, StopDaemon, fail, is_alive, pid_in_lock, succeed};
 use nook_test_support::{
-    TempHome, Terminal, TerminalOptions, TestRepo, wait_until, write_executable,
+    TempHome, Terminal, TerminalOptions, TestRepo, wait_until, wait_until_exists, write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::Value;
@@ -383,6 +383,78 @@ fn a_cleared_conversation_can_be_read_and_the_next_one_is_new() {
     lead["changes"][0]["files"].take();
     lead["state"].take();
     assert_eq!(actual, example);
+}
+
+/// The mark after the name `app` in the list of projects of the terminal UI.
+#[track_caller]
+fn wait_for_mark(terminal: &Terminal, mark: &str) {
+    terminal.wait_for(LONG, |screen| {
+        let rows = screen.contents();
+        let mut entries = rows.lines().filter_map(|row| row.split_once('│'));
+        let is_there = |(entry, _): (&str, &str)| {
+            let words: Vec<_> = entry.split_whitespace().collect();
+            words.contains(&"app") && words.last() == Some(&mark)
+        };
+        entries.any(is_there).then_some(())
+    });
+}
+
+/// `docs/terminal-ui/lead.md`
+#[test]
+fn a_person_talks_with_the_lead_in_the_terminal_ui_sees_its_mark_and_clears_it() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let options = TerminalOptions::default().size(40, 132);
+    let mut screen = Terminal::spawn(fixture.command(&[]), &options);
+    screen.wait_for_text(LONG, "No open tasks.");
+    wait_for_mark(&screen, "◇");
+    assert_eq!(fixture.status()["leads"][0]["is_running"], false);
+
+    screen.send(b"i");
+    screen.wait_for_text(LONG, "talk to  p lead of app   esc cancel");
+    screen.send(b"p");
+    screen.wait_for_text(LONG, "is new");
+    asks(&screen, "hello");
+    fixture.nook(&["project", "stop"]);
+    // What it draws away is still in the rows of Nook.
+    asks(&screen, "task Retry failed uploads");
+    asks(&screen, "run echo x > stray; printf '\\033[2J\\033[H'");
+    screen.wait_for_text(LONG, "+ task 1 for app · Retry failed uploads · queued");
+    screen.wait_for_text(LONG, "1 note  Nook took away what the lead changed: stray");
+
+    fixture.nook(&["task", "drop", "1"]);
+    screen.wait_for_text(LONG, "Retry failed uploads · dropped");
+    fixture.nook(&["project", "start"]);
+
+    // It answers while nobody is there.
+    let end = fixture.home.path().join("end");
+    let waits = wait_until_exists(&format!("'{}'", end.display()));
+    screen.send(format!("run {waits}\r").as_bytes());
+    screen.wait_for_text(LONG, "▸ works");
+    screen.send(b"\x07q");
+    screen.wait_for_text(LONG, "The lead of app is still there. i goes back to it.");
+    wait_for_mark(&screen, "▸");
+    fs::write(&end, "").expect("the file is written");
+    wait_for_mark(&screen, "●");
+    // Somebody else looks.
+    leaves(fixture.talk("answer to <run"));
+    wait_for_mark(&screen, "◇");
+
+    // It is the same program after Nook was closed, and from the list.
+    screen.send(b"qq");
+    screen.wait_for_exit(LONG);
+    let screen = Terminal::spawn(fixture.command(&[]), &options);
+    wait_for_mark(&screen, "◇");
+    screen.send(b"\x10i");
+    screen.wait_for_text(LONG, "answer to <run");
+    assert!(!screen.screen_text().contains("goes on"));
+    screen.send(b"\x07c");
+    screen.wait_for_text(LONG, "Conversation 1 is cleared.");
+    let log = fixture.nook(&["lead", "log", "1"]);
+    assert!(log.contains("answer to <hello>"), "{log}");
+    screen.send(b"i");
+    screen.wait_for_text(LONG, "is new");
+    fixture.assert_untouched();
 }
 
 /// The person asks about two repositories, and has a task made in one of them.

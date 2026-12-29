@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 pub use super::group::{GroupId, GroupKey, GroupName, ProjectGroup, ToGroup};
 use super::{Project, ProjectName, Registration};
 use crate::init::{Draft, NookToml};
+use crate::lead::protocol::LeadMark;
 
 /// How a client names a project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,6 +40,10 @@ pub struct ProjectList {
     pub place: Place,
     /// The home directory, for which a person writes `~`.
     pub home: Option<PathBuf>,
+    /// How their leads stand, only for a client that follows the projects. One is missing that no agent
+    /// can be, or of which nobody knows that yet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub leads: Vec<LeadMark>,
 }
 
 /// A project after its name or its group was changed.
@@ -128,7 +133,25 @@ pub(crate) mod samples {
     use crate::init::{Draft, NookToml};
     use crate::project::Project;
     use crate::protocol::samples::Samples;
-    use crate::protocol::{Request, Response};
+    use crate::protocol::{LeadKey, LeadMark, LeadState, Request, Response};
+
+    /// What a client that follows the projects hears once their leads are known.
+    fn with_leads() -> Response {
+        let mark = |of, state| LeadMark { of, state };
+        Response::Projects(ProjectList {
+            projects: Vec::new(),
+            groups: Vec::new(),
+            place: Place::Elsewhere,
+            home: None,
+            leads: vec![
+                mark(
+                    LeadKey::Project("app-k3x9".parse().unwrap()),
+                    LeadState::Working,
+                ),
+                mark(LeadKey::Group("shop".parse().unwrap()), LeadState::Answered),
+            ],
+        })
+    }
 
     pub(crate) fn all() -> Samples {
         let name = || "app-k3x9".parse().unwrap();
@@ -158,6 +181,7 @@ pub(crate) mod samples {
                 groups: vec![crate::protocol::samples::group::sample_group()],
                 place,
                 home: Some("/home/me".into()),
+                leads: Vec::new(),
             })
         });
         let added = [
@@ -192,6 +216,7 @@ pub(crate) mod samples {
             },
             Response::ProjectProposed { file: None },
         ];
+        let responses = lists.into_iter().chain([with_leads()]).chain(added);
         Samples {
             requests: vec![
                 Request::ListProjects {
@@ -225,7 +250,7 @@ pub(crate) mod samples {
                     nook_toml: None,
                 },
             ],
-            responses: lists.into_iter().chain(added).chain(others).collect(),
+            responses: responses.chain(others).collect(),
             ..Samples::default()
         }
     }

@@ -39,6 +39,7 @@ pub(crate) fn tell_projects(app: &mut App, projects: &[&str], now: &[(&str, &str
         label: (*name).to_owned(),
     });
     app.projects_told(&ProjectList {
+        leads: app.leads.clone(),
         projects: listed.collect(),
         groups: groups(now),
         place: Place::Elsewhere,

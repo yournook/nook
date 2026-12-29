@@ -2,26 +2,26 @@
  Needs you 2
  ▌? 13  Task number 13                    PR #41 CI cut off 2 times, maybe … 1m
   ? 12  Task number 12                    PR #40 CI cut off, no result: Try… 1m
- Ready 1
-╭─ what you can do here ───────────────────────────────────────────────────╮ 5s
-│ task 13                             go                                   │
-│  enter     open                      tab       next that needs you       │
-│  X         close PR #41              shift+tab the one before            │
-│  o         what was asked            n         new task                  │
-│  O         PR #41 on GitHub          /         find a task               │
-│  P         show PR #41               :         type a command            │
-│ move                                 ?         what it all means         │
-│  j k       card                      v         closed tasks              │
-│  gg G      first, last card          ctrl+p    projects                  │
-│  ctrl+d/u  3 cards down, up          h         projects too              │
-│  0-9       a task by its number      b         hide or show the list     │
+╭─ what you can do here ───────────────────────────────────────────────────╮
+│ task 13                             go                                   │ 5s
+│  enter     open                      i         talk to an agent or a l…  │
+│  X         close PR #41              tab       next that needs you       │
+│  o         what was asked            shift+tab the one before            │
+│  O         PR #41 on GitHub          n         new task                  │
+│  P         show PR #41               /         find a task               │
+│ move                                 :         type a command            │
+│  j k       card                      ?         what it all means         │
+│  gg G      first, last card          v         closed tasks              │
+│  ctrl+d/u  3 cards down, up          ctrl+p    projects                  │
+│  0-9       a task by its number      h         projects too              │
+│                                      b         hide or show the list     │
 │                                      ctrl+j/k  next, previous project    │
 │                                      u         usage of your plan        │
 │                                      q q       leave nook                │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   X close PR   n new   o task
+  space keys   enter open   i talk…   X close PR   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -54,24 +54,26 @@
 3:42-43 underlined
 3:45-47 underlined
 3:77-78 dim
-4:1-5 bold
-4:7-7 dim
-5:0-1 bold
-5:3-6 bold
-5:8-10 bold
-5:12-14 bold
-5:16-17 bold
-5:19-22 bold
-5:24-75 bold
+4:0-1 bold
+4:3-6 bold
+4:8-10 bold
+4:12-14 bold
+4:16-17 bold
+4:19-22 bold
+4:24-75 bold
+5:0-0 bold
+5:2-5 bold
+5:7-8 bold
+5:38-39 bold
+5:75-75 bold
 5:77-78 dim
 6:0-0 bold
-6:2-5 bold
-6:7-8 bold
-6:38-39 bold
+6:3-7 bold
+6:13-16 bold
+6:39-39 bold
 6:75-75 bold
 7:0-0 bold
-7:3-7 bold
-7:13-16 bold
+7:3-3 bold
 7:39-41 bold
 7:75-75 bold
 8:0-0 bold
@@ -87,42 +89,41 @@
 10:39-39 bold
 10:75-75 bold
 11:0-0 bold
-11:3-3 bold
+11:2-5 bold
 11:39-39 bold
 11:75-75 bold
 12:0-0 bold
-12:2-5 bold
+12:3-3 bold
+12:5-5 bold
+12:13-16 dim
 12:39-39 bold
 12:75-75 bold
 13:0-0 bold
-13:3-3 bold
-13:5-5 bold
-13:13-16 dim
+13:3-4 bold
+13:6-6 bold
+13:13-18 dim
+13:20-23 dim
+13:25-28 dim
 13:39-39 bold
 13:75-75 bold
 14:0-0 bold
-14:3-4 bold
-14:6-6 bold
-14:13-18 dim
-14:20-23 dim
-14:25-28 dim
+14:3-10 bold
+14:13-13 dim
+14:15-19 dim
+14:21-25 dim
+14:27-28 dim
 14:39-44 bold
 14:75-75 bold
 15:0-0 bold
-15:3-10 bold
+15:3-5 bold
 15:13-13 dim
-15:15-19 dim
-15:21-25 dim
-15:27-28 dim
+15:15-18 dim
+15:20-21 dim
+15:23-25 dim
+15:27-32 dim
 15:39-39 bold
 15:75-75 bold
 16:0-0 bold
-16:3-5 bold
-16:13-13 dim
-16:15-18 dim
-16:20-21 dim
-16:23-25 dim
-16:27-32 dim
 16:39-39 bold
 16:75-75 bold
 17:0-0 bold
@@ -156,5 +157,6 @@
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:41-41 bold
-23:49-49 bold
+23:38-38 bold
+23:51-51 bold
+23:59-59 bold

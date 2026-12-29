@@ -368,7 +368,8 @@ fn a_conversation_that_started_in_a_hidden_project_is_not_opened_but_told() {
             .starting
             .is_empty()
     );
-    let said = "web: The agent of task 3 waits for you. i opens the conversation.";
+    let said = "web: The agent of task 3 waits for you. On the board, i t opens the \
+                conversation.";
     assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
 }
 

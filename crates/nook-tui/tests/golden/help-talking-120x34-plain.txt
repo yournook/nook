@@ -6,18 +6,18 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
           ╭─ help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮        │
           │                        │                                                                         │·PR ────╯
-          │ The columns            │ i           Opens the conversation, or types.                           │
+          │ The columns            │ i           Opens it (board: i t), or types.                            │
           │ The projects           │ ctrl+g      Stops typing, so nook has the keys. Until then the agent    │─── 1d ─╮
           │ Groups of projects     │             gets them all.                                              │eature… │
           │ The line on a card     │ d           Shows the changes, or goes back.                            │        │
           │ Gates                  │ a           Marks it as decided, for yourself.                          │·PR ────╯
           │ Approve, reject, drop  │ f           Ends the conversation. Then the gates run, and if they      │
           │ Talking to the agent   │             pass, a PR opens. If you said nothing and nothing changed,  │
-          │ GitHub                 │             all is as before.                                           │
-          │ Issues                 │ q           Only leaves. The agent goes on.                             │
-          │ Agents                 │                                                                         │
-          │ Keys                   │ ⠹ working   The agent is busy.                                          │
-          │                        │ ? undecided The agent is quiet: your turn.                              │
+          │ Talking to the lead    │             all is as before.                                           │
+          │ GitHub                 │ q           Only leaves. The agent goes on.                             │
+          │ Issues                 │                                                                         │
+          │ Agents                 │ ⠹ working   The agent is busy.                                          │
+          │ Keys                   │ ? undecided The agent is quiet: your turn.                              │
           │                        │ ✓ decided   You pressed a.                                              │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -31,7 +31,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   t resume   c recheck   D drop   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -257,8 +257,8 @@
 33:28-28 bold
 33:40-40 bold
 33:51-51 bold
-33:60-60 bold
-33:71-71 bold
-33:83-83 bold
-33:92-92 bold
-33:100-100 bold
+33:61-61 bold
+33:72-72 bold
+33:84-84 bold
+33:93-93 bold
+33:101-101 bold

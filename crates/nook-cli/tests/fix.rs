@@ -361,7 +361,7 @@ fn a_fix_that_does_not_pass_or_removes_a_test_is_not_pushed() {
         let fixture = Fixture::new("echo mine > code", fix);
         let (_stop, terminal) = fixture.run_to_pull_request();
         fixture.fail_check("it broke\n");
-        terminal.wait_for_text(LONG, "PR #1 CI failed: test");
+        terminal.wait_for_text(LONG, "CI failed test");
         let pushes = fixture.github.pushes();
 
         offer(&terminal, &["CI failed: test"]);

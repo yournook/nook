@@ -31,7 +31,7 @@
                      ││ Sort the search results  The newest one is first.                                              │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   C change   T retry   E add   D drop   n new   o task
+  space keys   enter open   i talk…   C change   T retry   E add   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -225,8 +225,9 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:39-39 bold
+33:38-38 bold
 33:49-49 bold
-33:57-57 bold
-33:66-66 bold
-33:74-74 bold
+33:59-59 bold
+33:67-67 bold
+33:76-76 bold
+33:84-84 bold

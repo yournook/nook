@@ -434,7 +434,7 @@ impl<'a> Then<'a> {
         let mut all = Vec::new();
         for step in self.goes_on() {
             let button = step.by.button(self.overview, self.reasons);
-            let small = button.map(|(_, small, _)| small);
+            let small = button.map(|(_, small, _)| talk::as_on_the_board(small));
             // Two cells are before each. A button counts its two of the ground.
             let wanted = match &small {
                 Some(small) => small.width(),
@@ -564,13 +564,18 @@ impl App {
     /// The buttons of the chosen task `overview` in the last row of the board, in the order of the
     /// details.
     pub(crate) fn buttons_on_the_board(&self, overview: &Task) -> Vec<Button> {
+        let actions = self.offers(overview);
         let results = self.glance();
-        if let Some(then) = results.and_then(|it| Then::read(it, overview, 0, false)) {
-            return then.buttons();
+        let Some(then) = results.and_then(|it| Then::read(it, overview, 0, false)) else {
+            return talk::buttons_with(Some(talk::on_the_board()), overview, &actions);
+        };
+        let of_task = then.buttons().into_iter();
+        let mut all: Vec<Button> = of_task.map(talk::as_on_the_board).collect();
+        let asks = talk::on_the_board();
+        if all.iter().all(|button| button.key() != asks.key()) {
+            all.insert(talk::place_among(&actions).min(all.len()), asks);
         }
-        let has_talk = talk::is_open(overview) || self.offers_a_start(overview);
-        let talk = talk::button(overview).filter(|_| has_talk);
-        talk::buttons_with(talk, overview, &self.offers(overview))
+        all
     }
 
     /// Has the open details, or else what the board shows of the chosen task, read again from time

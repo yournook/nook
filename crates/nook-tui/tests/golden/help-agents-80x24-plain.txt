@@ -7,11 +7,11 @@
   │ Gates                  │             to the gates.                       │m
   │ Approve, reject, drop  │ note        The agent has to tell you           │h
  W│ Talking to the agent   │             something. The task goes on once    │
-  │ GitHub                 │             you approve it.                     │s
-  │ Issues                 │                                                 │m
-  │ Agents                 │ {task}      Stands for what you write, in the   │m
-  │ Keys                   │             prompt there.                       │m
- Q│                        │ {prompt}    Stands for the whole text, in the   │
+  │ Talking to the lead    │             you approve it.                     │s
+  │ GitHub                 │                                                 │m
+  │ Issues                 │ {task}      Stands for what you write, in the   │m
+  │ Agents                 │             prompt there.                       │m
+ Q│ Keys                   │ {prompt}    Stands for the whole text, in the   │
   │                        │             arguments there.                    │m
  R│                        │ to talk     An agent needs interactive_args.    │
   │                        │                                                 │h
@@ -21,7 +21,7 @@
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   t resume
+  space keys   enter open   a approve   r reject   i talk…   t resume
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -86,12 +86,12 @@
 10:77-77 bold
 10:78-78 dim
 11:2-2 bold
-11:4-9 bold
 11:27-27 dim
 11:29-34 bold
 11:77-77 bold
 11:78-78 dim
 12:2-2 bold
+12:4-9 bold
 12:27-27 dim
 12:77-77 bold
 12:78-78 dim
@@ -144,4 +144,4 @@
 23:28-28 bold
 23:40-40 bold
 23:51-51 bold
-23:60-60 bold
+23:61-61 bold

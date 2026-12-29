@@ -9,7 +9,7 @@ Each key but `i` opens a dialog, and nothing happens before you press `enter` th
 | `r` | Rejects the task. It needs a reason | Needs review | `nook task reject` |
 | `s` | Stops the setup, the agent, or the gates | Working | `nook task stop` |
 | `s` | Keeps Nook from [resuming the task by itself](usage.md#a-task-that-waits-for-its-limit). It then waits for you | Error, if it waits for the end of its usage limit | `nook task no-resume` |
-| `i` | Starts [a conversation](talking.md#a-conversation-about-a-task-that-has-stopped) with the agent about the task, at once | Needs review, Failed, Error, or Passed | |
+| `i` in the details, `i` `t` on the board | Starts [a conversation](talking.md#a-conversation-about-a-task-that-has-stopped) with the agent about the task, at once | Needs review, Failed, Error, or Passed | |
 | `C` | Changes [when the task starts](#when-a-task-starts): its priority, and the tasks that it waits for | Waiting or Queued | `nook task change`, which can change the agent too |
 | `E` | Changes [what the task is asked](prompt.md) before it starts, or adds to what it is told when Nook retries or resumes it by itself | Waiting or Queued, if it has not started, or if Nook starts it again by itself | `nook task prompt` |
 | `f` | Lets the agent [fix what is wrong](fix.md) | Failed, Passed with a pull request that needs you, or Needs review or Passed with a conflict with the last changes of a task that it needs | [`nook task fix`](fix.md#from-the-command-line), which does not ask |

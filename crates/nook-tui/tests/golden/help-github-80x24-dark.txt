@@ -7,11 +7,11 @@
   │ Gates                  │ P           Shows it here. Or click its #40.    │m
   │ Approve, reject, drop  │ review      If it asks for changes, or a check  │h
  W│ Talking to the agent   │             fails, the task needs you. f lets   │
-  │ GitHub                 │             the agent fix it, i talks to it.    │s
-  │ Issues                 │ c           Runs its failed checks there again. │m
-  │ Agents                 │ m           Merges it, once you confirm.        │m
-  │ Keys                   │ X           Only closes it. The task stays.     │m
- Q│                        │ #40         A number of GitHub. Task 18 is one  │
+  │ Talking to the lead    │             the agent fix it, i talks to it.    │s
+  │ GitHub                 │ c           Runs its failed checks there again. │m
+  │ Issues                 │ m           Merges it, once you confirm.        │m
+  │ Agents                 │ X           Only closes it. The task stays.     │m
+ Q│ Keys                   │ #40         A number of GitHub. Task 18 is one  │
   │                        │             of nook.                            │m
  R│                        │                                                 │
   │                        │                                                 │h
@@ -21,7 +21,7 @@
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   t resume
+  space keys   enter open   a approve   r reject   i talk…   t resume
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -118,16 +118,16 @@
 8:28-76 on panel
 8:77-77 blue on panel
 9:2-2 blue on panel
-9:3-3 on surface
-9:4-9 blue on surface bold
-9:10-25 on surface
-9:26-26 on panel
+9:3-26 on panel
 9:27-27 line on panel
 9:28-76 on panel
 9:77-77 blue on panel
 9:78-78 dim
 10:2-2 blue on panel
-10:3-26 on panel
+10:3-3 on surface
+10:4-9 blue on surface bold
+10:10-25 on surface
+10:26-26 on panel
 10:27-27 line on panel
 10:28-28 on panel
 10:29-29 yellow on panel bold
@@ -237,9 +237,9 @@
 23:49-49 on panel
 23:50-50 on surface
 23:51-51 yellow on surface bold
-23:52-57 on surface
-23:58-58 on panel
-23:59-59 on surface
-23:60-60 yellow on surface bold
-23:61-68 on surface
-23:69-79 on panel
+23:52-58 on surface
+23:59-59 on panel
+23:60-60 on surface
+23:61-61 yellow on surface bold
+23:62-69 on surface
+23:70-79 on panel

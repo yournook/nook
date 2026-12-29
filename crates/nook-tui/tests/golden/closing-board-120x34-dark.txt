@@ -31,7 +31,7 @@
                      ││ issue #47  Delete accounts never confirmed                                                     │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   C change   E edit   n new   o task
+  space keys   enter open   i talk…   C change   E edit   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -314,17 +314,21 @@
 33:26-26 on panel
 33:27-27 on surface
 33:28-28 yellow on surface bold
-33:29-36 on surface
-33:37-37 on panel
-33:38-38 on surface
-33:39-39 yellow on surface bold
-33:40-45 on surface
-33:46-46 on panel
-33:47-47 on surface
-33:48-48 yellow on surface bold
-33:49-53 on surface
-33:54-54 on panel
-33:55-55 on surface
-33:56-56 yellow on surface bold
-33:57-62 on surface
-33:63-119 on panel
+33:29-35 on surface
+33:36-36 on panel
+33:37-37 on surface
+33:38-38 yellow on surface bold
+33:39-46 on surface
+33:47-47 on panel
+33:48-48 on surface
+33:49-49 yellow on surface bold
+33:50-55 on surface
+33:56-56 on panel
+33:57-57 on surface
+33:58-58 yellow on surface bold
+33:59-63 on surface
+33:64-64 on panel
+33:65-65 on surface
+33:66-66 yellow on surface bold
+33:67-72 on surface
+33:73-119 on panel

@@ -31,7 +31,7 @@
                      ││ Task number 13 with a second line                                                              │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   X close PR   n new   o task
+  space keys   enter open   i talk…   X close PR   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -172,5 +172,6 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:41-41 bold
-33:49-49 bold
+33:38-38 bold
+33:51-51 bold
+33:59-59 bold

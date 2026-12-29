@@ -11,6 +11,7 @@ use ratatui::style::Modifier;
 
 use super::*;
 use crate::action::Action;
+use crate::app::App;
 use crate::app::Update;
 use crate::details::Looked;
 use crate::fixtures::*;
@@ -96,7 +97,10 @@ fn every_way_to_a_person_is_below_the_board_as_in_the_details() {
             labels.collect::<Vec<_>>()
         };
         let (in_the_details, on_the_board) = (labels(&details), labels(&board));
-        for action in Action::ALL.map(Action::key).into_iter().chain(['i', 'B']) {
+        // On the board, it asks who to talk to.
+        assert!(on_the_board.contains(&"i"), "{told}");
+        assert!(board.hits.button(KeyCode::Char('i')).is_some(), "{told}");
+        for action in Action::ALL.map(Action::key).into_iter().chain(['B']) {
             let label = action.to_string();
             let is_in = |labels: &[&str]| labels.contains(&&*label);
             assert_eq!(

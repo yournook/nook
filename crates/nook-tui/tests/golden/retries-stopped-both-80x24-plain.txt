@@ -21,7 +21,7 @@
 
 
 
-  space keys   n new
+  space keys   i talk…   n new
 --- styles
 0:1-4 bold
 0:6-9 bold
@@ -69,3 +69,4 @@
 14:35-35 bold
 23:2-6 bold
 23:15-15 bold
+23:25-25 bold

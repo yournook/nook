@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  t resume   space keys   q close   i talk   T retry   c recheck      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t resume   i talk       claude  ! limit until 10:00
+  space keys   enter open   t resume   i talk…      claude  ! limit until 10:00
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -255,9 +255,9 @@
 23:38-38 on #e3e5ec
 23:39-39 #cdbc9f on #e3e5ec bold
 23:40-40 on #e3e5ec
-23:41-44 #b0b3be on #e3e5ec
-23:45-45 on #e3e5ec
-23:46-51 on #eceef3
+23:41-45 #b0b3be on #e3e5ec
+23:46-46 on #e3e5ec
+23:47-51 on #eceef3
 23:52-57 #c1c4ce on #eceef3
 23:58-59 on #eceef3
 23:60-60 #cdbc9f on #eceef3 bold

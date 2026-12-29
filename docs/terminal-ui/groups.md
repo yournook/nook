@@ -40,6 +40,7 @@ The numbers go from the top. A group, or a project in no group, has one digit. A
 | `1` | Shows the board of the group at once. A second digit within 2 seconds goes on to the project: `1` `2` is project `12` |
 | `j`, `k`, `down`, `up` | Shows the next or the previous group or project |
 | `enter` | Goes to the board that is shown |
+| `i` | Talks with [the lead](lead.md) of the group or the project |
 | `z` | Hides the projects of the group, or lists them again. A click on `▾` or `▸` does the same |
 | `e` | On a project, its name and its group. On a group, the name of the group |
 | `D` | On a group, removes only the group. Its projects stay in Nook, with their tasks |

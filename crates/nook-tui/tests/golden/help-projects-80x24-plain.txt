@@ -6,12 +6,12 @@
   │ The line on a card     │ !           No connection. The numbers are old. │h
   │ Gates                  │ ■ □         Stopped (s), only its retries (r).  │m
   │ Approve, reject, drop  │                                                 │h
- W│ Talking to the agent   │ ctrl+p      Goes to the list, or back.          │
-  │ GitHub                 │ 1-9         In the list: goes to that number.   │s
-  │ Issues                 │ b           Hides the list, or shows it.        │m
-  │ Agents                 │ n +         In the list: adds a repository.     │m
-  │ Keys                   │ e           In the list: its name, its group.   │m
- Q│                        │ s           In the list: stops or starts it.    │
+ W│ Talking to the agent   │ ctrl+p b    Goes to the list or back, hides it. │
+  │ Talking to the lead    │ 1-9         In the list: goes to that number.   │s
+  │ GitHub                 │ i           In the list: talks to its lead.     │m
+  │ Issues                 │ n +         In the list: adds a repository.     │m
+  │ Agents                 │ e           In the list: its name, its group.   │m
+ Q│ Keys                   │ s           In the list: stops or starts it.    │
   │                        │ D           Removes it there. Deletes nothing.  │m
  R│                        │                                                 │
   │                        │                                                 │h
@@ -21,7 +21,7 @@
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   t resume
+  space keys   enter open   a approve   r reject   i talk…   t resume
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -82,6 +82,7 @@
 8:1-2 bold
 8:27-27 dim
 8:29-34 bold
+8:36-36 bold
 8:77-77 bold
 9:2-2 bold
 9:27-27 dim
@@ -152,4 +153,4 @@
 23:28-28 bold
 23:40-40 bold
 23:51-51 bold
-23:60-60 bold
+23:61-61 bold

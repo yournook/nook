@@ -98,7 +98,7 @@ impl Fixture {
     /// the agent was told.
     #[track_caller]
     fn talk(&self, terminal: &Terminal, line: &str) -> String {
-        terminal.send(b"i");
+        terminal.send(b"it");
         let told = self.home.path().join("told");
         let told = wait_until(LONG, || fs::read_to_string(&told));
         terminal.wait_for_text(LONG, "ready");
@@ -185,7 +185,7 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
     fixture.github.set_checks(1, &[("build", Some("FAILURE"))]);
     terminal.wait_for_text(LONG, "✗ build");
     terminal.esc_until_gone(LONG, "checks on GitHub");
-    terminal.wait_for_text(LONG, "PR #1 CI failed: build");
+    terminal.wait_for_text(LONG, "CI failed build");
     wait_for_columns(&terminal, [1, 0]);
     assert_eq!(fixture.task().state, TaskState::Passed);
 

@@ -12,12 +12,12 @@
        ?2 │ The line on a card     │ !           No connection. The numbers are old.                         │        │
           │ Gates                  │ ■ □         Stopped (s), only its retries (r).                          │·PR ────╯
   2  websi│ Approve, reject, drop  │                                                                         │
-     ✓1   │ Talking to the agent   │ ctrl+p      Goes to the list, or back.                                  │
-          │ GitHub                 │ 1-9         In the list: goes to that number.                           │
-  3  docs │ Issues                 │ ctrl+1-9    The same, also from the board.                              │
-     no op│ Agents                 │ b           Hides the list, or shows it.                                │
-          │ Keys                   │ n +         In the list: adds a repository.                             │
-          │                        │ e           In the list: its name, its group.                           │
+     ✓1   │ Talking to the agent   │ ctrl+p b    Goes to the list or back, hides it.                         │
+          │ Talking to the lead    │ 1-9         In the list: goes to that number.                           │
+  3  docs │ GitHub                 │ ctrl+1-9    The same, also from the board.                              │
+     no op│ Issues                 │ i           In the list: talks to its lead.                             │
+          │ Agents                 │ n +         In the list: adds a repository.                             │
+          │ Keys                   │ e           In the list: its name, its group.                           │
           │                        │ s           In the list: stops or starts it.                            │
           │                        │ D           Removes it there. Deletes nothing.                          │
           │                        │                                                                         │
@@ -31,7 +31,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   n new   o task
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -237,7 +237,9 @@
 14:35-35 line on panel
 14:36-36 on panel
 14:37-42 yellow on panel bold
-14:43-108 on panel
+14:43-43 on panel
+14:44-44 yellow on panel bold
+14:45-108 on panel
 14:109-109 blue on panel
 15:10-10 blue on panel
 15:11-34 on panel
@@ -404,9 +406,13 @@
 33:26-26 on panel
 33:27-27 on surface
 33:28-28 yellow on surface bold
-33:29-33 on surface
-33:34-34 on panel
-33:35-35 on surface
-33:36-36 yellow on surface bold
-33:37-42 on surface
-33:43-119 on panel
+33:29-35 on surface
+33:36-36 on panel
+33:37-37 on surface
+33:38-38 yellow on surface bold
+33:39-43 on surface
+33:44-44 on panel
+33:45-45 on surface
+33:46-46 yellow on surface bold
+33:47-52 on surface
+33:53-119 on panel

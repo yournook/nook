@@ -13,11 +13,11 @@
           │ Gates                  │             group.                                                      │·PR ────╯
           │ Approve, reject, drop  │ D           In the list: removes only the group.                        │
           │ Talking to the agent   │                                                                         │
-          │ GitHub                 │ ctrl+j/k    The next one, or the one before.                            │
-          │ Issues                 │ ctrl+↑ ↓    The same. On macOS, Mission Control and App Exposé take     │
-          │ Agents                 │             them. Free them in System Settings, Keyboard, Keyboard      │
-          │ Keys                   │             Shortcuts, Mission Control. ctrl+j/k always work.           │
-          │                        │                                                                         │
+          │ Talking to the lead    │ ctrl+j/k    The next one, or the one before.                            │
+          │ GitHub                 │ ctrl+↑ ↓    The same. On macOS, Mission Control and App Exposé take     │
+          │ Issues                 │             them. Free them in System Settings, Keyboard, Keyboard      │
+          │ Agents                 │             Shortcuts, Mission Control. ctrl+j/k always work.           │
+          │ Keys                   │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -31,7 +31,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   t resume   c recheck   D drop   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -254,8 +254,8 @@
 33:28-28 bold
 33:40-40 bold
 33:51-51 bold
-33:60-60 bold
-33:71-71 bold
-33:83-83 bold
-33:92-92 bold
-33:100-100 bold
+33:61-61 bold
+33:72-72 bold
+33:84-84 bold
+33:93-93 bold
+33:101-101 bold

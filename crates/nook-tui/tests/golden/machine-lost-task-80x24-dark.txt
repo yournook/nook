@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  a approve  r reject   space keys   q close   tab next   i talk      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk   t resume
+  space keys   enter open   a approve   r reject   i talk…   t resume
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -323,12 +323,12 @@
 23:50-50 on #252536
 23:51-51 #6b635b on #252536 bold
 23:52-52 on #252536
-23:53-56 #5b5e73 on #252536
-23:57-57 on #252536
-23:58-58 on #1c1c2b
-23:59-59 on #252536
-23:60-60 #6b635b on #252536 bold
-23:61-61 on #252536
-23:62-67 #5b5e73 on #252536
-23:68-68 on #252536
-23:69-79 on #1c1c2b
+23:53-57 #5b5e73 on #252536
+23:58-58 on #252536
+23:59-59 on #1c1c2b
+23:60-60 on #252536
+23:61-61 #6b635b on #252536 bold
+23:62-62 on #252536
+23:63-68 #5b5e73 on #252536
+23:69-69 on #252536
+23:70-79 on #1c1c2b

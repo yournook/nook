@@ -25,10 +25,6 @@ const CHANGES: usize = 3;
 /// How many tasks of the lead are listed, the last ones. `nook lead status --json` has all.
 const TASKS: usize = 10;
 
-/// The paths of a change in which Claude Code can have kept an answer of the person. The first one is
-/// the directory if the repository has none.
-const ANSWERS: [&str; 2] = [".claude/", ".claude/settings.local.json"];
-
 /// How many digits of a commit are shown.
 const SHORT: usize = 12;
 
@@ -439,55 +435,11 @@ impl<'a> Shown<'a> {
     }
 
     fn change(&self, change: &LeadChange) -> String {
-        let mut paths = change.paths.clone();
-        if change.more_paths > 0 {
-            paths.push(format!("{} more", change.more_paths));
-        }
-        // The lead of a project has one copy, and nothing beside it.
-        let (changed, all) = match (self.key, &change.label) {
-            (LeadKey::Project(_), _) => ("changed".to_owned(), "in the copy".to_owned()),
-            (LeadKey::Group(_), Some(label)) => (
-                format!("changed in {label}"),
-                format!("in the copy of {label}"),
-            ),
-            (LeadKey::Group(_), None) => (
-                "wrote beside the copies".to_owned(),
-                "beside the copies".to_owned(),
-            ),
-        };
-        let what = match &change.not_compared {
-            None => format!(
-                "Nook took away what the lead {changed}: {}",
-                paths.join(", ")
-            ),
-            Some(why) => format!(
-                "Nook took away all that was {all}, because nobody can tell what the lead changed: \
-                 {why}"
-            ),
-        };
         let machine = match self.daemon {
-            Address::Local(_) => String::new(),
-            Address::Ssh(host) => format!(" on {host}"),
+            Address::Local(_) => None,
+            Address::Ssh(host) => Some(host.to_string()),
         };
-        let kept = change.files.display();
-        let hidden = if change.repositories.is_empty() {
-            String::new()
-        } else {
-            let repositories = change.repositories.join(", ");
-            format!(", and Git does not see {repositories} there")
-        };
-        let mut text = one_line(&format!("{what}; it is kept in {kept}{machine}{hidden}")) + "\n";
-        if { change.paths.iter() }.any(|path| ANSWERS.contains(&path.as_str())) {
-            text += "Claude Code keeps answers of yours in .claude/settings.local.json, such as one \
-                     about a server of .mcp.json. So that change can be yours, and Claude Code asks \
-                     again.\n";
-        }
-        text += &sentences(&change.problems);
-        if change.more_problems > 0 {
-            let more = change.more_problems;
-            let _ = writeln!(text, "There are {more} more problems of this kind.");
-        }
-        text
+        sentences(&client::lead::change(self.key, change, machine.as_deref()))
     }
 
     /// The conversations of one lead, the last one first.

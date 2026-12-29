@@ -21,7 +21,7 @@
                      │
                      │
   + add a project    │
-  enter go to the board   n add   e edit   s start   r allow retries
+  enter board   i lead   n add   e edit   s start   r allow retries   D remove
 --- styles
 0:1-4 bold
 0:6-9 bold
@@ -131,7 +131,9 @@
 22:10-16 dim
 22:21-21 bold
 23:2-6 bold
-23:26-26 bold
-23:34-34 bold
-23:43-43 bold
-23:53-53 bold
+23:16-16 bold
+23:25-25 bold
+23:33-33 bold
+23:42-42 bold
+23:52-52 bold
+23:70-70 bold

@@ -16,6 +16,7 @@ use vt100::Screen;
 
 use crate::app::{App, Bottom};
 use crate::doc::{Breaks, Doc, LineKind, Pager};
+use crate::talk::scroll_back;
 use crate::text::width;
 
 /// A press at the same place this soon after the last one selects more: a word, and then
@@ -496,6 +497,15 @@ impl App {
             let still = Still::of_agent(sign_in.parser.screen());
             return (place == Place::SignIn).then_some((place, area, still));
         }
+        if let Some(lead) = &self.lead {
+            // It is over everything that can be selected elsewhere.
+            let still = match place {
+                Place::Agent if !lead.has_the_mouse() => Still::of_agent(lead.parser.screen()),
+                Place::Changes => Still::Text(lead.notes.clone()),
+                _ => return None,
+            };
+            return Some((place, area, still));
+        }
         let still = match (place, &mut self.talk, &mut self.details) {
             (Place::Agent, Some(talk), _) if !talk.agent_has_the_mouse() => {
                 Still::of_agent(talk.parser.screen())
@@ -601,6 +611,12 @@ impl App {
         };
         selection.still.scroll(rows);
         selection.to = selection.under_pointer();
+        if let Some(lead) = &mut self.lead {
+            return match selection.place {
+                Place::Agent => scroll_back(lead.parser.screen_mut(), -rows),
+                _ => lead.notes.scroll(rows),
+            };
+        }
         let pager = match (selection.place, &mut self.talk, &mut self.details) {
             (Place::Agent, Some(talk), _) => return talk.scroll_terminal(-rows),
             (Place::Changes, Some(talk), _) => talk.changes.pager(),

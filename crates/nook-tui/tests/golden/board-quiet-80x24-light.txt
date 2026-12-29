@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   i go on talking   s stop   n new   o task
+  space keys   enter open   i talk…   s stop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -219,17 +219,17 @@
 23:26-26 on panel
 23:27-27 on surface
 23:28-28 yellow on surface bold
-23:29-43 on surface
-23:44-44 on panel
-23:45-45 on surface
-23:46-46 yellow on surface bold
-23:47-52 on surface
+23:29-35 on surface
+23:36-36 on panel
+23:37-37 on surface
+23:38-38 yellow on surface bold
+23:39-44 on surface
+23:45-45 on panel
+23:46-46 on surface
+23:47-47 yellow on surface bold
+23:48-52 on surface
 23:53-53 on panel
 23:54-54 on surface
 23:55-55 yellow on surface bold
-23:56-60 on surface
-23:61-61 on panel
-23:62-62 on surface
-23:63-63 yellow on surface bold
-23:64-69 on surface
-23:70-79 on panel
+23:56-61 on surface
+23:62-79 on panel

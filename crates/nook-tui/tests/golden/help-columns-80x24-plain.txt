@@ -7,11 +7,11 @@
   │ Gates                  │ closed      Merged, cleaned, or dropped.        │m
   │ Approve, reject, drop  │ 4/4 running Slots in use, of all slots.         │h
  W│ Talking to the agent   │ before      The chosen task needs this one.     │
-  │ GitHub                 │ after       This one needs the chosen task.     │s
-  │ Issues                 │                                                 │m
-  │ Agents                 │ tab         The next task that needs you.       │m
-  │ Keys                   │ shift+tab   The one before.                     │m
- Q│                        │ v           Lists the closed tasks.             │
+  │ Talking to the lead    │ after       This one needs the chosen task.     │s
+  │ GitHub                 │                                                 │m
+  │ Issues                 │ tab         The next task that needs you.       │m
+  │ Agents                 │ shift+tab   The one before.                     │m
+ Q│ Keys                   │ v           Lists the closed tasks.             │
   │                        │ n           Starts a new task.                  │m
  R│                        │ claude -    The usage of your plan is unknown.  │
   │                        │                                                 │h
@@ -21,7 +21,7 @@
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   t resume
+  space keys   enter open   a approve   r reject   i talk…   t resume
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -151,4 +151,4 @@
 23:28-28 bold
 23:40-40 bold
 23:51-51 bold
-23:60-60 bold
+23:61-61 bold

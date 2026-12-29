@@ -31,7 +31,7 @@
     ┃  space keys   q close   tab next   t resume   X close PR   o task   D drop  j k reason  ctrl+d ctrl+u scroll ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   c run CI again   i talk   f fix   t resume   D drop   X close PR   n new   o task
+  space keys   enter open   c run CI again   i talk…   f fix   t resume   D drop   X close PR   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -334,17 +334,17 @@
 33:34-35 dim
 33:37-41 dim
 33:45-45 dim
-33:47-50 dim
-33:54-54 dim
-33:56-58 dim
-33:62-62 dim
-33:64-69 dim
-33:73-73 dim
-33:75-78 dim
-33:82-82 dim
-33:84-88 dim
-33:90-91 dim
-33:95-95 dim
-33:97-99 dim
-33:103-103 dim
-33:105-108 dim
+33:47-51 dim
+33:55-55 dim
+33:57-59 dim
+33:63-63 dim
+33:65-70 dim
+33:74-74 dim
+33:76-79 dim
+33:83-83 dim
+33:85-89 dim
+33:91-92 dim
+33:96-96 dim
+33:98-100 dim
+33:104-104 dim
+33:106-109 dim

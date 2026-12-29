@@ -7,11 +7,11 @@
   │ Gates                  │ q esc       Goes one step back.                 │m
   │ Approve, reject, drop  │ ctrl+c x2   Leaves nook. On the board, q q too. │h
  W│ Talking to the agent   │                                                 │
-  │ GitHub                 │ h j k l     Move, like the arrows.              │s
-  │ Issues                 │ gg G        Go to the first, and to the last.   │m
-  │ Agents                 │ ctrl+d/u    Moves further down, or up.          │m
-  │ Keys                   │ 0-9         On the board: 1 8 goes to task 18.  │m
- Q│                        │ / n N       Finds. Then goes on, or back.       │
+  │ Talking to the lead    │ h j k l     Move, like the arrows.              │s
+  │ GitHub                 │ gg G        Go to the first, and to the last.   │m
+  │ Issues                 │ ctrl+d/u    Moves further down, or up.          │m
+  │ Agents                 │ 0-9         On the board: 1 8 goes to task 18.  │m
+ Q│ Keys                   │ / n N       Finds. Then goes on, or back.       │
   │                        │ :           Takes a command, such as :new.      │m
  R│                        │ ✕           Closes. You can click the rest too. │
   │                        │                                                 │h
@@ -21,7 +21,7 @@
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   t resume
+  space keys   enter open   a approve   r reject   i talk…   t resume
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -156,10 +156,7 @@
 11:77-77 blue on panel
 11:78-78 dim
 12:2-2 blue on panel
-12:3-3 on surface
-12:4-7 blue on surface bold
-12:8-25 on surface
-12:26-26 on panel
+12:3-26 on panel
 12:27-27 line on panel
 12:28-28 on panel
 12:29-31 yellow on panel bold
@@ -168,7 +165,10 @@
 12:78-78 dim
 13:1-1 dim bold
 13:2-2 blue on panel
-13:3-26 on panel
+13:3-3 on surface
+13:4-7 blue on surface bold
+13:8-25 on surface
+13:26-26 on panel
 13:27-27 line on panel
 13:28-28 on panel
 13:29-29 yellow on panel bold
@@ -261,9 +261,9 @@
 23:49-49 on panel
 23:50-50 on surface
 23:51-51 yellow on surface bold
-23:52-57 on surface
-23:58-58 on panel
-23:59-59 on surface
-23:60-60 yellow on surface bold
-23:61-68 on surface
-23:69-79 on panel
+23:52-58 on surface
+23:59-59 on panel
+23:60-60 on surface
+23:61-61 yellow on surface bold
+23:62-69 on surface
+23:70-79 on panel

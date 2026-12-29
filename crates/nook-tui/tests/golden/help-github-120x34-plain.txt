@@ -13,11 +13,11 @@
           │ Gates                  │ review      If it asks for changes, or a check fails, the task needs    │·PR ────╯
           │ Approve, reject, drop  │             you. f lets the agent fix it, i talks to it.                │
           │ Talking to the agent   │ c           Runs its failed checks there again.                         │
-          │ GitHub                 │ m           Merges it, once you confirm.                                │
-          │ Issues                 │ X           Only closes it. The task stays.                             │
-          │ Agents                 │ #40         A number of GitHub. Task 18 is one of nook.                 │
+          │ Talking to the lead    │ m           Merges it, once you confirm.                                │
+          │ GitHub                 │ X           Only closes it. The task stays.                             │
+          │ Issues                 │ #40         A number of GitHub. Task 18 is one of nook.                 │
+          │ Agents                 │                                                                         │
           │ Keys                   │                                                                         │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -31,7 +31,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   t resume   c recheck   D drop   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -156,11 +156,11 @@
 14:37-37 bold
 14:109-109 bold
 15:10-10 bold
-15:12-17 bold
 15:35-35 dim
 15:37-37 bold
 15:109-109 bold
 16:10-10 bold
+16:12-17 bold
 16:35-35 dim
 16:37-37 bold
 16:109-109 bold
@@ -252,8 +252,8 @@
 33:28-28 bold
 33:40-40 bold
 33:51-51 bold
-33:60-60 bold
-33:71-71 bold
-33:83-83 bold
-33:92-92 bold
-33:100-100 bold
+33:61-61 bold
+33:72-72 bold
+33:84-84 bold
+33:93-93 bold
+33:101-101 bold

@@ -21,7 +21,7 @@
   │  enter add   esc cancel   ctrl+j new line                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   f fix   i talk   t resume   T retry   E add
+  space keys   enter open   f fix   i talk…   t resume   T retry   E add
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -215,17 +215,17 @@
 23:34-34 on panel
 23:35-35 on surface
 23:36-36 yellow on surface bold
-23:37-42 on surface
-23:43-43 on panel
-23:44-44 on surface
-23:45-45 yellow on surface bold
-23:46-53 on surface
-23:54-54 on panel
-23:55-55 on surface
-23:56-56 yellow on surface bold
-23:57-63 on surface
-23:64-64 on panel
-23:65-65 on surface
-23:66-66 yellow on surface bold
-23:67-71 on surface
-23:72-79 on panel
+23:37-43 on surface
+23:44-44 on panel
+23:45-45 on surface
+23:46-46 yellow on surface bold
+23:47-54 on surface
+23:55-55 on panel
+23:56-56 on surface
+23:57-57 yellow on surface bold
+23:58-64 on surface
+23:65-65 on panel
+23:66-66 on surface
+23:67-67 yellow on surface bold
+23:68-72 on surface
+23:73-79 on panel

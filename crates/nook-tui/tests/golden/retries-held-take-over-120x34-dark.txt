@@ -31,7 +31,7 @@
                      ││ Sort the search results  The newest one is first.                                              │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   C change   T retry   E add   D drop   n new   o task
+  space keys   enter open   i talk…   C change   T retry   E add   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -319,25 +319,29 @@
 33:26-26 on panel
 33:27-27 on surface
 33:28-28 yellow on surface bold
-33:29-36 on surface
-33:37-37 on panel
-33:38-38 on surface
-33:39-39 yellow on surface bold
-33:40-46 on surface
+33:29-35 on surface
+33:36-36 on panel
+33:37-37 on surface
+33:38-38 yellow on surface bold
+33:39-46 on surface
 33:47-47 on panel
 33:48-48 on surface
 33:49-49 yellow on surface bold
-33:50-54 on surface
-33:55-55 on panel
-33:56-56 on surface
-33:57-57 yellow on surface bold
-33:58-63 on surface
-33:64-64 on panel
-33:65-65 on surface
-33:66-66 yellow on surface bold
-33:67-71 on surface
-33:72-72 on panel
-33:73-73 on surface
-33:74-74 yellow on surface bold
-33:75-80 on surface
-33:81-119 on panel
+33:50-56 on surface
+33:57-57 on panel
+33:58-58 on surface
+33:59-59 yellow on surface bold
+33:60-64 on surface
+33:65-65 on panel
+33:66-66 on surface
+33:67-67 yellow on surface bold
+33:68-73 on surface
+33:74-74 on panel
+33:75-75 on surface
+33:76-76 yellow on surface bold
+33:77-81 on surface
+33:82-82 on panel
+33:83-83 on surface
+33:84-84 yellow on surface bold
+33:85-90 on surface
+33:91-119 on panel

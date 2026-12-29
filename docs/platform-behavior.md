@@ -1101,8 +1101,8 @@ step runs there, and Nook says nothing about it.
 afterwards`. They are recorded without their start, so the record never makes a later daemon take them for those of
 the task, also not when the worktree goes. They may need the temporary files, so those stay until the computer
 starts again. This happens if the leader has ended, and what is left hides its environment and has closed the
-pipe. It also happens if the system did not say when the leader started. If the processes cannot be listed, Nook
-tries it again as long as there is time, and then says that something may still run.
+pipe. It also happens if the system did not say when the leader started. If the system does not answer in time, that is
+another case, see [below](#a-busy-machine-after-a-crash).
 
 **Nook asks the same questions before it starts an agent by itself,** for an automatic retry and for each resume after
 a usage limit. It could have failed to stop the last run, or the daemon was killed while it stopped everything. So it
@@ -1120,23 +1120,42 @@ before, all questions are asked again as long as there is time: the processes ca
 step, which a list on macOS does not show. A group that is still there when the time is over is
 listed as one of the task, and is stopped before the worktree goes.
 
+**A signal can end what proved the group,** such as its leader, and leave a process that ignores SIGTERM. Before the
+signal, Nook waits for no more than one proof, so nobody may know when that one started. But an ID that was in use at the signal
+is not given out again within 5 seconds, so whatever is seen in the group in that time is of the step and proves it. It does not
+matter which question found it, and whether the system says when it started. What counts is the moment right after the list that had it, however
+long the looks at single processes and the rest of the answer take. From that moment on, the 5 seconds count anew, as they do from right before SIGKILL, and a start that was
+said proves the group for good. So the list that SIGKILL needs is often enough by itself. It comes when the time to end is over, or right after a late SIGTERM.
+
+Until then, Nook looks at the groups that got SIGTERM every half second, and asks for the start of each process that it does not know yet. That
+begins once all groups have their SIGTERM, and keeps them certain if there is more time to end than 5 seconds. If the start of the daemon is
+over before SIGKILL could be sent, the next look of the same daemon goes on in the same way.
+
+What remains is a process that goes on if nothing else proves it, such as the pipe. It is listed without its start. There are three cases:
+
+- SIGTERM ended whatever proved the group, and for 5 seconds after that, or after the last list that had one of its processes, Nook got no
+  new list of what is in it. The system did not say it, or a daemon that starts had to record the end of other tasks first.
+- The daemon ended between SIGTERM and SIGKILL. The next one knows only what was recorded when the step started.
+- Whatever proved the group ended by itself before SIGTERM, and nobody had time to ask when the process started.
+
 **The daemon does this before it opens its socket,** and a command waits 10 seconds for a new daemon. So everything that
 the daemon waits for has one end, 8 seconds after its start. The rest is for what it does itself.
 
 | | Until | If nothing hangs |
 | --- | --- | --- |
 | The login shell | 5 s, then the daemon says so and ends | 10 to 47 ms ([section 4](#4-login-shell-environment-17)) |
-| Finding out which groups are still those of the steps | half of what is left | less than 0.3 s, measured while the computer was very busy |
+| Finding out which groups are still those of the steps | half of what is left | one list and some single questions, see [the times](#a-busy-machine-after-a-crash) |
 | Letting them end after SIGTERM | five eighths of what was left | as long as they need |
 | SIGKILL, with the lists before and after it | the end | the same |
 
 So a step has almost 5 seconds to end if the login shell is quick, and between 1 and 2 if it takes all of its time. If the
 processes cannot be listed until then, SIGTERM can come later, up to the middle of the time for SIGKILL, and what ignores it is
-killed at once. `lsof` is asked once for all groups, and only about those that nothing else proves and that have a process. No
-single question gets more than half of the time that its part has left, so after one that hangs there is time to ask again.
-`lsof` can hang every time, on a network drive that does not answer. So if it does not answer and another group is proven
+killed at once. `lsof` is asked once for all groups, and only about those that nothing else proves and that have a process. It
+gets half of the time that its part has left and no more, so after it hangs there is time for other questions. A question about
+the processes goes on until the end instead, and after half of the time the same is asked a second time beside it. The first good
+answer counts. So a question that hangs is asked again, and the answer to one that is only slow is not lost. `lsof` can hang every time, on a network drive that does not answer. So if it does not answer and another group is proven
 already, it is not asked again after half of the time for questions, because the proven one waits for its SIGTERM meanwhile.
-What cannot be proved in this time is not stopped, and is listed. If the daemon was so slow that less than 2 seconds are left for all this, it takes 2 seconds, because a
+What cannot be proved in this time is not stopped yet, and the daemon [looks at it again](#a-busy-machine-after-a-crash). If the daemon was so slow that less than 2 seconds are left for all this, it takes 2 seconds, because a
 slow disk must not be why a process goes on.
 
 What the daemon does itself has no limit, such as removing a trial with much build output, or waiting for a database that another
@@ -1153,6 +1172,73 @@ group, no other Git starts in it. That one would have missed the signal, and the
 
 **A teardown that was running already** at the crash is looked for too, although its task was over before it
 began. It runs again when the worktree is removed the next time.
+
+### A busy machine after a crash
+
+Tests: `crates/nook-platform-experiments/tests/process_list.rs` measures the questions, and those of `left/group.rs`,
+`recovery/unsaid.rs`, and `scheduler/look_again.rs` in `crates/nook-core/src` are about what Nook does with the answers.
+
+**On macOS, a list of all processes with their arguments is slow while many programs start,** as builds and tests do. The load of
+the processor alone does nothing to it. Median times in seconds on macOS 26.7.4 with about 900 processes, while so many loops started
+`/usr/bin/true` again and again:
+
+| | 0 loops | 25 loops | 100 loops |
+| --- | --- | --- | --- |
+| All processes with their arguments | 0.04 | 0.17 | 1.24 |
+| All processes with their environment | 0.05 | 0.22 | 1.6 |
+| Only the ID, the group, and the state of all processes | 0.017 | 0.095 | 0.35 |
+| `ps -p` with one ID | 0.002 | 0.009 | 0.05 |
+| `ps -p` with several IDs | 0.035 | 0.25 | 1.16 |
+
+On a runner of GitHub with 3 cores and 25 loops, the first two took up to 2.3 and 3.2 seconds. Linux reads `/proc`, where this does not
+happen.
+
+**So Nook asks for less.** It lists only the ID, the group, and the state of each process, and `getsid` says at once whether one is in the
+session of the leader of a recorded group. Only for those in the group or the session, and for whatever has the ID of a leader now, `ps` is asked for the start, the arguments, and the
+environment, one process at a time and 8 beside each other. With several IDs, `ps` reads the arguments of all processes and picks afterwards.
+Nothing is lost by this: a process that left the group but not the session is found by its session, and an ID that was given out again by
+the start of the process that has it.
+
+**No answer is not an end.** If a process is there and `ps` says nothing of it, or nobody has looked at it in time, it counts as
+running. If one ends after the list, also after `ps` has said all of it, it can have started another one. So the group does not count as
+empty then, and Nook lists again. Of an agent, whose jobs can have groups of their own, it takes two empty lists.
+
+**No group waits long for another one.** A build can have hundreds of processes, and at 0.2 seconds each, 8 at a time, a look at 250 of
+them takes more than 6 seconds. So the groups take turns. For each, Nook first looks at what can prove it: its leader, and then what was
+in it when it was proven before. Before a signal, it looks at nothing else, and stops as soon as each group has its proof. After 2
+seconds without an answer about one process, Nook goes on without it. What was said when the time is over counts, and the rest counts as
+not said. The next look begins with the processes at which Nook has looked least often. The proof for a signal is never older than 5 seconds.
+
+**Only an answer that proves the group adds to what can prove it later.** If `ps` says nothing of a process that proved the group, Nook
+still knows its start and asks again. What else is in the group then gets no signal because of that, and is recorded without its start, so
+that nobody takes it for a process of the task. Only in the first seconds after a signal, [no other proof is
+needed](#22-a-daemon-that-dies-while-it-starts-a-step).
+
+**If the answer still does not come during the start of the daemon,** the daemon opens its socket and looks again by itself, at once and
+then 5 seconds after each look, or without a pause if it sent a signal just before and does not know yet what that did. A look may take 10 seconds to ask, and 20 with the signals. This ends once everything is said, and after 5 minutes
+at the latest. If everything was said at the start and what was proven has ended, nothing is asked again.
+
+- **An active task stays active until then.** Nothing is recorded for it, so a daemon that is killed meanwhile leaves the next one what it
+  found itself. The task keeps its slot, and you can stop it. Then it becomes [what it would have become at the
+  start](resume.md#after-the-daemon-stopped-unexpectedly), and a retry starts by itself. After 5 minutes without an answer, a person has to look.
+- **You can pull meanwhile.** The daemon serves you already, so it asks the remote [whether a branch that moved was only
+  pulled](security-model.md#what-nook-protects), as after each step. It does not ask if the worktree cannot be opened, so that nobody knows whether a setting changed, or if
+  something of the task may still run. Then a person has to look. A daemon that starts does not ask, because you would wait for the answer.
+- **A teardown and the trial of a project** are recorded at the start as something that may still run, because their files can go
+  at any moment. If they are proven later, they are stopped. The record stays, and so do the temporary files until the computer starts again.
+  Without the start of its leader, such a group is not looked at again: the environment of the task would also fit its next step.
+  If this daemon ends before that, the next one does not look for the group again, because its record says that it was left running.
+- **If you stop a waiting task,** it ends after the look that is going on or the next one. If nobody could say what runs of it, that is recorded, and Nook
+  looks at the group again until the 5 minutes are over, like at that of a teardown.
+- **A process that is proven and does not end** is looked at again in the same way, and gets both signals each time.
+- **What the system refuses for good** is no reason to look again. On Linux, that is the environment and the files of a process of another user.
+- **No signal is sent without a proof,** at any look. What an earlier daemon recorded without a start is still never taken for the task.
+  A second look is something else: it asks for the group that the step recorded, with the start of its leader, as the first one did.
+
+**Before Nook starts an agent by itself,** it asks in the same way for up to 5 seconds. If there is no answer, the start waits, and Nook tries
+again at least once a minute for as long as the start is planned.
+
+**The log of the daemon** says how long each of these questions took if that was a second or more, and whether it was given up then.
 
 ## 23. Measuring a worktree
 

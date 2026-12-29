@@ -1,11 +1,19 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
-use nook_test_support::TempHome;
+use std::time::Duration;
+
+use nook_test_support::{TempHome, TestRepo};
 
 use super::{Daemon, LockHolder, SOCKET_PATH_LIMIT, check_socket_path};
 use crate::Error;
+use crate::event::ProcessGroupStarted;
 use crate::paths::NookDir;
+use crate::recovery::event::Leader;
+use crate::recovery::{boot_id, recover_without_an_answer};
+use crate::store::EventStore;
+use crate::store::fixture::created;
+use crate::task::TaskState;
 
 #[tokio::test]
 async fn a_second_daemon_on_the_same_directory_is_refused() {
@@ -43,6 +51,39 @@ fn a_socket_path_is_checked_against_the_limit() {
         SOCKET_PATH_LIMIT + 1
     );
     assert!(message.contains(&lengths), "{message}");
+}
+
+/// Nobody asks for it, and no client is there.
+#[tokio::test]
+async fn a_daemon_looks_again_at_what_the_system_did_not_say_at_its_start() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    let mut daemon = Daemon::start(&nook).await.unwrap();
+    let repo = TestRepo::init(home.path().join("repo"));
+    home.register_project("app", repo.path());
+    let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
+    let id = store.create_task(|_| created("nook/1")).unwrap().id;
+    let leader = Leader {
+        // No process has an ID as high as this.
+        pgid: i32::MAX.unsigned_abs(),
+        started: Some("then".to_owned()),
+        mark: None,
+    };
+    let started = ProcessGroupStarted::new(leader, boot_id().unwrap(), None);
+    store.record_process_group(id, started).unwrap();
+    daemon.recovered = recover_without_an_answer(&nook).await;
+    assert_eq!(store.task(id).unwrap().state, TaskState::Preparing);
+
+    let runs = tokio::spawn(daemon.run());
+
+    let ends = async {
+        while store.task(id).unwrap().state != TaskState::Error {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    let in_time = tokio::time::timeout(Duration::from_secs(60), ends).await;
+    in_time.expect("the task ends");
+    runs.abort();
 }
 
 #[tokio::test]

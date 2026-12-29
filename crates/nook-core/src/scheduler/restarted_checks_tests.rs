@@ -22,7 +22,7 @@ use crate::task::{TaskId, TaskState};
 
 /// The agent adds a file. The gate `test` has this command and limit. The gate `slow` runs until
 /// something is in the file `go` in `home`, so that the daemon can be killed meanwhile.
-fn nook_toml(home: &Path, test: &str, limit: &str) -> String {
+pub(super) fn nook_toml(home: &Path, test: &str, limit: &str) -> String {
     let go = home.join("go");
     let slow = wait_until_written(&format!("'{}'", go.display()));
     format!(
@@ -54,7 +54,7 @@ async fn slow_runs(app: &App, id: TaskId) {
 }
 
 /// Waits until `slow` of the task runs, and kills the daemon: nothing records how the task ends.
-async fn kill_during_slow(app: &App, id: TaskId) {
+pub(super) async fn kill_during_slow(app: &App, id: TaskId) {
     slow_runs(app, id).await;
     kill(app).await;
     let task = app.open_store().task(id).unwrap();

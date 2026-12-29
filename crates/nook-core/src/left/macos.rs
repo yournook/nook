@@ -9,10 +9,10 @@ use std::io::{self, PipeReader, PipeWriter};
 use std::os::fd::{AsFd as _, OwnedFd};
 use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{Output, Stdio};
 use std::time::Duration;
 
-use super::group::Asked;
+use super::group::{Asked, Listed};
 use super::stop::Running;
 use crate::event::LeftProcess;
 use crate::git::output_in_group;
@@ -124,22 +124,61 @@ pub(super) fn process_now(id: u32) -> Option<LeftProcess> {
     String::from_utf8_lossy(&listed).lines().find_map(process)
 }
 
-/// Like [`running`], but without any environment, which takes `ps` a second call.
-pub(super) async fn listed() -> io::Result<Vec<Running>> {
-    let processes = output_of("/bin/ps", &["-Aww", "-o", COLUMNS]).await?;
-    let listed = processes
-        .lines()
-        .filter_map(process)
-        .map(|process| Running {
-            process,
-            environment: String::new(),
-        });
-    Ok(listed.collect())
+/// All processes, without those that have exited. Without their arguments, `ps` is several times as fast.
+pub(super) async fn listed() -> io::Result<Vec<Listed>> {
+    let output = finished("/bin/ps", &["-A", "-o", "pid=,pgid=,stat="]).await?;
+    // It lists what there is, so it does not fail because a process has ended.
+    if !output.status.success() {
+        return Err(io::Error::other(format!("ps failed: {}", output.status)));
+    }
+    listed_in(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// The processes in what `ps` prints for [`listed`]. Fails if a line is another one, because the list is
+/// not whole then.
+fn listed_in(printed: &str) -> io::Result<Vec<Listed>> {
+    let mut listed = Vec::new();
+    for line in printed.lines() {
+        let mut fields = line.split_whitespace();
+        let mut id = || fields.next()?.parse().ok();
+        let (Some(id), Some(group), Some(state)) = (id(), id(), fields.next()) else {
+            return Err(io::Error::other(format!("ps lists {line:?}")));
+        };
+        if !state.starts_with('Z') {
+            listed.push(Listed { id, group });
+        }
+    }
+    Ok(listed)
+}
+
+/// The process `id`, unless it has exited or `ps` does not say it. Its environment takes `ps` a second
+/// call, so it is only there if it `shows` that. It fails if `ps` does not say it.
+pub(super) async fn with_environment(
+    id: u32,
+    shows: bool,
+) -> Option<(LeftProcess, io::Result<String>)> {
+    let process = process_with(id).await?;
+    if !shows {
+        return Some((process, Ok(String::new())));
+    }
+    let args = ["-Eww", "-o", "command=", "-p", &id.to_string()];
+    let environment = output_of("/bin/ps", &args).await.and_then(|whole| {
+        let is_other = || io::Error::other("the process has another command by now");
+        environment_in(&whole, &process).ok_or_else(is_other)
+    });
+    Some((process, environment))
+}
+
+/// The environment of `process` in what `ps -E` prints as its command, or `None` if that has another
+/// command: it has ended or started another program since `process` was read.
+fn environment_in(whole: &str, process: &LeftProcess) -> Option<String> {
+    let environment = whole.trim_start().strip_prefix(&process.command)?;
+    Some(environment.trim().to_owned())
 }
 
 /// Every process, without those that have exited.
 pub(super) async fn running() -> io::Result<Vec<Running>> {
-    let processes = listed().await?;
+    let processes = output_of("/bin/ps", &["-Aww", "-o", COLUMNS]).await?;
     // It prints the environment right after the arguments. Without them, an argument that
     // names the worktree would count.
     let args = ["-AEww", "-o", "pid=,command="];
@@ -148,13 +187,13 @@ pub(super) async fn running() -> io::Result<Vec<Running>> {
         .lines()
         .filter_map(|line| line.trim_start().split_once(' '))
         .collect();
-    let running = processes.into_iter().map(|Running { process, .. }| {
+    let running = processes.lines().filter_map(process).map(|process| {
         // It has no line, or one with another command, if it has ended or started another program
         // since the first call. It is listed all the same, or it would count as ended.
         let whole = with_environment.get(&*process.pid.to_string());
-        let environment = whole.and_then(|whole| whole.trim_start().strip_prefix(&process.command));
+        let environment = whole.and_then(|whole| environment_in(whole, &process));
         Running {
-            environment: environment.unwrap_or_default().trim_start().to_owned(),
+            environment: environment.unwrap_or_default(),
             process,
         }
     });
@@ -215,6 +254,12 @@ fn command(program: &str, args: &[&str]) -> std::process::Command {
 /// What `program` prints. Its exit code says nothing: `lsof` and `ps` fail if one of many
 /// processes has ended meanwhile.
 async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
+    let output = finished(program, args).await?;
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The output of `program`, once it has ended.
+async fn finished(program: &str, args: &[&str]) -> io::Result<Output> {
     /// `lsof` can hang on a network drive that does not answer.
     const LIMIT: Duration = Duration::from_secs(20);
 
@@ -225,10 +270,9 @@ async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
         .stderr(Stdio::null())
         .kill_on_drop(true);
     let child = crate::spawn::spawn(&mut command)?;
-    let output = tokio::time::timeout(LIMIT, child.wait_with_output())
+    tokio::time::timeout(LIMIT, child.wait_with_output())
         .await
-        .map_err(|_| io::Error::other(format!("{program} did not end in {LIMIT:?}")))??;
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+        .map_err(|_| io::Error::other(format!("{program} did not end in {LIMIT:?}")))?
 }
 
 /// The mark of each named pipe in `files`, the output of `lsof -F pfti`, with the process that has it

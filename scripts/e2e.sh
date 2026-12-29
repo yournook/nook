@@ -248,9 +248,9 @@ leave_out() {
 }
 
 # wait_for <command...>: waits until the command succeeds, and ends the case if it does not. The
-# limit is long, because many cases run at once, and only a mistake reaches it.
+# limit is long, because many cases run at once, also on a slow computer, and only a mistake reaches it.
 wait_for() {
-    local end=$((SECONDS + 60))
+    local end=$((SECONDS + 120))
     until "$@" >/dev/null 2>&1; do
         if [[ $SECONDS -ge $end ]]; then
             echo "NOT OK: waited in vain for: $*"
@@ -975,7 +975,8 @@ EOF
     wait_for is_gone "$agent"
     wait_for is_gone "$setup"
     wait_for is_gone "$gate"
-    look 1
+    # On a busy machine, the daemon only knows after its start that nothing is left of the task.
+    wait_for is_task 1 '.state != "preparing"'
     expect_json "the task that was prepared is an error, which Nook leaves to a person" \
         '.state == "error" and .next_start == null and .auto_retries.had == 0'
 
@@ -1034,7 +1035,7 @@ EOF
     wait_for has_lines 2 "$HOME/started"
     nook daemon stop
     nook daemon start
-    look 2
+    wait_for is_task 2 '.state != "running"'
     expect_json "after nook daemon stop, the agent does not start again" \
         '.state == "error" and .next_start == null and .auto_retries.had == 0'
     rm "$HOME/hold"

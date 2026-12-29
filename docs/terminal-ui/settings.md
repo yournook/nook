@@ -32,7 +32,7 @@ hints = true   # the last row lists keys
 - **If the file is gone, empty, or no TOML** while the terminal UI is open, the settings in use stay, and it says so once. When it starts with a file that is no TOML, nothing in the file counts.
 - **It belongs to you**, so a repository cannot have these settings in its `nook.toml`, and cannot name another file. [An agent is kept from changing it](../security-model.md#what-an-agent-is-refused) as it is from changing `~/.nook/nook.toml`.
 
-The same file has the keys, in `[keys.board]`. [Change the keys](keys.md) has their format and every name. A key whose line is wrong or missing now is the default at once, also in an open terminal UI.
+The same file has the keys, in `[keys.board]` and a table for each window. [Change the keys](keys.md) has their format and every name. A key whose line is wrong or missing now is the default at once, also in an open terminal UI.
 
 A table such as `[tui.notify]` or `[gui.notify]` is for a value that only the terminal UI or only a graphical one uses. Today that is possible only for [the keys](keys.md#for-only-one-of-the-two), and a message says so. All other tables are for both.
 

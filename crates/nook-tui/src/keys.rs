@@ -1,7 +1,7 @@
-//! The keys of the board that a person can change, as they are in use: what each does, and how
-//! a text names it. Which there are is said by the table of the [core](KeyAction).
+//! The keys that a person can change, as they are in use: what each does, and how a text names it.
+//! Which there are is said by the table of the [core](KeyAction).
 
-use nook_core::ui_settings::{Code, Key, KeyAction, Keys, Screen};
+use nook_core::ui_settings::{Code, Key, KeyAction, Keys, Screen, Window};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::action::Action;
@@ -101,7 +101,15 @@ pub(crate) fn label(keys: &Keys, action: KeyAction) -> String {
     key
 }
 
-/// The same for a text that has to say something: without a key, what else does it.
+/// The [`label`] of `action` in a conversation, where the user stops typing first if they are.
+pub(crate) fn after_typing(keys: &Keys, action: KeyAction, is_typing: bool) -> String {
+    match label(keys, action) {
+        key if is_typing && !key.is_empty() => format!("ctrl+g {key}"),
+        key => key,
+    }
+}
+
+/// The [`label`] of `action` for a text that has to say something: without a key, what else does it.
 pub(crate) fn name(keys: &Keys, action: KeyAction) -> String {
     let key = label(keys, action);
     match command(action) {
@@ -109,7 +117,11 @@ pub(crate) fn name(keys: &Keys, action: KeyAction) -> String {
         // It leaves nook on every screen.
         _ if action == KeyAction::Leave => "ctrl+c".to_owned(),
         Some(command) => format!(":{command}"),
-        None => "no key".to_owned(),
+        // The list of keys still has it.
+        None => match keys.of(KeyAction::Menu).first() {
+            Some(menu) => format!("an entry after {menu}"),
+            None => "no key".to_owned(),
+        },
     }
 }
 
@@ -122,29 +134,55 @@ pub(crate) fn pair(keys: &Keys, first: KeyAction, second: KeyAction) -> String {
     }
 }
 
-/// Which keys press `key` of the list of projects from the board, as the beginning of a sentence.
-pub(crate) fn in_the_list(keys: &Keys, key: &str) -> String {
-    match label(keys, KeyAction::Projects) {
-        to if to.is_empty() => format!("In the list of projects, {key}"),
-        to => format!("{to} and then {key}"),
+/// Which keys do `action` of the list of projects from the board, as the beginning of a sentence
+/// that says what it `does`.
+pub(crate) fn in_the_list(keys: &Keys, action: KeyAction, does: &str) -> String {
+    let key = name(&keys.on(Window::Projects), action);
+    match label(&keys.on(Window::Board), KeyAction::Projects) {
+        to if to.is_empty() => format!("In the list of projects, {key} {does}"),
+        to => format!("{to} and then {key} {does}"),
     }
 }
 
-/// The keys that only `move` things, with the one that finds after them if it has one.
-pub(crate) fn with_find(keys: &Keys, moves: &str) -> String {
-    match label(keys, KeyAction::Find) {
-        key if key.is_empty() => moves.to_owned(),
-        key => format!("{moves}  {key} find"),
+/// The key that goes on in an open conversation, which two actions do there.
+pub(crate) fn goes_on(keys: &Keys) -> String {
+    match label(keys, KeyAction::Talk) {
+        key if key.is_empty() => name(keys, KeyAction::Open),
+        key => key,
     }
+}
+
+/// What the keys of two actions that only move do, for the last row. Empty if one has no key.
+pub(crate) fn moving(keys: &Keys, both: [KeyAction; 2], does: &str) -> String {
+    match both.map(|action| keys.of(action).first()) {
+        [Some(first), Some(second)] => format!("{first} {second} {does}"),
+        _ => String::new(),
+    }
+}
+
+/// What the keys that only move do, with the one that finds after them if it has one.
+pub(crate) fn with_find(keys: &Keys, moves: &[String]) -> String {
+    let find = match label(keys, KeyAction::Find) {
+        key if key.is_empty() => key,
+        key => format!("{key} find"),
+    };
+    let mut all = moves.to_vec();
+    all.push(find);
+    all.retain(|it| !it.is_empty());
+    all.join("  ")
 }
 
 /// `text` with the key of each action that it has in angle brackets, such as `<approve>`, or the
-/// [`pair`] of two, such as `<half_down/half_up>`.
+/// [`pair`] of two, such as `<half_down/half_up>`. One such as `<board.talk>` is that of a window,
+/// whichever `keys` are.
 pub(crate) fn fill(keys: &Keys, text: &str) -> String {
     let mut parts = text.split('<');
     let mut filled = parts.next().unwrap_or_default().to_owned();
     for part in parts {
         let (verbs, after) = part.split_once('>').unwrap_or((part, ""));
+        let (of, verbs) = verbs.split_once('.').unwrap_or(("", verbs));
+        let of = Window::ALL.into_iter().find(|window| window.name() == of);
+        let keys = &of.map_or_else(|| keys.clone(), |window| keys.on(window));
         let mut actions = verbs.split('/').filter_map(KeyAction::named);
         filled += &match (actions.next(), actions.next()) {
             (Some(first), Some(second)) => pair(keys, first, second),
@@ -157,35 +195,38 @@ pub(crate) fn fill(keys: &Keys, text: &str) -> String {
 }
 
 impl App {
-    /// The screen that has the keys, if none of a dialog or a field is above it.
-    fn screen(&self) -> Option<Screen> {
-        match self.top() {
-            Top::Board => Some(Screen::Board),
-            Top::Details => Some(Screen::Details),
-            Top::Closed => Some(Screen::Closed),
-            Top::Lead => Some(Screen::Lead),
-            Top::Projects => Some(Screen::Projects),
-            Top::Talk => Some(match &self.talk {
-                Some(talk) if talk.is_open() => Screen::Talk,
-                _ => Screen::Ended,
-            }),
-            _ => None,
+    /// What is in front, below a dialog or a field if one is open.
+    fn in_front(&self) -> Screen {
+        match &self.talk {
+            _ if self.lead.is_some() => Screen::Lead,
+            _ if self.list_has_keys() => Screen::Projects,
+            Some(talk) if talk.is_open() => Screen::Talk,
+            Some(_) => Screen::Ended,
+            None if self.details.is_some() => Screen::Details,
+            None if self.closed.is_some() => Screen::Closed,
+            None => Screen::Board,
         }
     }
 
-    /// The screen whose actions a key or a click does here. While an agent works, one about the
-    /// result says why nothing can be decided yet.
-    fn screen_of_actions(&self) -> Option<Screen> {
-        self.screen().map(|screen| match screen {
-            Screen::Talk => Screen::Ended,
-            _ => screen,
-        })
+    /// The screen that has the keys, if none of a dialog or a field is above it.
+    fn screen(&self) -> Option<Screen> {
+        let has_keys = matches!(
+            self.top(),
+            Top::Board | Top::Details | Top::Closed | Top::Lead | Top::Projects | Top::Talk
+        );
+        has_keys.then(|| self.in_front())
+    }
+
+    /// The keys in use where the user is.
+    pub(crate) fn keys(&self) -> Keys {
+        self.settings.keys().on(self.in_front().window())
     }
 
     /// What the key `event` does here, if that is something that can have another key.
     pub(crate) fn action_of(&self, event: KeyEvent) -> Option<KeyAction> {
-        let (key, screen) = (named(event)?, self.screen_of_actions()?);
-        if self.screen()?.has_for_itself(key) {
+        let (key, screen) = (named(event)?, self.screen()?);
+        if self.types_to_the_lead() {
+            // Only a click comes here then, on a button for a key of the lead.
             return None;
         }
         let kept = self.kept().filter(|_| screen == Screen::Closed);
@@ -194,7 +235,12 @@ impl App {
             (None, Some(details)) => details.search.is_some(),
             (None, None) => self.search.is_some(),
         };
-        let action = self.settings.keys().action(screen, key, searches)?;
+        let does = |screen| self.settings.keys().action(screen, key, searches);
+        let action = match screen {
+            // While an agent works, one about the result says why nothing can be decided yet.
+            Screen::Talk => does(screen).or_else(|| does(Screen::Ended)),
+            _ => does(screen),
+        }?;
         kept.is_none_or(|view| Self::works_in_kept(view, action))
             .then_some(action)
     }
@@ -204,7 +250,7 @@ impl App {
         match press {
             Press::Key(key) => self.key(key),
             // What is behind the list of projects can still be clicked, and does nothing then.
-            Press::Do(action) if self.screen_of_actions().is_some_and(|it| action.works(it)) => {
+            Press::Do(action) if self.screen().is_some_and(|it| it.window().has(action)) => {
                 self.bottom = Bottom::Keys;
                 self.perform(action);
             }
@@ -214,11 +260,22 @@ impl App {
 
     /// Does `action` on the screen that has the keys.
     pub(crate) fn perform(&mut self, action: KeyAction) {
+        let is_done = match self.in_front() {
+            Screen::Board => false,
+            Screen::Details => self.details_does(action),
+            Screen::Closed => self.closed_does(action),
+            Screen::Talk | Screen::Ended => self.talk_does(action),
+            Screen::Lead => self.lead_does(action),
+            Screen::Projects => self.projects_does(action),
+        };
+        if is_done {
+            return;
+        }
         match action {
             KeyAction::Menu => self.open_menu(),
             KeyAction::Help => self.open_help(),
             // Without a key of its own, only `ctrl+c` can answer the question.
-            KeyAction::Leave if self.settings.keys().of(action).is_empty() => {
+            KeyAction::Leave if self.keys().of(action).is_empty() => {
                 self.bottom = Bottom::Leave(LeaveKey::CtrlC);
             }
             KeyAction::Leave => self.bottom = Bottom::Leave(LeaveKey::Q),
@@ -286,6 +343,19 @@ impl App {
                     self.act(action, "");
                 }
             }
+            // Only a window does these, and not in each of its states.
+            KeyAction::Back
+            | KeyAction::OtherOutput
+            | KeyAction::OtherPart
+            | KeyAction::Decided
+            | KeyAction::Finish
+            | KeyAction::Clear
+            | KeyAction::AddProject
+            | KeyAction::EditProject
+            | KeyAction::StopProject
+            | KeyAction::AllowRetries
+            | KeyAction::Fold
+            | KeyAction::RemoveProject => {}
         }
     }
 }

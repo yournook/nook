@@ -150,7 +150,7 @@ impl Drawn<'_> {
         lines.extend(self.wrapped(empty, dim, EMPTY_ROWS));
         if Action::Retry.is_possible(self.overview) {
             let instead = "esc, then <retry>, starts a new conversation instead.";
-            lines.extend(self.all(&[(&fill(self.app.settings.keys(), instead), dim)]));
+            lines.extend(self.all(&[(&fill(&self.app.keys(), instead), dim)]));
         }
         lines
     }

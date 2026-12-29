@@ -1,5 +1,5 @@
 use super::super::{InUse, Look, Source, check};
-use super::{Code, Key, KeyAction, Keys, OWN, ROWS, Reader, Screen, parse};
+use super::{Code, FIXED, Key, KeyAction, KeyName, Keys, ROWS, Reader, Screen, Window, parse};
 
 fn problems(file: &str) -> Vec<String> {
     let all = check(file);
@@ -13,12 +13,20 @@ fn keys(file: &str) -> Keys {
     InUse::begin(&look, Ok([].into())).0.keys().clone()
 }
 
-/// The actions whose keys are not their defaults, as the file has them.
+/// The actions whose keys are not their defaults, as the file has them. Those of a window have its
+/// name before them.
 fn changed(file: &str) -> Vec<String> {
     let all = Keys::default().changed(&keys(file));
     all.iter()
-        .map(|(action, keys)| format!("{} = {keys}", action.verb()))
+        .map(|(name, keys)| format!("{name} = {keys}"))
+        .map(|line| line.replace("keys.board.", "").replace("keys.", ""))
         .collect()
+}
+
+/// What `action` has in `window`.
+fn of(keys: &Keys, window: Window, action: KeyAction) -> Vec<String> {
+    let keys = keys.on(window);
+    keys.of(action).iter().map(ToString::to_string).collect()
 }
 
 fn key(text: &str) -> Key {
@@ -29,17 +37,20 @@ fn key(text: &str) -> Key {
 #[test]
 fn no_default_is_wrong_or_does_two_things_on_one_screen() {
     let mut lines = vec!["[keys.board]".to_owned()];
-    for (action, written, source) in Keys::default().all() {
+    for (KeyName { action, .. }, written, source) in Keys::default().all() {
         assert_eq!(source, Source::Default);
         let row = &ROWS[action as usize];
         assert_eq!(
             Keys::default().of(action).len(),
             row.keys.len(),
-            "{action}: a default is no key"
+            "{}: a default is no key",
+            action.verb()
         );
         assert_eq!(KeyAction::named(row.verb), Some(action));
         lines.push(format!("{} = {written}", action.verb()));
     }
+    // Without a table that differs, each has one row.
+    assert_eq!(lines.len(), 1 + KeyAction::ALL.len());
     let file = lines.join("\n");
     // As lines, all of them are checked against each other and the keys of each screen.
     assert_eq!(problems(&file), [""; 0]);
@@ -48,7 +59,7 @@ fn no_default_is_wrong_or_does_two_things_on_one_screen() {
 
 #[test]
 fn the_keys_of_a_screen_are_written_as_a_key_is_shown() {
-    for (screen, own) in OWN {
+    for (screen, own) in FIXED {
         for name in own.split(' ') {
             assert_eq!(key(name).to_string(), name, "{screen}");
         }
@@ -173,11 +184,6 @@ fn each_way_in_which_a_key_can_be_wrong_is_said_with_its_line_and_the_default_st
             "[\"w\", 1]",
             "expected a key or a list of keys, found integer".to_owned(),
         ),
-        // `e` of the details.
-        (
-            "\"e\"",
-            "e does something else in the details of a task".to_owned(),
-        ),
         ("\"7\"", "7 does something else on the board".to_owned()),
     ] {
         let file = format!("[keys.board]\nmerge = \"w\"\napprove = {value}\n");
@@ -199,21 +205,30 @@ fn a_name_or_a_table_that_is_unknown_is_said_and_the_rest_applies() {
         [keys.board]\n\
         aprove = \"x\"\n\
         reject = \"R\"\n\
-        [keys.details]\n\
+        [keys.detail]\n\
         back = \"x\"\n\
         [tui.notify]\n\
         sound = false\n\
         [gui]\n\
-        keys = 1\n";
-    let only = "only the table [keys.board] can have keys yet";
+        keys = 1\n\
+        [tui.keys]\n\
+        lead = \"x\"\n\
+        [keys.details]\n\
+        aprove = \"x\"\n\
+        fold = \"x\"\n";
+    let known = "unknown name, expected one of: board, details, closed, talk, lead, projects";
+    let all = "unknown name. `nook ui` lists all of them";
     assert_eq!(
         problems(file),
         [
-            format!("2: keys.approve: {only}"),
-            "4: keys.board.aprove: unknown name. `nook ui` lists all of them".to_owned(),
-            format!("6: keys.details: {only}"),
+            format!("2: keys.approve: {known}"),
+            format!("4: keys.board.aprove: {all}"),
+            format!("6: keys.detail: {known}"),
             "8: tui.notify: only keys can be for the terminal UI or the GUI alone yet".to_owned(),
             "11: gui.keys: expected a table, found integer".to_owned(),
+            "13: tui.keys.lead: expected a table, found string".to_owned(),
+            format!("15: keys.details.aprove: {all}"),
+            "16: keys.details.fold: it does nothing in the details of a task".to_owned(),
         ]
     );
     assert_eq!(changed(file), ["reject = \"R\""]);
@@ -289,14 +304,223 @@ fn a_new_task_and_the_next_match_can_share_a_key_and_take_turns() {
 fn what_is_never_on_one_screen_can_have_one_key() {
     // The list of projects has `n`, and `new` does not work there.
     assert!(!KeyAction::New.works(Screen::Projects));
-    // An agent has no key of these while it works.
+    // Nothing can be decided while an agent works, so `decided` keeps its key.
     let file = "[keys.board]\nreject = \"a\"\napprove = \"r\"\n";
     assert_eq!(problems(file), [""; 0]);
+    let talks = keys(file);
+    let does = |screen| talks.action(screen, key("a"), false);
+    assert_eq!(does(Screen::Talk), Some(KeyAction::Decided));
+    assert_eq!(does(Screen::Ended), Some(KeyAction::Reject));
     // These can be done while it works.
     for action in ["stop", "close_pull_request"] {
         let file = format!("[keys.board]\n{action} = \"a\"\napprove = \"w\"\n");
-        let why = "a does something else in the conversation with an agent";
+        let why = "it has a now, so keys.talk.decided has no key";
         assert_eq!(problems(&file), [format!("2: keys.board.{action}: {why}")]);
+    }
+    // Also in one table, and the default of what is never possible beside it stays.
+    let file = "[keys.board]\napprove = \"z\"\n";
+    assert_eq!(problems(file), [""; 0]);
+    let fold = of(&keys(file), Window::Projects, KeyAction::Fold);
+    assert_eq!(fold, ["z"]);
+    let file = "[keys.board]\napprove = \"x\"\nfold = \"x\"\n";
+    assert_eq!(problems(file), [""; 0]);
+    // One key can do two things in two windows.
+    let file = "[keys.details]\nother_output = \"x\"\n[keys.projects]\nfold = \"x\"\n";
+    assert_eq!(problems(file), [""; 0]);
+    assert_eq!(
+        changed(file),
+        ["details.other_output = \"x\"", "projects.fold = \"x\""]
+    );
+}
+
+/// `docs/terminal-ui/keys.md#where-they-count`
+#[test]
+fn a_key_of_a_window_wins_there_and_nowhere_else() {
+    let file = "\
+        [keys.board]\n\
+        approve = \"w\"\n\
+        fold = \"y\"\n\
+        [keys.details]\n\
+        approve = \"e\"\n\
+        other_output = \"a\"\n\
+        [keys.closed]\n\
+        approve = []\n";
+    assert_eq!(problems(file), [""; 0]);
+    let used = keys(file);
+    let approve = |window| of(&used, window, KeyAction::Approve);
+    assert_eq!(approve(Window::Board), ["w"]);
+    assert_eq!(approve(Window::Details), ["e"]);
+    assert_eq!(approve(Window::Closed), [""; 0]);
+    assert_eq!(approve(Window::Talk), ["w"]);
+    // Where it does nothing, a text still names it as it is where it does something.
+    assert_eq!(approve(Window::Lead), ["w"]);
+    for window in Window::ALL {
+        assert_eq!(of(&used, window, KeyAction::Fold), ["y"], "{window}");
+        let other = of(&used, window, KeyAction::OtherOutput);
+        assert_eq!(other, ["a"], "{window}");
+    }
+    let on = |screen, text| used.action(screen, key(text), false);
+    assert_eq!(on(Screen::Details, "e"), Some(KeyAction::Approve));
+    assert_eq!(on(Screen::Details, "a"), Some(KeyAction::OtherOutput));
+    assert_eq!(on(Screen::Details, "w"), None);
+    assert_eq!(on(Screen::Board, "w"), Some(KeyAction::Approve));
+    assert_eq!(on(Screen::Closed, "w"), None);
+
+    let rows: Vec<_> = { used.all() }
+        .filter(|(.., source)| *source != Source::Default)
+        .map(|(name, keys, source)| format!("{name} = {keys} {source}"))
+        .collect();
+    let line = |text: &str, line| format!("{text} ~/.nook/ui.toml, line {line}");
+    assert_eq!(
+        rows,
+        [
+            line("keys.board.approve = \"w\"", 2),
+            line("keys.details.approve = \"e\"", 5),
+            line("keys.closed.approve = []", 8),
+            line("keys.details.other_output = \"a\"", 6),
+            line("keys.projects.fold = \"y\"", 3),
+        ]
+    );
+}
+
+/// `docs/terminal-ui/keys.md#one-key-for-two-actions`
+#[test]
+fn a_key_for_all_windows_does_not_count_where_a_window_has_it_for_something_else() {
+    let file = "\
+        [keys.board]\n\
+        down = \"x\"\n\
+        [keys.details]\n\
+        other_output = \"x\"\n";
+    let has = "x is the key of keys.details.other_output in line 4";
+    let there = "so it does not count in the details of a task";
+    assert_eq!(
+        problems(file),
+        [format!("2: keys.board.down: {has}, {there}")]
+    );
+    let used = keys(file);
+    let down = |window| of(&used, window, KeyAction::Down);
+    assert_eq!(down(Window::Board), ["x"]);
+    assert_eq!(down(Window::Lead), ["x"]);
+    assert_eq!(down(Window::Details), ["j", "down"]);
+
+    // In one table, the first counts, and the second is left out everywhere.
+    let file = "[keys.details]\nother_output = \"x\"\napprove = \"x\"\n";
+    let has = "x is the key of keys.details.other_output in line 2";
+    assert_eq!(problems(file), [format!("3: keys.details.approve: {has}")]);
+    assert_eq!(changed(file), ["details.other_output = \"x\""]);
+}
+
+/// `docs/terminal-ui/keys.md#one-key-for-two-actions`
+#[test]
+fn what_has_no_key_in_only_some_windows_is_said_with_them() {
+    // `approve` keeps its key everywhere else.
+    let file = "[keys.details]\nother_output = \"a\"\n";
+    let lost = "it has a now, so keys.board.approve has no key";
+    assert_eq!(
+        problems(file),
+        [format!(
+            "2: keys.details.other_output: {lost} in the details of a task"
+        )]
+    );
+    assert_eq!(
+        changed(file),
+        ["details.approve = []", "details.other_output = \"a\""]
+    );
+    // A key for all windows is taken in each, also where its action does nothing.
+    let file = "[keys.board]\nusage = \"a\"\n";
+    let lost = "it has a now, so keys.board.approve has no key";
+    assert_eq!(problems(file), [format!("2: keys.board.usage: {lost}")]);
+    assert_eq!(
+        of(&keys(file), Window::Details, KeyAction::Approve),
+        [""; 0]
+    );
+    // One that a window changes back is free there.
+    let file = "[keys.board]\napprove = \"r\"\n[keys.details]\napprove = \"a\"\n";
+    let lost = "2: keys.board.approve: it has r now, so keys.board.reject has no key";
+    assert_eq!(
+        problems(file),
+        [
+            format!("{lost} in the conversation with an agent"),
+            format!("{lost} in the list of the closed tasks"),
+            format!("{lost} on the board"),
+        ]
+    );
+    assert_eq!(of(&keys(file), Window::Details, KeyAction::Reject), ["r"]);
+    // The two states of a conversation have one table.
+    let file = "[keys.talk]\nother_part = \"f\"\n";
+    let lost = "2: keys.talk.other_part: it has f now, so";
+    assert_eq!(
+        problems(file),
+        [
+            format!("{lost} keys.board.fix has no key in the conversation with an agent"),
+            format!("{lost} keys.talk.finish has no key"),
+        ]
+    );
+}
+
+/// `docs/terminal-ui/keys.md#for-only-one-of-the-two`
+#[test]
+fn a_key_of_the_terminal_ui_alone_wins_over_one_of_a_window() {
+    let file = "\
+        [keys.details]\n\
+        approve = \"w\"\n\
+        reject = \"x\"\n\
+        [tui.keys.board]\n\
+        approve = \"y\"\n\
+        fix = \"z\"\n\
+        [tui.keys.details]\n\
+        fix = \"R\"\n";
+    assert_eq!(problems(file), [""; 0]);
+    let used = keys(file);
+    let details = |action| of(&used, Window::Details, action);
+    assert_eq!(details(KeyAction::Approve), ["y"]);
+    assert_eq!(details(KeyAction::Reject), ["x"]);
+    assert_eq!(details(KeyAction::Fix), ["R"]);
+    assert_eq!(of(&used, Window::Board, KeyAction::Fix), ["z"]);
+}
+
+/// `docs/terminal-ui/keys.md#where-they-count`
+#[test]
+fn what_is_fixed_in_a_window_is_free_in_the_others() {
+    let refused = |file: &str| problems(file).pop().unwrap_or_default();
+    for (table, action, text, where_it_is) in [
+        (
+            "board",
+            "talk",
+            "ctrl+g",
+            "in the conversation with an agent",
+        ),
+        ("lead", "clear", "ctrl+g", "in the conversation with a lead"),
+        (
+            "talk",
+            "finish",
+            "ctrl+g",
+            "in the conversation with an agent",
+        ),
+        (
+            "talk",
+            "approve",
+            "ctrl+g",
+            "in the conversation with an agent",
+        ),
+        ("projects", "fold", "0", "in the list of projects"),
+        ("board", "find", "9", "on the board"),
+    ] {
+        let file = format!("[keys.{table}]\n{action} = \"{text}\"\n");
+        let why = format!("{text} does something else {where_it_is}");
+        assert_eq!(refused(&file), format!("2: keys.{table}.{action}: {why}"));
+        assert_eq!(changed(&file), [""; 0]);
+    }
+    for (table, action, text) in [
+        ("board", "usage", "ctrl+g"),
+        ("details", "approve", "ctrl+g"),
+        ("details", "approve", "7"),
+    ] {
+        let file = format!("[keys.{table}]\n{action} = \"{text}\"\n");
+        assert_eq!(refused(&file), "");
+        let found = KeyAction::named(action).unwrap();
+        let window = Window::ALL.into_iter().find(|it| it.name() == table);
+        assert_eq!(of(&keys(&file), window.unwrap(), found), [text]);
     }
 }
 
@@ -351,7 +575,7 @@ fn a_key_that_macos_keeps_can_stand_beside_another_one() {
     let used = keys(file);
     let (_, written, source) = used
         .all()
-        .find(|(action, ..)| *action == KeyAction::NextProject)
+        .find(|(name, ..)| name.action == KeyAction::NextProject)
         .unwrap();
     assert_eq!(written, "[\"ctrl+n\", \"ctrl+down\"]");
     assert_eq!(source, Source::File(2));
@@ -374,7 +598,7 @@ fn a_change_of_the_keys_is_said_and_they_stay_while_the_file_cannot_be_used() {
     let look = |text: &str| Look::Text(text.to_owned());
     let mut settings = InUse::begin(&look(""), Ok([].into())).0;
     let mut change = |text: &str| settings.change(&look(text), Ok([].into()));
-    let approve = |keys: &str| vec![(KeyAction::Approve, keys.to_owned())];
+    let approve = |keys: &str| vec![(KeyName::from(KeyAction::Approve), keys.to_owned())];
 
     let first = change("[keys.board]\napprove = \"w\"\n");
     assert_eq!(first.took_keys, approve("\"w\""));
@@ -393,15 +617,50 @@ fn a_change_of_the_keys_is_said_and_they_stay_while_the_file_cannot_be_used() {
     assert_eq!(second.took_keys, approve("\"a\""));
     assert_eq!(second.wrong.len(), 1);
 
+    // A window that has the same as before says nothing, and one that loses its line does.
+    let of_details = |keys: &str| {
+        let (window, action) = (Window::Details, KeyAction::Approve);
+        vec![(KeyName { window, action }, keys.to_owned())]
+    };
+    let own = change("[keys.details]\napprove = \"y\"\n");
+    assert_eq!(own.took_keys, of_details("\"y\""));
+    let both = change("[keys.board]\napprove = \"w\"\n[keys.details]\napprove = \"y\"\n");
+    assert_eq!(both.took_keys, approve("\"w\""));
+    let gone = change("[keys.board]\napprove = \"w\"\n");
+    assert_eq!(gone.took_keys, of_details("\"w\""));
+
     // Nobody has read the first one yet.
     let mut other = first.clone();
-    other.took_keys.push((KeyAction::Drop, "\"d\"".to_owned()));
+    let dropped = (KeyName::from(KeyAction::Drop), "\"d\"".to_owned());
+    other.took_keys.push(dropped.clone());
+    other.took_keys.extend(of_details("\"y\""));
     let both = other.and_then(second);
-    let expected = vec![
-        (KeyAction::Drop, "\"d\"".to_owned()),
-        (KeyAction::Approve, "\"a\"".to_owned()),
-    ];
+    let mut expected = vec![dropped];
+    expected.extend(of_details("\"y\""));
+    expected.extend(approve("\"a\""));
     assert_eq!(both.took_keys, expected);
+}
+
+/// `docs/terminal-ui/keys.md#where-they-count`
+#[test]
+fn the_documentation_names_every_table_and_its_examples_can_be_used() {
+    let page = include_str!("../../../../../docs/terminal-ui/keys.md");
+    let tables: Vec<_> = page
+        .lines()
+        .filter_map(|line| line.strip_prefix("| `[keys."))
+        .map(|line| line.split(']').next().unwrap())
+        .collect();
+    assert_eq!(tables, Window::ALL.map(Window::name));
+    let examples: Vec<_> = page
+        .split("```toml\n")
+        .skip(1)
+        .map(|after| after.split("```").next().unwrap())
+        .collect();
+    assert_eq!(examples.len(), 2);
+    for example in examples {
+        assert_eq!(problems(example), [""; 0], "{example}");
+        assert_ne!(changed(example).len(), 0);
+    }
 }
 
 /// `docs/terminal-ui/keys.md#every-name`
@@ -410,15 +669,22 @@ fn the_documentation_has_every_name_with_its_keys_and_what_it_does() {
     let page = include_str!("../../../../../docs/terminal-ui/keys.md");
     let rows: Vec<_> = page
         .lines()
-        .filter(|line| line.starts_with("| `"))
+        .filter(|line| line.starts_with("| `") && !line.starts_with("| `["))
         .collect();
     let expected: Vec<_> = Keys::default()
         .all()
-        .map(|(action, ..)| {
+        .map(|(KeyName { action, .. }, ..)| {
             let keys = Keys::default().of(action).to_vec();
             let keys: Vec<_> = keys.iter().map(|key| format!("`{key}`")).collect();
+            let windows = action.windows();
+            let windows = if windows == Window::ALL {
+                "all".to_owned()
+            } else {
+                let names: Vec<_> = windows.into_iter().map(Window::name).collect();
+                names.join(", ")
+            };
             format!(
-                "| `{}` | {} | {} |",
+                "| `{}` | {} | {} | {windows} |",
                 action.verb(),
                 keys.join(", "),
                 action.label()

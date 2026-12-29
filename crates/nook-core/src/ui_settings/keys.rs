@@ -1,15 +1,19 @@
-//! The keys that a person can change, from `[keys.board]` of `~/.nook/ui.toml`.
+//! The keys that a person can change, from `[keys.board]` and the tables of the other windows in
+//! `~/.nook/ui.toml`.
 //! `docs/terminal-ui/keys.md` has the format and every name.
 //!
 //! [`KeyAction`] is the one table of what they do. Pressing, the row of keys, the list of keys,
 //! the help, and `nook ui` all read it, so none of them has a letter of its own.
+
+mod in_use;
 
 use std::fmt;
 
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use super::Source;
+use super::unknown;
+pub use in_use::{KeyName, Keys, Window};
 
 /// Where a key is pressed. One key does one thing on each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,35 +45,21 @@ impl fmt::Display for Screen {
     }
 }
 
-/// The keys that each screen has for itself. They cannot be changed yet.
-const OWN: [(Screen, &str); 7] = [
+/// What does something on a screen without being an action, so that no action can have it there.
+const FIXED: [(Screen, &str); 5] = [
     (Board, "0 1 2 3 4 5 6 7 8 9"),
-    (
-        Details,
-        "q j k g G h l e enter down up left right home end ctrl+d ctrl+u",
-    ),
-    (Closed, "q j k g G enter down up home end ctrl+d ctrl+u"),
-    (
-        Talk,
-        "q j k g G d a f enter down up home end ctrl+d ctrl+u ctrl+g",
-    ),
-    (Ended, "q j k g G d down up home end ctrl+d ctrl+u"),
-    (
-        Lead,
-        "q j k g G d i c enter down up home end ctrl+d ctrl+u ctrl+g",
-    ),
-    (
-        Projects,
-        "0 1 2 3 4 5 6 7 8 9 j k g G h l i n e s r z D enter down up left right home end",
-    ),
+    (Projects, "0 1 2 3 4 5 6 7 8 9"),
+    (Talk, "ctrl+g"),
+    // What can be done then says why it cannot be done while the agent works, with the same key.
+    (Ended, "ctrl+g"),
+    (Lead, "ctrl+g"),
 ];
 
 impl Screen {
     /// Whether `key` does something here that cannot be changed.
-    #[must_use]
-    pub fn has_for_itself(self, key: Key) -> bool {
+    fn has_for_itself(self, key: Key) -> bool {
         let name = key.to_string();
-        let mut all = OWN.iter().filter(|(screen, _)| *screen == self);
+        let mut all = FIXED.iter().filter(|(screen, _)| *screen == self);
         all.any(|(_, keys)| keys.split(' ').any(|own| own == name))
     }
 }
@@ -81,6 +71,15 @@ const TASK: &[Screen] = &[Board, Details, Closed, Talk, Ended];
 const RESULT: &[Screen] = &[Board, Details, Closed, Ended];
 const SEARCH: &[Screen] = &[Board, Details, Closed];
 const LISTS: &[Screen] = &[Board, Projects];
+/// What a key closes.
+const WINDOWS: &[Screen] = &[Details, Closed, Talk, Ended, Lead];
+/// Where something moves by half of its height.
+const LONG: &[Screen] = &[Board, Details, Closed, Talk, Ended, Lead];
+const SIDES: &[Screen] = &[Board, Details, Projects];
+/// Where there is something to open, or to go on with.
+const OPENS: &[Screen] = &[Board, Details, Closed, Talk, Lead, Projects];
+/// What has another part beside its terminal.
+const PARTS: &[Screen] = &[Talk, Ended, Lead];
 
 struct Row {
     verb: &'static str,
@@ -91,7 +90,7 @@ struct Row {
 
 macro_rules! actions {
     ($($name:ident $verb:literal $keys:expr, $on:expr, $label:literal;)*) => {
-        /// Something that a key of `[keys.board]` does.
+        /// Something that a key does, in one window or in several.
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub enum KeyAction {
             $($name),*
@@ -115,15 +114,16 @@ actions! {
     Menu "menu" ["space"], EVERYWHERE, "the list of keys";
     Help "help" ["?"], EVERYWHERE, "the help";
     Leave "leave" ["q"], LISTS, "leave nook, pressed twice";
-    Open "open" ["enter"], &[Board], "open the task";
-    Down "down" ["j", "down"], &[Board], "the next card";
-    Up "up" ["k", "up"], &[Board], "the previous card";
-    Left "left" ["h", "left"], &[Board], "the column at the left, or the projects";
-    Right "right" ["l", "right"], &[Board], "the column at the right";
-    First "first" ["g", "home"], &[Board], "the first card";
-    Last "last" ["G", "end"], &[Board], "the last card";
-    HalfDown "half_down" ["ctrl+d"], &[Board], "3 cards down";
-    HalfUp "half_up" ["ctrl+u"], &[Board], "3 cards up";
+    Open "open" ["enter"], OPENS, "open what is chosen, or go on with it";
+    Back "back" ["q"], WINDOWS, "one step back";
+    Down "down" ["j", "down"], EVERYWHERE, "one down";
+    Up "up" ["k", "up"], EVERYWHERE, "one up";
+    Left "left" ["h", "left"], SIDES, "to the left, or back from the projects";
+    Right "right" ["l", "right"], SIDES, "to the right";
+    First "first" ["g", "home"], EVERYWHERE, "to the first, or to the start";
+    Last "last" ["G", "end"], EVERYWHERE, "to the last, or to the end";
+    HalfDown "half_down" ["ctrl+d"], LONG, "3 cards or half of the height down";
+    HalfUp "half_up" ["ctrl+u"], LONG, "3 cards or half of the height up";
     NextNeeding "next_needing" ["tab"], &[Board, Details], "the next task that needs you";
     PreviousNeeding "previous_needing" ["shift+tab"], &[Board, Details], "the one before";
     Projects "projects" ["ctrl+p"], LISTS, "go to the list of projects, or back";
@@ -140,7 +140,7 @@ actions! {
     PreviousMatch "previous_match" ["N"], SEARCH, "the previous match, during a search";
     New "new" ["n"], TASK, "a new task";
     Command "command" [":"], TASK, "type a command";
-    Talk "talk" ["i"], TASK, "talk to an agent or a lead";
+    Talk "talk" ["i"], EVERYWHERE, "talk to an agent or a lead";
     Asked "asked" ["o"], TASK, "what the task was asked";
     Page "page" ["O"], TASK, "open the pull request or the issue on GitHub";
     Number "number" ["P"], TASK, "show the pull request or the issue";
@@ -161,6 +161,17 @@ actions! {
     // Also while an agent talks about a task that has one already.
     ClosePullRequest "close_pull_request" ["X"], TASK, "close the pull request";
     Drop "drop" ["D"], TASK, "drop the task";
+    OtherOutput "other_output" ["e"], &[Details], "the other output of a log";
+    OtherPart "other_part" ["d"], PARTS, "the changes or the notes, or the terminal again";
+    Decided "decided" ["a"], &[Screen::Talk], "mark the task as decided, or not";
+    Finish "finish" ["f"], &[Screen::Talk], "end the conversation";
+    Clear "clear" ["c"], &[Lead], "clear the conversation";
+    AddProject "add_project" ["n"], &[Screen::Projects], "add a project";
+    EditProject "edit_project" ["e"], &[Screen::Projects], "change the name and the group";
+    StopProject "stop_project" ["s"], &[Screen::Projects], "stop the project, or start it again";
+    AllowRetries "allow_retries" ["r"], &[Screen::Projects], "allow the retries of the project again";
+    Fold "fold" ["z"], &[Screen::Projects], "fold or unfold the group";
+    RemoveProject "remove_project" ["D"], &[Screen::Projects], "remove the project or the group";
 }
 
 impl KeyAction {
@@ -168,7 +179,7 @@ impl KeyAction {
         &ROWS[self as usize]
     }
 
-    /// The action that the file calls `keys.board.<verb>`.
+    /// The action that every table of the file calls `verb`.
     #[must_use]
     pub fn named(verb: &str) -> Option<Self> {
         Self::ALL.iter().copied().find(|it| it.verb() == verb)
@@ -194,22 +205,6 @@ impl KeyAction {
         let keys = self.row().keys.iter();
         keys.filter_map(|key| parse(key, Reader::Terminal).ok())
             .collect()
-    }
-
-    /// Whether one key cannot do both.
-    fn excludes(self, other: Self) -> bool {
-        let takes_turns = |a, b| (a, b) == (Self::New, Self::NextMatch);
-        self != other
-            && !takes_turns(self, other)
-            && !takes_turns(other, self)
-            && self.row().on.iter().any(|&screen| other.works(screen))
-    }
-}
-
-/// As the file has it.
-impl fmt::Display for KeyAction {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "keys.board.{}", self.verb())
     }
 }
 
@@ -385,6 +380,8 @@ fn as_written(keys: &[Key]) -> String {
 /// A line of the file that gives an action its keys.
 #[derive(Debug)]
 struct Line {
+    /// The one of its table.
+    window: Window,
     action: KeyAction,
     keys: Vec<Key>,
     /// Where it begins in the file.
@@ -411,33 +408,39 @@ pub(super) struct Found {
 impl Found {
     /// Takes in a table of keys, whose name is `name`, such as `tui.keys`.
     pub(super) fn add(&mut self, of: Of, name: &str, at: usize, value: &DeValue<'_>) {
-        let Some(screens) = value.as_table() else {
+        let Some(windows) = value.as_table() else {
             let found = value.type_str();
             let what = format!("{name}: expected a table, found {found}");
             self.problems.push((at, what));
             return;
         };
-        for (screen, value) in screens {
-            let name = format!("{name}.{}", screen.get_ref());
-            match value.get_ref().as_table() {
-                Some(actions) if screen.get_ref() == "board" => {
-                    self.add_actions(of, &name, actions);
+        for (window, value) in windows {
+            let (at, window, value) = (window.span().start, window.get_ref(), value.get_ref());
+            let name = format!("{name}.{window}");
+            let known = Window::ALL.into_iter().find(|it| it.name() == window);
+            let why = match (known, value.as_table()) {
+                (Some(window), Some(actions)) => {
+                    self.add_actions(of, window, &name, actions);
+                    continue;
                 }
-                _ => {
-                    let what = format!("{name}: only the table [keys.board] can have keys yet");
-                    self.problems.push((screen.span().start, what));
-                }
-            }
+                (Some(_), None) => format!("expected a table, found {}", value.type_str()),
+                (None, _) => unknown(&Window::ALL.map(Window::name)),
+            };
+            self.problems.push((at, format!("{name}: {why}")));
         }
     }
 
-    fn add_actions(&mut self, of: Of, name: &str, actions: &DeTable<'_>) {
+    fn add_actions(&mut self, of: Of, window: Window, name: &str, actions: &DeTable<'_>) {
         for (verb, value) in actions {
             let (at, verb) = (verb.span().start, verb.get_ref());
-            let action = KeyAction::named(verb)
-                .ok_or_else(|| "unknown name. `nook ui` lists all of them".to_owned());
+            let action = match KeyAction::named(verb) {
+                Some(action) if window.has(action) => Ok(action),
+                Some(_) => Err(format!("it does nothing {window}")),
+                None => Err("unknown name. `nook ui` lists all of them".to_owned()),
+            };
             match action.and_then(|action| Ok((action, keys_in(value, of)?))) {
                 Ok((action, keys)) => self.lines.push(Line {
+                    window,
                     action,
                     keys,
                     at,
@@ -445,54 +448,6 @@ impl Found {
                 }),
                 Err(why) => self.problems.push((at, format!("{name}.{verb}: {why}"))),
             }
-        }
-    }
-
-    /// Which keys are in use then. A line that clashes with one before it is left out, and what
-    /// has no line keeps those of its defaults that no line took.
-    pub(super) fn settle(&mut self, line_of: impl Fn(usize) -> usize) -> Keys {
-        self.lines.retain(|line| line.of != Of::Gui);
-        self.lines.sort_by_key(|line| (line.of, line.at));
-        let mut taken: Vec<Line> = Vec::new();
-        for line in self.lines.drain(..) {
-            if taken.iter().any(|other| other.action == line.action) {
-                continue;
-            }
-            if let Some(why) = clash(&line, &taken, &line_of) {
-                let what = format!("{}: {why}", line.action);
-                self.problems.push((line.at, what));
-            } else {
-                taken.push(line);
-            }
-        }
-        let used = KeyAction::ALL.iter().map(|&action| {
-            if let Some(line) = taken.iter().find(|line| line.action == action) {
-                return (line.keys.clone(), Source::File(line_of(line.at)));
-            }
-            let line_with = |key: &Key| {
-                let mut lines = taken.iter();
-                lines.find(|line| line.action.excludes(action) && line.keys.contains(key))
-            };
-            let defaults = action.defaults();
-            let free = defaults.iter().copied();
-            let free: Vec<_> = free.filter(|key| line_with(key).is_none()).collect();
-            let mut lost = defaults.iter();
-            let lost = lost.find_map(|key| Some((key, line_with(key)?)));
-            // One that macOS keeps is of no use alone, as in a line.
-            if let Some((key, line)) = lost.filter(|_| free.iter().all(is_kept_by_macos)) {
-                let has = if free.is_empty() {
-                    "no key".to_owned()
-                } else {
-                    let left = as_written(&free);
-                    format!("only {left}, which macOS keeps for itself")
-                };
-                let what = format!("{}: it has {key} now, so {action} has {has}", line.action);
-                self.problems.push((line.at, what));
-            }
-            (free, Source::Default)
-        });
-        Keys {
-            used: used.collect(),
         }
     }
 }
@@ -518,70 +473,6 @@ fn keys_in(value: &Spanned<DeValue<'_>>, of: Of) -> Result<Vec<Key>, String> {
         return Err(format!("{keys}: {why}"));
     }
     Ok(keys)
-}
-
-/// Why `line` cannot be used beside those `taken` before it.
-fn clash(line: &Line, taken: &[Line], line_of: impl Fn(usize) -> usize) -> Option<String> {
-    line.keys.iter().find_map(|key| {
-        let mut screens = line.action.row().on.iter();
-        if let Some(screen) = screens.find(|screen| screen.has_for_itself(*key)) {
-            return Some(format!("{key} does something else {screen}"));
-        }
-        let mut others = taken.iter().filter(|it| it.action.excludes(line.action));
-        let other = others.find(|it| it.keys.contains(key))?;
-        let (action, line) = (other.action, line_of(other.at));
-        Some(format!("{key} is the key of {action} in line {line}"))
-    })
-}
-
-/// The keys in use.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Keys {
-    /// In the order of [`KeyAction::ALL`].
-    used: Vec<(Vec<Key>, Source)>,
-}
-
-impl Default for Keys {
-    fn default() -> Self {
-        Found::default().settle(|at| at)
-    }
-}
-
-impl Keys {
-    #[must_use]
-    pub fn of(&self, action: KeyAction) -> &[Key] {
-        &self.used[action as usize].0
-    }
-
-    /// Every action with its keys as the file would have them, and where they come from.
-    pub fn all(&self) -> impl Iterator<Item = (KeyAction, String, Source)> {
-        let used = KeyAction::ALL.iter().zip(&self.used);
-        used.map(|(&action, (keys, source))| (action, as_written(keys), *source))
-    }
-
-    /// What `key` does on `screen`, where something is searched for if `searches`.
-    #[must_use]
-    pub fn action(&self, screen: Screen, key: Key, searches: bool) -> Option<KeyAction> {
-        let mut all = KeyAction::ALL.iter().copied();
-        all.find(|&action| {
-            action.works(screen)
-                && (action != KeyAction::NextMatch || searches)
-                && self.of(action).contains(&key)
-        })
-    }
-
-    /// The actions that have other keys in `now`, with those.
-    pub(super) fn changed(&self, now: &Self) -> Vec<(KeyAction, String)> {
-        let both = self.all().zip(now.all());
-        both.filter(|((_, before, _), (_, now, _))| before != now)
-            .map(|(_, (action, keys, _))| (action, keys))
-            .collect()
-    }
-
-    pub(super) fn use_the_file(&self) -> bool {
-        let mut used = self.used.iter();
-        used.any(|(_, source)| matches!(source, Source::File(_)))
-    }
 }
 
 #[cfg(test)]

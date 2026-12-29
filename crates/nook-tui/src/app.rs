@@ -13,7 +13,7 @@ use nook_core::project::ProjectName;
 use nook_core::protocol::{LeadMark, Response, TaskActivity};
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{NotClosed, Task, TaskId, TaskState};
-use nook_core::ui_settings::{InUse, KeyAction, Keys, Said, Setting};
+use nook_core::ui_settings::{InUse, KeyAction, Keys, Said, Setting, Window};
 use nook_core::usage::Usage;
 use ratatui::layout::Position;
 
@@ -847,9 +847,10 @@ impl App {
             if let Some(told) = live.disk() {
                 details.take_disk(told.of(details.task));
             }
-            details.show_conflicts(live);
-            details.relate(live, now);
-            details.settle(number);
+            let keys = &self.settings.keys().on(Window::Details);
+            details.show_conflicts(live, keys);
+            details.relate(live, now, keys);
+            details.settle(number, keys);
             details.note_looked(&mut self.spaces.shown_mut().looked);
         }
     }

@@ -84,7 +84,8 @@ impl App {
         self.use_settings();
         if let Bottom::Message(text) | Bottom::Done { text, .. } | Bottom::Wrong(text) =
             &self.bottom
-            && { said.took_keys.iter() }.any(|(action, _)| names(text, &label(&keys, *action)))
+            && { said.took_keys.iter() }
+                .any(|(it, _)| names(text, &label(&keys.on(it.window), it.action)))
         {
             // It would tell the user to press a key that does something else by now.
             self.bottom = Bottom::Keys;
@@ -151,7 +152,7 @@ fn message(said: &Said) -> Option<Bottom> {
     let settings = said.took.iter();
     let settings = settings.map(|(setting, is_on)| format!("{setting} = {is_on}"));
     let keys = said.took_keys.iter();
-    let keys = keys.map(|(action, keys)| format!("{action} = {keys}"));
+    let keys = keys.map(|(name, keys)| format!("{name} = {keys}"));
     let took = settings.chain(keys).collect::<Vec<_>>().join(", ");
     if let Some(wrong) = first_of(&said.wrong) {
         return Some(Bottom::Wrong(if took.is_empty() {

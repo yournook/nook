@@ -40,8 +40,8 @@ pub fn run(args: &UiArgs) -> anyhow::Result<ExitCode> {
         let value = format!("{setting} = {}", used.is_on);
         [value, used.source.to_string()]
     });
-    let of_keys = settings.keys().all().map(|(action, keys, source)| {
-        let value = format!("{action} = {keys}");
+    let of_keys = settings.keys().all().map(|(name, keys, source)| {
+        let value = format!("{name} = {keys}");
         [value, source.to_string()]
     });
     let [of_settings, of_keys] =

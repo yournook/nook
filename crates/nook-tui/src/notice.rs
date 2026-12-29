@@ -4,11 +4,12 @@ use std::time::Duration;
 
 use nook_core::retry_stop::RetryStop;
 use nook_core::stop::Stop;
+use nook_core::ui_settings::KeyAction;
 use ratatui::layout::Rect;
 
 use crate::agree_view;
 use crate::app::{App, Link};
-use crate::keys::in_the_list;
+use crate::keys::{in_the_list, name};
 use crate::project_form::stop_sentence;
 use crate::retry_stop;
 use crate::space::Space;
@@ -78,23 +79,22 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, mut row: Rect, at: usize) {
         }
         Notice::Stop(space, stop) => {
             let said = named(app, space, &stop_sentence(stop));
-            let keys = (
-                "Choose it in the list, and s starts it again.",
-                "s starts it again.",
+            let ends = (KeyAction::StopProject, "starts it again.");
+            let said = stopped(
+                app,
+                ("■", &said),
+                ("Choose it in the list, and", ends),
+                room,
             );
-            (stopped(app, ("■", &said), keys, room), Hue::Yellow)
+            (said, Hue::Yellow)
         }
         Notice::RetryStop(space, stop) => {
             let said = named(app, space, &retry_stop::sentence_of(*stop));
-            let keys = (
-                // Shorter than the other one, so that 80 columns still say what is stopped.
-                "In the list, r allows them again.",
-                "r allows them again.",
-            );
-            (
-                stopped(app, (retry_stop::MARK, &said), keys, room),
-                Hue::Yellow,
-            )
+            let ends = (KeyAction::AllowRetries, "allows them again.");
+            // Shorter than the other one, so that 80 columns still say what is stopped.
+            let keys = ("In the list,", ends);
+            let said = stopped(app, (retry_stop::MARK, &said), keys, room);
+            (said, Hue::Yellow)
         }
         Notice::Issues => return agree_view::line(app, ui, row),
     };
@@ -109,17 +109,23 @@ fn named(app: &App, space: &Space, said: &str) -> String {
     project.map_or_else(|| said.to_owned(), |label| format!("{label}: {said}"))
 }
 
-/// What is `said` after its `mark`, cut so that the keys that end the stop are seen in `room`
-/// columns. They are those for the board of a group, where the project has to be chosen first,
-/// and for the list of projects. On the board of one project, the key of the list is before those.
-fn stopped(app: &App, (mark, said): (&str, &str), keys: (&str, &str), room: u16) -> String {
-    let (in_a_group, there) = keys;
+/// What is `said` after its `mark`, cut so that the key that ends the stop is seen in `room`
+/// columns, with what it does. On the board of a group, where the project has to be chosen first,
+/// something else is before it, and on that of one project the key of the list.
+fn stopped(
+    app: &App,
+    (mark, said): (&str, &str),
+    (in_a_group, (action, does)): (&str, (KeyAction, &str)),
+    room: u16,
+) -> String {
+    let keys = app.settings.keys();
+    let key = name(keys, action);
     let keys = if app.spaces.shown_group().is_some() {
-        in_a_group.to_owned()
+        format!("{in_a_group} {key} {does}")
     } else if app.list_has_keys() {
-        there.to_owned()
+        format!("{key} {does}")
     } else {
-        in_the_list(app.settings.keys(), there)
+        in_the_list(keys, action, does)
     };
     let room = usize::from(room).saturating_sub(width(&keys) + 4);
     format!("{mark} {}. {keys}", fit(said, room))

@@ -16,7 +16,7 @@ use crate::app::{App, Board, Bottom, Group, Layout, LeaveKey, Link};
 use crate::canvas::Canvas;
 use crate::card::{self, CARD_HEIGHT, Standing, age, fit_reason, reason, text_styles, title};
 use crate::form_view::centered;
-use crate::keys::name;
+use crate::keys::{fill, name};
 use crate::motion::{Mark, Motion};
 use crate::number::Numbered;
 use crate::parts::{Button, Look, columns, message, scrolled};
@@ -342,7 +342,7 @@ fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
         ui.hits.extend(count.does.map(|does| (place, does)));
     }
 
-    let help = Button::of(app.settings.keys(), KeyAction::Help, "help");
+    let help = Button::of(&app.keys(), KeyAction::Help, "help");
     let help_width = help.width() + 1;
     let has_help = rest.width >= help_width + 2 + project_keeps;
     let mut room = rest;
@@ -368,8 +368,9 @@ fn empty(app: &App, ui: &mut Ui<'_>, area: Rect) {
     let has_projects = !app.spaces.is_empty();
     let link = &app.spaces.shown().link;
     let connecting = app.machine.connecting();
+    let adds = fill(&app.keys(), "No projects yet. <add_project> adds one.");
     let text = match link {
-        _ if !has_projects => "No projects yet. n adds one.",
+        _ if !has_projects => &adds,
         Link::Connecting => &connecting,
         Link::Live => "No open tasks.",
         Link::Lost(_) | Link::Refused(_) | Link::OtherVersion => return,
@@ -933,7 +934,7 @@ fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
 /// it. Without hints, what is said is in the last row too, and the field is also `left` cells in.
 /// Returns where the cursor belongs, if a field is open.
 fn bottom(app: &mut App, ui: &mut Ui<'_>, mut last: Rect, left: u16) -> Option<(u16, u16)> {
-    let theme = app.theme;
+    let (theme, keys) = (app.theme, app.keys());
     let above = ui.last_rows() - 1;
     if let Bottom::TalkTo(to) = &app.bottom {
         if above == 0 {
@@ -974,7 +975,7 @@ fn bottom(app: &mut App, ui: &mut Ui<'_>, mut last: Rect, left: u16) -> Option<(
         }
         Bottom::Leave(key) => {
             let name = match key {
-                LeaveKey::Q => name(app.settings.keys(), KeyAction::Leave),
+                LeaveKey::Q => name(&keys, KeyAction::Leave),
                 LeaveKey::CtrlC => "ctrl+c".to_owned(),
             };
             let question = format!("Press {name} again to leave nook. The tasks keep running.");

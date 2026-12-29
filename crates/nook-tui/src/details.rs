@@ -577,12 +577,17 @@ impl Details {
 
     /// Makes the text that of the chosen item. `number` was not used
     /// before.
-    pub(crate) fn settle(&mut self, number: u64) {
+    pub(crate) fn settle(&mut self, number: u64, keys: &Keys) {
         let Some(item) = self.current() else {
             self.text = None;
             return;
         };
-        let (id, show) = (item.id.clone(), item.show.clone());
+        let (id, mut show) = (item.id.clone(), item.show.clone());
+        if let (Some(_), Show::Text(text)) = (&item.page, &mut show) {
+            // With the keys in the text, it goes to the next reason.
+            let opens = fill(keys, "\n\n<open> in the list opens it in the browser.");
+            text.push_str(&opens);
+        }
         if let Some(text) = &mut self.text
             && text.item == id
         {

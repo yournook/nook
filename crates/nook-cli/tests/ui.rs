@@ -97,7 +97,8 @@ fn the_settings_are_listed_with_where_each_comes_from() {
     fixture.write("nook.toml", "[clipboard]\ncopy = false\n");
     fixture.write(
         "ui.toml",
-        "[notify]\nsound = false\n[screen]\nmotion = 1\n[keys.board]\napprove = \"r\"\n",
+        "[notify]\nsound = false\n[screen]\nmotion = 1\n[keys.board]\napprove = \"r\"\n\
+         [keys.lead]\ndown = \"e\"\nclear = \"x\"\n",
     );
     let used = "\
         notify.desktop = true   the default\n\
@@ -116,6 +117,17 @@ fn the_settings_are_listed_with_where_each_comes_from() {
         assert_eq!(settings, expected, "{args:?}");
         let approve = "keys.board.approve = \"r\": ~/.nook/ui.toml, line 6".to_owned();
         assert!(keys.contains(&approve) && keys.contains(&default("reject = []")));
+        // A window has a row of its own only for what differs there, after the one for all.
+        let mut rows = keys.iter().filter(|it| it.contains(".down = "));
+        assert_eq!(
+            rows.next(),
+            Some(&default("down = [\"j\", \"down\"]")),
+            "{keys:?}"
+        );
+        let of_lead = "keys.lead.down = \"e\": ~/.nook/ui.toml, line 8".to_owned();
+        assert_eq!((rows.next(), rows.next()), (Some(&of_lead), None));
+        let clear = "keys.lead.clear = \"x\": ~/.nook/ui.toml, line 9".to_owned();
+        assert!(keys.contains(&clear));
     }
     // Nothing of this needs a daemon.
     assert!(!fixture.file("daemon.sock").exists());

@@ -633,7 +633,7 @@ impl App {
             let why = if let Some(error) = what_is_missing {
                 sentence(&error.to_string())
             } else if action == Action::Prompt {
-                prompt_form::why_not(overview, self.settings.keys())
+                prompt_form::why_not(overview, &self.keys())
             } else if action == Action::NoResume {
                 no_resume::why_not(id)
             } else if is_fix {
@@ -1299,7 +1299,7 @@ impl App {
         if let Some(open) = self.form.take_if(|open| open.number == form) {
             self.go_on(open, response, goes_on);
         }
-        let said = said(purpose, response, goes_on, self.settings.keys());
+        let said = said(purpose, response, goes_on, &self.keys());
         if let (Purpose::Act(Action::Drop, task), Bottom::Message(text)) = (purpose, &said) {
             self.ask_behind(project.clone(), task, Wants::Offer(text.clone()));
         }

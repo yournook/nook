@@ -140,7 +140,11 @@ const PROJECTS: Page = Page {
             says("+2", "Tasks that need you elsewhere."),
             colored("!", "No connection. The numbers are old.", Hue::Red),
             // The page has no row left for a key that is only there after `□`.
-            colored("■ □", "Stopped (s), only its retries (r).", Hue::Yellow),
+            colored(
+                "■ □",
+                "Stopped (<stop_project>), only its retries (<allow_retries>).",
+                Hue::Yellow,
+            ),
         ],
         &[
             says(
@@ -153,11 +157,11 @@ const PROJECTS: Page = Page {
                 "ctrl+1-9",
                 "The same, also from the board.",
             ),
-            says("i", "In the list: talks to its lead."),
-            says("n +", "In the list: adds a repository."),
-            says("e", "In the list: its name, its group."),
-            says("s", "In the list: stops or starts it."),
-            says("D", "Removes it there. Deletes nothing."),
+            says("<projects.talk>", "In the list: talks to its lead."),
+            says("<add_project> +", "In the list: adds a repository."),
+            says("<edit_project>", "In the list: its name, its group."),
+            says("<stop_project>", "In the list: stops or starts it."),
+            says("<remove_project>", "Removes it there. Deletes nothing."),
         ],
     ],
 };
@@ -169,12 +173,12 @@ const GROUPS: Page = Page {
         &[
             says("group", "Has a board with all their tasks."),
             says("11", "The first project of group 1."),
-            says("z ▾ ▸", "In the list: hides or shows them."),
+            says("<fold> ▾ ▸", "In the list: hides or shows them."),
             says(
-                "e",
+                "<edit_project>",
                 "In the list: puts a project into a group, or renames a group.",
             ),
-            says("D", "In the list: removes only the group."),
+            says("<remove_project>", "In the list: removes only the group."),
         ],
         &[
             says(
@@ -294,7 +298,7 @@ const DECISIONS: Page = Page {
             Hue::Red,
         ),
         says("<asked>", "What every run was asked and told."),
-        says("e", "Shows the other output of a log."),
+        says("<other_output>", "Shows the other output of a log."),
     ]],
 };
 
@@ -303,26 +307,26 @@ const TALKING: Page = Page {
     address: "terminal-ui/talking.md",
     groups: &[
         &[
-            says("<talk>", "Opens it (board: <talk> t), or types."),
+            says("<talk.talk>", "Opens it (board: <board.talk> t), or types."),
             says(
                 "ctrl+g",
                 "Stops typing, so nook has the keys. Until then the agent gets \
                          them all.",
             ),
-            says("d", "Shows the changes, or goes back."),
-            says("a", "Marks it as decided, for yourself."),
+            says("<talk.other_part>", "Shows the changes, or goes back."),
+            says("<decided>", "Marks it as decided, for yourself."),
             says(
-                "f",
+                "<finish>",
                 "Ends the conversation. Then the gates run, and if they pass, \
                          a PR opens. If you said nothing and nothing changed, all \
                          is as before.",
             ),
-            says("q", "Only leaves. The agent goes on."),
+            says("<talk.back>", "Only leaves. The agent goes on."),
         ],
         &[
             colored("⠹ working", "The agent is busy.", Hue::Mauve),
             says("? undecided", "The agent is quiet: your turn."),
-            colored("✓ decided", "You pressed a.", Hue::Green),
+            colored("✓ decided", "You pressed <decided>.", Hue::Green),
         ],
     ],
 };
@@ -333,14 +337,17 @@ const LEAD: Page = Page {
     groups: &[
         &[
             colored("◆ lead", "An agent that belongs to no task.", Hue::Mauve),
-            says("i", "In the list: talks to it."),
-            says("<talk> p, <talk> g", "On the board: project, group."),
+            says("<projects.talk>", "In the list: talks to it."),
+            says(
+                "<board.talk> p, <board.talk> g",
+                "On the board: project, group.",
+            ),
         ],
         &[
             says("ctrl+g", "Stops typing to the lead."),
-            says("d", "Shows the notes, or goes back."),
-            says("c", "Clears the conversation."),
-            says("q", "Only leaves. The lead goes on."),
+            says("<lead.other_part>", "Shows the notes, or goes back."),
+            says("<clear>", "Clears the conversation."),
+            says("<lead.back>", "Only leaves. The lead goes on."),
         ],
         &[
             colored("▸", "It works.", Hue::Blue),
@@ -432,7 +439,7 @@ const KEYS: Page = Page {
             says("<help>", "Explains the words and marks."),
             says("<open>", "Opens what is chosen."),
             says("<usage>", "How much of your plan is used."),
-            says("q esc", "Goes one step back."),
+            says("<back> esc", "Goes one step back."),
             says(
                 "ctrl+c x2",
                 "Leaves nook. On the board, <leave> <leave> too.",
@@ -447,7 +454,7 @@ const KEYS: Page = Page {
             says_only(
                 Only::WithOthers(STEPS),
                 "<left> <down> <up> <right>",
-                "Move on the board.",
+                "Move.",
             ),
             says("<first/last>", "Go to the first, and to the last."),
             says("<half_down/half_up>", "Moves further down, or up."),
@@ -531,7 +538,7 @@ impl App {
     /// Does what `key` does while the help shows `topic`.
     pub(crate) fn help_key(&mut self, topic: Topic, key: KeyEvent) {
         // The key that opened it closes it too, unless it does something else here.
-        let has_opened = has(self.settings.keys(), KeyAction::Help, key);
+        let has_opened = has(&self.keys(), KeyAction::Help, key);
         if !key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
             if has_opened {
                 self.help = None;

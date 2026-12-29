@@ -149,7 +149,7 @@ impl App {
         };
         if let Bottom::Leave(asked) = self.bottom {
             // The file can take the key away while the question is there, which names `ctrl+c` then.
-            let has_key = !self.settings.keys().of(KeyAction::Leave).is_empty();
+            let has_key = !self.keys().of(KeyAction::Leave).is_empty();
             let asked = if has_key { asked } else { LeaveKey::CtrlC };
             if pressed == Some(asked) {
                 self.leave = true;
@@ -199,7 +199,6 @@ impl App {
             Top::Field => self.field_key(key),
             Top::Lead if modified && control => self.lead_control(key.code),
             Top::Talk if modified && control => self.talk_control(key.code),
-            Top::Details | Top::Closed if modified && control => self.half_page(key.code),
             _ if modified => {}
             Top::Lead => self.lead_key(key.code),
             Top::TalkTo => {
@@ -208,8 +207,8 @@ impl App {
                 }
             }
             Top::Talk => self.talk_key(key.code),
-            Top::Details => self.details_key(key),
-            Top::Closed => self.closed_key(key),
+            Top::Details => self.details_key(key.code),
+            Top::Closed => self.closed_key(key.code),
             Top::Menu | Top::Board => self.board_key(key, digits),
         }
     }
@@ -234,48 +233,47 @@ impl App {
         }
     }
 
-    /// `ctrl+d` and `ctrl+u` move the text of the details, whichever part has the
-    /// keys, and in the list of the closed tasks by half of its height.
-    fn half_page(&mut self, code: KeyCode) {
-        let down = match code {
-            KeyCode::Char('d') => true,
-            KeyCode::Char('u') => false,
-            _ => return,
-        };
-        if self.details.is_none() {
-            self.half_page_closed(down);
-        } else if let Some(pager) = self.details.as_mut().and_then(Details::pager) {
-            pager.half_page(down);
-        }
-    }
-
-    fn details_key(&mut self, key: KeyEvent) {
-        let reads = { self.details.as_ref() }.is_some_and(|details| details.pane == Pane::Text);
-        if key.code == KeyCode::Enter && (reads && self.show_next_reason() || self.follow_item()) {
-            return;
-        }
+    /// Does what a key does in the details that cannot be changed.
+    fn details_key(&mut self, code: KeyCode) {
         let Some(details) = &mut self.details else {
             return;
         };
-        match key.code {
+        match code {
             KeyCode::Esc if details.search.is_some() => details.search = None,
-            KeyCode::Char('q') | KeyCode::Esc => {
-                if details.pane == Pane::Text {
-                    details.pane = Pane::List;
-                } else {
-                    self.leave_details();
-                }
-            }
-            KeyCode::Char('j') | KeyCode::Down => details.move_by(1),
-            KeyCode::Char('k') | KeyCode::Up => details.move_by(-1),
-            // The second `g` of `g g` changes nothing.
-            KeyCode::Char('g') | KeyCode::Home => details.move_to_end(false),
-            KeyCode::Char('G') | KeyCode::End => details.move_to_end(true),
-            KeyCode::Char('l') | KeyCode::Right | KeyCode::Enter => details.pane = Pane::Text,
-            KeyCode::Char('h') | KeyCode::Left => details.pane = Pane::List,
-            KeyCode::Char('e') => details.switch_stream(),
+            KeyCode::Esc => self.perform(KeyAction::Back),
             code => self.other_key(code),
         }
+    }
+
+    /// Does `action` in the details. Returns whether it is one of theirs.
+    pub(crate) fn details_does(&mut self, action: KeyAction) -> bool {
+        let reads = { self.details.as_ref() }.is_some_and(|details| details.pane == Pane::Text);
+        if action == KeyAction::Open && (reads && self.show_next_reason() || self.follow_item()) {
+            return true;
+        }
+        let Some(details) = &mut self.details else {
+            return false;
+        };
+        match action {
+            KeyAction::Back if reads => details.pane = Pane::List,
+            KeyAction::Back => self.leave_details(),
+            KeyAction::Down => details.move_by(1),
+            KeyAction::Up => details.move_by(-1),
+            // The second `g` of `g g` changes nothing.
+            KeyAction::First => details.move_to_end(false),
+            KeyAction::Last => details.move_to_end(true),
+            // The text moves, whichever part has the keys.
+            KeyAction::HalfDown | KeyAction::HalfUp => {
+                if let Some(pager) = details.pager() {
+                    pager.half_page(action == KeyAction::HalfDown);
+                }
+            }
+            KeyAction::Right | KeyAction::Open => details.pane = Pane::Text,
+            KeyAction::Left => details.pane = Pane::List,
+            KeyAction::OtherOutput => details.switch_stream(),
+            _ => return false,
+        }
+        true
     }
 
     /// Offers an issue from the note that is chosen in the details, or else from the

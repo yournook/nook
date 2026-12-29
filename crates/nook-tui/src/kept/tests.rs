@@ -1,7 +1,9 @@
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use nook_core::protocol::{LeadEnd, LeadKey, LeadState, LeadStatus, Request, Response};
 use nook_core::task::TaskState;
+use nook_core::ui_settings::Look;
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 use super::{COLUMNS, MOST_BYTES, ROWS, SCROLLBACK, Screened, height};
@@ -617,8 +619,19 @@ fn a_recording_that_takes_too_long_is_given_up_and_the_command_is_named() {
     );
     let shown = in_one_line(&screen(&mut app, SIZE));
     let why = "The conversation cannot be read: it takes too long. In the directory of the project, \
-               `nook lead log 1` prints what was on its screen. enter tries again.";
+               `nook lead log 1` prints what was on its screen.";
     assert!(shown.contains(why), "{shown}");
+    assert!(shown.contains(" enter try again "), "{shown}");
+    // Without the row of keys, the text above still says how, with the key in use.
+    for (keys, says) in [("\"y\"", true), ("[]", false)] {
+        let file = format!("[screen]\nhints = false\n[keys.closed]\nopen = {keys}\n");
+        app.settings_changed(&Look::Text(file), Ok(BTreeMap::new()));
+        app.bottom = Bottom::Keys;
+        let shown = in_one_line(&screen(&mut app, SIZE));
+        assert_eq!(shown.contains(" y tries again. "), says, "{shown}");
+        assert!(!shown.contains("try again"), "{shown}");
+        assert_eq!(shown.contains("tries again"), says, "{shown}");
+    }
 }
 
 #[test]

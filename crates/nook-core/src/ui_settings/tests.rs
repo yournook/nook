@@ -93,12 +93,14 @@ fn a_line_that_is_wrong_is_named_and_left_out_and_the_others_count() {
         [[clipboard]]\ncopy = false\n\
         [screen]\nhints = false\n";
     let expected = [
-        "~/.nook/ui.toml, line 2: keys.approve: only the table [keys.board] can have keys yet",
+        "~/.nook/ui.toml, line 2: keys.approve: unknown name, expected one of: board, details, \
+         closed, talk, lead, projects",
         "~/.nook/ui.toml, line 4: notify.sound: expected a boolean, found integer",
         "~/.nook/ui.toml, line 5: notify.volume: unknown name, expected one of: desktop, sound",
         "~/.nook/ui.toml, line 7: tui.notify: only keys can be for the terminal UI or the GUI \
          alone yet",
-        "~/.nook/ui.toml, line 10: gui.keys.new: only the table [keys.board] can have keys yet",
+        "~/.nook/ui.toml, line 10: gui.keys.new: unknown name, expected one of: board, details, \
+         closed, talk, lead, projects",
         "~/.nook/ui.toml, line 11: colors: unknown name, expected one of: notify, clipboard, \
          screen, keys, tui, gui",
         "~/.nook/ui.toml, line 12: clipboard: expected a table, found array",

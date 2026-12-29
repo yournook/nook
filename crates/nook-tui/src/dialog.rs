@@ -6,8 +6,7 @@ use nook_client::clock::Now;
 use nook_core::pull_request::{PullRequestState, PullRequestUnreachable};
 use nook_core::task::Task;
 use nook_core::task::TaskState;
-use nook_core::ui_settings::{KeyAction, Keys};
-use ratatui::crossterm::event::KeyCode;
+use nook_core::ui_settings::{KeyAction, Keys, Window};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_segmentation::UnicodeSegmentation;
@@ -18,7 +17,7 @@ use crate::canvas::{Canvas, THIN};
 use crate::card::{PROJECT_NAME, Standing, age, steps, title};
 use crate::details::{Details, Item, LOOK_AT, Looked, Pane, Status, TextState, Tone, fit_about};
 use crate::doc::{LineKind, Pager, Row as TextRow};
-use crate::keys::{Press, with_find};
+use crate::keys::{Press, label, moving, with_find};
 use crate::motion::{Mark, Motion};
 use crate::number::{Numbered, link, link_in_title, link_lines};
 use crate::parts::{Button, columns, scrolled};
@@ -57,7 +56,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let project = app.names(app.spaces.shown());
     let has_page = app.page().is_some();
     let space = app.spaces.shown();
-    let keys = app.settings.keys();
+    let keys = &app.settings.keys().on(Window::Details);
     let details = app.details.as_mut()?;
     let overview = space.live.task(details.task)?;
     let frame = frame_in(screen, app.layout, &space.link)?;
@@ -109,7 +108,9 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let parts = &mut ui.within(body);
     draw_list(parts, list, details, &space.looked, hue);
     let hint = draw_text(parts, text, details, now, app.selection.as_mut());
-    draw_next(parts, text, details, &space.looked, then.as_ref(), &hint);
+    let goes_on = label(keys, KeyAction::Open);
+    let edge = (goes_on.as_str(), hint.as_str());
+    draw_next(parts, text, details, &space.looked, then.as_ref(), edge);
     // A frame without a body has its status in the last row.
     if frame.height > 4 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let (small, page_is_small) = if let Some(then) = &then {
@@ -262,17 +263,20 @@ fn keys_of(
     (others_wait, has_page): (bool, bool),
     keys: &Keys,
 ) -> (Vec<Button>, String) {
+    use KeyAction::{Down, First, HalfDown, HalfUp, Last, Up};
+    let steps = |does| moving(keys, [Down, Up], does);
+    let half = || moving(keys, [HalfDown, HalfUp], "scroll");
     let moves = match details.pane {
-        Pane::List if details.has_reasons() => "j k reason  ctrl+d ctrl+u scroll",
-        Pane::List => "j k move  ctrl+d ctrl+u scroll",
-        Pane::Text => "j k scroll  g G first, last",
+        Pane::List if details.has_reasons() => [steps("reason"), half()],
+        Pane::List => [steps("move"), half()],
+        Pane::Text => [steps("scroll"), moving(keys, [First, Last], "first, last")],
     };
-    let moves = with_find(keys, moves);
+    let moves = with_find(keys, &moves);
     let is_last = details.pane == Pane::List && details.came_from().is_none();
     let close = if is_last { "close" } else { "back" };
     let mut all = vec![
         Button::of(keys, KeyAction::Menu, "keys"),
-        Button::new(KeyCode::Char('q'), "q", close),
+        Button::of(keys, KeyAction::Back, close),
     ];
     if details.search.is_some() {
         all.push(Button::of(keys, KeyAction::NextMatch, "next match"));
@@ -290,7 +294,7 @@ fn keys_of(
         } else {
             "stderr"
         };
-        all.push(Button::new(KeyCode::Char('e'), "e", other));
+        all.push(Button::of(keys, KeyAction::OtherOutput, other));
     }
     if has_page {
         all.push(Button::of(keys, KeyAction::Page, "GitHub"));
@@ -540,14 +544,14 @@ fn draw_seen(ui: &mut Ui<'_>, mut row: Rect, seen: &[bool]) {
 }
 
 /// Says in the lower edge of the text in `area` which reason is next, or what comes after the last
-/// one. A `hint` is at the right end of that edge.
+/// one. The key that goes there is before it, and a `hint` is at the right end of that edge.
 fn draw_next(
     ui: &mut Ui<'_>,
     area: Rect,
     details: &Details,
     looked: &Looked,
     then: Option<&Then<'_>>,
-    hint: &str,
+    (key, hint): (&str, &str),
 ) {
     let theme = ui.theme();
     let has_the_keys = details.pane == Pane::Text;
@@ -572,8 +576,8 @@ fn draw_next(
     row.take_right(1);
     if let Some((_, item)) = next {
         ui.hits.push((whole, Does::NextReason));
-        if has_the_keys {
-            ui.put_next(&mut row, "enter", theme.bold(Hue::Yellow));
+        if has_the_keys && !key.is_empty() {
+            ui.put_next(&mut row, key, theme.bold(Hue::Yellow));
             row.take_left(1);
         }
         ui.put_next(&mut row, "next", theme.fg(Hue::Dim));

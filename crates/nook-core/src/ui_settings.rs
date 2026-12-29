@@ -15,7 +15,7 @@ use toml::de::{DeTable, DeValue};
 
 use crate::config::home_settings;
 use crate::paths::NookDir;
-pub use keys::{Code, Key, KeyAction, Keys, Screen};
+pub use keys::{Code, Key, KeyAction, KeyName, Keys, Screen, Window};
 use keys::{Found, Of};
 pub use move_over::move_over;
 
@@ -326,7 +326,7 @@ pub struct Said {
     /// The settings that have another value now.
     pub took: Vec<(Setting, bool)>,
     /// The actions that have other keys now, with those as the file has them.
-    pub took_keys: Vec<(KeyAction, String)>,
+    pub took_keys: Vec<(KeyName, String)>,
     /// What is wrong, each without a full stop.
     pub wrong: Vec<String>,
     /// Whether something was wrong before and nothing is now.
@@ -340,9 +340,9 @@ impl Said {
         let is_old = |(setting, _): &(Setting, bool)| next.took.iter().any(|(it, _)| it == setting);
         self.took.retain(|it| !is_old(it));
         self.took.extend(next.took);
-        let is_old = |(action, _): &(KeyAction, String)| {
+        let is_old = |(name, _): &(KeyName, String)| {
             let mut new = next.took_keys.iter();
-            new.any(|(it, _)| it == action)
+            new.any(|(it, _)| it == name)
         };
         self.took_keys.retain(|it| !is_old(it));
         self.took_keys.extend(next.took_keys);

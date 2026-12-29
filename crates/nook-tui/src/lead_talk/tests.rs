@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use nook_core::protocol::{ClearedLead, Lead, LeadState, LeadStatus, Request, Response};
 use nook_core::terminal::TerminalSize;
+use nook_core::ui_settings::KeyAction;
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
 };
@@ -11,6 +12,7 @@ use crate::app::{App, Bottom, Link};
 use crate::clipboard::Clipboard;
 use crate::fixtures::*;
 use crate::input::{LETTER_HINT, Top};
+use crate::keys::Press;
 use crate::parts::control;
 use crate::select::Place;
 use crate::session::{Command, Update, What};
@@ -832,7 +834,7 @@ fn what_is_clicked_while_the_user_types_is_not_typed() {
     assert!(app.help.is_some());
 
     let mut app = talking();
-    app.lead_key(KeyCode::Char('d'));
+    app.press(Press::Do(KeyAction::OtherPart));
     assert_eq!(typed(&mut app), b"");
     assert_eq!(phase(&app), &Phase::Beside);
     assert!(open_lead(&app).shows_notes);

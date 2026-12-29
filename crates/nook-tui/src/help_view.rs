@@ -116,7 +116,7 @@ fn topics(ui: &mut Ui<'_>, area: Rect, shown: Topic) {
 /// What the words, the marks, and the keys of `topic` mean, in rows whose text has `room` columns.
 /// Each row has the term with its color, or none, and the text.
 fn meanings(app: &App, topic: Topic, room: usize) -> Vec<(String, Hue, String)> {
-    let keys = app.settings.keys();
+    let keys = &app.keys();
     let mut rows = Vec::new();
     for (at, group) in topic.page().groups.iter().enumerate() {
         if at > 0 {

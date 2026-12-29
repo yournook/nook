@@ -20,7 +20,7 @@ pub(crate) const HELD: &str = "retries stopped";
 
 /// What a person can do about such a task, short enough for its details in 80 columns. For
 /// [`fill`](crate::keys::fill).
-pub(crate) const WHAT_TO_DO: &str = "r in the list allows all, <retry> only this";
+pub(crate) const WHAT_TO_DO: &str = "<allow_retries> in the list allows all, <retry> only this";
 
 /// What a retry by the user does to a task whose automatic one waits in the queue.
 pub(crate) const TAKEN_OVER: [&str; 3] = [

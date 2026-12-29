@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
-use nook_core::ui_settings::KeyAction;
+use nook_core::ui_settings::{KeyAction, Window};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Modifier;
@@ -44,38 +44,38 @@ const MEMBER_NAME_AT: u16 = 7;
 /// What the last row says while the list has the keys, in the order of the
 /// buttons.
 pub(crate) fn buttons(app: &App) -> Vec<Button> {
-    let keys = app.settings.keys();
-    let add = Button::new(KeyCode::Char('n'), "n", "add");
+    let keys = &app.settings.keys().on(Window::Projects);
+    let add = Button::of(keys, KeyAction::AddProject, "add");
     if app.spaces.is_empty() {
         return vec![add, Button::of(keys, KeyAction::Menu, "keys")];
     }
-    let edit = Button::new(KeyCode::Char('e'), "e", "edit");
+    let edit = Button::of(keys, KeyAction::EditProject, "edit");
     let next = if let Some(group) = app.spaces.shown_group() {
         let folds = if app.spaces.is_open(group) {
             "fold"
         } else {
             "unfold"
         };
-        Button::new(KeyCode::Char('z'), "z", folds)
+        Button::of(keys, KeyAction::Fold, folds)
     } else {
         let stops = match app.spaces.shown().live.stop() {
             Some(_) => "start",
             None => "stop",
         };
-        Button::new(KeyCode::Char('s'), "s", stops)
+        Button::of(keys, KeyAction::StopProject, stops)
     };
     let mut all = vec![
-        Button::new(KeyCode::Enter, "enter", "board"),
-        Button::new(KeyCode::Char('i'), "i", "lead"),
+        Button::of(keys, KeyAction::Open, "board"),
+        Button::of(keys, KeyAction::Talk, "lead"),
         add,
         edit,
         next,
     ];
     if app.retry_stop_to_end().is_some() {
-        all.push(Button::new(KeyCode::Char('r'), "r", "allow retries"));
+        all.push(Button::of(keys, KeyAction::AllowRetries, "allow retries"));
     }
     all.extend([
-        Button::new(KeyCode::Char('D'), "D", "remove"),
+        Button::of(keys, KeyAction::RemoveProject, "remove"),
         Button::new(KeyCode::Esc, "esc", "back"),
     ]);
     if app.is_docked() {

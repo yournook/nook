@@ -3,16 +3,20 @@ use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
+use nook_core::conflicts::{Conflict, FoundConflicts, LookedTask};
+use nook_core::protocol::Response;
 use nook_core::task::{Task, TaskState};
 use nook_core::ui_settings::{InUse, Look, Setting};
 use ratatui::crossterm::event::{Event, MediaKeyCode};
 use ratatui::layout::Position;
 
 use super::{command, label, name, named, pair, *};
+use crate::app::Update;
 use crate::fixtures::*;
 use crate::help::Topic;
 use crate::menu::tests::screens;
 use crate::parts::{columns, control};
+use crate::session::What;
 use crate::terminal::Keyboard;
 use crate::theme::Scheme;
 use crate::ui::Does;
@@ -21,7 +25,8 @@ const SIZE: (u16, u16) = (120, 34);
 /// Wide enough that no button is left out.
 const LARGE: (u16, u16) = (300, 50);
 
-/// The settings of a file with these lines about the board. None of them is wrong.
+/// The settings of a file with these lines about all windows, and maybe tables after them. None of
+/// them is wrong.
 fn with_lines(lines: &str) -> InUse {
     let file = Look::Text(format!("[keys.board]\n{lines}\n"));
     let (settings, wrong) = InUse::begin(&file, Ok(BTreeMap::new()));
@@ -29,9 +34,12 @@ fn with_lines(lines: &str) -> InUse {
     settings
 }
 
-/// Lets the file say `lines` about the keys of the board, without a word about it.
+/// Lets the file say `lines` about the keys of all windows, or what a table of `lines` is for,
+/// without a word about it.
 fn set(app: &mut App, lines: &str) {
-    *app.settings = with_lines(lines);
+    // A table can be there only once.
+    let own = lines.strip_prefix("[keys.board]\n");
+    *app.settings = with_lines(own.unwrap_or(lines));
 }
 
 fn keys(lines: &str) -> Keys {
@@ -49,6 +57,7 @@ fn all_other() -> String {
         .chain('0'..='9')
         .map(|char| format!("alt+{char}"));
     let others = alt.chain((1..=12).map(|number| format!("f{number}")));
+    let others = others.chain("!#$%&()*+,-;=@[]^_{|}~".chars().map(String::from));
     let all = KeyAction::ALL.iter().zip(others);
     let lines: Vec<_> = all
         .map(|(action, key)| format!("{} = \"{key}\"", action.verb()))
@@ -67,8 +76,28 @@ fn none() -> String {
 /// Every screen that has keys of the board, in the states in which they do something.
 fn everywhere() -> Vec<(String, App)> {
     let made = screens(SIZE).into_iter();
-    let made = made.filter(|(name, _)| !name.ends_with(" l"));
+    let made = made.filter(|(name, _)| !name.ends_with(" l") || name == "details failed l");
     let mut all: Vec<_> = made.map(|(name, make)| (name, make())).collect();
+    // In the middle of something long, so that each movement shows.
+    let text = all.iter().find(|(name, _)| name == "details failed l");
+    let mut text = text.unwrap().1.clone();
+    type_keys(&mut text, "gg");
+    all.push(("the start of a text".to_owned(), text));
+    let long: Vec<_> = (0..200).map(|line| format!("line {line}\r\n")).collect();
+    let long = long.concat();
+    let mut talk = beside(Window::Talk);
+    print(&mut talk, &long);
+    // From the changes to the terminal.
+    type_keys(&mut talk, "d");
+    press(&mut talk, control('u'));
+    all.push(("a long conversation".to_owned(), talk.clone()));
+    tell(&mut talk, What::Message(Response::SessionEnded));
+    put(&mut talk, task(1, TaskState::Failed, "why", 1));
+    all.push(("a long conversation that ended".to_owned(), talk));
+    let mut lead = beside(Window::Lead);
+    print_lead(&mut lead, &long);
+    press(&mut lead, control('u'));
+    all.push(("a long one with a lead".to_owned(), lead));
     let mut closed = app(Scheme::Plain, like_the_design_with_pull_requests());
     render(&mut closed, SIZE.0, SIZE.1);
     type_keys(&mut closed, "v");
@@ -82,6 +111,12 @@ fn everywhere() -> Vec<(String, App)> {
     all.push(("the second project".to_owned(), projects.clone()));
     press(&mut projects, control('p'));
     all.push(("the list of projects".to_owned(), projects));
+    let mut group = shop_board(Scheme::Plain, SIZE);
+    press(&mut group, control('p'));
+    all.push(("a group in the list".to_owned(), group));
+    let mut lists = retry_stop_screens(Scheme::Plain, SIZE).into_iter();
+    let (name, stopped) = lists.find(|it| it.0 == "retries-stopped-list").unwrap();
+    all.push((name.to_owned(), stopped));
     // What only such a task has.
     for (name, overview) in [
         ("a note", with_a_note().0),
@@ -137,7 +172,12 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
             let before = seen(&app);
             let here = app.screen().unwrap();
             for &action in KeyAction::ALL.iter().filter(|it| it.works(here)) {
-                let told = format!("{name}: {action}");
+                let told = format!("{name}: {}", action.verb());
+                // Each window has it from its own table.
+                let line = |app: &mut App, keys: &str| {
+                    let (window, verb) = (here.window().name(), action.verb());
+                    set(app, &format!("[keys.{window}]\n{verb} = {keys}"));
+                };
                 let does = app.action_of(default_of(action));
                 if does != Some(action) {
                     // The two that share a key, of which only one counts.
@@ -149,20 +189,21 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
                     continue;
                 }
                 let mut changed = app.clone();
-                set(&mut changed, &format!("{} = \"f12\"", action.verb()));
+                line(&mut changed, "\"f12\"");
                 for &key in Keys::default().of(action) {
                     assert_ne!(changed.action_of(event_of(key)), Some(action), "{told}");
                 }
                 let f12 = KeyCode::F(12);
                 assert_eq!(changed.action_of(f12.into()), Some(action), "{told}");
                 let mut without = app.clone();
-                set(&mut without, &format!("{} = []", action.verb()));
+                line(&mut without, "[]");
                 let entries = without.sections().into_iter().flat_map(|it| it.entries);
                 let mut entries = entries.filter(|it| it.key == Some(Press::Do(action)));
                 let entry = entries.next();
                 // To draw takes time: what it does was compared on a screen of this kind already.
-                let is_known = entry.is_none() || listed.contains(action.verb());
-                if works.contains(action.verb()) && is_known {
+                let pair = format!("{here:?} {}", action.verb());
+                let is_known = entry.is_none() || listed.contains(&pair);
+                if works.contains(&pair) && is_known {
                     continue;
                 }
 
@@ -170,7 +211,7 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
                 press(&mut by_default, default_of(action));
                 let expected = seen(&by_default);
                 if expected != before {
-                    works.insert(action.verb());
+                    works.insert(pair.clone());
                 }
                 press(&mut changed, f12);
                 assert_eq!(seen(&changed), expected, "{told}");
@@ -178,7 +219,7 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
                 if let Some(entry) = entry {
                     assert_eq!(entry.label, "", "{told}");
                     assert!(entries.next().is_none(), "{told}");
-                    listed.insert(action.verb());
+                    listed.insert(pair);
                     without.menu = Some(Press::Do(action));
                     press(&mut without, KeyCode::Enter);
                     assert_eq!(seen(&without), expected, "{told}");
@@ -197,13 +238,69 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
             listed.extend(also);
         }
     });
-    let missing = |found: &BTreeSet<&str>| {
-        let verbs = KeyAction::ALL.iter().map(|it| it.verb());
-        verbs.filter(|it| !found.contains(it)).collect::<Vec<_>>()
+    assert_eq!(
+        missing_in(&works),
+        [""; 0],
+        "no screen shows that these work"
+    );
+    has_all_but_what_another_entry_does(&listed);
+}
+
+/// Each screen with each of its actions that is not in `found`.
+fn missing_in(found: &BTreeSet<String>) -> Vec<String> {
+    let screens = [
+        Screen::Board,
+        Screen::Details,
+        Screen::Closed,
+        Screen::Talk,
+        Screen::Ended,
+        Screen::Lead,
+        Screen::Projects,
+    ];
+    let all = screens.into_iter().flat_map(|on| {
+        let here = KeyAction::ALL.iter().filter(move |it| it.works(on));
+        here.map(move |it| format!("{on:?} {}", it.verb()))
+    });
+    all.filter(|it| !found.contains(it)).collect()
+}
+
+/// `listed` is what the lists of keys have of each screen for actions without a key.
+fn has_all_but_what_another_entry_does(listed: &BTreeSet<String>) {
+    // Which of these a task offers is up to its state, so one window has to show each.
+    let is_of_task = |verb: &str| {
+        let action = KeyAction::named(verb).unwrap();
+        let screens = [Screen::Board, Screen::Ended];
+        screens.iter().all(|on| action.works(*on)) && !action.works(Screen::Lead)
     };
-    assert_eq!(missing(&works), [""; 0], "no screen shows that these work");
-    // The list itself is not in the list. To leave is another entry then, which has a key.
-    assert_eq!(missing(&listed), ["menu", "leave"]);
+    let (of_task, others): (Vec<_>, Vec<_>) = missing_in(listed)
+        .into_iter()
+        .partition(|it| is_of_task(it.split_once(' ').unwrap().1));
+    for pair in of_task {
+        let verb = pair.split_once(' ').unwrap().1;
+        assert!(listed.iter().any(|it| it.ends_with(&format!(" {verb}"))));
+    }
+    // The list itself is not in the list. To leave is another entry then, which has a key. The
+    // rest does the same as an entry that is there: `back`, `talk`, or `open`. None of the closed
+    // tasks here has a conversation.
+    let expected = [
+        "Board menu",
+        "Board leave",
+        "Details menu",
+        "Closed menu",
+        "Closed closed",
+        "Closed talk",
+        "Talk menu",
+        "Talk open",
+        "Ended menu",
+        "Lead menu",
+        "Lead open",
+        "Projects menu",
+        "Projects leave",
+        "Projects left",
+        "Projects right",
+        "Projects projects",
+    ];
+    assert_eq!(others, expected);
 }
 
 /// The keys that a text names, if they are not words too.
@@ -229,8 +326,7 @@ fn no_screen_and_no_list_names_a_default_key_that_was_changed() {
                 return key.code == KeyCode::Esc;
             };
             // They always do the same.
-            let is_fixed = ["ctrl+c", "ctrl+g"].contains(&&*key.to_string());
-            is_fixed || here.has_for_itself(key)
+            ["ctrl+c", "ctrl+g"].contains(&&*key.to_string())
         };
         for opened in [false, true] {
             if opened {
@@ -243,8 +339,6 @@ fn no_screen_and_no_list_names_a_default_key_that_was_changed() {
                 }
             }
             // What stands at a line without a space is the rest of a word behind a window.
-            // This pair cannot be changed there.
-            let shown = shown.replace("ctrl+d/u", "ctrl+d ctrl+u");
             // Here "A" is a word, and everywhere else it is a key.
             let shown = shown.replace("A dropped task", "");
             let shown = shown.replace("A retry can hang", "");
@@ -252,7 +346,9 @@ fn no_screen_and_no_list_names_a_default_key_that_was_changed() {
                 .split(|char: char| char.is_whitespace() || matches!(char, ',' | '.' | '/' | ':'));
             // The lead says "I" of itself.
             let words = words.filter(|word| *word != "I" || here != Screen::Lead);
-            for word in words.filter(|word| names_a_key(word)) {
+            // The list itself says that `enter` chooses.
+            let is_key = |word: &str| names_a_key(word) || !opened && word == "enter";
+            for word in words.filter(|word| is_key(word)) {
                 let key = keys("").of(KeyAction::Menu).first().copied();
                 let all = KeyAction::ALL
                     .iter()
@@ -314,23 +410,11 @@ fn texts_of_the_code() -> Vec<(String, String)> {
 /// `docs/terminal-ui/keys.md#where-they-count`
 #[test]
 fn no_text_of_the_code_says_what_the_letter_of_an_action_does() {
-    // The windows with keys of their own, which cannot be changed yet.
+    // The dialogs, whose keys cannot be changed.
     let own = [
         ("accounts.rs", "D deletes what is"),
         ("agree.rs", "G goes there."),
-        ("lead_notes.rs", "i tries again."),
-        ("lead_notes.rs", "i starts it again."),
-        ("lead_notes.rs", "i goes to the next one"),
-        ("lead_notes.rs", "i begins a new one."),
-        ("lead_talk.rs", "i goes back to it."),
-        ("notice.rs", "s starts it again."),
-        ("notice.rs", "r allows them again."),
-        ("project_form.rs", "n adds it."),
-        ("projects.rs", "n adds a project."),
         ("rerun_ci.rs", "g runs the gates on this machine"),
-        ("retry_stop.rs", "r in the list allows all"),
-        ("view.rs", "n adds one."),
-        ("help.rs", ""),
     ];
     let mut found = 0;
     for (file, text) in texts_of_the_code() {
@@ -348,7 +432,7 @@ fn no_text_of_the_code_says_what_the_letter_of_an_action_does() {
             found += usize::from(is_own);
         }
     }
-    assert!(found >= own.len() - 1, "{found}");
+    assert!(found >= own.len(), "{found}");
 }
 
 #[test]
@@ -359,14 +443,18 @@ fn every_name_in_a_text_is_one_of_an_action() {
             let Some((name, _)) = part.split_once('>') else {
                 continue;
             };
-            let letters = |char: char| char.is_ascii_lowercase() || matches!(char, '_' | '/');
+            let letters = |char: char| char.is_ascii_lowercase() || "_/.".contains(char);
             // The branch of a task.
             let is_other = text.contains("nook/<id>") || file == "keys.rs";
             if !name.chars().all(letters) || name.is_empty() || is_other {
                 continue;
             }
-            for verb in name.split('/') {
-                assert!(KeyAction::named(verb).is_some(), "{file}: {text}");
+            let (of, verbs) = name.split_once('.').unwrap_or(("board", name));
+            let of = Window::ALL.into_iter().find(|window| window.name() == of);
+            let of = of.unwrap_or_else(|| panic!("{file}: {text}"));
+            for verb in verbs.split('/') {
+                let action = KeyAction::named(verb);
+                assert!(action.is_some_and(|it| of.has(it)), "{file}: {text}");
                 found += 1;
             }
         }
@@ -429,38 +517,66 @@ fn a_text_names_the_key_in_use_or_what_else_does_it() {
     use KeyAction::{First, Leave, NextProject, PreviousProject, Projects, Retry, SwitchList};
     let default = Keys::default();
     let changed = keys(
-        "first = \"f\"\nretry = \"ctrl+r\"\nfix = []\nnext_project = \"]\"\nprojects = \"f2\"\n\
+        "first = \"w\"\nretry = \"ctrl+r\"\nfix = []\nnext_project = \"]\"\nprojects = \"f2\"\n\
          leave = \"Q\"\nfind = \"ctrl+f\"\n",
     );
     let without = keys(&none());
     let labels = |action| [&default, &changed, &without].map(|keys| label(keys, action));
     let names = |action| [&default, &changed, &without].map(|keys| name(keys, action));
-    assert_eq!(labels(First), ["gg", "ff", ""]);
+    assert_eq!(labels(First), ["gg", "ww", ""]);
     assert_eq!(label(&keys("first = \"f3\""), First), "f3");
     assert_eq!(labels(Retry), ["T", "ctrl+r", ""]);
     assert_eq!(names(Retry), ["T", "ctrl+r", ":retry"]);
     assert_eq!(names(Leave), ["q", "Q", "ctrl+c"]);
     assert_eq!(names(SwitchList), ["b", "b", "no key"]);
+    // What has no command either is still in the list of keys.
+    let listed = |lines| name(&keys(lines), SwitchList);
+    assert_eq!(listed("switch_list = []"), "an entry after space");
+    let other_menu = "switch_list = []\nmenu = \"f1\"";
+    assert_eq!(listed(other_menu), "an entry after f1");
     let near = |keys| pair(keys, NextProject, PreviousProject);
     assert_eq!(near(&default), "ctrl+j/k");
     assert_eq!(near(&changed), "] ctrl+k");
     assert_eq!(near(&keys("previous_project = \"[\"")), "ctrl+j [");
     assert_eq!(pair(&default, First, Projects), "gg ctrl+p");
 
-    let start = "s starts it.";
-    assert_eq!(in_the_list(&default, start), "ctrl+p and then s starts it.");
-    assert_eq!(in_the_list(&changed, start), "f2 and then s starts it.");
+    let start = |keys| in_the_list(keys, KeyAction::StopProject, "starts it.");
+    assert_eq!(start(&default), "ctrl+p and then s starts it.");
+    assert_eq!(start(&changed), "f2 and then s starts it.");
+    // Whichever window asks, each key is that of where it is pressed.
+    let of_both = "projects = \"f2\"\n[keys.projects]\nprojects = \"f3\"\nstop_project = \"x\"";
+    let of_both = keys(of_both).on(Window::Projects);
+    assert_eq!(start(&of_both), "f2 and then x starts it.");
     let in_words = "In the list of projects, s starts it.";
-    assert_eq!(in_the_list(&without, start), in_words);
-    let find = |keys| with_find(keys, "j k move");
+    assert_eq!(start(&keys("projects = []")), in_words);
+
+    let steps = [KeyAction::Down, KeyAction::Up];
+    let moves = |keys: &Keys| [moving(keys, steps, "move")];
+    let find = |keys: &Keys| with_find(keys, &moves(keys));
     assert_eq!(find(&default), "j k move  / find");
     assert_eq!(find(&changed), "j k move  ctrl+f find");
-    assert_eq!(find(&without), "j k move");
+    assert_eq!(find(&keys("find = []")), "j k move");
+    // A movement of which one half has no key is not worth its room.
+    assert_eq!(find(&keys("up = []")), "/ find");
+    assert_eq!(find(&without), "");
+
+    let goes = |lines| goes_on(&keys(lines));
+    assert_eq!(goes("open = \"o\"\nasked = []"), "i");
+    assert_eq!(goes("open = \"o\"\nasked = []\ntalk = []"), "o");
+    assert_eq!(goes("open = []\ntalk = []"), "an entry after space");
+    let typing = |lines, is_typing| after_typing(&keys(lines), KeyAction::Finish, is_typing);
+    assert_eq!([typing("", true), typing("", false)], ["ctrl+g f", "f"]);
+    assert_eq!(typing("finish = []", true), "");
 
     let text = "<retry> or <resume>, <next_project/previous_project> too.";
     assert_eq!(fill(&default, text), "T or t, ctrl+j/k too.");
     assert_eq!(fill(&changed, text), "ctrl+r or t, ] ctrl+k too.");
     assert_eq!(fill(&default, "nothing"), "nothing");
+    // The key of a window, whichever keys are given.
+    let in_lead = keys("[keys.lead]\ntalk = \"x\"");
+    let text = "<talk>, <lead.talk>, <board.down/up>";
+    assert_eq!(fill(&in_lead, text), "i, x, j k");
+    assert_eq!(fill(&in_lead.on(Window::Lead), text), "x, x, j k");
 }
 
 #[test]
@@ -599,7 +715,7 @@ fn a_click_on_a_button_does_the_same_as_its_changed_key() {
         let mut by_default = board();
         press(&mut by_default, default_of(action));
         assert_ne!(seen(&by_default), seen(&board()));
-        assert_eq!(seen(&by_click), seen(&by_default), "{action}");
+        assert_eq!(seen(&by_click), seen(&by_default), "{text}");
     }
 }
 
@@ -773,13 +889,13 @@ fn the_help_says_only_what_is_true_with_the_keys_in_use() {
     let mission_control = "ctrl+↑ ↓ The same. On macOS, Mission Control";
     let says = help(Topic::Keys, "");
     assert!(says.contains(arrows), "{says}");
-    assert!(!says.contains("Move on the board."), "{says}");
+    assert!(!says.contains("h j k l Move. "), "{says}");
     assert!(
         says.contains("gg G Go to the first, and to the last."),
         "{says}"
     );
     let says = help(Topic::Keys, "up = \"w\"");
-    assert!(says.contains("h j w l Move on the board."), "{says}");
+    assert!(says.contains("h j w l Move. "), "{says}");
     assert!(!says.contains("like the arrows"), "{says}");
 
     // This one is as wide as the room before the text, which is in the next row then.
@@ -804,8 +920,7 @@ fn the_help_says_only_what_is_true_with_the_keys_in_use() {
     );
 }
 
-/// The keys of the board in the help that are still letters belong to a window or to the list of
-/// projects, and the text beside them says so.
+/// The letters that are left belong to a dialog, and the text beside them says so.
 #[test]
 fn the_help_names_no_default_key_that_was_changed() {
     let keys = keys(&all_other());
@@ -813,20 +928,13 @@ fn the_help_names_no_default_key_that_was_changed() {
         for meaning in topic.page().groups.iter().copied().flatten() {
             let term = fill(&keys, meaning.term);
             for word in term.split(' ').filter(|word| names_a_key(word)) {
-                let is_own = meaning.text.starts_with("In the list")
-                    || [
-                        ("ctrl+c", "Leaves nook."),
-                        ("q", "Goes one step back."),
-                        ("a", "Agrees to the text"),
-                        ("e", "Shows the other output"),
-                        ("f", "Ends the conversation."),
-                        ("q", "Only leaves."),
-                        ("c", "Clears the conversation."),
-                        ("g", "On the board: project, group."),
-                        ("D", "Removes it there."),
-                    ]
-                    .iter()
-                    .any(|(key, says)| *key == word && meaning.text.starts_with(says));
+                let is_own = [
+                    ("a", "Agrees to the text"),
+                    ("g", "On the board: project, group."),
+                    ("D", "Removes it there."),
+                ]
+                .iter()
+                .any(|(key, says)| *key == word && meaning.text.starts_with(says));
                 assert!(is_own, "{term}: {}", meaning.text);
             }
         }
@@ -846,9 +954,9 @@ fn a_movement_without_a_key_can_be_chosen_in_the_list() {
     set(&mut app, "down = []");
     let all = chosen_from(&app);
     let has = |key: &str, name: &str| all.contains(&(key.to_owned(), name.to_owned()));
-    assert!(has("", "the next card"), "{all:?}");
-    assert!(has("k", "the previous card"), "{all:?}");
-    assert!(!has("gg", "the first card"), "{all:?}");
+    assert!(has("", "one down"), "{all:?}");
+    assert!(has("k", "one up"), "{all:?}");
+    assert!(!has("gg", "to the first, or to the start"), "{all:?}");
     assert_eq!(app.spaces.shown().selected, Some(id(2)));
     app.menu = Some(Press::Do(KeyAction::Down));
     press(&mut app, KeyCode::Enter);
@@ -929,16 +1037,20 @@ fn how_the_others_are_found_is_said_with_the_key_in_use() {
     }
 }
 
-/// The list of projects has a key of its own for the lead, and `:talk` is never about one.
+/// The list of projects can have a key of its own for the lead, and `:talk` is never about one.
 #[test]
 fn who_leaves_a_lead_reads_the_key_that_goes_back_to_it_from_there() {
-    let in_list = "i goes back to it.";
-    let by_list = "ctrl+p and then i goes back to it.";
+    let in_list = "talk = []\n[keys.projects]\ntalk = \"x\"";
+    let in_lead = "[keys.lead]\ntalk = \"x\"";
     for (lines, from_the_list, says) in [
-        ("talk = \"f1\"", false, "f1 goes back to it."),
-        ("talk = \"f1\"", true, in_list),
-        ("talk = []", false, by_list),
-        ("talk = []", true, in_list),
+        ("talk = \"f1\"", false, " f1 goes back to it."),
+        ("talk = \"f1\"", true, " f1 goes back to it."),
+        (in_list, false, " ctrl+p and then x goes back to it."),
+        (in_list, true, " x goes back to it."),
+        // The one in the conversation is no help outside of it.
+        (in_lead, false, " i goes back to it."),
+        ("talk = []", false, ""),
+        ("talk = []", true, ""),
     ] {
         let mut app = shop_board(Scheme::Plain, SIZE);
         set(&mut app, lines);
@@ -949,7 +1061,7 @@ fn who_leaves_a_lead_reads_the_key_that_goes_back_to_it_from_there() {
         talk_to_lead(&mut app, of_group("shop"), SIZE, (lead, "ready"));
         press(&mut app, control('g'));
         press(&mut app, KeyCode::Char('q'));
-        let expected = format!("The lead of shop is still there. {says}");
+        let expected = format!("The lead of shop is still there.{says}");
         assert_eq!(app.bottom, Bottom::Message(expected), "{lines}");
     }
 }
@@ -993,7 +1105,8 @@ fn the_help_has_room_for_every_row_also_with_long_keys() {
         assert!(!says.contains("a larger window"), "{says}");
         let mut all = topic.page().groups.iter().copied().flatten();
         let last = all.rfind(|it| it.holds_for(Keyboard::Exact, &keys));
-        let last = last.unwrap().text.split_whitespace().next_back().unwrap();
+        let last = fill(&keys, last.unwrap().text);
+        let last = last.split_whitespace().next_back().unwrap();
         assert!(says.contains(last), "{last}: {says}");
     }
     // Without that room, it says so.
@@ -1052,6 +1165,238 @@ fn the_terminal_of_an_agent_names_the_key_that_types() {
     }
 }
 
+/// These texts are open while the file changes.
+#[test]
+fn the_text_about_another_task_and_about_a_conflict_names_the_key_in_use_at_once() {
+    let in_conflict = conflicting_with_base(TaskState::NeedsReview);
+    let found = FoundConflicts {
+        looked_at: None,
+        base: "main".to_owned(),
+        tasks: vec![LookedTask {
+            task: in_conflict.id,
+            commit: in_conflict.commit.clone(),
+        }],
+        conflicts: vec![Conflict {
+            task: in_conflict.id,
+            with: None,
+            files: vec!["src/api.rs".to_owned()],
+            more_files: 0,
+        }],
+        not_known: Vec::new(),
+    };
+    let mut conflict = app(Scheme::Plain, vec![in_conflict.clone()]);
+    from_daemon(&mut conflict, Update::Message(Response::Conflicts(found)));
+    render(&mut conflict, SIZE.0, SIZE.1);
+    press(&mut conflict, KeyCode::Enter);
+    conflict.settle_details();
+    give_results(&mut conflict, results(&in_conflict));
+    for (mut app, action, default, does) in [
+        (
+            related_details(Scheme::Plain, 5),
+            KeyAction::Open,
+            "enter",
+            "opens task",
+        ),
+        (
+            conflict,
+            KeyAction::Fix,
+            "f",
+            "lets the agent of this task solve it.",
+        ),
+    ] {
+        let verb = action.verb();
+        let shows = |app: &mut App, key: &str| {
+            app.settle_details();
+            in_one_line(&screen(app, SIZE)).contains(&format!(" {key} {does}"))
+        };
+        for _ in 0..20 {
+            if !shows(&mut app, default) {
+                type_keys(&mut app, "j");
+            }
+        }
+        let is_shown = shows(&mut app, default);
+        assert!(is_shown, "{verb}: {}", screen(&mut app, SIZE));
+        save(&mut app, &format!("[keys.details]\n{verb} = \"y\"\n"));
+        assert!(shows(&mut app, "y") && !shows(&mut app, default), "{verb}");
+    }
+}
+
+/// The conversation with an agent, or with the lead of a group, beside which the keys are Nook's.
+fn beside(window: Window) -> App {
+    let mut app = if window == Window::Lead {
+        let mut app = shop_board(Scheme::Plain, SIZE);
+        let lead = lead_of_projects(&["app"]);
+        talk_to_lead(&mut app, of_group("shop"), SIZE, (lead, "ready"));
+        app
+    } else {
+        let talks = Task {
+            interactive: true,
+            ..task(1, TaskState::Running, "why", 1)
+        };
+        let mut app = app(Scheme::Plain, vec![talks]);
+        render(&mut app, SIZE.0, SIZE.1);
+        talk_to(&mut app, 1, SIZE, b"ready");
+        app
+    };
+    press(&mut app, control('g'));
+    render(&mut app, SIZE.0, SIZE.1);
+    app
+}
+
+/// `window` with the keys, and nothing open above it.
+fn in_window(window: Window) -> App {
+    let mut app = match window {
+        Window::Board | Window::Details => board(),
+        Window::Closed => app(Scheme::Plain, like_the_design_with_pull_requests()),
+        Window::Talk | Window::Lead => beside(window),
+        Window::Projects => shop_board(Scheme::Plain, SIZE),
+    };
+    render(&mut app, SIZE.0, SIZE.1);
+    match window {
+        Window::Details => press(&mut app, KeyCode::Enter),
+        Window::Closed => type_keys(&mut app, "v"),
+        Window::Projects => press(&mut app, control('p')),
+        _ => {}
+    }
+    app.settle_details();
+    render(&mut app, SIZE.0, SIZE.1);
+    assert_eq!(app.screen().map(Screen::window), Some(window));
+    app
+}
+
+/// `docs/terminal-ui/keys.md#where-they-count`
+#[test]
+fn a_table_of_a_window_changes_its_key_there_and_in_no_other_window() {
+    for (window, action, text) in [
+        (Window::Details, KeyAction::Asked, ""),
+        (Window::Closed, KeyAction::Open, " y open "),
+        (Window::Talk, KeyAction::Finish, " y "),
+        (Window::Lead, KeyAction::OtherPart, " y "),
+        (Window::Projects, KeyAction::AddProject, " y add "),
+    ] {
+        let told = format!("{window:?}");
+        let lines = format!("[keys.{}]\n{} = \"y\"", window.name(), action.verb());
+        let mut fresh = in_window(window);
+        // What fits changes with the size, so all begin with the same one.
+        screen(&mut fresh, LARGE);
+        let mut by_default = fresh.clone();
+        press(&mut by_default, default_of(action));
+        assert_ne!(seen(&by_default), seen(&fresh), "{told}");
+
+        let mut app = fresh.clone();
+        set(&mut app, &lines);
+        let shown = screen(&mut app, LARGE);
+        assert!(shown.contains(text), "{told}: {shown}");
+        let place = app.hits.place(&Does::Action(action));
+        assert!(place.is_some() || text.is_empty(), "{told}: {shown}");
+        let mut by_key = app.clone();
+        type_keys(&mut by_key, "y");
+        assert_eq!(seen(&by_key), seen(&by_default), "{told}");
+        if let Some(place) = place {
+            let mut by_click = app.clone();
+            click(&mut by_click, (place.x, place.y));
+            assert_eq!(seen(&by_click), seen(&by_default), "{told}");
+        }
+        let mut old = app.clone();
+        press(&mut old, default_of(action));
+        // In a conversation, `f` still says why nothing can be fixed.
+        old.bottom = Bottom::Keys;
+        assert_eq!(seen(&old), seen(&fresh), "{told}");
+        type_keys(&mut app, " ");
+        let list = screen(&mut app, SIZE);
+        assert!(list.contains(" y         "), "{told}: {list}");
+
+        let others = action.windows().into_iter().filter(|it| *it != window);
+        for other in others.filter(|it| *it != Window::Talk) {
+            let mut app = in_window(other);
+            set(&mut app, &lines);
+            assert_eq!(app.action_of(default_of(action)), Some(action), "{told}");
+            assert_eq!(app.action_of(KeyCode::Char('y').into()), None, "{told}");
+        }
+    }
+}
+
+#[test]
+fn a_line_of_a_window_wins_there_over_one_for_all() {
+    let lines = "approve = \"y\"\n[keys.details]\napprove = \"w\"\n[keys.closed]\nopen = \"w\"";
+    for (window, key, other) in [(Window::Board, 'y', 'w'), (Window::Details, 'w', 'y')] {
+        let mut app = in_window(window);
+        set(&mut app, lines);
+        let row = screen(&mut app, LARGE);
+        assert!(row.contains(&format!(" {key} approve ")), "{row}");
+        type_keys(&mut app, &format!("{other}a"));
+        assert!(app.form.is_none(), "{window:?}");
+        type_keys(&mut app, &key.to_string());
+        assert!(app.form.is_some(), "{window:?}");
+    }
+    // The same key does something else in another window.
+    let mut app = in_window(Window::Closed);
+    set(&mut app, lines);
+    type_keys(&mut app, "w");
+    assert!(app.details.is_some());
+}
+
+#[test]
+fn two_actions_of_one_window_can_change_places() {
+    let mut app = in_window(Window::Projects);
+    let swapped = "[keys.projects]\nadd_project = \"D\"\nremove_project = \"n\"";
+    for (key, other) in [("n", "D"), ("D", "n")] {
+        let mut by_default = app.clone();
+        type_keys(&mut by_default, other);
+        assert_ne!(seen(&by_default), seen(&app));
+        let mut changed = app.clone();
+        set(&mut changed, swapped);
+        type_keys(&mut changed, key);
+        assert_eq!(seen(&changed), seen(&by_default), "{key}");
+    }
+    set(&mut app, swapped);
+    let list = chosen_from(&app);
+    let add = ("D".to_owned(), "add a project".to_owned());
+    assert!(list.contains(&add), "{list:?}");
+}
+
+/// `docs/terminal-ui/keys.md#where-they-count`
+#[test]
+fn esc_goes_back_from_every_window_without_any_key_in_the_file() {
+    for window in Window::ALL.into_iter().skip(1) {
+        let mut app = in_window(window);
+        set(&mut app, &none());
+        press(&mut app, KeyCode::Esc);
+        let now = app.screen().map(Screen::window);
+        assert!(now.is_some() && now != Some(window), "{window:?}: {now:?}");
+    }
+}
+
+/// `ctrl+g` stays, so the row says it before the key that is in use after it.
+#[test]
+fn who_types_reads_and_clicks_the_keys_in_use_that_need_a_ctrl_g_first() {
+    let mut app = beside(Window::Talk);
+    set(&mut app, "[keys.talk]\ndecided = \"y\"\nfinish = \"w\"");
+    type_keys(&mut app, "i");
+    let row = screen(&mut app, LARGE);
+    assert!(row.contains(" ctrl+g y it is decided "), "{row}");
+    press(&mut app, control('g'));
+    type_keys(&mut app, "yi");
+    let row = screen(&mut app, LARGE);
+    assert!(row.contains(" ctrl+g w end talk, run gates "), "{row}");
+
+    // In a conversation, `enter` is of the program, whatever opens it.
+    let mut lead = beside(Window::Lead);
+    set(&mut lead, "[keys.lead]\nopen = \"w\"\ntalk = \"y\"");
+    type_keys(&mut lead, "i");
+    assert!(!lead.types_to_the_lead());
+    type_keys(&mut lead, "w");
+    assert!(lead.types_to_the_lead());
+    press(&mut lead, control('g'));
+    type_keys(&mut lead, "y");
+    assert!(lead.types_to_the_lead());
+    let before = lead.asks.len();
+    type_keys(&mut lead, "yw");
+    press(&mut lead, KeyCode::Enter);
+    assert!(lead.types_to_the_lead() && lead.menu.is_none());
+    assert!(lead.asks.len() >= before);
+}
+
 /// In a field, a changed key is a letter like every other one.
 #[test]
 fn a_changed_key_is_typed_in_a_field_and_a_button_is_not_pressed_behind_it() {
@@ -1098,6 +1443,39 @@ fn only_the_tables_for_the_terminal_count() {
     assert!(app.form.is_none());
     assert_eq!(app.settings.all().count(), Setting::ALL.len());
     assert!(columns(&row) > 0);
+}
+
+/// It has the table of the closed tasks, over which it is read.
+#[test]
+fn a_changed_key_moves_in_a_conversation_that_is_over_and_goes_back_from_it() {
+    let text: Vec<_> = (0..200).map(|line| format!("line {line}\r\n")).collect();
+    let mut app = crate::kept::tests::reading(text.concat().as_bytes());
+    // Into its middle, so that each movement shows.
+    screen(&mut app, SIZE);
+    press(&mut app, KeyCode::Char('G'));
+    press(&mut app, control('u'));
+    press(&mut app, control('u'));
+    for (action, default) in [
+        (KeyAction::Down, KeyCode::Char('j').into()),
+        (KeyAction::Up, KeyCode::Char('k').into()),
+        (KeyAction::First, KeyCode::Char('g').into()),
+        (KeyAction::Last, KeyCode::Char('G').into()),
+        (KeyAction::HalfDown, control('d')),
+        (KeyAction::HalfUp, control('u')),
+        (KeyAction::Back, KeyCode::Char('q').into()),
+    ] {
+        let verb = action.verb();
+        let mut by_default = app.clone();
+        press(&mut by_default, default);
+        let expected = seen(&by_default);
+        assert_ne!(expected, seen(&app), "{verb}");
+        let mut changed = app.clone();
+        set(&mut changed, &format!("[keys.closed]\n{verb} = \"y\""));
+        press(&mut changed, default);
+        assert_eq!(seen(&changed), seen(&app), "{verb}");
+        type_keys(&mut changed, "y");
+        assert_eq!(seen(&changed), expected, "{verb}");
+    }
 }
 
 #[test]

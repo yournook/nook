@@ -455,7 +455,7 @@ impl App {
         } else if can_start(overview) {
             self.start_talk(id);
         } else {
-            let keys = self.settings.keys();
+            let keys = &self.keys();
             self.bottom = Bottom::Wrong(match state {
                 TaskState::Error => {
                     let retries = fill(keys, "<retry> runs it again.");
@@ -563,7 +563,7 @@ impl App {
             return;
         };
         if talk.is_open() || talk.phase == Phase::Waiting {
-            let goes_on = fill(self.settings.keys(), "<talk> goes on talking.");
+            let goes_on = fill(&self.keys(), "<talk> goes on talking.");
             let there = format!("The agent of task {} is still there. {goes_on}", talk.task);
             self.bottom = Bottom::Message(there);
         }
@@ -642,18 +642,12 @@ impl App {
         true
     }
 
-    /// Does what `ctrl` with `code` does in the conversation.
+    /// Does what `ctrl` with `code` does in the conversation, if that cannot be changed.
     pub(crate) fn talk_control(&mut self, code: KeyCode) {
         let Some(talk) = &mut self.talk else {
             return;
         };
-        // Both parts have the same height.
-        let half = talk.size.map_or(0, |size| size.rows.get() / 2);
-        let half = isize::try_from(half).unwrap_or(1);
-        let part = talk.part(self.layout);
         match code {
-            KeyCode::Char('u') => talk.scroll(part, -half),
-            KeyCode::Char('d') => talk.scroll(part, half),
             // The button for it was clicked.
             KeyCode::Char('g') if talk.phase == Phase::Typing => talk.phase = Phase::Beside,
             KeyCode::Char('g') if talk.is_open() => {
@@ -681,31 +675,45 @@ impl App {
 
     /// Does what the key `code` does in the conversation, if that cannot be changed.
     pub(crate) fn talk_key(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Esc => self.leave_talk(),
+            code => self.other_key(code),
+        }
+    }
+
+    /// Does `action` in the conversation. Returns whether it is one of its own.
+    pub(crate) fn talk_does(&mut self, action: KeyAction) -> bool {
         let Some(talk) = &mut self.talk else {
-            return;
+            return false;
         };
         let runs = talk.is_open();
         let part = talk.part(self.layout);
-        match code {
-            KeyCode::Char('q') | KeyCode::Esc => self.leave_talk(),
-            KeyCode::Char('k') | KeyCode::Up => talk.scroll(part, -1),
-            KeyCode::Char('j') | KeyCode::Down => talk.scroll(part, 1),
+        // Both parts have the same height.
+        let half = talk.size.map_or(0, |size| size.rows.get() / 2);
+        let half = isize::try_from(half).unwrap_or(1);
+        match action {
+            KeyAction::Back => self.leave_talk(),
+            KeyAction::Up => talk.scroll(part, -1),
+            KeyAction::Down => talk.scroll(part, 1),
+            KeyAction::HalfUp => talk.scroll(part, -half),
+            KeyAction::HalfDown => talk.scroll(part, half),
             // The second `g` of `g g` changes nothing.
-            KeyCode::Char('g') | KeyCode::Home => talk.go_to_end(part, false),
-            KeyCode::Char('G') | KeyCode::End => talk.go_to_end(part, true),
-            KeyCode::Char('d') => {
-                talk.chosen = Some(part.other());
-            }
-            KeyCode::Enter if runs => talk.type_to_agent(),
-            KeyCode::Char('a') if runs => {
+            KeyAction::First => talk.go_to_end(part, false),
+            KeyAction::Last => talk.go_to_end(part, true),
+            KeyAction::OtherPart => talk.chosen = Some(part.other()),
+            // It can have ended since the button was drawn.
+            KeyAction::Open | KeyAction::Decided | KeyAction::Finish if !runs => {}
+            KeyAction::Open => talk.type_to_agent(),
+            KeyAction::Decided => {
                 let id = talk.task;
                 let overview = self.spaces.shown().live.task(id);
                 let decided = overview.is_some_and(|it| self.is_decided(it));
                 self.set_decided(id, !decided);
             }
-            KeyCode::Char('f') if runs => self.finish_talk(),
-            code => self.other_key(code),
+            KeyAction::Finish => self.finish_talk(),
+            _ => return false,
         }
+        true
     }
 
     /// Asks the daemon to end the session and to run the gates.

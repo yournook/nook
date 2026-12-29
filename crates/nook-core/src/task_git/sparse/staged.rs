@@ -74,7 +74,9 @@ impl TaskGit {
         if let Some(commit) = expected.asked(merging.as_deref()) {
             self.keep_differing(copy, commit, &mut lost)?;
             // Not by its name, because Git may have to merge where `HEAD` is another one.
-            let merged = merge_with(|| self.git([""; 0]), &self.head()?, commit)?;
+            // An agent can write attributes that hide a conflict.
+            let git = || self.git([""; 0]).attributes_from(commit);
+            let merged = merge_with(git, &self.head()?, commit)?;
             // What Git writes for a file in conflict is no result of the merge.
             let files: HashSet<String> = merged.files.into_iter().collect();
             let mut unclear = lost.clone();

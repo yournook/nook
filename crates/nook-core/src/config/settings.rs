@@ -75,6 +75,7 @@ pub(super) struct WorktreeSettings {
     pub(super) copy: Option<Vec<PathBuf>>,
     pub(super) shared: Option<Vec<PathBuf>>,
     pub(super) reclaim: Option<Vec<PathBuf>>,
+    pub(super) take_in_base: Option<bool>,
 }
 
 impl Settings {
@@ -208,6 +209,7 @@ impl Config {
                     .unwrap_or(DEFAULT_TEARDOWN_TIMEOUT),
             }),
             reclaim: ours.reclaim.or(theirs.reclaim).unwrap_or_default(),
+            take_in_base: ours.take_in_base.or(theirs.take_in_base).unwrap_or(true),
             env,
         }
     }

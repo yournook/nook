@@ -95,7 +95,7 @@ impl Task {
                 self.changed_earlier().next().is_some(),
                 Need::EarlierChanged,
             ),
-            (self.update_conflict.is_some(), Need::UpdateConflict),
+            (self.conflicts_with_earlier(), Need::UpdateConflict),
             (
                 failed.is_some_and(|failed| failed.in_update),
                 Need::UpdateFailed,

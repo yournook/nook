@@ -277,7 +277,7 @@ pub async fn run(
                 return store.change_state(id, ends);
             }
         };
-        let history = store.history(id)?;
+        let (now, history) = (store.task(id)?, store.history(id)?);
         let risk = judgment::risk(run.changes, &run.config.config.risk, &history.scope);
         // Those of earlier runs too, so that a recheck or a retry does not hide them.
         let ref_changes = history.runs.into_iter().flat_map(|run| run.ref_changes);
@@ -295,7 +295,8 @@ pub async fn run(
             notes: &history.unread_notes,
             unheard: &history.unheard,
             others_changed: &history.others_changed,
-            started_from: &store.task(id)?.earlier,
+            started_from: &now.earlier,
+            base_conflict: now.base_conflict(),
         });
         judgment::judge(store, id, risk, signals)?
     } else {

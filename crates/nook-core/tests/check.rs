@@ -127,6 +127,7 @@ impl Fixture {
                     },
                     teardown: None,
                     reclaim: Vec::new(),
+                    take_in_base: true,
                     env: BTreeMap::new(),
                 },
                 branch: "main".to_owned(),

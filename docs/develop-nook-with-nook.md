@@ -116,7 +116,13 @@ For each pull request, CI changes the code in small ways, such as `<` to `>`, in
 
 The check "Mutants" has the result. Its summary counts the mutants and lists each one that no test noticed, with its file and line. The check fails if a mutant was missed, ran out of time, or was not tried. It passes if the change has no mutants, as one of the documentation alone.
 
-If it failed, let the agent write the missing tests, as for any other check. Nothing in the workflow leaves out a mutant whose test is not worth it. The owner of the repository decides about that. Two kinds are left out because they cannot be tried. The first is code that Linux does not compile, because CI tries the mutants there. Such code is in a file of its own, such as `left/macos.rs`, which `scripts/mutants.sh` names. The second is four mutants in `supervisor.rs` that make a test kill every process of the user, and so the run itself. The tests notice them, which was tried by hand in a container. A test compares the script with this list, so that nothing is added unseen.
+If a mutant was missed, a test is not always what is missing. Let the agent ask for each one, in this order:
+
+1. **Is the code needed?** If nothing needs it, such as a condition that can never be true, remove it. Code against a rare failure is needed, also if no test reaches it yet.
+2. **Does the mutant change what the program does?** If not, no test can notice it. Write the code more simply, so that the mutant is gone. If that makes the code worse, leave it, and say in the pull request why nothing changes.
+3. **Otherwise a test is missing.** Write one that checks the behavior, and not how the code is written.
+
+Nothing in the workflow leaves out a mutant that no test can notice, or whose test is not worth it. The check stays red, and the owner of the repository decides about that. Two kinds are left out because they cannot be tried. The first is code that Linux does not compile, because CI tries the mutants there. Such code is in a file of its own, such as `left/macos.rs`, which `scripts/mutants.sh` names. The second is four mutants in `supervisor.rs` that make a test kill every process of the user, and so the run itself. The tests notice them, which was tried by hand in a container. A test compares the script with this list, so that nothing is added unseen.
 
 Up to 15 jobs, "Try mutants", share the mutants. The log of each one has the output of [`cargo-mutants`](https://mutants.rs). If such a job fails before it tries a mutant, look there for a test that fails on the unchanged code. A single test fails after 5 minutes, so a mutant that makes a test run forever counts as noticed.
 

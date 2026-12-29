@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::earlier::event::UpdateConflict;
 use crate::event::{BuiltOn, CommitsFound, Event};
 use crate::store::EventStore;
 use crate::task::TaskId;
@@ -43,16 +44,21 @@ pub struct FileChange {
 impl EventStore {
     /// Records what a run of a task came to, all or nothing, because a daemon that starts after a
     /// crash checks it as it is: the earlier changes that the branch has now, if they are others,
-    /// the commit, what was `found` about the commits by hand that it has, if that is new, and its
-    /// changes.
+    /// with the conflict that they do not end, the commit, what was `found` about the commits by hand
+    /// that it has, if that is new, and its changes.
     pub(crate) fn record_result(
         &mut self,
         id: TaskId,
-        taken: Option<BuiltOn>,
+        taken: Option<(BuiltOn, Option<UpdateConflict>)>,
         (commit, found): (&CommitRecorded, Option<CommitsFound>),
         summary: &DiffSummary,
     ) -> Result<(), Error> {
-        let mut events: Vec<Event> = taken.map(Event::ChangesTaken).into_iter().collect();
+        let mut events = Vec::new();
+        if let Some((taken, unsolved)) = taken {
+            events.push(Event::ChangesTaken(taken));
+            // After that, because it ends every conflict.
+            events.extend(unsolved.map(|conflict| Event::UpdateConflicted(Box::new(conflict))));
+        }
         events.push(Event::CommitRecorded(commit.clone()));
         events.extend(found.map(Event::CommitsFound));
         events.push(Event::DiffSummaryRecorded(summary.clone()));

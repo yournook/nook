@@ -15,6 +15,7 @@ use crate::by_hand::{ByHand, CommitBy, NewCommit};
 use crate::check::EarlierChecks;
 use crate::config::{Agent, Worktree};
 use crate::during::{self, GatesDuring};
+use crate::earlier::event::UpdateConflict;
 use crate::event::{
     AccountUsed, AgentNote, AgentUnheard, BranchLeft, BuiltOn, CheckResult, ChecksNotRunAgain,
     CommitsFound, ConfigRecorded, Decision, DiffSummary, Event, IssueOpened, PlannedCheck,
@@ -93,9 +94,12 @@ pub(crate) struct History {
     pub(crate) contains: Vec<TaskId>,
     /// The commits of the base branch that the task started with or may have merged since.
     pub(crate) bases: Bases,
-    /// The update with newer changes of earlier tasks that the run brings in, until the branch
-    /// has it or the run has ended.
+    /// The update with newer changes of earlier tasks, or of the base branch, that the run brings in,
+    /// until the branch has it or the run has ended.
     pub(crate) update: Option<Update>,
+    /// The merges with the base branch that Nook made since `base_commit` was recorded. The branch
+    /// can have one that is not the recorded commit, and nobody else made it.
+    pub(crate) base_merges: Vec<String>,
     /// What the branch was to be built on after each update since `base_commit` was recorded, in
     /// order, also if the update conflicted. The branch can have any of them: the daemon can have
     /// been killed right after it moved the branch, and an agent can solve a conflict in any
@@ -370,11 +374,8 @@ impl History {
                 }
             }
             Event::ChangesTaken(built_on) => self.take_changes(built_on),
-            Event::UpdatePrepared(update) => {
-                self.offered.push(update.built_on.clone());
-                self.update = Some(*update);
-            }
-            Event::UpdateConflicted(conflict) => self.offered.push(conflict.built_on),
+            Event::UpdatePrepared(update) => self.prepare_update(*update),
+            Event::UpdateConflicted(conflict) => self.offer(*conflict),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
             Event::ProcessGroupStarted(started) => self.start_process(started),
             Event::AgentStarted(_) => self.start_agent(),
@@ -631,11 +632,32 @@ impl History {
         left.add_to(&mut self.left_running);
     }
 
+    fn prepare_update(&mut self, update: Update) {
+        if update.base.is_some() {
+            self.base_merges.push(update.merged.clone());
+        }
+        self.offered.push(update.built_on.clone());
+        self.update = Some(update);
+    }
+
+    fn offer(&mut self, conflict: UpdateConflict) {
+        let built_on = conflict.built_on;
+        // After a squash, the start is a commit of Nook on top of that of the base branch. A person
+        // merges the latter, which has the same files.
+        let on_github = { built_on.from_github.clone() }.filter(|_| conflict.base.is_some());
+        if let Some(start) = on_github.filter(|start| *start != built_on.start) {
+            let of = built_on.clone();
+            self.offered.push(BuiltOn { start, ..of });
+        }
+        self.offered.push(built_on);
+    }
+
     fn take_changes(&mut self, built_on: BuiltOn) {
         self.base_commit = Some(built_on.start);
         self.contains = built_on.of.iter().map(|of| of.task).collect();
         self.bases.add(built_on.from_github);
         self.update = None;
+        self.base_merges.clear();
         self.offered.clear();
     }
 

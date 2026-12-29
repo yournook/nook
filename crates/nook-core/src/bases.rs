@@ -22,7 +22,7 @@
 use std::path::Path;
 
 use crate::Error;
-use crate::git::{git, merge_tree};
+use crate::git::{Git, git, merge_tree};
 use crate::task_git::TaskGit;
 
 /// The commits of the base branch that GitHub named while the task had a pull request.
@@ -43,13 +43,7 @@ impl Bases {
 
     /// Those that the repository `repo` has.
     pub(crate) fn on_github(&self, repo: &Path) -> Result<Vec<String>, Error> {
-        let mut found = Vec::new();
-        for commit in &self.0 {
-            if has_commit(repo, commit)? {
-                found.push(commit.clone());
-            }
-        }
-        Ok(found)
+        there(repo, &self.0)
     }
 
     /// The commit to compare the worktree of `git` with: the newest one of the base
@@ -71,7 +65,9 @@ impl Bases {
                 continue;
             };
             let is_newer = ["merge-base", "--is-ancestor", &newest, &common];
-            if git.git(is_newer).succeeds()? || has_changes_of(git, &common, &newest)? {
+            if git.git(is_newer).succeeds()?
+                || has_changes_of(|| git.git([""; 0]), &common, &newest)?
+            {
                 newest = common;
             }
         }
@@ -89,16 +85,33 @@ pub(crate) fn heads(git: &TaskGit) -> Result<Vec<&'static str>, Error> {
     Ok(heads)
 }
 
-/// Whether a merge of `other` into `commit` would change nothing. That is so if `other` was
-/// merged with a squash or a rebase: a task that started at a commit of an earlier task then
-/// finds the changes in the base branch, but not the commit.
-fn has_changes_of(git: &TaskGit, commit: &str, other: &str) -> Result<bool, Error> {
+/// Whether a merge of `other` into `commit`, which is on the base branch, would change nothing. That
+/// is so if `other` was merged with a squash or a rebase: a task that started at a commit of an
+/// earlier task then finds the changes in the base branch, but not the commit. `git` gives Git in
+/// the repository.
+pub(crate) fn has_changes_of(
+    git: impl Fn() -> Git,
+    commit: &str,
+    other: &str,
+) -> Result<bool, Error> {
+    let git = || git().attributes_from(commit);
     let tree = format!("{commit}^{{tree}}");
-    let tree = git.git(["rev-parse", "--verify", &tree]).line()?;
-    let merged = merge_tree(|| git.git([""; 0]), &["--no-messages"], [commit, other])?;
+    let tree = git().args(["rev-parse", "--verify", &tree]).line()?;
+    let merged = merge_tree(git, &["--no-messages"], [commit, other])?;
     let made = String::from_utf8_lossy(&merged.stdout);
     // It does not succeed if there is a conflict.
     Ok(merged.status.success() && tree.is_some_and(|tree| tree == made.trim()))
+}
+
+/// Those of `commits` that the repository `repo` has.
+pub(crate) fn there(repo: &Path, commits: &[String]) -> Result<Vec<String>, Error> {
+    let mut found = Vec::new();
+    for commit in commits {
+        if has_commit(repo, commit)? {
+            found.push(commit.clone());
+        }
+    }
+    Ok(found)
 }
 
 /// Whether the repository `repo` has `commit`.

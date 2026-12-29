@@ -265,6 +265,7 @@ fn every_update_counts_in_its_order_until_one_is_recorded_as_taken() {
             commit: "c0ffee".to_owned(),
             merged: "c0de".to_owned(),
             built_on: at(start),
+            base: None,
         }))
     };
     let conflicted = Event::UpdateConflicted(Box::new(UpdateConflict {
@@ -282,6 +283,51 @@ fn every_update_counts_in_its_order_until_one_is_recorded_as_taken() {
     let after = history(events);
     assert_eq!(after.offered, []);
     assert!(after.update.is_none());
+}
+
+/// A person merges the commit that GitHub shows, and never the one that Nook made on top of it.
+#[test]
+fn a_conflict_with_the_base_branch_is_solved_by_a_merge_of_either_commit() {
+    let at = |start: &str| BuiltOn {
+        start: start.to_owned(),
+        from_github: Some("c0de".to_owned()),
+        ..sample_built_on()
+    };
+    let offered = |start: &str, base: Option<&str>| {
+        let conflicted = Event::UpdateConflicted(Box::new(UpdateConflict {
+            built_on: at(start),
+            base: base.map(Into::into),
+            ..sample_conflict()
+        }));
+        history(vec![conflicted]).offered
+    };
+    // The last one counts if the branch has both.
+    assert_eq!(offered("made", Some("main")), ["c0de", "made"].map(at));
+    assert_eq!(offered("c0de", Some("main")), [at("c0de")]);
+    // An earlier task can have more than that.
+    assert_eq!(offered("made", None), [at("made")]);
+}
+
+/// The branch can be at any of them if a run was cut short, and only Nook made them.
+#[test]
+fn the_merges_of_the_base_branch_are_known_until_what_the_branch_has_is_recorded() {
+    let prepared = |merged: &str, base: Option<&str>| {
+        Event::UpdatePrepared(Box::new(Update {
+            commit: "c0ffee".to_owned(),
+            merged: merged.to_owned(),
+            built_on: sample_built_on(),
+            base: base.map(Into::into),
+        }))
+    };
+    let mut events = vec![
+        prepared("one", Some("main")),
+        // Somebody asked for this one.
+        prepared("two", None),
+        prepared("three", Some("main")),
+    ];
+    assert_eq!(history(events.clone()).base_merges, ["one", "three"]);
+    events.push(Event::ChangesTaken(sample_built_on()));
+    assert_eq!(history(events).base_merges, [""; 0]);
 }
 
 /// The details name the tasks next to the commit.

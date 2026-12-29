@@ -636,7 +636,16 @@ impl App {
                 no_resume::why_not(id)
             } else if is_fix {
                 format!("Nothing is wrong with task {id} that its agent could fix.")
-            } else if action == Action::Update && !overview.may_need_update() {
+            } else if action == Action::Update
+                && let Some(conflict) = overview.base_conflict()
+                && Action::Fix.is_possible(overview)
+            {
+                let conflict = sentence(&conflict.describe());
+                format!("{conflict}. A fix lets the agent of task {id} solve that first.")
+            } else if action == Action::Update
+                && overview.base_conflict().is_none()
+                && !overview.may_need_update()
+            {
                 format!("Task {id} has the last changes of the tasks that it needs.")
             } else if !action.is_allowed_in(state) {
                 format!("Task {id} is {state}, so it cannot be {done}.")

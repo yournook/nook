@@ -117,6 +117,7 @@ fn the_diff_during_a_merge_in_a_sparse_checkout_has_no_changes_of_others() {
                 from_github: None,
             },
             files: Vec::new(),
+            base: None,
         };
         let conflict = Event::UpdateConflicted(Box::new(conflict));
         store.record(id, conflict).unwrap();

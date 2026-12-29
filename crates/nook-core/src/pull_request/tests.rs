@@ -147,7 +147,10 @@ fn a_fetch_tries_again_while_another_worktree_is_made() {
     let environment = Environment::from_iter([("PATH", std::env::var_os("PATH").unwrap())]);
     let runtime = Builder::new_current_thread().enable_all().build().unwrap();
     // The number of the pause after which the worktree is whole, if it ever is.
-    for (whole_after, expected) in [(None, 4), (Some(2), 2)] {
+    let long = Duration::from_secs(600);
+    // With three seconds, the last pause, of 3.2 seconds, is too long.
+    let short = Duration::from_secs(3);
+    for (limit, whole_after, expected) in [(long, None, 4), (long, Some(2), 2), (short, None, 3)] {
         std::fs::write(&head, format!("{}\n", "0".repeat(40))).unwrap();
         // The failed fetch leaves the commit in the repository, so each case has one of its own.
         remote.write("a", expected.to_string()).commit("next");
@@ -156,7 +159,7 @@ fn a_fetch_tries_again_while_another_worktree_is_made() {
         let (head, whole) = (head.clone(), whole.clone());
         let work = move || {
             let mut pauses = Vec::new();
-            let fetched = fetch_with(&repo, &environment, &commit, |wait| {
+            let fetched = fetch_with(limit, &repo, &environment, &commit, |wait| {
                 pauses.push(wait);
                 if Some(pauses.len()) == whole_after {
                     std::fs::write(&head, &whole).unwrap();
@@ -165,6 +168,11 @@ fn a_fetch_tries_again_while_another_worktree_is_made() {
             (fetched, pauses)
         };
         let (fetched, pauses) = runtime.block_on(async { spawn_blocking(work).await.unwrap() });
+        if limit == short {
+            // On a busy machine, the tries before it can use up the time too.
+            assert!(pauses.len() <= expected, "{pauses:?}");
+            continue;
+        }
         assert_eq!(pauses, FETCH_PAUSES[..expected]);
         if whole_after.is_some() {
             fetched.unwrap();

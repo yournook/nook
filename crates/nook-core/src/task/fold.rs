@@ -168,7 +168,7 @@ impl Task {
                 self.update_conflict = None;
             }
             Event::UpdateConflicted(conflict) => self.update_conflict = Some(conflict.clone()),
-            Event::DiffSummaryRecorded(diff) if diff.files.is_empty() => self.commit = None,
+            Event::DiffSummaryRecorded(diff) if diff.files.is_empty() => self.has_no_changes(),
             Event::NoteLeft(note) => self.note = Some(note.first_line()),
             Event::AgentSentBack(sent) => {
                 if let Some(note) = &sent.note {
@@ -256,9 +256,16 @@ impl Task {
         self.by_hand = found.by_hand.clone().filter(|_| self.takes_commits());
     }
 
+    /// Takes in that the task has nothing of its own, so nothing can conflict with that.
+    fn has_no_changes(&mut self) {
+        (self.commit, self.update_conflict) = (None, None);
+    }
+
     fn record_commit(&mut self, commit: &str) {
+        // Whether the base branch still conflicts is not known until Nook merges it again, and nothing
+        // else says that it did. If the commit has it, that is recorded as taken.
         self.update_conflict
-            .take_if(|conflict| conflict.commit != commit);
+            .take_if(|conflict| conflict.base.is_none() && conflict.commit != commit);
         self.commit = Some(commit.to_owned());
     }
 

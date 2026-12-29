@@ -46,6 +46,7 @@ pub(super) fn facts<T>(changes: &DiffSummary, find: impl FnOnce(&Facts<'_>) -> T
             },
             teardown: None,
             reclaim: Vec::new(),
+            take_in_base: true,
             env: BTreeMap::new(),
         },
         branch: "main".to_owned(),
@@ -65,6 +66,7 @@ pub(super) fn facts<T>(changes: &DiffSummary, find: impl FnOnce(&Facts<'_>) -> T
         unheard: &[],
         others_changed: &[],
         started_from: &[],
+        base_conflict: None,
     })
 }
 

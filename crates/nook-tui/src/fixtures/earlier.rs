@@ -44,8 +44,20 @@ fn conflicting() -> Task {
             commit: "c0de".to_owned(),
             built_on,
             files: vec!["src/lib.rs".to_owned()],
+            base: None,
         })),
         ..later(4, "c0de0001", Some(TaskState::Merged))
+    }
+}
+
+/// The task 5 in `state`, which has what task 1 has now. The base branch conflicts with it.
+fn conflicting_with_base(state: TaskState) -> Task {
+    let mut conflict = conflicting().update_conflict.unwrap();
+    conflict.base = Some("main".into());
+    Task {
+        state,
+        update_conflict: Some(conflict),
+        ..later(5, "c0de0001", None)
     }
 }
 
@@ -127,11 +139,19 @@ fn the_details_say_once_where_the_task_stands_and_what_changed() {
             format!("failed  every gate passed · {change}"),
         ),
     ] {
-        let task = Task { state, ..behind() };
-        let mut app = details_after(Scheme::Plain, (200, 34), task, None);
-        let screen = text(&render(&mut app, 200, 34));
-        assert!(screen.contains(&says), "{state}: {says}\n{screen}");
-        assert_eq!(screen.matches(change).count(), 1, "{state}\n{screen}");
+        let conflict = "the last changes of main conflict in src/lib.rs";
+        let says_base = says.replace(change, conflict);
+        let mut tasks = vec![(Task { state, ..behind() }, change, says)];
+        // A task passes only once a person has approved it with such a conflict, which is over then.
+        if state != TaskState::Passed {
+            tasks.push((conflicting_with_base(state), conflict, says_base));
+        }
+        for (task, about, says) in tasks {
+            let mut app = details_after(Scheme::Plain, (200, 34), task, None);
+            let screen = text(&render(&mut app, 200, 34));
+            assert!(screen.contains(&says), "{state}: {says}\n{screen}");
+            assert_eq!(screen.matches(about).count(), 1, "{state}\n{screen}");
+        }
     }
 }
 
@@ -154,6 +174,17 @@ fn an_update_is_offered_only_if_it_can_bring_something_in() {
 }
 
 #[test]
+fn the_agent_can_solve_a_conflict_with_the_base_branch_and_an_update_cannot() {
+    for state in [TaskState::NeedsReview, TaskState::Failed] {
+        let offered = Action::offered(&conflicting_with_base(state));
+        assert!(offered.contains(&Action::Fix), "{state}");
+        assert!(!offered.contains(&Action::Update), "{state}");
+    }
+    let without = task(5, TaskState::NeedsReview, "every gate passed", 1);
+    assert!(!Action::offered(&without).contains(&Action::Fix));
+}
+
+#[test]
 fn an_update_that_is_not_possible_says_why() {
     let running = Task {
         state: TaskState::Running,
@@ -170,6 +201,15 @@ fn an_update_that_is_not_possible_says_why() {
             "Task 2 has the last changes of the tasks that it needs.",
         ),
         (running, "Task 3 is running, so it cannot be updated."),
+        (
+            conflicting_with_base(TaskState::NeedsReview),
+            "The last changes of main conflict in src/lib.rs. A fix lets the agent of task 5 solve \
+             that first.",
+        ),
+        (
+            conflicting_with_base(TaskState::Verifying),
+            "Task 5 is verifying, so it cannot be updated.",
+        ),
         (rejected, "You rejected task 3, so it cannot be updated."),
     ] {
         let app = details_after(Scheme::Plain, (120, 34), task, Some('U'));

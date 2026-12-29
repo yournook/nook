@@ -11,6 +11,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io::{self, PipeReader};
+use std::iter;
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -20,7 +21,7 @@ use pty_process::Pts;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process_group, test_kill_process_group};
 use tokio::process::{Child, Command};
-use tokio::sync::{oneshot, watch};
+use tokio::sync::{RwLock, RwLockReadGuard, oneshot, watch};
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep, timeout};
 
@@ -55,7 +56,8 @@ const LONGEST_SESSION_STOP: Duration = KILL_DEADLINE.saturating_add(LONGEST_LIST
 /// The longest that it takes to stop a group and what is left of its session, see [`terminate`]. A
 /// daemon that stops needs up to 15 seconds more for the rest, and `nook daemon stop` waits for 60. It
 /// takes this long only if the processes ignore SIGTERM and SIGKILL and each list takes seconds. A list
-/// that hangs ends it.
+/// that hangs ends it. A step that is [not cut off](Supervisor::not_cut_off) comes before that. It takes
+/// longer than moments only if a disk hangs.
 const LONGEST_STOP: Duration = GRACE
     .saturating_add(KILL_DEADLINE)
     .saturating_add(LONGEST_SESSION_STOP);
@@ -304,6 +306,21 @@ impl ProcessGroup {
             }
         }
     }
+}
+
+/// Whether a process of the group `pgid`, which can be that of an earlier daemon, may still do
+/// something. One that has exited cannot, although it stays in the group until its parent reaps it.
+/// This lists the processes, so it has to be called where it may block.
+pub(crate) fn may_run(pgid: u32) -> bool {
+    let is_listed = || {
+        // If nobody knows, it can be there.
+        groups_and_sessions().map_or(true, |ids| ids.contains(&pgid.cast_signed()))
+    };
+    // One list is no proof, see `StillRuns::until_none_of`.
+    ProcessGroup::orphan(pgid).is_some_and(|group| !group.is_gone())
+        && iter::repeat_with(is_listed)
+            .take(2)
+            .any(|is_listed| is_listed)
 }
 
 /// Kills a group when it is dropped, for a group whose work can be given up at any
@@ -672,6 +689,8 @@ pub struct Supervisor {
     agents: Mutex<Vec<u32>>,
     /// Holds `true` once the shutdown has begun.
     stopping: watch::Sender<bool>,
+    /// Read by each step that the shutdown [waits for](Self::not_cut_off), and written by that.
+    uncut: RwLock<()>,
     /// What tells whether the shutdown still has something to stop.
     still_runs: StillRuns,
     /// Whether there is room for what is to start.
@@ -732,6 +751,7 @@ impl Supervisor {
             state: Arc::new(Mutex::new(State::Accepting(Vec::new()))),
             agents: Mutex::default(),
             stopping: watch::Sender::new(false),
+            uncut: RwLock::default(),
             still_runs: StillRuns::default(),
             room: Room::default(),
             nook,
@@ -808,8 +828,9 @@ impl Supervisor {
         start: impl FnOnce() -> Result<(ProcessGroup, T), Error>,
     ) -> Result<T, Error> {
         let mut state = self.lock();
-        let State::Accepting(groups) = &mut *state else {
-            return Err(Error::daemon_stopping());
+        let groups = match &mut *state {
+            State::Accepting(groups) if !self.is_stopping() => groups,
+            _ => return Err(Error::daemon_stopping()),
         };
         let (group, started) = start()?;
         groups.push(Known {
@@ -875,7 +896,7 @@ impl Supervisor {
     /// process is signaled, so a process that the shutdown ended is always seen
     /// as such.
     pub(crate) fn is_stopping(&self) -> bool {
-        matches!(*self.lock(), State::Stopping)
+        *self.stopping.borrow()
     }
 
     /// Completes when [`Supervisor::shutdown`] begins, also if it already has.
@@ -885,8 +906,15 @@ impl Supervisor {
         begun.expect("the supervisor keeps the sender");
     }
 
+    /// Lets the shutdown stop no process until what this returns is dropped, for a short step that must
+    /// not end in the middle. One that runs already can start further processes in its group meanwhile.
+    pub(crate) async fn not_cut_off(&self) -> RwLockReadGuard<'_, ()> {
+        self.uncut.read().await
+    }
+
     /// Stops accepting new processes, then terminates every process group
-    /// started so far. A second call finds nothing left to stop.
+    /// started so far. Between the two, it waits for the steps that are [not cut
+    /// off](Self::not_cut_off). A second call finds nothing left to stop.
     ///
     /// # Errors
     ///
@@ -896,7 +924,7 @@ impl Supervisor {
         self.shutdown_after(async {}).await
     }
 
-    /// Like [`shutdown`](Self::shutdown), and waits for `first` between the two: nothing starts
+    /// Like [`shutdown`](Self::shutdown), and waits for `first` between the two: no group starts
     /// anymore, and no process has got a signal from it yet. One that ends meanwhile counts as ended
     /// by the shutdown, because the system can be stopping everything of the user at the same time.
     ///
@@ -907,12 +935,23 @@ impl Supervisor {
         &self,
         first: impl Future<Output = ()>,
     ) -> Result<(), Error> {
-        let known = match std::mem::replace(&mut *self.lock(), State::Stopping) {
-            State::Accepting(groups) => groups,
-            State::Stopping => Vec::new(),
-        };
-        self.stopping.send_replace(true);
+        {
+            // Whoever starts a group holds it, so that one is known below.
+            let _state = self.lock();
+            self.stopping.send_replace(true);
+        }
         first.await;
+        let known = {
+            if self.uncut.try_write().is_err() {
+                // Whoever stops the daemon looks in the log if that takes long.
+                tracing::info!("the shutdown waits until Git has written the files of a merge");
+            }
+            let _none_goes_on = self.uncut.write().await;
+            match std::mem::replace(&mut *self.lock(), State::Stopping) {
+                State::Accepting(groups) => groups,
+                State::Stopping => Vec::new(),
+            }
+        };
         let (gone, left): (Vec<_>, Vec<_>) =
             { known.into_iter() }.partition(|known| known.group.is_gone());
         // An agent that has ended by itself since the shutdown began can have left jobs in groups of

@@ -391,6 +391,18 @@ fn of_single_values_and_keys_the_one_of_the_project_is_used() {
             |config| format!("{:?}", config.reclaim),
             ["[]", r#"["h"]"#, r#"["p"]"#, r#"["p"]"#],
         ),
+        (
+            "[worktree]\ntake_in_base = false",
+            "[worktree]\ntake_in_base = true",
+            |config| config.take_in_base.to_string(),
+            ["true", "false", "true", "true"],
+        ),
+        (
+            "[worktree]\ntake_in_base = true",
+            "[worktree]\ntake_in_base = false",
+            |config| config.take_in_base.to_string(),
+            ["true", "true", "false", "false"],
+        ),
         // Another key of the same section does not count.
         (
             "[worktree]\nbase = \"h\"",

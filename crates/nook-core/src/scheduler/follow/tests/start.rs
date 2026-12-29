@@ -341,6 +341,31 @@ async fn a_conflict_does_not_name_a_task_that_has_no_part_in_it() {
     assert_eq!(fixture.conflict_of(4).await, says);
 }
 
+/// Nook merges in the Git directory, where an agent can write this file. It would hide a conflict.
+#[tokio::test]
+async fn an_agent_cannot_say_how_nook_merges_what_a_task_needs() {
+    let mut fixture = Fixture::with_pull_request("echo one > code").await;
+    fixture.pass_after(&[], "echo alone > alone").await;
+    fixture.pass_after(&[], "echo two > code").await;
+    let attributes = "code merge=union\n";
+    fixture.repo.write(".git/.gitattributes", attributes);
+
+    fixture.request_after(&[1, 2, 3], "true").await;
+
+    let says = "the changes of task 1 and task 3 conflict in code";
+    assert_eq!(fixture.conflict_of(4).await, says);
+
+    // The same for the conflict of a pull request.
+    fixture.commit_on_github(|main| {
+        main.write("code", "theirs\n");
+    });
+    fixture.round().await;
+    let Mergeability::Conflict(conflict) = fixture.status().mergeability else {
+        panic!("there is a conflict")
+    };
+    assert_eq!(conflict.files.unwrap(), ["code"]);
+}
+
 /// The run that finds a conflict is over a moment after it recorded that, and the task may
 /// run again by then.
 #[tokio::test]

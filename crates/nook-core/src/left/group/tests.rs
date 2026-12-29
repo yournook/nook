@@ -14,9 +14,11 @@ async fn the_start_of_a_process_is_that_of_the_list_and_gone_with_it() {
 
     assert!(started_at.is_some());
     assert_eq!(started_at, listed.started);
+    assert_eq!(started_now(cat.id()), started_at);
     drop(cat.stdin.take());
     cat.wait().unwrap();
     assert_eq!(started(cat.id()).await, None);
+    assert_eq!(started_now(cat.id()), None);
 }
 
 /// The clock of these tests does not run, so nobody waits for this.

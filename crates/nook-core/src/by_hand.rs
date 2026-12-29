@@ -20,6 +20,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::bases::there;
 use crate::branch::resolve_branch;
 #[cfg(doc)]
 use crate::event::BranchLeft;
@@ -303,6 +304,7 @@ fn look(
     let knows_base = base.is_some();
     let mut in_base = base.unwrap_or_default();
     in_base.extend(history.bases.on_github(repo)?);
+    in_base.extend(there(repo, &history.base_merges)?);
     let new = |from: &str| Range::new(from, &commit).without(&in_base);
     let lost = lines(repo, &Range::new(&commit, recorded))?.into_iter();
     let lost: Vec<_> = lost.map(|(line, _)| line).collect();

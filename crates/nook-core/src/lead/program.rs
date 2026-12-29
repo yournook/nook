@@ -421,6 +421,11 @@ impl Program {
         self.hears_in(&self.state())
     }
 
+    /// Whether its hook tells of the end of an answer, as far as Nook knows.
+    pub(crate) fn hears_ends(&self) -> bool {
+        self.doubt.is_none() || self.state().tells_ends
+    }
+
     fn hears_in(&self, state: &State) -> bool {
         state.is_heard && !self.may_miss_in(state)
     }

@@ -130,16 +130,17 @@ fn a_project_that_joins_later_stays_one_that_has_joined() {
 #[test]
 fn a_lead_makes_ten_tasks_for_a_message_and_none_without_one() {
     for made in [0, 1, 9] {
-        assert!(may_make_task(true, Some(made)).is_ok(), "{made}");
+        assert!(may_make_task(true, true, Some(made)).is_ok(), "{made}");
     }
-    for (is_heard, made, why) in [
-        (true, Some(10), "at most 10 tasks for one message"),
-        (true, Some(11), "at most 10 tasks for one message"),
-        (true, None, "this turn is over or began without one"),
-        (false, None, "Nook hears nothing from its hooks"),
-        (false, Some(0), "Nook hears nothing from its hooks"),
+    for ((messages, ends), made, why) in [
+        ((true, true), Some(10), "at most 10 tasks for one message"),
+        ((true, true), Some(11), "at most 10 tasks for one message"),
+        ((true, true), None, "this turn is over or began without one"),
+        ((true, false), Some(0), "say it again after this answer"),
+        ((false, true), None, "Nook hears nothing from its hooks"),
+        ((false, false), Some(0), "Nook hears nothing from its hooks"),
     ] {
-        let error = may_make_task(is_heard, made).unwrap_err().to_string();
+        let error = may_make_task(messages, ends, made).unwrap_err().to_string();
         assert!(error.contains(why), "{error}");
     }
 }

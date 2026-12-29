@@ -167,8 +167,8 @@ fn unclear(arg: &str) -> String {
 }
 
 /// The arguments that only a lead gets: the server with the tool that makes a task, and that Codex runs
-/// hooks, neither uses nor writes memories, and does not ask whether a command may leave the sandbox. The
-/// sandbox says that too, but a profile in the settings of the person can come before that.
+/// hooks, neither uses nor writes memories, and does not ask whether a command may leave the sandbox, as
+/// the arguments of the sandbox say too.
 ///
 /// The server has a random ID in its name, that of the conversation or of this start. So no settings
 /// can have a server of that name, whose tool would be allowed here too. The names of the variables that

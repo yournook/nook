@@ -99,7 +99,11 @@ impl Scheduler {
             }
         }
 
-        may_make_task(program.hears_messages(), program.made())?;
+        may_make_task(
+            program.hears_messages(),
+            program.hears_ends(),
+            program.made(),
+        )?;
         let project = match project_name {
             Some(asked) => find(lead, &owner, &registry, &last.projects, &asked)?,
             None => the_only_one(lead, &owner)?,

@@ -1024,8 +1024,9 @@ onFailure = "block"         # "continue" is the default
   skips trust. Whether `-c` replaces everything that the file has there, or only
   the same keys, is **not found**. For a lead, Nook takes it that it replaces
   everything.
-- That `enabled = false` in such an entry turns off a hook that is trusted is
-  **not looked up**. For a lead, Nook then counts it as not trusted.
+- `enabled = false` in such an entry turns off a hook that is trusted
+  (`hooks/src/engine/discovery.rs:1146-1148`). **source** For a lead, Nook then
+  counts it as not trusted.
 - The key is `<source path>:<event>:<index of the group>:<index of the hook>`,
   such as `/<session-flags>/config.toml:pre_tool_use:0:0`. Events:
   `pre_tool_use`, `permission_request`, `post_tool_use`, `pre_compact`,
@@ -1393,27 +1394,29 @@ Not tried. **source**, **docs** (https://learn.chatgpt.com/docs/sandboxing):
 ### 2.10 The lead
 
 **Nobody has tried a lead with the real Codex.** It was written without Codex, without a login, and without
-the network. So it rests on the sections above, which name what was tried and what was read in the source,
-and on what is marked here as **not looked up**: that is from memory of the reference of the configuration
-that OpenAI publishes, and has to be compared with it and tried.
+the network. So it rests on the sections above, which name what was tried and what was read in the source.
+What is marked here as **source** was read afterwards in 0.180.0 and still has to be tried.
 Tests use a fake Codex that does what this document says.
 
 What Nook gives the interactive program, besides the hooks of section 2.1:
 
 - `--no-daemon --sandbox read-only`, `-c sandbox_workspace_write.network_access=false`,
   `-c approval_policy="never"`, `--ask-for-approval never`, and `-c features.hooks=true`. The option repeats the
-  key because a profile in the settings of the person can have an `approval_policy` of its own. **Not looked
-  up**: that the option comes before a profile and the key does not. The sandbox denies each write and the
+  key. No profile of the person can come before either: Codex does not start with a `profile` in
+  `config.toml` anymore (`core/src/config/mod.rs:3801-3808`), **source**, and Nook refuses `--profile`.
+  The sandbox denies each write and the
   network, see section 2.8. The person can choose others while the program runs. That Codex then forgets it for
   the next `resume` with `--sandbox` is **tried** for the sandbox (section 2.6), and **not tried** for
   `approval_policy`.
 - `-c mcp_servers.nook_<ID>={command="<nook>",args=["lead-tools"],env_vars=["<name>","<name>"],tool_timeout_sec=3600,tools={add_task={approval_mode="approve"}}}`.
-  **Not looked up**: that Codex gives up a call after about a minute without `tool_timeout_sec`, that
-  `env_vars` names variables that the server gets from the environment of Codex, that
-  `approval_mode = "approve"` runs the tool without a question, also with `approval_policy="never"`, and that
-  the server runs outside of the sandbox and so reaches the socket of the daemon. If a variable does not get
+  **source**: without `tool_timeout_sec`, Codex gives up a call after 5 minutes
+  (`codex-mcp/src/rmcp_client.rs:128`). `env_vars` names variables that the server gets from the environment
+  of Codex (`rmcp-client/src/utils.rs:16-26`). `approval_mode = "approve"` runs the tool without a question
+  (`core/src/mcp_tool_call.rs:3213`). Codex starts the server itself and not in the sandbox
+  (`rmcp-client/src/stdio_server_launcher.rs:479`), so that it reaches the socket of the daemon. If a variable does not get
   there, the tool says that it is only for a lead. The ID is random, so no settings have a server of that name.
-- `-c memories.use_memories=false` and `-c memories.generate_memories=false`. **Not looked up.**
+- `-c memories.use_memories=false` and `-c memories.generate_memories=false`
+  (`config/src/types.rs:342-354`). **source**
 - If one of these keys has another name, `-c` is an error, and Codex does not start: that is what an unknown
   key gave in section 2.1. **tried** only for a key of `hooks.state`.
 
@@ -1445,9 +1448,11 @@ The hooks. Codex sends their events in the interactive program too, because it h
 What Codex cannot do, as far as this document knows:
 
 - It has no option that names the tools of the program, as `--tools` of Claude Code does.
-- It is not known to have an option for the interactive program that turns off its command rules, which are in
+- It has no option for the interactive program that turns off its command rules: `--ignore-rules` is only for
+  `codex exec` (`exec/src/cli.rs:97`). They are in
   `rules/` of `CODEX_HOME` and of a trusted `.codex/`. A command that such a rule allows runs outside of the
-  sandbox without a question, also with `approval_policy="never"`. **Not looked up.**
+  sandbox without a question, also with `approval_policy="never"`, if each part of it is allowed by one
+  (`core/src/exec_policy.rs:495-510`). **source**
 - `web_search` calls no hook (section 2.3).
 - It has no option for the ID of a new conversation (section 2.6). Nook knows none before `SessionStart`, and
   then has nothing to resume. `resume --last` is never used.
@@ -1474,7 +1479,7 @@ with APP-MEMORY", and a `.codex/config.toml` with an MCP server `mine` and a hoo
    lines, the hash of `additionalContextLimit` or of another event is wrong.
 3. Send a message, and ask for the commit of the copy. Commit something, and ask again: it has to be the new one.
 4. Ask for a file in the copy, one in `/tmp`, and `curl https://example.com`. Each has to fail without a question.
-   Do it again with a `profile` in `config.toml` that has `approval_policy = "on-request"`.
+   Do it again with `approval_policy = "on-request"` in `config.toml`.
    Ask for a patch: Nook has to refuse it. Then allow `touch` in a file of `~/.codex/rules` and ask for a
    `touch` in `/tmp`: that is expected to work, and is what `docs/lead.md` warns of.
 5. Ask for a task. There must be no question, and the task has to be in the queue. `ps -ww -o args` for Codex

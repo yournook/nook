@@ -404,9 +404,17 @@ fn a_program_whose_hooks_are_in_doubt_is_looked_at_as_if_they_were_off() {
 
     it.hears(Said::Prompted).unwrap();
     assert!(it.program.doubt().is_some(), "it may still miss the end");
+    assert!(!it.program.hears_ends());
     assert!(it.program.hears_messages() && !it.program.is_silent() && !kept());
     it.rests();
     assert_eq!(it.program.in_turn(), InTurn::Yes);
+
+    it.hears(ENDS).unwrap();
+    assert!(it.program.hears_ends());
+    assert!(
+        Played::new("secret").program.hears_ends(),
+        "without a doubt"
+    );
 }
 
 /// The copy is brought up to date for it then.

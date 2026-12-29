@@ -234,13 +234,18 @@ pub(crate) fn is_idle(clients: usize, in_turn: InTurn, since: Duration, limit: D
 pub(crate) const TASKS_PER_MESSAGE: u32 = 10;
 
 /// Whether a lead may make another task that has `made` this many for the message of the person that
-/// began its turn, if one did. Only its hook tells of a message, so it makes none if Nook does not hear
-/// of those from it, which `hears_messages` says.
+/// began its turn, if one did. Only its hook tells of a message and of the end of an answer, so it makes
+/// none if Nook does not hear of the messages from it, or does not know whether it would hear of an end.
+/// That is what `hears_messages` and `hears_ends` say.
 ///
 /// # Errors
 ///
 /// Fails with the reason for the lead if it may not.
-pub(crate) fn may_make_task(hears_messages: bool, made: Option<u32>) -> Result<(), Error> {
+pub(crate) fn may_make_task(
+    hears_messages: bool,
+    hears_ends: bool,
+    made: Option<u32>,
+) -> Result<(), Error> {
     match made {
         _ if !hears_messages => Err(Error::other(
             "this lead cannot make tasks, because Nook hears nothing from its hooks of a message, and \
@@ -248,6 +253,12 @@ pub(crate) fn may_make_task(hears_messages: bool, made: Option<u32>) -> Result<(
              turn off all hooks, for example with `disableAllHooks`, or the `interactive_args` do, or \
              they have not trusted the hooks of Nook in Codex, and that they can add the task \
              themselves",
+        )),
+        _ if !hears_ends => Err(Error::other(
+            "this lead cannot make tasks yet: a hook of Nook is not trusted in Codex, and Nook has not \
+             heard from it that an answer has ended, so it cannot know whether this one still is about \
+             the message of the person; ask the person to say it again after this answer, and if that \
+             does not help, to trust all hooks of Nook",
         )),
         None => Err(Error::other(
             "a lead makes a task only while it answers a message of the person, and this turn is \

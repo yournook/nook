@@ -225,7 +225,6 @@ impl App {
             KeyAction::HalfDown => self.half_page_closed(true),
             KeyAction::HalfUp => self.half_page_closed(false),
             KeyAction::Open if self.chosen_talk().is_some() => self.open_kept(),
-            KeyAction::Open => self.open_details(),
             _ => return false,
         }
         true

@@ -424,6 +424,8 @@ fn a_long_conversation_scrolls_with_keys_and_the_wheel() {
     assert!(!has(&mut app, "line 1") && has(&mut app, "line 2"));
     mouse(&mut app, MouseEventKind::ScrollUp, (40, 12));
     assert!(has(&mut app, "line 1"));
+    type_keys(&mut app, "jk");
+    assert!(has(&mut app, "line 1"));
     press(&mut app, control('d'));
     assert!(!has(&mut app, "line 1") && has(&mut app, "line 20"));
     press(&mut app, control('u'));
@@ -513,7 +515,8 @@ fn what_acts_on_tasks_does_nothing_on_a_conversation_and_is_not_offered() {
 #[test]
 fn a_second_key_is_only_for_the_conversation_that_was_chosen_with_the_first() {
     let mut app = listed();
-    let file = "[keys.closed]\nopen = \"x y\"\nfind = \"x f\"\nnext_match = \"x n\"\n";
+    let file = "[keys.closed]\nopen = \"x y\"\nfind = \"x f\"\nnext_match = \"x n\"\n\
+                previous_match = \"x p\"\n";
     app.begin_with_settings(&Look::Text(file.to_owned()), Ok([].into()));
     type_keys(&mut app, "jx");
     let mut other = app.clone();
@@ -525,13 +528,19 @@ fn a_second_key_is_only_for_the_conversation_that_was_chosen_with_the_first() {
         type_keys(app, "x");
         let shown = screen(app, SIZE);
         type_keys(app, "z");
-        [" y open ", " f find ", " n next match "].map(|name| shown.contains(name))
+        let names = [
+            " y open ",
+            " f find ",
+            " n next match ",
+            " p previous match ",
+        ];
+        names.map(|name| shown.contains(name))
     };
-    assert_eq!(row(&mut app), [true, false, false]);
+    assert_eq!(row(&mut app), [true, false, false, false]);
     answer(&mut app, ask.then, Ok(Got::LeadLog(Ok(screened(b"a\r\n")))));
-    assert_eq!(row(&mut app), [true, true, false]);
+    assert_eq!(row(&mut app), [true, true, false, false]);
     type_keys(&mut app, "xfa\n");
-    assert_eq!(row(&mut app), [true, true, true]);
+    assert_eq!(row(&mut app), [true, true, true, true]);
 
     // Another conversation stands in the chosen row now.
     let of_app = Some(Chosen::Talk(of_project("app"), 1));

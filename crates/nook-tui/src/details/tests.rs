@@ -14,11 +14,12 @@ use nook_core::note::{LastMessage, NOTE_LEFT};
 use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
 use nook_core::status::{AgentReport, CheckReport, StepLog, UnfinishedState};
 use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
 
 use super::{ItemId, Pane, Show};
 use crate::app::App;
 use crate::fixtures::*;
+use crate::parts::control;
 use crate::reader::{Piece, Read, Results, Source};
 use crate::select::Place;
 use crate::theme::Scheme;
@@ -1226,6 +1227,9 @@ fn slash_finds_in_the_text_and_n_and_shift_n_go_on_from_either_part() {
         };
         // The end of the log is in view, so the search goes round.
         let mut shown = find(&mut app, "LINE 15");
+        let modified = KeyEvent::new(KeyCode::Esc, KeyModifiers::ALT);
+        app.event(Event::Key(modified));
+        assert_eq!(screen(&mut app), shown, "only esc alone ends the search");
         for (key, line) in [
             ('n', 15),
             ('n', 150),
@@ -1244,7 +1248,36 @@ fn slash_finds_in_the_text_and_n_and_shift_n_go_on_from_either_part() {
 
         let nothing = find(&mut app, "not there");
         assert!(nothing.contains("This text does not have it."), "{nothing}");
+
+        // The first esc ends the search, and the next one goes back.
+        let pane = app.details.as_ref().unwrap().pane;
+        press(&mut app, KeyCode::Esc);
+        let details = app.details.as_ref().unwrap();
+        assert!(details.search.is_none() && details.pane == pane);
+        press(&mut app, KeyCode::Esc);
+        assert!({ app.details.as_ref() }.is_none_or(|details| details.pane != pane));
     }
+}
+
+#[test]
+fn ctrl_d_and_ctrl_u_move_the_text_by_half_of_its_height() {
+    let overview = task(1, TaskState::Running, "setup finished", 60);
+    let mut running = results(&overview);
+    running.details.logs = vec![log("agent", "agent", false)];
+    let read = |_: &Source| {
+        let lines = (0..200).map(|line| format!("line {line}.\n"));
+        [lines.collect::<String>(), String::new()]
+    };
+    let mut app = opened(overview, running, &read);
+    press(&mut app, KeyCode::Char('l'));
+    press(&mut app, KeyCode::Char('g'));
+    press(&mut app, KeyCode::Char('g'));
+    let has = |app: &mut App, line: &str| screen(app).contains(line);
+    assert!(has(&mut app, "line 0."));
+    app.event(Event::Key(control('d')));
+    assert!(!has(&mut app, "line 0."));
+    app.event(Event::Key(control('u')));
+    assert!(has(&mut app, "line 0."));
 }
 
 #[test]

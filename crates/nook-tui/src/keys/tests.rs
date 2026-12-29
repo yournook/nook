@@ -520,6 +520,14 @@ fn what_a_terminal_sends_is_the_key_that_the_file_names() {
             KeyEvent::new(KeyCode::Char('x'), KeyModifiers::SUPER),
             "cmd+x",
         ),
+        (
+            KeyEvent::new(KeyCode::Char('x'), KeyModifiers::HYPER),
+            "cmd+x",
+        ),
+        (
+            KeyEvent::new(KeyCode::Char('x'), KeyModifiers::META),
+            "cmd+x",
+        ),
         (KeyCode::Enter.into(), "enter"),
         (KeyCode::Backspace.into(), "backspace"),
         (KeyCode::Delete.into(), "delete"),
@@ -1297,6 +1305,31 @@ fn beside(window: Window) -> App {
     press(&mut app, control('g'));
     render(&mut app, SIZE.0, SIZE.1);
     app
+}
+
+#[test]
+fn only_ctrl_with_g_goes_back_to_an_agent() {
+    for window in [Window::Talk, Window::Lead] {
+        let mut app = beside(window);
+        let before = render(&mut app, SIZE.0, SIZE.1);
+        app.asks.clear();
+        press(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('g'), KeyModifiers::ALT),
+        );
+        assert!(app.asks.is_empty(), "{window:?}");
+        assert_eq!(render(&mut app, SIZE.0, SIZE.1), before, "{window:?}");
+        press(&mut app, control('g'));
+        assert_ne!(render(&mut app, SIZE.0, SIZE.1), before, "{window:?}");
+    }
+}
+
+#[test]
+fn a_key_about_the_result_says_why_nothing_can_be_decided_while_the_agent_works() {
+    let mut app = beside(Window::Talk);
+    type_keys(&mut app, "r");
+    assert!(app.form.is_none());
+    assert!(matches!(app.bottom, Bottom::Wrong(_)), "{:?}", app.bottom);
 }
 
 /// `window` with the keys, and nothing open above it.

@@ -16,10 +16,11 @@
 # Exits with 0 only if every case ends as expected and nothing is left running. A case that is
 # left out is named as such, and not among those that ended as expected.
 #
-# Needs git, jq, and perl, lsof on macOS, and cargo without --nook. The case `ssh` also needs
-# ssh, ssh-keygen, sshd, and script. The agent is crates/nook-test-support/claude.pl, which runs
-# hooks as Claude Code does, or a script where the hooks do not matter. GitHub is a script too,
-# mostly crates/nook-test-support/src/gh.sh, so nothing leaves the machine.
+# Needs git, jq, and perl, lsof on macOS, and cargo without --nook. The cases of the lead also need
+# script, and the case `ssh` that, ssh, ssh-keygen, and sshd. The agent is
+# crates/nook-test-support/claude.pl, which runs hooks as Claude Code does, or lead.pl beside it for
+# a lead, or a script where the hooks do not matter. GitHub is a script too, mostly
+# crates/nook-test-support/src/gh.sh, so nothing leaves the machine.
 #
 # Each case has a home, a daemon, and repositories of its own, so no case can disturb
 # another one, and nothing touches ~/.nook or this repository. All files are in the
@@ -32,6 +33,8 @@ cases=(
     push approve-itself no-hooks task-file project-stop issues skipped-go-test
     auto-retry same-gate retries-stopped limit prompt daemon-killed daemon-killed-again
     closed-pull-request issue-state plan-again removal space ssh groups
+    lead lead-group lead-plan lead-killed by-hand by-hand-killed
+    conflict taken-in conflict-killed ui-settings
 )
 
 repo="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -286,22 +289,7 @@ project() {
 # a line to a file named after the task. A task is called like its worktree. More of the nook.toml
 # can be on stdin.
 simple_project() {
-    # No executable: macOS checks each new one on its first run, one at a time.
-    cat >"$HOME/agent.sh" <<'EOF'
-set -eu
-task=${PWD##*/}
-echo $$ >"$HOME/pid-$task"
-printf '%s:%s\n' "$task" "$(ls | sed -n 's/^added-/ /p' | tr -d '\n')" >>"$HOME/started"
-while [ -e "$HOME/hold" ] || [ -e "$HOME/hold-$task" ]; do sleep 0.05; done
-echo "$task" >>"added-$task"
-EOF
-    cat >"$HOME/gate.sh" <<'EOF'
-task=${PWD##*/}
-echo $$ >"$HOME/gate-$task"
-echo "$task" >>"$HOME/checked"
-while [ -e "$HOME/hold-gate-$task" ]; do sleep 0.05; done
-test ! -e "$HOME/fails-$task"
-EOF
+    simple_work
     # Not through a pipe, because `project` could not change the directory then.
     {
         echo "max_parallel = ${1:-1}"
@@ -325,16 +313,42 @@ EOF
     project app <"$HOME/nook.toml"
 }
 
-# hooked_project <options as a list of TOML> <command...>: the project `app`, whose agent
-# runs hooks as Claude Code does. It runs these commands, as far as no hook refuses them.
-hooked_project() {
-    local options="$1"
-    shift
+# simple_work: writes what the agent and the gate of `simple_project` do.
+simple_work() {
+    # No executable: macOS checks each new one on its first run, one at a time.
+    cat >"$HOME/agent.sh" <<'EOF'
+set -eu
+task=${PWD##*/}
+echo $$ >"$HOME/pid-$task"
+printf '%s:%s\n' "$task" "$(ls | sed -n 's/^added-/ /p' | tr -d '\n')" >>"$HOME/started"
+while [ -e "$HOME/hold" ] || [ -e "$HOME/hold-$task" ]; do sleep 0.05; done
+echo "$task" >>"added-$task"
+EOF
+    cat >"$HOME/gate.sh" <<'EOF'
+task=${PWD##*/}
+echo $$ >"$HOME/gate-$task"
+echo "$task" >>"$HOME/checked"
+while [ -e "$HOME/hold-gate-$task" ]; do sleep 0.05; done
+test ! -e "$HOME/fails-$task"
+EOF
+}
+
+# fake_claude <command...>: a Claude Code that runs hooks, and these commands as far as no hook
+# refuses them.
+fake_claude() {
     mkdir "$HOME/agent"
     jq -n '$ARGS.positional | map(["Bash", { command: . }])' --args "$@" >"$HOME/agent/calls.json"
     printf '#!/bin/sh\nexec perl %q "$HOME/agent" "$@"\n' \
         "$repo/crates/nook-test-support/claude.pl" >"$HOME/bin/claude"
     chmod +x "$HOME/bin/claude"
+}
+
+# hooked_project <options as a list of TOML> <command...>: the project `app`, whose agent is
+# `fake_claude` with these commands.
+hooked_project() {
+    local options="$1"
+    shift
+    fake_claude "$@"
     {
         cat <<EOF
 [pull_request]
@@ -351,6 +365,132 @@ EOF
     } >"$HOME/nook.toml"
     project app <"$HOME/nook.toml"
 }
+
+# open_screen <command...>: runs it in a terminal that `script` makes, one at a time. What is written
+# to descriptor 8 are the keys, so a daemon that starts meanwhile must not get that.
+open_screen() {
+    screen_file="$HOME/screen"
+    # Nobody may take what an earlier command has drawn for that of this one.
+    rm -f "$HOME/keys" "$screen_file"
+    mkfifo "$HOME/keys"
+    printf '%q ' exec "$@" >"$HOME/in-screen"
+    cat >"$HOME/screen.sh" <<'EOF'
+export TERM=xterm-256color
+stty rows 40 cols 140
+# The command, which gets the process of this shell, ends with the script, also if something kills
+# that.
+{
+    while kill -0 $$ && kill -0 "$NOOK_STOP_WITH_PID"; do sleep 1; done
+    kill $$
+} </dev/null >/dev/null 2>&1 &
+. "$HOME/in-screen"
+EOF
+    # The `script` of macOS takes its input from a pipe, but not from one with a name.
+    if [[ "$(uname)" = Darwin ]]; then
+        cat "$HOME/keys" | script -q /dev/null sh "$HOME/screen.sh" >"$screen_file" &
+    else
+        cat "$HOME/keys" | script -q -e -c "sh '$HOME/screen.sh'" /dev/null >"$screen_file" &
+    fi
+    screen=$!
+    exec 8>"$HOME/keys"
+}
+
+# shows <text>: whether it was drawn in the terminal. What moves the cursor counts as a space.
+shows() {
+    perl -0777 -pe 's/\e\[[0-9;?<>=]*[ -\/]*[@-~]|\e\][^\a\e]*(?:\a|\e\\)|\e./ /gs; s/\s+/ /g' \
+        "$screen_file" | grep -F -- "$1"
+}
+
+# close_screen [exit code]: waits until the program in the terminal has ended, with 0 if nothing else
+# is said.
+close_screen() {
+    local code=0
+    wait_for is_gone "$screen"
+    exec 8>&-
+    wait "$screen" || code=$?
+    # Another process can get its number.
+    screen=""
+    expect_same "the program in the terminal exited with ${1-0}" "$code" "${1-0}"
+}
+
+needs_terminal() { command -v script >/dev/null || leave_out "there is no script"; }
+
+# talking_project <true or false>: the project `app`, with a lead, and an agent and a gate that work as
+# in `simple_project`. The argument says whether a pull request opens by itself.
+talking_project() {
+    simple_work
+    fake_claude '. "$HOME/agent.sh"'
+    claude_for_each
+    cat >"$HOME/nook.toml" <<EOF
+[pull_request]
+auto = $1
+
+[[agent]]
+name = "claude"
+kind = "claude-code"
+command = "claude"
+args = ["--", "{prompt}"]
+interactive_args = ["--", "{prompt}"]
+
+[[gate]]
+name = "test"
+command = '. "\$HOME/gate.sh"'
+EOF
+    project app <"$HOME/nook.toml"
+}
+
+# claude_for_each: from now on, the fake Claude Code keeps what it knows of each task in a directory
+# of its own, $HOME/agent-<task>, so that several can run at once. As a lead, it is another fake.
+claude_for_each() {
+    local program
+    {
+        printf '#!/bin/sh\ncase " $* " in *" --mcp-config "*) exec perl %q "$@" ;; esac\n' \
+            "$repo/crates/nook-test-support/lead.pl"
+        printf 'agent="$HOME/agent-${PWD##*/}"\nmkdir -p "$agent"\ncp "$HOME/agent/calls.json" "$agent"\n'
+        printf 'exec perl %q "$agent" "$@"\n' "$repo/crates/nook-test-support/claude.pl"
+    } >"$HOME/bin/claude"
+    # Nook looks for them on Linux, because the sandbox of a lead needs them there.
+    for program in bwrap socat; do
+        printf '#!/bin/sh\n' >"$HOME/bin/$program"
+        chmod +x "$HOME/bin/$program"
+    done
+}
+
+# open_lead <text> [arguments of `nook lead`]: goes to the lead in a terminal, and waits until that
+# shows the text, which the lead has printed. Only then does it get every key.
+open_lead() {
+    local text="$1"
+    shift
+    open_screen nook lead "$@"
+    wait_for shows "$text"
+}
+
+# lead_said <text> [arguments of `nook lead`]: whether the text was on the screen of the lead, in its
+# last conversation unless the arguments name another one.
+lead_said() {
+    local text="$1"
+    shift
+    [[ $# -gt 0 ]] || set -- log
+    nook lead "$@" | grep -F -- "$text"
+}
+
+# ask_lead <message> [arguments of `nook lead`]: types it for the lead in the terminal, and waits for
+# the answer.
+ask_lead() {
+    local message="$1"
+    shift
+    printf '%s\r' "$message" >&8
+    wait_for lead_said "answer to <$message>" "$@"
+}
+
+# leave_lead: ctrl+g and q in the terminal, which let the lead go on.
+leave_lead() {
+    printf '\007q' >&8
+    close_screen
+}
+
+# shows_at_end <text>: whether it was drawn after the person had left the lead.
+shows_at_end() { shows "left the lead of " | sed 's/.*left the lead of //' | grep -F -- "$1"; }
 
 # The cases. Each function is called like its case, with `_` for `-`.
 
@@ -1059,8 +1199,34 @@ fake_github() {
     git clone --quiet --bare . "$dir/app.git"
     git remote add origin git@github.com:yournook/app.git
     git update-ref refs/remotes/origin/main main
+    jq -n '{ mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: true,
+        viewerDefaultMergeMethod: "MERGE" }' >"$dir/merge-methods"
     nook daemon stop
-    NOOK_FOLLOW_EVERY_MS=50 nook daemon start
+    start_following
+}
+
+# start_following: a daemon that asks GitHub often.
+start_following() { NOOK_FOLLOW_EVERY_MS=50 nook daemon start; }
+
+# on_github <arguments of git>: about the repository on the fake GitHub.
+on_github() { git -C "$HOME/github/app.git" "$@"; }
+
+# merge_pull <task and number>: a check of the pull request passes on GitHub, and then a person lets
+# Nook merge it. The task has the same number.
+merge_pull() {
+    jq -n -c '{ state: "SUCCESS", contexts: {
+        pageInfo: { hasNextPage: false, hasPreviousPage: false },
+        nodes: [{
+            __typename: "CheckRun", name: "test", status: "COMPLETED", conclusion: "SUCCESS",
+            databaseId: 1, detailsUrl: "https://github.com/yournook/app/actions/runs/1/job/1",
+            checkSuite: { app: { slug: "github-actions" },
+                workflowRun: { event: "push", workflow: { name: "CI" } } },
+        }],
+    } }' | write_whole "$HOME/github/pulls/$1.checks-$(on_github rev-parse "nook/$1")"
+    wait_for is_task "$1" '.pull_request_status | .rules == "met" and .mergeability.state == "clean"
+        and (.checks | map(.outcome)) == ["passed"]'
+    nook task merge "$1" --pr "$1"
+    wait_for is_task "$1" '.state == "merged"'
 }
 
 # close_pull <number> [comment]: somebody closes it on the fake GitHub, and then comments.
@@ -1396,7 +1562,7 @@ EOF
 # The other machine is a home in this one, with a daemon of its own. It is where a command runs
 # that begins with `there`, or with `nook --host there`.
 case_ssh() {
-    local tool there="$HOME/there" shown="$HOME/screen" code=0
+    local tool there="$HOME/there" code=0
     for tool in ssh ssh-keygen script "$sshd"; do
         command -v "$tool" >/dev/null || leave_out "there is no $tool"
     done
@@ -1531,31 +1697,8 @@ EOF
         "$(nook --host there status --json | jq -c '[.project_name, (.tasks | map(.state))]')" \
         '["app",["needs_review"]]'
 
-    # The terminal UI, in a terminal that `script` makes.
-    mkfifo "$HOME/keys"
-    cat >"$HOME/tui.sh" <<'EOF'
-export TERM=xterm-256color
-stty rows 40 cols 140
-# The board, which gets the process of this shell, ends with the script, also if something kills that.
-{
-    while kill -0 $$ && kill -0 "$NOOK_STOP_WITH_PID"; do sleep 1; done
-    kill $$
-} </dev/null >/dev/null 2>&1 &
-exec nook --host there
-EOF
-    # The `script` of macOS takes its input from a pipe, but not from one with a name.
-    if [[ "$(uname)" = Darwin ]]; then
-        cat "$HOME/keys" | script -q /dev/null sh "$HOME/tui.sh" >"$shown" &
-    else
-        cat "$HOME/keys" | script -q -e -c "sh '$HOME/tui.sh'" /dev/null >"$shown" &
-    fi
-    local screen=$!
-    exec 8>"$HOME/keys"
-    # Whether the text was drawn. What moves the cursor counts as a space.
-    shows() {
-        perl -0777 -pe 's/\e\[[0-9;?<>=]*[ -\/]*[@-~]|\e\][^\a\e]*(?:\a|\e\\)|\e./ /gs; s/\s+/ /g' \
-            "$shown" | grep -F -- "$1"
-    }
+    # The terminal UI.
+    open_screen nook --host there
     wait_for shows "nook on there"
     wait_for shows "Add a file"
     printf a >&8
@@ -1568,7 +1711,7 @@ EOF
     # Nobody reads the last one if the board has just ended, so a shell of its own writes it.
     is_left() { is_gone "$screen" || { (printf q >&8) || true; return 1; }; }
     wait_for is_left
-    exec 8>&-
+    close_screen
 
     expect "nothing here has a task" test ! -e "$HOME/.nook/projects"
     expect_same "no login shell read the files of the real home" "$(sort -u "$there/homes")" "$there"
@@ -1615,6 +1758,426 @@ EOF
         'no group yet; to make one, run `nook group add <NAME>` in a project passed'
 }
 
+case_lead() {
+    needs_terminal
+    talking_project true
+    fake_github
+    open_lead "is new"
+    ask_lead "task Retry failed uploads"
+    expect "the lead was told of the task that it made" \
+        lead_said "+ task 1 for app · Retry failed uploads · "
+    wait_for is_task 1 '.state == "passed" and .pull_request_status.state == "open"'
+    expect_json "the task says whose it is" \
+        '.by_lead | [.label, .conversation] == ["app", 1]'
+    expect_same "nobody else did anything for its pull request" \
+        "$(jq -r '[.head, .base, .title] | join(" ")' "$HOME/github/pulls/1.request")" \
+        "nook/1 main Retry failed uploads"
+    expect_same "which has the commit that passed" "$(on_github rev-parse nook/1)" \
+        "$(jq -r .commit <<<"$json")"
+    leave_lead
+    expect "at the end, the person reads what was made" \
+        shows_at_end "+ task 1 for app · Retry failed uploads · "
+
+    nook lead clear >"$HOME/cleared"
+    expect "the conversation is cleared" \
+        grep -F "cleared the conversation 1 with the lead of app" "$HOME/cleared"
+    expect "and can still be read" lead_said "answer to <task Retry failed uploads>" log 1
+    open_lead "is new"
+    ask_lead "run echo hello" log 2
+    nook lead log >"$HOME/log"
+    expect_same "the next one begins without it" "$(sed -n '/Retry/p' "$HOME/log")" ""
+    leave_lead
+    nook lead list >"$HOME/list"
+    expect_same "both are listed, and only the first one is over" \
+        "$(awk '{ print $1, /is over/ ? "over" : "goes on" }' "$HOME/list")" $'2 goes on\n1 over'
+    look 1
+    expect_json "the task of the first one is as before" \
+        '.state == "passed" and .by_lead.conversation == 1'
+    expect_same "nothing of the lead is in the project" "$(git status --porcelain)" ""
+}
+
+case_lead_group() {
+    needs_terminal
+    talking_project false
+    project web <"$HOME/nook.toml"
+    nook group add shop app web
+    open_lead "is new" --group shop
+    ask_lead "task Name the file" --group shop log
+    expect "without a project, the lead makes nothing and is told why" \
+        lead_said 'has to name the `project` of a task' --group shop log
+    ask_lead "task for web Name the file" --group shop log
+    leave_lead
+    wait_for_states "passed"
+    look 1
+    expect_json "the task is in the project that the lead named" \
+        '.by_lead.label == "shop" and (.diff.files | map(.path)) == ["added-nook-1"]'
+    expect_json "its agent could read the other one" '
+        (.reach.projects | map(.label)) == ["app", "web"]
+            and (.agent_runs[0].repositories.given | map(.label)) == ["app"]'
+    expect_same "its commit is there" "$(git show nook/1:added-nook-1)" nook-1
+    cd "$HOME/app"
+    expect_same "the other project has no task" "$(states)" ""
+    expect_same "and no branch for one" "$(git for-each-ref --format='%(refname)')" refs/heads/main
+}
+
+case_lead_plan() {
+    needs_terminal
+    talking_project false
+    cat >"$HOME/first.toml" <<'EOF'
+[[task]]
+prompt = "Do all at once"
+
+[[task]]
+prompt = "Test it"
+EOF
+    cat >"$HOME/second.toml" <<'EOF'
+[[task]]
+name = "table"
+prompt = "Add the table"
+
+[[task]]
+name = "api"
+prompt = "Use the table"
+after = ["table"]
+EOF
+    open_lead "is new"
+    ask_lead "plan first.toml"
+    leave_lead
+    expect "the person reads that there is a plan" \
+        shows_at_end "The lead has drafted plan 1, with 2 tasks for app"
+    open_screen nook lead plan
+    wait_for shows "Create 2 tasks? [Y/n]"
+    expect "the plan is shown as it is" shows 'prompt = "Do all at once"'
+    printf 'n\r' >&8
+    close_screen
+    expect "whoever says no gets no task" shows "created no task; tell the lead what to change"
+    expect_same "and there is none" "$(states)" ""
+
+    open_lead "answer to <plan first.toml>"
+    ask_lead "plan second.toml"
+    leave_lead
+    expect_same "nor is there one before somebody agrees to the next plan" "$(states)" ""
+    open_screen nook lead plan
+    wait_for shows "Create 2 tasks? [Y/n]"
+    expect "that is the new one" shows "plan 2 of the lead of app for app"
+    printf '\r' >&8
+    close_screen
+    wait_for_states "passed passed"
+    expect_same "its tasks were done in order" "$(cat "$HOME/started")" $'nook-1:\nnook-2: nook-1'
+    look 2
+    expect_json "they are from the lead" \
+        '.prompt == "Use the table" and .by_lead.conversation == 1'
+}
+
+# The lead has drafted a plan and works on an answer, and a person is asked about the plan.
+case_lead_killed() {
+    local lead
+    needs_terminal
+    talking_project false
+    printf '[[task]]\nprompt = "Add the table"\n' >"$HOME/plan.toml"
+    cat >"$HOME/works.sh" <<'EOF'
+# As a program that ignores that its terminal is gone.
+trap '' HUP
+echo half >stray
+echo $$ >"$HOME/lead.part"
+mv "$HOME/lead.part" "$HOME/lead"
+while [ -e "$HOME/hold-lead" ]; do sleep 0.05; done
+EOF
+    touch "$HOME/hold-lead"
+    open_lead "is new"
+    ask_lead "task Retry failed uploads"
+    ask_lead "plan plan.toml"
+    wait_for_states "passed"
+    printf 'run . ~/works.sh\r' >&8
+    wait_for test -s "$HOME/lead"
+    lead="$(cat "$HOME/lead")"
+    leave_lead
+    open_screen nook lead plan
+    wait_for shows "Create 1 task? [Y/n]"
+
+    kill_daemon
+    expect "what the lead ran outlived the daemon" kill -0 "$lead"
+    nook daemon start 8>&-
+    # It still waits here, so only the next daemon can have ended it.
+    wait_for is_gone "$lead"
+    # The daemon that asked is gone, so this answer cannot count.
+    printf '\r' >&8
+    close_screen 1
+    expect "an answer to the daemon that was killed is an error, and not lost without a word" \
+        shows "Error: "
+    expect_same "it made no task" "$(states)" "passed"
+    nook lead status >"$HOME/status"
+    expect "the plan still waits for the person" grep -F \
+        '`nook lead plan 1 --conversation 1` shows it' "$HOME/status"
+    open_screen nook lead plan
+    wait_for shows "Create 1 task? [Y/n]"
+    printf '\r' >&8
+    close_screen
+    wait_for_states "passed passed"
+    look 2
+    expect_json "whoever agrees now gets the task" \
+        '.prompt == "Add the table" and .by_lead.conversation == 1'
+
+    open_lead "goes on"
+    ask_lead "run echo hello"
+    leave_lead
+    expect "the person reads what became of the change that the lead was making" \
+        shows "Nook took away what the lead changed: stray"
+    expect_same "which is kept" \
+        "$(cat "$HOME"/.nook/leads/projects/app-*/conversations/1/changes/1/files/stray)" half
+    expect_same "each task is there once" "$(states) $(counted <"$HOME/checked" | tr '\n' ' ')" \
+        "passed passed 1 nook-1 1 nook-2 "
+    expect_same "nothing of the lead is in the project" "$(git status --porcelain)" ""
+}
+
+# to_correct: a project on GitHub, and a task whose gate wants a file that its agent did not write.
+# Its worktree is in $worktree.
+to_correct() {
+    simple_project <<'EOF'
+[[gate]]
+name = "is-corrected"
+command = "test -e corrected"
+EOF
+    fake_github
+    run_task 4 "Add a file"
+    worktree="$(worktree_of 1)"
+}
+
+# correct: a person commits that file in the worktree. The new commit is in $commit.
+correct() {
+    echo yes >"$worktree/corrected"
+    git -C "$worktree" add corrected
+    git -C "$worktree" commit --quiet --message "Correct it"
+    commit="$(git -C "$worktree" rev-parse HEAD)"
+}
+
+# commits_again <count>: a person makes one more commit, which changes nothing. Waits until Nook knows
+# of so many that are not pushed. So it has looked at the branch once more after whatever it did before.
+commits_again() {
+    git -C "$worktree" commit --quiet --allow-empty --message "Say why"
+    wait_for is_task 1 ".by_hand.count == $1"
+}
+
+# push_by_hand: as a person does in the worktree.
+push_by_hand() (
+    # shellcheck disable=SC1091 # `fake_github` says there how Git reaches it.
+    . "$HOME/.profile"
+    git -C "$worktree" push --quiet origin HEAD
+)
+
+case_by_hand() {
+    local worktree commit
+    to_correct
+    correct
+    wait_for is_task 1 '.by_hand.count == 1'
+    expect_json "Nook knows that a person made the commit" \
+        '.by_hand | [.count, (.commits | map([.subject, .by]))] == [1, [["Correct it", "person"]]]'
+    nook status >"$HOME/status"
+    expect "nook status says so" grep -F "1 commit by you" "$HOME/status"
+    commits_again 2
+    commit="$(git -C "$worktree" rev-parse HEAD)"
+    expect_json "commits alone change nothing about the task" \
+        ".state == \"failed\" and .runs == 1 and .commit != \"$commit\""
+    expect_same "and start no gate" "$(counted <"$HOME/checked")" "1 nook-1"
+
+    push_by_hand
+    wait_for is_task 1 '.state == "passed"'
+    expect_json "after the push, the gates ran on that commit" "
+        .commit == \"$commit\" and .runs == 2 and .by_hand == null
+            and (.checks | map(select(.run == 2) | [.name, .outcome]))
+                == [[\"test\", \"passed\"], [\"is-corrected\", \"passed\"]]"
+    expect_json "the task still says who made it" \
+        '.commits_by_hand | map([.subject, .by]) == [["Correct it", "person"], ["Say why", "person"]]'
+    expect_same "no agent started for it" "$(cat "$HOME/started")" "nook-1:"
+    nook task pr 1
+    expect_same "the pull request has it" \
+        "$(jq -r .head "$HOME/github/pulls/1.request") $(on_github rev-parse nook/1)" \
+        "nook/1 $commit"
+    merge_pull 1
+    expect_same "and so does main once that is merged" "$(on_github show main:corrected)" yes
+}
+
+# No daemon runs when the person pushes, and the next one is killed while the gates run on that.
+case_by_hand_killed() {
+    local worktree commit gate
+    to_correct
+    kill_daemon
+    correct
+    push_by_hand
+    touch "$HOME/hold-gate-nook-1"
+    start_following
+    wait_for has_lines 2 "$HOME/checked"
+    gate="$(cat "$HOME/gate-nook-1")"
+    kill_daemon
+    start_following
+    wait_for is_gone "$gate"
+    rm "$HOME/hold-gate-nook-1"
+    wait_for is_task 1 '.state == "passed"'
+    commits_again 1
+    expect_json "the push counted once, and the gates began again on its commit" \
+        ".commit == \"$commit\" and .runs == 2 and (.began_again | length) == 1"
+    expect_json "which is still that of the person" \
+        '.commits_by_hand | map([.subject, .by]) == [["Correct it", "person"]]'
+    expect_same "only the gate that was stopped ran again" "$(counted <"$HOME/checked")" "3 nook-1"
+    expect_same "no agent started for it" "$(cat "$HOME/started")" "nook-1:"
+    expect_same "the branch is where the person left it" "$(git rev-parse nook/1~1)" "$commit"
+}
+
+# conflicting_tasks: tasks 1 and 2 begin at the same commit and write another name into the same
+# line. Task 1 has passed and has a pull request, and the agent of task 2 waits as long as there is
+# $HOME/hold-nook-2. If an agent is asked to merge something, it notes its process in
+# $HOME/merging-<task> once the conflict is in its files. Then it waits as long as there is
+# $HOME/hold-merge, and keeps both names.
+conflicting_tasks() {
+    mkdir "$HOME/files"
+    echo nobody >"$HOME/files/names"
+    simple_work
+    cat >"$HOME/work.sh" <<'EOF'
+task=${PWD##*/}
+merge=$(jq -r '.[-1]' "$HOME/agent-$task/remembered.json" |
+    sed -n 's/.*`\(git merge [0-9a-f]*\)`.*/\1/p')
+is_merging() { git rev-parse --quiet --verify MERGE_HEAD >"$HOME/merge-of-$task"; }
+if [ -z "$merge" ] && ! is_merging; then
+    echo "$task" >>"$HOME/started"
+    while [ -e "$HOME/hold-$task" ]; do sleep 0.05; done
+    echo "$task" >names
+    exit
+fi
+is_merging || $merge
+echo $$ >"$HOME/merging-$task.part"
+mv "$HOME/merging-$task.part" "$HOME/merging-$task"
+while [ -e "$HOME/hold-merge" ]; do sleep 0.05; done
+sed '/^[<=>]\{7\}/d' names >"$HOME/names-of-$task"
+cat "$HOME/names-of-$task" >names
+git commit --quiet --all --message "Keep both names"
+EOF
+    hooked_project '["--", "{prompt}"]' '. "$HOME/work.sh"' <<'EOF'
+[[gate]]
+name = "test"
+command = '. "$HOME/gate.sh"'
+EOF
+    claude_for_each
+    fake_github
+    touch "$HOME/hold-nook-1" "$HOME/hold-nook-2"
+    nook run "Write the first name"
+    nook run "Write the second name"
+    wait_for has_lines 2 "$HOME/started"
+    rm "$HOME/hold-nook-1"
+    wait_for is_task 1 '.state == "passed"'
+    nook task pr 1
+}
+
+# The names once task 2 has kept both.
+both=$'nook-2\nnook-1'
+
+case_conflict() {
+    conflicting_tasks
+    merge_pull 1
+    rm "$HOME/hold-nook-2"
+    wait_for is_task 2 '.state == "passed"'
+    expect_json "Nook asked the agent once, in its conversation, to solve the conflict with main" '
+        .runs == 2 and (.agent_runs | map(.resumed) == [false, true]
+            and .[0].session != null and .[0].session == .[1].session
+            and (.[1].fix | map([.kind, .base])) == [["base_conflict", "main"]])'
+    expect "the agent was told which file" \
+        jq -e '.[-1] | contains("\n- names\n")' "$HOME/agent-nook-2/remembered.json"
+    expect_same "its commit has the changes of both" "$(git show nook/2:names)" "$both"
+    expect_json "and no signal" '.signals == [] and .about_earlier == null'
+    expect_same "the gate ran only after that" "$(counted <"$HOME/checked")" $'1 nook-1\n1 nook-2'
+    nook task pr 2
+    merge_pull 2
+    expect_same "GitHub could merge both" "$(on_github show main:names)" "$both"
+}
+
+case_taken_in() {
+    local code=0 first
+    conflicting_tasks
+    first="$(git rev-parse nook/1)"
+    echo '{"__typename":"AutoMergeRequest"}' | write_whole "$HOME/github/pulls/1.auto-merge"
+    wait_for is_task 1 '.pull_request_status.auto_merge'
+    rm "$HOME/hold-nook-2"
+    wait_for is_task 2 '.state == "passed"'
+    expect_json "Nook asked the agent once to solve the conflict with the other task" \
+        '.runs == 2 and (.agent_runs[1].fix | map([.kind, .base])) == [["base_conflict", "task 1"]]'
+    expect "the branch has the commit of the other one" git merge-base --is-ancestor "$first" nook/2
+    expect_same "and the changes of both" "$(git show nook/2:names)" "$both"
+    nook task pr 2 2>"$HOME/refused" || code=$?
+    expect_same "its pull request does not open yet" "$code" 1
+    expect "because it comes after the other one now" \
+        grep -F "it waits for the merge of task 1" "$HOME/refused"
+
+    # As GitHub does by itself.
+    jq -n -c --arg sha "$first" '{ merge_method: "merge", sha: $sha }' |
+        gh api --hostname github.com repos/yournook/app/pulls/1/merge --method PUT --input -
+    wait_for is_task 1 '.state == "merged"'
+    nook task pr 2
+    expect_same "then it opens, and shows only its own change" \
+        "$(on_github diff --numstat main...nook/2)" $'1\t0\tnames'
+    merge_pull 2
+    expect_same "GitHub could merge both" "$(on_github show main:names)" "$both"
+}
+
+# Right when the conflict is in the files of the worktree.
+case_conflict_killed() {
+    local agent before
+    conflicting_tasks
+    merge_pull 1
+    touch "$HOME/hold-merge"
+    rm "$HOME/hold-nook-2"
+    wait_for test -s "$HOME/merging-nook-2"
+    agent="$(cat "$HOME/merging-nook-2")"
+    before="$(git rev-parse nook/2)"
+
+    kill_daemon
+    expect "the agent outlived the daemon" kill -0 "$agent"
+    start_following
+    wait_for is_gone "$agent"
+    wait_for is_task 2 '.state == "error"'
+    expect_json "the task needs a person" '.runs == 2 and .commit == null and .next_start == null'
+    expect_same "its branch is at the commit from before the question" \
+        "$(git rev-parse nook/2)" "$before"
+    expect "nothing touched the merge that the agent had begun" \
+        grep -x '=======' "$(worktree_of 2)/names"
+    expect_same "no gate ran on it" "$(counted <"$HOME/checked")" "1 nook-1"
+
+    rm "$HOME/hold-merge"
+    nook task resume 2
+    wait_for is_task 2 '.state == "passed"'
+    expect_same "the agent finished it once a person let it go on" "$(git show nook/2:names)" "$both"
+    nook task pr 2
+    merge_pull 2
+    expect_same "GitHub could merge both" "$(on_github show main:names)" "$both"
+}
+
+case_ui_settings() {
+    local code=0
+    mkdir "$HOME/.nook"
+    nook ui --check >"$HOME/checked" || code=$?
+    expect_same "without a file, nothing is wrong" "$code $(cat "$HOME/checked")" \
+        "0 There is no ~/.nook/ui.toml, which is fine."
+    printf '[screen]\nhints = false\n' >"$HOME/.nook/ui.toml"
+    nook ui --check >"$HOME/checked" || code=$?
+    expect_same "a changed setting is no mistake" "$code $(cat "$HOME/checked")" \
+        "0 ~/.nook/ui.toml has no mistake."
+    expect_same "nook ui says which one is changed, and where" "$(nook ui)" \
+        'notify.desktop = true  the default
+notify.sound = true    the default
+clipboard.copy = true  the default
+screen.motion = true   the default
+screen.hints = false   ~/.nook/ui.toml, line 2'
+
+    printf 'motion = 1\n' >>"$HOME/.nook/ui.toml"
+    nook ui --check 2>"$HOME/wrong" || code=$?
+    expect_same "a mistake fails the check, which names it" "$code $(cat "$HOME/wrong")" \
+        "1 ~/.nook/ui.toml, line 3: screen.motion: expected a boolean, found integer"
+    nook ui >"$HOME/used" 2>"$HOME/wrong-too"
+    expect_same "nook ui names it too" "$(cat "$HOME/wrong-too")" "$(cat "$HOME/wrong")"
+    expect_same "and the rest of the file counts" "$(tail -n 2 "$HOME/used")" \
+        'screen.motion = true   the default
+screen.hints = false   ~/.nook/ui.toml, line 2'
+    expect "none of this started a daemon" test ! -e "$HOME/.nook/daemon.sock"
+}
+
 # Ends the shell of a case: says how the tasks are if something was not as expected, and
 # stops the daemon.
 end_case() {
@@ -1630,10 +2193,15 @@ end_case() {
             echo "the end of what sshd said, and of the log of the daemon there:"
             tail -n 40 "$HOME/there/sshd.log" "$HOME/there/.nook/daemon.log"
         fi
+        if [[ -n "${screen_file-}" ]]; then
+            echo "what was drawn last in a terminal:"
+            shows "" | tail -c 3000
+        fi
         # What the case would have stopped itself does not count as left running.
         [[ ! -d "$HOME/there" ]] || HOME="$HOME/there" nook daemon stop
+        # The program in the terminal can have ended by itself, and another process have its number.
         # shellcheck disable=SC2046 # one argument for each process
-        kill $(jobs -p) ${screen-} $(cat "$HOME"/server-* 2>/dev/null) 2>/dev/null
+        kill $(jobs -p) $(holders | grep -x -- "${screen:-none}") $(cat "$HOME"/server-* 2>/dev/null) 2>/dev/null
         echo "the end of the log of the daemon:"
         tail -n 40 "$HOME/.nook/daemon.log"
     fi

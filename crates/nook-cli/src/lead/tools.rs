@@ -182,16 +182,21 @@ fn call(
     })
 }
 
-/// What the agent is told about the task that it has made.
+/// What the agent is told about the task that it has made. Its program shows what it says as Markdown,
+/// where the `+` of the line would begin a list. So the line is in backticks, in more of them than its
+/// title has in a row.
 fn made(added: &AddedTask) -> String {
     let line = added.task.line();
+    let longest = line.split(|it| it != '`').map(str::len).max();
+    let ticks = "`".repeat(longest.unwrap_or(0) + 1);
     let queue = if added.task.state.is_pending() {
         format!("\nIt is in the queue: {}", one_line(&added.reason))
     } else {
         String::new()
     };
     format!(
-        "The task is made. Say exactly this to the person, on a line of its own:\n{line}{queue}"
+        "The task is made. Say exactly this to the person, on a line of its own and with the \
+         backticks:\n{ticks}{line}{ticks}{queue}"
     )
 }
 

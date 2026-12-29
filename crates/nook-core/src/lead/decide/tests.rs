@@ -31,30 +31,39 @@ fn the_first_agent_that_can_be_the_lead_is_it() {
 #[test]
 fn a_lead_makes_ten_tasks_for_a_message_and_none_without_one() {
     for made in [0, 1, 9] {
-        assert!(may_make_task(Some(made)).is_ok(), "{made}");
+        assert!(may_make_task(true, Some(made)).is_ok(), "{made}");
     }
-    for (made, why) in [
-        (Some(10), "a lead makes at most 10 tasks for one message"),
-        (Some(11), "a lead makes at most 10 tasks for one message"),
-        (None, "this turn is over or began without one"),
+    for (is_heard, made, why) in [
+        (true, Some(10), "at most 10 tasks for one message"),
+        (true, Some(11), "at most 10 tasks for one message"),
+        (true, None, "this turn is over or began without one"),
+        (false, None, "Nook hears nothing from its hooks"),
+        (false, Some(0), "Nook hears nothing from its hooks"),
     ] {
-        let error = may_make_task(made).unwrap_err().to_string();
+        let error = may_make_task(is_heard, made).unwrap_err().to_string();
         assert!(error.contains(why), "{error}");
     }
 }
 
 #[test]
-fn a_prompt_of_a_lead_is_no_option_and_has_no_control_characters() {
+fn a_prompt_of_a_lead_is_no_option_and_no_command_and_has_no_control_characters() {
     for prompt in [
         "Fix it.",
-        "Fix it:\n- one\n\t- two\n",
+        "Fix it:\n- one\n\t- two\n/three\n",
+        "Look at /etc/hosts",
+        "",
         "é – ·",
         " Fix it - now",
     ] {
         assert!(check_prompt(prompt).is_ok(), "{prompt:?}");
     }
     let (option, control) = ("begins with a `-`", "has a control character");
+    let command = "begins with a `/`, so the agent of the task could take it for a command; begin \
+                   with a sentence";
     for (prompt, why) in [
+        ("/cost", command),
+        (" \n\t/cost", command),
+        ("\u{feff}/cost", command),
         ("-p", option),
         ("--dangerously-skip-permissions", option),
         (" \n-p", option),

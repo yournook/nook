@@ -28,6 +28,7 @@ async fn the_first_talk_starts_the_agent_where_a_new_task_would_start() {
         is_running: true,
         still_runs: None,
         said: vec![],
+        can_make_tasks: true,
         changes: vec![],
         tasks: vec![],
     };
@@ -658,7 +659,9 @@ async fn everything_about_an_end_is_recorded() {
         has_message: true,
         ..ended
     };
-    assert_eq!(told.await, (told_talk, vec![SILENT.to_owned()]));
+    assert!(!it.record().is_silent);
+    assert_eq!(told.await, (told_talk, vec![]));
+    assert!(it.record().is_silent);
 
     let left = ends(Ended {
         left: Some("process 7 (sleep)".to_owned()),
@@ -666,6 +669,8 @@ async fn everything_about_an_end_is_recorded() {
     });
     let says = "What the lead started still runs, and Nook does not stop it: process 7 (sleep).";
     assert_eq!(left.await.1, [says]);
+    // Without a message, nobody has learned anything about the hooks.
+    assert!(it.record().is_silent);
 
     // It can still write there, so the copy stays as it is. The next step stops it or is refused.
     let new = it.copy().join("new");

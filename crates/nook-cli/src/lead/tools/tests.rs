@@ -145,13 +145,18 @@ fn a_call_asks_for_the_task_and_says_the_line_for_the_person() {
     assert!(lines[0].starts_with("The task is made."), "{text}");
     assert_eq!(
         lines[1],
-        "+ task 24 for app · Retry failed uploads · queued"
+        "`+ task 24 for app · Retry failed uploads · queued`"
     );
     assert!(lines[2].starts_with("It is in the queue: "), "{text}");
     assert!(lines[2].ends_with("one of 1 slots"), "{text}");
 
-    let text = made(&added(TaskState::Running));
-    assert!(text.ends_with(" · running"), "{text}");
+    let mut running = added(TaskState::Running);
+    let text = made(&running);
+    assert!(text.ends_with(" · running`"), "{text}");
+    running.task.title = "Fix `a` and ``b``".to_owned();
+    let text = made(&running);
+    let line = "\n```+ task 24 for app · Fix `a` and ``b`` · running```";
+    assert!(text.ends_with(line), "{text}");
 }
 
 /// Without the ID of the agent, each call is one of its own.

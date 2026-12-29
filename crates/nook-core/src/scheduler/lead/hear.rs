@@ -117,6 +117,8 @@ impl Scheduler {
         })?;
         program.note(talk);
         let number = talk.number;
+        // Now and not only at its end, which a daemon that is killed does not record.
+        record.is_silent &= !program.is_heard();
         record.write(&file)?;
         Ok((record, number))
     }

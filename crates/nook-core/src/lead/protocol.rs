@@ -72,6 +72,9 @@ pub struct Lead {
     /// What a person has to know, each a sentence: why the conversation is a new one, why the program
     /// ended, what it started and left, and what happened to the copy.
     pub said: Vec<String>,
+    /// `false` if Nook knows that it hears nothing from it, or that it heard nothing from its last
+    /// program and has not heard this one yet. `said` tells that too.
+    pub can_make_tasks: bool,
     /// What the lead has changed in this conversation, the first change first. Nothing of it is in the
     /// copy or in the repository.
     pub changes: Vec<LeadChange>,

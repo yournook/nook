@@ -163,8 +163,9 @@ impl Program {
         state.has_message |= message.said == Said::Prompted;
         match message.said {
             Said::Prompted => state.made = Some(0),
-            // What begins after that can be the work of a job that ends, and no hook tells of a message
-            // that was waiting. So a person has to say it again then.
+            // What begins after that can be the work of a job that ends. A message that was waiting could
+            // make a task after an answer when that was tried. After one that was broken off, no hook
+            // tells of it, so a person has to say it again then.
             Said::Ends { .. } | Said::Interrupted => state.made = None,
             _ => {}
         }

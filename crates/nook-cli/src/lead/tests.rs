@@ -27,6 +27,7 @@ fn lead() -> Lead {
         is_running: true,
         still_runs: None,
         said: Vec::new(),
+        can_make_tasks: true,
         changes: Vec::new(),
         tasks: Vec::new(),
     }
@@ -93,6 +94,10 @@ fn the_opening_says_what_the_lead_reads_and_how_to_leave_it() {
     );
     assert!(lines[3].starts_with("it begins"), "{text}");
     assert!(!text.contains('\u{1b}'), "{text:?}");
+
+    lead.can_make_tasks = false;
+    let offer = "ask it for a task, and it adds one to the queue\n";
+    assert_eq!(shown.opening(&lead), text.replace(offer, ""));
 
     lead.commit = None;
     let text = shown.opening(&lead);
@@ -282,6 +287,30 @@ fn a_change_says_what_is_known_of_it_and_where_it_is_kept() {
     assert!(!text.contains('\u{1b}'), "{text:?}");
     assert_eq!(lines[2], "So is this.");
     assert_eq!(lines[3], "There are 7 more problems of this kind.");
+}
+
+#[test]
+fn a_change_where_claude_code_keeps_answers_can_be_of_the_person() {
+    let here = here();
+    for (path, can_be) in [
+        // Git names a new directory and not what is in it.
+        (".claude/", true),
+        (".claude/settings.local.json", true),
+        (".claude/settings.json", false),
+        ("a/.claude/", false),
+    ] {
+        let changed = LeadChange {
+            paths: vec!["a".to_owned(), path.to_owned()],
+            problems: vec!["It is closed.".to_owned()],
+            ..change(1)
+        };
+        let text = Shown::new(&here, "app").change(&changed);
+        let lines: Vec<_> = text.lines().collect();
+        assert_eq!(lines.len(), if can_be { 3 } else { 2 }, "{text}");
+        let says = "So that change can be yours, and Claude Code asks again.";
+        assert_eq!(lines[1].ends_with(says), can_be, "{text}");
+        assert_eq!(lines.last(), Some(&"It is closed."), "{path}");
+    }
 }
 
 #[test]

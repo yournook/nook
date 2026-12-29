@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::super::hook::{HOOK, start};
 use super::super::sandbox::PROGRAMS;
+use super::tools;
 use crate::{Arg, Conversation, Sandbox, Start, StartContext, Told};
 
 /// A directory with the programs that the sandbox needs, which is deleted at the end.
@@ -33,12 +34,22 @@ impl Programs {
         own: &Value,
         is_lead: bool,
     ) -> Result<(Start, Value), String> {
+        let args = ["--settings".to_owned(), own.to_string()];
+        self.started_with(&args, conversation, is_lead)
+    }
+
+    fn started_with(
+        &self,
+        args: &[String],
+        conversation: Conversation<'_>,
+        is_lead: bool,
+    ) -> Result<(Start, Value), String> {
         let sandbox = Sandbox {
             hosts: vec!["crates.io".to_owned()],
             ..Sandbox::default()
         };
         let start = start(&StartContext {
-            args: &["--settings".to_owned(), own.to_string()],
+            args,
             sandbox: Some(&sandbox),
             environment: &BTreeMap::from([("PATH".into(), self.0.clone().into())]),
             of_user: None,
@@ -71,8 +82,7 @@ fn a_lead_has_no_tool_that_edits_and_its_commands_cannot_write_in_the_copy() {
         json!({
             "allow": ["Edit", "mcp__nook_new__add_task", "Read(//copy/**)"],
             "deny": [
-                "Read(~/.ssh/**)", "Edit", "Write", "NotebookEdit",
-                "CronCreate", "ScheduleWakeup", "Monitor", "Edit(//copy/**)",
+                "Read(~/.ssh/**)", "Edit", "Write", "NotebookEdit", "Edit(//copy/**)",
             ],
         })
     );
@@ -86,6 +96,61 @@ fn a_lead_has_no_tool_that_edits_and_its_commands_cannot_write_in_the_copy() {
     }
     assert_eq!(settings["autoMemoryEnabled"], false);
     assert_eq!(start.env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], "1");
+}
+
+/// The tools of a lead whose person names none.
+const ALL: &str = "Agent,AskUserQuestion,Bash,Glob,Grep,Read,Task,ToolSearch,WebFetch,WebSearch";
+
+/// Those that `--restricted` leaves of them.
+const CLOSED: &str = "Agent,AskUserQuestion,Glob,Grep,Read,Task,ToolSearch,WebSearch";
+
+#[test]
+fn a_person_can_take_tools_from_a_lead_and_give_it_no_other() {
+    for (user, expected, rest) in [
+        ("--model x", ALL, "--model x"),
+        ("--tools default", ALL, ""),
+        ("--tools Read,Edit,Workflow", "Read", ""),
+        ("--tools Read Edit Grep --model x", "Grep,Read", "--model x"),
+        ("--tools=Read --model x", "Read", "--model x"),
+        // Only the first word belongs to it here.
+        ("--tools=Read Grep", "Read", "Grep"),
+        ("--tools Read --tools=Bash Grep", "Bash,Read", "Grep"),
+        ("--a --tools Read --tools Grep", "Grep,Read", "--a"),
+        ("--tools Workflow", "", ""),
+        ("--tools", "", ""),
+        ("--toolset Read", ALL, "--toolset Read"),
+        ("--tools Read -- --tools Grep", "Read", "-- --tools Grep"),
+        ("--restricted", CLOSED, "--restricted"),
+        ("--restricted --tools default", CLOSED, "--restricted"),
+        (
+            "--restricted --tools Bash,Read",
+            "Bash,Read",
+            "--restricted",
+        ),
+        ("-- --restricted", ALL, "-- --restricted"),
+    ] {
+        let mut args: Vec<_> = user.split_whitespace().map(str::to_owned).collect();
+        assert_eq!(tools(&mut args), ["--tools", expected], "{user}");
+        assert_eq!(args.join(" "), rest, "{user}");
+    }
+    let mut one_word = ["--tools", "Read, Bash"].map(str::to_owned).to_vec();
+    assert_eq!(tools(&mut one_word), ["--tools", "Bash,Read"]);
+}
+
+#[test]
+fn the_tools_that_a_person_names_are_not_given_a_second_time_to_a_lead() {
+    let programs = Programs::new("names");
+    let args = ["--tools", "Read,Edit"].map(str::to_owned);
+    let started = |is_lead| {
+        let started = programs.started_with(&args, Conversation::New("new"), is_lead);
+        started.unwrap().0.args
+    };
+    let of_lead = started(true);
+    let nook = ["--tools", "Read"].map(|arg| Arg::Nook(arg.to_owned()));
+    assert_eq!(of_lead[..2], nook);
+    assert!(!of_lead.iter().any(|arg| matches!(arg, Arg::User(_))));
+    // An agent of a task has what the person says.
+    assert!(started(false).ends_with(&args.map(Arg::User)));
 }
 
 /// A turn that no message began could make tasks that nobody asked for.
@@ -206,8 +271,10 @@ fn only_a_lead_gets_the_tool_for_tasks_from_a_server_with_a_name_that_nobody_els
             .collect();
         // It would take what follows it for another file if that was no option.
         assert_eq!(
-            args[..4],
+            args[..6],
             [
+                "--tools",
+                ALL,
                 "--mcp-config",
                 "/n/files/servers.json",
                 "--settings",

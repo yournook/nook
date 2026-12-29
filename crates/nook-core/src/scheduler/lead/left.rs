@@ -121,6 +121,7 @@ impl Scheduler {
         record.talk = None;
         record.said.clear();
         record.behind = None;
+        record.is_silent = false;
         record.is_removed = false;
         record.write(&file)
     }

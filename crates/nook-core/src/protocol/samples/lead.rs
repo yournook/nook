@@ -70,6 +70,7 @@ pub(crate) fn all() -> Samples {
         is_running: true,
         still_runs: None,
         said: vec!["The program of the lead exited with code 1.".to_owned()],
+        can_make_tasks: true,
         changes: vec![change, unknown],
         tasks: vec![added().task],
     };

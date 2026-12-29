@@ -77,6 +77,7 @@
   "said": [
     "The program of the lead exited with code 1."
   ],
+  "can_make_tasks": true,
   "changes": [
     {
       "number": 1,
@@ -133,6 +134,7 @@
         "said": [
           "The program of the lead exited with code 1."
         ],
+        "can_make_tasks": true,
         "changes": [
           {
             "number": 1,
@@ -191,6 +193,7 @@
         "said": [
           "The program of the lead exited with code 1."
         ],
+        "can_make_tasks": true,
         "changes": [
           {
             "number": 1,
@@ -249,6 +252,7 @@
         "said": [
           "The program of the lead exited with code 1."
         ],
+        "can_make_tasks": true,
         "changes": [
           {
             "number": 1,
@@ -307,6 +311,7 @@
         "said": [
           "The program of the lead exited with code 1."
         ],
+        "can_make_tasks": true,
         "changes": [
           {
             "number": 1,

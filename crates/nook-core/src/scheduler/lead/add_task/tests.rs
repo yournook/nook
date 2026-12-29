@@ -197,6 +197,15 @@ async fn a_message_is_good_for_ten_tasks_and_what_was_refused_does_not_count() {
 }
 
 #[tokio::test]
+async fn a_lead_without_hooks_is_told_that_it_never_can_make_a_task() {
+    let it = Talks::new();
+    let (_, run) = it.start().await;
+    let error = adds(&it, &run, asked("call-1")).await.unwrap_err();
+    assert!(error.contains("disableAllHooks"), "{error}");
+    assert_eq!(tasks(&it), []);
+}
+
+#[tokio::test]
 async fn what_cannot_be_a_task_says_why_and_nothing_is_made() {
     let (it, run) = lead().await;
     it.prompts(&run).await;
@@ -218,7 +227,7 @@ async fn what_cannot_be_a_task_says_why_and_nothing_is_made() {
         (title(" "), "it is blank"),
         (title("One\ntwo"), "a control character"),
         (title(&"a".repeat(257)), "longer than 256 characters"),
-        (prompt("-p"), "begins with a `-`"),
+        (prompt("/cost"), "begins with a `/`"),
         (prompt("\u{1b}[2J"), "a control character"),
         (prompt(&"a".repeat(200_000)), "too long"),
     ] {

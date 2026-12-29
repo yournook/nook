@@ -80,7 +80,7 @@ impl Scheduler {
             return Ok(answer(made));
         }
 
-        may_make_task(program.made())?;
+        may_make_task(program.is_heard(), program.made())?;
         let is_own = |asked: &str| {
             let now = [&*label, registered.display_name.as_str()];
             // The lead was told the name that the project had when it started. Another one can have

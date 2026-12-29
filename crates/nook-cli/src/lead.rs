@@ -23,6 +23,10 @@ const CHANGES: usize = 3;
 /// How many tasks of the lead are listed, the last ones. `nook lead status --json` has all.
 const TASKS: usize = 10;
 
+/// The paths of a change in which Claude Code can have kept an answer of the person. The first one is
+/// the directory if the repository has none.
+const ANSWERS: [&str; 2] = [".claude/", ".claude/settings.local.json"];
+
 /// How many digits of a commit are shown.
 const SHORT: usize = 12;
 
@@ -216,12 +220,14 @@ impl<'a> Shown<'a> {
     /// What is said before the session of `lead` is shown.
     fn opening(&self, lead: &Lead) -> String {
         let mut text = format!(
-            "{} is the agent {:?}, and changes nothing: what it writes is taken away and kept\n{}\n\
-             ask it for a task, and it adds one to the queue\n",
+            "{} is the agent {:?}, and changes nothing: what it writes is taken away and kept\n{}\n",
             self.lead(),
             lead.agent,
             reads(lead)
         );
+        if lead.can_make_tasks {
+            text += "ask it for a task, and it adds one to the queue\n";
+        }
         text += &sentences(&lead.said);
         text += &self.changes(&lead.changes);
         text += &self.tasks(&lead.tasks);
@@ -369,9 +375,13 @@ impl<'a> Shown<'a> {
             let repositories = change.repositories.join(", ");
             format!(", and Git does not see {repositories} there")
         };
-        let mut text = one_line(&format!("{what}; it is kept in {kept}{machine}{hidden}"))
-            + "\n"
-            + &sentences(&change.problems);
+        let mut text = one_line(&format!("{what}; it is kept in {kept}{machine}{hidden}")) + "\n";
+        if { change.paths.iter() }.any(|path| ANSWERS.contains(&path.as_str())) {
+            text += "Claude Code keeps answers of yours in .claude/settings.local.json, such as one \
+                     about a server of .mcp.json. So that change can be yours, and Claude Code asks \
+                     again.\n";
+        }
+        text += &sentences(&change.problems);
         if change.more_problems > 0 {
             let more = change.more_problems;
             let _ = writeln!(text, "There are {more} more problems of this kind.");

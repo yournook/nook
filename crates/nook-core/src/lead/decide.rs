@@ -174,13 +174,20 @@ pub(crate) fn is_idle(clients: usize, in_turn: InTurn, since: Duration, limit: D
 pub(crate) const TASKS_PER_MESSAGE: u32 = 10;
 
 /// Whether a lead may make another task that has `made` this many for the message of the person that
-/// began its turn, if one did.
+/// began its turn, if one did. Only its hook tells of a message, so it makes none if that never
+/// `is_heard`.
 ///
 /// # Errors
 ///
 /// Fails with the reason for the lead if it may not.
-pub(crate) fn may_make_task(made: Option<u32>) -> Result<(), Error> {
+pub(crate) fn may_make_task(is_heard: bool, made: Option<u32>) -> Result<(), Error> {
     match made {
+        _ if !is_heard => Err(Error::other(
+            "this lead cannot make tasks, because Nook hears nothing from its hooks, and so cannot \
+             know that the person has sent a message; tell the person that perhaps the settings turn \
+             off all hooks, for example with `disableAllHooks`, or the `interactive_args` do, and \
+             that they can add the task themselves",
+        )),
         None => Err(Error::other(
             "a lead makes a task only while it answers a message of the person, and this turn is \
              over or began without one; ask the person to say again that they want the task",
@@ -200,11 +207,17 @@ pub(crate) fn may_make_task(made: Option<u32>) -> Result<(), Error> {
 ///
 /// Fails with the reason for the lead if it cannot.
 pub(crate) fn check_prompt(prompt: &str) -> Result<(), Error> {
-    if prompt.trim_start().starts_with('-') {
-        return Err(Error::other(
-            "the prompt begins with a `-`, so the agent of the task could take it for an option; \
-             begin with a sentence",
-        ));
+    // Programs in JavaScript count the byte order mark as a blank.
+    let is_blank = |it: char| it.is_whitespace() || it == '\u{feff}';
+    let taken_for = match prompt.trim_start_matches(is_blank).chars().next() {
+        Some('-') => Some("a `-`, so the agent of the task could take it for an option"),
+        Some('/') => Some("a `/`, so the agent of the task could take it for a command"),
+        _ => None,
+    };
+    if let Some(taken_for) = taken_for {
+        return Err(Error::other(format!(
+            "the prompt begins with {taken_for}; begin with a sentence"
+        )));
     }
     if prompt
         .chars()

@@ -80,11 +80,12 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
         None => Map::new(),
     };
     add_hooks(&mut settings, context)?;
-    let (mut env, mut servers) = (BTreeMap::new(), None);
+    let (mut env, mut of_lead) = (BTreeMap::new(), None);
     if context.is_lead {
         env = lead::restrict(&mut settings)?;
         let (nook, conversation) = (context.nook, context.conversation);
-        servers = Some(lead::add_task_tool(&mut settings, nook, conversation)?);
+        let servers = lead::add_task_tool(&mut settings, nook, conversation)?;
+        of_lead = Some((lead::tools(&mut user), servers));
     }
     if let Some(wanted) = context.sandbox {
         check_programs(
@@ -107,7 +108,8 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
     let (conversation, session) = resume::arguments(context.conversation, &user)?;
     let mut added = reads::arguments(&user, context.reads);
     let mut files = vec![(FILE.to_owned(), Value::Object(settings).to_string())];
-    if let Some(servers) = servers {
+    if let Some((tools, servers)) = of_lead {
+        added.extend(tools);
         // It takes all words up to the next option, so it cannot be the last one.
         added.extend(["--mcp-config".to_owned(), path_of(SERVERS)?]);
         files.push((SERVERS.to_owned(), servers));

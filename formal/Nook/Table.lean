@@ -85,6 +85,10 @@ inductive Trigger where
   /-- The conversation in which the agent was to go on is gone, so a person is asked whether to
   retry. -/
   | conversationGone
+  /-- The base branch conflicts with what the agent made, and Nook asks it once to solve that. -/
+  | conflictToSolve
+  /-- That agent failed, but everything is committed, so the gates run on that. -/
+  | solvingFailed
   deriving DecidableEq, Repr
 
 /-- The state that a trigger moves a task to, or `none` if the table does not allow it. The
@@ -120,6 +124,7 @@ def next : Option State → Trigger → Option State
   | some .running, .nothingChanged => some .passed
   | some .running, .nothingFixed => some .failed
   | some .running, .conversationGone => some .failed
+  | some .running, .solvingFailed => some .verifying
 
   | some .verifying, .settingsChanged => some .error
   | some .verifying, .commitFailed => some .error
@@ -130,6 +135,7 @@ def next : Option State → Trigger → Option State
   | some .verifying, .interrupted => some .error
   | some .verifying, .daemonCrashed => some .error
   | some .verifying, .checksRestarted => some .verifying
+  | some .verifying, .conflictToSolve => some .running
 
   | some .needsReview, .approve => some .passed
   | some .needsReview, .reject => some .failed
@@ -201,7 +207,8 @@ def Trigger.all : List Trigger :=
     .merge, .daemonCrashed, .recheck, .retry, .retryAtLimit, .talk, .nothingChanged, .fix,
     .fixAtLimit, .nothingFixed, .runWaiting, .dependenciesMet, .dependencyOpen,
     .changesConflict, .update, .autoRetry, .autoRetryAtLimit, .resume, .resumeAtLimit,
-    .conditionMet, .conditionMetAtLimit, .resourcesLow, .checksRestarted, .conversationGone]
+    .conditionMet, .conditionMetAtLimit, .resourcesLow, .checksRestarted, .conversationGone,
+    .conflictToSolve, .solvingFailed]
 
 /-- So `table.txt` leaves out no state. -/
 theorem State.mem_all (state : State) : state ∈ State.all := by

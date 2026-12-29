@@ -1,6 +1,6 @@
 # Fix what is wrong
 
-If it is clear what is wrong with a task, `f` says what it is and what the agent will get. `enter` starts the agent without a conversation, in the same worktree and on the same branch. Nook starts a fix without you in one case only: somebody with rights in the repository [wrote `/nook retry`](closed-pull-requests.md#do-the-task-again-with-a-comment) on the closed pull request of the task.
+If it is clear what is wrong with a task, `f` says what it is and what the agent will get. `enter` starts the agent without a conversation, in the same worktree and on the same branch. Nook starts a fix without you in two cases only: somebody with rights in the repository [wrote `/nook retry`](closed-pull-requests.md#do-the-task-again-with-a-comment) on the closed pull request of the task, or the last changes of the base branch conflict [before the gates](../task-model.md#a-conflict-with-the-base-branch). In the second one, the agent that has just ended is asked once, and goes on in its conversation.
 
 | What is wrong | What the agent gets |
 |---|---|
@@ -9,7 +9,7 @@ If it is clear what is wrong with a task, `f` says what it is and what the agent
 | A check of the pull request was [cut off](rerun-ci.md#failed-or-cut-off) and has no result | The end of its log if there is one, that it was cut off each time, and how long it ran |
 | The pull request conflicts with its base branch | The commit to merge and the files in conflict |
 | The task conflicts with [the last changes of the tasks that it needs](../task-model.md#when-an-earlier-task-changes) | The commit to merge and the files in conflict |
-| The task conflicts with the last changes of the base branch, as Nook found [before the gates](../task-model.md#the-base-branch-before-the-gates) | The commit to merge and the files in conflict |
+| The task conflicts with the last changes of the base branch, as Nook found [before the gates](../task-model.md#the-base-branch-before-the-gates) | The commit to merge and the files in conflict. If the branch has the merge already, only the files that are not solved |
 | A review requests changes | The comments of the pull request |
 | The pull request was closed without a merge | The comments of the pull request. It does the task again in another way |
 

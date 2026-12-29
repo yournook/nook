@@ -65,7 +65,7 @@ impl Fixture {
     }
 
     /// Task 1, in whose worktree a person `does` something while Nook asks GitHub.
-    async fn run_while(&self, does: &str) -> Task {
+    pub(super) async fn run_while(&self, does: &str) -> Task {
         let [place, first] = ["place", "first"].map(|name| self.in_home_file(name));
         let (place, first) = (place.display(), first.display());
         self.when_asked(&format!(
@@ -247,6 +247,9 @@ async fn the_settings_of_the_run_can_turn_it_off_also_for_a_retry() {
 }
 
 const CONFLICT: &str = "the last changes of main conflict in code";
+/// The agent here has no conversation that Nook knows. In `solve.rs` it has one, and is asked.
+const NOT_ASKED: &str = "; its agent could not be asked to solve that: the agent fake has no \
+                         `kind`, so Nook does not know how to resume it";
 
 /// Task 1, whose change conflicts with a commit on GitHub. Returns that too.
 async fn in_conflict() -> (Fixture, String) {
@@ -264,7 +267,7 @@ async fn in_conflict() -> (Fixture, String) {
 #[tokio::test]
 async fn a_conflict_needs_a_person_also_after_a_recheck_until_they_approve() {
     let (fixture, _) = in_conflict().await;
-    let expected = [(SignalKind::BaseConflict, CONFLICT.to_owned())];
+    let expected = [(SignalKind::BaseConflict, format!("{CONFLICT}{NOT_ASKED}"))];
     assert_eq!(fixture.signals().await, expected);
     let task = fixture.task();
     assert!(task.reason.contains(CONFLICT), "{}", task.reason);
@@ -305,6 +308,8 @@ async fn a_conflict_ends_once_github_says_that_the_base_branch_does_not_have_it(
         let conflict = task.base_conflict().unwrap();
         let own = fixture.head_of(1);
         assert_eq!((&conflict.commit, &conflict.built_on.start), (&own, &main));
+        let why = conflict.not_asked.as_deref();
+        assert_eq!(why, Some("its run was a conversation with a person"));
 
         fixture.when_asked(":");
         fixture.talk().await;
@@ -330,7 +335,7 @@ async fn commits_of_a_person_end_a_conflict_only_if_they_solve_it() {
     let task = fixture.rechecked(1).await;
     assert_eq!(task.commit, Some(fixture.head_of(1)));
     assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
-    let expected = (SignalKind::BaseConflict, CONFLICT.to_owned());
+    let expected = (SignalKind::BaseConflict, format!("{CONFLICT}{NOT_ASKED}"));
     assert!(fixture.signals().await.contains(&expected));
 
     let merge = [

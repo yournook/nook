@@ -62,7 +62,9 @@ impl EventStore {
         }
         let kept = self.kept(id).map(|kept| kept.ended);
         let says_so = |ended: Option<StateChanged>| ended.is_some_and(|it| it.says_agent_ran());
-        if kept.is_ok_and(says_so) || self.history(id)?.agent_started() {
+        let history = self.history(id)?;
+        // One that is to solve a conflict before the gates comes after the agent that was resumed.
+        if kept.is_ok_and(says_so) || history.agent_started() || history.solves() {
             return Ok(end);
         }
         Ok(end.still_waiting())

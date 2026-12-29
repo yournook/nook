@@ -32,7 +32,8 @@ With `--json`, the command prints [the same entries as JSON](status-json/history
 | `? unreadable` | Nook recorded something there that cannot be read. `the reason is not known` stands for a stop, a start, or a decision. Otherwise it names what was recorded, such as `check_result`. The entries around it can lack what it would have said. |
 | `↻ retried` | An agent began again: `by itself, 1 of 2` for [an automatic retry](resume.md#automatic-retries), `by you`, or because of [a comment on its closed pull request](terminal-ui/closed-pull-requests.md). |
 | `↻ went on` | The agent went on in its conversation, `by you` or because the limit is over. Or a task goes on whose earlier tasks conflicted. |
-| `↻ fixing` | You let the agent fix what is named there. |
+| `↻ fixing` | You let the agent fix what is named there. Or Nook asked it to solve [a conflict with the base branch](task-model.md#a-conflict-with-the-base-branch) before the gates. |
+| `✓ solved`, `! not solved` | What came of that question. If it is not solved, the entry says how the agent ended and which files are in conflict. The gates run after both. |
 | `↻ talked` | You started a conversation about the task. |
 | `↻ rechecked` | Only the gates ran again: `by you`, with [the commits that they took over](terminal-ui/by-hand.md) if there were some, or because the daemon had stopped while they ran. |
 | `↻ updated` | The task got newer changes of the tasks that it needs, and its gates ran again. |

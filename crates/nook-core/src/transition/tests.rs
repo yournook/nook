@@ -23,10 +23,13 @@ use crate::task::TaskState::{
 /// issue #79, the retry of issue #80, the drop of issue #104, the conversation of
 /// issue #108, the merge of issue #111, the fix of issue #145, the waiting for other
 /// tasks of issue #320, the update of issue #332, the fix of its conflicts of issue #427,
-/// the runs that go on or start again without a new task, of issue #478, and the recheck of a
-/// Passed task to whose branch a person added commits.
+/// the runs that go on or start again without a new task, of issue #478, the recheck of a
+/// Passed task to whose branch a person added commits, and the conflict that the agent solves before
+/// the gates.
 /// `docs/task-model.md#change-the-table` says what else changes with a row.
-const TABLE: [(Option<TaskState>, Trigger, TaskState); 87] = [
+const TABLE: [(Option<TaskState>, Trigger, TaskState); 89] = [
+    (Some(Verifying), Trigger::ConflictToSolve, Running),
+    (Some(Running), Trigger::SolvingFailed, Verifying),
     (None, Trigger::Run, Preparing),
     (None, Trigger::RunAtLimit, Queued),
     (None, Trigger::RunWaiting, Waiting),

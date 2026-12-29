@@ -169,6 +169,31 @@ fn a_task_is_retried_until_its_limit_and_waits_longer_each_time() {
     assert_eq!(told.report().describe(), "2 of 2");
 }
 
+/// Nobody began that run, so it neither uses up a retry nor hides who began the one before, and a
+/// gate that fails after it as before has failed twice in a row.
+#[test]
+fn an_agent_that_solves_a_conflict_before_the_gates_changes_nothing_about_the_retries() {
+    let asked = |told: &mut Told| {
+        told.fire(Trigger::PreparationSucceeded);
+        told.fire(Trigger::AgentSucceeded);
+        let before = told.task().is_begun_by_nook();
+        told.fire(Trigger::ConflictToSolve);
+        assert_eq!(told.task().is_begun_by_nook(), before);
+    };
+    for (gate, next) in [("a", None), ("b", Some(120))] {
+        let mut told = Told::new(2);
+        asked(&mut told);
+        told.check(&["a"]);
+        assert_eq!(told.next(), Some(60));
+        told.fire(Trigger::AutoRetry);
+        assert!(told.task().is_begun_by_nook());
+        asked(&mut told);
+        told.check(&[gate]);
+        assert_eq!(told.next(), next, "{gate}");
+        assert_eq!(told.report().had, 1, "{gate}");
+    }
+}
+
 /// A person has committed before its agent started, see [`crate::by_hand::start`].
 #[test]
 fn a_retry_that_gives_its_place_back_is_planned_again_and_does_not_count() {

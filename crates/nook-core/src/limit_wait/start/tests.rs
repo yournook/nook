@@ -82,6 +82,16 @@ fn only_the_error_of_a_resume_without_an_agent_says_that_the_task_still_waits() 
             end(Verifying),
             false,
         ),
+        // Nook asked the agent to solve a conflict before the gates, and this one did not start. But
+        // the one that was resumed did its work.
+        (
+            resumes,
+            [Preparing, Running, Verifying, Running]
+                .map(|state| (state, Nowhere))
+                .to_vec(),
+            end(Running),
+            false,
+        ),
         // It is no error.
         (
             resumes,

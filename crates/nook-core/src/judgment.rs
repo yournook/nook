@@ -88,6 +88,8 @@ pub struct Facts<'a> {
     /// The conflict that kept the last changes of the base branch out of the commit, if there was
     /// one.
     pub base_conflict: Option<&'a UpdateConflict>,
+    /// Whether the agent was asked before these checks to solve a conflict with the base branch.
+    pub asked_to_solve: bool,
 }
 
 /// A check that has ended.

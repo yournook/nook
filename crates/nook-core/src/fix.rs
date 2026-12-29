@@ -18,6 +18,7 @@
 //! people who belong to the repository. Anyone can comment in a public one, and nobody
 //! watches this agent.
 
+mod before_gates;
 mod by_comment;
 mod room;
 
@@ -28,12 +29,14 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+pub(crate) use self::before_gates::to_solve;
 #[cfg(test)]
 pub(crate) use self::by_comment::said;
 pub(crate) use self::by_comment::{by_comment, comment_cut_at};
 use crate::Error;
 use crate::config::OnFail;
 use crate::conversation::{comments, conflict_with, how_it_ended};
+use crate::earlier::event::UpdateConflict;
 use crate::event::{CheckOutcome, Verdict};
 use crate::prompt::LONGEST_TEXT;
 use crate::pull_request::{
@@ -436,13 +439,15 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
 fn begin(task: &TaskReport) -> String {
     format!(
         "Fix what is wrong with task {}. An agent worked on it before you, in this worktree and \
-         on the branch {}. What it changed is still here.\n\n\
-         Nobody can answer questions while you work. When you are done, Nook commits what you \
-         changed and runs every gate. Do not push, and do not remove or weaken a test or a gate \
-         to make it pass.\n",
+         on the branch {}. What it changed is still here.\n\n{RULES}",
         task.id, task.branch
     )
 }
+
+/// What holds for every agent that fixes something.
+const RULES: &str = "Nobody can answer questions while you work. When you are done, Nook commits \
+                     what you changed and runs every gate. Do not push, and do not remove or weaken \
+                     a test or a gate to make it pass.\n";
 
 fn part(heading: &str, body: &str) -> String {
     format!("\n## {heading}\n\n{}\n", body.trim_end())
@@ -537,9 +542,8 @@ impl<'a> Evidence<'a> {
                 (heading, body, files)
             }
             Fault::BaseConflict { base } => {
-                let why = format!("The last changes of {base} conflict with this branch");
-                let (body, files) = self.merge(&why, base);
-                (format!("Solve the conflict with {base}"), body, files)
+                let (body, files) = self.merge(&with_base(base), base);
+                (solve(base), body, files)
             }
             Fault::Conflict { base } => {
                 let mergeability = self.status.map(|status| &status.mergeability);
@@ -603,16 +607,43 @@ impl<'a> Evidence<'a> {
     /// them, and `why` there is one. Also the files in conflict.
     fn merge(&self, why: &str, whose: &str) -> (String, Vec<String>) {
         let conflict = self.details.update_conflict.as_ref();
-        let (start, files) = conflict
-            .map_or_default(|conflict| (conflict.built_on.start.clone(), conflict.files.clone()));
-        let body = format!(
-            "{why} in these files:\n\n- {}\n\nTo solve it, run `git merge {start}`, which has the \
-             last changes of {whose}. The repository has it already, so fetch nothing. Do not \
-             rebase: Nook never forces a push.",
-            room::listed(&files, self.files).join("\n- ")
-        );
-        (body, files)
+        conflict.map_or_default(|conflict| {
+            let body = merge(conflict, why, whose, self.files);
+            (body, conflict.files.clone())
+        })
     }
+}
+
+/// The heading over a conflict with the branch `base`.
+fn solve(base: &str) -> String {
+    format!("Solve the conflict with {base}")
+}
+
+/// Why there is a conflict with the branch `base`.
+fn with_base(base: &str) -> String {
+    format!("The last changes of {base} conflict with this branch")
+}
+
+/// How to solve `conflict` with the last changes of `whose`, and `why` there is one, with no more
+/// than `limit` bytes for the files.
+fn merge(conflict: &UpdateConflict, why: &str, whose: &str, limit: usize) -> String {
+    let files = room::listed(&conflict.files, limit).join("\n- ");
+    if conflict.is_merged() {
+        return format!(
+            "This branch has the last changes of {whose} already, but the conflict with them is not \
+             solved in these files:\n\n- {files}\n\nThey have conflict markers, or were committed while \
+             Git still had them as not merged. Solve it there, with what both sides wanted, and do \
+             not merge again."
+        );
+    }
+    let start = &conflict.built_on.start;
+    format!(
+        "{why} in these files:\n\n- {files}\n\nTo solve it, run `git merge {start}`, which has the \
+         last changes of {whose}. The repository has it already, so fetch nothing. Do not rebase: \
+         Nook never forces a push. Git writes no conflict markers into some files, such as a picture or \
+         one that a side deleted. If such a file has to stay as Git leaves it, stage it with `git add` \
+         or commit the merge. Otherwise it counts as not solved."
+    )
 }
 
 /// The comments of people who belong to the repository.

@@ -1,17 +1,22 @@
 //! Tests of a pull request that was merged with what a person had pushed to it.
 
+use nook_test_support::wait_while_exists;
+
 use super::*;
 use crate::Error;
 use crate::cause::{ActionKind, CauseKind};
 
 /// Waits while there is a file `hold` in the home, and fails if the task has a file `broken`.
-const GATE: &str = "{ while [ -e \"$HOME/hold\" ]; do sleep 0.02; done; [ ! -e broken ]; }";
+fn gate() -> String {
+    let waits = wait_while_exists("\"$HOME/hold\"");
+    format!("{{ {waits}; [ ! -e broken ]; }}")
+}
 
 impl Fixture {
     /// Task 1 is in pull request 1, and its gates run on what a person has pushed since: a commit
     /// with `file`. Returns that too.
     async fn checks_a_push(file: &str) -> (Self, String) {
-        let fixture = Self::with_gate(GATE);
+        let fixture = Self::with_gate(&gate());
         let task = fixture.run("echo ours > code").await;
         assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
         fixture.push(id(1)).await;
@@ -248,6 +253,33 @@ async fn a_task_from_which_a_person_took_a_merged_commit_away_stays_open() {
         let cleaned = fixture.scheduler.clean(project(), id(1)).await.unwrap();
         assert_eq!(cleaned.task.state, TaskState::Cleaned);
     }
+}
+
+/// What the person took out was not merged then, although Nook has recorded it for the pull request.
+#[tokio::test]
+async fn a_task_is_closed_if_its_branch_was_moved_back_and_pushed_with_force() {
+    let (mut fixture, _) = Fixture::moved_back().await;
+    fixture.push_by_hand(&["--force"]);
+    fixture.github.merge(1, Merge::Squash);
+    fixture.round().await;
+    let task = fixture.task();
+    assert_eq!((task.state, &*task.reason), (TaskState::Merged, "PR #1"));
+}
+
+/// Git removes such a commit after a while. That it is gone does not mean that nobody can tell.
+#[tokio::test]
+async fn a_task_is_closed_if_git_has_pruned_what_was_taken_out() {
+    let (mut fixture, taken_out) = Fixture::moved_back().await;
+    fixture.push_by_hand(&["--force"]);
+    let expire = ["reflog", "expire", "--expire=now", "--all"];
+    fixture.repo.git(&expire);
+    fixture.repo.git(&["prune", "--expire=now"]);
+    let repo = fixture.repo.path().join(".git");
+    assert!(!crate::bases::has_commit(&repo, &taken_out).unwrap());
+    fixture.github.merge(1, Merge::Squash);
+    fixture.round().await;
+    let task = fixture.task();
+    assert_eq!((task.state, &*task.reason), (TaskState::Merged, "PR #1"));
 }
 
 /// The gates have not run on the branch since, so what they found is still all of the task.

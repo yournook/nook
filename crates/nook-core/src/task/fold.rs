@@ -110,6 +110,8 @@ impl Task {
             waiting_check: None,
             checks_passed: None,
             commit: None,
+            is_uncommitted: false,
+            was_uncommitted: false,
             by_hand: None,
             pull_request: None,
             pull_request_status: None,
@@ -137,6 +139,7 @@ impl Task {
             rule_put_off: None,
             stopped_by: None,
             not_closed: None,
+            conflicts: None,
             worktrees: Worktrees::default(),
         }
     }
@@ -261,6 +264,7 @@ impl Task {
     /// Takes in that the task has nothing of its own, so nothing can conflict with that.
     fn has_no_changes(&mut self) {
         (self.commit, self.update_conflict) = (None, None);
+        self.is_uncommitted = false;
     }
 
     fn record_commit(&mut self, commit: &str) {
@@ -269,6 +273,7 @@ impl Task {
         self.update_conflict
             .take_if(|conflict| conflict.base.is_none() && conflict.commit != commit);
         self.commit = Some(commit.to_owned());
+        self.is_uncommitted = false;
     }
 
     fn record_pull_request(&mut self, pull_request: &PullRequest) {
@@ -369,6 +374,15 @@ impl Task {
         }
         if change.to == TaskState::Dropped {
             self.worktrees.note_dropped();
+        }
+        if change.to == TaskState::Running {
+            self.was_uncommitted = self.is_uncommitted;
+            self.is_uncommitted = true;
+        } else if change.to == TaskState::Dropped {
+            self.is_uncommitted = false;
+        } else if change.from == TaskState::Running && change.goes_back() {
+            // Nothing happened. What an earlier agent left is still there.
+            self.is_uncommitted = self.was_uncommitted;
         }
         self.state = change.to;
         self.reason.clone_from(&change.reason);

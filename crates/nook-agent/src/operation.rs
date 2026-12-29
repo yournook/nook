@@ -60,6 +60,10 @@ pub enum Said {
         /// The ID that the operation had when the agent asked.
         call: String,
         end: OperationEnd,
+        /// Whether something that it started can go on, such as a command in the background. Nothing
+        /// tells of the end of that.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        leaves_running: bool,
     },
     /// Somebody has ended what it did, with a key or by saying no to a question. It can go on with a
     /// message that was waiting, and says nothing of that. Only a lead says this.

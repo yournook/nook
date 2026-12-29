@@ -10,6 +10,12 @@ use super::{Git, PROTOCOLS};
 use crate::Error;
 use crate::task_git::{file_error, remove_dir};
 
+/// Whether `git merge-tree` could merge, also with a conflict. It also ends with 1 if it does not know
+/// a commit, but it prints no tree then.
+pub(crate) fn is_merged(output: &Output) -> bool {
+    matches!(output.status.code(), Some(0 | 1)) && !output.stdout.is_empty()
+}
+
 /// Merges `theirs` into `ours` with `git merge-tree` and the `options`, and returns what it
 /// printed. It makes objects only, and ends with status 1 if there is a conflict. `git` gives Git
 /// in the repository.
@@ -32,9 +38,7 @@ pub(crate) fn merge_tree(
             .args(["merge-tree", "--write-tree"]);
         merge.args(options).args([ours, theirs])
     };
-    // Git also ends with 1 if it does not know a commit, but it prints no tree then.
-    let is_done =
-        |output: &Output| matches!(output.status.code(), Some(0 | 1)) && !output.stdout.is_empty();
+    let is_done = is_merged;
     let output = merge().output()?;
     if is_done(&output) {
         return Ok(output);

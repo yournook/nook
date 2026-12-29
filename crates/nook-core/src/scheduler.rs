@@ -42,6 +42,7 @@ mod by_hand;
 mod check_again;
 mod clean;
 mod close;
+pub(crate) mod conflicts;
 mod conversation;
 mod decision;
 mod disk;
@@ -202,6 +203,8 @@ struct Inner {
     added: disk::AllAdded,
     /// Locked while somebody looks at [what Nook keeps](Scheduler::look_at_kept) of tasks.
     kept_look: Mutex<()>,
+    /// Who is to look for conflicts between tasks, and what was found.
+    conflicts: conflicts::Looks,
     /// Why nobody can tell whether these projects have tasks, as the log says it, see `unclear.rs`.
     unclear: Mutex<HashMap<ProjectName, String>>,
     /// The projects whose queued tasks are still to be started.
@@ -343,6 +346,7 @@ impl Scheduler {
             changed_by_nook: Notify::new(),
             added: disk::AllAdded::default(),
             kept_look: Mutex::default(),
+            conflicts: conflicts::Looks::default(),
             unclear: Mutex::default(),
             passed_over: passed_over::PassedOver::default(),
             #[cfg(test)]
@@ -730,6 +734,7 @@ impl Scheduler {
             environment: { environment.with_overrides(&loaded.config.env) }
                 .with_temporary(temporary),
             daemon_environment: environment,
+            conflicts: &self.0.conflicts,
             loaded,
         };
         run.run(&mut store, task, host, changes).await
@@ -852,8 +857,9 @@ impl Scheduler {
     }
 
     /// Starts no task and no lead from now on and returns the running ones. Dropping the
-    /// returned set aborts them.
+    /// returned set aborts them. Looks for conflicts end at once, because nobody needs them now.
     pub(crate) fn close(&self) -> JoinSet<()> {
+        self.0.conflicts.stop();
         let mut tasks = self.running().take().unwrap_or_default().tasks;
         let mut leads = self.0.leads.close();
         if !leads.is_empty() {

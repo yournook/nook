@@ -8,7 +8,7 @@
 //! commit that an earlier run verified.
 
 pub(crate) mod move_branch;
-mod plain;
+pub(crate) mod plain;
 pub(crate) mod take_in;
 
 use std::path::PathBuf;
@@ -47,6 +47,7 @@ use crate::recheck;
 use crate::refs;
 use crate::resume;
 use crate::retry::{self, Found};
+use crate::scheduler::conflicts::{LookAfter, Looks};
 use crate::start::{Start, Starts, unrecorded};
 use crate::stop;
 use crate::store::{EventStore, Stores};
@@ -86,6 +87,8 @@ pub(crate) struct TaskRun<'a> {
     pub(crate) environment: Environment,
     /// The environment of the daemon alone, in which it talks to GitHub.
     pub(crate) daemon_environment: &'a Environment,
+    /// Hears that the agent has ended, and of new commits.
+    pub(crate) conflicts: &'a Looks,
 }
 
 /// What a run of the checks verifies, and what it compares the results with.
@@ -180,6 +183,8 @@ impl TaskRun<'_> {
         };
         // Not only right before the agent starts, because the setup works in the same worktree.
         self.ensure_may_start(store, task).await?;
+        // Also if the setup fails, which can have changed something too.
+        let look = self.conflicts.look_after(self.project, task.id, &watch);
         let ready = self.make_ready(store, task, &history, &loaded).await;
         // The setup can commit too. Who commits from now on is not from it, also if it failed.
         by_hand::left::note(store, &self.git_dir, task.id).await;
@@ -216,7 +221,7 @@ impl TaskRun<'_> {
         let refs = self.changed_refs(&ended, &before).await?;
         let task = refs::record(store, ended, refs)?;
         if task.state == TaskState::Verifying {
-            let checks = self.verify(store, &task, &base_commit, &loaded, &history, &before);
+            let checks = self.verify(store, &task, around, &before, look);
             Box::pin(checks).await?;
         }
         Ok(())
@@ -339,20 +344,26 @@ impl TaskRun<'_> {
     }
 
     /// Commits what the agent of the Verifying `task` changed since `base_commit`, takes the base
-    /// branch in, and runs the checks on that.
+    /// branch in, and runs the checks on that. `look` is dropped before the checks.
     async fn verify(
         &self,
         store: &mut EventStore,
         task: &Task,
-        base_commit: &str,
-        loaded: &LoadedConfig,
-        history: &History,
+        around: Around<'_>,
         before: &Before,
+        look: LookAfter<'_>,
     ) -> Result<(), Error> {
+        let Around {
+            history,
+            loaded,
+            base_commit,
+            ..
+        } = around;
         let own = self.commit(store, task, base_commit, &loaded.config.worktree, before);
         let own = own.await?;
         let merged = self.take_base_in(store, task, loaded, before, (&own.0, &own.1));
         let (recorded, changes) = merged.await?.unwrap_or(own);
+        drop(look);
         let checked = Checked {
             commit: &recorded.commit,
             changes: &changes,
@@ -462,12 +473,14 @@ impl TaskRun<'_> {
             if self.bring_in(store, task, &before.git, update).await? {
                 let start = history.base_commit.as_deref().unwrap_or_default();
                 self.commit(store, task, start, config, &before).await?;
+                self.conflicts.look_at(self.project);
                 history = store.history(task.id)?;
             }
         } else if history.taken.is_some() {
             let config = &loaded.config.worktree;
             let start = history.base_commit.as_deref().unwrap_or_default();
             self.commit(store, task, start, config, &before).await?;
+            self.conflicts.look_at(self.project);
             history = store.history(task.id)?;
         }
         let (commit, changes) = recheck::verified(task.id, &history)?;

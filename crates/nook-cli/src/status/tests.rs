@@ -6,6 +6,7 @@ use std::slice;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_core::activity::Activity;
+use nook_core::conflicts::{Comes, ConflictWith, TaskConflicts};
 use nook_core::during::{GatesDuring, HearsGates};
 use nook_core::queue::Priority;
 use nook_core::requests::{AskedBy, AskedPart};
@@ -29,9 +30,34 @@ use nook_client::Address;
 use nook_client::clock::{Now, TimeZone};
 
 use super::{
-    CloseRule, DropRule, activity, after_limit, agent_sections, issues_text, not_started,
-    operations, pull_request_line, retries, rows, short_reason, stops_text,
+    CloseRule, DropRule, activity, after_limit, agent_sections, conflicts_with, issues_text,
+    not_started, operations, pull_request_line, retries, rows, short_reason, stops_text,
 };
+
+/// docs/terminal-ui/conflicts.md
+#[test]
+fn the_conflicts_name_the_command_for_the_daemon_that_was_asked() {
+    let nook = NookDir::new("/home/me/.nook");
+    let there: Address = Host::new("build", &nook).unwrap().into();
+    let with = ConflictWith {
+        base: "main".to_owned(),
+        task: None,
+        files: vec!["src/api.rs".to_owned()],
+        more_files: 0,
+        comes: Comes::Now,
+    };
+    let mut known = TaskConflicts {
+        looked_at: Some(UNIX_EPOCH),
+        not_known: None,
+        with: vec![with],
+    };
+    let id = TaskId::new(3).unwrap();
+    let expected = "\nconflicts with main\n  src/api.rs\n\
+                    `nook --host build task fix 3` lets the agent of this task solve it.\n";
+    assert_eq!(conflicts_with(&there, id, &known), expected);
+    known.with.clear();
+    assert_eq!(conflicts_with(&there, id, &known), "");
+}
 
 #[test]
 fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {

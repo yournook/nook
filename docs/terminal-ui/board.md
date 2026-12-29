@@ -49,6 +49,8 @@ If somebody added commits to the branch of a task that has stopped, its card say
 
 If a task ran more than once, `run 2` follows, or the number of its last run: `4 ─ issue #176 ─ run 2`. Each retry, each fix, each recheck, and each [conversation about a task that has stopped](talking.md#a-conversation-about-a-task-that-has-stopped) is a run, also a conversation in which nothing happened, and a run that is still queued. It is the number that `nook status <task-id>` shows as `runs`. A narrow card leaves it out before the age and the number of the issue, and the list does not show it. The details show it too.
 
+If the changes of a task [conflict with those of another one or with the base branch](conflicts.md), the card says `conflicts with 23` or `conflicts with main`. If the task needs you or has new commits, that comes first, and the conflict is only there if there is room for both. Otherwise the conflict comes first, and what the task is doing is only there if there is room.
+
 | Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |
 |---|---|---|
 | `·` | Queued, waiting for other tasks, or its gate [waits for another task](gates.md#exclusive-gates) | Not yet |

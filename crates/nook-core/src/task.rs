@@ -21,6 +21,7 @@ use crate::Error;
 use crate::account::AccountId;
 use crate::activity::Activity;
 use crate::by_hand::ByHand;
+use crate::conflicts::TaskConflicts;
 use crate::dependency::{Blocker, Holder};
 use crate::earlier::Earlier;
 use crate::event::{
@@ -382,6 +383,13 @@ pub struct Task {
     /// The commit with the changes of the task, or `None` as long as there is none
     /// and if nothing changed.
     pub commit: Option<String>,
+    /// Whether an agent has worked since, so that what the task has now is in the files of its
+    /// worktree. Also after a stop or a failure, when Nook commits nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_uncommitted: bool,
+    /// The same before its agent began to work last, for when nothing happens then.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub was_uncommitted: bool,
     /// What its branch has besides what Nook recorded, if the task has ended and Nook found
     /// something.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -468,6 +476,10 @@ pub struct Task {
     /// client knows it too.
     #[serde(skip)]
     pub not_closed: Option<NotClosed>,
+    /// What is known about its conflicts with other tasks and with the base branch. `None` if it has
+    /// nothing that is not merged. Only such a client knows it too.
+    #[serde(skip)]
+    pub conflicts: Option<Box<TaskConflicts>>,
     /// The worktrees that it has had. Only the daemon looks for them on the disk, so a
     /// [`Snapshot`](crate::protocol::Snapshot) does not have them.
     #[serde(skip)]
@@ -646,6 +658,8 @@ pub(crate) mod samples {
             previous_state: None,
             before_resume: None,
             commit: None,
+            is_uncommitted: false,
+            was_uncommitted: false,
             by_hand: None,
             pull_request: None,
             pull_request_status: None,
@@ -685,6 +699,7 @@ pub(crate) mod samples {
             rule_put_off: None,
             stopped_by: None,
             not_closed: None,
+            conflicts: None,
             worktrees: Worktrees::default(),
         }
     }

@@ -360,7 +360,7 @@ fn look(
 
 /// The newest commits of the branch `base` that the repository `repo` has: here, and on GitHub as it
 /// was fetched last. Empty if there is no such branch.
-fn refs_of_base(repo: &Path, base: &str) -> Result<Vec<String>, Error> {
+pub(crate) fn refs_of_base(repo: &Path, base: &str) -> Result<Vec<String>, Error> {
     let [here, on_github] = ["heads", "remotes/origin"].map(|dir| format!("refs/{dir}/{base}"));
     let format = "--format=%(objectname)";
     let refs = git(repo, ["for-each-ref", format, &here, &on_github]).text()?;

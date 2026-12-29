@@ -248,9 +248,9 @@ leave_out() {
 }
 
 # wait_for <command...>: waits until the command succeeds, and ends the case if it does not. The
-# limit is long, because many cases run at once, and only a mistake reaches it.
+# limit is long, because many cases run at once, also on a slow computer, and only a mistake reaches it.
 wait_for() {
-    local end=$((SECONDS + 60))
+    local end=$((SECONDS + 120))
     until "$@" >/dev/null 2>&1; do
         if [[ $SECONDS -ge $end ]]; then
             echo "NOT OK: waited in vain for: $*"

@@ -21,7 +21,7 @@ wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 ................................................................................
-.zzzzzzzzzzzz.AAAAAAAAAAAA.BBBBBBBBBBB.CCCCCCCCCC.DDDDDDDD.EEEEEEEEEEE.FFFFFFFF.
+.zzzzzzzzzzzz.AAAAAAAAAAAA.BBBBBBBBBBB.CCCCCCCCCC.DDDDDDDD.EEEEEEEEEE...........
 
 a click: projects have keys: true
   wheel: 
@@ -83,7 +83,5 @@ C click: form Some(Act(Reject, TaskId(18)))
   wheel: 
 D click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 
-E click: form Some(Act(Recheck, TaskId(18)))
-  wheel: 
-F click: form Some(Act(Drop, TaskId(18)))
+E click: form Some(Act(Resume, TaskId(18))); asks for ["Task"]
   wheel: 

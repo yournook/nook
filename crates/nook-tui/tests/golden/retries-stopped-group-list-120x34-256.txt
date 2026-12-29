@@ -24,9 +24,9 @@
                      │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                      │                     ↓ 1 more            ↓ 4 more
                      │
-                     │╭─ task 18 · app  Add rate limiting to the login endpoint ───────────────────────────────────────╮
-                     ││ ● protected file changed docs/spec/auth.md:20                                                  │
-                     ││ ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock                     …  │
+                     │╭─ task 18 · app  Add rate limiting to the login endpoint ─────────── then  a approve  r reject ─╮
+                     ││ look at  ● protected file changed docs/spec/auth.md:20                                         │
+                     ││          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock            …  │
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -521,42 +521,58 @@
 26:70-70 on 234
 26:71-78 101 on 234 bold
 26:79-79 on 234
-26:80-119 101 on 234
+26:80-90 101 on 234
+26:91-91 on 234
+26:92-95 244 on 234 bold
+26:96-97 on 234
+26:98-98 101 on 234 bold
+26:99-99 on 234
+26:100-106 244 on 234
+26:107-108 on 234
+26:109-109 101 on 234 bold
+26:110-110 on 234
+26:111-116 244 on 234
+26:117-117 on 234
+26:118-119 101 on 234
 27:21-21 223 bold
 27:22-22 101 on 234
 27:23-23 on 234
-27:24-24 101 on 234
-27:25-25 on 234
-27:26-34 244 on 234 bold
-27:35-35 on 234
-27:36-39 244 on 234 bold
-27:40-40 on 234
-27:41-47 244 on 234 bold
-27:48-48 on 234
-27:49-68 59 on 234
-27:69-118 on 234
+27:24-27 101 on 234 bold
+27:28-28 on 234
+27:29-30 101 on 234 bold
+27:31-32 on 234
+27:33-33 101 on 234
+27:34-34 on 234
+27:35-43 244 on 234 bold
+27:44-44 on 234
+27:45-48 244 on 234 bold
+27:49-49 on 234
+27:50-56 244 on 234 bold
+27:57-57 on 234
+27:58-77 59 on 234
+27:78-118 on 234
 27:119-119 101 on 234
 28:21-21 223 bold
 28:22-22 101 on 234
-28:23-23 on 234
-28:24-24 101 on 234
-28:25-25 on 234
-28:26-34 244 on 234 bold
-28:35-35 on 234
-28:36-39 244 on 234 bold
-28:40-40 on 234
-28:41-47 244 on 234 bold
-28:48-48 on 234
-28:49-69 59 on 234
-28:70-72 on 234
-28:73-73 101 on 234
-28:74-74 on 234
-28:75-78 244 on 234 bold
-28:79-79 on 234
-28:80-83 244 on 234 bold
-28:84-84 on 234
-28:85-94 59 on 234
-28:95-115 on 234
+28:23-32 on 234
+28:33-33 101 on 234
+28:34-34 on 234
+28:35-43 244 on 234 bold
+28:44-44 on 234
+28:45-48 244 on 234 bold
+28:49-49 on 234
+28:50-56 244 on 234 bold
+28:57-57 on 234
+28:58-78 59 on 234
+28:79-81 on 234
+28:82-82 101 on 234
+28:83-83 on 234
+28:84-87 244 on 234 bold
+28:88-88 on 234
+28:89-92 244 on 234 bold
+28:93-93 on 234
+28:94-103 59 on 234
+28:104-115 on 234
 28:116-116 59 on 234
 28:117-118 on 234
 28:119-119 101 on 234

@@ -24,14 +24,14 @@
                      │                                         ↓ 2 more
                      │
                      │
-                     │╭─ task 18  Add rate limiting to the login endpoint ───────────────────────────────────────────╮
-                     ││ ● protected file changed docs/spec/auth.md:20                                                │
-                     ││ ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock                   …  │
+                     │╭─ task 18  Add rate limiting to the login endpoint ─────────────── then  a approve  r reject ─╮
+                     ││ look at  ● protected file changed docs/spec/auth.md:20                                       │
+                     ││          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock          …  │
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                              3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast …  │
                      │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop            claude  5% 3h41m   49% 1d8h
+  space keys   enter open   a approve   r reject   i talk   t resume   c recheck          claude  5% 3h41m   49% 1d8h
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -289,19 +289,24 @@
 26:55-57 bold
 26:59-63 bold
 26:65-72 bold
+26:90-93 bold
+26:96-96 bold
+26:107-107 bold
 27:21-21 dim
-27:26-34 bold
-27:36-39 bold
-27:41-47 bold
-27:49-68 dim
+27:24-27 bold
+27:29-30 bold
+27:35-43 bold
+27:45-48 bold
+27:50-56 bold
+27:58-77 dim
 28:21-21 dim
-28:26-34 bold
-28:36-39 bold
-28:41-47 bold
-28:49-69 dim
-28:75-78 bold
-28:80-83 bold
-28:85-94 dim
+28:35-43 bold
+28:45-48 bold
+28:50-56 bold
+28:58-78 dim
+28:84-87 bold
+28:89-92 bold
+28:94-103 dim
 28:114-114 dim
 29:21-21 dim
 29:24-28 dim
@@ -339,7 +344,7 @@
 33:40-40 bold
 33:51-51 bold
 33:60-60 bold
-33:72-72 bold
+33:71-71 bold
 33:90-95 dim
 33:98-99 dim
 33:101-105 dim

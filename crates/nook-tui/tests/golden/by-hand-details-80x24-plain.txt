@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  t resume   space keys   q close   i talk   T retry   c recheck      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   t resume   T retry   c recheck   D drop
+  space keys   enter open   t resume   i talk   T retry   c recheck   D drop
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -186,9 +186,9 @@
 23:15-19 dim
 23:21-24 dim
 23:28-28 dim
-23:30-33 dim
-23:37-37 dim
-23:39-44 dim
+23:30-35 dim
+23:39-39 dim
+23:41-44 dim
 23:48-48 dim
 23:50-54 dim
 23:58-58 dim

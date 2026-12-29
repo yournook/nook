@@ -484,6 +484,7 @@ fn write_pictures() {
                 project_key_screens(scheme, size),
                 rerun_ci_screens(scheme, size),
                 look_at_screens(scheme, size),
+                below_screens(scheme, size),
                 vec![(SHORT, six_reasons(scheme))],
             ];
             for (name, mut app) in pictures.into_iter().chain(more.into_iter().flatten()) {

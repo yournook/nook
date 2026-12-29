@@ -24,8 +24,8 @@
                      │
                      │
                      │
-                     │╭─ task 17  Export the customer list as CSV ─────────────────────────────────────────────────────╮
-                     ││ lint: exit code 1                                                                              │
+                     │╭─ task 17  Export the customer list as CSV ─────────────────────────────────────── then  f fix ─╮
+                     ││ look at  ● a gate did not pass lint: exit code 1                                               │
                      ││                                                                                                │
                      ││ gates  ✓ format  ✗ lint  - mutants did not run  - coverage did not run       1 commit, 1 file  │
                      ││ Export the customer list as CSV                                                                │
@@ -168,18 +168,40 @@
 26:61-61 on panel
 26:62-64 red on panel bold
 26:65-65 on panel
-26:66-119 red on panel
+26:66-104 red on panel
+26:105-105 on panel
+26:106-109 on panel bold
+26:110-111 on panel
+26:112-112 yellow on panel bold
+26:113-117 on panel
+26:118-119 red on panel
 27:21-21 line
 27:22-22 red on panel
 27:23-23 on panel
-27:24-28 red on panel
-27:29-29 on panel
-27:30-33 red on panel
+27:24-27 yellow on panel bold
+27:28-28 on panel
+27:29-30 yellow on panel bold
+27:31-32 on panel
+27:33-33 yellow on panel
 27:34-34 on panel
-27:35-38 red on panel
-27:39-39 on panel
-27:40-40 red on panel
-27:41-118 on panel
+27:35-35 on panel bold
+27:36-36 on panel
+27:37-40 on panel bold
+27:41-41 on panel
+27:42-44 on panel bold
+27:45-45 on panel
+27:46-48 on panel bold
+27:49-49 on panel
+27:50-53 on panel bold
+27:54-54 on panel
+27:55-59 dim on panel
+27:60-60 on panel
+27:61-64 dim on panel
+27:65-65 on panel
+27:66-69 dim on panel
+27:70-70 on panel
+27:71-71 dim on panel
+27:72-118 on panel
 27:119-119 red on panel
 28:21-21 line
 28:22-22 red on panel

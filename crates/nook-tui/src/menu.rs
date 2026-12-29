@@ -13,11 +13,10 @@ use crate::parts::control;
 use crate::prompt_form;
 use crate::rerun_ci::in_the_menu;
 use crate::retry_stop::is_held_in_the_queue;
-use crate::talk::{END, can_start, is_open, place_among};
+use crate::talk::{END, is_open, place_among};
 use crate::terminal::Keyboard;
 use crate::text::fit;
 use crate::theme::Hue;
-use crate::then::offered;
 use crate::ui::{Area, Does, Ui};
 
 /// How wide a column of the list is, with its share of the frame.
@@ -166,8 +165,7 @@ impl App {
                 entries.push(does("enter", KeyCode::Enter, "open"));
             }
             entries.extend(self.what_an_open_conversation_has(overview));
-            let needs_you = { self.details.as_ref() }.and_then(|it| it.needs_you(overview));
-            let actions = offered(overview, needs_you);
+            let actions = self.offers(overview);
             let talk_at = entries.len() + place_among(&actions);
             for action in actions {
                 let name = match action {
@@ -202,7 +200,7 @@ impl App {
                 };
                 entries.push(does(action.label(), KeyCode::Char(action.key()), name));
             }
-            if can_start(overview) {
+            if self.offers_a_start(overview) {
                 entries.insert(talk_at, does("i", KeyCode::Char('i'), "talk to the agent"));
             }
             let details = self.details.as_ref().filter(|_| self.talk.is_none());
@@ -402,30 +400,48 @@ impl App {
         entries.filter_map(|entry| entry.key).collect()
     }
 
+    /// Opens the list with its first entry chosen.
+    pub(crate) fn open_menu(&mut self) {
+        self.menu = self.choices().first().copied();
+    }
+
+    /// The place of the chosen entry in the list, if it is open. The first one, if what was
+    /// chosen cannot be done anymore.
+    pub(crate) fn menu_place(&self) -> Option<usize> {
+        let chosen = self.menu?;
+        let place = self.choices().iter().position(|key| *key == chosen);
+        Some(place.unwrap_or(0))
+    }
+
     /// Does what `key` does in the list. Returns whether that was all. Any other key
     /// closes the list, and does what it always does.
     pub(crate) fn menu_key(&mut self, key: KeyEvent) -> bool {
-        let Some(at) = self.menu.take() else {
+        let (Some(chosen), Some(at)) = (self.menu, self.menu_place()) else {
             return false;
         };
-        let last = self.choices().len().saturating_sub(1);
-        let at = at.min(last);
-        match key.code {
-            KeyCode::Down => self.menu = Some(if at == last { 0 } else { at + 1 }),
-            KeyCode::Up => self.menu = Some(at.checked_sub(1).unwrap_or(last)),
-            KeyCode::Enter => self.choose_entry(at),
-            KeyCode::Esc | KeyCode::Char(' ') => {}
+        self.menu = None;
+        let choices = self.choices();
+        let last = choices.len().saturating_sub(1);
+        let next = match key.code {
+            KeyCode::Down if at == last => 0,
+            KeyCode::Down => at + 1,
+            KeyCode::Up => at.checked_sub(1).unwrap_or(last),
+            KeyCode::Enter => {
+                // What was chosen on the screen, also if the list is another one now.
+                self.choose_entry(chosen);
+                return true;
+            }
+            KeyCode::Esc | KeyCode::Char(' ') => return true,
             _ => return false,
-        }
+        };
+        self.menu = choices.get(next).copied();
         true
     }
 
-    /// Closes the list and presses the key of the entry at `at`.
-    pub(crate) fn choose_entry(&mut self, at: usize) {
+    /// Closes the list and presses the `key` of one of its entries.
+    pub(crate) fn choose_entry(&mut self, key: KeyEvent) {
         self.menu = None;
-        if let Some(&key) = self.choices().get(at) {
-            self.key(key);
-        }
+        self.key(key);
     }
 }
 
@@ -455,13 +471,12 @@ fn moves_of(details: &Details) -> Vec<Entry> {
 
 /// Draws the list over the last rows of `screen` but one, if it is open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
-    let Some(at) = app.menu else {
+    let Some(at) = app.menu_place() else {
         return;
     };
     let theme = ui.theme();
     let sections = app.sections();
-    let at = at.min(app.choices().len().saturating_sub(1));
-    app.menu = Some(at);
+    app.menu = app.choices().get(at).copied();
     let narrow = app.layout == Layout::List;
     let columns: Vec<&[Section]> = match sections.as_slice() {
         // The first two stand below each other.
@@ -492,7 +507,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     let hint = "press a key, or ↑ ↓ and enter    esc  close";
     ui.canvas.put(last.x + 2, last.y, hint, theme.fg(Hue::Dim));
     inside.take_bottom(1);
-    let mut seen = 0;
     let column_width = width.saturating_sub(4) / count;
     let mut ui = ui.within(inside);
     let mut x = frame.x + 2;
@@ -509,8 +523,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
                     height: 1,
                 };
                 let mut name = theme.fg(Hue::Dim);
-                if entry.key.is_some() {
-                    let is_chosen = seen == at;
+                if let Some(key) = entry.key {
+                    let is_chosen = app.menu == Some(key);
                     ui.row_ground(row, is_chosen);
                     name = if is_chosen || ui.look.is_over(row) {
                         theme.bold(Hue::Text)
@@ -518,9 +532,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
                         theme.fg(Hue::Text)
                     };
                     if y < inside.bottom() {
-                        ui.hits.push((row, Does::Entry(seen)));
+                        ui.hits.push((row, Does::Entry(key)));
                     }
-                    seen += 1;
                 }
                 ui.canvas
                     .put(x + 1, y, entry.label, theme.bold(Hue::Yellow));
@@ -576,7 +589,15 @@ pub(crate) mod tests {
         app.spaces.shown_mut().select(TaskId::new(5).unwrap());
         app.settle_details();
         render(&mut app, size.0, size.1);
+        answer_about_the_chosen(&mut app);
         app
+    }
+
+    /// Gives the board what is read of the chosen task. Before that, the list of keys leaves out
+    /// what the daemon could refuse.
+    fn answer_about_the_chosen(app: &mut App) {
+        let overview = app.spaces.shown().selected_task().unwrap().clone();
+        give_results(app, results(&overview));
     }
 
     /// The details of a task in `state` with a log of two streams in the middle of
@@ -626,6 +647,7 @@ pub(crate) mod tests {
             type_keys(&mut app, "/why");
             press(&mut app, KeyCode::Enter);
             render(&mut app, size.0, size.1);
+            answer_about_the_chosen(&mut app);
             app
         };
         all.push(("a search".to_owned(), Box::new(searched)));
@@ -739,7 +761,10 @@ pub(crate) mod tests {
 
     fn every_entry_works(name: &str, size: (u16, u16), shown: &App) {
         let before = seen(&mut shown.clone(), size);
-        for (at, key) in shown.choices().into_iter().enumerate() {
+        let choices = shown.choices();
+        for (at, key) in choices.iter().enumerate() {
+            // The chosen entry is known by its key.
+            assert!(!choices[..at].contains(key), "{name}: {key:?} twice");
             let mut app = shown.clone();
             type_keys(&mut app, " ");
             for _ in 0..at {
@@ -824,14 +849,14 @@ pub(crate) mod tests {
     fn a_click_on_an_entry_does_the_same_as_its_key() {
         for size in [(120, 34), (80, 24)] {
             let keys = board(TaskState::NeedsReview, size).choices();
-            for (at, key) in keys.into_iter().enumerate() {
+            for key in keys {
                 let mut by_key = board(TaskState::NeedsReview, size);
                 press(&mut by_key, key);
 
                 let mut by_mouse = board(TaskState::NeedsReview, size);
                 type_keys(&mut by_mouse, " ");
                 render(&mut by_mouse, size.0, size.1);
-                let row = by_mouse.hits.place(&Does::Entry(at)).unwrap();
+                let row = by_mouse.hits.place(&Does::Entry(key)).unwrap();
                 click(&mut by_mouse, (row.x, row.y));
 
                 assert_eq!(
@@ -859,6 +884,68 @@ pub(crate) mod tests {
                 assert_eq!(entry.name, expected, "{state}, run {runs}");
             }
         }
+    }
+
+    /// The board with a failed task and the list open, before anything is read of the task.
+    fn open_before_an_answer(size: (u16, u16)) -> (App, Task) {
+        let overview = task(5, TaskState::Failed, "test: exit code 101", 1);
+        let mut app = app(Scheme::Plain, vec![overview.clone()]);
+        app.settle_details();
+        render(&mut app, size.0, size.1);
+        type_keys(&mut app, " ");
+        render(&mut app, size.0, size.1);
+        (app, overview)
+    }
+
+    #[test]
+    fn what_is_chosen_in_the_list_stays_chosen_when_the_answer_adds_entries_before_it() {
+        let size = (120, 34);
+        let asked = KeyEvent::from(KeyCode::Char('o'));
+        let (mut app, overview) = open_before_an_answer(size);
+        while app.menu != Some(asked) {
+            press(&mut app, KeyCode::Down);
+        }
+        render(&mut app, size.0, size.1);
+        let row = app.hits.place(&Does::Entry(asked)).unwrap();
+        let before = app.menu_place();
+        give_results(&mut app, results(&overview));
+        assert!(app.menu_place() > before);
+
+        // Also a click on the row of the screen from before the answer.
+        let (mut by_enter, mut by_mouse) = (app.clone(), app.clone());
+        press(&mut by_enter, KeyCode::Enter);
+        click(&mut by_mouse, (row.x, row.y));
+        let mut by_key = app.clone();
+        press(&mut by_key, KeyCode::Esc);
+        press(&mut by_key, asked);
+        let expected = seen(&mut by_key, size);
+        assert!(by_key.details.is_some());
+        assert_eq!(seen(&mut by_enter, size), expected);
+        assert_eq!(seen(&mut by_mouse, size), expected);
+
+        // From there, the arrows go on.
+        press(&mut app, KeyCode::Up);
+        press(&mut app, KeyCode::Down);
+        assert_eq!(app.menu, Some(asked));
+    }
+
+    #[test]
+    fn when_the_chosen_entry_is_gone_nothing_else_is_done_and_the_first_one_is_chosen() {
+        let size = (120, 34);
+        let (mut app, overview) = open_before_an_answer(size);
+        give_results(&mut app, results(&overview));
+        let fix = KeyEvent::from(KeyCode::Char('f'));
+        while app.menu != Some(fix) {
+            press(&mut app, KeyCode::Down);
+        }
+        // Somebody else had it fixed.
+        put(&mut app, task(5, TaskState::Running, "a fix started", 1));
+
+        let mut entered = app.clone();
+        press(&mut entered, KeyCode::Enter);
+        assert!(entered.menu.is_none() && entered.form.is_none() && entered.details.is_none());
+        render(&mut app, size.0, size.1);
+        assert_eq!(app.menu, Some(KeyCode::Enter.into()));
     }
 
     #[test]

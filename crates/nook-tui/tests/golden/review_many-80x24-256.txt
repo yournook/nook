@@ -21,7 +21,7 @@
   │  enter create 8   p priority   o read   x remove   esc cancel            │
   ╰─────────────────────── ↑ 1  ↓ 1 more   ↑ ↓  choose   ← →  another agent ─╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+  space keys   enter open   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -337,21 +337,9 @@
 23:26-26 on 234
 23:27-27 on 237
 23:28-28 223 on 237 bold
-23:29-37 on 237
-23:38-38 on 234
-23:39-39 on 237
-23:40-40 223 on 237 bold
-23:41-48 on 237
-23:49-49 on 234
-23:50-50 on 237
-23:51-51 223 on 237 bold
-23:52-57 on 237
-23:58-58 on 234
-23:59-59 on 237
-23:60-60 223 on 237 bold
-23:61-69 on 237
-23:70-70 on 234
-23:71-71 on 237
-23:72-72 223 on 237 bold
-23:73-78 on 237
-23:79-79 on 234
+23:29-33 on 237
+23:34-34 on 234
+23:35-35 on 237
+23:36-36 223 on 237 bold
+23:37-42 on 237
+23:43-79 on 234

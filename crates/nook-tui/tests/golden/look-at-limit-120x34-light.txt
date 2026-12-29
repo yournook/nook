@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃e ─╮
     ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   c recheck   e stderr   o task   D drop      j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   t resume   T retry          claude  ! limit reached, no agent can work until 10:00
+  space keys   enter open   t resume   i talk   T retry          claude  ! limit reached, no agent can work until 10:00
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -294,7 +294,9 @@
 26:76-76 yellow bold
 26:85-114 line
 26:115-115 red
-26:116-119 #dfa1b2 on #eceef3
+26:116-116 #b0b3be on #eceef3
+26:117-117 on #eceef3
+26:118-119 #dfa1b2 on #eceef3
 27:4-4 red
 27:7-10 bold
 27:12-12 on blue
@@ -389,13 +391,13 @@
 33:27-27 on #e3e5ec
 33:28-28 #cdbc9f on #e3e5ec bold
 33:29-29 on #e3e5ec
-33:30-33 #b0b3be on #e3e5ec
-33:34-34 on #e3e5ec
-33:35-35 on #eceef3
+33:30-35 #b0b3be on #e3e5ec
 33:36-36 on #e3e5ec
-33:37-37 #cdbc9f on #e3e5ec bold
+33:37-37 on #eceef3
 33:38-38 on #e3e5ec
-33:39-44 #b0b3be on #e3e5ec
+33:39-39 #cdbc9f on #e3e5ec bold
+33:40-40 on #e3e5ec
+33:41-44 #b0b3be on #e3e5ec
 33:45-45 on #e3e5ec
 33:46-46 on #eceef3
 33:47-47 on #e3e5ec

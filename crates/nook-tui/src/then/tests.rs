@@ -14,7 +14,8 @@ use super::*;
 use crate::app::{App, Update};
 use crate::fixtures::*;
 use crate::form::Purpose;
-use crate::reader::Results;
+use crate::reader::{Read, Results};
+use crate::session::What;
 use crate::theme::Scheme;
 
 /// Wide enough that nothing is left out.
@@ -436,6 +437,7 @@ fn the_button_to_approve_counts_only_what_is_approved() {
     let needs_you = results.details.task.needs_you.as_mut().unwrap();
     let mut other = needs_you.causes[0].clone();
     other.kind = CauseKind::StartFailed;
+    other.detail = Some("no room".to_owned());
     other.look_at.clear();
     needs_you.causes.push(other);
     let overview = Task {
@@ -803,6 +805,218 @@ fn a_window_without_room_for_more_says_how_the_task_is() {
     let shown = screen(&mut six_reasons(Scheme::Dark), (80, 6));
     let mut inside = shown.lines().filter(|line| line.contains('┃'));
     assert!(inside.next_back().unwrap().contains("undecided"), "{shown}");
+}
+
+/// The board with a task whose checks were cut off and whose gates failed, before anything is read.
+fn both_can_run() -> (App, Task) {
+    let overview = Task {
+        state: TaskState::Failed,
+        reason: "test: ran out of time".to_owned(),
+        ..with_status(1, cut_off_on_github(1), 60)
+    };
+    let mut app = app(Scheme::Dark, vec![overview.clone()]);
+    app.settle_details();
+    (app, overview)
+}
+
+#[test]
+fn on_the_board_the_key_of_the_gates_is_about_what_the_core_named_first() {
+    use ActionKind::{Recheck, RerunCi};
+    for (kinds, name, menu, opens) in [
+        (
+            [Recheck, RerunCi],
+            " c recheck ",
+            "run the gates again",
+            Action::Recheck,
+        ),
+        (
+            [RerunCi, Recheck],
+            " c run CI again ",
+            "run CI or gates again",
+            Action::RerunCi,
+        ),
+    ] {
+        let (mut app, overview) = both_can_run();
+        let kinds = kinds.iter().enumerate();
+        let actions = kinds.map(|(at, &kind)| helps(kind, at == 0)).collect();
+        answer_with(&mut app, &overview, actions);
+        let shown = screen(&mut app, SIZE);
+        assert!(shown.lines().last().unwrap().contains(name), "{shown}");
+        press(&mut app, KeyCode::Char(' '));
+        let list = screen(&mut app, (120, 60));
+        assert!(list.contains(menu), "{list}");
+        press(&mut app, KeyCode::Char('c'));
+        assert_eq!(opened(&app), Some(Opens::Dialog(opens)));
+    }
+}
+
+/// The last row of the board, and the list of keys behind `space`.
+fn row_and_list(app: &mut App) -> [String; 2] {
+    let shown = screen(app, (200, 34));
+    let row = shown.lines().last().unwrap().to_owned();
+    let entries = app.sections().into_iter().flat_map(|it| it.entries);
+    let list = entries.map(|it| format!(" {} {}\n", it.label, it.name));
+    [row, list.collect()]
+}
+
+/// What the daemon could refuse is not offered until it says what helps, and it is again if it
+/// cannot say.
+#[test]
+fn until_the_board_knows_what_helps_it_offers_only_what_is_sure() {
+    let (overview, results) = failed(1);
+    let mut app = app(Scheme::Dark, vec![overview.clone()]);
+    app.settle_details();
+    for text in row_and_list(&mut app) {
+        for key in [" f ", " i ", " t ", " T ", " c ", " D "] {
+            assert!(!text.contains(key), "{key}: {text}");
+        }
+    }
+    // Nothing is lost for somebody who is faster than the answer.
+    let mut fast = app.clone();
+    press(&mut fast, KeyCode::Char('f'));
+    assert_eq!(opened(&fast), Some(Opens::Dialog(Action::Fix)));
+
+    let mut fails = app.clone();
+    let wanted = fails.wanted().unwrap();
+    fails.read(Read::Results {
+        project: wanted.project,
+        task: overview.id,
+        revision: wanted.revision,
+        results: Err("the disk is full".to_owned()),
+    });
+    for text in row_and_list(&mut fails) {
+        for key in [" f ", " i ", " t ", " T ", " c ", " D "] {
+            assert!(text.contains(key), "{key}: {text}");
+        }
+    }
+
+    give_results(&mut app, results);
+    let [row, list] = row_and_list(&mut app);
+    assert!(row.contains("enter open   f fix   i talk"), "{row}");
+    assert!(list.contains(" f let the agent fix it"), "{list}");
+}
+
+/// The core has no say in these, and a task that needs nobody waits for no answer.
+#[test]
+fn what_nobody_refuses_is_offered_at_once() {
+    let changes = |overview: &Task| Action::Change.is_possible(overview);
+    let mut ways = ways().iter();
+    let way = ways.find(|way| changes(&way.task) && !way.task.causes().is_empty());
+    let mut stuck = app(Scheme::Dark, vec![way.unwrap().task.clone()]);
+    stuck.settle_details();
+    let chosen = stuck.spaces.shown().selected_task().unwrap();
+    let causes: Vec<_> = chosen.causes().iter().map(|cause| cause.kind).collect();
+    for text in row_and_list(&mut stuck) {
+        assert!(text.contains(" C "), "{causes:?}: {text}");
+        assert!(!text.contains(" D "), "{causes:?}: {text}");
+    }
+
+    let mut waits = app(Scheme::Dark, vec![waits_for_the_user(1)]);
+    waits.settle_details();
+    let [row, _] = row_and_list(&mut waits);
+    assert!(row.contains(" i go on talking "), "{row}");
+    assert!(row.contains(" s stop "), "{row}");
+
+    let mut queued = app(Scheme::Dark, vec![task(1, TaskState::Queued, "", 1)]);
+    queued.settle_details();
+    let [row, list] = row_and_list(&mut queued);
+    assert!(row.contains(" D drop "), "{row}");
+    assert!(list.contains(" D cancel\n"), "{list}");
+}
+
+#[test]
+fn a_conversation_that_would_be_refused_is_not_offered_on_the_board() {
+    use ActionKind::{CorrectSettings, Resume};
+    for (actions, has_talk) in [
+        (vec![helps(CorrectSettings, true)], false),
+        (
+            vec![helps(CorrectSettings, true), helps(Resume, false)],
+            true,
+        ),
+    ] {
+        let (overview, _) = failed(1);
+        let mut app = app(Scheme::Dark, vec![overview.clone()]);
+        app.settle_details();
+        answer_with(&mut app, &overview, actions);
+        for text in row_and_list(&mut app) {
+            assert_eq!(text.contains(" i talk"), has_talk, "{text}");
+        }
+    }
+}
+
+/// The conversation before it ended, and the settings were broken since.
+#[test]
+fn nor_is_it_below_a_conversation_that_ended() {
+    use ActionKind::{CorrectSettings, Resume};
+    for (actions, has_talk) in [
+        (vec![helps(CorrectSettings, true)], false),
+        (
+            vec![helps(CorrectSettings, true), helps(Resume, false)],
+            true,
+        ),
+    ] {
+        let (overview, _) = failed(1);
+        let talks = Task {
+            interactive: true,
+            ..task(1, TaskState::Running, "setup finished", 60)
+        };
+        let mut app = app(Scheme::Dark, vec![talks]);
+        screen(&mut app, SIZE);
+        talk_to(&mut app, 1, SIZE, b"ready");
+        tell(&mut app, What::Message(Response::Pong));
+        put(&mut app, overview.clone());
+        answer_with(&mut app, &overview, actions);
+        screen(&mut app, SIZE);
+        assert!(app.talk.as_ref().is_some_and(|talk| !talk.is_open()));
+        let button = app.hits.button(KeyCode::Char('i'));
+        assert_eq!(button.is_some(), has_talk);
+    }
+}
+
+/// What does the same as another key, or nothing now, has no button of its own.
+#[test]
+fn the_row_of_the_board_has_no_merge_that_waits() {
+    let status = with_review(github(), "mika", ReviewVerdict::ChangesRequested, false);
+    let overview = with_status(1, status, 60);
+    assert!(Action::merge_that_waits(&overview, true).is_some());
+    let results = results(&overview);
+    let mut app = app(Scheme::Dark, vec![overview]);
+    app.settle_details();
+    give_results(&mut app, results);
+    screen(&mut app, LARGE);
+    assert_eq!(app.hits.button(KeyCode::Char('m')), None);
+    assert!(app.hits.button(KeyCode::Char('f')).is_some());
+}
+
+#[test]
+fn the_board_asks_about_wrong_settings_again_too() {
+    let (overview, _) = failed(1);
+    let mut app = app(Scheme::Dark, vec![overview.clone()]);
+    app.settle_details();
+    answer_with(
+        &mut app,
+        &overview,
+        vec![helps(ActionKind::CorrectSettings, true)],
+    );
+    let before = app.wanted().unwrap().revision;
+    let start = now();
+    let mut asks_at = |seconds| {
+        render_at(&mut app, start + Duration::from_secs(seconds), SIZE);
+        app.wanted().unwrap().revision != before
+    };
+    assert!(!asks_at(0));
+    assert!(!asks_at(2));
+    assert!(asks_at(3));
+}
+
+/// The number alone does not say which task it is: what was read can be of another one.
+#[test]
+fn what_was_read_is_only_about_its_own_task() {
+    let (overview, mut results) = failed(1);
+    with_needs(&overview, &mut results.details);
+    assert!(results.needs_you(&overview).is_some());
+    let (other, _) = failed(2);
+    assert!(results.needs_you(&other).is_none());
 }
 
 /// `then` for `overview` with these steps, of which the first one goes on.

@@ -21,7 +21,7 @@ wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 ................................................................................
-.xxxxxxxxxxxx.yyyyyyyyyyyy.zzzzzzzzzzz.AAAAAAAAAA.BBBBBBBB.CCCCCCCCCCC.DDDDDDDD.
+.xxxxxxxxxxxx.yyyyyyyyyyyy.zzzzzzz.yyyyyyyy.....................................
 
 a click: projects have keys: true
   wheel: 
@@ -73,13 +73,5 @@ x click: menu Some(0)
   wheel: 
 y click: details of 18; pane List; item None; text from None
   wheel: 
-z click: form Some(Act(Approve, TaskId(18)))
-  wheel: 
-A click: form Some(Act(Reject, TaskId(18)))
-  wheel: 
-B click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
-  wheel: 
-C click: form Some(Act(Recheck, TaskId(18)))
-  wheel: 
-D click: form Some(Act(Drop, TaskId(18)))
+z click: form Some(New); asks for ["Agents"]
   wheel: 

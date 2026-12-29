@@ -9,9 +9,28 @@ The tasks are in four groups.
 | Needs you | Nothing moves until you decide or answer: Needs review, Failed or Error if Nook does not start it again by itself, Passed with a [pull request](pull-requests.md) that needs you or with [new changes in a task that it needs](../task-model.md#when-an-earlier-task-changes), a conversation in which the agent [waits for you](#whose-turn-it-is), or a task [behind one that you gave up, behind some that conflict, or behind an issue that is not planned](#a-task-that-waits-for-others) | Needs review, the conversations, the pull requests, and the tasks behind others, then Failed, then Error, each with the newest first |
 | Ready | Passed, and nothing is wrong with its pull request | The newest first |
 
-From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. If there are enough rows, a box below them shows the signals of the chosen task, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](closed-tasks.md).
+From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. If there are enough rows, [a box below them](#the-box-below-the-cards) shows why the chosen task needs you and what helps, or else how it is, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](closed-tasks.md).
 
 If the project is [stopped](projects.md#stopping), the second row says so after `■`, with the reason and the keys that start it again. If its [automatic retries are stopped](stopped-retries.md), a row says so after `□` in the same way, below the other one if both are true. Otherwise, if Nook reads [the issues with a label](issues.md#tasks-from-a-label), the row says when it did so last, or why it could not, and how many of them [wait for you](issues.md#the-issues-that-wait-for-you).
+
+### The box below the cards
+
+```text
+╭─ task 18  Add rate limiting to the login endpoint ───────────────── then  a approve  r reject ─╮
+│ look at  ○ protected file changed docs/spec/auth.md:20                                         │
+│          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock            …  │
+│ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
+│ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
+╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+```
+
+If the chosen task needs you, the box says the same as [its details](details.md#why-a-task-needs-you), in short:
+
+- **`look at` has the reasons.** `●` marks one that you have not looked at in the details, and `○` one that you have. `…` at the end means that there are more. If somebody asked for changes, the reason is what the review says.
+- **`then` has what goes on,** the best first, with its keys, which you can click. What you do outside of Nook is a sentence and has no key. [What else you can do](actions.md#what-helps-first) is in the last row and behind `space`.
+- **What does not fit** after `then` is left out from the end and never cut. The title gives way first. If there is no room for the first one, `then` is not there. The details have all of it.
+
+A task that needs nobody has neither, and the box says how it is. The box also says that until the daemon has answered what helps. Until then, the last row and `space` leave out the keys that could be refused. In the list, which has no box, they come once you have stayed on a task for a moment. If the daemon cannot say what helps, they are what the state of the task allows.
 
 ### A task that waits for others
 

@@ -21,7 +21,7 @@
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+  space keys   enter open   a approve   r reject   i talk   t resume
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -243,9 +243,5 @@
 23:58-58 on panel
 23:59-59 on surface
 23:60-60 yellow on surface bold
-23:61-69 on surface
-23:70-70 on panel
-23:71-71 on surface
-23:72-72 yellow on surface bold
-23:73-78 on surface
-23:79-79 on panel
+23:61-68 on surface
+23:69-79 on panel

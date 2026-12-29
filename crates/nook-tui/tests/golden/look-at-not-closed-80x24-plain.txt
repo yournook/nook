@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  `nook task clean 12` tries at onc…   space keys   q close   i talk  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   D drop   t resume   n new   o task
+  space keys   enter open   i talk   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -182,10 +182,6 @@
 23:28-28 dim
 23:30-33 dim
 23:37-37 dim
-23:39-42 dim
-23:46-46 dim
-23:48-53 dim
-23:57-57 dim
-23:59-61 dim
-23:65-65 dim
-23:67-70 dim
+23:39-41 dim
+23:45-45 dim
+23:47-50 dim

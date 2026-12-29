@@ -15,6 +15,7 @@ use nook_core::subscription::LiveTasks;
 use nook_core::task::{NotClosed, Task, TaskId, TaskState};
 use nook_core::ui_settings::{InUse, Said, Setting};
 use nook_core::usage::Usage;
+use ratatui::crossterm::event::KeyEvent;
 use ratatui::layout::Position;
 
 use crate::accounts::AccountsDialog;
@@ -54,6 +55,10 @@ use crate::ui::Hits;
 /// The width from which the board has four columns. Below it, there is one
 /// list.
 const BOARD_WIDTH: u16 = 100;
+
+/// How long a task of the list is the chosen one until what helps it is read. Somebody who moves
+/// on, also with a key that is held, is faster.
+const STANDS_STILL: Duration = Duration::from_millis(200);
 
 /// What the daemon thread tells the UI.
 #[derive(Debug)]
@@ -302,6 +307,8 @@ pub(crate) struct App {
     /// read for this one task, so nothing has to be sent for all the others. Before them is
     /// the number of the space of its project.
     glance: Option<(u64, Reading)>,
+    /// When the task of that was drawn first as the chosen one.
+    glance_since: Option<SystemTime>,
     /// What was just typed to choose a task or a project.
     pub(crate) digits: Option<Digits>,
     /// The list of the closed tasks, if it is open over the board.
@@ -342,8 +349,9 @@ pub(crate) struct App {
     /// The spaces that have no thread yet that follows their projects, until the
     /// loop starts them.
     pub(crate) to_follow: Vec<ToFollow>,
-    /// The list of what can be done, with the place of the chosen entry.
-    pub(crate) menu: Option<usize>,
+    /// The list of what can be done, with the key of the chosen entry: others can come before it
+    /// while the list is open.
+    pub(crate) menu: Option<KeyEvent>,
     /// The topic that the help shows, if it is open. It is over everything else, and
     /// what is behind it stays as it is.
     pub(crate) help: Option<Topic>,
@@ -417,6 +425,7 @@ impl App {
             choosing: None,
             projects: ProjectList::default(),
             glance: None,
+            glance_since: None,
             digits: None,
             closed: None,
             details: None,
@@ -687,7 +696,8 @@ impl App {
     }
 
     /// What the reader has to read: for the open details, or else for a dialog or
-    /// the box under the board, which the list does not have.
+    /// the box under the board. The list has no box, only the keys for a task that needs the user,
+    /// so it waits until the choice stands still.
     pub(crate) fn wanted(&self) -> Option<Wanted> {
         let project = &self.spaces.shown().project;
         if let Some(details) = &self.details {
@@ -699,7 +709,10 @@ impl App {
             return Some(wanted);
         }
         self.glanced()
-            .filter(|_| self.layout == Layout::Columns || self.form.is_some())
+            .filter(|_| {
+                let is_shown = self.layout == Layout::Columns || self.form.is_some();
+                is_shown || self.list_reads_in() == Some(Duration::ZERO)
+            })
             .map(|glance| Wanted {
                 project: project.clone(),
                 task: glance.task,
@@ -713,9 +726,23 @@ impl App {
 
     /// What is read at a glance, if it is of the project that what the user does is for: a
     /// task of another one can have the same number.
-    fn glanced(&self) -> Option<&Reading> {
+    pub(crate) fn glanced(&self) -> Option<&Reading> {
         let (of, glance) = self.glance.as_ref()?;
         (*of == self.spaces.shown().number).then_some(glance)
+    }
+
+    /// How long it is until the list has the chosen task read, if that needs the user.
+    pub(crate) fn list_reads_in(&self) -> Option<Duration> {
+        let since = self.glance_since.filter(|_| self.layout == Layout::List)?;
+        let overview = self.spaces.shown().live.task(self.glanced()?.task)?;
+        // A clock that was set back does not make it wait longer.
+        let stood = self.clock.duration_since(since).unwrap_or(STANDS_STILL);
+        (!overview.causes().is_empty()).then(|| STANDS_STILL.saturating_sub(stood))
+    }
+
+    /// Notes when the chosen task was drawn first.
+    pub(crate) fn note_the_choice(&mut self) {
+        self.glance_since.get_or_insert(self.clock);
     }
 
     /// The results of the selected task, once they were read.
@@ -741,6 +768,7 @@ impl App {
             let revision = self.next_number();
             let space = self.spaces.shown().number;
             self.glance = about.map(|task| (space, Reading::new(task, revision)));
+            self.glance_since = None;
         }
     }
 

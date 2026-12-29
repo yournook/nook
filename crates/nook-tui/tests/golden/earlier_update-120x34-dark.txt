@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃x ─╮
     ┃  then  f Fix   or   i Talk to the agent    t Resume    T Retry    U Update                                   ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   f fix   i talk   t resume   T retry   U update   c recheck   D drop   n new   o task
+  space keys   enter open   f fix   i talk   t resume   T retry   c recheck   U update   D drop   n new   o task
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -306,7 +306,9 @@
 26:76-76 yellow bold
 26:82-114 line
 26:115-115 red
-26:116-119 #694459 on #1c1c2b
+26:116-116 #5b5e73 on #1c1c2b
+26:117-117 on #1c1c2b
+26:118-119 #694459 on #1c1c2b
 27:4-4 red
 27:7-10 bold
 27:12-12 on blue
@@ -427,13 +429,13 @@
 33:65-65 on #252536
 33:66-66 #6b635b on #252536 bold
 33:67-67 on #252536
-33:68-73 #5b5e73 on #252536
-33:74-74 on #252536
-33:75-75 on #1c1c2b
-33:76-76 on #252536
-33:77-77 #6b635b on #252536 bold
-33:78-78 on #252536
-33:79-85 #5b5e73 on #252536
+33:68-74 #5b5e73 on #252536
+33:75-75 on #252536
+33:76-76 on #1c1c2b
+33:77-77 on #252536
+33:78-78 #6b635b on #252536 bold
+33:79-79 on #252536
+33:80-85 #5b5e73 on #252536
 33:86-86 on #252536
 33:87-87 on #1c1c2b
 33:88-88 on #252536

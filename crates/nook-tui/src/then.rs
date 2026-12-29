@@ -18,6 +18,7 @@ use crate::app::App;
 use crate::details::{Details, Looked};
 use crate::dialog::name_of;
 use crate::parts::{Button, columns};
+use crate::reader::{Reading, Results};
 use crate::talk;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
@@ -193,6 +194,12 @@ pub(crate) fn offered(overview: &Task, needs_you: Option<&NeedsYou>) -> Vec<Acti
     all.into_iter().map(now).collect()
 }
 
+/// Whether nothing keeps a conversation from starting. It reads the settings as a resume does.
+fn can_talk(needs_you: &NeedsYou) -> bool {
+    let helps = |kind| needs_you.actions.iter().any(|it| it.kind == kind);
+    !helps(ActionKind::CorrectSettings) || helps(ActionKind::Resume)
+}
+
 /// What does `action`, which `needs_you` has for the task `overview`, and what it does. `None` if
 /// its key would refuse it now.
 fn step(action: &cause::Action, overview: &Task, needs_you: &NeedsYou) -> Option<(By, String)> {
@@ -222,7 +229,18 @@ impl<'a> Then<'a> {
         looked: &Looked,
         has_page: bool,
     ) -> Option<Self> {
-        let needs_you = details.needs_you(overview)?;
+        let results = details.reading.results.as_ref()?;
+        Self::read(results, overview, details.signals(looked).1, has_page)
+    }
+
+    /// The same from the `results` alone, of whose reasons the user has not seen `left`.
+    pub(crate) fn read(
+        results: &Results,
+        overview: &'a Task,
+        left: usize,
+        has_page: bool,
+    ) -> Option<Self> {
+        let needs_you = results.needs_you(overview)?;
         let mut steps: Vec<Step> = Vec::new();
         for action in &needs_you.actions {
             let Some((by, does)) = step(action, overview, needs_you) else {
@@ -246,10 +264,7 @@ impl<'a> Then<'a> {
             does: does.to_owned(),
         };
         let has = |steps: &[Step], by| steps.iter().any(|step| step.by == by);
-        let helps = |kind| needs_you.actions.iter().any(|it| it.kind == kind);
-        // A conversation reads the settings as a resume does.
-        let can_talk = !helps(ActionKind::CorrectSettings) || helps(ActionKind::Resume);
-        if can_talk && talk::button(overview).is_some() && !has(&steps, By::Talk) {
+        if can_talk(needs_you) && talk::button(overview).is_some() && !has(&steps, By::Talk) {
             let at = steps.iter().take_while(|step| step.goes_on).count();
             let does = "lets you talk with the agent about it";
             steps.insert(at, instead(By::Talk, does));
@@ -277,8 +292,8 @@ impl<'a> Then<'a> {
         Some(Self {
             overview,
             steps,
-            reasons: details.to_approve(),
-            left: details.signals(looked).1,
+            reasons: results.details.signals.len(),
+            left,
         })
     }
 
@@ -404,24 +419,68 @@ impl<'a> Then<'a> {
                 self.sentence(ui, row, step);
                 continue;
             };
-            let width = small.width() - 2;
-            if row.width < width + 2 {
+            if row.width < small.width() {
                 break;
             }
             row.take_left(2);
-            let at = row.take_left(width);
-            let is_over = ui.look.is_over(at);
-            let mut text = at;
-            ui.put_next(&mut text, small.label(), theme.bold(Hue::Yellow));
-            text.take_left(1);
-            let name = if is_over {
-                theme.bold(Hue::Text)
-            } else {
-                theme.fg(Hue::Text)
-            };
-            ui.put(text, small.name(), name);
-            ui.hits.push((at, Does::Key(small.key())));
+            put_key(ui, row, &small);
         }
+    }
+
+    /// What goes on, each with its button if it has a key, as far as `width` has room for `then`
+    /// and for all of it. Also how wide that is, which is 0 if not even the first one fits.
+    fn whole(&self, width: u16) -> (Vec<(&Step, Option<Button>)>, u16) {
+        let mut used = columns("then");
+        let mut all = Vec::new();
+        for step in self.goes_on() {
+            let button = step.by.button(self.overview, self.reasons);
+            let small = button.map(|(_, small, _)| small);
+            // Two cells are before each. A button counts its two of the ground.
+            let wanted = match &small {
+                Some(small) => small.width(),
+                None => columns(&step.does).saturating_add(2),
+            };
+            let with_it = used.saturating_add(wanted);
+            if with_it > width {
+                break;
+            }
+            used = with_it;
+            all.push((step, small));
+        }
+        let used = if all.is_empty() { 0 } else { used };
+        (all, used)
+    }
+
+    /// How many of `width` columns [`Self::draw_whole`] takes.
+    pub(crate) fn whole_width(&self, width: u16) -> u16 {
+        self.whole(width).1
+    }
+
+    /// `then` with what goes on in `row`. What does not fit is left out from the end, and nothing
+    /// is cut.
+    pub(crate) fn draw_whole(&self, ui: &mut Ui<'_>, mut row: Rect) {
+        let theme = ui.theme();
+        let (all, _) = self.whole(row.width);
+        if !all.is_empty() {
+            ui.put_next(&mut row, "then", theme.bold(Hue::Text));
+        }
+        for (step, small) in all {
+            row.take_left(2);
+            match small {
+                Some(small) => put_key(ui, &mut row, &small),
+                None => {
+                    ui.put_next(&mut row, &step.does, theme.fg(Hue::Text));
+                }
+            }
+        }
+    }
+
+    /// A small button for everything that has a key and can be done now, in the order of the
+    /// details.
+    pub(crate) fn buttons(&self) -> Vec<Button> {
+        let can_be_done = self.steps.iter().filter(|step| step.by != By::NoMerge);
+        let buttons = can_be_done.filter_map(|it| it.by.button(self.overview, self.reasons));
+        buttons.map(|(_, small, _)| small).collect()
     }
 
     /// The small buttons for what has no large one. Without `large` ones, that is everything but
@@ -433,6 +492,22 @@ impl<'a> Then<'a> {
             .map(|(_, small, _)| small)
             .collect()
     }
+}
+
+/// The key and the name of `button` from the left of `row` on, without its ground.
+fn put_key(ui: &mut Ui<'_>, row: &mut Rect, button: &Button) {
+    let theme = ui.theme();
+    let at = row.take_left(button.width() - 2);
+    let mut text = at;
+    ui.put_next(&mut text, button.label(), theme.bold(Hue::Yellow));
+    text.take_left(1);
+    let name = if ui.look.is_over(at) {
+        theme.bold(Hue::Text)
+    } else {
+        theme.fg(Hue::Text)
+    };
+    ui.put(text, button.name(), name);
+    ui.hits.push((at, Does::Key(button.key())));
 }
 
 /// `task` with the tasks that it needs, also through others.
@@ -450,17 +525,69 @@ pub(crate) fn with_needed(live: &LiveTasks, task: TaskId) -> BTreeSet<TaskId> {
 const SETTINGS_AGAIN: Duration = Duration::from_secs(3);
 
 impl App {
-    /// Has the open details read again from time to time while the settings have to be corrected,
-    /// because nothing tells it when somebody did. It waits for each answer before the next one.
+    /// Why the current task `overview` needs the user and what helps, if that was read of it as it
+    /// is now: for the open details, or else for the board.
+    pub(crate) fn needs_you(&self, overview: &Task) -> Option<&NeedsYou> {
+        match &self.details {
+            Some(details) => details.needs_you(overview),
+            None => self.glance()?.needs_you(overview),
+        }
+    }
+
+    /// Whether the answer is still to come that tells the board what helps the task `overview`,
+    /// which needs the user. If that could not be read, the state says what can be done, as in the
+    /// details.
+    fn waits_for_what_helps(&self, overview: &Task) -> bool {
+        self.details.is_none()
+            && !overview.causes().is_empty()
+            && self.needs_you(overview).is_none()
+            && self.reading_of(overview.id).is_none_or(Reading::is_asked)
+    }
+
+    /// What is [`offered`] for the current task `overview`. Until the board knows what helps, that
+    /// is only what the core has no say in, because it could refuse the rest.
+    pub(crate) fn offers(&self, overview: &Task) -> Vec<Action> {
+        let mut all = offered(overview, self.needs_you(overview));
+        if self.waits_for_what_helps(overview) {
+            all.retain(|&action| !action.is_known_to_the_core() || action == Action::Change);
+        }
+        all
+    }
+
+    /// Whether a conversation about the current task `overview` can start, as far as is known.
+    pub(crate) fn offers_a_start(&self, overview: &Task) -> bool {
+        talk::can_start(overview)
+            && !self.waits_for_what_helps(overview)
+            && self.needs_you(overview).is_none_or(can_talk)
+    }
+
+    /// The buttons of the chosen task `overview` in the last row of the board, in the order of the
+    /// details.
+    pub(crate) fn buttons_on_the_board(&self, overview: &Task) -> Vec<Button> {
+        let results = self.glance();
+        if let Some(then) = results.and_then(|it| Then::read(it, overview, 0, false)) {
+            return then.buttons();
+        }
+        let has_talk = talk::is_open(overview) || self.offers_a_start(overview);
+        let talk = talk::button(overview).filter(|_| has_talk);
+        talk::buttons_with(talk, overview, &self.offers(overview))
+    }
+
+    /// Has the open details, or else what the board shows of the chosen task, read again from time
+    /// to time while the settings have to be corrected, because nothing tells it when somebody did.
+    /// It waits for each answer before the next one.
     pub(crate) fn ask_about_settings_again(&mut self) {
         let live = &self.spaces.shown().live;
-        let details = self.details.as_ref().filter(|it| !it.reading.is_asked());
-        let waits = details.filter(|details| {
-            let needs_you = live.task(details.task).and_then(|it| details.needs_you(it));
+        let open = self.details.as_ref().map(|details| &details.reading);
+        let reading = open.or(self.glanced()).filter(|it| !it.is_asked());
+        let waits = reading.filter(|reading| {
+            let results = reading.results.as_ref();
+            let overview = live.task(reading.task);
+            let needs_you = overview.and_then(|it| results?.needs_you(it));
             let mut helps = needs_you.into_iter().flat_map(|it| &it.actions);
             helps.any(|it| it.kind == ActionKind::CorrectSettings)
         });
-        let Some(task) = waits.map(|details| details.task) else {
+        let Some(task) = waits.map(|reading| reading.task) else {
             self.settings_wrong_since = None;
             return;
         };

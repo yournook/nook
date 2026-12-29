@@ -24,14 +24,14 @@
                      ││ after      no other task                                                 │
                      ││                                                                          │
                      ││                                                                          │
-                     ││  enter start   esc cancel   ← → another project  tab next                │─────────────────────╮
+                     ││  enter start   esc cancel   ← → another project  tab next                │a approve  r reject ─╮
                      │╰──────────────────────────────────────────────────────────────────────────╯                     │
-                     ││ ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock                     …  │
+                     ││          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock            …  │
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   t resume   n new   o task
+  space keys   enter open   a approve   r reject   i talk   t resume   c recheck   D drop   n new   o task
 --- styles
 0:1-4 bold
 0:6-9 bold
@@ -265,17 +265,18 @@
 26:64-70 dim
 26:73-75 dim
 26:77-80 dim
-26:97-97 bold
+26:97-98 bold
+26:109-109 bold
 27:21-21 dim
 27:22-97 bold
 28:21-21 dim
-28:26-34 bold
-28:36-39 bold
-28:41-47 bold
-28:49-69 dim
-28:75-78 bold
-28:80-83 bold
-28:85-94 dim
+28:35-43 bold
+28:45-48 bold
+28:50-56 bold
+28:58-78 dim
+28:84-87 bold
+28:89-92 bold
+28:94-103 dim
 28:116-116 dim
 29:21-21 dim
 29:24-28 dim
@@ -313,7 +314,7 @@
 33:40-40 bold
 33:51-51 bold
 33:60-60 bold
-33:72-72 bold
-33:81-81 bold
+33:71-71 bold
+33:83-83 bold
 33:92-92 bold
 33:100-100 bold

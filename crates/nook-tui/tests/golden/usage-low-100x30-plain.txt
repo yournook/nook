@@ -20,14 +20,14 @@
 
 
 
-╭─ task 18  Add rate limiting to the login endpoint ───────────────────────────────────────────────╮
-│ ● protected file changed docs/spec/auth.md:20                                                    │
-│ ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock                       …  │
+╭─ task 18  Add rate limiting to the login endpoint ─────────────────── then  a approve  r reject ─╮
+│ look at  ● protected file changed docs/spec/auth.md:20                                           │
+│          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock              …  │
 │ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                  3 commits, 6 files  │
 │ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as t…  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   claude  5% 3h41m   49% 1d8h
+  space keys   enter open   a approve   r reject   i talk   t resume    claude  5% 3h41m   49% 1d8h
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -221,17 +221,22 @@
 22:33-35 bold
 22:37-41 bold
 22:43-50 bold
-23:4-12 bold
-23:14-17 bold
-23:19-25 bold
-23:27-46 dim
-24:4-12 bold
-24:14-17 bold
-24:19-25 bold
-24:27-47 dim
-24:53-56 bold
-24:58-61 bold
-24:63-72 dim
+22:72-75 bold
+22:78-78 bold
+22:89-89 bold
+23:2-5 bold
+23:7-8 bold
+23:13-21 bold
+23:23-26 bold
+23:28-34 bold
+23:36-55 dim
+24:13-21 bold
+24:23-26 bold
+24:28-34 bold
+24:36-56 dim
+24:62-65 bold
+24:67-70 bold
+24:72-81 dim
 24:96-96 dim
 25:2-6 dim
 25:79-79 dim

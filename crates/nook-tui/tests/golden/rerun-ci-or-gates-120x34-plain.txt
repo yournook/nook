@@ -31,7 +31,7 @@
                      ││ Task number 12 with a second line                                                              │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   c run CI again   f fix   i talk   t resume   T retry   X close PR   D drop   n new
+  space keys   enter open   X close PR   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -182,10 +182,5 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:45-45 bold
-33:53-53 bold
-33:62-62 bold
-33:73-73 bold
-33:83-83 bold
-33:96-96 bold
-33:105-105 bold
+33:41-41 bold
+33:49-49 bold

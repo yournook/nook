@@ -1,27 +1,27 @@
  nook app  ? help                                       2 need you  0/4 running
  Needs you 2
  ▌? 13  Task number 13                    PR #41 CI cut off 2 times, maybe … 1m
-╭─ what you can do here ───────────────────────────────────────────────────╮ 1m
+  ? 12  Task number 12                    PR #40 CI cut off, no result: Try… 1m
+ Ready 1
+╭─ what you can do here ───────────────────────────────────────────────────╮ 5s
 │ task 13                             go                                   │
-│  enter     open                      tab       next that needs you       │ 5s
-│  f         let the agent fix it      shift+tab the one before            │
-│  c         run CI again              n         new task                  │
-│  i         talk to the agent         /         find a task               │
-│  X         close PR #41              :         type a command            │
-│  D         drop                      ?         what it all means         │
-│  t         resume the conversation   v         closed tasks              │
-│  o         what was asked            ctrl+p    projects                  │
-│  O         PR #41 on GitHub          h         projects too              │
-│  P         show PR #41               b         hide or show the list     │
-│ move                                 ctrl+j/k  next, previous project    │
-│  j k       card                      u         usage of your plan        │
-│  gg G      first, last card          q q       leave nook                │
-│  ctrl+d/u  3 cards down, up                                              │
-│  0-9       a task by its number                                          │
+│  enter     open                      tab       next that needs you       │
+│  X         close PR #41              shift+tab the one before            │
+│  o         what was asked            n         new task                  │
+│  O         PR #41 on GitHub          /         find a task               │
+│  P         show PR #41               :         type a command            │
+│ move                                 ?         what it all means         │
+│  j k       card                      v         closed tasks              │
+│  gg G      first, last card          ctrl+p    projects                  │
+│  ctrl+d/u  3 cards down, up          h         projects too              │
+│  0-9       a task by its number      b         hide or show the list     │
+│                                      ctrl+j/k  next, previous project    │
+│                                      u         usage of your plan        │
+│                                      q q       leave nook                │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   f fix   c run CI again   i talk   X close PR
+  space keys   enter open   X close PR   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -46,36 +46,37 @@
 2:42-43 underlined
 2:45-47 underlined
 2:77-78 dim
-3:0-1 bold
-3:3-6 bold
-3:8-10 bold
-3:12-14 bold
-3:16-17 bold
-3:19-22 bold
-3:24-75 bold
+3:2-2 bold
+3:4-5 dim
+3:8-11 bold
+3:13-18 bold
+3:20-21 bold
+3:42-43 underlined
+3:45-47 underlined
 3:77-78 dim
-4:0-0 bold
-4:2-5 bold
-4:7-8 bold
-4:38-39 bold
-4:75-75 bold
-5:0-0 bold
-5:3-7 bold
-5:13-16 bold
-5:39-41 bold
-5:75-75 bold
+4:1-5 bold
+4:7-7 dim
+5:0-1 bold
+5:3-6 bold
+5:8-10 bold
+5:12-14 bold
+5:16-17 bold
+5:19-22 bold
+5:24-75 bold
 5:77-78 dim
 6:0-0 bold
-6:3-3 bold
-6:39-47 bold
+6:2-5 bold
+6:7-8 bold
+6:38-39 bold
 6:75-75 bold
 7:0-0 bold
-7:3-3 bold
-7:39-39 bold
+7:3-7 bold
+7:13-16 bold
+7:39-41 bold
 7:75-75 bold
 8:0-0 bold
 8:3-3 bold
-8:39-39 bold
+8:39-47 bold
 8:75-75 bold
 9:0-0 bold
 9:3-3 bold
@@ -90,53 +91,52 @@
 11:39-39 bold
 11:75-75 bold
 12:0-0 bold
-12:3-3 bold
-12:39-44 bold
+12:2-5 bold
+12:39-39 bold
 12:75-75 bold
 13:0-0 bold
 13:3-3 bold
+13:5-5 bold
+13:13-16 dim
 13:39-39 bold
 13:75-75 bold
 14:0-0 bold
-14:3-3 bold
-14:39-39 bold
+14:3-4 bold
+14:6-6 bold
+14:13-18 dim
+14:20-23 dim
+14:25-28 dim
+14:39-44 bold
 14:75-75 bold
 15:0-0 bold
-15:2-5 bold
-15:39-46 bold
-15:49-53 dim
-15:55-62 dim
-15:64-70 dim
+15:3-10 bold
+15:13-13 dim
+15:15-19 dim
+15:21-25 dim
+15:27-28 dim
+15:39-39 bold
 15:75-75 bold
 16:0-0 bold
-16:3-3 bold
-16:5-5 bold
-16:13-16 dim
+16:3-5 bold
+16:13-13 dim
+16:15-18 dim
+16:20-21 dim
+16:23-25 dim
+16:27-32 dim
 16:39-39 bold
 16:75-75 bold
 17:0-0 bold
-17:3-4 bold
-17:6-6 bold
-17:13-18 dim
-17:20-23 dim
-17:25-28 dim
-17:39-39 bold
-17:41-41 bold
+17:39-46 bold
+17:49-53 dim
+17:55-62 dim
+17:64-70 dim
 17:75-75 bold
 18:0-0 bold
-18:3-10 bold
-18:13-13 dim
-18:15-19 dim
-18:21-25 dim
-18:27-28 dim
+18:39-39 bold
 18:75-75 bold
 19:0-0 bold
-19:3-5 bold
-19:13-13 dim
-19:15-18 dim
-19:20-21 dim
-19:23-25 dim
-19:27-32 dim
+19:39-39 bold
+19:41-41 bold
 19:75-75 bold
 20:0-0 bold
 20:75-75 bold
@@ -156,6 +156,5 @@
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:36-36 bold
-23:53-53 bold
-23:62-62 bold
+23:41-41 bold
+23:49-49 bold

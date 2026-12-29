@@ -24,14 +24,14 @@
     ┃│                │ https://github.com/yournook/app/pull/40                                  │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │  enter open on GitHub   esc close                                        │                │┃
-    ┃╰────────────────╰──────────────────────────────────────────────────────────────────────────╯────────────────╯┃───╮
+    ┃╰────────────────╰──────────────────────────────────────────────────────────────────────────╯────────────────╯┃x ─╮
     ┃  then  f Fix   or   i Talk to the agent    m Merge, not yet    O Open on GitHub                              ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃s  │
     ┃  space keys   q close   tab next   t resume   X close PR   o task   D drop  j k reason  ctrl+d ctrl+u scroll ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   f fix   i talk   X close PR   D drop   t resume   n new   o task
+  space keys   enter open   f fix   i talk   t resume   D drop   X close PR   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -251,7 +251,8 @@
 26:4-97 bold
 26:98-114 dim
 26:115-115 bold
-26:116-119 dim
+26:116-116 dim
+26:118-119 dim
 27:4-4 bold
 27:7-10 bold
 27:12-12 reversed
@@ -307,12 +308,12 @@
 33:36-36 dim
 33:38-41 dim
 33:45-45 dim
-33:47-51 dim
-33:53-54 dim
-33:58-58 dim
-33:60-63 dim
-33:67-67 dim
-33:69-74 dim
+33:47-52 dim
+33:56-56 dim
+33:58-61 dim
+33:65-65 dim
+33:67-71 dim
+33:73-74 dim
 33:78-78 dim
 33:80-82 dim
 33:86-86 dim

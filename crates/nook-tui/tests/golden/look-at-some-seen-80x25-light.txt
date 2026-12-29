@@ -22,7 +22,7 @@
  ┃                                                                            ┃
  ┃  then  a approve  r reject   space keys   q close   tab next   i talk      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+  space keys   enter open   a approve   r reject   i talk   t resume
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -320,12 +320,6 @@
 24:59-59 on #e3e5ec
 24:60-60 #cdbc9f on #e3e5ec bold
 24:61-61 on #e3e5ec
-24:62-68 #b0b3be on #e3e5ec
-24:69-69 on #e3e5ec
-24:70-70 on #eceef3
-24:71-71 on #e3e5ec
-24:72-72 #cdbc9f on #e3e5ec bold
-24:73-73 on #e3e5ec
-24:74-77 #b0b3be on #e3e5ec
-24:78-78 on #e3e5ec
-24:79-79 on #eceef3
+24:62-67 #b0b3be on #e3e5ec
+24:68-68 on #e3e5ec
+24:69-79 on #eceef3

@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   i talk   t resume   T retry   c recheck   D drop
+  space keys   enter open   t resume   i talk   T retry   c recheck   D drop
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -248,11 +248,11 @@
 23:26-26 on panel
 23:27-27 on surface
 23:28-28 yellow on surface bold
-23:29-34 on surface
-23:35-35 on panel
-23:36-36 on surface
-23:37-37 yellow on surface bold
-23:38-45 on surface
+23:29-36 on surface
+23:37-37 on panel
+23:38-38 on surface
+23:39-39 yellow on surface bold
+23:40-45 on surface
 23:46-46 on panel
 23:47-47 on surface
 23:48-48 yellow on surface bold

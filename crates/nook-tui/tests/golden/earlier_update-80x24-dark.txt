@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  f fix   space keys   q close   i talk   t resume   T retry          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk   t resume   T retry   U update
+  space keys   enter open   f fix   i talk   t resume   T retry   c recheck
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -267,6 +267,6 @@
 23:65-65 on #252536
 23:66-66 #6b635b on #252536 bold
 23:67-67 on #252536
-23:68-73 #5b5e73 on #252536
-23:74-74 on #252536
-23:75-79 on #1c1c2b
+23:68-74 #5b5e73 on #252536
+23:75-75 on #252536
+23:76-79 on #1c1c2b

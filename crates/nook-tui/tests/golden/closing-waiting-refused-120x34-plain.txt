@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  D drop ───────────────────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  D drop ───────────────────────────────╯┃p ─╮
     ┃  then  D Drop   or   O Open on GitHub                                                                        ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   C change   E edit   o task                  j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   C change   E edit   D drop   n new   o task
+  space keys   enter open   D drop   C change   E edit   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -245,7 +245,8 @@
 26:76-76 bold
 26:83-114 dim
 26:115-115 bold
-26:116-119 dim
+26:116-116 dim
+26:118-119 dim
 27:4-4 bold
 27:7-10 bold
 27:12-12 reversed
@@ -292,9 +293,9 @@
 33:15-19 dim
 33:21-24 dim
 33:28-28 dim
-33:30-35 dim
-33:39-39 dim
-33:41-44 dim
+33:30-33 dim
+33:37-37 dim
+33:39-44 dim
 33:48-48 dim
 33:50-53 dim
 33:57-57 dim

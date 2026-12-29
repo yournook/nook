@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at ─────────────────────────────────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at ─────────────────────────────────────────────╯┃b ─╮
     ┃  then  reopen the pull request on GitHub  or   O Open on GitHub                                              ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   C change   E edit   o task   D drop         j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   C change   E edit   D drop   n new   o task
+  space keys   enter open   D drop   C change   E edit   n new   o task
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -280,7 +280,9 @@
 26:66-67 dim
 26:69-114 line
 26:115-115 yellow
-26:116-119 #6b635b on #1c1c2b
+26:116-116 #5b5e73 on #1c1c2b
+26:117-117 on #1c1c2b
+26:118-119 #6b635b on #1c1c2b
 27:4-4 yellow
 27:7-10 bold
 27:48-49 dim
@@ -367,13 +369,13 @@
 33:27-27 on #252536
 33:28-28 #6b635b on #252536 bold
 33:29-29 on #252536
-33:30-35 #5b5e73 on #252536
+33:30-33 #5b5e73 on #252536
+33:34-34 on #252536
+33:35-35 on #1c1c2b
 33:36-36 on #252536
-33:37-37 on #1c1c2b
+33:37-37 #6b635b on #252536 bold
 33:38-38 on #252536
-33:39-39 #6b635b on #252536 bold
-33:40-40 on #252536
-33:41-44 #5b5e73 on #252536
+33:39-44 #5b5e73 on #252536
 33:45-45 on #252536
 33:46-46 on #1c1c2b
 33:47-47 on #252536

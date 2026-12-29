@@ -21,7 +21,7 @@ uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
 vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 ............................................................
-.wwwwwwwwwwww.xxxxxxxxxxxx.yyyyyyy.zzzzzzzz.AAAAAAAAAA......
+.wwwwwwwwwwww.xxxxxxxxxxxx.yyyyyyy.xxxxxxxx.................
 
 a click: projects have keys: true
   wheel: 
@@ -71,9 +71,5 @@ w click: menu Some(0)
   wheel: 
 x click: details of 55; pane List; item None; text from None
   wheel: 
-y click: form Some(Act(Fix, TaskId(55))); asks for ["FixPlan"]
-  wheel: 
-z click: bottom Message("Starting a conversation about task 55."); asks for ["Talk"]
-  wheel: 
-A click: form Some(Act(Resume, TaskId(55))); asks for ["Task"]
+y click: form Some(New); asks for ["Agents"]
   wheel: 

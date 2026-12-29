@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  t resume   space keys   q close   i talk   T retry   c recheck      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   t resume   T retry   c recheck   D drop
+  space keys   enter open   t resume   i talk   T retry   c recheck   D drop
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -250,13 +250,13 @@
 23:27-27 on #e3e5ec
 23:28-28 #cdbc9f on #e3e5ec bold
 23:29-29 on #e3e5ec
-23:30-33 #b0b3be on #e3e5ec
-23:34-34 on #e3e5ec
-23:35-35 on #eceef3
+23:30-35 #b0b3be on #e3e5ec
 23:36-36 on #e3e5ec
-23:37-37 #cdbc9f on #e3e5ec bold
+23:37-37 on #eceef3
 23:38-38 on #e3e5ec
-23:39-44 #b0b3be on #e3e5ec
+23:39-39 #cdbc9f on #e3e5ec bold
+23:40-40 on #e3e5ec
+23:41-44 #b0b3be on #e3e5ec
 23:45-45 on #e3e5ec
 23:46-46 on #eceef3
 23:47-47 on #e3e5ec

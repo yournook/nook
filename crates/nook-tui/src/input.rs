@@ -224,7 +224,7 @@ impl App {
             return;
         };
         match char {
-            ' ' => self.menu = Some(0),
+            ' ' => self.open_menu(),
             '?' => self.open_help(),
             '/' => self.bottom = Bottom::Find(Field::line()),
             ':' => {
@@ -242,7 +242,7 @@ impl App {
             _ => {
                 let live = &self.spaces.shown().live;
                 let overview = self.current().and_then(|id| live.task(id));
-                let needs_you = overview.and_then(|it| self.details.as_ref()?.needs_you(it));
+                let needs_you = overview.and_then(|it| self.needs_you(it));
                 if let Some(action) = of_key(char, overview, needs_you) {
                     self.act(action, "");
                 }
@@ -521,7 +521,7 @@ impl App {
             Does::Changes | Does::Text(Place::Changes) => self.choose_changes(),
             Does::Page => self.open_page_of_window(),
             Does::Topic(topic) => self.help = Some(topic),
-            Does::Entry(at) => self.choose_entry(at),
+            Does::Entry(key) => self.choose_entry(key),
             Does::Leave => self.leave_dialog(),
             Does::GroupRow(has_keys) => self.choose_group_row(has_keys),
             Does::Pick(at) if self.top() == Top::ProjectForm => self.pick_project(at),

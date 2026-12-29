@@ -17,21 +17,21 @@
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ task 13                             move                                go                                     │
 │  enter     open                      h l       column                    tab       next that needs you         │
-│  f         let the agent fix it      j k       card                      shift+tab the one before              │
-│  c         run CI again              gg G      first, last card          n         new task                    │
-│  i         talk to the agent         ctrl+d/u  3 cards down, up          /         find a task                 │
-│  X         close PR #41              0-9       a task by its number      :         type a command              │
-│  D         drop                                                          ?         what it all means           │
-│  t         resume the conversation                                       v         closed tasks                │
-│  o         what was asked                                                ctrl+p    projects                    │
-│  O         PR #41 on GitHub                                              b         hide or show the list       │─────╮
-│  P         show PR #41                                                   ctrl+j/k  next, previous project      │     │
+│  X         close PR #41              j k       card                      shift+tab the one before              │
+│  o         what was asked            gg G      first, last card          n         new task                    │
+│  O         PR #41 on GitHub          ctrl+d/u  3 cards down, up          /         find a task                 │
+│  P         show PR #41               0-9       a task by its number      :         type a command              │
+│                                                                          ?         what it all means           │
+│                                                                          v         closed tasks                │
+│                                                                          ctrl+p    projects                    │
+│                                                                          b         hide or show the list       │─────╮
+│                                                                          ctrl+j/k  next, previous project      │     │
 │                                                                          u         usage of your plan          │     │
 │                                                                          q q       leave nook                  │     │
 │                                                                                                                │     │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   f fix   c run CI again   i talk   X close PR   D drop   t resume   n new   o task
+  space keys   enter open   X close PR   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -191,23 +191,18 @@
 22:75-75 bold
 22:113-113 bold
 23:0-0 bold
-23:3-3 bold
 23:75-75 bold
 23:113-113 bold
 24:0-0 bold
-24:3-3 bold
 24:75-75 bold
 24:113-113 bold
 25:0-0 bold
-25:3-3 bold
 25:75-80 bold
 25:113-113 bold
 26:0-0 bold
-26:3-3 bold
 26:75-75 bold
 26:113-113 bold
 27:0-0 bold
-27:3-3 bold
 27:75-82 bold
 27:85-89 dim
 27:91-98 dim
@@ -238,10 +233,5 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:36-36 bold
-33:53-53 bold
-33:62-62 bold
-33:75-75 bold
-33:84-84 bold
-33:95-95 bold
-33:103-103 bold
+33:41-41 bold
+33:49-49 bold

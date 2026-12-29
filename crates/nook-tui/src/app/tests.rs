@@ -258,7 +258,8 @@ fn a_switch_and_back_keeps_the_chosen_card_and_closes_the_details() {
     app.open_details();
     app.open_talk(id(2));
     app.closed = Some(crate::closed::Closed::default());
-    app.menu = Some(0);
+    app.open_menu();
+    assert!(app.menu.is_some());
     app.command_for = app.current_card();
     app.to_session.clear();
 

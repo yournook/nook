@@ -161,7 +161,9 @@ fn the_bottom_line_shows_only_the_keys_that_work_now() {
     assert!(line.contains("enter open   s stop   n new"), "{line:?}");
     assert!(line.ends_with("n new   o task"), "{line:?}");
 
-    let mut failed = app(Scheme::Plain, vec![task(1, TaskState::Failed, "", 1)]);
+    let overview = task(1, TaskState::Failed, "", 1);
+    let results = results(&overview);
+    let mut failed = answered(Scheme::Plain, overview, results);
     let line = bottom(&mut failed, 100);
     assert!(
         line.contains(
@@ -220,7 +222,8 @@ fn the_box_under_the_board_shows_the_reason_until_the_results_were_read() {
         "Add rate limiting to the login endpoint",
     );
     assert_eq!(before, [reason, "", "", asked]);
-    assert_eq!(after[0], reason);
+    assert_eq!(after[0], format!("look at  ● a gate did not pass {reason}"));
+    assert_eq!(after[1], "");
     assert!(after[2].starts_with("gates  ✗ lint  "), "{after:?}");
     assert!(after[2].ends_with("no changes yet"), "{after:?}");
     assert_eq!(after[3], asked);
@@ -239,11 +242,13 @@ fn the_box_shows_the_signals_the_gates_and_how_much_changed() {
     };
 
     assert!(
-        first.starts_with("● protected file changed tests/login.rs   ● high risk …")
-            && first.ends_with("   ● gate not passed lint"),
+        first.starts_with("look at  ● protected file changed tests/login.rs   ● high risk …"),
         "{first}"
     );
-    assert!(second.starts_with("● no gate"), "{second}");
+    assert!(
+        second.starts_with("● gate not passed lint   ● no gate"),
+        "{second}"
+    );
     assert!(gates.starts_with("gates  ✓ test  ✗ lint  "), "{gates}");
     assert!(gates.ends_with("2 commits, 3 files"), "{gates}");
 }

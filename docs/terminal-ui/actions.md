@@ -67,6 +67,7 @@ then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
 - **If Nook does not know what helps,** it says so. What the state of the task allows is behind `or`.
 - **With less than 26 rows,** there is no row of buttons. The last row then begins with `then` and the keys of what goes on.
 - **What does not fit** is left out from the end. `space` lists everything that has a key.
+- **On the board,** what goes on is after `then` in [the box below the cards](board.md#the-box-below-the-cards). The last row has the same actions and the others that the task allows now, in the same order, as far as there is room. `space` lists them all.
 
 ## When a task starts
 

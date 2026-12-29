@@ -62,8 +62,8 @@ pub(crate) enum Does {
     Page,
     /// Shows a topic of the help.
     Topic(Topic),
-    /// Chooses the entry at this place in the list of what can be done.
-    Entry(usize),
+    /// Chooses the entry with this key in the list of what can be done.
+    Entry(KeyEvent),
     /// Beside a dialog, which closes unless it has something that the user wrote.
     Leave,
     /// Gives a row of a dialog the keys.

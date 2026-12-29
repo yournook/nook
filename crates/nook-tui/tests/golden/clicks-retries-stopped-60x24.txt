@@ -21,7 +21,7 @@ vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 ............................................................
-.wwwwwwwwwwww.xxxxxxxxxxxx.yyyyyyyyyyy.zzzzzzzzzz.AAAAAAAA..
+.wwwwwwwwwwww.xxxxxxxxxxxx.yyyyyyy.xxxxxxxx.................
 
 a click: projects have keys: true
   wheel: 
@@ -71,9 +71,5 @@ w click: menu Some(0)
   wheel: 
 x click: details of 18; pane List; item None; text from None
   wheel: 
-y click: form Some(Act(Approve, TaskId(18)))
-  wheel: 
-z click: form Some(Act(Reject, TaskId(18)))
-  wheel: 
-A click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+y click: form Some(New); asks for ["Agents"]
   wheel: 

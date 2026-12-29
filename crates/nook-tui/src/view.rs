@@ -12,11 +12,9 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 
-use crate::action::Action;
 use crate::app::{App, Board, Bottom, Group, Layout, LeaveKey, Link};
-use crate::canvas::{Canvas, THIN};
+use crate::canvas::Canvas;
 use crate::card::{self, CARD_HEIGHT, Standing, age, fit_reason, reason, text_styles, title};
-use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::form_view::centered;
 use crate::motion::{Mark, Motion};
 use crate::number::Numbered;
@@ -28,10 +26,11 @@ use crate::relations::{Relations, with_notes};
 use crate::space::{Space, Spaces};
 use crate::text::{fit, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
+use crate::then::Then;
 use crate::ui::{Area, Does, Hits, Ui};
 use crate::{
-    agree_view, behind_view, closed, dialog, form_view, help_view, menu, new_project_view, notice,
-    number, project_form_view, projects_view, talk, talk_view, usage,
+    agree_view, behind_view, below, closed, dialog, form_view, help_view, menu, new_project_view,
+    notice, number, project_form_view, projects_view, talk_view, usage,
 };
 
 /// How tall the box under the board is, with its border.
@@ -61,9 +60,6 @@ const WORKING_KEEPS: u16 = 20;
 /// rule.
 const ABOVE_CARDS: u16 = 4;
 
-/// The most columns for what a signal in the box is about.
-const ABOUT_WIDTH: usize = 34;
-
 /// The fewest columns that the issue leaves to the title in a row of the list.
 const TITLE_BESIDE_ISSUE: usize = 8;
 
@@ -90,7 +86,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     };
     ui.fill(area, Hue::Ground);
     head(app, &board, &mut ui, area.row(0));
-    let field_is_open = matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_));
+    let field_is_open = app.has_a_field_below();
     if field_is_open {
         // In an open field, their keys would be letters.
         ui.hits.retain(|(_, does)| !matches!(does, Does::Key(_)));
@@ -517,27 +513,28 @@ fn box_below(app: &App, (space, overview): (&Space, &Task), ui: &mut Ui<'_>, are
     let theme = ui.theme();
     let hue = Standing::of(overview).hue;
     ui.fill(area, Hue::Panel);
-    let room = usize::from(area.width).saturating_sub(6);
     let project = app.names(space).map(|label| format!(" · {label}"));
     let project = project.unwrap_or_default();
     let heading = format!("task {}{project}  {}", overview.id, title(overview));
-    let heading = fit(&heading, room);
-    let mut inner = ui.titled(area, (&THIN, theme.fg(hue)), (&heading, hue));
-    inner.take_left(1);
-    inner.take_right(2);
     // Behind a dialog about another project, what is read is of a task of that one.
     let is_of_it = space.number == app.spaces.shown().number;
     let results = app.glance().filter(|_| is_of_it);
+    let then = results.and_then(|it| Then::read(it, overview, 0, false));
+    // For the list of projects and in a field, the keys mean something else.
+    let has_the_keys = !app.list_has_keys() && !app.has_a_field_below();
+    let mut inner = below::frame(ui, area, (&heading, hue), then.as_ref(), has_the_keys);
+    inner.take_left(1);
+    inner.take_right(2);
     let top = inner.take_top(2);
-    match results {
-        Some(results) if !results.details.signals.is_empty() => signals(app, results, ui, top),
-        _ => {
-            let [_, style] = text_styles(theme, overview, false);
-            let pull_request = Numbered::in_reason(overview);
-            let lines = wrap(&reason(overview, app.now()), top.width.into(), 2);
-            for (line, mut row) in lines.iter().zip(top.rows()) {
-                ui.put_linked(&mut row, line, style, pull_request.as_ref());
-            }
+    let reasons = results.and_then(|it| Some(it.reasons(it.needs_you(overview)?, &space.looked)));
+    if let Some(reasons) = reasons {
+        below::look_at(ui, top, &reasons);
+    } else {
+        let [_, style] = text_styles(theme, overview, false);
+        let pull_request = Numbered::in_reason(overview);
+        let lines = wrap(&reason(overview, app.now()), top.width.into(), 2);
+        for (line, mut row) in lines.iter().zip(top.rows()) {
+            ui.put_linked(&mut row, line, style, pull_request.as_ref());
         }
     }
     if let Some(results) = results {
@@ -555,36 +552,6 @@ fn box_below(app: &App, (space, overview): (&Space, &Task), ui: &mut Ui<'_>, are
     }
     let asked = overview.prompt.as_deref().unwrap_or("not recorded");
     ui.put(row, asked, theme.fg(Hue::Dim));
-}
-
-/// The signals in two rows, with `…` at the end if there are more.
-fn signals(app: &App, results: &Results, ui: &mut Ui<'_>, area: Rect) {
-    let canvas = &mut ui.canvas;
-    let theme = app.theme;
-    let dim = theme.fg(Hue::Dim);
-    let end = area.right().saturating_sub(2);
-    let (mut x, mut y) = (area.x, area.y);
-    for signal in &results.details.signals {
-        let kind = kind_of(signal);
-        let about = fit_about(signal, ABOUT_WIDTH).unwrap_or_default();
-        let wanted = 2 + columns(&kind) + u16::from(!about.is_empty()) + columns(&about);
-        if x > area.x && x + wanted > end {
-            (x, y) = (area.x, y + 1);
-        }
-        if y > area.y + 1 {
-            canvas.put(end + 1, area.y + 1, "…", dim);
-            return;
-        }
-        let (mark, hue) = if was_looked_at(&results.details, signal, &app.spaces.shown().looked) {
-            ("○", Hue::Dim)
-        } else {
-            ("●", Hue::Yellow)
-        };
-        canvas.put(x, y, mark, theme.fg(hue));
-        let used = canvas.put(x + 2, y, &kind, theme.bold(Hue::Text));
-        canvas.put(x + 3 + used, y, &about, dim);
-        x += wanted + 3;
-    }
 }
 
 /// A gate in the box under the board.
@@ -937,9 +904,7 @@ fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
         all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
     }
     if let Some(overview) = app.spaces.shown().selected_task() {
-        let actions = Action::offered(overview);
-        let talk = talk::button(overview);
-        all.extend(talk::buttons_with(talk, overview, &actions));
+        all.extend(app.buttons_on_the_board(overview));
     }
     if !searches {
         all.push(Button::new(KeyCode::Char('n'), "n", "new"));

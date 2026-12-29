@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  U update ─────────────────────────────╯┃───╮
-    ┃  then  U Update   or   i Talk to the agent                                                                   ┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  U update ─────────────────────────────╯┃e ─╮
+    ┃  then  U Update   or   i Talk to the agent                                                                   ┃e  │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   t resume   o task   D drop                  j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   U update   p pull request   D drop   t resume   n new   o task
+  space keys   enter open   U update   i talk   t resume   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -226,7 +226,8 @@
 26:76-76 bold
 26:85-114 dim
 26:115-115 bold
-26:116-119 dim
+26:116-116 dim
+26:118-119 dim
 27:4-4 bold
 27:7-10 bold
 27:12-12 reversed
@@ -237,6 +238,7 @@
 27:24-25 dim
 27:29-29 bold
 27:115-115 bold
+27:116-116 dim
 27:119-119 dim
 28:4-4 bold
 28:115-115 bold
@@ -273,17 +275,14 @@
 33:15-19 dim
 33:21-24 dim
 33:28-28 dim
-33:30-33 dim
-33:37-37 dim
-33:39-44 dim
+33:30-35 dim
+33:39-39 dim
+33:41-44 dim
 33:48-48 dim
-33:50-53 dim
-33:55-61 dim
-33:65-65 dim
-33:67-70 dim
-33:74-74 dim
-33:76-81 dim
-33:85-85 dim
-33:87-89 dim
-33:93-93 dim
-33:95-98 dim
+33:50-55 dim
+33:59-59 dim
+33:61-64 dim
+33:68-68 dim
+33:70-72 dim
+33:76-76 dim
+33:78-81 dim

@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  f fix   space keys   q close   tab next   i talk   t resume         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk   X close PR   D drop   t resume
+  space keys   enter open   f fix   i talk   t resume   D drop   X close PR
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -167,9 +167,9 @@
 23:36-36 dim
 23:38-41 dim
 23:45-45 dim
-23:47-51 dim
-23:53-54 dim
-23:58-58 dim
-23:60-63 dim
-23:67-67 dim
-23:69-74 dim
+23:47-52 dim
+23:56-56 dim
+23:58-61 dim
+23:65-65 dim
+23:67-71 dim
+23:73-74 dim

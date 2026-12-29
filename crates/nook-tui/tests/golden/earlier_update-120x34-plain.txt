@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃x ─╮
     ┃  then  f Fix   or   i Talk to the agent    t Resume    T Retry    U Update                                   ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   f fix   i talk   t resume   T retry   U update   c recheck   D drop   n new   o task
+  space keys   enter open   f fix   i talk   t resume   T retry   c recheck   U update   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -244,7 +244,8 @@
 26:76-76 bold
 26:82-114 dim
 26:115-115 bold
-26:116-119 dim
+26:116-116 dim
+26:118-119 dim
 27:4-4 bold
 27:7-10 bold
 27:12-12 reversed
@@ -302,9 +303,9 @@
 33:56-56 dim
 33:58-62 dim
 33:66-66 dim
-33:68-73 dim
-33:77-77 dim
-33:79-85 dim
+33:68-74 dim
+33:78-78 dim
+33:80-85 dim
 33:89-89 dim
 33:91-94 dim
 33:98-98 dim

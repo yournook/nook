@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   f fix   i talk   t resume
+  space keys   enter open   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -231,8 +231,4 @@
 23:35-35 on surface
 23:36-36 yellow on surface bold
 23:37-42 on surface
-23:43-43 on panel
-23:44-44 on surface
-23:45-45 yellow on surface bold
-23:46-53 on surface
-23:54-59 on panel
+23:43-59 on panel

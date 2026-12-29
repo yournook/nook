@@ -24,9 +24,9 @@
                      │    │ The choice may have no effect in shop, web: Claude Code runs    │
                      │    │ there through claude-of-work, which may choose the login        │
                      │    │ itself.                                                         │
-                     │╭─ t│                                                                 │──────────────────────────╮
-                     ││ ● │  e rename   D remove   r ask again   esc close                  │                          │
-                     ││ ● ╰─────────────────────────────────────────────────────────────────╯ck                     …  │
+                     │╭─ t│                                                                 │hen  a approve  r reject ─╮
+                     ││ lo│  e rename   D remove   r ask again   esc close                  │                          │
+                     ││   ╰─────────────────────────────────────────────────────────────────╯ Cargo.lock            …  │
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -260,9 +260,11 @@
 25:92-92 bold
 26:21-21 dim
 26:25-26 bold
-26:92-92 bold
+26:92-95 bold
+26:98-98 bold
+26:109-109 bold
 27:21-21 dim
-27:26-26 bold
+27:24-26 bold
 27:29-29 bold
 27:40-40 bold
 27:51-51 bold
@@ -270,7 +272,7 @@
 27:92-92 bold
 28:21-21 dim
 28:26-92 bold
-28:93-94 dim
+28:94-103 dim
 28:116-116 dim
 29:21-21 dim
 29:24-28 dim

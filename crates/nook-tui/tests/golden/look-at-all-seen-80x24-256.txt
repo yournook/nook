@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  a approve  r reject   space keys   q back   tab next   i talk       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+  space keys   enter open   a approve   r reject   i talk   t resume
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -298,8 +298,5 @@
 23:53-56 241
 23:58-58 on 234
 23:60-60 241 bold
-23:62-68 241
-23:70-70 on 234
-23:72-72 241 bold
-23:74-77 241
-23:79-79 on 234
+23:62-67 241
+23:69-79 on 234

@@ -24,9 +24,9 @@
                      │    │ Adding or removing work did not come to its end, so no agent    │
                      │    │ uses it. D deletes what is left.                                │
                      │    │                                                                 │
-                     │╭─ t│  D delete   r ask again   esc close                             │──────────────────────────╮
-                     ││ ● ╰─────────────────────────────────────────────────────────────────╯                          │
-                     ││ ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock                     …  │
+                     │╭─ t│  D delete   r ask again   esc close                             │hen  a approve  r reject ─╮
+                     ││ lo╰─────────────────────────────────────────────────────────────────╯                          │
+                     ││          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock            …  │
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -405,36 +405,41 @@
 26:57-63 on surface
 26:64-91 on panel
 26:92-92 blue on panel
-26:93-119 yellow on panel
+26:93-95 on panel bold
+26:96-97 on panel
+26:98-98 yellow on panel bold
+26:99-108 on panel
+26:109-109 yellow on panel bold
+26:110-117 on panel
+26:118-119 yellow on panel
 27:21-21 line
 27:22-22 yellow on panel
 27:23-23 on panel
-27:24-24 yellow on panel
-27:25-25 on panel
+27:24-25 yellow on panel bold
 27:26-92 blue on panel
 27:93-118 on panel
 27:119-119 yellow on panel
 28:21-21 line
 28:22-22 yellow on panel
-28:23-23 on panel
-28:24-24 yellow on panel
-28:25-25 on panel
-28:26-34 on panel bold
-28:35-35 on panel
-28:36-39 on panel bold
-28:40-40 on panel
-28:41-47 on panel bold
-28:48-48 on panel
-28:49-69 dim on panel
-28:70-72 on panel
-28:73-73 yellow on panel
-28:74-74 on panel
-28:75-78 on panel bold
-28:79-79 on panel
-28:80-83 on panel bold
-28:84-84 on panel
-28:85-94 dim on panel
-28:95-115 on panel
+28:23-32 on panel
+28:33-33 yellow on panel
+28:34-34 on panel
+28:35-43 on panel bold
+28:44-44 on panel
+28:45-48 on panel bold
+28:49-49 on panel
+28:50-56 on panel bold
+28:57-57 on panel
+28:58-78 dim on panel
+28:79-81 on panel
+28:82-82 yellow on panel
+28:83-83 on panel
+28:84-87 on panel bold
+28:88-88 on panel
+28:89-92 on panel bold
+28:93-93 on panel
+28:94-103 dim on panel
+28:104-115 on panel
 28:116-116 dim on panel
 28:117-118 on panel
 28:119-119 yellow on panel

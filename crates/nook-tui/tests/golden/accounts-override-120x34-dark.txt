@@ -24,9 +24,9 @@
                      │    │ The choice may have no effect in shop, web: Claude Code runs    │
                      │    │ there through claude-of-work, which may choose the login        │
                      │    │ itself.                                                         │
-                     │╭─ t│                                                                 │──────────────────────────╮
-                     ││ ● │  e rename   D remove   r ask again   esc close                  │                          │
-                     ││ ● ╰─────────────────────────────────────────────────────────────────╯ck                     …  │
+                     │╭─ t│                                                                 │hen  a approve  r reject ─╮
+                     ││ lo│  e rename   D remove   r ask again   esc close                  │                          │
+                     ││   ╰─────────────────────────────────────────────────────────────────╯ Cargo.lock            …  │
                      ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -417,12 +417,17 @@
 26:26-26 blue on panel
 26:27-91 on panel
 26:92-92 blue on panel
-26:93-119 yellow on panel
+26:93-95 on panel bold
+26:96-97 on panel
+26:98-98 yellow on panel bold
+26:99-108 on panel
+26:109-109 yellow on panel bold
+26:110-117 on panel
+26:118-119 yellow on panel
 27:21-21 line
 27:22-22 yellow on panel
 27:23-23 on panel
-27:24-24 yellow on panel
-27:25-25 on panel
+27:24-25 yellow on panel bold
 27:26-26 blue on panel
 27:27-27 on panel
 27:28-28 on surface
@@ -446,12 +451,11 @@
 27:119-119 yellow on panel
 28:21-21 line
 28:22-22 yellow on panel
-28:23-23 on panel
-28:24-24 yellow on panel
-28:25-25 on panel
+28:23-25 on panel
 28:26-92 blue on panel
-28:93-94 dim on panel
-28:95-115 on panel
+28:93-93 on panel
+28:94-103 dim on panel
+28:104-115 on panel
 28:116-116 dim on panel
 28:117-118 on panel
 28:119-119 yellow on panel

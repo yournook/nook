@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   f fix   i talk   t resume   T retry   c recheck
+  space keys   enter open   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -257,16 +257,4 @@
 23:35-35 on 237
 23:36-36 223 on 237 bold
 23:37-42 on 237
-23:43-43 on 234
-23:44-44 on 237
-23:45-45 223 on 237 bold
-23:46-53 on 237
-23:54-54 on 234
-23:55-55 on 237
-23:56-56 223 on 237 bold
-23:57-63 on 237
-23:64-64 on 234
-23:65-65 on 237
-23:66-66 223 on 237 bold
-23:67-75 on 237
-23:76-79 on 234
+23:43-79 on 234

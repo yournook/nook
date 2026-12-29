@@ -51,7 +51,7 @@ git push origin --delete release-test/1
 
 ## Make the draft
 
-1. Check that CI passed for the commit on `main` that you want to release, including the last nightly run, which tests `main` on macOS.
+1. Check that CI passed for the commit on `main` that you want to release, including the last scheduled run, which tests `main` on macOS every few hours.
 2. Tag that commit, and push the tag. The tag is a `v` and the version in `Cargo.toml`. The workflow refuses any other.
 
    ```sh

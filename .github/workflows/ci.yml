@@ -5,17 +5,18 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "17 3 * * *"
+    # GitHub often starts these hours late, and can leave one out.
+    - cron: "17 */4 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # The nightly run is on main too. With the event in the group, a push to main does
-  # not cancel it.
+  # The scheduled run is on main too. With the event in the group, a push to main does
+  # not cancel it. The next scheduled one does not either: it can wait hours for macOS.
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -53,7 +54,7 @@ jobs:
 
   # GitHub runs few macOS jobs of an account at the same time. So a pull request takes
   # one macOS runner, only after Linux passed, and a push to main takes none. The
-  # nightly run tests main on macOS.
+  # scheduled run tests main on macOS every few hours.
   macos:
     name: Check (macos-latest)
     needs: linux
@@ -235,7 +236,7 @@ jobs:
   # The proofs about the states of a task, see docs/task-model.md.
   lean:
     name: Lean
-    # A nightly run or one by hand has no change to compare with.
+    # A scheduled run or one by hand has no change to compare with.
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:

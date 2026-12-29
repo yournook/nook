@@ -1,8 +1,9 @@
 use std::fs;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::os::unix::process::CommandExt as _;
 use std::path::Path;
 use std::process::Command;
+use std::time::UNIX_EPOCH;
 
 use nook_test_support::{TempHome, TestRepo, isolate_git, kill_process_group, run_until_stopped};
 
@@ -599,6 +600,44 @@ fn a_person_can_give_up_or_keep_what_an_interrupted_move_left() {
             assert_eq!(fixture.repo.git(&status), "", "{way}{added:?}");
         }
     }
+}
+
+/// It stays so whatever the person does, except for a commit that stores it in another way.
+#[test]
+fn a_file_that_git_shows_as_changed_and_nobody_has_touched_does_not_keep_the_task_waiting() {
+    let mut fixture = Fixture::new();
+    let repo = &fixture.repo;
+    repo.git(&["config", "core.autocrlf", "false"]);
+    let crlf = repo.path().join("crlf");
+    repo.write("crlf", "x\r\n");
+    // Otherwise the next commit reads the file again, because it can have changed in the same
+    // second, and stores it as a text.
+    let file = fs::File::options().write(true).open(&crlf).unwrap();
+    file.set_modified(UNIX_EPOCH).unwrap();
+    repo.commit("crlf");
+    fixture.old = repo.write(".gitattributes", "* text\n").commit("text");
+    // No branch has it, so Git removes it after some time.
+    fixture.newer = "c0de".repeat(10);
+    let mode = |mode| fs::set_permissions(&crlf, fs::Permissions::from_mode(mode)).unwrap();
+
+    fixture.note(&[], None);
+    fixture.repo.write("code", "newer\n");
+    let error = fixture.refused();
+    assert!(error.contains("among these:\n M code\nLook"), "{error}");
+    fixture.repo.git(&["reset", "--quiet", "--hard"]);
+    fixture.goes_on();
+
+    // It can be from the move after all.
+    fixture.note(&[], None);
+    mode(0o755);
+    let error = fixture.refused();
+    assert!(error.contains("among these:\n M crlf\nLook"), "{error}");
+    mode(0o644);
+    fixture.repo.write("crlf", "newer\r\n");
+    let error = fixture.refused();
+    assert!(error.contains("among these:\n M crlf\nLook"), "{error}");
+    fixture.repo.write("crlf", "x\r\n");
+    fixture.goes_on();
 }
 
 /// The commands would read an old one, or none.

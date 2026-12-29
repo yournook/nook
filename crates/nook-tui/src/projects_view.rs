@@ -10,12 +10,14 @@ use ratatui::style::Modifier;
 
 use crate::app::{App, Group, Link};
 use crate::canvas::Canvas;
+use crate::lead_view;
 use crate::machine::Machine;
 use crate::parts::{Button, columns};
 use crate::project_group::{Entry, EntryRow};
 use crate::projects::LIST_WIDTH;
 use crate::retry_stop;
 use crate::space::{Counts, Space};
+use crate::talk_to::lead_of;
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Does, Ui};
@@ -61,7 +63,8 @@ pub(crate) fn buttons(app: &App) -> Vec<Button> {
         Button::new(KeyCode::Char('s'), "s", stops)
     };
     let mut all = vec![
-        Button::new(KeyCode::Enter, "enter", "go to the board"),
+        Button::new(KeyCode::Enter, "enter", "board"),
+        Button::new(KeyCode::Char('i'), "i", "lead"),
         add,
         edit,
         next,
@@ -202,6 +205,20 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
     }
 }
 
+/// Draws what the lead of `entry` does at the end of the first row of `row`, so that the marks of
+/// all leads are below each other. Returns the columns that the name has to leave for it.
+fn mark_of_lead(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &Entry) -> usize {
+    let Some(state) = app.state_of_lead(&lead_of(entry.clone())) else {
+        return 0;
+    };
+    let (mark, hue) = lead_view::mark(state);
+    let x = row.right().saturating_sub(2);
+    let style = ui.theme().fg(hue);
+    ui.canvas.put(x, row.y, mark, style);
+    // With an empty cell at each side.
+    3
+}
+
 /// The rows of a project or a group in `row`: its name, since when it is stopped if it is, and its
 /// counts.
 fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown: bool) {
@@ -250,6 +267,7 @@ fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown:
     ];
     let marks = marks.into_iter().filter(|&(is_so, ..)| is_so);
     let marks_width = 2 * (marks.clone().count() + usize::from(group.is_some()));
+    let marks_width = marks_width + mark_of_lead(app, ui, row, &entry.entry);
     let room = usize::from(row.width.saturating_sub(name_at)).saturating_sub(marks_width);
     let style = if is_shown {
         theme.bold(Hue::Text)

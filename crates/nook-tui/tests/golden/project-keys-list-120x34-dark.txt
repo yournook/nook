@@ -12,12 +12,12 @@
        ?2  ▸1  ✓1    │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
                      │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
   2  website         │
-     ✓1              │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
-╭─ what you can do here ───────────────────────────────────────────────────╮ when the… │
-│ projects                            go                                   │ged nothi… │
-│  enter     go to the board           u         usage of your plan        │ ?you ·PR ─╯
-│  esc       back to the project fro…  ?         what it all means         │
-│  b         hide the list             q q       leave nook                │────── 2h ─╮
+╭─ what you can do here ───────────────────────────────────────────────────╮────── 1h ─╮
+│ projects                            go                                   │ when the… │
+│  enter     go to the board           u         usage of your plan        │ged nothi… │
+│  esc       back to the project fro…  ?         what it all means         │ ?you ·PR ─╯
+│  i         talk to its lead          q q       leave nook                │
+│  b         hide the list                                                 │────── 2h ─╮
 │  n         add a project                                                 │ts never … │
 │  e         its name and its group                                        │assed, bu… │
 │  s         stop it                                                       │ ?you ·PR ─╯
@@ -31,7 +31,7 @@
 │                                                                          │An attacker can try passwords as fast as…  │
 │  press a key, or ↑ ↓ and enter    esc  close                             │───────────────────────────────────────────╯
 ╰──────────────────────────────────────────────────────────────────────────╯
-  enter go to the board   n add   e edit   s stop   D remove   esc back   b hide
+  enter board   i lead   n add   e edit   s stop   D remove   esc back   b hide
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -270,62 +270,56 @@
 12:114-118 #3b3d4f
 13:2-2 dim
 13:21-21 yellow bold
-14:5-6 green
-14:21-21 yellow bold
-14:41-42 #3b3d4f
-14:44-44 #546994 bold
-14:46-47 #56586d
-14:49-53 #3b3d4f
-14:55-56 #56586d
-14:58-59 #3b3d4f
-14:61-62 #3b3d4f
-14:64-64 #8c806f bold
-14:66-67 #56586d
-14:69-69 #3b3d4f
-14:71-73 #56586d underlined
-14:75-81 #3b3d4f
+14:0-1 yellow on panel
+14:2-2 on panel
+14:3-6 yellow on panel bold
+14:7-7 on panel
+14:8-10 yellow on panel bold
+14:11-11 on panel
+14:12-14 yellow on panel bold
+14:15-15 on panel
+14:16-17 yellow on panel bold
+14:18-18 on panel
+14:19-22 yellow on panel bold
+14:23-23 on panel
+14:24-75 yellow on panel
+14:76-81 #3b3d4f
 14:83-84 #56586d
 14:86-87 #3b3d4f
-15:0-1 yellow on panel
-15:2-2 on panel
-15:3-6 yellow on panel bold
-15:7-7 on panel
-15:8-10 yellow on panel bold
-15:11-11 on panel
-15:12-14 yellow on panel bold
-15:15-15 on panel
-15:16-17 yellow on panel bold
-15:18-18 on panel
-15:19-22 yellow on panel bold
-15:23-23 on panel
-15:24-75 yellow on panel
+15:0-0 yellow on panel
+15:1-1 on panel
+15:2-9 blue on panel bold
+15:10-37 on panel
+15:38-39 blue on panel bold
+15:40-74 on panel
+15:75-75 yellow on panel
 15:77-80 #767a91 bold
 15:82-85 #767a91 bold
 15:87-87 #3b3d4f
 16:0-0 yellow on panel
 16:1-1 on panel
-16:2-9 blue on panel bold
-16:10-37 on panel
-16:38-39 blue on panel bold
+16:2-2 on surface
+16:3-7 yellow on surface bold
+16:8-12 on surface
+16:13-14 on surface bold
+16:15-15 on surface
+16:16-17 on surface bold
+16:18-18 on surface
+16:19-21 on surface bold
+16:22-22 on surface
+16:23-27 on surface bold
+16:28-36 on surface
+16:37-38 on panel
+16:39-39 yellow on panel bold
 16:40-74 on panel
 16:75-75 yellow on panel
 16:76-78 #8c806f
 16:80-85 #8c806f
 16:87-87 #3b3d4f
 17:0-0 yellow on panel
-17:1-1 on panel
-17:2-2 on surface
-17:3-7 yellow on surface bold
-17:8-12 on surface
-17:13-14 on surface bold
-17:15-15 on surface
-17:16-17 on surface bold
-17:18-18 on surface
-17:19-21 on surface bold
-17:22-22 on surface
-17:23-27 on surface bold
-17:28-36 on surface
-17:37-38 on panel
+17:1-2 on panel
+17:3-5 yellow on panel bold
+17:6-38 on panel
 17:39-39 yellow on panel bold
 17:40-74 on panel
 17:75-75 yellow on panel
@@ -334,19 +328,17 @@
 17:86-87 #3b3d4f
 18:0-0 yellow on panel
 18:1-2 on panel
-18:3-5 yellow on panel bold
-18:6-38 on panel
+18:3-3 yellow on panel bold
+18:4-38 on panel
 18:39-39 yellow on panel bold
-18:40-74 on panel
+18:40-40 on panel
+18:41-41 yellow on panel bold
+18:42-74 on panel
 18:75-75 yellow on panel
 19:0-0 yellow on panel
 19:1-2 on panel
 19:3-3 yellow on panel bold
-19:4-38 on panel
-19:39-39 yellow on panel bold
-19:40-40 on panel
-19:41-41 yellow on panel bold
-19:42-74 on panel
+19:4-74 on panel
 19:75-75 yellow on panel
 19:76-81 #3b3d4f
 19:83-84 #56586d
@@ -506,29 +498,33 @@
 33:0-0 on panel
 33:1-1 on surface
 33:2-6 yellow on surface bold
-33:7-23 on surface
-33:24-24 on panel
-33:25-25 on surface
-33:26-26 yellow on surface bold
-33:27-31 on surface
-33:32-32 on panel
-33:33-33 on surface
-33:34-34 yellow on surface bold
-33:35-40 on surface
-33:41-41 on panel
-33:42-42 on surface
-33:43-43 yellow on surface bold
-33:44-49 on surface
-33:50-50 on panel
-33:51-51 on surface
-33:52-52 yellow on surface bold
-33:53-60 on surface
-33:61-61 on panel
-33:62-62 on surface
-33:63-65 yellow on surface bold
-33:66-71 on surface
-33:72-72 on panel
-33:73-73 on surface
-33:74-74 yellow on surface bold
-33:75-80 on surface
-33:81-119 on panel
+33:7-13 on surface
+33:14-14 on panel
+33:15-15 on surface
+33:16-16 yellow on surface bold
+33:17-22 on surface
+33:23-23 on panel
+33:24-24 on surface
+33:25-25 yellow on surface bold
+33:26-30 on surface
+33:31-31 on panel
+33:32-32 on surface
+33:33-33 yellow on surface bold
+33:34-39 on surface
+33:40-40 on panel
+33:41-41 on surface
+33:42-42 yellow on surface bold
+33:43-48 on surface
+33:49-49 on panel
+33:50-50 on surface
+33:51-51 yellow on surface bold
+33:52-59 on surface
+33:60-60 on panel
+33:61-61 on surface
+33:62-64 yellow on surface bold
+33:65-70 on surface
+33:71-71 on panel
+33:72-72 on surface
+33:73-73 yellow on surface bold
+33:74-79 on surface
+33:80-119 on panel

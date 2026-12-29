@@ -31,7 +31,7 @@
     ┃  space keys   q close   C change   E add   o task   D drop            j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   C change   T retry   E add   D drop   n new   o task
+  space keys   enter open   i talk…   C change   T retry   E add   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -283,14 +283,16 @@
 33:15-19 dim
 33:21-24 dim
 33:28-28 dim
-33:30-35 dim
-33:39-39 dim
-33:41-45 dim
+33:30-34 dim
+33:38-38 dim
+33:40-45 dim
 33:49-49 dim
-33:51-53 dim
-33:57-57 dim
-33:59-62 dim
-33:66-66 dim
-33:68-70 dim
-33:74-74 dim
-33:76-79 dim
+33:51-55 dim
+33:59-59 dim
+33:61-63 dim
+33:67-67 dim
+33:69-72 dim
+33:76-76 dim
+33:78-80 dim
+33:84-84 dim
+33:86-89 dim

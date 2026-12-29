@@ -536,7 +536,7 @@ fn a_conversation_goes_only_through_the_connection() {
 
     let terminal = fixture.terminal();
     terminal.wait_for_text(LONG, "hello");
-    terminal.send(b"i");
+    terminal.send(b"it");
     terminal.wait_for_text(LONG, "How can I help?");
     // What it has changed, which is in a worktree of the daemon.
     terminal.send(b"\x07d");

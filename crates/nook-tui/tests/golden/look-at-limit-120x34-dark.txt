@@ -31,7 +31,7 @@
     ┃  space keys   q close   c recheck   e stderr   o task   D drop      j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   t resume   T retry          claude  ! limit reached, no agent can work until 10:00
+  space keys   enter open   i talk…   t resume   T retry         claude  ! limit reached, no agent can work until 10:00
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -389,21 +389,21 @@
 33:27-27 on #252536
 33:28-28 #6b635b on #252536 bold
 33:29-29 on #252536
-33:30-33 #5b5e73 on #252536
-33:34-34 on #252536
-33:35-35 on #1c1c2b
-33:36-36 on #252536
-33:37-37 #6b635b on #252536 bold
-33:38-38 on #252536
-33:39-44 #5b5e73 on #252536
-33:45-45 on #252536
-33:46-46 on #1c1c2b
-33:47-47 on #252536
-33:48-48 #6b635b on #252536 bold
-33:49-49 on #252536
-33:50-54 #5b5e73 on #252536
-33:55-55 on #252536
-33:56-64 on #1c1c2b
+33:30-34 #5b5e73 on #252536
+33:35-35 on #252536
+33:36-36 on #1c1c2b
+33:37-37 on #252536
+33:38-38 #6b635b on #252536 bold
+33:39-39 on #252536
+33:40-45 #5b5e73 on #252536
+33:46-46 on #252536
+33:47-47 on #1c1c2b
+33:48-48 on #252536
+33:49-49 #6b635b on #252536 bold
+33:50-50 on #252536
+33:51-55 #5b5e73 on #252536
+33:56-56 on #252536
+33:57-64 on #1c1c2b
 33:65-70 hover on #1c1c2b
 33:71-72 on #1c1c2b
 33:73-73 #6b635b on #1c1c2b bold

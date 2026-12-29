@@ -9,6 +9,7 @@ use crate::input::LETTER_HINT;
 use crate::last::Last;
 use crate::project_form::Change;
 use crate::project_group::{Digits, Entry};
+use crate::talk_to::lead_of;
 use crate::terminal::Keyboard;
 
 /// How wide the list is, with its rule at the right edge.
@@ -158,7 +159,7 @@ impl App {
         self.projects.hidden = false;
         self.choosing = Some(self.spaces.shown_entry());
         // No field can be open while the list has the keys.
-        if matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+        if self.bottom.asks() {
             self.bottom = Bottom::Keys;
         }
     }
@@ -294,6 +295,11 @@ impl App {
                 self.projects.hidden |= self.projects.is_wide && !self.spaces.is_empty();
                 self.give_the_board_the_keys();
             }
+            KeyCode::Char('i') if self.spaces.is_empty() => {
+                let said = "Without a project, there is no lead. n adds a project.";
+                self.bottom = Bottom::Message(said.to_owned());
+            }
+            KeyCode::Char('i') => self.open_lead(lead_of(self.spaces.shown_entry())),
             KeyCode::Char('u') => self.open_usage(),
             KeyCode::Char(' ') => self.menu = Some(0),
             KeyCode::Char('?') => self.open_help(),

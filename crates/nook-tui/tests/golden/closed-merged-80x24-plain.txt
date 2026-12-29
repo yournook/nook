@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   enter open   t resume   T retry   j k move  / find ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk   X close PR   D drop   t resume
+  space keys   enter open   f fix   i talk…   X close PR   D drop   t resume
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -149,11 +149,11 @@
 23:28-28 dim
 23:30-32 dim
 23:36-36 dim
-23:38-41 dim
-23:45-45 dim
-23:47-51 dim
-23:53-54 dim
-23:58-58 dim
-23:60-63 dim
-23:67-67 dim
-23:69-74 dim
+23:38-42 dim
+23:46-46 dim
+23:48-52 dim
+23:54-55 dim
+23:59-59 dim
+23:61-64 dim
+23:68-68 dim
+23:70-75 dim

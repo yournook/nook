@@ -5,7 +5,7 @@ Nobody can answer an agent that works alone, so what it found out is in its last
 If the agent has something that needs a person, it can leave a **note** in that message: something that it found outside its task, or a decision that it could not make. The task then needs you, also if every gate passed. The card says `note:` with the first line of the note, and the details show all of it.
 
 - **`a` says that you have read it.** The task is then Passed, and Nook pushes it and opens its [pull request](pull-requests.md) as without the note. Nothing is pushed before that. The note itself is not in the pull request.
-- **Other answers.** `r` rejects the task, so that the agent can do it again, and `i` starts [a conversation](talking.md#a-conversation-about-a-task-that-has-stopped), in which Nook gives the agent the note.
+- **Other answers.** `r` rejects the task, so that the agent can do it again, and `i` in the details starts [a conversation](talking.md#a-conversation-about-a-task-that-has-stopped), in which Nook gives the agent the note.
 - **A note stays until you decide.** `c` and another run do not take it away. If a gate did not pass, the task is Failed as always, the card has `note` in front of the reason, and the note is in the details.
 - **The agent wrote it,** and it can be wrong. It never makes a task pass.
 - **How the agent knows.** Nook adds a short text at the end of what every agent gets that works alone. [What was asked](details.md#what-was-asked) shows it. It tells the agent to end its last message with this if it has something for you, and to leave it out otherwise:

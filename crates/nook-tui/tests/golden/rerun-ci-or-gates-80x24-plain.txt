@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   c run CI again   f fix   i talk   t resume
+  space keys   enter open   c run CI again   f fix   i talk…   t resume
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -99,4 +99,4 @@
 23:28-28 bold
 23:45-45 bold
 23:53-53 bold
-23:62-62 bold
+23:63-63 bold

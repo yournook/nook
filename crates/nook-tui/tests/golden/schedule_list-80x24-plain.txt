@@ -21,7 +21,7 @@
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
-  space keys   enter open   s stop   n new   o task
+  space keys   enter open   i talk…   s stop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -131,5 +131,6 @@
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:37-37 bold
-23:45-45 bold
+23:38-38 bold
+23:47-47 bold
+23:55-55 bold

@@ -31,7 +31,7 @@
     ┃  space keys   q close   tab next   c recheck   e stderr   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   f fix   i talk   t resume   T retry   c recheck   D drop   n new   o task
+  space keys   enter open   f fix   i talk…   t resume   T retry   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -414,23 +414,23 @@
 33:30-32 241
 33:34-34 on 234
 33:36-36 241 bold
-33:38-41 241
-33:43-43 on 234
-33:45-45 241 bold
-33:47-52 241
-33:54-54 on 234
-33:56-56 241 bold
-33:58-62 241
-33:64-64 on 234
-33:66-66 241 bold
-33:68-74 241
-33:76-76 on 234
-33:78-78 241 bold
-33:80-83 241
-33:85-85 on 234
-33:87-87 241 bold
-33:89-91 241
-33:93-93 on 234
-33:95-95 241 bold
-33:97-100 241
-33:102-119 on 234
+33:38-42 241
+33:44-44 on 234
+33:46-46 241 bold
+33:48-53 241
+33:55-55 on 234
+33:57-57 241 bold
+33:59-63 241
+33:65-65 on 234
+33:67-67 241 bold
+33:69-75 241
+33:77-77 on 234
+33:79-79 241 bold
+33:81-84 241
+33:86-86 on 234
+33:88-88 241 bold
+33:90-92 241
+33:94-94 on 234
+33:96-96 241 bold
+33:98-101 241
+33:103-119 on 234

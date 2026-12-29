@@ -152,7 +152,8 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `enter` | Opens the details of the chosen task |
 | `/` | Finds a task by its number, its prompt, its reason, or its branch |
 | `n` | Starts a new task |
-| `i` | [Talks with the agent](talking.md) of the chosen task: goes on with the conversation, or starts one about a task that has stopped |
+| `i` `t` | [Talks with the agent](talking.md) of the chosen task: goes on with the conversation, or starts one about a task that has stopped |
+| `i` `p`, `i` `g` | Talks with [the lead](lead.md) of the project, or of its group. After `i`, the last row names who each key talks to |
 | `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and `n` starts a new task again |
 | `a`, `r`, `s`, `C`, `E`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](actions.md) |
 | `o` | Shows [what was asked](details.md#what-was-asked) in the details of the chosen task |

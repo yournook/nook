@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   a approve   r reject   i talk
+  space keys   enter open   a approve   r reject   i talk…
 --- styles
 0:1-4 bold
 0:6-7 dim

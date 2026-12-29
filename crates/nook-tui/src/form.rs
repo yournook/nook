@@ -1267,6 +1267,8 @@ impl App {
                 self.changes_answered(talk, Ok((computation, changes)));
             }
             (Then::Changes { talk }, Err(error)) => self.changes_answered(talk, Err(error)),
+            (Then::Kept { number }, got) => self.kept_answered(number, got),
+            (Then::Lead(about), got) => self.lead_answered(about, got),
             (Then::Sync(about), got) => self.sync_answered(about, got),
             (Then::Tried, Ok(got)) if got.is_done() => {}
             (Then::Tried, Err(error)) => self.tell(Bottom::Wrong(one_line(&error))),
@@ -1427,7 +1429,7 @@ impl App {
 
     /// Says `what`, or does so once the dialog or the field in the last row is closed.
     pub(crate) fn tell(&mut self, what: Bottom) {
-        if self.has_dialog() || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+        if self.has_dialog() || self.bottom.asks() {
             self.later = Some(what);
         } else {
             self.bottom = what;

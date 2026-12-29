@@ -27,7 +27,7 @@ Only a person can allow them. Nook refuses it to an agent.
 
 ## Retrying one task
 
-`T` or `nook task retry 1` retries one task while the automatic retries stay stopped. That is a way to try whether everything works again. For a task that has ended, `t`, `f`, and `i` work as always too.
+`T` or `nook task retry 1` retries one task while the automatic retries stay stopped. That is a way to try whether everything works again. For a task that has ended, `t`, `f`, and a [conversation](talking.md) work as always too.
 
 A task whose automatic retry was already in the queue stays there, and lets the tasks behind it go first. What you can do with it:
 

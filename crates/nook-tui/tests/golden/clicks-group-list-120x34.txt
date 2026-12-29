@@ -31,7 +31,7 @@ ccccccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ccccccccccccccccccccccaaCCCCCCCCCaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ccccccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 DDDDDDDDDDDDDDDDDDDDDcaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaEEEEEEEaFFFFFFFFaGGGGGGGGaFFFFFFFFFFaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaEEEEEEEEaFFFFFFFaGGGGGGGGaHHHHHHHHaGGGGGGGGGGaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: projects have keys: false
   wheel: 
@@ -93,9 +93,11 @@ C click: number Some(Asked(TaskId(18), 52))
   wheel: 
 D click: project form true; asks for ["Repositories"]
   wheel: board app
-E click: project form true; asks for ["Repositories"]
+E click: asks for ["Lead"]
   wheel: 
-F click: project form true
+F click: project form true; asks for ["Repositories"]
   wheel: 
-G click: folded [GroupId(ProjectName("shop"))]
+G click: project form true
+  wheel: 
+H click: folded [GroupId(ProjectName("shop"))]
   wheel: 

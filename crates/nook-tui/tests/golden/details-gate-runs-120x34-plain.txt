@@ -31,7 +31,7 @@
     ┃  space keys   q close   tab next   e stderr   o task                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   s stop   n new   o task
+  space keys   enter open   i talk…   s stop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -280,8 +280,10 @@
 33:15-19 dim
 33:21-24 dim
 33:28-28 dim
-33:30-33 dim
-33:37-37 dim
-33:39-41 dim
-33:45-45 dim
-33:47-50 dim
+33:30-34 dim
+33:38-38 dim
+33:40-43 dim
+33:47-47 dim
+33:49-51 dim
+33:55-55 dim
+33:57-60 dim

@@ -13,11 +13,11 @@
           │ Gates                  │ f fix       The agent fixes what is wrong.                              │·PR ────╯
           │ Approve, reject, drop  │ t resume    The agent goes on and remembers.                            │
           │ Talking to the agent   │ T retry     It starts over, on the same files.                          │
-          │ GitHub                 │ c recheck   Gates only, also on your commits.                           │
-          │ Issues                 │ C change    Its priority and earlier tasks.                             │
-          │ Agents                 │ E edit, add What it or its next retry is told.                          │
-          │ Keys                   │ s stop      Stops a run, or a planned resume.                           │
-          │                        │ D drop      Ends it. Keeps its branch and logs.                         │
+          │ Talking to the lead    │ c recheck   Gates only, also on your commits.                           │
+          │ GitHub                 │ C change    Its priority and earlier tasks.                             │
+          │ Issues                 │ E edit, add What it or its next retry is told.                          │
+          │ Agents                 │ s stop      Stops a run, or a planned resume.                           │
+          │ Keys                   │ D drop      Ends it. Keeps its branch and logs.                         │
           │                        │ o           What every run was asked and told.                          │
           │                        │ e           Shows the other output of a log.                            │
           │                        │                                                                         │
@@ -31,7 +31,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   t resume   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -269,8 +269,8 @@
 33:28-28 bold
 33:40-40 bold
 33:51-51 bold
-33:60-60 bold
-33:72-72 bold
-33:81-81 bold
-33:92-92 bold
-33:100-100 bold
+33:61-61 bold
+33:73-73 bold
+33:82-82 bold
+33:93-93 bold
+33:101-101 bold

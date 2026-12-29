@@ -23,7 +23,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+  space keys   enter open   a approve   r reject   i talk…   c recheck
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -345,18 +345,12 @@
 25:50-50 on #e3e5ec
 25:51-51 #cdbc9f on #e3e5ec bold
 25:52-52 on #e3e5ec
-25:53-56 #b0b3be on #e3e5ec
-25:57-57 on #e3e5ec
-25:58-58 on #eceef3
-25:59-59 on #e3e5ec
-25:60-60 #cdbc9f on #e3e5ec bold
-25:61-61 on #e3e5ec
-25:62-68 #b0b3be on #e3e5ec
-25:69-69 on #e3e5ec
-25:70-70 on #eceef3
-25:71-71 on #e3e5ec
-25:72-72 #cdbc9f on #e3e5ec bold
-25:73-73 on #e3e5ec
-25:74-77 #b0b3be on #e3e5ec
-25:78-78 on #e3e5ec
-25:79-79 on #eceef3
+25:53-57 #b0b3be on #e3e5ec
+25:58-58 on #e3e5ec
+25:59-59 on #eceef3
+25:60-60 on #e3e5ec
+25:61-61 #cdbc9f on #e3e5ec bold
+25:62-62 on #e3e5ec
+25:63-69 #b0b3be on #e3e5ec
+25:70-70 on #e3e5ec
+25:71-79 on #eceef3

@@ -8,6 +8,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, LeaveKey};
+use crate::closed::Chosen;
 use crate::details::{Details, Pane};
 use crate::field::{Field, Typed};
 use crate::form::Purpose;
@@ -44,10 +45,14 @@ pub(crate) enum Top {
     ProjectForm,
     NewProject,
     Menu,
+    /// The conversation with a lead, also over the list of projects.
+    Lead,
     /// The list of projects, while it has the keys.
     Projects,
     /// The field in the last row.
     Field,
+    /// The question who `i` talks to.
+    TalkTo,
     Talk,
     Details,
     Closed,
@@ -61,6 +66,17 @@ impl App {
             Event::FocusGained => self.notifier.has_focus = Some(true),
             Event::FocusLost => self.notifier.has_focus = Some(false),
             _ => {}
+        }
+        let is_nothing = match &event {
+            Event::Key(key) => key.kind == KeyEventKind::Release,
+            Event::Mouse(mouse) => {
+                matches!(mouse.kind, MouseEventKind::Moved | MouseEventKind::Up(_))
+            }
+            Event::Paste(_) => false,
+            Event::FocusGained | Event::FocusLost | Event::Resize(..) => true,
+        };
+        if let Some(closed) = self.closed.as_mut().filter(|_| !is_nothing) {
+            closed.is_untouched = false;
         }
         if self.ends_selection(&event) || self.sign_in_event(&event) || self.talk_event(&event) {
             return;
@@ -96,8 +112,10 @@ impl App {
             _ if self.project_form.is_some() => Top::ProjectForm,
             _ if self.new_project.is_some() => Top::NewProject,
             _ if self.menu.is_some() => Top::Menu,
+            _ if self.lead.is_some() => Top::Lead,
             _ if self.list_has_keys() => Top::Projects,
             Bottom::Find(_) | Bottom::Command(_) => Top::Field,
+            Bottom::TalkTo(_) => Top::TalkTo,
             _ if self.talk.is_some() => Top::Talk,
             _ if self.details.is_some() => Top::Details,
             _ if self.closed.is_some() => Top::Closed,
@@ -152,9 +170,11 @@ impl App {
         }
         // Another key closed the list of keys, and is for what was behind it.
         let top = self.top();
-        if top != Top::Field {
-            self.bottom = Bottom::Keys;
-        }
+        let before = if top == Top::Field {
+            None
+        } else {
+            Some(std::mem::replace(&mut self.bottom, Bottom::Keys))
+        };
         // With exact keys, `ctrl+c` on a Russian keyboard is a letter of its script too.
         let other_script = matches!(key.code, KeyCode::Char(char) if !char.is_ascii());
         let modified = modified && !other_script;
@@ -172,9 +192,16 @@ impl App {
             }
             Top::Projects => self.projects_key(key, digits),
             Top::Field => self.field_key(key),
+            Top::Lead if modified && control => self.lead_control(key.code),
             Top::Talk if modified && control => self.talk_control(key.code),
             Top::Details | Top::Closed if modified && control => self.half_page(key.code),
             _ if modified => {}
+            Top::Lead => self.lead_key(key.code),
+            Top::TalkTo => {
+                if let Some(Bottom::TalkTo(to)) = before {
+                    self.talk_to_key(to, key);
+                }
+            }
             Top::Talk => self.talk_key(key.code),
             Top::Details => self.details_key(key),
             Top::Closed => self.closed_key(key),
@@ -206,6 +233,7 @@ impl App {
             KeyCode::Tab => self.next_that_needs_you(true),
             KeyCode::BackTab => self.next_that_needs_you(false),
             KeyCode::Enter => self.open_details(),
+            KeyCode::Char('i') => self.ask_who_to_talk_to(),
             KeyCode::Char('v') => self.open_closed(),
             KeyCode::Char('u') => self.open_usage(),
             KeyCode::Char('A') => self.open_waiting_issues(),
@@ -218,7 +246,8 @@ impl App {
         }
     }
 
-    /// The keys that do the same on the board, in the details, and in a conversation.
+    /// The keys that do the same on the board, in the details, and in a conversation. Only on the
+    /// board, `i` asks first who it is for.
     pub(crate) fn common_key(&mut self, code: KeyCode) {
         let KeyCode::Char(char) = code else {
             return;
@@ -368,6 +397,8 @@ impl App {
                 }
                 if finds && self.details.is_some() {
                     self.find_in_text(Some(&text), true);
+                } else if finds && self.kept().is_some() {
+                    self.find_in_kept(Some(&text), true);
                 } else if finds {
                     self.find(&text, true);
                     self.search = Some(text);
@@ -474,6 +505,11 @@ impl App {
         let does = place.map_or(Does::Nothing, |(_, does)| does);
         self.digits = None;
         self.look_at_the_board();
+        if self.top() == Top::TalkTo && !matches!(does, Does::Key(_)) {
+            // It only takes the question back.
+            self.bottom = Bottom::Keys;
+            return;
+        }
         if self.top() == Top::Projects
             && matches!(
                 does,
@@ -504,8 +540,9 @@ impl App {
             Does::Fold(group) => self.switch_fold(&group),
             Does::AddProject => self.open_project_form(Change::Add),
             Does::Task(card) if self.chosen_card() == Some(card) => self.open_details(),
-            Does::Task(card) if self.closed.is_some() => self.select_closed(card),
+            Does::Task(card) if self.closed.is_some() => self.select_closed(Chosen::Task(card)),
             Does::Task(card) => self.choose(card),
+            Does::Kept(lead, number) => self.click_kept(Chosen::Talk(lead, number)),
             Does::Item(at) => {
                 if let Some(details) = &mut self.details {
                     details.pane = Pane::List;
@@ -570,8 +607,10 @@ impl App {
             Top::Behind => self.behind = None,
             Top::ProjectForm => self.project_form = None,
             Top::NewProject => self.new_project_key(KeyCode::Esc.into()),
+            Top::Lead => self.leave_lead(),
             _ if self.talk.is_some() => self.leave_talk(),
             _ if self.details.is_some() => self.details = None,
+            _ if self.leave_kept() => {}
             _ => self.closed = None,
         }
     }
@@ -608,6 +647,7 @@ impl App {
             Top::Behind => return self.scroll_behind(steps),
             Top::ProjectForm => return self.scroll_project_form(steps),
             Top::NewProject => return self.scroll_new_project(steps),
+            Top::Closed if self.kept().is_some() => return self.scroll_kept(rows),
             _ => {}
         }
         match does {

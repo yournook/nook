@@ -19,6 +19,7 @@ pub(crate) use super::groups::*;
 pub(crate) use super::history::*;
 pub(crate) use super::input::*;
 pub(crate) use super::issue::*;
+pub(crate) use super::lead::*;
 pub(crate) use super::left::*;
 pub(crate) use super::limit_wait::*;
 pub(crate) use super::look_at::*;

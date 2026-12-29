@@ -17,6 +17,7 @@ Either the board or the list has the keys. The other one steps back: the board f
 | `ctrl+1` to `ctrl+9` | The same, also from the board, [if your terminal reports these keys](../terminal-ui.md#what-depends-on-the-terminal) |
 | `ctrl+j`, `ctrl+k` | The same as `j` and `k`, also from the board |
 | `esc`, `ctrl+p`, `h`, `left` | Goes back to the project from before |
+| `i` | Talks with [the lead](lead.md) of the project or the group on the screen. The mark at the end of its name, `◇`, `●`, or `▸`, says [what the lead does](lead.md#the-marks-in-the-list) |
 | `n` | Adds a project |
 | `e` | Changes the name and the [group](groups.md) of the project on the screen, and says what its worktrees take [on the disk](disk.md) |
 | `z` | Hides the projects of a group, or lists them again |

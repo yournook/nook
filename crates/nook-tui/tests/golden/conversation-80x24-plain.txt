@@ -1,0 +1,115 @@
+ nook shop group of 2  ? help       8 need you  5/8 running  1 queued  3 closed
+ ┏━ ◆  conversation 2 · lead of shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ ┃ over for 1m                                                                ┃
+ ┃                                                                            ┃
+ ┃ > Which task is next?                                                      ┃
+ ┃                                                                            ┃
+ ┃ Task 18 has to be looked at first.                                         ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃  q back   / find                                                j k scroll ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   a approve   r reject   i talk…   c recheck
+--- styles
+0:1-4 dim
+0:6-9 dim
+0:11-15 dim
+0:17-18 dim
+0:20-20 dim
+0:23-23 dim
+0:25-28 dim
+0:36-36 dim
+0:38-41 dim
+0:43-45 dim
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-2 bold
+1:4-4 bold
+1:7-18 bold
+1:20-20 bold
+1:22-22 bold
+1:24-27 bold
+1:29-30 bold
+1:32-35 bold
+1:37-69 bold
+1:71-71 bold
+1:73-73 bold
+1:75-75 bold
+1:77-78 bold
+2:1-1 bold
+2:3-6 dim
+2:8-10 dim
+2:12-13 dim
+2:78-78 bold
+3:1-1 bold
+3:78-78 bold
+4:1-1 bold
+4:78-78 bold
+5:1-1 bold
+5:78-78 bold
+6:1-1 bold
+6:78-78 bold
+7:1-1 bold
+7:78-78 bold
+8:1-1 bold
+8:78-78 bold
+9:1-1 bold
+9:78-78 bold
+10:1-1 bold
+10:78-78 bold
+11:1-1 bold
+11:78-78 bold
+12:1-1 bold
+12:78-78 bold
+13:1-1 bold
+13:78-78 bold
+14:1-1 bold
+14:78-78 bold
+15:1-1 bold
+15:78-78 bold
+16:1-1 bold
+16:78-78 bold
+17:1-1 bold
+17:78-78 bold
+18:1-1 bold
+18:78-78 bold
+19:1-1 bold
+19:78-78 bold
+20:1-1 bold
+20:78-78 bold
+21:1-1 bold
+21:4-4 bold
+21:13-13 bold
+21:67-67 dim
+21:69-69 dim
+21:71-76 dim
+21:78-78 bold
+22:1-78 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-36 dim
+23:40-40 dim
+23:42-47 dim
+23:51-51 dim
+23:53-57 dim
+23:61-61 dim
+23:63-69 dim

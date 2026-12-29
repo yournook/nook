@@ -31,7 +31,7 @@
     ┃  space keys   q close   c recheck   e stderr   o task   D drop      j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   t resume   T retry          claude  ! limit reached, no agent can work until 10:00
+  space keys   enter open   i talk…   t resume   T retry         claude  ! limit reached, no agent can work until 10:00
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -389,21 +389,21 @@
 33:27-27 on #e3e5ec
 33:28-28 #cdbc9f on #e3e5ec bold
 33:29-29 on #e3e5ec
-33:30-33 #b0b3be on #e3e5ec
-33:34-34 on #e3e5ec
-33:35-35 on #eceef3
-33:36-36 on #e3e5ec
-33:37-37 #cdbc9f on #e3e5ec bold
-33:38-38 on #e3e5ec
-33:39-44 #b0b3be on #e3e5ec
-33:45-45 on #e3e5ec
-33:46-46 on #eceef3
-33:47-47 on #e3e5ec
-33:48-48 #cdbc9f on #e3e5ec bold
-33:49-49 on #e3e5ec
-33:50-54 #b0b3be on #e3e5ec
-33:55-55 on #e3e5ec
-33:56-64 on #eceef3
+33:30-34 #b0b3be on #e3e5ec
+33:35-35 on #e3e5ec
+33:36-36 on #eceef3
+33:37-37 on #e3e5ec
+33:38-38 #cdbc9f on #e3e5ec bold
+33:39-39 on #e3e5ec
+33:40-45 #b0b3be on #e3e5ec
+33:46-46 on #e3e5ec
+33:47-47 on #eceef3
+33:48-48 on #e3e5ec
+33:49-49 #cdbc9f on #e3e5ec bold
+33:50-50 on #e3e5ec
+33:51-55 #b0b3be on #e3e5ec
+33:56-56 on #e3e5ec
+33:57-64 on #eceef3
 33:65-70 #c1c4ce on #eceef3
 33:71-72 on #eceef3
 33:73-73 #cdbc9f on #eceef3 bold

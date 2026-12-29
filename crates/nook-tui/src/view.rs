@@ -30,8 +30,8 @@ use crate::text::{fit, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::ui::{Area, Does, Hits, Ui};
 use crate::{
-    agree_view, behind_view, closed, dialog, form_view, help_view, menu, new_project_view, notice,
-    number, project_form_view, projects_view, talk, talk_view, usage,
+    agree_view, behind_view, closed, dialog, form_view, help_view, lead_view, menu,
+    new_project_view, notice, number, project_form_view, projects_view, talk, talk_view, usage,
 };
 
 /// How tall the box under the board is, with its border.
@@ -77,7 +77,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let board = app.board();
     let theme = app.theme;
     let look = app.look();
-    let is_covered = app.details.is_some() || app.closed.is_some();
+    let is_covered = app.details.is_some() || app.closed.is_some() || app.lead.is_some();
     let mut places = Vec::new();
     let mut ui = Ui {
         canvas: Canvas::new(frame.buffer_mut()),
@@ -90,7 +90,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     };
     ui.fill(area, Hue::Ground);
     head(app, &board, &mut ui, area.row(0));
-    let field_is_open = matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_));
+    let field_is_open = app.bottom.asks();
     if field_is_open {
         // In an open field, their keys would be letters.
         ui.hits.retain(|(_, does)| !matches!(does, Does::Key(_)));
@@ -137,7 +137,11 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         ui.hits.push((area, Does::Nothing));
         ui.canvas.fade(theme, BEHIND_A_TASK);
         ui.look = look;
-        if app.details.is_none() {
+        if app.lead.is_some() {
+            if let Some(drawn) = lead_view::draw(app, &mut ui, area) {
+                (last, in_the_terminal) = (drawn.last, drawn.cursor);
+            }
+        } else if app.details.is_none() {
             last = closed::draw(app, &mut ui, area).unwrap_or(last);
         } else if app.talk.is_some() {
             if let Some(drawn) = talk_view::draw(app, &mut ui, area) {
@@ -936,10 +940,13 @@ fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
         // In 80 columns the actions can take the rest of the row.
         all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
     }
+    // It asks who to talk to, so it is there for each task, and without one.
+    let talk = Button::new(KeyCode::Char('i'), "i", "talk…");
     if let Some(overview) = app.spaces.shown().selected_task() {
         let actions = Action::offered(overview);
-        let talk = talk::button(overview);
-        all.extend(talk::buttons_with(talk, overview, &actions));
+        all.extend(talk::buttons_with(Some(talk), overview, &actions));
+    } else {
+        all.push(talk);
     }
     if !searches {
         all.push(Button::new(KeyCode::Char('n'), "n", "new"));
@@ -956,6 +963,13 @@ fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
 fn bottom(app: &mut App, ui: &mut Ui<'_>, mut last: Rect, left: u16) -> Option<(u16, u16)> {
     let theme = app.theme;
     let above = ui.last_rows() - 1;
+    if let Bottom::TalkTo(to) = &app.bottom {
+        if above == 0 {
+            last.take_left(left);
+        }
+        app.draw_who_to_talk_to(to, ui, last);
+        return None;
+    }
     let canvas = &mut ui.canvas;
     // What goes away on its own is not where what stays is.
     let at_the_right = matches!(app.bottom, Bottom::Done { .. });
@@ -971,7 +985,7 @@ fn bottom(app: &mut App, ui: &mut Ui<'_>, mut last: Rect, left: u16) -> Option<(
         }
     };
     let (prefix, field) = match &mut app.bottom {
-        Bottom::Keys => return None,
+        Bottom::Keys | Bottom::TalkTo(_) => return None,
         Bottom::Message(text) => {
             say(text, Hue::Green);
             return None;

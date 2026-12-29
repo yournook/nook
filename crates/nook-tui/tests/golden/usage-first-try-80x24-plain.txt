@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   a approve   r reject   i talk             claude  -
+  space keys   enter open   a approve   r reject   i talk…            claude  -
 --- styles
 0:1-4 bold
 0:6-8 bold

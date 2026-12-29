@@ -7,7 +7,7 @@ $ nook lead
 $ nook lead --group shop
 ```
 
-It shows the terminal of the lead, like [a conversation about a task](terminal-ui/talking.md). It takes no slot from the tasks. Ask it for a task, and it [makes one](#making-a-task). So far, the lead is only on the command line, not in the terminal UI.
+It shows the terminal of the lead, like [a conversation about a task](terminal-ui/talking.md). It takes no slot from the tasks. Ask it for a task, and it [makes one](#making-a-task). In the terminal UI, press `i` in the list of projects, or `i` and then `p` or `g` on the board: [Talking with the lead](terminal-ui/lead.md).
 
 | Command | What it does |
 | --- | --- |
@@ -196,7 +196,7 @@ If a new conversation begins because the last one could not go on, Nook says whe
 
 ## Earlier conversations
 
-`nook lead clear` ends a conversation. Nook keeps what was on its screen, up to 64 MiB, without a time limit, and also after the project was removed. The conversations are in `~/.nook/leads/projects/<project>/conversations`, and those of a group in `~/.nook/leads/groups/<ID of the group>/conversations`, each in a directory with its number, together with what the lead changed in it. Delete such a directory if you need the space, but not that of the conversation that goes on.
+`nook lead clear` ends a conversation. Nook keeps what was on its screen, up to 64 MiB, without a time limit, and also after the project was removed. The conversations are in `~/.nook/leads/projects/<project>/conversations`, and those of a group in `~/.nook/leads/groups/<ID of the group>/conversations`, each in a directory with its number, together with what the lead changed in it. In the terminal UI, `v` lists them [with the closed tasks](terminal-ui/closed-tasks.md#the-conversations-with-a-lead). Delete such a directory if you need the space, but not that of the conversation that goes on.
 
 Nothing of a conversation comes into the next one, or into that of another project or group. If you remove a project and later add one with the same name, `nook lead list` also shows the conversations of the first one. Its lead gets nothing of them.
 

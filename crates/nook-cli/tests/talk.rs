@@ -201,7 +201,7 @@ fn the_agent_goes_on_while_the_user_is_in_the_list_and_both_meet_again() {
     terminal.wait_for_text(LONG, "enter open");
     assert_eq!(fixture.state(), TaskState::Running);
     fixture.release("left");
-    terminal.send(b"i");
+    terminal.send(b"it");
     terminal.wait_for_text(LONG, "second from ");
 
     let screen = terminal.screen_text();

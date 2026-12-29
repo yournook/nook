@@ -27,7 +27,7 @@
 │ Rework the settings page                                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   s stop   X close PR   n new   o task
+  space keys   enter open   i talk…   s stop   X close PR   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -222,17 +222,21 @@
 29:26-26 on panel
 29:27-27 on surface
 29:28-28 yellow on surface bold
-29:29-34 on surface
-29:35-35 on panel
-29:36-36 on surface
-29:37-37 yellow on surface bold
-29:38-47 on surface
-29:48-48 on panel
-29:49-49 on surface
-29:50-50 yellow on surface bold
-29:51-55 on surface
-29:56-56 on panel
-29:57-57 on surface
-29:58-58 yellow on surface bold
-29:59-64 on surface
-29:65-99 on panel
+29:29-35 on surface
+29:36-36 on panel
+29:37-37 on surface
+29:38-38 yellow on surface bold
+29:39-44 on surface
+29:45-45 on panel
+29:46-46 on surface
+29:47-47 yellow on surface bold
+29:48-57 on surface
+29:58-58 on panel
+29:59-59 on surface
+29:60-60 yellow on surface bold
+29:61-65 on surface
+29:66-66 on panel
+29:67-67 on surface
+29:68-68 yellow on surface bold
+29:69-74 on surface
+29:75-99 on panel

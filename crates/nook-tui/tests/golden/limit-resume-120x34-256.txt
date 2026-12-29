@@ -31,7 +31,7 @@
                      ││ Sort the search results                                                                        │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   i talk   t resume   T retry          claude  ! limit reached, no agent can work until 11:00
+  space keys   enter open   i talk…   t resume   T retry         claude  ! limit reached, no agent can work until 11:00
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -350,16 +350,16 @@
 33:26-26 on 234
 33:27-27 on 237
 33:28-28 223 on 237 bold
-33:29-34 on 237
-33:35-35 on 234
-33:36-36 on 237
-33:37-37 223 on 237 bold
-33:38-45 on 237
-33:46-46 on 234
-33:47-47 on 237
-33:48-48 223 on 237 bold
-33:49-55 on 237
-33:56-64 on 234
+33:29-35 on 237
+33:36-36 on 234
+33:37-37 on 237
+33:38-38 223 on 237 bold
+33:39-46 on 237
+33:47-47 on 234
+33:48-48 on 237
+33:49-49 223 on 237 bold
+33:50-56 on 237
+33:57-64 on 234
 33:65-70 103 on 234
 33:71-72 on 234
 33:73-73 223 on 234 bold

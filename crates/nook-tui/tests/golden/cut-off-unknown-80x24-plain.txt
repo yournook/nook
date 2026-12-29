@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  f fix   space keys   q close   tab next   i talk   c run CI again   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   c run CI again   i talk   X close PR
+  space keys   enter open   f fix   c run CI again   i talk…   X close PR
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -174,7 +174,7 @@
 23:42-43 dim
 23:45-49 dim
 23:53-53 dim
-23:55-58 dim
-23:62-62 dim
-23:64-68 dim
-23:70-71 dim
+23:55-59 dim
+23:63-63 dim
+23:65-69 dim
+23:71-72 dim

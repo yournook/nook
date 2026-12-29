@@ -2,26 +2,26 @@
  Queued 1
  ▌✗ 1   Sort the search results           test: exit code 1 · retry in 40s  20s
 
+
 ╭─ what you can do here ───────────────────────────────────────────────────╮
 │ task 1                              go                                   │
-│  enter     open                      n         new task                  │
-│  f         let the agent fix it      /         find a task               │
-│  i         talk to the agent         :         type a command            │
-│  t         resume the conversation   ?         what it all means         │
-│  T         retry in a new one        v         closed tasks              │
-│  E         tell the next retry more  ctrl+p    projects                  │
-│  c         run the gates again       h         projects too              │
-│  D         drop                      b         hide or show the list     │
-│  o         what was asked            ctrl+j/k  next, previous project    │
-│ move                                 u         usage of your plan        │
-│  j k       card                      q q       leave nook                │
-│  gg G      first, last card                                              │
-│  ctrl+d/u  3 cards down, up                                              │
+│  enter     open                      i         talk to an agent or a l…  │
+│  f         let the agent fix it      n         new task                  │
+│  t         resume the conversation   /         find a task               │
+│  T         retry in a new one        :         type a command            │
+│  E         tell the next retry more  ?         what it all means         │
+│  c         run the gates again       v         closed tasks              │
+│  D         drop                      ctrl+p    projects                  │
+│  o         what was asked            h         projects too              │
+│ move                                 b         hide or show the list     │
+│  j k       card                      ctrl+j/k  next, previous project    │
+│  gg G      first, last card          u         usage of your plan        │
+│  ctrl+d/u  3 cards down, up          q q       leave nook                │
 │  0-9       a task by its number                                          │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   f fix   i talk   t resume   T retry   E add
+  space keys   enter open   f fix   i talk…   t resume   T retry   E add
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -80,43 +80,36 @@
 2:74-75 on 237
 2:76-78 103 on 237
 2:79-79 on 237
-4:0-1 223 on 234
-4:2-2 on 234
-4:3-6 223 on 234 bold
-4:7-7 on 234
-4:8-10 223 on 234 bold
-4:11-11 on 234
-4:12-14 223 on 234 bold
-4:15-15 on 234
-4:16-17 223 on 234 bold
-4:18-18 on 234
-4:19-22 223 on 234 bold
-4:23-23 on 234
-4:24-75 223 on 234
-5:0-0 223 on 234
-5:1-1 on 234
-5:2-5 111 on 234 bold
-5:6-6 on 234
-5:7-7 111 on 234 bold
-5:8-37 on 234
-5:38-39 111 on 234 bold
-5:40-74 on 234
-5:75-75 223 on 234
+5:0-1 223 on 234
+5:2-2 on 234
+5:3-6 223 on 234 bold
+5:7-7 on 234
+5:8-10 223 on 234 bold
+5:11-11 on 234
+5:12-14 223 on 234 bold
+5:15-15 on 234
+5:16-17 223 on 234 bold
+5:18-18 on 234
+5:19-22 223 on 234 bold
+5:23-23 on 234
+5:24-75 223 on 234
 6:0-0 223 on 234
 6:1-1 on 234
-6:2-2 on 237
-6:3-7 223 on 237 bold
-6:8-12 on 237
-6:13-16 on 237 bold
-6:17-36 on 237
-6:37-38 on 234
-6:39-39 223 on 234 bold
+6:2-5 111 on 234 bold
+6:6-6 on 234
+6:7-7 111 on 234 bold
+6:8-37 on 234
+6:38-39 111 on 234 bold
 6:40-74 on 234
 6:75-75 223 on 234
 7:0-0 223 on 234
-7:1-2 on 234
-7:3-3 223 on 234 bold
-7:4-38 on 234
+7:1-1 on 234
+7:2-2 on 237
+7:3-7 223 on 237 bold
+7:8-12 on 237
+7:13-16 on 237 bold
+7:17-36 on 237
+7:37-38 on 234
 7:39-39 223 on 234 bold
 7:40-74 on 234
 7:75-75 223 on 234
@@ -145,8 +138,8 @@
 11:1-2 on 234
 11:3-3 223 on 234 bold
 11:4-38 on 234
-11:39-44 223 on 234 bold
-11:45-74 on 234
+11:39-39 223 on 234 bold
+11:40-74 on 234
 11:75-75 223 on 234
 12:0-0 223 on 234
 12:1-2 on 234
@@ -159,21 +152,15 @@
 13:1-2 on 234
 13:3-3 223 on 234 bold
 13:4-38 on 234
-13:39-39 223 on 234 bold
-13:40-74 on 234
+13:39-44 223 on 234 bold
+13:45-74 on 234
 13:75-75 223 on 234
 14:0-0 223 on 234
 14:1-2 on 234
 14:3-3 223 on 234 bold
 14:4-38 on 234
-14:39-46 223 on 234 bold
-14:47-48 on 234
-14:49-53 103 on 234
-14:54-54 on 234
-14:55-62 103 on 234
-14:63-63 on 234
-14:64-70 103 on 234
-14:71-74 on 234
+14:39-39 223 on 234 bold
+14:40-74 on 234
 14:75-75 223 on 234
 15:0-0 223 on 234
 15:1-1 on 234
@@ -190,10 +177,14 @@
 16:6-12 on 234
 16:13-16 103 on 234
 16:17-38 on 234
-16:39-39 223 on 234 bold
-16:40-40 on 234
-16:41-41 223 on 234 bold
-16:42-74 on 234
+16:39-46 223 on 234 bold
+16:47-48 on 234
+16:49-53 103 on 234
+16:54-54 on 234
+16:55-62 103 on 234
+16:63-63 on 234
+16:64-70 103 on 234
+16:71-74 on 234
 16:75-75 223 on 234
 17:0-0 223 on 234
 17:1-2 on 234
@@ -206,7 +197,9 @@
 17:20-23 103 on 234
 17:24-24 on 234
 17:25-28 103 on 234
-17:29-74 on 234
+17:29-38 on 234
+17:39-39 223 on 234 bold
+17:40-74 on 234
 17:75-75 223 on 234
 18:0-0 223 on 234
 18:1-2 on 234
@@ -219,7 +212,11 @@
 18:21-25 103 on 234
 18:26-26 on 234
 18:27-28 103 on 234
-18:29-74 on 234
+18:29-38 on 234
+18:39-39 223 on 234 bold
+18:40-40 on 234
+18:41-41 223 on 234 bold
+18:42-74 on 234
 18:75-75 223 on 234
 19:0-0 223 on 234
 19:1-2 on 234
@@ -278,17 +275,17 @@
 23:34-34 on 234
 23:35-35 on 237
 23:36-36 223 on 237 bold
-23:37-42 on 237
-23:43-43 on 234
-23:44-44 on 237
-23:45-45 223 on 237 bold
-23:46-53 on 237
-23:54-54 on 234
-23:55-55 on 237
-23:56-56 223 on 237 bold
-23:57-63 on 237
-23:64-64 on 234
-23:65-65 on 237
-23:66-66 223 on 237 bold
-23:67-71 on 237
-23:72-79 on 234
+23:37-43 on 237
+23:44-44 on 234
+23:45-45 on 237
+23:46-46 223 on 237 bold
+23:47-54 on 237
+23:55-55 on 234
+23:56-56 on 237
+23:57-57 223 on 237 bold
+23:58-64 on 237
+23:65-65 on 234
+23:66-66 on 237
+23:67-67 223 on 237 bold
+23:68-72 on 237
+23:73-79 on 234

@@ -98,7 +98,7 @@ impl Fixture {
     /// the agent was told.
     #[track_caller]
     fn talk(&self, terminal: &Terminal, line: &str) -> String {
-        terminal.send(b"i");
+        terminal.send(b"it");
         let told = self.home.path().join("told");
         let told = wait_until(LONG, || fs::read_to_string(&told));
         terminal.wait_for_text(LONG, "ready");

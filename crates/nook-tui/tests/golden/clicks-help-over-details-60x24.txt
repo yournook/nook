@@ -11,14 +11,14 @@ aabiiiiiiiiiiiiiiiiiiiiiiibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabjjjjjjjjjjjjjjjjjjjjjjjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabkkkkkkkkkkkkkkkkkkkkkkkbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aablllllllllllllllllllllllbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabmmmmmmmmmmmmmmmmmmmmmmmbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
-aabbbbbbbbbbbbbbbbbbbbbbbbbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmbbaa
-aabbbbbbbbbbbbbbbbbbbbbbbbbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmbbaa
-aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
-aabbmmmmmmmmmmmmmmmmmbaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbnnnnnnnnnnnnnnnnnbaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -39,13 +39,15 @@ g click: help Some(Gates)
   wheel: help Some(Talking)
 h click: help Some(Talking)
   wheel: help Some(Talking)
-i click: help Some(GitHub)
+i click: help Some(Lead)
   wheel: help Some(Talking)
-j click: help Some(Issues)
+j click: help Some(GitHub)
   wheel: help Some(Talking)
-k click: help Some(Agents)
+k click: help Some(Issues)
   wheel: help Some(Talking)
-l click: help Some(Keys)
+l click: help Some(Agents)
   wheel: help Some(Talking)
-m click: bottom Done { text: "Opening the page in the browser.", since: None }; asks for ["Open"]
+m click: help Some(Keys)
+  wheel: help Some(Talking)
+n click: bottom Done { text: "Opening the page in the browser.", since: None }; asks for ["Open"]
   wheel: help Some(Talking)

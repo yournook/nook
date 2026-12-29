@@ -31,13 +31,13 @@ dddddddddddddddddddddd..........................................................
 dddddddddddddddddddddd..................................................................................................
 dddddddddddddddddddddd..................................................................................................
 CCCCCCCCCCCCCCCCCCCCCd..................................................................................................
-.DDDDDDDDDDDD.EEEEEEEEEEEE.FFFFFFF.GGGGGGGG.HHHHHHHHHH.IIIIIIIII.JJJJJJJJJJJ.KKKKKKKK.LLLLLLL.EEEEEEEE..................
+.DDDDDDDDDDDD.EEEEEEEEEEEE.FFFFFFF.GGGGGGGGG.HHHHHHHHHH.IIIIIIIII.JJJJJJJJJJJ.KKKKKKKK.LLLLLLL.EEEEEEEE.................
 
 a click: projects have keys: true
   wheel: 
 b click: help Some(Columns)
   wheel: 
-c click: closed, chosen Some(TaskId(4))
+c click: asks for ["Kept"]; closed, chosen Some(TaskId(4))
   wheel: 
 d click: 
   wheel: projects have keys: true
@@ -97,7 +97,7 @@ E click: details of 55; pane List; item None; text from None
   wheel: 
 F click: form Some(Act(Fix, TaskId(55))); asks for ["FixPlan"]
   wheel: 
-G click: bottom Message("Starting a conversation about task 55."); asks for ["Talk"]
+G click: bottom TalkTo(TalkTo { card: Some(Card { space: 1, task: TaskId(55) }), project: Some(ProjectName("app")), group: None })
   wheel: 
 H click: form Some(Act(Resume, TaskId(55))); asks for ["Task"]
   wheel: 

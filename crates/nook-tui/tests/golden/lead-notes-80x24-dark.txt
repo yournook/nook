@@ -1,0 +1,313 @@
+ nook app  ? help    6 need you  ●+2 elsewhere  4/4 running  1 queued  3 closed
+ ┏━ ◆  the lead of the group shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ ┃ reads app, api          changes nothing itself · makes a task when you ask ┃
+ ┃                                                            ◇ waits for you ┃
+ ┃ A hook of the project is not trusted, so it did not run.                   ┃
+ ┃                                                                            ┃
+ ┃ Nook took away what the lead changed in app: src/lib.rs; it is kept in     ┃
+ ┃ /home/dev/.nook/leads/changes/1                                            ┃
+ ┃                                                                            ┃
+ ┃ + task 24 for app · Check the coupon only once, in api · queued            ┃
+ ┃                                                                            ┃
+ ┃ This is conversation 1, with claude.                                       ┃
+ ┃ It reads app: main at 1f0c2a9b8d7e                                         ┃
+ ┃ It reads api: main at 1f0c2a9b8d7e                                         ┃
+ ┃                                                                            ┃
+ ┃ The lead is given a copy of each project to read, without what is not      ┃
+ ┃ committed and without other branches. What it changes there is taken away, ┃
+ ┃ kept, and shown here.                                                      ┃
+ ┃                                                                            ┃
+ ┃ In any directory, `nook lead --group shop list` lists its conversations.   ┃
+ ┃ + task 24 for app · Check the coupon only once, in api · queued            ┃
+ ┃  space keys   i type   d terminal   c clear   q back            j k scroll ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   a approve   r reject   i talk…   c recheck
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-8 #5b5e73 on #1c1c2b bold
+0:9-9 on #1c1c2b
+0:10-10 on #252536
+0:11-11 #6b635b on #252536 bold
+0:12-12 on #252536
+0:13-16 #5b5e73 on #252536
+0:17-17 on #252536
+0:18-19 on #1c1c2b
+0:20-20 on #6b635b
+0:21-21 #191927 on #6b635b bold
+0:22-22 on #6b635b
+0:23-26 #191927 on #6b635b bold
+0:27-27 on #6b635b
+0:28-30 #191927 on #6b635b bold
+0:31-31 on #6b635b
+0:32-32 on #1c1c2b
+0:33-35 #6b635b on #1c1c2b bold
+0:36-36 on #1c1c2b
+0:37-45 #6b635b on #1c1c2b bold
+0:46-47 on #1c1c2b
+0:48-50 hover on #1c1c2b
+0:51-51 on #1c1c2b
+0:52-58 hover on #1c1c2b
+0:59-60 on #1c1c2b
+0:61-61 hover on #1c1c2b
+0:62-62 on #1c1c2b
+0:63-68 hover on #1c1c2b
+0:69-70 on #1c1c2b
+0:71-71 hover on #1c1c2b
+0:72-72 on #1c1c2b
+0:73-78 hover on #1c1c2b
+0:79-79 on #1c1c2b
+1:1-2 mauve
+1:4-4 mauve bold
+1:7-9 mauve bold
+1:11-14 mauve bold
+1:16-17 mauve bold
+1:19-21 mauve bold
+1:23-27 mauve bold
+1:29-32 mauve bold
+1:34-69 mauve
+1:70-70 on surface
+1:71-71 yellow on surface bold
+1:72-72 on surface
+1:73-73 mauve
+1:74-74 on surface
+1:75-75 on surface bold
+1:76-76 on surface
+1:77-78 mauve
+2:0-0 on #252536
+2:1-1 mauve
+2:27-33 dim
+2:35-41 dim
+2:43-48 dim
+2:50-50 dim
+2:52-56 dim
+2:58-58 dim
+2:60-63 dim
+2:65-68 dim
+2:70-72 dim
+2:74-76 dim
+2:78-78 mauve
+2:79-79 on #252536
+3:1-1 mauve
+3:62-62 dim
+3:64-68 dim
+3:70-72 dim
+3:74-76 dim
+3:78-78 mauve
+4:1-1 mauve
+4:3-3 yellow
+4:5-8 yellow
+4:10-11 yellow
+4:13-15 yellow
+4:17-23 yellow
+4:25-26 yellow
+4:28-30 yellow
+4:32-39 yellow
+4:41-42 yellow
+4:44-45 yellow
+4:47-49 yellow
+4:51-53 yellow
+4:55-58 yellow
+4:78-78 mauve
+5:1-1 mauve
+5:78-78 mauve
+6:1-1 mauve
+6:3-6 yellow
+6:8-11 yellow
+6:13-16 yellow
+6:18-21 yellow
+6:23-25 yellow
+6:27-30 yellow
+6:32-38 yellow
+6:40-41 yellow
+6:43-46 yellow
+6:48-58 yellow
+6:60-61 yellow
+6:63-64 yellow
+6:66-69 yellow
+6:71-72 yellow
+6:78-78 mauve
+7:1-1 mauve
+7:3-33 yellow
+7:78-78 mauve
+8:1-1 mauve
+8:78-78 mauve
+9:1-1 mauve
+9:3-3 green on added
+9:4-4 on added
+9:5-8 green on added
+9:9-9 on added
+9:10-11 green on added
+9:12-12 on added
+9:13-15 green on added
+9:16-16 on added
+9:17-19 green on added
+9:20-20 on added
+9:21-21 green on added
+9:22-22 on added
+9:23-27 green on added
+9:28-28 on added
+9:29-31 green on added
+9:32-32 on added
+9:33-38 green on added
+9:39-39 on added
+9:40-43 green on added
+9:44-44 on added
+9:45-49 green on added
+9:50-50 on added
+9:51-52 green on added
+9:53-53 on added
+9:54-56 green on added
+9:57-57 on added
+9:58-58 green on added
+9:59-59 on added
+9:60-65 green on added
+9:66-76 on added
+9:78-78 mauve
+10:1-1 mauve
+10:78-78 mauve
+11:1-1 mauve
+11:78-78 mauve
+12:1-1 mauve
+12:78-78 mauve
+13:1-1 mauve
+13:78-78 mauve
+14:1-1 mauve
+14:78-78 mauve
+15:1-1 mauve
+15:3-5 dim
+15:7-10 dim
+15:12-13 dim
+15:15-19 dim
+15:21-21 dim
+15:23-26 dim
+15:28-29 dim
+15:31-34 dim
+15:36-42 dim
+15:44-45 dim
+15:47-51 dim
+15:53-59 dim
+15:61-64 dim
+15:66-67 dim
+15:69-71 dim
+15:78-78 mauve
+16:1-1 mauve
+16:3-11 dim
+16:13-15 dim
+16:17-23 dim
+16:25-29 dim
+16:31-39 dim
+16:41-44 dim
+16:46-47 dim
+16:49-55 dim
+16:57-61 dim
+16:63-64 dim
+16:66-70 dim
+16:72-76 dim
+16:78-78 mauve
+17:1-1 mauve
+17:3-7 dim
+17:9-11 dim
+17:13-17 dim
+17:19-23 dim
+17:78-78 mauve
+18:1-1 mauve
+18:78-78 mauve
+19:1-1 mauve
+19:3-4 dim
+19:6-8 dim
+19:10-19 dim
+19:21-25 dim
+19:27-30 dim
+19:32-38 dim
+19:40-43 dim
+19:45-49 dim
+19:51-55 dim
+19:57-59 dim
+19:61-74 dim
+19:78-78 mauve
+20:1-1 mauve
+20:3-3 green
+20:5-8 green
+20:10-11 green
+20:13-15 green
+20:17-19 green
+20:21-21 green
+20:23-27 green
+20:29-31 green
+20:33-38 green
+20:40-43 green
+20:45-49 green
+20:51-52 green
+20:54-56 green
+20:58-58 green
+20:60-65 green
+20:78-78 mauve
+21:1-1 mauve
+21:2-2 on panel
+21:3-3 on surface
+21:4-8 yellow on surface bold
+21:9-14 on surface
+21:15-15 on panel
+21:16-16 on surface
+21:17-17 yellow on surface bold
+21:18-23 on surface
+21:24-24 on panel
+21:25-25 on surface
+21:26-26 yellow on surface bold
+21:27-36 on surface
+21:37-37 on panel
+21:38-38 on surface
+21:39-39 yellow on surface bold
+21:40-46 on surface
+21:47-47 on panel
+21:48-48 on surface
+21:49-49 yellow on surface bold
+21:50-55 on surface
+21:56-66 on panel
+21:67-67 dim on panel
+21:68-68 on panel
+21:69-69 dim on panel
+21:70-70 on panel
+21:71-76 dim on panel
+21:77-77 on panel
+21:78-78 mauve
+22:1-78 mauve
+23:0-0 on #1c1c2b
+23:1-1 on #252536
+23:2-6 #6b635b on #252536 bold
+23:7-7 on #252536
+23:8-11 #5b5e73 on #252536
+23:12-12 on #252536
+23:13-13 on #1c1c2b
+23:14-14 on #252536
+23:15-19 #6b635b on #252536 bold
+23:20-20 on #252536
+23:21-24 #5b5e73 on #252536
+23:25-25 on #252536
+23:26-26 on #1c1c2b
+23:27-27 on #252536
+23:28-28 #6b635b on #252536 bold
+23:29-29 on #252536
+23:30-36 #5b5e73 on #252536
+23:37-37 on #252536
+23:38-38 on #1c1c2b
+23:39-39 on #252536
+23:40-40 #6b635b on #252536 bold
+23:41-41 on #252536
+23:42-47 #5b5e73 on #252536
+23:48-48 on #252536
+23:49-49 on #1c1c2b
+23:50-50 on #252536
+23:51-51 #6b635b on #252536 bold
+23:52-52 on #252536
+23:53-57 #5b5e73 on #252536
+23:58-58 on #252536
+23:59-59 on #1c1c2b
+23:60-60 on #252536
+23:61-61 #6b635b on #252536 bold
+23:62-62 on #252536
+23:63-69 #5b5e73 on #252536
+23:70-70 on #252536
+23:71-79 on #1c1c2b

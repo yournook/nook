@@ -1,10 +1,10 @@
 # Talking with the agent
 
-In the dialog for a new task, go to `Talk with the agent` with `tab` and press `space`. Then the agent does not work alone: its own screen opens in the terminal UI, and you type to it as in any terminal. A prompt is optional. This is the same as `nook run --interactive`, and the agent needs `interactive_args` in `nook.toml`. `i` comes back to a conversation that goes on, also to one that was started by `nook run --interactive`.
+In the dialog for a new task, go to `Talk with the agent` with `tab` and press `space`. Then the agent does not work alone: its own screen opens in the terminal UI, and you type to it as in any terminal. A prompt is optional. This is the same as `nook run --interactive`, and the agent needs `interactive_args` in `nook.toml`. `i` in the details, or `i` and then `t` on the board, comes back to a conversation that goes on, also to one that was started by `nook run --interactive`.
 
 ## A conversation about a task that has stopped
 
-`i` also starts a new conversation about a task that is Needs review, Failed, Error, or Passed. It opens at once, without a dialog.
+The same keys also start a new conversation about a task that is Needs review, Failed, Error, or Passed. It opens at once, without a dialog. On this page, `i` stands for `i` `t` if you are on the board. To talk about the code without a task, go to [the lead](lead.md) of the project.
 
 - **The agent** is that of the last run, in the same worktree and on the same branch, so everything that it changed is there. It is a new session, which does not remember the one before, and it needs `interactive_args` with `{prompt}` in `nook.toml`.
 - **What it is told.** Nook gives it what you asked for, why the task stopped, the gates that did not pass and where their output is, the signals, the last note that an agent left for you, and the reason if you rejected the task. It is asked to read that and to wait for you. [`o`](details.md#what-was-asked) shows all of it.

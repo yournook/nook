@@ -151,7 +151,8 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
                 return show_each(&mut reader, &mut writer, Changing::Usage(watcher)).await;
             }
             Reply::Projects(watcher) => {
-                return show_each(&mut reader, &mut writer, Changing::Projects(watcher)).await;
+                let watcher = Changing::Projects(Box::new(watcher));
+                return show_each(&mut reader, &mut writer, watcher).await;
             }
             Reply::Session(attachment) => {
                 let last = async { Response::SessionEnded };
@@ -230,7 +231,7 @@ async fn follow<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
 /// Something that a client follows as a whole, not by its events.
 enum Changing {
     Usage(Watcher),
-    Projects(ProjectsWatcher),
+    Projects(Box<ProjectsWatcher>),
 }
 
 impl Changing {

@@ -21,7 +21,7 @@
 │ Café à crème brûlée, ガード Café à crème brûlée, ガード Café à crème brûlée, ガード Café à crè…  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   f fix   i talk   t resume   T retry   c recheck   D drop   n new
+  space keys   enter open   f fix   i talk…   t resume   T retry   c recheck   D drop   n new
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -138,8 +138,8 @@
 23:15-19 bold
 23:28-28 bold
 23:36-36 bold
-23:45-45 bold
-23:56-56 bold
-23:66-66 bold
-23:78-78 bold
-23:87-87 bold
+23:46-46 bold
+23:57-57 bold
+23:67-67 bold
+23:79-79 bold
+23:88-88 bold

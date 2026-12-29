@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  U update   space keys   q close   i talk   t resume   o task        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   U update   p pull request   D drop
+  space keys   enter open   i talk…   U update   p pull request   D drop
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -156,11 +156,11 @@
 23:15-19 dim
 23:21-24 dim
 23:28-28 dim
-23:30-33 dim
-23:37-37 dim
-23:39-44 dim
-23:48-48 dim
-23:50-53 dim
-23:55-61 dim
-23:65-65 dim
-23:67-70 dim
+23:30-34 dim
+23:38-38 dim
+23:40-45 dim
+23:49-49 dim
+23:51-54 dim
+23:56-62 dim
+23:66-66 dim
+23:68-71 dim

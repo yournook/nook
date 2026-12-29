@@ -31,7 +31,7 @@
     ┃  space keys   q close   t resume   O GitHub   o task   D drop       j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   f fix   p pull request   i talk   D drop   t resume   n new   o task
+  space keys   enter open   f fix   p pull request   i talk…   D drop   t resume   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -275,12 +275,12 @@
 33:38-41 dim
 33:43-49 dim
 33:53-53 dim
-33:55-58 dim
-33:62-62 dim
-33:64-67 dim
-33:71-71 dim
-33:73-78 dim
-33:82-82 dim
-33:84-86 dim
-33:90-90 dim
-33:92-95 dim
+33:55-59 dim
+33:63-63 dim
+33:65-68 dim
+33:72-72 dim
+33:74-79 dim
+33:83-83 dim
+33:85-87 dim
+33:91-91 dim
+33:93-96 dim

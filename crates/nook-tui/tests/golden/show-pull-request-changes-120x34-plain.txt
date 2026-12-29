@@ -31,7 +31,7 @@
     ┃  space keys   q close   tab next   t resume   X close PR   o task   D drop  j k reason  ctrl+d ctrl+u scroll ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   f fix   i talk   X close PR   D drop   t resume   n new   o task
+  space keys   enter open   f fix   i talk…   X close PR   D drop   t resume   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -305,15 +305,15 @@
 33:28-28 dim
 33:30-32 dim
 33:36-36 dim
-33:38-41 dim
-33:45-45 dim
-33:47-51 dim
-33:53-54 dim
-33:58-58 dim
-33:60-63 dim
-33:67-67 dim
-33:69-74 dim
-33:78-78 dim
-33:80-82 dim
-33:86-86 dim
-33:88-91 dim
+33:38-42 dim
+33:46-46 dim
+33:48-52 dim
+33:54-55 dim
+33:59-59 dim
+33:61-64 dim
+33:68-68 dim
+33:70-75 dim
+33:79-79 dim
+33:81-83 dim
+33:87-87 dim
+33:89-92 dim

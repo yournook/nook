@@ -10,7 +10,7 @@ use nook_core::account::AccountList;
 use nook_core::config::Kind;
 use nook_core::event::Event;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{Response, TaskActivity};
+use nook_core::protocol::{LeadMark, Response, TaskActivity};
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{NotClosed, Task, TaskId, TaskState};
 use nook_core::ui_settings::{InUse, Said, Setting};
@@ -29,6 +29,7 @@ use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
 use crate::last::Last;
+use crate::lead_talk::LeadTalk;
 use crate::machine::Machine;
 use crate::motion::Motion;
 use crate::new_project::NewProject;
@@ -44,6 +45,7 @@ use crate::session::Command;
 use crate::sign_in::SignIn;
 use crate::space::{Spaces, ToFollow};
 use crate::talk::Talk;
+use crate::talk_to::TalkTo;
 use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::{Hue, Theme};
@@ -268,6 +270,8 @@ pub(crate) enum Bottom {
     Find(Field),
     /// The field for a command.
     Command(Field),
+    /// The question who `i` talks to, which one more key answers.
+    TalkTo(TalkTo),
 }
 
 /// How the tasks are laid out.
@@ -287,8 +291,7 @@ impl Layout {
     }
 }
 
-#[derive(Debug)]
-#[cfg_attr(test, derive(Clone))]
+#[cfg_attr(test, derive(Clone, Debug))]
 pub(crate) struct App {
     /// The projects, and which one has its board shown. What is below belongs to the
     /// shown one, or is not about a project.
@@ -311,7 +314,15 @@ pub(crate) struct App {
     /// The conversation that is open in place of the details of its task, which are
     /// behind it.
     pub(crate) talk: Option<Talk>,
-    /// What has to be done to the terminal of the agent, until it is done.
+    /// The conversation with a lead that is open over the board or over the list of projects,
+    /// never together with [`Self::talk`]. It is boxed, so that the state of the UI stays small.
+    pub(crate) lead: Option<Box<LeadTalk>>,
+    /// When the lead that the user typed to was gone, or when they typed last to one that is not
+    /// there.
+    pub(crate) unheard: Option<SystemTime>,
+    /// What each lead does that an agent can be, as the daemon told it last.
+    pub(crate) leads: Vec<LeadMark>,
+    /// What has to be done to the terminal of the agent or the lead, until it is done.
     pub(crate) to_session: Vec<Command>,
     /// The dialog that asks before something is done, over everything else.
     pub(crate) form: Option<Form>,
@@ -421,6 +432,9 @@ impl App {
             closed: None,
             details: None,
             talk: None,
+            lead: None,
+            unheard: None,
+            leads: Vec::new(),
             to_session: Vec::new(),
             form: None,
             behind: None,
@@ -839,8 +853,8 @@ impl App {
 
     /// Opens the conversation of a task that the user has just made.
     pub(crate) fn open_followed(&mut self, id: TaskId) {
-        if self.list_has_keys() {
-            // The conversation does not open over the list of projects.
+        if self.list_has_keys() || self.lead.is_some() {
+            // The conversation opens neither over the list of projects nor over one with a lead.
             self.bottom = Bottom::Message(waits_for_you(id));
         } else {
             self.open_talk(id);
@@ -877,7 +891,7 @@ impl App {
         self.menu = None;
         self.command_for = None;
         self.search = None;
-        if matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+        if self.bottom.asks() {
             self.bottom = Bottom::Keys;
         }
         // The dialogs are about a task of the board that is left.
@@ -955,19 +969,19 @@ impl App {
     /// text that [`fold`] makes the same match.
     pub(crate) fn find(&mut self, text: &str, forward: bool) {
         let needle = fold(text);
-        let (order, from) = match &self.closed {
-            Some(closed) => {
-                let tasks = self.spaces.closed().into_iter();
-                (tasks.map(|(card, _)| card).collect(), closed.selected)
+        if self.closed.is_some() {
+            if !self.find_closed(&needle, forward) {
+                self.bottom = Bottom::Wrong(format!("Nothing in this list has \"{text}\" in it."));
             }
-            None => (self.board().in_list_order(), self.spaces.selected()),
-        };
-        let found = around(order, from, forward).into_iter().find(|&card| {
+            return;
+        }
+        let order = self.board().in_list_order();
+        let mut order = around(order, self.spaces.selected(), forward).into_iter();
+        let found = order.find(|&card| {
             let found = self.spaces.find(card);
             found.is_some_and(|(_, overview)| contains(overview, &needle, self.now()))
         });
         match found {
-            Some(card) if self.closed.is_some() => self.select_closed(card),
             Some(card) => self.choose(card),
             None => {
                 self.bottom = Bottom::Wrong(format!("No task has \"{text}\" in it."));
@@ -989,13 +1003,13 @@ pub(crate) fn around<T: PartialEq>(mut all: Vec<T>, from: Option<T>, forward: bo
 
 /// What is said about a conversation that was not opened.
 pub(crate) fn waits_for_you(task: TaskId) -> String {
-    format!("The agent of task {task} waits for you. i opens the conversation.")
+    format!("The agent of task {task} waits for you. On the board, i t opens the conversation.")
 }
 
 /// Whether the number, the prompt, the reason (as it is shown on the card and below the
 /// board, and as it was recorded), or the branch of the task has `needle`, which is folded,
 /// in it.
-fn contains(overview: &Task, needle: &str, now: Now<'_>) -> bool {
+pub(crate) fn contains(overview: &Task, needle: &str, now: Now<'_>) -> bool {
     let has = |text: &str| fold(text).contains(needle);
     has(&overview.id.to_string())
         || has(&fit_reason(overview, now, usize::MAX, true))

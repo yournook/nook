@@ -31,7 +31,7 @@
                      │
                      │
   + add a project    │
-  space keys   n new
+  space keys   i talk…   n new
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -211,5 +211,9 @@
 33:13-13 on panel
 33:14-14 on surface
 33:15-15 yellow on surface bold
-33:16-20 on surface
-33:21-119 on panel
+33:16-22 on surface
+33:23-23 on panel
+33:24-24 on surface
+33:25-25 yellow on surface bold
+33:26-30 on surface
+33:31-119 on panel

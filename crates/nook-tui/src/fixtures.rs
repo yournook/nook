@@ -26,6 +26,7 @@ use ratatui::layout::Rect;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::app::{App, Update};
+use crate::asker::{Answer, Ask, Got, Then};
 use crate::canvas::Canvas;
 use crate::fixtures::answers::Asked;
 use crate::parts::{Look, control};
@@ -56,6 +57,7 @@ mod groups;
 mod history;
 mod input;
 mod issue;
+mod lead;
 mod left;
 mod limit_wait;
 mod look_at;
@@ -621,6 +623,14 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
             key => KeyCode::Char(key).into(),
         };
         app.event(Event::Key(key));
+    }
+    // No conversation is over.
+    let is_kept = |ask: &mut Ask| matches!(ask.then, Then::Kept { .. });
+    let kept: Vec<_> = app.asks.extract_if(.., is_kept).collect();
+    for Ask { then, .. } in kept {
+        let leads = Vec::new();
+        let got = Ok(Got::Response(Response::Leads { leads }));
+        app.answered(Answer { then, got });
     }
     if let Some((form, asked)) = app.asks.pop().map(answers::asked)
         && matches!(

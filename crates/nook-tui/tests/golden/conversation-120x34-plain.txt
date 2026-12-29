@@ -1,0 +1,192 @@
+ nook shop group of 2  ? help                                               8 need you  5/8 running  1 queued  3 closed
+                     │
+  Pr┏━ ◆  conversation 2 · lead of shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 3
+    ┃ over for 1m                                                                                                  ┃──
+▌ 1 ┃                                                                                                              ┃ ─╮
+▌   ┃ > Which task is next?                                                                                        ┃… │
+▌   ┃                                                                                                              ┃  │
+▌   ┃ Task 18 has to be looked at first.                                                                           ┃──╯
+▌   ┃                                                                                                              ┃
+▌   ┃                                                                                                              ┃ ─╮
+▌   ┃                                                                                                              ┃… │
+▌   ┃                                                                                                              ┃  │
+    ┃                                                                                                              ┃──╯
+  2 ┃                                                                                                              ┃
+    ┃                                                                                                              ┃ ─╮
+    ┃                                                                                                              ┃  │
+  3 ┃                                                                                                              ┃  │
+    ┃                                                                                                              ┃──╯
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃───╮
+    ┃                                                                                                              ┃   │
+    ┃                                                                                                              ┃…  │
+    ┃                                                                                                              ┃s  │
+    ┃  q back   / find                                                                                  j k scroll ┃…  │
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+  + add a project    │
+  space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
+--- styles
+0:1-4 dim
+0:6-9 dim
+0:11-15 dim
+0:17-18 dim
+0:20-20 dim
+0:23-23 dim
+0:25-28 dim
+0:76-76 dim
+0:78-81 dim
+0:83-85 dim
+0:88-90 dim
+0:92-98 dim
+0:101-101 dim
+0:103-108 dim
+0:111-111 dim
+0:113-118 dim
+1:21-21 dim
+2:2-3 dim
+2:4-5 bold
+2:7-7 bold
+2:10-21 bold
+2:23-23 bold
+2:25-25 bold
+2:27-30 bold
+2:32-33 bold
+2:35-38 bold
+2:40-106 bold
+2:108-108 bold
+2:110-110 bold
+2:112-112 bold
+2:114-115 bold
+2:117-117 dim
+3:4-4 bold
+3:6-9 dim
+3:11-13 dim
+3:15-16 dim
+3:115-115 bold
+3:116-117 dim
+4:0-0 dim
+4:2-2 dim
+4:4-4 bold
+4:115-115 bold
+4:117-118 dim
+5:0-0 dim
+5:4-4 bold
+5:115-115 bold
+5:116-116 dim
+5:118-118 dim
+6:0-0 dim
+6:4-4 bold
+6:115-115 bold
+6:118-118 dim
+7:0-0 dim
+7:4-4 bold
+7:115-115 bold
+7:116-118 dim
+8:0-0 dim
+8:4-4 bold
+8:115-115 bold
+9:0-0 dim
+9:4-4 bold
+9:115-115 bold
+9:117-118 dim
+10:0-0 dim
+10:4-4 bold
+10:115-115 bold
+10:116-116 dim
+10:118-118 dim
+11:0-0 dim
+11:4-4 bold
+11:115-115 bold
+11:118-118 dim
+12:4-4 bold
+12:115-115 bold
+12:116-118 dim
+13:2-2 dim
+13:4-4 bold
+13:115-115 bold
+14:4-4 bold
+14:115-115 bold
+14:117-118 dim
+15:4-4 bold
+15:115-115 bold
+15:118-118 dim
+16:2-2 dim
+16:4-4 bold
+16:115-115 bold
+16:118-118 dim
+17:4-4 bold
+17:115-115 bold
+17:116-118 dim
+18:4-4 bold
+18:115-115 bold
+19:4-4 bold
+19:115-115 bold
+20:4-4 bold
+20:115-115 bold
+21:4-4 bold
+21:115-115 bold
+22:4-4 bold
+22:115-115 bold
+23:4-4 bold
+23:115-115 bold
+24:4-4 bold
+24:115-115 bold
+25:4-4 bold
+25:115-115 bold
+26:4-4 bold
+26:115-115 bold
+26:116-119 dim
+27:4-4 bold
+27:115-115 bold
+27:119-119 dim
+28:4-4 bold
+28:115-115 bold
+28:116-116 dim
+28:119-119 dim
+29:4-4 bold
+29:115-115 bold
+29:116-116 dim
+29:119-119 dim
+30:4-4 bold
+30:7-7 bold
+30:16-16 bold
+30:104-104 dim
+30:106-106 dim
+30:108-113 dim
+30:115-115 bold
+30:116-116 dim
+30:119-119 dim
+31:4-115 bold
+31:116-119 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 dim
+33:8-11 dim
+33:15-19 dim
+33:21-24 dim
+33:28-28 dim
+33:30-36 dim
+33:40-40 dim
+33:42-47 dim
+33:51-51 dim
+33:53-57 dim
+33:61-61 dim
+33:63-69 dim
+33:73-73 dim
+33:75-78 dim
+33:82-82 dim
+33:84-89 dim
+33:93-93 dim
+33:95-97 dim
+33:101-101 dim
+33:103-106 dim

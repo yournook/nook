@@ -1,6 +1,7 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ............................................................
 ............................................................
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccc...
@@ -9,15 +10,14 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ..hhhhhhhhhhhhhhhhhhhhhhhhhhh.iiiiiiiiiiiiiiiiiiiiiiiiiii...
 ..jjjjjjjjjjjjjjjjjjjjjjjjjjj.kkkkkkkkkkkkkkkkkkkkkkkkkkk...
 ..lllllllllllllllllllllllllll.mmmmmmmmmmmmmmmmmmmmmmmmmmm...
-..nnnnnnnnnnnnnnnnnnnnnnnnnnn.ooooooooooooooooooooooooooo...
-..bbbbbbbbbbbbbbbbbbbbbbbbbbb.ppppppppppppppppppppppppppp...
-..qqqqqqqqqqqqqqqqqqqqqqqqqqq.ppppppppppppppppppppppppppp...
-..rrrrrrrrrrrrrrrrrrrrrrrrrrr.ppppppppppppppppppppppppppp...
+..bbbbbbbbbbbbbbbbbbbbbbbbbbb.nnnnnnnnnnnnnnnnnnnnnnnnnnn...
+..ooooooooooooooooooooooooooo.ppppppppppppppppppppppppppp...
+..qqqqqqqqqqqqqqqqqqqqqqqqqqq.rrrrrrrrrrrrrrrrrrrrrrrrrrr...
+..............................rrrrrrrrrrrrrrrrrrrrrrrrrrr...
+..............................rrrrrrrrrrrrrrrrrrrrrrrrrrr...
 ............................................................
 ..............................sssssssssssssssssssssssssss...
 ..............................ttttttttttttttttttttttttttt...
-............................................................
-............................................................
 ............................................................
 ............................................................
 ............................................................
@@ -27,37 +27,37 @@ a click: menu None
   wheel: 
 b click: menu None; details of 18; pane List; item None; text from None
   wheel: 
-c click: chosen Some(TaskId(16)); menu None
+c click: bottom TalkTo(TalkTo { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")), group: None }); menu None
   wheel: 
 d click: menu None; form Some(Act(Approve, TaskId(18)))
   wheel: 
-e click: chosen Some(TaskId(15)); menu None
+e click: chosen Some(TaskId(16)); menu None
   wheel: 
 f click: menu None; form Some(Act(Reject, TaskId(18)))
   wheel: 
-g click: menu None; form Some(New); asks for ["Agents"]
+g click: chosen Some(TaskId(15)); menu None
   wheel: 
-h click: bottom Message("Starting a conversation about task 18."); menu None; asks for ["Talk"]
+h click: menu None; form Some(Act(Recheck, TaskId(18)))
   wheel: 
-i click: bottom Find(Field { text: "", at: 0, kind: Line, columns: 18446744073709551615, first: 0 }); menu None
+i click: menu None; form Some(New); asks for ["Agents"]
   wheel: 
-j click: menu None; form Some(Act(Recheck, TaskId(18)))
+j click: menu None; form Some(Act(Drop, TaskId(18)))
   wheel: 
-k click: bottom Command(Field { text: "", at: 0, kind: Line, columns: 18446744073709551615, first: 0 }); menu None
+k click: bottom Find(Field { text: "", at: 0, kind: Line, columns: 18446744073709551615, first: 0 }); menu None
   wheel: 
-l click: menu None; form Some(Act(Drop, TaskId(18)))
+l click: menu None; form Some(Act(Resume, TaskId(18))); asks for ["Task"]
   wheel: 
-m click: menu None; help Some(Columns)
+m click: bottom Command(Field { text: "", at: 0, kind: Line, columns: 18446744073709551615, first: 0 }); menu None
   wheel: 
-n click: menu None; form Some(Act(Resume, TaskId(18))); asks for ["Task"]
+n click: menu None; help Some(Columns)
   wheel: 
-o click: menu None; closed, chosen Some(TaskId(9))
+o click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; menu None; asks for ["Open"]
   wheel: 
-p click: projects have keys: true; menu None
+p click: menu None; asks for ["Kept"]; closed, chosen Some(TaskId(9))
   wheel: 
-q click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; menu None; asks for ["Open"]
+q click: menu None; number Some(Asked(TaskId(18), 52))
   wheel: 
-r click: menu None; number Some(Asked(TaskId(18), 52))
+r click: projects have keys: true; menu None
   wheel: 
 s click: menu None; usage true; asks for ["RefreshUsage"]
   wheel: 

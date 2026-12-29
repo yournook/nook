@@ -13,25 +13,25 @@
                      │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
                      │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
-                     │                   │ Sort the searc… │ │ Fix the crash when the… │
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ task 18                             move                                go                                     │
-│  enter     open                      h l       column                    tab       next that needs you         │
-│  a         approve all 5 reasons     j k       card                      shift+tab the one before              │
-│  r         reject                    gg G      first, last card          n         new task                    │
-│  i         talk to the agent         ctrl+d/u  3 cards down, up          /         find a task                 │
-│  c         run the gates again       0-9       a task by its number      :         type a command              │
-│  D         drop                                                          ?         what it all means           │
-│  t         resume the conversation                                       v         closed tasks                │
-│  o         what was asked                                                ctrl+p    projects                    │
-│  O         issue #52 on GitHub                                           b         hide or show the list       │─────╮
-│  P         show issue #52                                                ctrl+j/k  next, previous project      │     │
+│  enter     open                      h l       column                    i         talk to an agent or a l…    │
+│  a         approve all 5 reasons     j k       card                      tab       next that needs you         │
+│  r         reject                    gg G      first, last card          shift+tab the one before              │
+│  c         run the gates again       ctrl+d/u  3 cards down, up          n         new task                    │
+│  D         drop                      0-9       a task by its number      /         find a task                 │
+│  t         resume the conversation                                       :         type a command              │
+│  o         what was asked                                                ?         what it all means           │
+│  O         issue #52 on GitHub                                           v         closed tasks                │
+│  P         show issue #52                                                ctrl+p    projects                    │
+│                                                                          b         hide or show the list       │─────╮
+│                                                                          ctrl+j/k  next, previous project      │     │
 │                                                                          u         usage of your plan          │  …  │
 │                                                                          q q       leave nook                  │les  │
 │                                                                                                                │as…  │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   t resume   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -208,70 +208,64 @@
 14:75-81 dim
 14:83-84 dim
 14:86-87 dim
-15:21-21 dim
-15:41-41 dim
-15:59-59 dim
-15:61-61 dim
-15:63-65 bold
-15:67-69 bold
-15:71-75 bold
-15:77-80 bold
-15:82-85 bold
-15:87-87 dim
-16:0-1 bold
-16:3-6 bold
-16:8-10 bold
-16:12-14 bold
-16:16-17 bold
-16:19-22 bold
-16:24-113 bold
+15:0-1 bold
+15:3-6 bold
+15:8-10 bold
+15:12-14 bold
+15:16-17 bold
+15:19-22 bold
+15:24-113 bold
+16:0-0 bold
+16:2-5 bold
+16:7-8 bold
+16:38-41 bold
+16:74-75 bold
+16:113-113 bold
 17:0-0 bold
-17:2-5 bold
-17:7-8 bold
-17:38-41 bold
-17:74-75 bold
+17:3-7 bold
+17:13-16 bold
+17:39-39 bold
+17:41-41 bold
+17:49-54 dim
+17:75-75 bold
 17:113-113 bold
 18:0-0 bold
-18:3-7 bold
-18:13-16 bold
+18:3-3 bold
 18:39-39 bold
 18:41-41 bold
-18:49-54 dim
+18:49-52 dim
 18:75-77 bold
 18:113-113 bold
 19:0-0 bold
 19:3-3 bold
-19:39-39 bold
-19:41-41 bold
-19:49-52 dim
+19:39-40 bold
+19:42-42 bold
+19:49-54 dim
+19:56-59 dim
+19:61-64 dim
 19:75-83 bold
 19:113-113 bold
 20:0-0 bold
 20:3-3 bold
-20:39-40 bold
-20:42-42 bold
-20:49-54 dim
-20:56-59 dim
-20:61-64 dim
+20:39-46 bold
+20:49-49 dim
+20:51-55 dim
+20:57-61 dim
+20:63-64 dim
 20:75-75 bold
 20:113-113 bold
 21:0-0 bold
 21:3-3 bold
-21:39-46 bold
+21:39-41 bold
 21:49-49 dim
-21:51-55 dim
-21:57-61 dim
-21:63-64 dim
+21:51-54 dim
+21:56-57 dim
+21:59-61 dim
+21:63-68 dim
 21:75-75 bold
 21:113-113 bold
 22:0-0 bold
 22:3-3 bold
-22:39-41 bold
-22:49-49 dim
-22:51-54 dim
-22:56-57 dim
-22:59-61 dim
-22:63-68 dim
 22:75-75 bold
 22:113-113 bold
 23:0-0 bold
@@ -287,11 +281,9 @@
 25:75-80 bold
 25:113-113 bold
 26:0-0 bold
-26:3-3 bold
 26:75-75 bold
 26:113-113 bold
 27:0-0 bold
-27:3-3 bold
 27:75-82 bold
 27:85-89 dim
 27:91-98 dim
@@ -327,8 +319,8 @@
 33:28-28 bold
 33:40-40 bold
 33:51-51 bold
-33:60-60 bold
-33:72-72 bold
-33:81-81 bold
-33:92-92 bold
-33:100-100 bold
+33:61-61 bold
+33:73-73 bold
+33:82-82 bold
+33:93-93 bold
+33:101-101 bold

@@ -31,7 +31,7 @@
     ┃  space keys   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   f fix   i talk   t resume   T retry   U update   c recheck   D drop   n new   o task
+  space keys   enter open   f fix   i talk…   t resume   T retry   U update   c recheck   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -296,18 +296,18 @@
 33:28-28 dim
 33:30-32 dim
 33:36-36 dim
-33:38-41 dim
-33:45-45 dim
-33:47-52 dim
-33:56-56 dim
-33:58-62 dim
-33:66-66 dim
-33:68-73 dim
-33:77-77 dim
-33:79-85 dim
-33:89-89 dim
-33:91-94 dim
-33:98-98 dim
-33:100-102 dim
-33:106-106 dim
-33:108-111 dim
+33:38-42 dim
+33:46-46 dim
+33:48-53 dim
+33:57-57 dim
+33:59-63 dim
+33:67-67 dim
+33:69-74 dim
+33:78-78 dim
+33:80-86 dim
+33:90-90 dim
+33:92-95 dim
+33:99-99 dim
+33:101-103 dim
+33:107-107 dim
+33:109-112 dim

@@ -443,7 +443,7 @@ fn a_dialog_names_the_machine_where_it_would_name_this_computer() {
         ),
         (
             "machine-help",
-            "~/.nook/nook.toml on deploy@build-server-17.".to_owned(),
+            "deploy@build-server-17.europe.exam… is for every project.".to_owned(),
         ),
     ] {
         let screen = shown(name);

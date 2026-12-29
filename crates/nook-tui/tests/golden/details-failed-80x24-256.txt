@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  f fix   space keys   q close   tab next   i talk   t resume         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk   t resume   T retry   c recheck
+  space keys   enter open   f fix   i talk…   t resume   T retry   c recheck
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -247,14 +247,14 @@
 23:30-32 241
 23:34-34 on 234
 23:36-36 241 bold
-23:38-41 241
-23:43-43 on 234
-23:45-45 241 bold
-23:47-52 241
-23:54-54 on 234
-23:56-56 241 bold
-23:58-62 241
-23:64-64 on 234
-23:66-66 241 bold
-23:68-74 241
-23:76-79 on 234
+23:38-42 241
+23:44-44 on 234
+23:46-46 241 bold
+23:48-53 241
+23:55-55 on 234
+23:57-57 241 bold
+23:59-63 241
+23:65-65 on 234
+23:67-67 241 bold
+23:69-75 241
+23:77-79 on 234

@@ -8,7 +8,7 @@ pub mod clock;
 pub mod conflicts;
 mod hint;
 pub mod history;
-mod lead;
+pub mod lead;
 mod patience;
 mod refusal;
 pub mod ssh;

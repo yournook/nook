@@ -9,6 +9,7 @@ use nook_core::protocol::{GroupId, GroupName, ProjectGroup, ProjectList};
 use nook_core::task::{Task, TaskId};
 
 use crate::app::{App, Board, Bottom, Group, around};
+use crate::closed::Closed;
 use crate::last::Last;
 use crate::project_form::Change;
 use crate::space::{Counts, Space, Spaces};
@@ -508,7 +509,7 @@ impl App {
         if let Some(task) = self.spaces.sync_group(stays) {
             self.open_followed(task);
         }
-        let closed = self.closed.as_ref().and_then(|closed| closed.selected);
+        let closed = self.closed.as_ref().and_then(Closed::card);
         if let Some(card) = closed.filter(|_| !self.is_pinned()) {
             self.turn_to(card.space);
         }
@@ -555,6 +556,7 @@ impl App {
         if before.is_some_and(|before| !self.spaces.has(before)) {
             self.choosing = (!self.spaces.is_empty()).then(|| self.spaces.shown_entry());
         }
+        self.fit_lead();
         gone
     }
 
@@ -565,6 +567,7 @@ impl App {
             let shown = self.spaces.shown();
             (shown.project.clone(), shown.label.clone())
         };
+        self.leads.clone_from(&list.leads);
         let had_projects = !self.spaces.is_empty();
         let listed = list.projects.iter();
         let projects: Vec<_> = { listed }

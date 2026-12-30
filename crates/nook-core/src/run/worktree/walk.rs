@@ -4,7 +4,7 @@
 //! costs neither open files nor the stack of the thread, see [`Descent`].
 
 use std::ffi::{CStr, CString};
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsFd, OwnedFd};
 
 use rustix::fs::{Dir, FileType, Mode, openat};
 use rustix::io::Errno;
@@ -33,10 +33,8 @@ pub(crate) fn is_below(dir: &OwnedFd, name: &CStr) -> Result<bool, Errno> {
             way.leave();
             continue;
         };
-        let inside = match openat(way.here()?, &next, NO_LINK, Mode::empty()) {
-            Ok(inside) => inside,
-            Err(error) if is_no_directory(kind, error) => continue,
-            Err(error) => return Err(error),
+        let Some(inside) = open(way.here()?, &next, kind)? else {
+            continue;
         };
         let Some(inner) = read(&inside, name)? else {
             return Ok(true);
@@ -47,10 +45,13 @@ pub(crate) fn is_below(dir: &OwnedFd, name: &CStr) -> Result<bool, Errno> {
     Ok(false)
 }
 
-/// Whether the `error` of opening something as a directory only says that it is none. Not every
-/// file system says what an entry is. If this one said that it is a directory, that is gone.
-fn is_no_directory(kind: FileType, error: Errno) -> bool {
-    kind == FileType::Unknown && [Errno::NOTDIR, Errno::LOOP].contains(&error)
+/// Opens the directory `name` in `dir`, or gives `None` if it is something else. Not every file
+/// system says what an entry is. If this one said that it is a directory, that is gone.
+fn open(dir: impl AsFd, name: &CStr, kind: FileType) -> Result<Option<OwnedFd>, Errno> {
+    match openat(dir, name, NO_LINK, Mode::empty()) {
+        Err(Errno::NOTDIR | Errno::LOOP) if kind == FileType::Unknown => Ok(None),
+        opened => opened.map(Some),
+    }
 }
 
 /// What in `dir` can be a directory, or `None` if something in it has the name `wanted`.

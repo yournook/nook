@@ -133,7 +133,7 @@ fn cleanable(store: &EventStore, id: TaskId) -> Result<(Task, Trigger), Error> {
     };
     StateChanged::new(task.state, trigger, "checking".to_owned()).map_err(|_| {
         Error::other(format!(
-            "task {id} is {}; only a waiting, queued, passed, failed, or error task can be cleaned",
+            "task {id} is {}; only a waiting or queued task, or one that has ended and is not closed, can be cleaned",
             task.state
         ))
     })?;

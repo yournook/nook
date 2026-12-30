@@ -63,7 +63,7 @@ These rules hold for them:
 1. Nook retries a task by itself no more often than the limit of that task allows, besides the retries that gave way before their agent started. Without a limit, it never does.
 2. A task in Needs review or Passed never moves by itself. Something that a person did to this task moves it, or the merge of its pull request. The one exception is the update of a Passed task [before its pull request opens](#the-pull-request-of-a-later-task), which starts no agent.
 3. While a project is stopped, no automatic retry starts in it.
-4. What cleaning may remove never belongs to a task that runs, that waits for its start or for a decision, or that is in a conversation.
+4. What cleaning may remove never belongs to a task that runs, that waits for its start or for a decision, or that is in a conversation. This is about the worktree, the temporary files, and the processes of a task. The build output that `[worktree] reclaim` names is made again when a gate needs it, so it can also go while a task waits for a decision.
 5. A resumed task becomes Passed only if its gates pass or a person approves it, whatever state it had before.
 6. The same goes for a task whose agent was asked to solve a conflict before the gates, also in a fix of a Passed task. What the run before made is not checked yet.
 
@@ -268,7 +268,7 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 | Order: a priority is taken over through others | Yes | Yes |
 | Order: a new or an urgent task changes none that runs | Yes | Yes |
 | Running again, 1 and 3: automatic retries | Yes | Yes, in [next_start/tests.rs](../crates/nook-core/src/service/scheduler/next_start/tests.rs) |
-| Running again, 2 and 4 | Yes | Through the table. Nook does not clean by itself yet |
+| Running again, 2 and 4 | Yes | Through the table |
 | Running again, 5: a resumed task needs a verdict | Yes | Yes, in [history.rs](../crates/nook-core/src/records/task/history.rs) |
 | Running again, 6: a solving agent needs a verdict | Yes | Yes, in [solve.rs](../crates/nook-core/src/service/scheduler/follow/tests/solve.rs) |
 

@@ -53,8 +53,7 @@ pub const JSON_VERSION: u32 = 2;
 /// open or closed, shows the agent, the scope, each part of what the task was asked, the
 /// whole text that the agent got if it differs, the arguments and variables that Nook added
 /// for its kind, how many operations the agent told Nook about and how many of them were
-/// refused, what it could read of other projects, the notes that it left for you, the check
-/// results, what a step left running, why the task needs review, the changed files, and the log
+/// refused, the notes that it left for you, the check results, what a step left running, why the task needs review, the changed files, and the log
 /// files of that task.
 /// `nook task message` prints the last message of the agent.
 ///

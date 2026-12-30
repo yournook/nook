@@ -794,6 +794,8 @@ impl History {
             ended.remove(last);
         }
         self.interrupted.extend(ended);
+        // Neither does what the run before found.
+        self.goes_on_from = None;
         self.found.risk = None;
         self.found.signals.clear();
         let run = self.runs.last_mut().expect("there is a run");

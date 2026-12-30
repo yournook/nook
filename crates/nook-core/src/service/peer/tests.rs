@@ -60,7 +60,7 @@ fn what_an_agent_started_is_refused_and_everything_else_is_not() {
 /// docs/security-model.md#the-lead-of-a-project
 #[test]
 fn a_lead_may_do_what_a_person_may_and_decides_only_if_its_program_asks() {
-    let decides = Allowed::WithYes("nook task merge 7".to_owned());
+    let decides = Allowed::WithYes("nook task merge 7 --pr 9".to_owned());
     let does_not_ask = (60, Role::Lead { asks: false });
     for id in [60, 61, 62] {
         for lead in [LEAD, does_not_ask] {
@@ -69,7 +69,7 @@ fn a_lead_may_do_what_a_person_may_and_decides_only_if_its_program_asks() {
         assert_eq!(ask(Some(id), &decides, &[TASK, LEAD]), Ok(()));
         let refused = ask(Some(id), &decides, &[TASK, does_not_ask]).unwrap_err();
         assert!(
-            refused.contains("they can run `nook task merge 7` in"),
+            refused.contains("they can run `nook task merge 7 --pr 9` in"),
             "{refused}"
         );
     }
@@ -89,7 +89,7 @@ fn a_process_that_has_ended_or_was_never_known_is_refused() {
         assert!(error.starts_with(ended), "{peer:?}: {error}");
         // It can only be from the lead, or from a person.
         assert_eq!(ask(peer, &Allowed::ToLeads, &[LEAD]), Ok(()), "{peer:?}");
-        let decides = Allowed::WithYes("nook task merge 7".to_owned());
+        let decides = Allowed::WithYes("nook task merge 7 --pr 9".to_owned());
         assert_eq!(ask(peer, &decides, &[LEAD]), Ok(()), "{peer:?}");
         let does_not_ask = (60, Role::Lead { asks: false });
         let error = ask(peer, &decides, &[LEAD, does_not_ask]).unwrap_err();

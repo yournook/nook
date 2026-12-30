@@ -50,8 +50,7 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Fails if there is no such project or task, if the task `id` is not Cleaned or
-    /// Dropped, if a directory cannot be deleted, and if the event store cannot be read.
+    /// Fails if there is no such project or task, if the task `id` is not closed, if a directory cannot be deleted, and if the event store cannot be read.
     pub async fn delete_logs(
         &self,
         project: ProjectName,
@@ -68,8 +67,7 @@ impl Scheduler {
                 let state = store.task(id)?.state;
                 if !state.is_closed() {
                     return Err(Error::other(format!(
-                        "task {id} is {state}; only the logs of a cleaned or dropped task can be \
-                         deleted"
+                        "task {id} is {state}; only the logs of a closed task can be deleted"
                     )));
                 }
                 vec![id]

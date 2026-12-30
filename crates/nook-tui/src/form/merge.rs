@@ -9,13 +9,12 @@ use nook_protocol::task::{TaskId, TaskState};
 use super::{Form, Purpose};
 use crate::action::Action;
 use crate::app::{App, Bottom};
-use crate::canvas::Canvas;
-use crate::form_view::{MISSING_ROWS, Says, draw_chip};
-use crate::parts::{Look, columns};
+use crate::form_view::chips;
+use crate::form_view::says::{MISSING_ROWS, Says};
 use crate::preview::Preview;
 use crate::text::{fit, wrap_words};
 use crate::theme::{Hue, Theme};
-use crate::ui::Does;
+use crate::ui::{Does, Ui};
 
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -51,14 +50,6 @@ impl ForMerge {
     }
 }
 
-impl Form {
-    /// Takes in what would be merged. The method that the user chose stays.
-    pub(super) fn take_merge_plan(&mut self, plan: Result<Box<MergePlan>, String>) {
-        self.merge.plan.take(plan);
-        self.row = self.rows().first().copied();
-    }
-}
-
 impl App {
     /// What is said if the confirmed pull request went into a merge queue.
     pub(super) fn said_of_queue(
@@ -82,11 +73,7 @@ impl App {
     }
 }
 
-pub(super) fn request_for_merge(
-    form: &Form,
-    project: ProjectName,
-    task: TaskId,
-) -> Result<Request, String> {
+pub(super) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
     let plan = form.merge.plan.seen();
     let plan = plan.ok_or("GitHub has just answered. Look at it first.")?;
     let method = plan.methods.get(form.merge.at()).copied();
@@ -102,7 +89,7 @@ pub(super) fn request_for_merge(
 }
 
 /// What is merged where, and what that means for the task, or why it cannot be merged.
-pub(crate) fn merge(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
+pub(crate) fn says(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let mut says = Says {
         title: format!("Merge the pull request of task {task}?"),
@@ -175,24 +162,12 @@ fn method_name(method: MergeMethod) -> &'static str {
 }
 
 /// The ways to merge to choose from, which fit into every dialog.
-pub(crate) fn methods(
-    form: &Form,
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    area: Rect,
-    hits: &mut Vec<(Rect, Does)>,
-) {
-    let marked = form.merge.at();
-    let mut x = area.x;
-    for (index, &method) in form.merge.methods().iter().enumerate() {
-        let chip = format!(" {} ", method_name(method));
-        let chip_area = Rect {
-            x,
-            width: columns(&chip),
-            ..area
-        };
-        draw_chip(canvas, look, chip_area, &chip, index == marked);
-        hits.push((chip_area, Does::Method(method)));
-        x += chip_area.width + 1;
-    }
+pub(crate) fn methods(form: &Form, ui: &mut Ui<'_>, area: Rect) {
+    let methods = form.merge.methods();
+    let names: Vec<&str> = methods.iter().map(|&method| method_name(method)).collect();
+    let does = |at: usize| Does::Method(methods[at]);
+    chips(ui, area, &names, Some(form.merge.at()), does);
 }
+
+#[cfg(test)]
+mod tests;

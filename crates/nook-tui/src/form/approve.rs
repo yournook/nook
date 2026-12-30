@@ -10,7 +10,7 @@ use super::{Form, Known, Purpose};
 use crate::action::Action;
 use crate::app::App;
 use crate::details::{fit_about, kind_of, was_looked_at};
-use crate::form_view::Says;
+use crate::form_view::says::Says;
 use crate::keys::fill;
 use crate::text::{fit, fit_end, width};
 use crate::theme::{Hue, Theme};
@@ -52,14 +52,15 @@ impl App {
 
 /// Every reason why the task needs the user, and how many of them they have not
 /// looked at.
-pub(crate) fn approval(app: &App, task: TaskId, theme: Theme, room: usize, says: &mut Says) {
+pub(crate) fn says(app: &App, task: TaskId, theme: Theme, says: &mut Says) {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
-    let mut after = |line: &str, style| says.after.push((fit(line, room), style));
+    says.title = format!("Approve task {task}?");
+    let room = says.room;
     match app.known(task) {
-        Known::Reading => after("Reading the reasons…", dim),
+        Known::Reading => says.after("Reading the reasons…", dim),
         Known::Failed(failure) => {
             let line = format!("The reasons could not be read: {failure}");
-            after(&line, theme.bold(Hue::Red));
+            says.after(&line, theme.bold(Hue::Red));
         }
         Known::Results(results) => {
             let details = &results.details;
@@ -87,29 +88,32 @@ pub(crate) fn approval(app: &App, task: TaskId, theme: Theme, room: usize, says:
             }
             match (count, left) {
                 (0, _) => {}
-                (_, 0) => after("You have looked at every reason.", text),
+                (_, 0) => says.after("You have looked at every reason.", text),
                 _ => {
                     let line = format!("You have not looked at {left} of {count} (●).");
-                    after(&line, theme.bold(Hue::Text));
+                    says.after(&line, theme.bold(Hue::Text));
                 }
             }
             if signals
                 .iter()
                 .any(|signal| signal.kind == SignalKind::NoteLeft)
             {
-                after("This says that you have read the note of the agent.", text);
+                says.after("This says that you have read the note of the agent.", text);
             }
             let unfinished = unfinished(details);
             for gate in &unfinished {
-                after(gate, theme.bold(Hue::Text));
+                says.after(gate, theme.bold(Hue::Text));
             }
             if !unfinished.is_empty() {
                 let more = "It was not checked to its end. <recheck> gives it more time.";
-                after(&fill(&app.keys(), more), text);
+                says.after(&fill(&app.keys(), more), text);
             }
         }
     }
-    after("Nothing is merged. Merging stays with you.", dim);
-    after("", text);
-    after("Note, if you want to keep one", text);
+    says.after("Nothing is merged. Merging stays with you.", dim);
+    says.after("", text);
+    says.after("Note, if you want to keep one", text);
 }
+
+#[cfg(test)]
+mod tests;

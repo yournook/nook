@@ -7,23 +7,16 @@ use nook_protocol::task::TaskId;
 use super::{Form, Known, Purpose, sentence};
 use crate::action::Action;
 use crate::app::App;
-use crate::field::Field;
-
-/// What the dialog of a recheck says about the gates that did not finish.
-pub(crate) const MORE_TIME: [&str; 3] = [
-    "They run again on the same commit with these limits,",
-    "and go on from where they stopped if they can.",
-    "The other gates keep their results. nook.toml stays.",
-];
+use crate::by_hand;
+use crate::form_view::says::Says;
+use crate::theme::{Hue, Theme};
 
 impl Form {
     fn take_more_time(&mut self, gates: &str) {
         if self.sending || gates == self.first || self.text.text() != self.first {
             return;
         }
-        self.text = Field::lines();
-        self.text.insert(gates);
-        self.text.text().clone_into(&mut self.first);
+        self.fill(gates);
         self.more_time = !gates.is_empty();
         self.row = self.rows().first().copied();
         self.error = None;
@@ -78,11 +71,42 @@ pub(super) fn more_time(text: &str) -> Result<Vec<GateLimit>, String> {
         .collect()
 }
 
-/// [`unfinished`] for `task`, once its results are read.
-pub(crate) fn unfinished_of(app: &App, task: TaskId) -> Vec<String> {
-    match app.known(task) {
-        Known::Results(results) => unfinished(&results.details),
-        Known::Reading | Known::Failed(_) => Vec::new(),
+/// What the dialog says: how much more time the gates get, or that it takes over the commits of a
+/// person, or that they just run again.
+pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, says: &mut Says) {
+    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
+    let known = app.known(task);
+    if form.more_time {
+        says.title = format!("Give task {task} more time?");
+        if let Known::Results(results) = known {
+            for gate in unfinished(&results.details) {
+                says.line(&gate, text);
+            }
+        }
+        let does = [
+            "They run again on the same commit with these limits,",
+            "and go on from where they stopped if they can.",
+            "The other gates keep their results. nook.toml stays.",
+        ];
+        says.lines(&does, text);
+        says.line("An empty field runs every gate again instead.", dim);
+    } else if let Some(found) = app.takes_over(form) {
+        says.title = by_hand::title(task);
+        for (said, hue) in by_hand::says(found, app.worktree_now(form)) {
+            says.line(&said, theme.fg(hue));
+        }
+    } else {
+        says.title = format!("Check task {task} again?");
+        says.line("The gates run again on the same commit.", text);
+        says.line("The agent does not run.", text);
+        match known {
+            Known::Reading => says.line("Reading which gates did not finish…", dim),
+            Known::Failed(why) => {
+                let why = format!("The gates that did not finish could not be read: {why}");
+                says.line(&why, theme.bold(Hue::Red));
+            }
+            Known::Results(_) => {}
+        }
     }
 }
 
@@ -98,3 +122,6 @@ pub(super) fn unfinished(details: &TaskDetails) -> Vec<String> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

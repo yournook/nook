@@ -221,3 +221,6 @@ fn comment_lines(comment: &Comment) -> Vec<(LineKind, String)> {
     }
     lines
 }
+
+#[cfg(test)]
+mod tests;

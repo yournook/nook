@@ -358,9 +358,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
         all.push(section(title, tone, vec![item]));
     }
     let notes = other_notes(details);
-    if !notes.is_empty() {
-        all.push(section("the agent left a note", Tone::Waits, notes));
-    }
+    all.extend(section_of_any("the agent left a note", Tone::Waits, notes));
     all.extend(not_pushed(details).filter(|_| !has_the_push));
     all.extend(kept_output::kept(&details.kept_output));
     let fixed = fixed(results);
@@ -385,9 +383,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     all.extend(decision(details));
     all.extend(operations::operations(details));
     let messages = last_messages(details);
-    if !messages.is_empty() {
-        all.push(section("what the agent said", Tone::Busy, messages));
-    }
+    all.extend(section_of_any("what the agent said", Tone::Busy, messages));
     if let Some(diff) = &details.diff {
         all.push(commits(results, details, fixed.len()));
         all.push(changes(details, diff));
@@ -395,13 +391,15 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     all.extend(relations::start(details));
     all.extend(history::section(details.stops));
     let before = details.logs.iter().filter(|log| !log.is_gate());
-    let before: Vec<Item> = before.map(step).collect();
-    if !before.is_empty() {
-        all.push(section(LOGS, Tone::Busy, before));
-    }
+    all.extend(section_of_any(LOGS, Tone::Busy, before.map(step).collect()));
     let earlier = (1..details.runs).rev().filter(|&run| run != last);
     all.extend(earlier.filter_map(|run| gates(results, run)));
     all
+}
+
+/// A section with `items`, unless there are none.
+fn section_of_any(title: &str, tone: Tone, items: Vec<Item>) -> Option<Section> {
+    (!items.is_empty()).then(|| section(title, tone, items))
 }
 
 fn section(title: &str, tone: Tone, items: Vec<Item>) -> Section {

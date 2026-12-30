@@ -245,11 +245,7 @@ fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown:
     let marks = marks.into_iter().filter(|&(is_so, ..)| is_so);
     let marks_width = 2 * (marks.clone().count() + usize::from(group.is_some()));
     let room = usize::from(row.width.saturating_sub(name_at)).saturating_sub(marks_width);
-    let style = if is_shown {
-        theme.bold(Hue::Text)
-    } else {
-        theme.fg(Hue::Text)
-    };
+    let style = theme.marked(Hue::Text, is_shown);
     let name = group.map_or_else(|| space.label.clone(), |group| group.name.to_string());
     let mut at = x + name_at;
     at += ui.canvas.put(at, y, &fit(&name, room), style);

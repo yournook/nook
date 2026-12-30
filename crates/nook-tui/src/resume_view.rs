@@ -9,13 +9,13 @@ use nook_protocol::task::{LimitStop, Task, TaskState};
 
 use crate::action::Action;
 use crate::app::App;
-use crate::canvas::Canvas;
 use crate::form::Form;
 use crate::form_view::VALUE_AT;
 use crate::keys::fill;
 use crate::resume::Possible;
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
+use crate::ui::{Area as _, Ui};
 use crate::usage::{account_of, still_holds};
 
 use ratatui::layout::Rect;
@@ -246,19 +246,15 @@ fn filled(mut lines: Vec<Line>, rows: usize) -> Vec<Line> {
 }
 
 /// The agent of a resume, which nobody chooses, in the first row of `area`.
-pub(crate) fn agent(form: &Form, canvas: &mut Canvas<'_>, theme: Theme, area: Rect) {
+pub(crate) fn agent(form: &Form, ui: &mut Ui<'_>, mut area: Rect) {
     let (name, about) = match form.resume.possible.plan() {
         Some(Possible::Resume(does)) => (does.agent.as_str(), "  has the conversation"),
         Some(Possible::Neither { .. }) => return,
         _ => ("…", ""),
     };
-    let dim = theme.fg(Hue::Dim);
-    canvas.put(area.x, area.y, "agent", dim);
-    let mut left = area;
-    left.x += VALUE_AT;
-    left.width = area.width.saturating_sub(VALUE_AT);
-    let name = fit(name, usize::from(left.width));
-    let used = canvas.put(left.x, left.y, &name, theme.fg(Hue::Text));
-    let about = fit(about, usize::from(left.width - used));
-    canvas.put(left.x + used, left.y, &about, dim);
+    let (text, dim) = (ui.theme().fg(Hue::Text), ui.theme().fg(Hue::Dim));
+    ui.put(area, "agent", dim);
+    area.take_left(VALUE_AT);
+    ui.put_next(&mut area, name, text);
+    ui.put(area, about, dim);
 }

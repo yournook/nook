@@ -27,12 +27,7 @@ fn with_a_pulled_branch() -> (Task, Results) {
 /// The screen of [`with_a_pulled_branch`], by the name of the picture.
 fn pulled_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let (overview, results) = with_a_pulled_branch();
-    let (tasks, _) = like_the_design();
-    let mut app = app(scheme, tasks);
-    put(&mut app, overview);
-    app.spaces.shown_mut().select(results.details.task.id);
-    app.settle_details();
-    render(&mut app, size.0, size.1);
+    let mut app = beside_the_design(scheme, size, overview);
     open(&mut app, results, &text_like_the_design);
     // Below what was asked is the gate.
     press_keys(&mut app, "jj");

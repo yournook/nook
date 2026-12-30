@@ -51,12 +51,7 @@ fn with_processes_left() -> (Task, Results) {
 fn left_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let details = |keys| {
         let (overview, results) = with_processes_left();
-        let (tasks, _) = like_the_design();
-        let mut app = app(scheme, tasks);
-        put(&mut app, overview);
-        app.spaces.shown_mut().select(results.details.task.id);
-        app.settle_details();
-        render(&mut app, size.0, size.1);
+        let mut app = beside_the_design(scheme, size, overview);
         open(&mut app, results, &text_like_the_design);
         press_keys(&mut app, keys);
         app

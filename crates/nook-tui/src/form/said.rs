@@ -7,10 +7,10 @@ use nook_protocol::pull_request::YOU_DECIDE;
 use nook_protocol::queue::Turn;
 use nook_protocol::status::TaskReport;
 use nook_protocol::task::TaskState;
-use nook_protocol::worktree::{DropOutcome, Ended};
 
 use super::Purpose;
 use super::answers::unexpected;
+use super::drop;
 use crate::action::Action;
 use crate::app::Bottom;
 use crate::keys::fill;
@@ -51,26 +51,6 @@ pub(super) fn but_short(reason: &str) -> String {
 /// Where a task is that is not on the board anymore, for [`fill`].
 pub(crate) const SHOWS_CLOSED: &str = "<closed> shows the closed tasks.";
 
-/// What is said after a task was dropped, also if its teardown did not succeed or files are left.
-pub(super) fn said_of_drop(ended: &Ended<DropOutcome>, keys: &Keys) -> String {
-    let id = ended.task.id;
-    let where_it_is = fill(keys, SHOWS_CLOSED);
-    let text = match &ended.outcome {
-        DropOutcome::Cancelled => format!("Cancelled task {id}. {where_it_is}"),
-        DropOutcome::WorktreeRemoved {
-            saved: Some(commit),
-        } => {
-            let commit = commit.get(..12).unwrap_or(commit);
-            format!("Dropped task {id}. Its uncommitted changes are in commit {commit}.")
-        }
-        _ => format!("Dropped task {id}. {where_it_is}"),
-    };
-    let problems = [&ended.teardown_failure, &ended.left].into_iter().flatten();
-    problems.fold(text, |text, problem| {
-        format!("{text} But {}.", one_line(problem))
-    })
-}
-
 /// What is said after `task` was to stop.
 fn said_of_stop(task: &TaskReport) -> Bottom {
     let id = task.id;
@@ -97,7 +77,7 @@ pub(crate) fn said(purpose: Purpose, response: &Response, goes_on: bool, keys: &
             let text = format!("Task {id} is in pull request #{number}. {merges}");
             return Bottom::Message(text);
         }
-        Response::TaskDropped(ended) => (ended.task.as_ref(), Some(said_of_drop(ended, keys))),
+        Response::TaskDropped(ended) => (ended.task.as_ref(), Some(drop::said(ended, keys))),
         Response::IssueOpened(opened) => {
             let number = opened.issue.number;
             return Bottom::done(match purpose.task() {

@@ -4,16 +4,12 @@
 use nook_protocol::task::{Task, TaskId};
 
 use crate::app::App;
-use crate::canvas::Canvas;
 use crate::form::{Form, Purpose};
-use crate::form_view::{WIDTH, centered, draw_chip, field};
-use crate::parts::{
-    Button, Look, buttons, columns, edge_hint, error_below_list, out_of_view, row_ground, scrolled,
-};
+use crate::form_view::{chips, find_row, finder, foot};
+use crate::parts::{Button, out_of_view, scrolled};
 use crate::schedule::PRIORITIES;
-use crate::text::fit;
 use crate::theme::{Hue, Theme};
-use crate::ui::{Does, Ui};
+use crate::ui::{Area as _, Does, Ui};
 
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
@@ -42,32 +38,16 @@ pub(crate) fn says(app: &App, form: &Form, theme: Theme) -> Vec<(String, Style)>
 }
 
 /// The priorities to choose from, which fit into every dialog.
-pub(crate) fn priorities(
-    form: &Form,
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    area: Rect,
-    hits: &mut Vec<(Rect, Does)>,
-) {
-    let mut x = area.x;
-    for priority in PRIORITIES {
-        let chip = format!(" {priority} ");
-        let chip_area = Rect {
-            x,
-            width: columns(&chip),
-            ..area
-        };
-        let is_marked = priority == form.schedule.priority;
-        draw_chip(canvas, look, chip_area, &chip, is_marked);
-        hits.push((chip_area, Does::Priority(priority)));
-        x += chip_area.width + 1;
-    }
+pub(crate) fn priorities(form: &Form, ui: &mut Ui<'_>, area: Rect) {
+    let names = PRIORITIES.map(|priority| priority.to_string());
+    let mut all = PRIORITIES.iter();
+    let marked = all.position(|&priority| priority == form.schedule.priority);
+    let does = |at: usize| Does::Priority(PRIORITIES[at]);
+    chips(ui, area, &names, marked, does);
 }
 
-/// Says in `area` which tasks the one of the dialog waits for: one with its title, and more
-/// with their numbers.
-pub(crate) fn earlier(app: &App, form: &Form, canvas: &mut Canvas<'_>, look: Look, area: Rect) {
-    let theme = look.theme;
+/// The tasks that the task of the dialog waits for.
+pub(crate) fn earlier(app: &App, form: &Form, ui: &mut Ui<'_>, area: Rect) {
     let chosen: Vec<TaskId> = form.schedule.after.iter().copied().collect();
     let live = &app.spaces.shown().live;
     let (said, hue) = match chosen[..] {
@@ -81,9 +61,8 @@ pub(crate) fn earlier(app: &App, form: &Form, canvas: &mut Canvas<'_>, look: Loo
             (format!("tasks {}", ids.join(", ")), Hue::Text)
         }
     };
-    canvas.fill(area, theme.ground(Hue::Surface));
-    let room = usize::from(area.width.saturating_sub(2));
-    canvas.put(area.x + 1, area.y, &fit(&said, room), theme.fg(hue));
+    ui.fill(area, Hue::Surface);
+    ui.put(area.inset(), &said, ui.theme().fg(hue));
 }
 
 /// Draws the list in the middle of `screen`. Returns where the cursor belongs.
@@ -93,105 +72,68 @@ pub(crate) fn draw(
     ui: &mut Ui<'_>,
     screen: Rect,
 ) -> Option<(u16, u16)> {
-    let look = app.look_on_top();
-    let theme = look.theme;
-    let width = WIDTH.min(screen.width.saturating_sub(4));
-    let height = HEIGHT.min(screen.height);
-    if width < 12 || height <= OTHER_ROWS {
+    if screen.height <= OTHER_ROWS {
         return None;
     }
-    let frame = centered(screen, width, height);
-    let mut ui = ui.within(frame);
     let title = match form.purpose {
         Purpose::Act(_, task) => format!("Task {task} starts after"),
         _ => "The new task starts after".to_owned(),
     };
     let title = app.titled(&title, None);
-    ui.form(screen, frame, (&title, Hue::Blue));
-    let Ui { canvas, hits, .. } = &mut ui;
-    let row = |y: u16| Rect {
-        x: frame.x + 2,
-        y: frame.y + y,
-        width: width - 4,
-        height: 1,
-    };
-    canvas.put(frame.x + 2, frame.y + 1, "find", theme.fg(Hue::Dim));
-    let find = Rect {
-        x: frame.x + 7,
-        width: width - 9,
-        ..row(1)
-    };
     let tasks = app.tasks_to_wait_for(form);
     let at = App::place_in_list(form, &tasks);
-    let (error, room) = error_below_list(form.error.as_deref(), width - 4, height - OTHER_ROWS);
-    let visible = usize::from(room);
+    let error = form.error.as_deref();
+    let mut finder = finder(ui, screen, &title, (HEIGHT, OTHER_ROWS), error)?;
+    let ui = &mut finder.ui;
+    let dim = ui.theme().fg(Hue::Dim);
     let list = form.schedule.list.as_mut()?;
     let hint = "a word of the title, a state, or a number";
-    let cursor = field(canvas, theme, find, &mut list.find, hint);
+    let cursor = find_row(ui, finder.rest.row(0), Hue::Dim, &mut list.find, hint);
+    let visible = usize::from(finder.listed);
     list.first = scrolled(list.first, Some(at..=at), visible, tasks.len());
     let first = list.first;
+    finder.rest.take_top(2);
+    let mut rows = finder.rest.take_top(finder.listed);
     if tasks.is_empty() {
         let says = if list.find.text().trim().is_empty() {
             "There is no other open task."
         } else {
             "No open task matches."
         };
-        canvas.put(frame.x + 2, frame.y + 3, says, theme.fg(Hue::Dim));
+        ui.put(rows, says, dim);
     }
-    for ((index, task), y) in tasks.iter().enumerate().skip(first).take(visible).zip(3..) {
+    for (index, task) in tasks.iter().enumerate().skip(first).take(visible) {
         let is_chosen = form.schedule.after.contains(&task.id);
-        draw_task(task, is_chosen, index == at, canvas, look, row(y));
-        hits.push((row(y), Does::After(task.id)));
+        let row = rows.take_top(1);
+        draw_task(task, is_chosen, index == at, ui, row);
+        ui.hits.push((row, Does::After(task.id)));
     }
-    let hint = out_of_view(first, visible, tasks.len());
-    edge_hint(canvas, frame, &hint, theme);
-    let errors_at = height - 2 - u16::try_from(error.len()).unwrap_or(0);
-    for (line, y) in error.iter().zip(errors_at..) {
-        canvas.put(frame.x + 2, frame.y + y, line, theme.bold(Hue::Red));
-    }
-    let bottom = row(height - 2);
+    ui.hint(finder.frame, &out_of_view(first, visible, tasks.len()));
     let all = [
         Button::new(KeyCode::Enter, "enter", "done").filled(Hue::Blue),
         Button::new(KeyCode::Char(' '), "space", "choose"),
         Button::new(KeyCode::Esc, "esc", "back"),
     ];
-    let used = buttons(canvas, look, bottom, &all, hits);
-    let room = usize::from(bottom.width.saturating_sub(used + 1));
     let count = form.schedule.after.len();
-    let hint = fit(&format!("↑ ↓  move   {count} chosen"), room);
-    canvas.put(bottom.x + used + 1, bottom.y, &hint, theme.fg(Hue::Dim));
+    let hint = format!("↑ ↓  move   {count} chosen");
+    foot(ui, finder.last, &all, &hint);
     cursor
 }
 
-/// Draws `task` in its `row` of the list: whether it is chosen, its number, its title, and
-/// its state.
-fn draw_task(
-    task: &Task,
-    is_chosen: bool,
-    is_marked: bool,
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    row: Rect,
-) {
-    let theme = look.theme;
-    row_ground(canvas, look, row, is_marked);
-    let style = |hue| {
-        if is_marked {
-            theme.bold(hue)
-        } else {
-            theme.fg(hue)
-        }
-    };
+/// One task of the list, with a mark if it is among the chosen ones.
+fn draw_task(task: &Task, is_chosen: bool, is_marked: bool, ui: &mut Ui<'_>, mut row: Rect) {
+    let theme = ui.theme();
+    ui.row_ground(row, is_marked);
+    let state = row.take_right(STATE_WIDTH);
     let mark = if is_chosen { "[x]" } else { "[ ]" };
-    canvas.put(row.x, row.y, mark, style(Hue::Text));
+    ui.put_next(&mut row, mark, theme.marked(Hue::Text, is_marked));
+    row.take_left(1);
     let number = format!("{:>4}", task.id.get());
-    canvas.put(row.x + 4, row.y, &number, style(Hue::Yellow));
-    let title_at = row.x + 5 + columns(&number);
-    let state_at = row.right().saturating_sub(STATE_WIDTH);
-    let room = usize::from(state_at.saturating_sub(title_at + 1));
-    canvas.put(title_at, row.y, &fit(&task.title(), room), style(Hue::Text));
-    if state_at > title_at {
-        let state = task.state.words();
-        canvas.put(state_at, row.y, &state, theme.fg(Hue::Dim));
+    ui.put_next(&mut row, &number, theme.marked(Hue::Yellow, is_marked));
+    row.take_left(1);
+    if !row.is_empty() {
+        ui.put(state, &task.state.words(), theme.fg(Hue::Dim));
     }
+    row.take_right(1);
+    ui.put(row, &task.title(), theme.marked(Hue::Text, is_marked));
 }

@@ -5,7 +5,7 @@
 
 use nook_protocol::prompt::Expected;
 use nook_protocol::protocol::Response;
-use nook_protocol::task::TaskId;
+use nook_protocol::task::{Task, TaskId};
 
 use crate::action::Action;
 use crate::app::{App, Bottom};
@@ -13,14 +13,17 @@ use crate::by_hand::ForTakeOver;
 use crate::field::Field;
 use crate::group_task::ForGroup;
 use crate::issues::{Picker, Way};
+use crate::preview::Answer;
 use crate::reader::Reading;
 use crate::resume::ForResume;
 use crate::schedule::Schedule;
+use crate::ui_settings::Keys;
 use crate::{no_resume, prompt_form};
 
 mod answers;
 pub(crate) mod approve;
 mod ask;
+pub(crate) mod drop;
 pub(crate) mod fix;
 pub(crate) mod issue;
 mod keys;
@@ -152,29 +155,12 @@ impl Form {
     /// `first` is what Nook puts into the field, and `typed` is what the user wrote
     /// for it already, which replaces that.
     fn new(number: u64, purpose: Purpose, first: &str, typed: &str) -> Self {
-        let is_line = purpose.has_one_line();
-        let field_with = |text: &str| {
-            let mut field = if is_line {
-                Field::line()
-            } else {
-                Field::lines()
-            };
-            field.insert(text);
-            field
-        };
-        let field = field_with(first);
-        let first = field.text().to_owned();
-        let field = if typed.is_empty() {
-            field
-        } else {
-            field_with(typed)
-        };
         let mut form = Self {
             number,
             purpose,
             row: None,
-            first,
-            text: field,
+            first: String::new(),
+            text: Field::lines(),
             branch: Field::line(),
             suggested: String::new(),
             scope: Field::line(),
@@ -202,8 +188,25 @@ impl Form {
             sending: false,
             place: 0,
         };
-        form.row = form.rows().first().copied();
+        form.fill(first);
+        if !typed.is_empty() {
+            let first = form.first.clone();
+            form.fill(typed);
+            form.first = first;
+        }
+        form.keep_a_row();
         form
+    }
+
+    /// Puts `text` into the field, as what is there before the user writes anything.
+    pub(crate) fn fill(&mut self, text: &str) {
+        self.text = if self.purpose.has_one_line() {
+            Field::line()
+        } else {
+            Field::lines()
+        };
+        self.text.insert(text);
+        self.text.text().clone_into(&mut self.first);
     }
 
     pub(crate) fn task(&self) -> Option<TaskId> {
@@ -263,60 +266,61 @@ impl Form {
         }
     }
 
+    /// What the dialog shows before it can be confirmed, if the daemon has to say that first.
+    fn preview(&self) -> Option<&dyn Answer> {
+        Some(match self.purpose {
+            Purpose::Act(Action::Resume | Action::Retry, _) => &self.resume.possible,
+            Purpose::Act(Action::PullRequest, _) => &self.pull_request.plan,
+            Purpose::Act(Action::Merge, _) => &self.merge.plan,
+            Purpose::Act(Action::Fix, _) => &self.fix.plan,
+            Purpose::Issue(_) => &self.issue.draft,
+            Purpose::New | Purpose::Act(..) => return None,
+        })
+    }
+
+    pub(crate) fn preview_mut(&mut self) -> Option<&mut dyn Answer> {
+        Some(match self.purpose {
+            Purpose::Act(Action::Resume | Action::Retry, _) => &mut self.resume.possible,
+            Purpose::Act(Action::PullRequest, _) => &mut self.pull_request.plan,
+            Purpose::Act(Action::Merge, _) => &mut self.merge.plan,
+            Purpose::Act(Action::Fix, _) => &mut self.fix.plan,
+            Purpose::Issue(_) => &mut self.issue.draft,
+            Purpose::New | Purpose::Act(..) => return None,
+        })
+    }
+
     /// Whether there is nothing to confirm: the dialog cannot say yet what would be done, or
     /// nothing can be.
     pub(crate) fn waits_for_plan(&self) -> bool {
-        match self.purpose {
-            Purpose::Act(Action::Resume, _) => {
-                self.resume.possible.said.is_none() || self.resume.has_no_way()
-            }
-            Purpose::Act(Action::PullRequest, _) => self.pull_request.plan.said.is_none(),
-            Purpose::Act(Action::Merge, _) => self.merge.plan.said.is_none(),
-            Purpose::Act(Action::Fix, _) => self.fix.plan.said.is_none(),
-            Purpose::Issue(_) => self.issue.draft.said.is_none(),
-            Purpose::New | Purpose::Act(..) => false,
-        }
+        // Only a retry that began as a resume has a preview.
+        let is_retry = matches!(self.purpose, Purpose::Act(Action::Retry, _));
+        let waits = self.preview().is_some_and(|preview| !preview.is_there());
+        !is_retry && (waits || self.resume.has_no_way())
     }
 
     /// Whether the daemon said what is missing for what the dialog is about.
     pub(crate) fn lacks_something(&self) -> bool {
-        self.pull_request.plan.is_refused()
-            || self.merge.plan.is_refused()
-            || self.fix.plan.is_refused()
-            || self.resume.possible.is_refused()
-            || self.issue.draft.is_refused()
+        self.preview().is_some_and(Answer::is_refused)
     }
 
-    /// Whether `response` is what the dialog shows before it is confirmed.
-    fn is_plan(&self, response: &Response) -> bool {
-        matches!(
-            (self.purpose, response),
-            (
-                Purpose::Act(Action::PullRequest, _),
-                Response::PullRequestPlan(_)
-            ) | (Purpose::Act(Action::Merge, _), Response::MergePlan(_))
-                | (Purpose::Act(Action::Fix, _), Response::FixPlan(_))
-                | (Purpose::Act(Action::Resume, _), Response::TaskDetails(_))
-                | (Purpose::Issue(_), Response::IssueDraft(_))
-        )
-    }
-
-    /// Takes in what the dialog would do, or why nothing can be done.
-    fn take_plan(&mut self, plan: Result<Response, String>) {
+    /// Takes in what the dialog would do. Gives back what is no answer to what it asked.
+    fn take_plan(&mut self, plan: Response) -> Option<Response> {
         match (self.purpose, plan) {
-            (_, Ok(Response::PullRequestPlan(plan))) => self.take_pull_request_plan(Ok(plan)),
-            (_, Ok(Response::MergePlan(plan))) => self.take_merge_plan(Ok(plan)),
-            (_, Ok(Response::FixPlan(plan))) => self.take_fix_plan(Ok(plan)),
-            (_, Ok(Response::TaskDetails(details))) => self.take_possible(Ok(&details)),
-            (_, Ok(Response::IssueDraft(draft))) => self.take_issue_draft(Ok(draft)),
-            // Only a plan comes here.
-            (_, Ok(_)) => {}
-            (Purpose::Act(Action::Merge, _), Err(error)) => self.take_merge_plan(Err(error)),
-            (Purpose::Act(Action::Fix, _), Err(error)) => self.take_fix_plan(Err(error)),
-            (Purpose::Act(Action::Resume, _), Err(error)) => self.take_possible(Err(error)),
-            (Purpose::Issue(_), Err(error)) => self.take_issue_draft(Err(error)),
-            (_, Err(error)) => self.take_pull_request_plan(Err(error)),
+            (Purpose::Act(Action::PullRequest, _), Response::PullRequestPlan(plan)) => {
+                self.take_pull_request_plan(plan);
+            }
+            (Purpose::Act(Action::Merge, _), Response::MergePlan(plan)) => {
+                self.merge.plan.take(plan);
+            }
+            (Purpose::Act(Action::Fix, _), Response::FixPlan(plan)) => self.take_fix_plan(plan),
+            (Purpose::Act(Action::Resume, _), Response::TaskDetails(details)) => {
+                self.take_possible(&details);
+            }
+            (Purpose::Issue(_), Response::IssueDraft(draft)) => self.take_issue_draft(draft),
+            (_, other) => return Some(other),
         }
+        self.keep_a_row();
+        None
     }
 
     /// Goes to the first row if the dialog does not have the one with the keys anymore.
@@ -396,47 +400,9 @@ impl App {
             self.bottom = Bottom::Wrong("There is no task here.".to_owned());
             return;
         };
-        let (id, state) = (overview.id, overview.state);
+        let id = overview.id;
         if !action.is_possible(overview) {
-            let done = action.done();
-            let is_about_the_verdict = matches!(action, Action::Recheck | Action::Update);
-            let what_is_missing = match action {
-                Action::PullRequest => overview.commit_to_push().err(),
-                Action::Merge => overview.pull_request_to_merge().err(),
-                Action::Close => overview.pull_request_to_close().err(),
-                _ => None,
-            };
-            let why = if let Some(error) = what_is_missing {
-                sentence(&error.to_string())
-            } else if action == Action::Prompt {
-                prompt_form::why_not(overview, &self.keys())
-            } else if action == Action::NoResume {
-                no_resume::why_not(id)
-            } else if action == Action::Fix {
-                format!("Nothing is wrong with task {id} that its agent could fix.")
-            } else if action == Action::Update
-                && let Some(conflict) = overview.base_conflict()
-                && Action::Fix.is_possible(overview)
-            {
-                let conflict = sentence(&conflict.describe());
-                format!("{conflict}. A fix lets the agent of task {id} solve that first.")
-            } else if action == Action::Update
-                && overview.base_conflict().is_none()
-                && !overview.may_need_update()
-            {
-                format!("Task {id} has the last changes of the tasks that it needs.")
-            } else if is_about_the_verdict && overview.rejection().is_some() {
-                format!("You rejected task {id}, so it cannot be {done}.")
-            } else if let Some(before) = overview.lost().filter(|_| is_about_the_verdict) {
-                format!(
-                    "Task {id} was {} before its conversation could not go on, so it cannot be \
-                     {done}.",
-                    before.state
-                )
-            } else {
-                format!("Task {id} is {state}, so it cannot be {done}.")
-            };
-            self.bottom = Bottom::Wrong(why);
+            self.bottom = Bottom::Wrong(why_not(action, overview, &self.keys()));
             return;
         }
         let first = match action {
@@ -448,14 +414,13 @@ impl App {
         let number = overview.pull_request.as_ref().map(|open| open.number);
         let schedule = Schedule::of(overview);
         self.open_form(Purpose::Act(action, id), &first, text);
-        if let Some(form) = self.form.as_mut().filter(|_| action == Action::Change) {
-            form.schedule = schedule;
-        }
-        if let Some(form) = self.form.as_mut().filter(|_| action == Action::Close) {
-            form.closes = number;
-        }
-        if let Some(form) = self.form.as_mut().filter(|_| action == Action::Prompt) {
-            form.expects = expects;
+        if let Some(form) = &mut self.form {
+            match action {
+                Action::Change => form.schedule = schedule,
+                Action::Close => form.closes = number,
+                Action::Prompt => form.expects = expects,
+                _ => {}
+            }
         }
     }
 
@@ -495,6 +460,49 @@ impl App {
             Known::Results(results) => results.details.agent.clone(),
             Known::Reading | Known::Failed(_) => None,
         }
+    }
+}
+
+/// Why the task does not allow `action`, and what the person can do instead.
+fn why_not(action: Action, overview: &Task, keys: &Keys) -> String {
+    let (id, state, done) = (overview.id, overview.state, action.done());
+    let what_is_missing = match action {
+        Action::PullRequest => overview.commit_to_push().err(),
+        Action::Merge => overview.pull_request_to_merge().err(),
+        Action::Close => overview.pull_request_to_close().err(),
+        _ => None,
+    };
+    if let Some(error) = what_is_missing {
+        return sentence(&error.to_string());
+    }
+    let is_about_the_verdict = matches!(action, Action::Recheck | Action::Update);
+    match action {
+        Action::Prompt => return prompt_form::why_not(overview, keys),
+        Action::NoResume => return no_resume::why_not(id),
+        Action::Fix => {
+            return format!("Nothing is wrong with task {id} that its agent could fix.");
+        }
+        Action::Update => match overview.base_conflict() {
+            Some(conflict) if Action::Fix.is_possible(overview) => {
+                let conflict = sentence(&conflict.describe());
+                return format!("{conflict}. A fix lets the agent of task {id} solve that first.");
+            }
+            None if !overview.may_need_update() => {
+                return format!("Task {id} has the last changes of the tasks that it needs.");
+            }
+            _ => {}
+        },
+        _ => {}
+    }
+    if is_about_the_verdict && overview.rejection().is_some() {
+        format!("You rejected task {id}, so it cannot be {done}.")
+    } else if let Some(before) = overview.lost().filter(|_| is_about_the_verdict) {
+        let was = before.state;
+        format!(
+            "Task {id} was {was} before its conversation could not go on, so it cannot be {done}."
+        )
+    } else {
+        format!("Task {id} is {state}, so it cannot be {done}.")
     }
 }
 

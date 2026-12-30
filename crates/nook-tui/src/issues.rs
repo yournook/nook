@@ -156,8 +156,7 @@ impl Form {
     /// Shows the text of `issue`, or what the user made of it before. The branch gets its
     /// name from the title, unless the user has typed one, also for another issue.
     fn show_issue(&mut self, issue: Issue) {
-        let mut text = Field::lines();
-        text.insert(&issue.text());
+        let text = Field::lines().with(&issue.text());
         text.text().clone_into(&mut self.first);
         self.text = self.picker.drafts.remove(&issue.number).unwrap_or(text);
         self.suggest_branch(BranchName::for_issue(&issue).as_str());

@@ -3,7 +3,7 @@
 
 use nook_client::by_hand::{DECIDED_BEFORE, in_the_way, lost_commits, new_commits};
 use nook_protocol::by_hand::{ByHand, WorktreeNow};
-use nook_protocol::task::Task;
+use nook_protocol::task::{Task, TaskId};
 
 use crate::action::Action;
 use crate::app::App;
@@ -36,8 +36,8 @@ pub(crate) fn note(overview: &Task) -> Option<String> {
     overview.by_hand.as_ref()?.note()
 }
 
-pub(crate) fn title(overview: &Task) -> String {
-    format!("Check task {} as its branch is now?", overview.id)
+pub(crate) fn title(task: TaskId) -> String {
+    format!("Check task {task} as its branch is now?")
 }
 
 /// What the dialog says, each line with its color.

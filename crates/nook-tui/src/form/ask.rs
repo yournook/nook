@@ -2,20 +2,13 @@
 
 use nook_protocol::board::Group;
 use nook_protocol::event::Verdict;
-use nook_protocol::pattern::PathPattern;
 use nook_protocol::protocol::Request;
-use nook_protocol::scheduler::{NewTask, Work};
 
-use super::fix::request_for_fix;
-use super::issue::request_for_issue;
-use super::merge::request_for_merge;
-use super::pull_request::request_for_pull_request;
 use super::recheck::more_time;
-use super::{Form, Known, Purpose, Row};
+use super::{Form, Known, Purpose, Row, fix, issue, merge, new_task, pull_request};
 use crate::action::Action;
 use crate::app::{App, Link};
 use crate::asker::{Ask, Then, Want};
-use crate::issues::Way;
 use crate::project_group::Card;
 use crate::prompt_form;
 
@@ -34,38 +27,31 @@ impl App {
     /// Finds out what a pull request, a merge, a fix, or an issue would
     /// be, or whether a task can be resumed, if `form` is for one.
     pub(super) fn ask_for_plan(&mut self, form: &mut Form) {
-        let error = self.ensure_same_version().err();
-        let can_ask = error.is_none();
         let project = self.spaces.shown().project.clone();
         let request = match form.purpose {
             Purpose::Issue(task) => {
-                form.issue.draft.said = error.map(Err);
                 let run = form.issue.run;
                 Request::DraftIssue { project, task, run }
             }
             Purpose::Act(Action::Fix, task) => {
-                form.fix.plan.said = error.map(Err);
+                let adds = 0;
                 Request::PlanFix {
                     project,
                     task,
-                    adds: 0,
+                    adds,
                 }
             }
             // The record of the conversation can be gone since the details were read.
-            Purpose::Act(Action::Resume, task) => {
-                form.resume.possible.said = error.map(Err);
-                Request::ShowTask { project, task }
-            }
-            Purpose::Act(Action::PullRequest, task) => {
-                form.pull_request.plan.said = error.map(Err);
-                Request::PlanPullRequest { project, task }
-            }
-            Purpose::Act(Action::Merge, task) => {
-                form.merge.plan.said = error.map(Err);
-                Request::PlanMerge { project, task }
-            }
+            Purpose::Act(Action::Resume, task) => Request::ShowTask { project, task },
+            Purpose::Act(Action::PullRequest, task) => Request::PlanPullRequest { project, task },
+            Purpose::Act(Action::Merge, task) => Request::PlanMerge { project, task },
             Purpose::New | Purpose::Act(..) => return,
         };
+        let error = self.ensure_same_version().err();
+        let can_ask = error.is_none();
+        if let Some(preview) = form.preview_mut() {
+            preview.reset(error);
+        }
         if can_ask {
             let then = Then::Plan { form: form.number };
             self.asks.push(Ask::daemon(request, then));
@@ -122,7 +108,6 @@ impl App {
         }
     }
 
-    #[expect(clippy::too_many_lines, reason = "it has one arm for each action")]
     fn request(&self, form: &Form) -> Result<Request, String> {
         self.ensure_same_version()?;
         let project = self.spaces.shown().project.clone();
@@ -134,38 +119,10 @@ impl App {
         };
         let (action, task) = match form.purpose {
             Purpose::Act(action, task) => (action, task),
-            Purpose::Issue(task) => return request_for_issue(form, project, task),
+            Purpose::Issue(task) => return issue::request(form, project, task),
             Purpose::New => {
-                if is_empty && !form.talks {
-                    return Err("The prompt is empty.".to_owned());
-                }
-                let scope = form.scope.text().split_whitespace();
-                let scope: Result<Vec<PathPattern>, _> = scope.map(str::parse).collect();
-                let scope = scope.map_err(|error| error.to_string())?;
-                form.ensure_agent(&self.spaces.shown().label)?;
-                // Without one, the daemon makes the same name from the title of the issue
-                // and adds a number if it is taken.
-                let branch = form.own_branch().map(str::to_owned);
-                let issue = match &form.way {
-                    Way::Issue(issue) => Some(issue.clone()),
-                    Way::Write | Way::Pick => None,
-                };
-                let work = if form.talks {
-                    Work::Conversation((!is_empty).then(|| text.to_owned()))
-                } else {
-                    Work::Prompt(text.to_owned())
-                };
-                return Ok(Request::Run(NewTask {
-                    project,
-                    branch,
-                    agent: agent(),
-                    scope,
-                    work,
-                    issue,
-                    title: None,
-                    after: form.schedule.after.iter().copied().collect(),
-                    priority: form.schedule.priority,
-                }));
+                let label = &self.spaces.shown().label;
+                return new_task::request(form, project, label, agent());
             }
         };
         Ok(match action {
@@ -235,9 +192,9 @@ impl App {
                     agent: agent(),
                 }
             }
-            Action::Fix => return request_for_fix(form, project, task, agent()),
-            Action::PullRequest => return request_for_pull_request(form, project, task),
-            Action::Merge => return request_for_merge(form, project, task),
+            Action::Fix => return fix::request(form, project, task, agent()),
+            Action::PullRequest => return pull_request::request(form, project, task),
+            Action::Merge => return merge::request(form, project, task),
             Action::Close => Request::ClosePullRequest {
                 project,
                 task,

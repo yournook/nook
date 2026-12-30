@@ -52,26 +52,7 @@ fn change(app: &mut App, number: u64, id: u64, change: StateChanged) {
 }
 
 fn to(state: TaskState) -> StateChanged {
-    StateChanged {
-        from: TaskState::Verifying,
-        to: state,
-        reason: "changed".to_owned(),
-        decision: None,
-        retry: None,
-        interrupted: false,
-        resumes: false,
-        or_anew: false,
-        conversation_gone: false,
-        agent_in_doubt: false,
-        back_from: None,
-        more_time: Vec::new(),
-        usage_limit: None,
-        unused: None,
-        failure: None,
-        auto_retry: false,
-        limit_step: None,
-        stopped_by: None,
-    }
+    changed_state(TaskState::Verifying, state)
 }
 
 /// Tells the app whether the agent of task 1 of the space `number` waits.

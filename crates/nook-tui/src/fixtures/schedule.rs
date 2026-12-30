@@ -7,7 +7,6 @@ use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::app::{App, Bottom};
-use crate::form::Purpose;
 use crate::theme::Scheme;
 use crate::ui::Does;
 
@@ -127,23 +126,6 @@ fn confirm_change(app: &mut App, task: u64) -> Reschedule {
     }
 }
 
-/// The daemon answers the change that was asked for with the task `changed`.
-#[track_caller]
-fn answer_change(app: &mut App, changed: Task) {
-    let (form, asked) = answers::asked(app.asks.pop().unwrap());
-    let Asked::Do(project, purpose, _) = asked else {
-        panic!("{asked:?}");
-    };
-    assert!(matches!(purpose, Purpose::Act(..)));
-    let response = Response::Task(changed.into());
-    app.answered(answers::done(
-        form,
-        project,
-        purpose,
-        Ok(Box::new(response)),
-    ));
-}
-
 /// What a new task has that `enter` sends: its text, its earlier tasks, and its priority.
 #[track_caller]
 fn confirm_new(app: &mut App) -> (String, Vec<TaskId>, Priority) {
@@ -250,7 +232,7 @@ fn the_priority_and_the_earlier_tasks_of_a_task_are_changed_together() {
         agent: None,
     };
     assert_eq!(change, expected);
-    answer_change(
+    answers::now_is(
         &mut app,
         named_task(4, "Test the login page", TaskState::Waiting, &[3]),
     );
@@ -488,7 +470,7 @@ fn the_wheel_scrolls_a_dialog_without_a_list() {
 fn a_task_that_waits_for_nothing_after_the_change_starts() {
     let mut app = start(6, &["C", "x"]);
     confirm_change(&mut app, 6);
-    answer_change(
+    answers::now_is(
         &mut app,
         named_task(6, "Use the new parser", TaskState::Preparing, &[]),
     );

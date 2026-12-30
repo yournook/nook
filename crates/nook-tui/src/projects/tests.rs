@@ -1,7 +1,7 @@
 use std::time::UNIX_EPOCH;
 
 use nook_protocol::board::Group;
-use nook_protocol::event::{Event, RecordedEvent, StateChanged};
+use nook_protocol::event::{Event, RecordedEvent};
 use nook_protocol::protocol::{Request, Response, Snapshot};
 use nook_protocol::pull_request::PullRequestCheckOutcome;
 use nook_protocol::task::{Task, TaskState};
@@ -55,34 +55,7 @@ fn is_marked(app: &App, project: &str) -> bool {
 
 /// A task of `number`'s project goes to `to`.
 fn becomes(app: &mut App, number: u64, task: u64, to: TaskState) {
-    let event = Event::StateChanged(StateChanged {
-        from: Running,
-        to,
-        reason: "changed".to_owned(),
-        decision: None,
-        retry: None,
-        interrupted: false,
-        resumes: false,
-        or_anew: false,
-        conversation_gone: false,
-        agent_in_doubt: false,
-        back_from: None,
-        more_time: Vec::new(),
-        usage_limit: None,
-        unused: None,
-        failure: None,
-        auto_retry: false,
-        limit_step: None,
-        stopped_by: None,
-    });
-    let recorded = RecordedEvent {
-        seq: 2,
-        task: id(task),
-        recorded_at: UNIX_EPOCH,
-        event,
-    };
-    let message = Response::Event(Box::new(recorded));
-    app.daemon(number, Update::Message(message));
+    app.daemon(number, to_state(task, to));
 }
 
 /// The first row of the screen that has `needle`, which must be there.

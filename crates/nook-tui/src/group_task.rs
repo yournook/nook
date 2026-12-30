@@ -7,15 +7,13 @@ use nook_client::text::one_line;
 use nook_protocol::task::TaskId;
 
 use crate::app::App;
-use crate::canvas::Canvas;
 use crate::form::{Form, Purpose, Row};
 use crate::form_view::chips;
 use crate::issues::{Listing, Picker, Way};
-use crate::parts::Look;
 use crate::project_group::Card;
 use crate::space::Space;
 use crate::text::fit;
-use crate::ui::Does;
+use crate::ui::{Does, Ui};
 
 use ratatui::layout::Rect;
 
@@ -299,19 +297,13 @@ impl App {
     }
 
     /// Draws the projects of the group to choose from in `area`.
-    pub(crate) fn draw_projects(
-        &self,
-        canvas: &mut Canvas<'_>,
-        look: Look,
-        area: Rect,
-        hits: &mut Vec<(Rect, Does)>,
-    ) {
+    pub(crate) fn draw_projects(&self, ui: &mut Ui<'_>, area: Rect) {
         let spaces = self.spaces.on_the_board();
         let shown = self.spaces.shown().number;
         let at = spaces.iter().position(|space| space.number == shown);
         let names: Vec<&str> = spaces.iter().map(|space| space.label.as_str()).collect();
         let does = |index: usize| Does::InProject(spaces[index].number);
-        chips(canvas, look, area, (&names, at), does, hits);
+        chips(ui, area, &names, at, does);
     }
 
     /// The `title` of a dialog about `task`. On the board of a group, it names the project.

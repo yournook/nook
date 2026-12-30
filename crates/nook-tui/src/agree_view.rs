@@ -146,11 +146,7 @@ fn draw_list(
         };
         ui.put_next(&mut row, &name, theme.bold(Hue::Yellow));
         row.take_left(1);
-        let style = if is_chosen {
-            theme.bold(Hue::Text)
-        } else {
-            theme.fg(Hue::Text)
-        };
+        let style = theme.marked(Hue::Text, is_chosen);
         ui.put(row, &one_line(text), style);
     }
     if all.len() > room {

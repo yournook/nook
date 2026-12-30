@@ -7,7 +7,8 @@ use nook_client::clock::{Now, TimeZone};
 use nook_protocol::commits::TaskCommit;
 use nook_protocol::config::OnFail;
 use nook_protocol::event::{
-    AgentExtended, CheckOutcome, CheckResult, DiffSummary, FileChange, IssueChange,
+    AgentExtended, CheckOutcome, CheckResult, DiffSummary, Event as Recorded, FileChange,
+    IssueChange, RecordedEvent, StateChanged,
 };
 use nook_protocol::limit_wait::LimitWait;
 use nook_protocol::project::{DisplayName, Project, ProjectName};
@@ -115,6 +116,51 @@ pub(crate) const LANGUAGES: [(&str, &str); 9] = [
 /// A prompt that takes two rows in the dialog for a new task.
 pub(crate) const LONG_PROMPT: &str = "Show a warning on the billing page when the trial of a \
                                       customer ends in 3 days. Link to docs/billing.md from it.";
+
+/// The design's board, with `overview` on it and chosen.
+pub(crate) fn beside_the_design(scheme: Scheme, size: (u16, u16), overview: Task) -> App {
+    let (tasks, _) = like_the_design();
+    let mut app = app(scheme, tasks);
+    let task = overview.id;
+    put(&mut app, overview);
+    app.spaces.shown_mut().select(task);
+    app.settle_details();
+    render(&mut app, size.0, size.1);
+    app
+}
+
+pub(crate) fn changed_state(from: TaskState, to: TaskState) -> StateChanged {
+    StateChanged {
+        from,
+        to,
+        reason: "changed".to_owned(),
+        decision: None,
+        retry: None,
+        interrupted: false,
+        resumes: false,
+        or_anew: false,
+        conversation_gone: false,
+        agent_in_doubt: false,
+        back_from: None,
+        more_time: Vec::new(),
+        usage_limit: None,
+        unused: None,
+        failure: None,
+        auto_retry: false,
+        limit_step: None,
+        stopped_by: None,
+    }
+}
+
+/// The daemon says that the running task `task` is `to` now.
+pub(crate) fn to_state(task: u64, to: TaskState) -> Update {
+    Update::Message(Response::Event(Box::new(RecordedEvent {
+        seq: 2,
+        task: id(task),
+        recorded_at: UNIX_EPOCH,
+        event: Recorded::StateChanged(changed_state(TaskState::Running, to)),
+    })))
+}
 
 /// The time of every drawing in the tests.
 pub(crate) fn now() -> SystemTime {

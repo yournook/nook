@@ -90,12 +90,7 @@ pub(crate) fn give_draft(app: &mut App, draft: Result<IssueDraft, &str>) {
 pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let board = || {
         let (overview, results) = with_a_note();
-        let (tasks, _) = like_the_design();
-        let mut app = app(scheme, tasks);
-        put(&mut app, overview);
-        app.spaces.shown_mut().select(results.details.task.id);
-        app.settle_details();
-        render(&mut app, size.0, size.1);
+        let app = beside_the_design(scheme, size, overview);
         (app, results)
     };
     let details = |keys| {

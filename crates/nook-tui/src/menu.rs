@@ -602,11 +602,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
                 if let Some(key) = entry.key {
                     let is_chosen = app.menu == Some(key);
                     ui.row_ground(row, is_chosen);
-                    name = if is_chosen || ui.look.is_over(row) {
-                        theme.bold(Hue::Text)
-                    } else {
-                        theme.fg(Hue::Text)
-                    };
+                    name = theme.marked(Hue::Text, is_chosen || ui.look.is_over(row));
                     if y < inside.bottom() {
                         ui.hits.push((row, Does::Entry(key)));
                     }

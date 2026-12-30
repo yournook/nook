@@ -229,8 +229,7 @@ impl App {
                 if let Some(account) = self.own_account(key, "renamed")
                     && self.is_usable(key)
                 {
-                    let mut field = Field::line();
-                    field.insert(&account.name);
+                    let field = Field::line().with(&account.name);
                     self.account_dialog.question = Some(Question::Rename(key, field));
                 }
             }

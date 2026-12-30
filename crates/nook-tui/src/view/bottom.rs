@@ -6,7 +6,6 @@ use super::list::buttons_of;
 use crate::app::{App, Bottom, LeaveKey};
 use crate::input::Top;
 use crate::keys::name;
-use crate::parts::message;
 use crate::project_group::Card;
 use crate::projects::LIST_WIDTH;
 use crate::theme::Hue;
@@ -62,18 +61,19 @@ pub(super) fn bottom(
         }
         return None;
     }
-    let canvas = &mut ui.canvas;
     // What goes away on its own is not where what stays is.
     let at_the_right = matches!(app.bottom, Bottom::Done { .. });
     let mut say = |text: &str, hue| {
         if last.y > 0 {
-            let row = Rect {
-                x: last.x + left,
-                y: last.y - above,
-                width: last.width.saturating_sub(left),
-                ..last
-            };
-            message(canvas, theme, row, (text, hue), at_the_right);
+            let mut row = last;
+            row.y -= above;
+            row.take_left(left);
+            ui.fill(row, Hue::Ground);
+            if at_the_right {
+                ui.put_last(&mut row.inset(), text, theme.bold(hue));
+            } else {
+                ui.put(row.inset(), text, theme.bold(hue));
+            }
         }
     };
     let (prefix, field) = match &mut app.bottom {
@@ -107,12 +107,8 @@ pub(super) fn bottom(
     if above == 0 {
         last.take_left(left);
     }
-    canvas.fill(last, theme.ground(Hue::Surface));
-    let start = 1 + canvas.put(last.x + 1, last.y, prefix, theme.bold(Hue::Yellow));
-    let row = Rect {
-        x: last.x + start,
-        width: last.width.saturating_sub(start),
-        ..last
-    };
-    field.draw(canvas, row, &theme)
+    ui.fill(last, Hue::Surface);
+    last.take_left(1);
+    ui.put_next(&mut last, prefix, theme.bold(Hue::Yellow));
+    field.draw(&mut ui.canvas, last, &theme)
 }

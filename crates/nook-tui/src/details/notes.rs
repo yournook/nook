@@ -101,3 +101,6 @@ pub(super) fn last_messages(details: &TaskDetails) -> Vec<Item> {
     })
     .collect()
 }
+
+#[cfg(test)]
+mod tests;

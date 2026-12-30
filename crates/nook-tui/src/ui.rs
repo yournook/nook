@@ -12,10 +12,10 @@ use crate::details::Pane;
 use crate::form::Row;
 use crate::help::Topic;
 use crate::keys::Press;
-use crate::parts::{self, Button, Look, columns, cross};
+use crate::parts::{Button, Look, columns};
 use crate::project_group::{Card, Entry};
 use crate::select::Place;
-use crate::text::{fit, wrap};
+use crate::text::{fit, fit_end, wrap};
 use crate::theme::{Hue, Theme};
 use crate::ui_settings::KeyAction;
 
@@ -282,10 +282,26 @@ impl Ui<'_> {
         }
     }
 
-    /// Draws `all` from the left end of `row` on, as far as there is room. Returns the
+    /// Draws `all` from the left end of `row` on. One that does not fit is left out. Returns the
     /// columns that they took, with one empty cell after each.
     pub(crate) fn buttons(&mut self, row: Rect, all: &[Button]) -> u16 {
-        parts::buttons(&mut self.canvas, self.look, row, all, self.hits)
+        let mut rest = Rect { height: 1, ..row };
+        for button in all {
+            if button.width() > rest.width {
+                break;
+            }
+            let area = rest.take_left(button.width());
+            let [ground, key, name] = button.styles(self.theme(), self.look.is_over(area));
+            self.canvas.fill(area, ground);
+            self.canvas.put(area.x + 1, area.y, button.label(), key);
+            let name_at = area.x + 1 + button.name_at();
+            self.canvas.put(name_at, area.y, button.name(), name);
+            self.hits.push((area, button.press().into()));
+            // The last one can end where the row does.
+            rest.x += 1;
+            rest.width = rest.width.saturating_sub(1);
+        }
+        rest.x - row.x
     }
 
     /// Takes a button and the two empty cells after it from the left of `row`. Returns whether
@@ -296,8 +312,19 @@ impl Ui<'_> {
         used > 0
     }
 
+    /// The row at the end of a screen: what can be done now, and at the right the keys
+    /// that only move. Of `moves`, whose parts are separated by two spaces, the last
+    /// ones are left out if there is no room.
     pub(crate) fn foot(&mut self, row: Rect, all: &[Button], moves: &str) {
-        parts::foot(&mut self.canvas, self.look, row, all, moves, self.hits);
+        self.fill(row, Hue::Panel);
+        let mut rest = row.inset();
+        let used = self.buttons(rest, all);
+        rest.take_left(used);
+        let mut moves = moves;
+        while columns(moves) > rest.width {
+            moves = moves.rsplit_once("  ").map_or("", |(before, _)| before);
+        }
+        self.put_last(&mut rest, moves, self.theme().fg(Hue::Dim));
     }
 
     /// Draws the [foot](Self::foot) of the screen, unless the user hides it.
@@ -307,21 +334,53 @@ impl Ui<'_> {
         }
     }
 
-    /// Draws a border with a title. Returns what is inside it.
+    /// Draws a border with a title in its upper edge. The end of a title that is a path says
+    /// more than its beginning. Returns what is inside it.
     pub(crate) fn titled(
         &mut self,
         area: Rect,
         (border, line): (&Border, Style),
         (title, hue): (&str, Hue),
     ) -> Rect {
-        let title = (title, self.theme().bold(hue));
-        parts::titled(&mut self.canvas, area, border, line, title);
+        self.canvas.frame(area, border, line);
+        let room = usize::from(area.width).saturating_sub(6);
+        if room > 0 && !title.is_empty() {
+            let title = format!(" {} ", fit_end(title, room));
+            let style = self.theme().bold(hue);
+            self.canvas.put(area.x + 2, area.y, &title, style);
+        }
         area.inside()
     }
 
-    /// Says something at the right end of the lower edge of the frame `area`.
+    /// Says something at the right end of the lower edge of the frame `area`, if `hint` is not
+    /// empty.
     pub(crate) fn hint(&mut self, area: Rect, hint: &str) {
-        parts::edge_hint(&mut self.canvas, area, hint, self.look.theme);
+        let wanted = columns(hint);
+        if wanted > 0 && wanted.saturating_add(6) <= area.width && area.height > 0 {
+            let x = area.right() - 4 - wanted;
+            let style = self.theme().fg(Hue::Dim);
+            let hint = format!(" {hint} ");
+            self.canvas.put(x, area.bottom() - 1, &hint, style);
+        }
+    }
+
+    /// Draws the cross that closes a dialog in the upper edge of `frame`. Returns where it is.
+    fn cross(&mut self, frame: Rect) -> Rect {
+        let theme = self.theme();
+        let area = Rect {
+            x: frame.right().saturating_sub(5).max(frame.x),
+            y: frame.y,
+            width: 3,
+            height: 1,
+        };
+        let (ground, style) = if self.look.is_over(area) {
+            (theme.filled(Hue::Red), theme.filled(Hue::Red))
+        } else {
+            (theme.ground(Hue::Surface), theme.bold(Hue::Text))
+        };
+        self.canvas.fill(area, ground);
+        self.canvas.put(area.x, area.y, " ✕ ", style);
+        area
     }
 
     /// Draws the `frame` of a screen that is open over the board, with the button of the
@@ -360,7 +419,7 @@ impl Ui<'_> {
         self.fill(frame, Hue::Panel);
         let line = self.theme().edge(title.1);
         let inside = self.titled(frame, (&THIN, line), title);
-        let cross = cross(&mut self.canvas, self.look, frame);
+        let cross = self.cross(frame);
         self.hits.extend([
             (screen, Does::Leave),
             (frame, Does::Nothing),
@@ -379,7 +438,7 @@ impl Ui<'_> {
     ) -> (Rect, Rect) {
         let line = self.theme().edge(title.1);
         let inside = self.titled(frame, (border, line), title);
-        let cross = cross(&mut self.canvas, self.look, frame);
+        let cross = self.cross(frame);
         self.hits.extend([
             (screen, Does::Close),
             (frame, Does::Nothing),
@@ -406,7 +465,9 @@ impl Ui<'_> {
 
     /// Draws the background of a row that is chosen or under the pointer.
     pub(crate) fn row_ground(&mut self, row: Rect, chosen: bool) {
-        parts::row_ground(&mut self.canvas, self.look, row, chosen);
+        if chosen || self.look.is_over(row) {
+            self.fill(row, Hue::Surface);
+        }
     }
 }
 

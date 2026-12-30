@@ -80,6 +80,12 @@ impl Field {
         &self.text
     }
 
+    /// The same with `text` in it, and the cursor after that.
+    pub(crate) fn with(mut self, text: &str) -> Self {
+        self.insert(text);
+        self
+    }
+
     /// Does what a key asks for. Only `enter` alone sends.
     pub(crate) fn key(&mut self, key: KeyEvent) -> Typed {
         let control = key.modifiers == KeyModifiers::CONTROL;

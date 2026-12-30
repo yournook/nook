@@ -126,17 +126,6 @@ fn confirm(app: &mut App) -> NewPrompt {
     }
 }
 
-/// The daemon answers what was sent last with the task as it is now.
-#[track_caller]
-fn answer(app: &mut App, now: Task) {
-    let (form, asked) = answers::asked(app.asks.pop().unwrap());
-    let Asked::Do(project, purpose, _) = asked else {
-        panic!("{asked:?}");
-    };
-    let response = Box::new(Response::Task(now.into()));
-    app.answered(answers::done(form, project, purpose, Ok(response)));
-}
-
 #[test]
 fn a_changed_text_is_sent_with_the_one_that_the_user_saw() {
     for (state, reason, waits) in [
@@ -150,7 +139,7 @@ fn a_changed_text_is_sent_with_the_one_that_the_user_saw() {
         assert_eq!(new.expects, Some(Expected::Unstarted(Some(ASKED.into()))));
 
         let reason = reason.to_owned();
-        answer(
+        answers::now_is(
             &mut app,
             Task {
                 reason,
@@ -180,7 +169,7 @@ fn what_is_added_for_the_next_retry_starts_empty_and_says_when_it_comes() {
     assert_eq!(new.text, "Keep it");
     assert_eq!(new.expects, Some(Expected::AutoRetry));
 
-    answer(&mut app, waits_for_retry());
+    answers::now_is(&mut app, waits_for_retry());
     assert_shows(
         &mut app,
         "The next automatic retry of task 1 gets your text.",

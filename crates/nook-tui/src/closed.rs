@@ -217,11 +217,7 @@ fn closed_row(
         );
     }
     left.take_left(2);
-    let name = if is_chosen {
-        theme.bold(Hue::Text)
-    } else {
-        theme.fg(Hue::Text)
-    };
+    let name = theme.marked(Hue::Text, is_chosen);
     ui.put(left, &overview.title(), name);
 
     let mut right = right.inset();

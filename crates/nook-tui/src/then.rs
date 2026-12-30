@@ -404,11 +404,7 @@ fn put_key(ui: &mut Ui<'_>, row: &mut Rect, button: &Button) {
     let mut text = at;
     ui.put(text, button.label(), theme.bold(Hue::Yellow));
     text.take_left(button.name_at());
-    let name = if ui.look.is_over(at) {
-        theme.bold(Hue::Text)
-    } else {
-        theme.fg(Hue::Text)
-    };
+    let name = theme.marked(Hue::Text, ui.look.is_over(at));
     ui.put(text, button.name(), name);
     ui.hits.push((at, button.press().into()));
 }

@@ -200,6 +200,15 @@ impl Theme {
         self.fg(hue).add_modifier(Modifier::BOLD)
     }
 
+    /// Bold if `is_marked`, such as in the row that is chosen.
+    pub(crate) fn marked(self, hue: Hue, is_marked: bool) -> Style {
+        if is_marked {
+            self.bold(hue)
+        } else {
+            self.fg(hue)
+        }
+    }
+
     /// The border of the part that has the keys. Without colors it is bold.
     pub(crate) fn edge(self, hue: Hue) -> Style {
         match self.palette {

@@ -184,10 +184,8 @@ impl ProjectForm {
     /// The dialog about the group `id`, if there is one.
     fn about_group(number: u64, change: Change, id: &GroupId, spaces: &Spaces) -> Option<Self> {
         let name = spaces.group(id)?.name.as_str();
-        let mut field = Field::line();
-        if matches!(change, Change::RenameGroup(_)) {
-            field.insert(name);
-        }
+        let is_renamed = matches!(change, Change::RenameGroup(_));
+        let field = Field::line().with(if is_renamed { name } else { "" });
         let projects = spaces.spaces_of(&Entry::Group(id.clone()));
         let projects: Vec<_> = projects.iter().map(|space| space.label.as_str()).collect();
         Some(Self {

@@ -5,17 +5,12 @@ use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::Request;
 use nook_protocol::task::TaskId;
 
-use super::{Form, Known, Purpose, Row};
+use super::{Form, Known, Purpose};
 use crate::app::{App, Bottom};
-use crate::canvas::Canvas;
 use crate::field::Field;
-use crate::form_view::{MISSING_ROWS, Says, VALUE_AT, field};
+use crate::form_view::says::Says;
 use crate::preview::Preview;
-use crate::text::{fit, wrap_words};
 use crate::theme::{Hue, Theme};
-use crate::ui::Does;
-
-use ratatui::layout::Rect;
 
 /// What only the dialog for an issue has. Its text is in [`Form::text`].
 #[derive(Debug)]
@@ -43,22 +38,16 @@ impl Default for ForIssue {
 
 impl Form {
     /// Takes in what Nook drafted from the note. What the user wrote stays.
-    pub(super) fn take_issue_draft(&mut self, draft: Result<Box<IssueDraft>, String>) {
-        if let Ok(draft) = &draft {
-            if self.text.text() == self.first {
-                self.text = Field::lines();
-                self.text.insert(&draft.body);
-                self.text.text().clone_into(&mut self.first);
-            }
-            let title = &mut self.issue;
-            if title.title.text() == title.first_title {
-                title.title = Field::line();
-                title.title.insert(&draft.title);
-                title.title.text().clone_into(&mut title.first_title);
-            }
+    pub(super) fn take_issue_draft(&mut self, draft: Box<IssueDraft>) {
+        if self.text.text() == self.first {
+            self.fill(&draft.body);
         }
-        self.issue.draft.take(draft);
-        self.keep_a_row();
+        let issue = &mut self.issue;
+        if issue.title.text() == issue.first_title {
+            issue.title = Field::line().with(&draft.title);
+            issue.title.text().clone_into(&mut issue.first_title);
+        }
+        issue.draft.take(draft);
     }
 }
 
@@ -106,11 +95,7 @@ impl App {
 
 /// The issue exactly as the dialog shows it, to the repository that it names. Only
 /// the spaces around the title go.
-pub(super) fn request_for_issue(
-    form: &Form,
-    project: ProjectName,
-    task: TaskId,
-) -> Result<Request, String> {
+pub(super) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
     let draft = form.issue.draft.seen();
     let draft = draft.ok_or("The issue has just been drafted. Look at it first.")?;
     let title = form.issue.title.text().trim();
@@ -131,34 +116,19 @@ pub(super) fn request_for_issue(
 
 /// Where the issue goes and who can read it, or why there is none. The title and the
 /// text are in their fields, as they are sent.
-pub(crate) fn issue(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
+pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
-    let mut says = Says {
-        title: format!("Open an issue from the note of task {task}?"),
-        ..Says::default()
-    };
-    let draft = match &form.issue.draft.said {
-        None => {
-            says.before
-                .push(("Drafting the issue from the note…".to_owned(), dim));
-            return says;
-        }
-        Some(Err(why)) => {
-            let lines = wrap_words(why, room, MISSING_ROWS).into_iter();
-            says.before
-                .extend(lines.map(|line| (line, theme.bold(Hue::Red))));
-            let rest = "Nothing was sent to GitHub.";
-            says.before.push((rest.to_owned(), dim));
-            return says;
-        }
-        Some(Ok(draft)) => draft,
+    let title = format!("Open an issue from the note of task {task}?");
+    let mut says = Says::new(title, room);
+    let waits = "Drafting the issue from the note…";
+    let rest = Some("Nothing was sent to GitHub.");
+    let Some(draft) = says.plan(&form.issue.draft, waits, rest, theme) else {
+        return says;
     };
     let repository = &draft.repository;
-    says.before
-        .push((fit(&format!("in        {repository}"), room), text));
+    says.line(&format!("in        {repository}"), text);
     let public = format!("Anyone who can read {repository} can read it. Enter sends it.");
-    let lines = wrap_words(&public, room, 2).into_iter();
-    says.before.extend(lines.map(|line| (line, dim)));
+    says.wrapped(&public, 2, dim);
     let sent = format!("{}\n{}", form.issue.title.text(), form.text.text());
     let paths = match app.home.as_deref() {
         Some(home) => nook_protocol::note_issue::home_paths(&sent, home),
@@ -172,38 +142,12 @@ pub(crate) fn issue(app: &App, form: &Form, task: TaskId, theme: Theme, room: us
         let folder = app.machine.home_folder();
         let warning =
             format!("! It names a path in {folder}: {first}{more}. Change it if it is private.");
-        let lines = wrap_words(&warning, room, 2).into_iter();
-        says.before
-            .extend(lines.map(|line| (line, theme.bold(Hue::Yellow))));
+        says.wrapped(&warning, 2, theme.bold(Hue::Yellow));
     }
-    says.before.push((String::new(), text));
-    let line = "The text, as it is sent. ↑ ↓ go through all of it.";
-    says.after.push((fit(line, room), text));
+    says.line("", text);
+    says.after("The text, as it is sent. ↑ ↓ go through all of it.", text);
     says
 }
 
-/// The title of an issue, above its text, in `area`. Returns where the cursor belongs,
-/// if the title has the keys.
-pub(crate) fn title_row(
-    form: &mut Form,
-    canvas: &mut Canvas<'_>,
-    theme: Theme,
-    area: Rect,
-    hits: &mut Vec<(Rect, Does)>,
-) -> Option<(u16, u16)> {
-    hits.push((area, Does::Row(Row::Title)));
-    let has_the_keys = form.row == Some(Row::Title);
-    let style = if has_the_keys {
-        theme.bold(Hue::Yellow)
-    } else {
-        theme.fg(Hue::Text)
-    };
-    canvas.put(area.x, area.y, "title", style);
-    let value = Rect {
-        x: area.x + VALUE_AT,
-        width: area.width.saturating_sub(VALUE_AT),
-        ..area
-    };
-    let at = field(canvas, theme, value, &mut form.issue.title, "");
-    at.filter(|_| has_the_keys)
-}
+#[cfg(test)]
+mod tests;

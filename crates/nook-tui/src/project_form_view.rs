@@ -5,15 +5,13 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 
 use crate::app::App;
-use crate::canvas::Canvas;
-use crate::form_view::{VALUE_AT, WIDTH, centered, field};
-use crate::parts::{
-    Button, Look, buttons, edge_hint, error_below_list, out_of_view, row_ground, scrolled,
-};
+use crate::form_view::{VALUE_AT, WIDTH, centered, field, find_row, finder, foot, put_error};
+use crate::issues_view::around;
+use crate::parts::{Button, out_of_view, scrolled};
 use crate::project_form::{Change, PATH_HINT, ProjectForm};
 use crate::text::{fit, fit_end, wrap_words};
 use crate::theme::{Hue, Theme};
-use crate::ui::{Does, Ui};
+use crate::ui::{Area as _, Does, Ui};
 
 /// How tall the dialog that adds a project is.
 const ADD_HEIGHT: u16 = 17;
@@ -50,7 +48,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
         | Change::Stop(_)
         | Change::Start(_)
         | Change::RenameGroup(_)
-        | Change::RemoveGroup(_) => draw_about(app, &mut form, ui, screen),
+        | Change::RemoveGroup(_) => draw_about(&mut form, ui, screen),
     };
     app.project_form = Some(form);
     cursor
@@ -58,137 +56,66 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
 
 /// The dialog that finds a repository to add.
 fn draw_add(
-    app: &mut App,
+    app: &App,
     form: &mut ProjectForm,
     ui: &mut Ui<'_>,
     screen: Rect,
 ) -> Option<(u16, u16)> {
-    let look = app.look_on_top();
-    let theme = look.theme;
-    let width = WIDTH.min(screen.width.saturating_sub(4));
-    let height = ADD_HEIGHT.min(screen.height);
-    if width < 12 || height < 4 {
-        return None;
-    }
-    let frame = centered(screen, width, height);
-    let mut ui = ui.within(frame);
-    ui.form(screen, frame, ("Add a project", Hue::Blue));
-    let Ui { canvas, hits, .. } = &mut ui;
-    let row = |y: u16| Rect {
-        x: frame.x + 2,
-        y: frame.y + y,
-        width: width - 4,
-        height: 1,
-    };
-    let room = usize::from(width - 4);
-    let last = row(height - 2);
+    let rows = (ADD_HEIGHT, OTHER_ROWS);
     let error = form.error.as_deref();
-    let (error, listed) = error_below_list(error, width - 4, height.saturating_sub(OTHER_ROWS));
-    let errors_at = frame.y + height - 2 - u16::try_from(error.len()).unwrap_or(0);
-    let mut cursor = None;
-    {
-        let mut canvas = canvas.within(Rect {
-            height: height - 2,
-            ..frame
-        });
-        let note = fit(&app.machine.repository(room), room);
-        canvas.put(row(1).x, row(1).y, &note, theme.fg(Hue::Text));
-        canvas.put(row(3).x, row(3).y, "find", theme.fg(Hue::Text));
-        let find = Rect {
-            x: frame.x + 7,
-            width: width - 9,
-            ..row(3)
-        };
-        if height > 5 {
-            cursor = field(&mut canvas, theme, find, &mut form.field, "");
-        }
-        let area = Rect {
-            height: listed,
-            ..row(5)
-        };
-        repositories(form, &mut canvas, look, area, hits);
-        let style = theme.bold(Hue::Red);
-        for (line, y) in error.iter().zip(errors_at..) {
-            canvas.put(frame.x + 2, y, line, style);
-        }
-    }
+    let mut finder = finder(ui, screen, "Add a project", rows, error)?;
+    let (ui, mut rest) = (&mut finder.ui, finder.rest);
+    let text = ui.theme().fg(Hue::Text);
+    let note = app.machine.repository(rest.width.into());
+    ui.put(rest.take_top(2).row(0), &note, text);
+    let cursor = find_row(ui, rest.take_top(1), Hue::Text, &mut form.field, "");
+    rest.take_top(1);
+    repositories(form, ui, rest.take_top(finder.listed));
     let rows = form.rows().len();
-    let hint = out_of_view(form.first_row, usize::from(listed), rows);
-    edge_hint(canvas, frame, &hint, theme);
+    let hint = out_of_view(form.first_row, finder.listed.into(), rows);
+    ui.hint(finder.frame, &hint);
     let adds = (rows > 0).then(|| Button::new(KeyCode::Enter, "enter", "add").filled(Hue::Blue));
-    let hint = Some("↑ ↓  choose");
-    last_row(form, (canvas, look, hits), last, (adds, hint, Hue::Blue));
-    if form.sending {
-        cursor = None;
-    }
-    cursor
+    last_row(form, ui, finder.last, (adds, "↑ ↓  choose", Hue::Blue));
+    cursor.filter(|_| !form.sending)
 }
 
 /// The repositories that match, or why there are none, in `area`.
-fn repositories(
-    form: &mut ProjectForm,
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    area: Rect,
-    hits: &mut Vec<(Rect, Does)>,
-) {
-    let theme = look.theme;
-    let dim = theme.fg(Hue::Dim);
-    let room = usize::from(area.width);
-    if area.height == 0 {
+fn repositories(form: &mut ProjectForm, ui: &mut Ui<'_>, mut area: Rect) {
+    let theme = ui.theme();
+    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
+    if area.is_empty() {
         return;
     }
-    let mut canvas = canvas.within(Rect {
-        x: area.x.saturating_sub(1),
-        width: area.width + 2,
-        ..area
-    });
     let rows = form.rows();
     let visible = usize::from(area.height);
     let at = form.at(rows.len());
-    let first = scrolled(form.first_row, Some(at..=at), visible, rows.len());
-    form.first_row = first;
+    form.first_row = scrolled(form.first_row, Some(at..=at), visible, rows.len());
     let name_width = (area.width / 3).clamp(6, NAME_WIDTH);
-    let path_at = area.x + name_width + 1;
-    let path_room = usize::from(area.width.saturating_sub(name_width + 1));
-    let shown = rows.iter().enumerate().skip(first).take(visible);
-    for ((index, &row), y) in shown.zip(area.y..area.bottom()) {
-        let chosen = index == at;
-        let line = Rect {
-            x: area.x - 1,
-            y,
-            width: area.width + 2,
-            height: 1,
-        };
-        row_ground(&mut canvas, look, line, chosen);
-        hits.push((line, Does::Pick(index)));
+    let shown = rows.iter().enumerate().skip(form.first_row).take(visible);
+    for (index, &row) in shown {
+        let mut line = area.take_top(1);
+        ui.row_ground(around(line), index == at);
+        ui.hits.push((around(line), Does::Pick(index)));
         let (name, path) = form.texts(row);
-        let style = if chosen {
-            theme.bold(Hue::Text)
-        } else {
-            theme.fg(Hue::Text)
-        };
-        canvas.put(area.x, y, &fit(name, usize::from(name_width - 1)), style);
-        canvas.put(path_at, y, &fit_end(path, path_room), theme.fg(Hue::Text));
+        let name_at = line.take_left(name_width - 1);
+        ui.put(name_at, name, theme.marked(Hue::Text, index == at));
+        line.take_left(2);
+        ui.put(line, &fit_end(path, line.width.into()), text);
     }
     // What is said goes below the rows.
-    let drawn = rows.len().saturating_sub(first).min(visible);
-    let mut next = area.y + u16::try_from(drawn).unwrap_or(0);
-    let mut say = |text: &str, style: Style| {
-        if next < area.bottom() {
-            canvas.put(area.x, next, &fit(text, room), style);
-            next += 1;
-        }
-    };
     match &form.found {
-        None => say("Looking for repositories…", dim),
+        None => {
+            ui.put(area, "Looking for repositories…", dim);
+        }
         Some(Err(error)) => {
-            say(error, theme.bold(Hue::Red));
+            ui.put(area.take_top(1), error, theme.bold(Hue::Red));
             if rows.is_empty() {
-                say(PATH_HINT, dim);
+                ui.put(area, PATH_HINT, dim);
             }
         }
-        Some(Ok(_)) if rows.is_empty() => say(&format!("Nothing found. {PATH_HINT}"), dim),
+        Some(Ok(_)) if rows.is_empty() => {
+            ui.put(area, &format!("Nothing found. {PATH_HINT}"), dim);
+        }
         Some(Ok(_)) => {}
     }
 }
@@ -301,18 +228,8 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
 }
 
 /// The dialogs about the project or the group that is shown.
-#[expect(
-    clippy::too_many_lines,
-    reason = "it draws one dialog from top to bottom"
-)]
-fn draw_about(
-    app: &mut App,
-    form: &mut ProjectForm,
-    ui: &mut Ui<'_>,
-    screen: Rect,
-) -> Option<(u16, u16)> {
-    let look = app.look_on_top();
-    let theme = look.theme;
+fn draw_about(form: &mut ProjectForm, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
+    let theme = ui.theme();
     let widest = if form.group.is_some() {
         PROJECT_WIDTH
     } else {
@@ -348,117 +265,65 @@ fn draw_about(
     }
     let frame = centered(screen, width, height);
     let mut ui = ui.within(frame);
-    ui.form(screen, frame, (&title, hue));
-    let Ui { canvas, hits, .. } = &mut ui;
-    let buttons_at = frame.bottom().saturating_sub(2);
-    let errors_at = buttons_at.saturating_sub(len(error.len()));
+    let mut rest = ui.form(screen, frame, (&title, hue));
+    let last = rest.take_bottom(1).inset();
+    put_error(&mut ui, rest.take_bottom(len(error.len())).inset(), &error);
     let mut cursor = None;
-    {
-        let mut canvas = canvas.within(Rect {
-            height: errors_at.saturating_sub(frame.y),
-            ..frame
-        });
-        for ((line, style), y) in lines.iter().zip(frame.y + 1..) {
-            match line {
-                Line::Text(row) => {
-                    canvas.put(frame.x + 2, y, &fit(row, room), *style);
+    for (line, style) in &lines {
+        let whole = rest.take_top(1);
+        let row = whole.inset();
+        let mut value = row;
+        value.take_left(VALUE_AT);
+        match line {
+            Line::Text(text) => {
+                ui.put(row, text, *style);
+            }
+            Line::Field(name, hint) => {
+                ui.put(row, name, *style);
+                if form.group.is_some() {
+                    ui.hits.push((value, Does::GroupRow(false)));
                 }
-                Line::Field(name, hint) => {
-                    canvas.put(frame.x + 2, y, name, *style);
-                    let area = value_at(frame, y);
-                    if form.group.is_some() {
-                        hits.push((area, Does::GroupRow(false)));
-                    }
-                    let at = field(&mut canvas, theme, area, &mut form.field, hint);
-                    cursor = at.filter(|_| form.open_group().is_none());
-                }
-                Line::Group => {
-                    canvas.put(frame.x + 2, y, "group", *style);
-                    let at = group_row(form, &mut canvas, theme, value_at(frame, y), hits);
-                    cursor = at.or(cursor);
-                }
-                Line::Choice(at) => {
-                    let row = Rect {
-                        x: frame.x + 1,
-                        y,
-                        width: width - 2,
-                        height: 1,
-                    };
-                    group_choice(form, &mut canvas, look, row, (*at, groups), hits);
-                }
-                Line::Folder => {
-                    canvas.put(frame.x + 2, y, "folder", *style);
-                    let path = fit_end(&form.folder, value_room(room));
-                    canvas.put(frame.x + 3 + VALUE_AT, y, &path, theme.fg(Hue::Text));
-                }
+                let at = field(&mut ui, value, &mut form.field, hint);
+                cursor = at.filter(|_| form.open_group().is_none());
+            }
+            Line::Group => {
+                ui.put(row, "group", *style);
+                cursor = group_row(form, &mut ui, value).or(cursor);
+            }
+            Line::Choice(at) => group_choice(form, &mut ui, whole, (*at, groups)),
+            Line::Folder => {
+                ui.put(row, "folder", *style);
+                value.take_left(1);
+                let path = fit_end(&form.folder, value.width.into());
+                ui.put(value, &path, theme.fg(Hue::Text));
             }
         }
     }
-    for (row, y) in error.iter().zip(errors_at..) {
-        canvas.put(frame.x + 2, y, row, theme.bold(Hue::Red));
-    }
-    let last = Rect {
-        x: frame.x + 2,
-        y: buttons_at,
-        width: width.saturating_sub(4),
-        height: 1,
-    };
     let main = Button::new(KeyCode::Enter, "enter", verb).filled(hue);
-    let hint = form.group.as_ref().map(|group| {
-        if group.has_keys {
+    let hint = match &form.group {
+        Some(group) if group.has_keys => {
             let hint = out_of_view(group.first_row, groups, group.rows().len());
-            edge_hint(canvas, frame, &hint, theme);
+            ui.hint(frame, &hint);
             "↑ ↓  choose    tab  name"
-        } else {
-            "tab  group"
         }
-    });
-    last_row(form, (canvas, look, hits), last, (Some(main), hint, hue));
-    if form.sending {
-        cursor = None;
-    }
-    cursor
-}
-
-/// How many columns the text of a row with a name has, in a dialog with `room`.
-fn value_room(room: usize) -> usize {
-    room.saturating_sub(usize::from(VALUE_AT) + 1)
-}
-
-/// Where the value of a row with a name is, in the dialog `frame`.
-fn value_at(frame: Rect, y: u16) -> Rect {
-    Rect {
-        x: frame.x + 2 + VALUE_AT,
-        y,
-        width: frame.width.saturating_sub(4 + VALUE_AT),
-        height: 1,
-    }
+        Some(_) => "tab  group",
+        None => "",
+    };
+    last_row(form, &mut ui, last, (Some(main), hint, hue));
+    cursor.filter(|_| !form.sending)
 }
 
 /// The group of the project in `area`: a field that finds one while it has the keys, and else
 /// what is chosen. Returns where the cursor belongs, if it is there.
-fn group_row(
-    form: &mut ProjectForm,
-    canvas: &mut Canvas<'_>,
-    theme: Theme,
-    area: Rect,
-    hits: &mut Vec<(Rect, Does)>,
-) -> Option<(u16, u16)> {
-    hits.push((area, Does::GroupRow(true)));
+fn group_row(form: &mut ProjectForm, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
+    ui.hits.push((area, Does::GroupRow(true)));
     let group = form.group.as_mut()?;
     if group.has_keys {
-        return field(
-            canvas,
-            theme,
-            area,
-            &mut group.find,
-            "find one or name a new one",
-        );
+        return field(ui, area, &mut group.find, "find one or name a new one");
     }
-    canvas.fill(area, theme.ground(Hue::Surface));
-    let room = usize::from(area.width.saturating_sub(2));
-    let label = fit(&group.label(&group.choice()), room);
-    canvas.put(area.x + 1, area.y, &label, theme.fg(Hue::Text));
+    ui.fill(area, Hue::Surface);
+    let label = group.label(&group.choice());
+    ui.put(area.inset(), &label, ui.theme().fg(Hue::Text));
     None
 }
 
@@ -466,13 +331,11 @@ fn group_row(
 /// project is in now has a check.
 fn group_choice(
     form: &mut ProjectForm,
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    row: Rect,
+    ui: &mut Ui<'_>,
+    mut row: Rect,
     (at, visible): (usize, usize),
-    hits: &mut Vec<(Rect, Does)>,
 ) {
-    let theme = look.theme;
+    let theme = ui.theme();
     let Some(group) = &mut form.group else {
         return;
     };
@@ -483,19 +346,16 @@ fn group_choice(
     let Some(choice) = rows.get(at) else {
         return;
     };
-    row_ground(canvas, look, row, at == chosen);
-    hits.push((row, Does::Pick(at)));
-    let x = row.x + 2 + VALUE_AT;
+    ui.row_ground(row, at == chosen);
+    ui.hits.push((row, Does::Pick(at)));
+    row.take_left(2 + VALUE_AT);
+    row.take_right(1);
+    let check = row.take_left(2);
     if group.is_current(choice) {
-        canvas.put(x, row.y, "✓", theme.bold(Hue::Green));
+        ui.put(check, "✓", theme.bold(Hue::Green));
     }
-    let style = if at == chosen {
-        theme.bold(Hue::Text)
-    } else {
-        theme.fg(Hue::Text)
-    };
-    let room = usize::from(row.width.saturating_sub(VALUE_AT + 5));
-    canvas.put(x + 2, row.y, &fit(&group.label(choice), room), style);
+    let label = group.label(choice);
+    ui.put(row, &label, theme.marked(Hue::Text, at == chosen));
 }
 
 /// One row of what a dialog says, in the style that goes with it.
@@ -514,11 +374,10 @@ enum Line {
 /// Draws the buttons and the keys of the dialog, or that it waits for the thread.
 fn last_row(
     form: &ProjectForm,
-    (canvas, look, hits): (&mut Canvas<'_>, Look, &mut Vec<(Rect, Does)>),
+    ui: &mut Ui<'_>,
     last: Rect,
-    (main, hint, hue): (Option<Button>, Option<&str>, Hue),
+    (main, hint, hue): (Option<Button>, &str, Hue),
 ) {
-    let theme = look.theme;
     if form.sending {
         let waits = match form.change {
             Change::Add => "Adding the project…",
@@ -527,24 +386,10 @@ fn last_row(
                 "Asking the daemon…"
             }
         };
-        canvas.put(last.x, last.y, waits, theme.bold(hue));
+        ui.put(last, waits, ui.theme().bold(hue));
         return;
     }
-    let all: Vec<Button> = main
-        .into_iter()
-        .chain([Button::new(KeyCode::Esc, "esc", "cancel")])
-        .collect();
-    let used = buttons(canvas, look, last, &all, hits);
-    if let Some(hint) = hint {
-        let room = usize::from(last.width.saturating_sub(used + 1));
-        canvas.put(
-            last.x + used + 1,
-            last.y,
-            &fit(hint, room),
-            theme.fg(Hue::Dim),
-        );
-    }
+    let cancel = Button::new(KeyCode::Esc, "esc", "cancel");
+    let all: Vec<Button> = main.into_iter().chain([cancel]).collect();
+    foot(ui, last, &all, hint);
 }
-
-#[cfg(test)]
-mod tests;

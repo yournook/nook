@@ -28,20 +28,21 @@ impl App {
                 self.take_agents(form, Ok(agents));
             }
             (Then::Agents { form }, Err(error)) => self.take_agents(form, Err(error)),
-            (Then::Plan { form }, Ok(Got::Response(plan)))
-                if self
-                    .form
-                    .as_ref()
-                    .is_some_and(|open| open.number == form && open.is_plan(&plan)) =>
-            {
-                if let Some(open) = self.form_numbered(form) {
-                    open.take_plan(Ok(plan));
+            (Then::Plan { form }, Ok(Got::Response(plan))) => {
+                let open = self.form_numbered(form);
+                if let Some(other) = open.and_then(|open| open.take_plan(plan)) {
+                    let got = Err(Got::Response(other).unexpected());
+                    let then = Then::Plan { form };
+                    return self.answered(Answer { then, got });
                 }
                 self.retry_instead();
             }
             (Then::Plan { form }, Err(error)) => {
-                if let Some(open) = self.form_numbered(form) {
-                    open.take_plan(Err(sentence(&one_line(&error))));
+                if let Some(open) = self.form_numbered(form)
+                    && let Some(preview) = open.preview_mut()
+                {
+                    preview.reset(Some(sentence(&one_line(&error))));
+                    open.keep_a_row();
                 }
             }
             (Then::Issues { form }, Ok(Got::Response(Response::OpenIssues(issues)))) => {

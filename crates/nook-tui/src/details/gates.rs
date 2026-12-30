@@ -156,3 +156,6 @@ pub(super) fn log_of(details: &TaskDetails, step: &str) -> Show {
         None => Show::Text("The log was deleted.".to_owned()),
     }
 }
+
+#[cfg(test)]
+mod tests;

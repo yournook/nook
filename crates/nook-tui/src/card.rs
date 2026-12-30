@@ -66,11 +66,7 @@ pub(crate) fn standing(overview: &Task) -> (Mark, Hue) {
 /// The styles of the title and the reason of a task, on a card and in the list.
 pub(crate) fn text_styles(theme: Theme, overview: &Task, chosen: bool) -> [Style; 2] {
     let needs_you = overview.needs_person();
-    let title = if chosen || needs_you {
-        theme.bold(Hue::Text)
-    } else {
-        theme.fg(Hue::Text)
-    };
+    let title = theme.marked(Hue::Text, chosen || needs_you);
     let reason = if needs_you {
         standing(overview).1
     } else {

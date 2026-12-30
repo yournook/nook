@@ -9,7 +9,7 @@ use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response};
 use nook_protocol::pull_request::{MergePlan, Plan};
 use nook_protocol::status::TaskDetails;
-use nook_protocol::task::{TaskId, TaskState};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::app::App;
 use crate::asker::{Answer, Ask, Got, Offer, Then, Want, Work};
@@ -35,6 +35,17 @@ pub(crate) fn done(
         purpose,
     };
     answer(then, result.map(|response| Got::Response(*response)))
+}
+
+/// The daemon answers what was sent last with the task as it is now.
+#[track_caller]
+pub(crate) fn now_is(app: &mut App, now: Task) {
+    let (form, asked) = asked(app.asks.pop().unwrap());
+    let Asked::Do(project, purpose, _) = asked else {
+        panic!("{asked:?}");
+    };
+    let response = Box::new(Response::Task(now.into()));
+    app.answered(done(form, project, purpose, Ok(response)));
 }
 
 pub(crate) fn plan(form: u64, plan: Answered<Box<Plan>>) -> Answer {

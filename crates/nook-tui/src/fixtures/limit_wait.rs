@@ -4,7 +4,7 @@
 use nook_protocol::event::StartFailed;
 use nook_protocol::next_start::StartReason;
 use nook_protocol::prompt::Expected;
-use nook_protocol::protocol::{Request, Response};
+use nook_protocol::protocol::Request;
 use nook_protocol::task::{Task, TaskState};
 use nook_protocol::usage::LimitKind;
 
@@ -155,17 +155,6 @@ fn confirm(app: &mut App) -> Request {
     }
 }
 
-/// The daemon answers what was sent last with the task as it is now.
-#[track_caller]
-fn answer(app: &mut App, now: Task) {
-    let (form, asked) = answers::asked(app.asks.pop().unwrap());
-    let Asked::Do(project, purpose, _) = asked else {
-        panic!("{asked:?}");
-    };
-    let response = Box::new(Response::Task(now.into()));
-    app.answered(answers::done(form, project, purpose, Ok(response)));
-}
-
 #[test]
 fn s_keeps_a_task_from_resuming_after_a_question_and_says_how_it_goes_on() {
     for keys in ["s", ":no-resume\n"] {
@@ -181,7 +170,7 @@ fn s_keeps_a_task_from_resuming_after_a_question_and_says_how_it_goes_on() {
         );
         let declined = never_resumes("declined");
         put(&mut app, declined.clone());
-        answer(&mut app, declined);
+        answers::now_is(&mut app, declined);
         assert!(app.form.is_none());
         let said = "Nook does not resume task 1 by itself. t resumes it.";
         assert_shows(&mut app, said);
@@ -327,7 +316,7 @@ fn what_is_added_for_the_resume_says_when_the_agent_gets_it() {
         }
         other => panic!("{other:?}"),
     }
-    answer(&mut app, resumes_after(Duration::from_hours(3)));
+    answers::now_is(&mut app, resumes_after(Duration::from_hours(3)));
     let said = "The agent of task 1 gets your text when Nook resumes it.";
     assert_shows(&mut app, said);
 

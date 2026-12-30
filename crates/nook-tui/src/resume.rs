@@ -10,7 +10,6 @@ use nook_protocol::transition::{Trigger, allows};
 
 use crate::action::Action;
 use crate::app::App;
-use crate::field::Field;
 use crate::form::{Form, Purpose, sentence};
 use crate::preview::Preview;
 
@@ -81,23 +80,19 @@ impl ForResume {
 
 impl Form {
     /// Takes in what is possible for the task. What the user wrote stays.
-    pub(crate) fn take_possible(&mut self, details: Result<&TaskDetails, String>) {
-        let possible = details.map(|details| Box::new(Possible::of(details)));
-        self.resume.possible.take(possible);
+    pub(crate) fn take_possible(&mut self, details: &TaskDetails) {
+        self.resume.possible.take(Box::new(Possible::of(details)));
         self.resume.has_text = self.text.text() != self.first;
         if self.resume.why_retry().is_some() || self.resume.has_no_way() {
             // It says so itself now.
             self.error = None;
         }
-        self.keep_a_row();
     }
 
     /// Puts `text` into the field, below what the user has written.
     fn propose(&mut self, text: &str) {
         if self.text.text() == self.first {
-            self.text = Field::lines();
-            self.text.insert(text);
-            self.text.text().clone_into(&mut self.first);
+            self.fill(text);
         } else if !text.is_empty() {
             self.text.append(&format!("\n\n{text}"));
         }

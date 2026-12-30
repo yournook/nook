@@ -227,3 +227,6 @@ pub(super) fn risk(risk: &Risk) -> Section {
     };
     section(&title, Tone::Busy, rules.collect())
 }
+
+#[cfg(test)]
+mod tests;

@@ -10,7 +10,7 @@ use super::{Form, Row, sentence};
 use crate::action::Action;
 use crate::app::App;
 use crate::field::Field;
-use crate::form_view::{MISSING_ROWS, Says};
+use crate::form_view::says::Says;
 use crate::parts::Button;
 use crate::preview::Preview;
 use crate::text::{fit, wrap_words};
@@ -37,18 +37,13 @@ pub(crate) struct ForFix {
 
 impl Form {
     /// Takes in what is wrong with the task. A text that the user changed stays.
-    pub(super) fn take_fix_plan(&mut self, plan: Result<Box<FixPlan>, String>) {
-        if let Ok(plan) = &plan {
-            let mut prompt = Field::lines();
-            prompt.insert(&plan.prompt);
-            let is_new = prompt.text() != self.first;
-            if self.text.text() == self.first {
-                prompt.text().clone_into(&mut self.first);
-                self.text = prompt;
-                self.fix.as_of = plan.as_of;
-            } else if is_new {
-                self.fix.is_old = true;
-            }
+    pub(super) fn take_fix_plan(&mut self, plan: Box<FixPlan>) {
+        let is_new = Field::lines().with(&plan.prompt).text() != self.first;
+        if self.text.text() == self.first {
+            self.fill(&plan.prompt);
+            self.fix.as_of = plan.as_of;
+        } else if is_new {
+            self.fix.is_old = true;
         }
         self.fix.plan.take(plan);
     }
@@ -86,7 +81,7 @@ impl App {
     }
 }
 
-pub(super) fn request_for_fix(
+pub(super) fn request(
     form: &Form,
     project: ProjectName,
     task: TaskId,
@@ -115,25 +110,12 @@ pub(super) fn request_for_fix(
 }
 
 /// What is wrong with a task, and what its agent gets to fix it.
-pub(crate) fn fix(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
+pub(crate) fn says(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
-    let mut says = Says {
-        title: format!("Fix task {task}?"),
-        ..Says::default()
-    };
-    let plan = match &form.fix.plan.said {
-        None => {
-            let line = "Looking at what is wrong…".to_owned();
-            says.before.push((line, dim));
-            return says;
-        }
-        Some(Err(why)) => {
-            let lines = wrap_words(why, room, MISSING_ROWS).into_iter();
-            says.before
-                .extend(lines.map(|line| (line, theme.bold(Hue::Red))));
-            return says;
-        }
-        Some(Ok(plan)) => plan,
+    let mut says = Says::new(format!("Fix task {task}?"), room);
+    let waits = "Looking at what is wrong…";
+    let Some(plan) = says.plan(&form.fix.plan, waits, None, theme) else {
+        return says;
     };
     if let Some(number) = plan.pull_request {
         says.title = if form.is_about_closed() {
@@ -152,14 +134,13 @@ pub(crate) fn fix(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says 
             says.reasons.push((fit(&detail, room), dim));
         }
     }
-    let mut after = |line: &str, style| says.after.push((fit(line, room), style));
-    after("", text);
+    says.after("", text);
     if form.fix.edits {
         if form.fix.is_old {
             let line = "You wrote this before something else went wrong. It is not in it.";
-            after(line, theme.bold(Hue::Yellow));
+            says.after(line, theme.bold(Hue::Yellow));
         }
-        after("What the agent is told", text);
+        says.after("What the agent is told", text);
         return says;
     }
     let does = if form.is_about_closed() {
@@ -176,21 +157,21 @@ pub(crate) fn fix(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says 
         format!("The agent gets {gets} and {does}.")
     };
     for line in wrap_words(&told, room, EVIDENCE_ROWS) {
-        after(&line, text);
+        says.after(&line, text);
     }
     let then = if form.is_about_closed() {
         "Then all gates run. The result needs a new pull request."
     } else {
         "Then all gates run."
     };
-    after(then, text);
+    says.after(then, text);
     if plan.ignored_comments > 0 {
         let count = match plan.ignored_comments {
             1 => "1 comment is".to_owned(),
             count => format!("{count} comments are"),
         };
         let line = format!("{count} left out, from people outside the repository.");
-        after(&line, theme.fg(Hue::Yellow));
+        says.after(&line, theme.fg(Hue::Yellow));
     }
     says
 }
@@ -221,7 +202,7 @@ fn evidence(plan: &FixPlan) -> String {
 }
 
 /// What else the dialog for a fix leads to.
-pub(crate) fn fix_buttons(app: &App, form: &Form) -> Vec<Button> {
+pub(crate) fn buttons(app: &App, form: &Form) -> Vec<Button> {
     let mut all = Vec::new();
     if form.fix.plan.plan().is_some() {
         all.push(Button::new(KeyCode::Char('e'), "e", "edit"));
@@ -235,3 +216,6 @@ pub(crate) fn fix_buttons(app: &App, form: &Form) -> Vec<Button> {
     }
     all
 }
+
+#[cfg(test)]
+mod tests;

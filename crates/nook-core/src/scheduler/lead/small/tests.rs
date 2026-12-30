@@ -780,6 +780,8 @@ async fn a_lead_that_twice_does_nothing_about_a_task_is_told_of_it_again_once_th
     wakes_nobody(&deals.it).await;
     let said = deals.it.show().await.said;
     assert!(said.iter().any(|it| it == NEVER_ANSWERED), "{said:?}");
+    // The same again is no change.
+    lets_deal(&deals, true).await;
     wakes_nobody(&deals.it).await;
 
     lets_deal(&deals, false).await;

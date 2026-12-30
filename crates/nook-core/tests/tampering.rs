@@ -171,9 +171,11 @@ async fn an_agent_cannot_hide_lines_from_the_diff_for_the_checks() {
         .run("echo bad > code; echo 'code -diff' > .gitattributes")
         .await;
 
-    // The gate passed. The changed attributes need a person.
+    // The gate passed, or the task would have failed. Only the changed attributes need a person.
     assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
-    assert!(task.reason.contains("passed"), "{}", task.reason);
+    let only = "the protected file .gitattributes changed";
+    assert!(task.reason.starts_with(only), "{}", task.reason);
+    assert!(!task.reason.contains(" more: "), "{}", task.reason);
 }
 
 #[tokio::test]

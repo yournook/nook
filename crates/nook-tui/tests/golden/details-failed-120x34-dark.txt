@@ -2,10 +2,10 @@
                      │
   Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
-▌ 1 ┃ ✗ failed  test: exit code 101                                                                 tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of lint, standard output ──────────────────────────────╮┃  │
-    ┃│ asked                                      │ │ a gate did not pass: test: exit code 101                    │┃  │
-    ┃│   Task number 21                    claude │ │ the output in /logs/check-1.stdout                          │┃──╯
+▌ 1 ┃ ✗ failed  test: exit code 101                                                                 tab next task  ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of lint, standard output ──────────────────────────────╮┃
+    ┃│ asked                                      │ │ a gate did not pass: test: exit code 101                    │┃
+    ┃│   Task number 21                    claude │ │ the output in /logs/check-1.stdout                          │┃
     ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
     ┃│ ▸ a gate did not pass  test: exit code 101 │ │                                                             │┃
     ┃│   log of lint                              │ │                                                             │┃
@@ -37,10 +37,10 @@ uffffuggguvivhhhhvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuwawaa
 .....................b..................................................................................................
 ..eeCC.D.DD.D..DDDD.DDDDDD.DD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.llll.ll.l.lll.CAJACABACC.d..
 ....C.o.ooooo.t.D.DDDDD.t.G.GGG.t.l.ll...................l.lllll.lll.lllll.llll.ll.llllll.llll.lll.lll.ll.lll.llll.Ccc..
-rvrvCzEzEEEEEEzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzAJJJAAAAAAAAAAAzC.bb.
-rvvwCCC.DDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.tt.jjj.jj.jjjjj.jjjjjjjj.jjjjjj.tttttttttttttttttttttttttttttttC..b.
-....CC.jjjjj......................................C.tyHyHHHHyHHHyHHHyHHHHHyHHHHHyHHHHyHHHHyHHHyyyyyyyyyyyyyyyyyyyytC..b.
-....CC.....................................llllll.C.t.............................................................tCbbb.
+rvrvCzEzEEEEEEzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzAJJJAAAAAAAAAAAzCp...
+rvvwCCC.DDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.tt.jjj.jj.jjjjj.jjjjjjjj.jjjjjj.tttttttttttttttttttttttttttttttC....
+....CC.jjjjj......................................C.tyHyHHHHyHHHyHHHyHHHHHyHHHHHyHHHHyHHHHyHHHyyyyyyyyyyyyyyyyyyyytC....
+....CC.....................................llllll.C.t.............................................................tC....
 ....CC.GGGG.GG..FF..l.ll.l........................C.t.............................................................tC....
 ....CCAIAJAJJJJAJJJAJJJAJJJJAAnnnnnAnnnnAnnnnAnnnAC.t.............................................................tC....
 ....CCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC.t.............................................................tC....

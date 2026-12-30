@@ -1,9 +1,9 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
+ ▌? 18  Add rate limiting to t… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
-  ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
+  ? 14  Fix the crash when the… the task changed nothi…  1h
+  ? 12  Delete accounts never … high risk: deletes data  2h
   ╭─ Approve task 18? ─────────────────────────────── ✕ ─╮m
   │ Add rate limiting to the login endpoint              │h
  W│                                                      │
@@ -23,30 +23,30 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-pnnnnpqqqpppppptktkkkktkkktpeeepeeeeeeeppepeeeeeeppepeeeeeep
-.vvvvv.vvv.c................................................
-rwxrffrmrfffrsssrssssrsssssssssrwwwwwrwwwrwwwwwwwwrwrwwrfffr
-..v.cc..bbbbbbbbbb.bbb.bbb.bbbb.uuuuu.uuuuuu.uuuuuuu.uu.ccc.
-..v.cc.l.ccc.bbb.bbb.bbbbb.bbbb.uuu.uuuu.uuuuuuu.uuuuuu..cc.
-..v.cc.l.ccc.bbbbbb.bbbbbbbb.bb.uuuu.uuuuu.uuuuuuu.uuuu..cc.
-..hhpiiiiiiipiiiipiiiphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrsrhhc.
-..hpqqqpqqqqpqqqqqqqqpqqpqqqpqqqqqpqqqqqqqqpppppppppppppphc.
-.ahpppppppppppppppppppppppppppppppppppppppppppppppppppppph..
-..hpeeeeeeepeeepeeeeeeeeppppppppppppppppppppppppppppppppphc.
-..hpeeeeeeepeepeeeeeeepeeeeeeepeeeeepeeeepeeeeppppppppppphc.
-..hpppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
-..hpppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
-.dhprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrph..
-..hpppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
-.ghpppppppppppppppppppppppppppppppppppppppppppppppppppppph..
-..hpojjjjjojjjjjjjoprxxxrrrrrrrrppppppppppppppppppppppppphc.
+nllllnooonnnnnnrkrkkkkrkkkrneeeneeeeeeenneneeeeeenneneeeeeen
+.ttttt.ttt.c................................................
+puvpffppqqqpqqqqpqqqqqqqqpqqpqqpuuuuupuuupuuuuuuuupupuupfffp
+..t.cc..bbbbbbbbbb.bbb.bbb.bbbb.sssss.ssssss.sssssss.ss.ccc.
+..t.cc..bbb.bbb.bbbbb.bbbb.bbbb.sss.ssss.sssssss.ssssss..cc.
+..t.cc..bbbbbb.bbbbbbbb.bbbbb.b.ssss.sssss.sssssss.ssss..cc.
+..hhniiiiiiiniiiiniiinhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhpqphhc.
+..hnooonoooonoooooooonoonooonooooonoooooooonnnnnnnnnnnnnnhc.
+.ahnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnh..
+..hneeeeeeeneeeneeeeeeeennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+..hneeeeeeeneeneeeeeeeneeeeeeeneeeeeneeeeneeeennnnnnnnnnnhc.
+..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+.dhnppppppppppppppppppppppppppppppppppppppppppppppppppppnh..
+..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+.ghnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnh..
+..hnmjjjjjmjjjjjjjmnpvvvppppppppnnnnnnnnnnnnnnnnnnnnnnnnnhc.
 ..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.
 ............................................................
 ............................................................
 ............................................................
 ............................................................
 ............................................................
-prxxxxxrrrrrrprxxxxxrrrrrrprxrrrrrrrprxrrrrrprxrrrrrrppppppp
+npvvvvvppppppnpvvvvvppppppnpvpppppppnpvpppppnpvppppppnnnnnnn
 
 a blue bold
 b bold
@@ -59,16 +59,14 @@ h green on panel
 i green on panel bold
 j ink on green bold
 k ink on yellow bold
-l line
-m line on surface
-n mauve on panel bold
-o on green
-p on panel
-q on panel bold
-r on surface
-s on surface bold
-t on yellow
-u yellow
-v yellow bold
-w yellow on surface
-x yellow on surface bold
+l mauve on panel bold
+m on green
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s yellow
+t yellow bold
+u yellow on surface
+v yellow on surface bold

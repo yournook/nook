@@ -2,13 +2,13 @@
  Working 1
  ▌⠋ 36  Rework the settings page          the agent works                    3m
  Ready 7
-  ✓ 37  Export the audit log              PR #217 has other commits, ✓ che… 20m
-  ✓ 35  Add rate limiting                 PR #216 ✓ checks passed, needs a… 20m
-  ✓ 34  Remove the unused flags           PR #215 ✓ checks passed, draft    20m
-  ✓ 33  Update the changelog              PR #214 ▸ waits for GitHub        20m
-  ✓ 32  Sort the search results           PR #213 ▸ checks run              20m
-  ✓ 31  Add a dark mode                   PR #212 ✓ ready to merge          20m
-  ✓ 30  Show the plan on the invoice      PR #211 ✓ ready to merge          20m
+  ✓ 37  Export the audit log              has other commits, ✓ checks pass… 20m
+  ✓ 35  Add rate limiting                 ✓ checks passed, needs an approv… 20m
+  ✓ 34  Remove the unused flags           ✓ checks passed, draft            20m
+  ✓ 33  Update the changelog              ▸ waits for GitHub                20m
+  ✓ 32  Sort the search results           ▸ checks run                      20m
+  ✓ 31  Add a dark mode                   ✓ ready to merge                  20m
+  ✓ 30  Show the plan on the invoice      ✓ ready to merge                  20m
 
 
 
@@ -27,13 +27,13 @@ ihhhhijjjikmkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiieeeeeeeieeeeeieeeiieeeieeeeeeei
 .aaaaaaa.d......................................................................
 kbckffkkllllllklllkllllllllkllllkkkkkkkkkkfffkfffffkfffffkkkkkkkkkkkkkkkkkkkkffk
 .ggggg.d........................................................................
-..g.dd....................................dd.dddd.ddd.ddddd.dddddddd.d.dddd.ddd.
-..g.dd....................................dd.dddd.d.dddddd.ddddddd.ddddd.dd.ddd.
-..g.dd....................................dd.dddd.d.dddddd.ddddddd.ddddd....ddd.
-..g.dd....................................dd.dddd.d.ddddd.ddd.dddddd........ddd.
-..g.dd....................................dd.dddd.d.dddddd.ddd..............ddd.
-..g.dd....................................dd.dddd.d.ddddd.dd.ddddd..........ddd.
-..g.dd....................................dd.dddd.d.ddddd.dd.ddddd..........ddd.
+..g.dd....................................ddd.ddddd.dddddddd.d.dddddd.ddddd.ddd.
+..g.dd....................................d.dddddd.ddddddd.ddddd.dd.ddddddd.ddd.
+..g.dd....................................d.dddddd.ddddddd.ddddd............ddd.
+..g.dd....................................d.ddddd.ddd.dddddd................ddd.
+..g.dd....................................d.dddddd.ddd......................ddd.
+..g.dd....................................d.ddddd.dd.ddddd..................ddd.
+..g.dd....................................d.ddddd.dd.ddddd..................ddd.
 ................................................................................
 ................................................................................
 ................................................................................

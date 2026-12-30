@@ -1,16 +1,16 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
-  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ issue #52 ─────────────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ #52 Login has no rate limit                                 │┃  │
-    ┃│ ▸ #52 Login has no rate limit       claude │ │ https://github.com/yournook/app/issues/52                   │┃──╯
-    ┃│ look at  ━━────────  1 of 5                │ │                                                             │┃
-    ┃│ ○ protected file changed  Specs are appro… │ │ An attacker can try passwords as fast as the server         │┃ ─╮
-    ┃│   docs/spec/auth.md:20                     │ │ answers.                                                    │┃… │
-    ┃│ ● protected file changed  Tests are not d… │ │                                                             │┃  │
-    ┃│   tests/legacy_login.rs                    │ │ Limit the attempts per email address. The spec in           │┃──╯
+▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ issue #52 ─────────────────────────────────────────────────╮┃…
+    ┃│ asked  from GitHub                         │ │ #52 Login has no rate limit                                 │┃d
+    ┃│ ▸ #52 Login has no rate limit       claude │ │ https://github.com/yournook/app/issues/52                   │┃
+    ┃│ look at  ━━────────  1 of 5                │ │                                                             │┃d
+    ┃│ ○ protected file changed  Specs are appro… │ │ An attacker can try passwords as fast as the server         │┃…
+    ┃│   docs/spec/auth.md:20                     │ │ answers.                                                    │┃d
+    ┃│ ● protected file changed  Tests are not d… │ │                                                             │┃
+    ┃│   tests/legacy_login.rs                    │ │ Limit the attempts per email address. The spec in           │┃
     ┃│ ● high risk  A dependency changed          │ │ docs/spec/auth.md says 5 attempts.                          │┃
     ┃│   Cargo.lock                               │ │                                                             │┃
     ┃│ ● gate not passed  mutation: exit code 2   │ │ the prompt                                                  │┃
@@ -35,17 +35,17 @@
 --- looks
 xffffxhhhxyjyiiiiyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxzazaaaazaaazxuuuxuuuuuuuxxuxuuuuuuxxuxuuuuuux
 .....................b..................................................................................................
-..eeGG.H.HH.H..HHH.HHHH.HHHHHHHH.HH.HHH.HHHHH.HHHHHHHH.GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG.nnnn.nn.n.nnn.GBJBGBCBGG.d..
+..eeGG.H.HH.H..HHH.HHHH.HHHHHHHH.HH.HHH.HHHHH.HHHHHHHH.GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG.nnnn.nn.n.nnn.n.nnn.GBJBGBCBGG.d..
 ....G.q.qqqqq.w.E.EEEEE.w.H.HHH.w.n.nn.............................................nnnnnnn.nnnn.nnn.nnnn.nnnn.nnnn.Gcc..
-vyvyGAIAIIIIIIIIIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG.bb.
-vyyzGGG.HHHH.GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG.ww.kkkkk.kkk.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwGg.b.
-....GG.kkkkk..kkkk.kkkkkk.........................G.w.............................................................wG..b.
-....GGBlBCCCBCCCCCBCCCBCCBCCCCBCCCCCBBBBBBBppppppBG.w.............................................................wGbbb.
-....GG.HHHH.HH..GGwwwwwwww..n.nn.n................G.w.............................................................wG....
-....GG.n.HHHHHHHHH.HHHH.HHHHHHH..nnnnn.nnn.nnnnnn.G.w.............................................................wG.bb.
-....GG............................................G.w.............................................................wGg.b.
-....GG.G.HHHHHHHHH.HHHH.HHHHHHH..nnnnn.nnn.nnn.nn.G.w.............................................................wG..b.
-....GG............................................G.w.............................................................wGbbb.
+vyvyGAIAIIIIIIIIIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGt...
+vyyzGGG.HHHH.GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG.ww.kkkkk.kkk.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwGg...
+....GG.kkkkk..kkkk.kkkkkk.........................G.w.............................................................wGt...
+....GGBlBCCCBCCCCCBCCCBCCBCCCCBCCCCCBBBBBBBppppppBG.w.............................................................wG....
+....GG.HHHH.HH..GGwwwwwwww..n.nn.n................G.w.............................................................wGt...
+....GG.n.HHHHHHHHH.HHHH.HHHHHHH..nnnnn.nnn.nnnnnn.G.w.............................................................wGg...
+....GG............................................G.w.............................................................wGt...
+....GG.G.HHHHHHHHH.HHHH.HHHHHHH..nnnnn.nnn.nnn.nn.G.w.............................................................wG....
+....GG............................................G.w.............................................................wG....
 ....GG.G.HHHH.HHHH..n.nnnnnnnnnn.nnnnnnn..........G.w.............................................................wG....
 ....GG............................................G.w.............................................................wG....
 ....GG.G.HHHH.HHH.HHHHHH..nnnnnnnnn.nnnn.nnnn.n...G.w.kkk.kkkkkk..................................................wG....

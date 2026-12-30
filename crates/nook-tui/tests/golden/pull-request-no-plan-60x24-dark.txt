@@ -1,9 +1,9 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
  Needs you 6
-  ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
+  ? 18  Add rate limiting to t… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
-  ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
+  ? 14  Fix the crash when the… the task changed nothi…  1h
+  ? 12  Delete accounts never … high risk: deletes data  2h
   ╭─ Open a pull request for task 11? ─────────────── ✕ ─╮m
   │ The branch nook/11 cannot be pushed, because the rep │h
  W│ ository has no remote that git may push to; add one  │
@@ -23,30 +23,30 @@
 
   space keys   enter open   p pull request   i talk…
 --- looks
-pnnnnpqqqpppppptltlllltllltpeeepeeeeeeeppepeeeeeeppepeeeeeep
-.wwwww.www.c................................................
-..w.cc.m.ccc.bbb.bbbb.bbbbbbbbb.vvvvv.vvv.vvvvvvvv.v.vv.ccc.
-..w.cc..bbbbbbbbbb.bbb.bbb.bbbb.vvvvv.vvvvvv.vvvvvvv.vv.ccc.
-..w.cc.m.ccc.bbb.bbb.bbbbb.bbbb.vvv.vvvv.vvvvvvv.vvvvvv..cc.
-..w.cc.m.ccc.bbbbbb.bbbbbbbb.bb.vvvv.vvvvv.vvvvvvv.vvvv..cc.
-..hhpiiiipipiiiipiiiiiiipiiipiiiipiiiphhhhhhhhhhhhhhhrsrhhc.
-..hpuuupuuuuuupuuuuuuupuuuuuupuupuuuuuuupuuuuuuupuuupuuuphc.
-.ahpuuuuuuupuuupuupuuuuuupuuuupuuupuuupuuuupuuupuuupuuupph..
-..hpuuuupuuuupuuuuuupuuupuuuuuupuuuuuuupuupuuuuuupuuupuuphc.
-..hpuupuuuupuuuuuupuuuuuuuuuuuuuuuuuupuuuuuuuupuuupuupuuphc.
-..hpuupuuupuuuupuuuuuupuupuupuupuupuuuuuuupuuupuuuupuuuuphc.
-..hppuuuupuuuuuupuuuuuppppppppppppppppppppppppppppppppppphc.
-.dhpeeeeeeepeeepeeeeeeepeeeeeeeeeepeeeepeepeeeepeeeeepeeph..
-..hpppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
-.ghpppppppppppppppppppppppppppppppppppppppppppppppppppppph..
-rjhpokkkkkokkkokkkkkoprxxxrrrrrrrrppppppppppppppppppppppphfr
+ommmmopppooooooslsllllslllsoeeeoeeeeeeeooeoeeeeeeooeoeeeeeeo
+.vvvvv.vvv.c................................................
+..v.cc..bbb.bbbb.bbbbbbbb.bb.bb.uuuuu.uuu.uuuuuuuu.u.uu.ccc.
+..v.cc..bbbbbbbbbb.bbb.bbb.bbbb.uuuuu.uuuuuu.uuuuuuu.uu.ccc.
+..v.cc..bbb.bbb.bbbbb.bbbb.bbbb.uuu.uuuu.uuuuuuu.uuuuuu..cc.
+..v.cc..bbbbbb.bbbbbbbb.bbbbb.b.uuuu.uuuuu.uuuuuuu.uuuu..cc.
+..hhoiiiioioiiiioiiiiiiioiiioiiiioiiiohhhhhhhhhhhhhhhqrqhhc.
+..hotttottttttotttttttottttttottotttttttotttttttotttotttohc.
+.ahotttttttotttottottttttottttotttotttottttotttotttotttooh..
+..hottttottttottttttotttottttttotttttttottottttttotttottohc.
+..hottottttottttttottttttttttttttttttottttttttotttottottohc.
+..hottotttottttottttttottottottottotttttttotttottttottttohc.
+..hoottttottttttotttttooooooooooooooooooooooooooooooooooohc.
+.dhoeeeeeeeoeeeoeeeeeeeoeeeeeeeeeeoeeeeoeeoeeeeoeeeeeoeeoh..
+..hoooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
+.ghooooooooooooooooooooooooooooooooooooooooooooooooooooooh..
+qjhonkkkkknkkknkkkkknoqwwwqqqqqqqqooooooooooooooooooooooohfq
 ..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.
 ............................................................
 ............................................................
 ............................................................
 ............................................................
 ............................................................
-prxxxxxrrrrrrprxxxxxrrrrrrprxrrrrrrrrrrrrrrprxrrrrrrrppppppp
+oqwwwwwqqqqqqoqwwwwwqqqqqqoqwqqqqqqqqqqqqqqoqwqqqqqqqooooooo
 
 a blue bold
 b bold
@@ -60,15 +60,14 @@ i green on panel bold
 j green on surface
 k ink on green bold
 l ink on yellow bold
-m line
-n mauve on panel bold
-o on green
-p on panel
-q on panel bold
-r on surface
-s on surface bold
-t on yellow
-u red on panel bold
-v yellow
-w yellow bold
-x yellow on surface bold
+m mauve on panel bold
+n on green
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s on yellow
+t red on panel bold
+u yellow
+v yellow bold
+w yellow on surface bold

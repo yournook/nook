@@ -1,10 +1,10 @@
  nook on deploy@build-server-17.… · app  ? help       6 need you  ●+2 elsewhere
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+ ▌? 18  Add rate limiting to the login e… Specs are approved by humans +4   12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
-  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… high risk: deletes data            2h
-  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
+  ? 14  Fix the crash when the config fi… the task changed nothing           1h
+  ? 12  Delete accounts never confirmed   high risk: deletes data            2h
+  ✗ 17  Export the customer list as CSV   test: exit code 101               25m
   ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
  Working 4
   ⠋ 22  Show unread messages in the side… setup                              0s
@@ -23,14 +23,14 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-nmmmmnggnbbbbbbbbbbbbbbbbbbbbbbbbngnooonpyppppppnnnnnrjrjjjjrjjjrnwwwnwwwwwwwwwn
-.vvvvv.vvv.e....................................................................
-pxyphhplphhhpqqqpqqqqpqqqqqqqqpqqpqqqpqqqpxxxxxpxxxpxxxxxxxxpxxpxxxxxxpxxppphhhp
-..v.ee..cccccccccc.ccc.ccc.cccccc.cccc.cc.uuuuu.uuuuuu.uuuuuuu.uuuu.uuuu.uu.eee.
-..v.ee.k.eee.ccc.ccc.ccccc.cccc.ccc.ccccc.uuu.uuuu.uuuuuuu.uuuuuuu...........ee.
-..v.ee.k.eee.cccccc.cccccccc.ccccc.cccccc.uuuu.uuuuu.uuuuuuu.uuuu............ee.
-..t.ee.k.eee.cccccc.ccc.cccccccc.cccc.ccc.sssss.ssss.ssss.sss...............eee.
-..t.ee..cccc.ccccc.ccccccc.cc.c.ccccccccc.ssssss.ssss.ssss.s.................ee.
+lkkkklgglbbbbbbbbbbbbbbbbbbbbbbbblglmmmlnwnnnnnnlllllpjpjjjjpjjjpluuuluuuuuuuuul
+.ttttt.ttt.e....................................................................
+nvwnhhnnooonoooonoooooooonoonooonooooonoonvvvvvnvvvnvvvvvvvvnvvnvvvvvvnvvnnnhhhn
+..t.ee..cccccccccc.ccc.ccc.cccccc.cccc.cc.sssss.ssssss.sssssss.ssss.ssss.ss.eee.
+..t.ee..ccc.ccc.ccccc.cccc.ccc.cccccc.ccc.sss.ssss.sssssss.sssssss...........ee.
+..t.ee..cccccc.cccccccc.ccccc.ccccccccc...ssss.sssss.sssssss.ssss............ee.
+..r.ee..cccccc.ccc.cccccccc.cccc.cc.ccc...qqqqq.qqqq.qqqq.qqq...............eee.
+..r.ee..cccc.ccccc.ccccccc.cc.c.ccccccccc.qqqqqq.qqqq.qqqq.q.................ee.
 .aaaaaaa.e......................................................................
 ..a.ee....................................eeeee..............................ee.
 ..a.ee....................................eee.eeeee.eeeee...................eee.
@@ -46,7 +46,7 @@ pxyphhplphhhpqqqpqqqqpqqqqqqqqpqqpqqqpqqqpxxxxxpxxxpxxxxxxxxpxxpxxxxxxpxxppphhhp
 ................................................................................
 ................................................................................
 ................................................................................
-npyyyyyppppppnpyyyyyppppppnpypppppppnpypppppnpyppppppnnnnnnnnnnnnnnnnnnnnnnnnnnn
+lnwwwwwnnnnnnlnwwwwwnnnnnnlnwnnnnnnnlnwnnnnnlnwnnnnnnlllllllllllllllllllllllllll
 
 a blue bold
 b blue on panel bold
@@ -58,18 +58,16 @@ g dim on panel
 h dim on surface
 i green bold
 j ink on yellow bold
-k line
-l line on surface
-m mauve on panel bold
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r on yellow
-s red
-t red bold
-u yellow
-v yellow bold
-w yellow on panel bold
-x yellow on surface
-y yellow on surface bold
+k mauve on panel bold
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r red bold
+s yellow
+t yellow bold
+u yellow on panel bold
+v yellow on surface
+w yellow on surface bold

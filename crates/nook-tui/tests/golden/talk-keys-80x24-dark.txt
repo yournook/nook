@@ -1,5 +1,5 @@
  nook app  ? help                   5 need you  5/4 running  1 queued  3 closed
- ┏━ ⠋  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
+ ┏━ ⠋  Add rate limiting to the login… ━━ task 18 · #52 · run 2 · 4s ━ ? ━ ✕ ━┓
  ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
  ┃ ? undecided  your turn, 3 files changed                   a it is decided  ┃
  ┃╭─ the terminal of the agent, i to type ───────────────────────────────────╮┃
@@ -24,7 +24,7 @@
   space keys   enter open   i talk…   s stop   n new   o task
 --- looks
 obbbbocccopepddddpoooooooooooooooooqaqaaaaqaaaqokkkokkkkkkkookokkkkkkookokkkkkko
-.mm.n..nnn.nnnn.nnnnnnnn.nn.nnn.nnnnn.nnnnnn.mm.iiii.ii.i.iii.i.i.ii.mswsmstsmm.
+.mm.n..nnn.nnnn.nnnnnnnn.nn.nnn.nnnnnn.mm.iiii.ii.i.iii.i.iii.i.i.ii.mswsmstsmm.
 .m.g.ggggg.l.i.iiiii.l.i.iii.l.i.ii...........................iiiii.iii.iiiii.m.
 .mrvrvvvvvvvvvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrswsssssssssssssssrm.
 .mll.nnn.nnnnnnnn.nn.nnn.nnnnnn.n.nn.nnnn.llllllllllllllllllllllllllllllllllllm.

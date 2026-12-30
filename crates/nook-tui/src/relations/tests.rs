@@ -6,11 +6,10 @@ use nook_protocol::queue::{Priority, TakenOver};
 use nook_protocol::status::StartedAt;
 use nook_protocol::task::{Task, TaskState};
 
-use super::{Relations, Side, why_it_waits, with_notes};
+use super::{Relations, Side, why_it_waits};
 use crate::app::{App, Update};
 use crate::details::Pane;
 use crate::fixtures::{self, *};
-use crate::text::fit;
 use crate::theme::Scheme;
 use crate::ui::Does;
 use crate::ui_settings::KeyAction;
@@ -89,7 +88,7 @@ fn only_the_tasks_directly_before_and_after_the_selected_one_are_marked() {
 #[test]
 fn the_marks_are_words_in_the_board_and_in_the_list_until_the_projects_have_the_keys() {
     for (size, before, after) in [
-        (SIZE, "2 ── before ─", "5 ── after ─"),
+        (SIZE, "before", "· 5      after"),
         (
             (80, 24),
             "2 wait       before",
@@ -137,18 +136,29 @@ fn a_task_says_how_many_wait_for_it_and_its_priority_until_it_starts() {
 
 #[test]
 fn the_notes_get_shorter_and_go_before_the_reason_says_too_little() {
-    let reason = "a reason of 24 character";
-    let cut = |room| fit(reason, room);
-    let notes = || Some(["2 wait for this".to_owned(), "2 wait".to_owned()]);
-    let said = |room| with_notes(notes(), room, cut);
+    let app = related(Scheme::Plain, 3);
+    let live = &app.spaces.shown().live;
+    let said = |task: &Task, room| Relations::of(task, None, live).with_notes(task, here(), room);
+    let runs = live.task(id(2)).unwrap();
+    assert_eq!(said(runs, 33), "the agent works · 2 wait for this");
+    assert_eq!(said(runs, 32), "the agent works · 2 wait");
+    assert_eq!(said(runs, 19), "the agent… · 2 wait");
+    assert_eq!(said(runs, 18), "the agent works");
 
-    assert_eq!(said(42), format!("{reason} · 2 wait for this"));
-    assert_eq!(said(41), format!("{reason} · 2 wait"));
-    assert_eq!(said(33), format!("{reason} · 2 wait"));
-    assert_eq!(said(32), "a reason of 24 charact… · 2 wait");
-    assert_eq!(said(23), "a reason of 2… · 2 wait");
-    assert_eq!(said(22), "a reason of 24 charac…");
-    assert_eq!(with_notes(None, 23, cut), "a reason of 24 charact…");
+    // A task that has only its turn to wait for says first what is special about it.
+    let queued = Task {
+        state: TaskState::Queued,
+        reason: "waits for a slot".to_owned(),
+        held_back_by: Vec::new(),
+        ..live.task(id(3)).unwrap().clone()
+    };
+    assert_eq!(
+        said(&queued, 44),
+        "urgent · 1 waits for this · waits for a slot"
+    );
+    assert_eq!(said(&queued, 25), "urgent · 1 waits · waits…");
+    assert_eq!(said(&queued, 24), "urgent · 1 waits");
+    assert_eq!(said(&queued, 15), "urgent · 1 wai…");
 }
 
 #[test]

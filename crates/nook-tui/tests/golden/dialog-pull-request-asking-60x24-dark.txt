@@ -1,10 +1,10 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
  Needs you 6
-  ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
+  ? 18  Add rate limiting to t… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
-  ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
-  ✗ 17 ─ #49 Export the custom… test: exit code 101     25m
+  ? 14  Fix the crash when the… the task changed nothi…  1h
+  ? 12  Delete accounts never … high risk: deletes data  2h
+  ✗ 17  Export the customer li… test: exit code 101     25m
   ! 15  Move image uploads to … agent: exit code 1       1h
  Working 4
   ╭─ Open a pull request for task 11? ─────────────── ✕ ─╮s
@@ -23,30 +23,30 @@
 
   space keys   enter open   p pull request   i talk…
 --- looks
-qooooqrrrqqqqqqumummmmummmuqeeeqeeeeeeeqqeqeeeeeeqqeqeeeeeeq
-.yyyyy.yyy.c................................................
-..y.cc.n.ccc.bbb.bbbb.bbbbbbbbb.xxxxx.xxx.xxxxxxxx.x.xx.ccc.
-..y.cc..bbbbbbbbbb.bbb.bbb.bbbb.xxxxx.xxxxxx.xxxxxxx.xx.ccc.
-..y.cc.n.ccc.bbb.bbb.bbbbb.bbbb.xxx.xxxx.xxxxxxx.xxxxxx..cc.
-..y.cc.n.ccc.bbbbbb.bbbbbbbb.bb.xxxx.xxxxx.xxxxxxx.xxxx..cc.
-..w.cc.n.ccc.bbbbbb.bbb.bbbbbbb.vvvvv.vvvv.vvvv.vvv.....ccc.
-..w.cc..bbbb.bbbbb.bbbbbbb.bb.b.vvvvvv.vvvv.vvvv.v.......cc.
+pnnnnpqqqpppppptmtmmmmtmmmtpeeepeeeeeeeppepeeeeeeppepeeeeeep
+.xxxxx.xxx.c................................................
+..x.cc..bbb.bbbb.bbbbbbbb.bb.bb.wwwww.www.wwwwwwww.w.ww.ccc.
+..x.cc..bbbbbbbbbb.bbb.bbb.bbbb.wwwww.wwwwww.wwwwwww.ww.ccc.
+..x.cc..bbb.bbb.bbbbb.bbbb.bbbb.www.wwww.wwwwwww.wwwwww..cc.
+..x.cc..bbbbbb.bbbbbbbb.bbbbb.b.wwww.wwwww.wwwwwww.wwww..cc.
+..v.cc..bbbbbb.bbb.bbbbbbbb.bbb.uuuuu.uuuu.uuuu.uuu.....ccc.
+..v.cc..bbbb.bbbbb.bbbbbbb.bb.b.uuuuuu.uuuu.uuuu.u.......cc.
 .aaaaaaa.c..................................................
-..hhqiiiiqiqiiiiqiiiiiiiqiiiqiiiiqiiiqhhhhhhhhhhhhhhhstshhc.
-..hqeeeeeeqeeeeeeeqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhc.
-..hqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhc.
-..hqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhc.
-.dhqplllllpllllplllpllllpqszzzssssssssqqqqqqqqqqqqqqqqqqqh..
+..hhpiiiipipiiiipiiiiiiipiiipiiiipiiiphhhhhhhhhhhhhhhrsrhhc.
+..hpeeeeeepeeeeeeeppppppppppppppppppppppppppppppppppppppphc.
+..hpppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
+..hpppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
+.dhpolllllollllolllollllopryyyrrrrrrrrppppppppppppppppppph..
 ..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.
 .ggggg.c....................................................
-sjksffsstttstttstttsttttttsttstsfffffsfffffsffffffsssssssffs
+rjkrffrrsssrsssrsssrssssssrssrsrfffffrfffffrffffffrrrrrrrffr
 ..g.cc..........................ccccc.ccccc.cccccc.......cc.
 ............................................................
 ............................................................
 ............................................................
 ............................................................
 ............................................................
-qszzzzzssssssqszzzzzssssssqszssssssssssssssqszsssssssqqqqqqq
+pryyyyyrrrrrrpryyyyyrrrrrrpryrrrrrrrrrrrrrrpryrrrrrrrppppppp
 
 a blue bold
 b bold
@@ -61,16 +61,15 @@ j green on surface
 k green on surface bold
 l ink on green bold
 m ink on yellow bold
-n line
-o mauve on panel bold
-p on green
-q on panel
-r on panel bold
-s on surface
-t on surface bold
-u on yellow
-v red
-w red bold
-x yellow
-y yellow bold
-z yellow on surface bold
+n mauve on panel bold
+o on green
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t on yellow
+u red
+v red bold
+w yellow
+x yellow bold
+y yellow on surface bold

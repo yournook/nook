@@ -1,11 +1,11 @@
  nook app  ? help                                                              nothing needs you  0/4 running  1 queued
                      │
-  Projects           │ Queued         1   Working         0   Needs you               0   Ready                      0
-                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
-▌ 1 app              │┏━ · 1 ━━━━ 40s ━┓
+  Projects           │ Queued         1   Working              0   Needs you                  0   Ready              0
+                     │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
+▌ 1 app              │┏ · 1        40s ┓
 ▌   ·1               │┃ Sort the sear… ┃
-                     │┃ waiting for o… ┃
-                     │┗━━━━━━━━━━━━━━━━┛
+                     │┗ waiting for o… ┛
+                     │
                      │
                      │
                      │
@@ -35,12 +35,12 @@
 --- looks
 mllllmnnnmosoooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmeeeeeeemeeeeemeeemmeeemeeeeeeemmemeeeeeem
 .....................j..................................................................................................
-..kkkkkkkk...........j.dddddd.........d...bbbbbbb.........b...rrrrr.rrr...............r...iiiii......................i..
-.....................j.cccccccccccccccc...aaaaaaaaaaaaaaaaa...qqqqqqqqqqqqqqqqqqqqqqqqq...hhhhhhhhhhhhhhhhhhhhhhhhhhhh..
-fofopppoooooooooooooojffogofoffffofffoff................................................................................
+..kkkkkkkk...........j.dddddd.........d...bbbbbbb..............b...rrrrr.rrr..................r...iiiii..............i..
+.....................j.cccccccccccccccc...aaaaaaaaaaaaaaaaaaaaaa...qqqqqqqqqqqqqqqqqqqqqqqqqqqq...hhhhhhhhhhhhhhhhhhhh..
+fofopppoooooooooooooojfogofoooooooofffof................................................................................
 foooffooooooooooooooojfoppppopppopppppof................................................................................
 .....................jfofffffffofffoffof................................................................................
-.....................jffffffffffffffffff................................................................................
+.....................j..................................................................................................
 .....................j..................................................................................................
 .....................j..................................................................................................
 .....................j..................................................................................................

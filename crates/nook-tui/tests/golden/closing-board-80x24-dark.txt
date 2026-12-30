@@ -1,7 +1,7 @@
  nook app  ? help                                       2 need you  1/4 running
  Needs you 2
- ▌? 13 ─ #47 Delete accounts never confi… its pull request was closed, so y… 1m
-  ? 12 ─ #47 Delete accounts never confi… its pull request was closed, so y… 1m
+ ▌? 13  Delete accounts never confirmed   its pull request was closed, so y… 1m
+  ? 12  Delete accounts never confirmed   its pull request was closed, so y… 1m
  Working 1
   ⠋  2  Task number 2                     the agent works · 1 waits for this 1m
 
@@ -23,10 +23,10 @@
 
   space keys   enter open   i talk…   C change   E edit   n new   o task
 --- looks
-jiiiijkkkjlrlllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnfnffffnfffnjdddjdddddddj
-.ppppp.ppp.c....................................................................
-lqrleelhleeelmmmmmmlmmmmmmmmlmmmmmlmmmmmmlqqqlqqqqlqqqqqqqlqqqlqqqqqqqlqqlqqleel
-..p.cc.g.ccc.bbbbbb.bbbbbbbb.bbbbb.bbbbbb.ooo.oooo.ooooooo.ooo.ooooooo.oo.oo.cc.
+hgggghiiihjpjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhdddhdddddddh
+.nnnnn.nnn.c....................................................................
+jopjeejjkkkkkkjkkkkkkkkjkkkkkjkkkkkkkkkjjjooojoooojooooooojooojooooooojoojoojeej
+..n.cc..bbbbbb.bbbbbbbb.bbbbb.bbbbbbbbb...mmm.mmmm.mmmmmmm.mmm.mmmmmmm.mm.mm.cc.
 .aaaaaaa.c......................................................................
 ..a..c....................................ccc.ccccc.ccccc.c.c.ccccc.ccc.cccc.cc.
 ................................................................................
@@ -46,7 +46,7 @@ lqrleelhleeelmmmmmmlmmmmmmmmlmmmmmlmmmmmmlqqqlqqqqlqqqqqqqlqqqlqqqqqqqlqqlqqleel
 ................................................................................
 ................................................................................
 ................................................................................
-jlrrrrrlllllljlrrrrrlllllljlrllllllljlrlllllllljlrlllllljlrllllljlrlllllljjjjjjj
+hjpppppjjjjjjhjpppppjjjjjjhjpjjjjjjjhjpjjjjjjjjhjpjjjjjjhjpjjjjjhjpjjjjjjhhhhhhh
 
 a blue bold
 b bold
@@ -54,15 +54,13 @@ c dim
 d dim on panel
 e dim on surface
 f ink on yellow bold
-g line
-h line on surface
-i mauve on panel bold
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o yellow
-p yellow bold
-q yellow on surface
-r yellow on surface bold
+g mauve on panel bold
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l on yellow
+m yellow
+n yellow bold
+o yellow on surface
+p yellow on surface bold

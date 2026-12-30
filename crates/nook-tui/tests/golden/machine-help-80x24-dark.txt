@@ -3,7 +3,7 @@
  ▌│ The columns            │ gate        A command in nook.toml that judges  │m
   │ The projects           │             a change, such as the tests.        │m
   │ Groups of projects     │ on_fail     What happens if it does not pass.   │h
-  │ The line on a card     │ "fail"      The task is Failed.                 │h
+  │ The steps of a task    │ "fail"      The task is Failed.                 │h
   │ Gates                  │ "review"    You judge the result. It runs after │m
   │ Approve, reject, drop  │             the other gates passed.             │h
  W│ Talking to the agent   │ exclusive   With true, it waits while another   │

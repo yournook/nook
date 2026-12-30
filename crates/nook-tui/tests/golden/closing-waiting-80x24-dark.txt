@@ -1,5 +1,5 @@
  nook app  ? help                                       1 need you  0/4 running
- ┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓
+ ┏━ 1 of 1  Delete accounts never confirmed ━━━━━ task 12 · #47 · 1m ━ ? ━ ✕ ━┓
  ┃ · agent ─ · gates ─ ? you ─ · PR                                           ┃
  ┃ ? stuck  its pull request was closed, so you decide                        ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
@@ -24,7 +24,7 @@
   space keys   enter open   i talk…   D drop   C change   E edit   n new
 --- looks
 kbbbbkcccklelddddlkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkiiikiiiiiiik
-.rr.s.ss.s..ssssss.ssssssss.sssss.sssssssss.rrrrrrrrrrr.hhhh.hh.h.hh.rpvprpqprr.
+.rr.s.ss.s..ssssss.ssssssss.sssss.sssssssss.rrrrr.hhhh.hh.h.hhh.h.hh.rpvprpqprr.
 lr.h.hhhhh.j.h.hhhhh.j.s.sss.j.h.hh...........................................rl
 .rntntttttnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnr.
 .rrr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.

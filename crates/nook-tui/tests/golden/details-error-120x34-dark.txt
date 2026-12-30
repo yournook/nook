@@ -2,10 +2,10 @@
                      │
   Pr┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ? ━ ✕ ━┓ 1
     ┃ ! agent ─ · gates ─ ? you ─ · PR                                  t lets the agent go on in its conversation ┃──
-▌ 1 ┃ ! stopped  agent: exit code 1                                                                 tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of agent, standard output ─────────────────────────────╮┃  │
-    ┃│ asked                                      │ │ Nook does not know for sure what stopped it: agent: exit    │┃  │
-    ┃│   Task number 22                    claude │ │ code 1                                                      │┃──╯
+▌ 1 ┃ ! stopped  agent: exit code 1                                                                 tab next task  ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of agent, standard output ─────────────────────────────╮┃
+    ┃│ asked                                      │ │ Nook does not know for sure what stopped it: agent: exit    │┃
+    ┃│   Task number 22                    claude │ │ code 1                                                      │┃
     ┃│ look at  ━━  1 of 1                        │ │ the output in /logs/agent.stdout                            │┃
     ┃│ ▸ Nook does not know for sure what stoppe… │ │                                                             │┃
     ┃│   log of agent                             │ │                                                             │┃
@@ -37,10 +37,10 @@ sffffsgggstithhhhtsssssssssssssssssssssssssssssssssssssssssssssssssssssssssuauaa
 .....................b..................................................................................................
 ..eeAA.B.BB.B..BBBB.BBBBBB.BB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.llll.ll.l.ll.AyHyAyzyAA.d..
 ....A.B.BBBBB.r.l.lllll.r.E.EEE.r.l.ll..................................l.llll.lll.lllll.ll.ll.ll.lll.llllllllllll.Acc..
-ptptAxCxCCCCCCCxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxyHHHyyyyyyyyyyyxA.bb.
-pttuAAA.BBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.rr.jjj.jj.jjjjjj.jjjjjjjj.jjjjjj.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA..b.
-....AA.jjjjj......................................A.rwFFFFwFFFFwFFFwFFFFwFFFwFFFFwFFFFwFFFFFFFwFFFwFFFFFFwFFFFwwwwrA..b.
-....AA.....................................llllll.A.rwFFFFwFwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwrAbbb.
+ptptAxCxCCCCCCCxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxyHHHyyyyyyyyyyyxAn...
+pttuAAA.BBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.rr.jjj.jj.jjjjjj.jjjjjjjj.jjjjjj.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA....
+....AA.jjjjj......................................A.rwFFFFwFFFFwFFFwFFFFwFFFwFFFFwFFFFwFFFFFFFwFFFwFFFFFFwFFFFwwwwrA....
+....AA.....................................llllll.A.rwFFFFwFwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwrA....
 ....AA.EEEE.EE..DD..l.ll.l........................A.r.............................................................rA....
 ....AAyGyHHHHyHHHHyHHHyHHHHyHHHyHHHHyHHHHyHHHHHHHyA.r.............................................................rA....
 ....AAyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyA.r.............................................................rA....

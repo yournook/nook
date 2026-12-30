@@ -1,5 +1,5 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
- ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
+ ┏━ 1 of 6  Add rate lim… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
  ┃╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮┃
  ┃│ Add rate limiting to the login endpoint              │┃
@@ -24,7 +24,7 @@
   space keys   enter open   a approve   r reject   i talk…
 --- looks
 nbbbbncccnnnnnnpapaaaapaaapnkkknkkkkkkknnknkkkkkknnknkkkkkkn
-.ww.x.xx.x..xxx.xxxx.xxxxxxxx.x.ww.ffff.ff.f.fff.wtAtwtutww.
+.ww.x.xx.x..xxx.xxxx.xxxx.ww.ffff.ff.f.fff.f.fff.wtAtwtutww.
 ow.h.hhhhh.m.v.vvvvv.m.x.xxx.m.f.ff.......................wo
 .wiirjjjjjjjrjjjjrjjrjjjjrjjjrjrjjjjjjjjriiiiiiiiiiiitutiiw.
 .wirsssrssssrssssssssrssrsssrsssssrssssssssrrrrrrrrrrrrrriw.

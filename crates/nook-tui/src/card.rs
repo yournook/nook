@@ -14,7 +14,7 @@ use nook_protocol::queue::Turn;
 use nook_protocol::task::{Sign, Task, TaskState};
 
 use crate::by_hand;
-use crate::canvas::{THICK, THIN};
+use crate::canvas::THICK;
 use crate::motion::Mark;
 use crate::parts::{Look, columns};
 use crate::relations::{Relations, why_it_waits};
@@ -28,10 +28,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 
 /// How tall a card is.
-pub(crate) const CARD_HEIGHT: u16 = 4;
-
-/// The narrowest card that shows how far its task is.
-const WIDTH_FOR_STEPS: u16 = 27;
+pub(crate) const CARD_HEIGHT: u16 = 3;
 
 /// How `sign` is drawn. Color is never the only difference.
 pub(crate) fn mark(sign: Sign) -> Mark {
@@ -83,9 +80,9 @@ pub(crate) fn reason(overview: &Task, now: Now<'_>) -> String {
 }
 
 /// The [`reason`] in two parts, with the number of the pull request in it only if
-/// `names_pull_request`. A card leaves it out where its steps show it. The second part is
-/// what says the most in little room: how long the task has been quiet, such as
-/// ` · quiet 4m`, the task that a gate waits for, or when Nook starts the task again.
+/// `names_pull_request`. The second part is what says the most in little room: how long the task
+/// has been quiet, such as ` · quiet 4m`, the task that a gate waits for, or when Nook starts the
+/// task again.
 fn reason_and_end(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (String, String) {
     let (text, end) = reason_of_state(overview, now, names_pull_request);
     // First, because everything else is about the commit from before.
@@ -165,22 +162,16 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
 /// been quiet: `gate 2 of 4…`. Less of it says nothing, so it goes.
 const SHORTEST_BEFORE_QUIET: usize = 12;
 
-/// The [`reason`] in at most `room` columns, with the number of the pull request only if
-/// `names_pull_request`. The name of a gate is cut first, and what is at the end last. What
-/// a task waits for is said in fewer words.
-pub(crate) fn fit_reason(
-    overview: &Task,
-    now: Now<'_>,
-    room: usize,
-    names_pull_request: bool,
-) -> String {
+/// The [`reason`] in at most `room` columns, without the number of the pull request. The name of a
+/// gate is cut first, and what is at the end last. What a task waits for is said in fewer words.
+pub(crate) fn fit_reason(overview: &Task, now: Now<'_>, room: usize) -> String {
     let (mut text, end) = match overview.state {
         TaskState::Waiting
             if !overview.is_left_in_the_queue() && overview.open_conflict().is_none() =>
         {
             (why_it_waits(overview), String::new())
         }
-        _ => reason_and_end(overview, now, names_pull_request),
+        _ => reason_and_end(overview, now, false),
     };
     if let Some(no_room) = &overview.no_room
         && width(&text) > room
@@ -290,8 +281,8 @@ fn changed_nothing(overview: &Task) -> bool {
 }
 
 /// How far the agent, the gates, the user, and the pull request of a task are, as it is
-/// drawn, with `between` after the mark of each.
-pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Style); 4] {
+/// drawn in its details.
+pub(crate) fn steps(overview: &Task, look: Look) -> [(String, Style); 4] {
     let theme = look.theme;
     let step = |mark: Mark, name: &str| {
         let style = match mark {
@@ -303,7 +294,7 @@ pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Sty
             Mark::Still(_) => theme.fg(Hue::Dim),
         };
         let mark = look.motion.symbol(mark);
-        (format!("{mark}{between}{name}"), style)
+        (format!("{mark} {name}"), style)
     };
     let pull_request = match overview.pull_request_readiness() {
         Readiness::Merged => step(Mark::Still("✓"), "PR"),
@@ -323,31 +314,8 @@ pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Sty
     ]
 }
 
-/// The issue of the task and how often it ran, as the top line of its card shows them after
-/// the number of the task. `has_room` says whether they fit, with the age at their right or
-/// without it. The user looks for a task by its issue, so its number goes last. The word
-/// `issue` goes before the run does, and the age after it. Without the run, the line is that
-/// of a task that ran once. If Nook made the task because of the label of the issue, the word
-/// is `sync`.
-fn labels(overview: &Task, has_room: impl Fn(&[String], bool) -> bool) -> Vec<String> {
-    let short = overview.issue.as_ref().map(|it| format!("#{}", it.number));
-    let word = if overview.by_label { "sync" } else { "issue" };
-    let long = short.as_ref().map(|short| format!("{word} {short}"));
-    let run = (overview.runs > 1).then(|| format!("run {}", overview.runs));
-    let ways = [
-        ([&long, &run], true),
-        ([&short, &run], true),
-        ([&long, &None], true),
-        ([&short, &None], false),
-    ];
-    ways.into_iter()
-        .map(|(way, with_age)| (way.into_iter().flatten().cloned().collect(), with_age))
-        .find_map(|(way, with_age): (Vec<_>, _)| has_room(&way, with_age).then_some(way))
-        .unwrap_or_default()
-}
-
-/// How many columns of a card are for the name of its project at most, so that the issue has
-/// room beside it, and the least that are worth to be shown of a name that is cut.
+/// How many columns of a card are for the name of its project at most, and the least that are
+/// worth to be shown of a name that is cut.
 pub(crate) const PROJECT_NAME: usize = 16;
 const SHORTEST_PROJECT_NAME: usize = 5;
 
@@ -363,7 +331,8 @@ fn with_project(number: String, project: &str, room: usize) -> String {
 }
 
 /// Draws the card of `overview` into `area`, which is as wide as it is told
-/// and as tall as [`CARD_HEIGHT`]. It names the `project` if the board has several.
+/// and as tall as [`CARD_HEIGHT`]. It names the `project` if the board has several. Only the
+/// `chosen` one has a frame, whose upper and lower edge are at its corners alone.
 pub(crate) fn draw(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -376,105 +345,38 @@ pub(crate) fn draw(
         return;
     }
     let theme = ui.theme();
-    let dim = theme.fg(Hue::Dim);
     let (mark, hue) = standing(overview);
-    let (border, line) = match overview.state {
-        _ if chosen => (&THICK, theme.edge(hue)),
-        TaskState::Failed | TaskState::Error => (&THIN, theme.fg(hue)),
-        _ => (&THIN, theme.fg(Hue::Line)),
-    };
     ui.row_ground(area, chosen);
-    ui.canvas.frame(area, border, line);
-    let inside = area.inset().inset();
+    let text = area.inset();
+    if chosen {
+        ui.canvas.frame(area, &THICK, theme.edge(hue));
+        for row in [text.row(0), text.row(2)] {
+            ui.canvas.repeat(row.x, row.y, " ", row.width, Style::new());
+        }
+    }
+    let text = text.inset();
 
-    // The top: the mark, the number, the issue, the run, and the age on the right. A task
-    // before or after the selected one says that there, and the labels make room for it.
-    let number = overview.id.to_string();
-    let number = fit(&number, usize::from(inside.width).saturating_sub(4));
-    let side = relations.side;
-    let (age, age_style) = match side {
-        Some(side) => (format!(" {} ", side.word()), theme.bold(Hue::Blue)),
-        None => (format!(" {} ", age(overview.state_since, now.at)), dim),
-    };
-    // The mark, and a line before the age and after it.
-    let room = usize::from(inside.width).saturating_sub(6 + width(&age));
+    // The mark, the number, and the age on the right. A task before or after the selected one
+    // says that in place of its age.
+    let mut top = text.row(0);
+    ui.put_next(&mut top, ui.look.motion.symbol(mark), theme.bold(hue));
+    top.take_left(1);
+    let number = fit(&overview.id.to_string(), top.width.into());
+    let (age, age_style) = relations.side_or_age(overview, now, theme);
+    let room = top.width.saturating_sub(columns(&age) + 1);
     let number = match project {
-        Some(project) => with_project(number, project, room),
+        Some(project) => with_project(number, project, room.into()),
         None => number,
     };
-    // There is a line between any two of them.
-    let has_room = |labels: &[String], with_age: bool| {
-        let labels: u16 = labels.iter().map(|label| 3 + columns(label)).sum();
-        let age = if with_age { 1 + columns(&age) } else { 0 };
-        4 + columns(&number) + labels + age < inside.width
-    };
-    let labels = labels(overview, |labels, with_age| {
-        has_room(labels, with_age || side.is_some())
-    });
-    let mut top = inside.row(0);
-    // The line of the border stays where nothing is put.
-    let mark = format!(" {} ", ui.look.motion.symbol(mark));
-    ui.canvas.put(top.x, top.y, &mark, theme.bold(hue));
-    top.take_left(3);
-    ui.put_next(&mut top, &number, dim);
-    for label in &labels {
-        ui.canvas.put(top.x, top.y, " ", dim);
-        top.take_left(2);
-        let label = format!(" {label}");
-        ui.put_next(&mut top, &label, dim);
+    if columns(&number) <= room {
+        ui.put_last(&mut top, &age, age_style);
     }
-    if has_room(&labels, false) {
-        ui.canvas.put(top.x, top.y, " ", dim);
-    }
-    if has_room(&labels, true) {
-        let x = area.right() - 2 - columns(&age);
-        ui.canvas.put(x, top.y, &age, age_style);
-    }
+    ui.put(top, &number, theme.fg(Hue::Dim));
 
-    let is_wide = area.width >= WIDTH_FOR_STEPS;
-    // The number of the pull request is in the steps if they have room for it, and then
-    // only there.
-    let number = overview.pull_request.as_ref();
-    let number = number.map(|open| format!(" #{}", open.number));
-    let room = area.width.saturating_sub(WIDTH_FOR_STEPS);
-    let number = number.filter(|number| is_wide && columns(number) <= room);
-    // The notes are beside the steps if both have room, or else in their place: the reason
-    // says too how far the task is.
-    let notes = relations.notes(overview);
-    let beside = number.as_deref().map_or(0, columns);
-    let has_both = |[full, _]: &[String; 2]| beside + columns(full) + 2 <= room;
-    let has_steps = is_wide && notes.as_ref().is_none_or(has_both);
-    let number = number.filter(|_| has_steps);
     let [title_style, reason_style] = text_styles(theme, overview, chosen);
-    ui.put(inside.row(1), &overview.title(), title_style);
-    let reason = fit_reason(overview, now, inside.width.into(), number.is_none());
-    ui.put(inside.row(2), &reason, reason_style);
-
-    let mut row = area.inset().row(3);
-    if has_steps {
-        let mut steps = steps(overview, ui.look, "");
-        if let Some(number) = &number {
-            steps[3].0.push_str(number);
-        }
-        for (step, style) in steps {
-            ui.canvas.put(row.x, row.y, " ", style);
-            row.take_left(1);
-            ui.put_next(&mut row, &step, style);
-        }
-        ui.canvas.put(row.x, row.y, " ", dim);
-        row.take_left(2);
-    }
-    if let Some([full, short]) = notes {
-        let room = usize::from(row.width.saturating_sub(2));
-        // The narrowest column has room for `urgent 2 wait`.
-        let tight = short.replace(" · ", " ");
-        let mut ways = [&full, &short].into_iter();
-        let said = ways.find(|way| width(way) <= room).unwrap_or(&tight);
-        ui.canvas.put(row.x, row.y, " ", dim);
-        row.take_left(1);
-        ui.put_next(&mut row, &fit(said, room), dim);
-        ui.canvas.put(row.x, row.y, " ", dim);
-    }
+    ui.put(text.row(1), &overview.title(), title_style);
+    let reason = relations.with_notes(overview, now, text.width.into());
+    ui.put(text.row(2), &reason, reason_style);
 }
 
 #[cfg(test)]

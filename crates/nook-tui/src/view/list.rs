@@ -9,10 +9,10 @@ use nook_protocol::task::Task;
 use super::board::related;
 use super::more;
 use crate::app::App;
-use crate::card::{age, fit_reason, standing, text_styles};
+use crate::card::{age, standing, text_styles};
 use crate::parts::{Button, columns, scrolled};
 use crate::project_group::Card;
-use crate::relations::{Relations, with_notes};
+use crate::relations::Relations;
 use crate::space::Spaces;
 use crate::text::width;
 use crate::theme::Hue;
@@ -21,9 +21,6 @@ use crate::ui_settings::KeyAction;
 use crate::{notice, talk};
 
 use ratatui::layout::Rect;
-
-/// The fewest columns that the issue leaves to the title in a row of the list.
-const TITLE_BESIDE_ISSUE: usize = 8;
 
 /// A row of the list.
 enum Row {
@@ -141,11 +138,7 @@ fn task_row(
     let start = 5 + id_width.max(3) + usize::from(names);
     let mut rest = area;
     ui.row_ground(area, chosen);
-    // A task before or after the selected one says that in place of its age.
-    let (age, age_style) = match relations.side {
-        Some(side) => (side.word().to_owned(), theme.bold(Hue::Blue)),
-        None => (age(overview.state_since, now.at), dim),
-    };
+    let (age, age_style) = relations.side_or_age(overview, now, theme);
     let age = format!("{age:>age_width$} ");
     if whole >= start + width(&age) + 5 {
         ui.put(rest.take_right(columns(&age)), &age, age_style);
@@ -170,35 +163,12 @@ fn task_row(
     ui.put_next(&mut left, &id, dim);
     // Without a name, it has no room, so nothing of it is drawn.
     ui.put(left.take_left(names), &format!(" · {project}"), dim);
-    // The issue takes its room from the title of its row alone, so that the others
-    // stay where they are. A line separates the two numbers, as on a card.
-    let issue = overview.issue.as_ref();
-    let ways = issue.map(|issue| {
-        let short = format!("#{}", issue.number);
-        [
-            overview.by_label.then(|| format!("sync {short}")),
-            Some(short),
-        ]
-    });
-    let mut ways = ways.into_iter().flatten().flatten();
-    let with_issue = ways.find(|it| 4 + width(it) + TITLE_BESIDE_ISSUE <= left.width.into());
-    if let Some(issue) = with_issue {
-        left.take_left(1);
-        ui.put_next(&mut left, "─", theme.fg(Hue::Line));
-        left.take_left(1);
-        ui.put_next(&mut left, &issue, dim);
-        left.take_left(1);
-    } else {
-        // A short number leaves its room empty.
-        left.take_left(if id_width < 3 { 4 - columns(&id) } else { 1 });
-    }
+    // A short number leaves its room empty.
+    left.take_left(if id_width < 3 { 4 - columns(&id) } else { 1 });
     let [title_style, reason_style] = text_styles(theme, overview, chosen);
     ui.put(left, &overview.title(), title_style);
     let right = rest.inset();
-    let notes = relations.notes(overview);
-    let reason = with_notes(notes, right.width.into(), |room| {
-        fit_reason(overview, now, room, true)
-    });
+    let reason = relations.with_notes(overview, now, right.width.into());
     ui.put(right, &reason, reason_style);
 }
 

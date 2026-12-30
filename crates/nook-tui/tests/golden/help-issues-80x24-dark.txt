@@ -3,7 +3,7 @@
  ▌│ The columns            │ issue       n, ctrl+t lists the open issues.    │m
   │ The projects           │ I           Opens an issue from a note.         │m
   │ Groups of projects     │                                                 │h
-  │ The line on a card     │ sync #7     Nook made the task: #7 has the      │h
+  │ The steps of a task    │ sync #7     Nook made the task: #7 has the      │h
   │ Gates                  │             label.                              │m
   │ Approve, reject, drop  │ issue:      What changed there since the task   │h
  W│ Talking to the agent   │             started, such as closed.            │

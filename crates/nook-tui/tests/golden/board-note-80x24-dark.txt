@@ -1,11 +1,11 @@
  nook app  ? help                   7 need you  4/4 running  1 queued  3 closed
  Needs you 7
-  ? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 18  Add rate limiting to the login e… Specs are approved by humans +4   12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
-  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… high risk: deletes data            2h
+  ? 14  Fix the crash when the config fi… the task changed nothing           1h
+  ? 12  Delete accounts never confirmed   high risk: deletes data            2h
  ▌? 11  Use the new logger in the mailer  note: A retry can hang in the ma…  5h
-  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
+  ✗ 17  Export the customer list as CSV   test: exit code 101               25m
   ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
  Working 4
   ⠋ 22  Show unread messages in the side… setup                              0s
@@ -23,15 +23,15 @@
 
   space keys   enter open   a approve   i talk…   t resume   r reject   D drop
 --- looks
-lkkkklmmmlnvnnnnnnlllllllllllllllllpipiiiipiiiplffflfffffffllflffffffllflffffffl
-.ttttt.ttt.d....................................................................
-..t.dd.j.ddd.bbb.bbbb.bbbbbbbb.bb.bbb.bbb.sssss.sss.ssssssss.ss.ssssss.ss...ddd.
-..t.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.sssss.ssssss.sssssss.ssss.ssss.ss.ddd.
-..t.dd.j.ddd.bbb.bbb.bbbbb.bbbb.bbb.bbbbb.sss.ssss.sssssss.sssssss...........dd.
-..t.dd.j.ddd.bbbbbb.bbbbbbbb.bbbbb.bbbbbb.ssss.sssss.sssssss.ssss............dd.
-nuvnggnnooonooonooonoooooonoonooonoooooonnuuuuununuuuuunuuunuuuunuunuuunuuunnggn
-..r.dd.j.ddd.bbbbbb.bbb.bbbbbbbb.bbbb.bbb.qqqqq.qqqq.qqqq.qqq...............ddd.
-..r.dd..bbbb.bbbbb.bbbbbbb.bb.b.bbbbbbbbb.qqqqqq.qqqq.qqqq.q.................dd.
+kjjjjklllkmummmmmmkkkkkkkkkkkkkkkkkoioiiiioiiiokfffkfffffffkkfkffffffkkfkffffffk
+.sssss.sss.d....................................................................
+..s.dd..bbb.bbbb.bbbbbbbb.bb.bbb.bbbbb.bb.rrrrr.rrr.rrrrrrrr.rr.rrrrrr.rr...ddd.
+..s.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.rrrrr.rrrrrr.rrrrrrr.rrrr.rrrr.rr.ddd.
+..s.dd..bbb.bbb.bbbbb.bbbb.bbb.bbbbbb.bbb.rrr.rrrr.rrrrrrr.rrrrrrr...........dd.
+..s.dd..bbbbbb.bbbbbbbb.bbbbb.bbbbbbbbb...rrrr.rrrrr.rrrrrrr.rrrr............dd.
+mtumggmmnnnmnnnmnnnmnnnnnnmnnmnnnmnnnnnnmmtttttmtmtttttmtttmttttmttmtttmtttmmggm
+..q.dd..bbbbbb.bbb.bbbbbbbb.bbbb.bb.bbb...ppppp.pppp.pppp.ppp...............ddd.
+..q.dd..bbbb.bbbbb.bbbbbbb.bb.b.bbbbbbbbb.pppppp.pppp.pppp.p.................dd.
 .aaaaaaa.d......................................................................
 ..a.dd....................................ddddd..............................dd.
 ..a.dd....................................ddd.ddddd.ddddd...................ddd.
@@ -46,7 +46,7 @@ nuvnggnnooonooonooonoooooonoonooonoooooonnuuuuununuuuuunuuunuuuunuunuuunuuunnggn
 ................................................................................
 ................................................................................
 ................................................................................
-lnvvvvvnnnnnnlnvvvvvnnnnnnlnvnnnnnnnnnlnvnnnnnnnlnvnnnnnnnnlnvnnnnnnnnlnvnnnnnnl
+kmuuuuummmmmmkmuuuuummmmmmkmummmmmmmmmkmummmmmmmkmummmmmmmmkmummmmmmmmkmummmmmmk
 
 a blue bold
 b bold
@@ -57,16 +57,15 @@ f dim on panel
 g dim on surface
 h green bold
 i ink on yellow bold
-j line
-k mauve on panel bold
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red
-r red bold
-s yellow
-t yellow bold
-u yellow on surface
-v yellow on surface bold
+j mauve on panel bold
+k on panel
+l on panel bold
+m on surface
+n on surface bold
+o on yellow
+p red
+q red bold
+r yellow
+s yellow bold
+t yellow on surface
+u yellow on surface bold

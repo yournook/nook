@@ -2,15 +2,15 @@
                      │
   Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
+▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃h ┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ main was pulled ───────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ refs/heads/main moved from ba5e to c0ffee                   │┃  ┃
-    ┃│   Use the new logger in the mailer  claude │ │                                                             │┃━━┛
-    ┃│ gates                                      │ │ The remote has this commit on the same branch, so it is no  │┃
-    ┃│   ✓ test                              2.3s │ │ reason to look at the task.                                 │┃ ─╮
-    ┃│ pulled while it ran                        │ │                                                             │┃… │
-    ┃│ ▸ main                                     │ │                                                             │┃  │
-    ┃│ commits  1                                 │ │                                                             │┃──╯
+    ┃│ asked                                      │ │ refs/heads/main moved from ba5e to c0ffee                   │┃d ┛
+    ┃│   Use the new logger in the mailer  claude │ │                                                             │┃
+    ┃│ gates                                      │ │ The remote has this commit on the same branch, so it is no  │┃d
+    ┃│   ✓ test                              2.3s │ │ reason to look at the task.                                 │┃…
+    ┃│ pulled while it ran                        │ │                                                             │┃d
+    ┃│ ▸ main                                     │ │                                                             │┃
+    ┃│ commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Use the new logger               │ │                                                             │┃
     ┃│ changes  1 file                            │ │                                                             │┃
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
@@ -37,15 +37,15 @@ zggggziiizAlAjjjjAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaa
 .....................b..................................................................................................
 ..ffqq.r..rrr.rrr.rrr.rrrrrr.rr.rrr.rrrrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.oooo.oo.o.oo.qFHFqFGFqq.d..
 ....q.q.qqqqq.y.q.qqqqq.y.o.ooo.y.o.oo........................................................ooooo.o.oooo.ooooooo.qcc..
-vAvAqEsEsssssEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFHHHFFFFFFFFFFFEqAee.
+vAvAqEsEsssssEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFHHHFFFFFFFFFFFEqvAe.
 vAABqqq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.yy.mmmm.mmm.mmmmmm.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyqkAe.
-....qq.mmmmm......................................q.y.............................................................yqAAe.
-....qq.....................................oooooo.q.y.............................................................yqeee.
-....qq.mmmmm......................................q.y.............................................................yq....
-....qq...r...................................oooo.q.y.............................................................yq.bb.
-....qq.mmmmmm.mmmmm.mm.mmm........................q.y.............................................................yqh.b.
-....qqFnFGGGGFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFq.y.............................................................yq..b.
-....qq.mmmmmmm..m.................................q.y.............................................................yqbbb.
+....qq.mmmmm......................................q.y.............................................................yqvAe.
+....qq.....................................oooooo.q.y.............................................................yq....
+....qq.mmmmm......................................q.y.............................................................yqt...
+....qq...r...................................oooo.q.y.............................................................yqh...
+....qq.mmmmmm.mmmmm.mm.mmm........................q.y.............................................................yqt...
+....qqFnFGGGGFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFq.y.............................................................yq....
+....qq.mmmmmmm..m.................................q.y.............................................................yq....
 ....qq............................................q.y.............................................................yq....
 ....qq.mmmmmmm..m.mmmm............................q.y.............................................................yq....
 ....qq.....................................ooo.oo.q.y.............................................................yq....

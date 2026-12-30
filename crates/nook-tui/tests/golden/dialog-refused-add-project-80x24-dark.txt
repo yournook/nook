@@ -1,6 +1,6 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │limiting to the lo… Specs are approved by humans +4   12m
+  Projects           │ing to the login e… Specs are approved by humans +4   12m
   ╭─ Add a project ────────────────────────────────────────────────────── ✕ ─╮m
 ▌ │ A Git repository on this computer. Find it, or write its path.           │h
 ▌ │                                                                          │h
@@ -25,7 +25,7 @@
 --- looks
 kiiiiklllkmrmmmmmmkkkkkkkkkkkkkkkkkohohhhhohhhokfffkfffffffkkfkffffffkkfkffffffk
 kkkkkkkkkkkkkkkkkkkkkq..........................................................
-kkiiiiiiiikkkkkkkkkkkqbbbbbbbb.bb.bbb.bbb.ccccc.ccc.cccccccc.cc.cccccc.cc...aaa.
+kkiiiiiiiikkkkkkkkkkkqbbb.bb.bbb.bbbbb.bb.ccccc.ccc.cccccccc.cc.cccccc.cc...aaa.
 kkddkeeekekeeeeeeekddddddddddddddddddddddddddddddddddddddddddddddddddddddmnmdda.
 rmdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
 rmdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.

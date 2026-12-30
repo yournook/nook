@@ -2,10 +2,10 @@
                      │
   Pr┏━ ✓  Task number 24 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 24 · 5m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✓ gates ─ ✓ you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  approved by you                                                                                     ┃ ━┓
+▌ 1 ┃ ✓ ready  approved by you                                                                                     ┃m ┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ every stop and start ──────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ 07:00  ✗ stopped     test: exit code 101, lint: exit code   │┃  ┃
-    ┃│   Task number 24                    claude │ │                      1, end to end on Linux: did not finish │┃━━┛
+    ┃│ asked                                      │ │ 07:00  ✗ stopped     test: exit code 101, lint: exit code   │┃… ┛
+    ┃│   Task number 24                    claude │ │                      1, end to end on Linux: did not finish │┃
     ┃│ gates                                      │ │                      in 45m                                 │┃
     ┃│   ✓ test                              2.3s │ │ 07:01  ↻ rechecked   by you                                 │┃
     ┃│ commits  1                                 │ │ 08:00  ✗ stopped     test: exit code 101, lint: exit code   │┃
@@ -37,10 +37,10 @@ xffffxgggxyiyhhhhyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 .....................a..................................................................................................
 ..eeoo.p..pppp.pppppp.pp.ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.mmmm.mm.m.mm.oCFCoCDCoo.c..
 ....o.o.ooooo.w.o.ooooo.w.o.ooo.w.m.mm........................................................mmmmm.m.mmmm.mmmmmmm.obb..
-tytyoBqBqqqqqBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBoydd.
+tytyoBqBqqqqqBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBotyd.
 tyyyoww.pppp.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.jj.kkkkk.kkkk.kkk.kkkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjoyyd.
-....ow.kkkkk......................................w.j.EEEEE..E.EEEEEEE.....EEEEE.EEEE.EEEE.EEEE.EEEEE.EEEE.EEEE...joyyd.
-....ow.....................................mmmmmm.w.j......................EE.EEE.EE.EEE.EE.EEEEEE.EEE.EEE.EEEEEE.joddd.
+....ow.kkkkk......................................w.j.EEEEE..E.EEEEEEE.....EEEEE.EEEE.EEEE.EEEE.EEEEE.EEEE.EEEE...jotyd.
+....ow.....................................mmmmmm.w.j......................EE.EEE.EE.EEE.EE.EEEEEE.EEE.EEE.EEEEEE.jo....
 ....ow.kkkkk......................................w.j......................EE.EEE.................................jo....
 ....ow...p...................................mmmm.w.j.............................................................jo....
 ....ow.kkkkkkk..k.................................w.j.EEEEE..E.EEEEEEE.....EEEEE.EEEE.EEEE.EEEE.EEEEE.EEEE.EEEE...jo....

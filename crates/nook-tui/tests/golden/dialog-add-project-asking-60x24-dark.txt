@@ -1,6 +1,6 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │limiting… Specs are approved … +4 12m
+  Projects           │ing to t… Specs are approved … +4 12m
   ╭─ Add a project ────────────────────────────────── ✕ ─╮m
 ▌ │ A Git repository on this computer. Find it, or writ… │h
 ▌ │                                                      │h
@@ -25,7 +25,7 @@
 --- looks
 ihhhhijjjiiiiiimgmggggmgggmifffifffffffiififfffffiififfffffi
 iiiiiiiiiiiiiiiiiiiiin......................................
-iihhhhhhhhiiiiiiiiiiinbbbbbbbbb.ccccc.ccc.cccccccc.c.cc.aaa.
+iihhhhhhhhiiiiiiiiiiinbbb.bb.bb.ccccc.ccc.cccccccc.c.cc.aaa.
 iiddieeeieieeeeeeeiddddddddddddddddddddddddddddddddddklkdda.
 okdiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiida.
 okdiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiida.

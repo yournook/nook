@@ -2,15 +2,15 @@
                      │
   Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
+▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃h ┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what test left running ────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ 4242  /usr/bin/java -Xmx512m org.gradle.launcher.Daemon     │┃  ┃
-    ┃│   Use the new logger in the mailer  claude │ │ 4250  node server.js --title=\u{1b}[31mred                  │┃━━┛
-    ┃│ gates                                      │ │                                                             │┃
-    ┃│   ✓ test                              2.3s │ │ Nook did not stop this, because build tools leave some      │┃ ─╮
-    ┃│ still ran afterwards                       │ │ processes on purpose. It can have ended since. If you do    │┃… │
-    ┃│   teardown                       1 process │ │ not need it, stop it yourself.                              │┃  │
-    ┃│ ▸ test                         2 processes │ │                                                             │┃──╯
+    ┃│ asked                                      │ │ 4242  /usr/bin/java -Xmx512m org.gradle.launcher.Daemon     │┃d ┛
+    ┃│   Use the new logger in the mailer  claude │ │ 4250  node server.js --title=\u{1b}[31mred                  │┃
+    ┃│ gates                                      │ │                                                             │┃d
+    ┃│   ✓ test                              2.3s │ │ Nook did not stop this, because build tools leave some      │┃…
+    ┃│ still ran afterwards                       │ │ processes on purpose. It can have ended since. If you do    │┃d
+    ┃│   teardown                       1 process │ │ not need it, stop it yourself.                              │┃
+    ┃│ ▸ test                         2 processes │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
     ┃│ commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Use the new logger               │ │                                                             │┃
@@ -37,15 +37,15 @@ AggggAiiiABlBjjjjBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACaCaa
 .....................b..................................................................................................
 ..ffrr.s..sss.sss.sss.ssssss.ss.sss.ssssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.oooo.oo.o.oo.rGIGrGHGrr.d..
 ....r.r.rrrrr.z.r.rrrrr.z.o.ooo.z.o.oo........................................................ooooo.o.oooo.ooooooo.rcc..
-wBwBrFtFtttttFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFGIIIGGGGGGGGGGGFrBee.
+wBwBrFtFtttttFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFGIIIGGGGGGGGGGGFrwBe.
 wBBCrrr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.zz.mmmm.mmmm.mmmm.mmmmmmm.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzrkBe.
-....rr.mmmmm......................................r.z.............................................................zrBBe.
-....rr.....................................oooooo.r.z.............................................................zreee.
-....rr.mmmmm......................................r.z.............................................................zr....
-....rr...s...................................oooo.r.z.............................................................zr.bb.
-....rr.mmmmm.mmm.mmmmmmmmmm.......................r.z.............................................................zrh.b.
-....rr..................................o.ooooooo.r.z.............................................................zr..b.
-....rrGnGHHHHGGGGGGGGGGGGGGGGGGGGGGGGGqGqqqqqqqqqGr.z.............................................................zrbbb.
+....rr.mmmmm......................................r.z.............................................................zrwBe.
+....rr.....................................oooooo.r.z.............................................................zr....
+....rr.mmmmm......................................r.z.............................................................zru...
+....rr...s...................................oooo.r.z.............................................................zrh...
+....rr.mmmmm.mmm.mmmmmmmmmm.......................r.z.............................................................zru...
+....rr..................................o.ooooooo.r.z.............................................................zr....
+....rrGnGHHHHGGGGGGGGGGGGGGGGGGGGGGGGGqGqqqqqqqqqGr.z.............................................................zr....
 ....rr............................................r.z.............................................................zr....
 ....rr.mmmmmmm..m.................................r.z.............................................................zr....
 ....rr............................................r.z.............................................................zr....

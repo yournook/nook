@@ -1,5 +1,5 @@
  nook app  ? help                   5 need you  4/4 running  1 queued  3 closed
- ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
+ ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                   it cannot be merged yet ┃
  ┃ ✓ ready  PR #40 ▸ checks run                                tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
@@ -24,7 +24,7 @@
   space keys   enter open   i talk…   X close PR   D drop   t resume   n new
 --- looks
 pbbbbpcccpqeqddddqpppppppppppppppppraraaaaraaarpnnnpnnnnnnnppnpnnnnnnppnpnnnnnnp
-.kk.l..llllll.llllllll.lllll.lllllllll.kkkkkkkkkkkkkkkk.iiii.ii.i.ii.ktvtktutkk.
+.kk.l..llllll.llllllll.lllll.lllllllll.kkkkkkkkkk.iiii.ii.i.iii.i.ii.ktvtktutkk.
 .k.k.kkkkk.o.k.kkkkk.o.i.iii.o.f.ff...................ii.iiiiii.ii.iiiiii.iii.k.
 .ksmsmmmmmsssssssssssssssssssssssssssssssssssssssssssssssssssstvvvtttttttttttsk.
 .kkk.llll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.

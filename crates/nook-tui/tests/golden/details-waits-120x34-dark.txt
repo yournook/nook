@@ -2,10 +2,10 @@
                      │
   Pr┏━ 1 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 10m ━ ? ━ ✕ ━┓ 1
     ┃ ? agent ─ · gates ─ · you ─ · PR                                i shows the agent, so that you can answer it ┃──
-▌ 1 ┃ ? waits for you  quiet 4m                                                                     tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the agent waits for your answer ───────────────────────────╮┃  │
-    ┃│ asked                                      │ │ the agent waits for your answer                             │┃  │
-    ┃│   Task number 21                    claude │ │                                                             │┃──╯
+▌ 1 ┃ ? waits for you  quiet 4m                                                                     tab next task  ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the agent waits for your answer ───────────────────────────╮┃
+    ┃│ asked                                      │ │ the agent waits for your answer                             │┃
+    ┃│   Task number 21                    claude │ │                                                             │┃
     ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
     ┃│ ▸ the agent waits for your answer          │ │                                                             │┃
     ┃│ logs                                       │ │                                                             │┃
@@ -37,10 +37,10 @@ sffffsgggstithhhhtsssssssssssssssssssssssssssssssssssssssssssssssssssssssssuauaa
 .....................b..................................................................................................
 ..eezz.A.AA.A..AAAA.AAAAAA.AA.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.llll.ll.l.lll.zxDxzxyxzz.d..
 ....z.A.AAAAA.r.l.lllll.r.l.lll.r.l.ll................................l.lllll.lll.llllll.ll.llll.lll.lll.llllll.ll.zcc..
-ptptzwBwBBBBBwBBBwBBBwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwxDDDxxxxxxxxxxxwz.bb.
-pttuzzz.AAAA.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.rr.jjj.jjjjj.jjjjj.jjj.jjjj.jjjjjj.rrrrrrrrrrrrrrrrrrrrrrrrrrrrz..b.
-....zz.jjjjj......................................z.r.............................................................rz..b.
-....zz.....................................llllll.z.r.............................................................rzbbb.
+ptptzwBwBBBBBwBBBwBBBwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwxDDDxxxxxxxxxxxwzn...
+pttuzzz.AAAA.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.rr.jjj.jjjjj.jjjjj.jjj.jjjj.jjjjjj.rrrrrrrrrrrrrrrrrrrrrrrrrrrrz....
+....zz.jjjjj......................................z.r.............................................................rz....
+....zz.....................................llllll.z.r.............................................................rz....
 ....zz.AAAA.AA..zz..l.ll.l........................z.r.............................................................rz....
 ....zzxCxDDDxDDDDDxDDDDDxDDDxDDDDxDDDDDDxxxxxxxxxxz.r.............................................................rz....
 ....zz.jjjj.......................................z.r.............................................................rz....

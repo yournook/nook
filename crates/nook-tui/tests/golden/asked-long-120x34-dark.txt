@@ -2,15 +2,15 @@
                      │
   Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
+▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃h ┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ 2 runs, last one first · Nook added text after the prompt   │┃  ┃
-    ┃│ ▸ Log the address of the re…  claude-rules │ │ run 2, the last one  claude-rules                           │┃━━┛
-    ┃│   the whole text for the agent             │ │ Nook added before the prompt, see the whole text: You work  │┃
-    ┃│ gates  run 1 of 2                          │ │ in the repos…                                               │┃ ─╮
-    ┃│   ✓ test                              2.3s │ │                                                             │┃… │
-    ┃│ commits  1                                 │ │ Log the address of the receiver too                         │┃  │
-    ┃│   ccccccc Use the new logger               │ │                                                             │┃──╯
+    ┃│ asked                                      │ │ 2 runs, last one first · Nook added text after the prompt   │┃d ┛
+    ┃│ ▸ Log the address of the re…  claude-rules │ │ run 2, the last one  claude-rules                           │┃
+    ┃│   the whole text for the agent             │ │ Nook added before the prompt, see the whole text: You work  │┃d
+    ┃│ gates  run 1 of 2                          │ │ in the repos…                                               │┃…
+    ┃│   ✓ test                              2.3s │ │                                                             │┃d
+    ┃│ commits  1                                 │ │ Log the address of the receiver too                         │┃
+    ┃│   ccccccc Use the new logger               │ │                                                             │┃
     ┃│ changes  1 file                            │ │ Support needs it to find a lost mail.                       │┃
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
     ┃│ logs                                       │ │ Nook added after the prompt:                                │┃
@@ -37,15 +37,15 @@ AggggAiiiABlBjjjjBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACaCaa
 .....................b..................................................................................................
 ..ffrr.s..sss.sss.sss.ssssss.ss.sss.ssssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.oooo.oo.o.oo.rGIGrGHGrr.d..
 ....r.r.rrrrr.z.r.rrrrr.z.o.ooo.z.o.oo........................................................ooooo.o.oooo.ooooooo.rcc..
-wBwBrFtFtttttFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFGIIIGGGGGGGGGGGFrBee.
+wBwBrFtFtttttFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFGIIIGGGGGGGGGGGFrwBe.
 wBBCrrr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.zz.mmmm.mmm.mmmmm.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzrkBe.
-....rr.mmmmm......................................r.z.o.ooooo.oooo.ooo.ooooo.o.oooo.ooooo.oooo.ooooo.ooo.oooooo...zrBBe.
-....rrGnGHHHGHHHGHHHHHHHGHHGHHHGHHHGGqqqqqqqqqqqqGr.z.mmm.mm.mmm.mmmm.mmm..mmmmmmmmmmmm...........................zreee.
-....rr............................................r.z.oooo.ooooo.oooooo.ooo.ooooooo.ooo.ooo.ooooo.ooooo.ooo.oooo..zr....
-....rr.mmmmm..mmm.m.mm.m..........................r.z.oo.ooo.oooooo...............................................zr.bb.
-....rr...s...................................oooo.r.z.............................................................zrh.b.
-....rr.mmmmmmm..m.................................r.z.............................................................zr..b.
-....rr............................................r.z.............................................................zrbbb.
+....rr.mmmmm......................................r.z.o.ooooo.oooo.ooo.ooooo.o.oooo.ooooo.oooo.ooooo.ooo.oooooo...zrwBe.
+....rrGnGHHHGHHHGHHHHHHHGHHGHHHGHHHGGqqqqqqqqqqqqGr.z.mmm.mm.mmm.mmmm.mmm..mmmmmmmmmmmm...........................zr....
+....rr............................................r.z.oooo.ooooo.oooooo.ooo.ooooooo.ooo.ooo.ooooo.ooooo.ooo.oooo..zru...
+....rr.mmmmm..mmm.m.mm.m..........................r.z.oo.ooo.oooooo...............................................zrh...
+....rr...s...................................oooo.r.z.............................................................zru...
+....rr.mmmmmmm..m.................................r.z.............................................................zr....
+....rr............................................r.z.............................................................zr....
 ....rr.mmmmmmm..m.mmmm............................r.z.............................................................zr....
 ....rr.....................................ooo.oo.r.z.............................................................zr....
 ....rr.mmmm.......................................r.z.oooo.ooooo.ooooo.ooo.ooooooo................................zr....

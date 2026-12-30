@@ -3,7 +3,7 @@
  ▌│ The columns            │ agent       It works on a branch of its own.    │m
   │ The projects           │ gates       Your commands judge the change.     │m
   │ Groups of projects     │ you         You decide, if something was found. │h
-  │ The line on a card     │ PR          ✓ once it can be merged now.        │h
+  │ The steps of a task    │ PR          ✓ once it can be merged now.        │h
   │ Gates                  │                                                 │m
   │ Approve, reject, drop  │ ⠹ ▸         runs now; it turns if nook runs it  │h
  W│ Talking to the agent   │ ?           waits for you                       │
@@ -16,7 +16,7 @@
  R│                        │ ↑ ↓ …       There is more than fits.            │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
-  │                        │ /terminal-ui/board.md#the-marks-on-a-card       │
+  │                        │ /terminal-ui/details.md#how-far-a-task-is       │
   │                        │                                                 │
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
@@ -28,7 +28,7 @@ rpppprsssrtAttttttrrrrrrrrrrrrrrrrrvnvnnnnvnnnvrhhhrhhhhhhhrrhrhhhhhhrrhrhhhhhhr
 tzbrrrrrrrrrrrrrrrrrrrrrrrroryyyyyrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbjt
 ..brrrrrrrrrrrrrrrrrrrrrrrroryyyyyrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
 ..brrrrrrrrrrrrrrrrrrrrrrrroryyyrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
-..bteeeteeeeteeteteeeettttroryyrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
+..bteeeteeeeeteeteteeeetttroryyrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
 ..brrrrrrrrrrrrrrrrrrrrrrrrorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
 ..brrrrrrrrrrrrrrrrrrrrrrrrorcrcrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
 .abrrrrrrrrrrrrrrrrrrrrrrrroryrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrb..

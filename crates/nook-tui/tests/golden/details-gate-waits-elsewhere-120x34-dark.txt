@@ -2,10 +2,10 @@
                      │
   Pr┏━ ·  Sort the results by date ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 2m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ · gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
-▌ 1 ┃ · the gates wait  mutants waits for task 19 of web                                            tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃  │
-    ┃│ asked                                      │ │ Sort the results by date                                    │┃  │
-    ┃│ ▸ Sort the results by date          claude │ │                                                             │┃──╯
+▌ 1 ┃ · the gates wait  mutants waits for task 19 of web                                            tab next task  ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃
+    ┃│ asked                                      │ │ Sort the results by date                                    │┃
+    ┃│ ▸ Sort the results by date          claude │ │                                                             │┃
     ┃│ gates                                      │ │                                                             │┃
     ┃│   ✓ format                            2.3s │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
@@ -37,10 +37,10 @@ zffffzgggzAiAhhhhAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaa
 .....................b..................................................................................................
 ..eell.m..mmmm.mmm.mmmmmmm.mm.mmmm.lllllllllllllllllllllllllllllllllllllllllllllllllllllllll.oooo.oo.o.oo.lEGElEFEll.d..
 ....l.s.sssss.y.o.ooooo.y.o.ooo.y.o.oo.............................................ooooo.oooo.oo.oooooooo.oo.ooooo.lcc..
-wAwAlCnCnnnCnnnnnCnnnnCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEGGGEEEEEEEEEEECl.bb.
-wAABlll.mmmm.llllllllllllllllllllllllllllllllllllll.yy.jjjj.jjj.jjjjj.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyl..b.
-....ll.jjjjj......................................l.y.............................................................yl..b.
-....llEkEFFFFEFFFEFFFFFFFEFFEFFFFEEEEEEEEEErrrrrrEl.y.............................................................ylbbb.
+wAwAlCnCnnnCnnnnnCnnnnCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEGGGEEEEEEEEEEEClu...
+wAABlll.mmmm.llllllllllllllllllllllllllllllllllllll.yy.jjjj.jjj.jjjjj.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyl....
+....ll.jjjjj......................................l.y.............................................................yl....
+....llEkEFFFFEFFFEFFFFFFFEFFEFFFFEEEEEEEEEErrrrrrEl.y.............................................................yl....
 ....ll.jjjjj......................................l.y.............................................................yl....
 ....ll...t...................................oooo.l.y.............................................................yl....
 ....ll...t...................................oooo.l.y.............................................................yl....

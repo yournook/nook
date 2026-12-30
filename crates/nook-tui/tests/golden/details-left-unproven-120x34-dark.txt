@@ -2,15 +2,15 @@
                      │
   Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
+▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃h ┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what teardown left running ────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ 97  -zsh (may be another program)                           │┃  ┃
-    ┃│   Use the new logger in the mailer  claude │ │                                                             │┃━━┛
-    ┃│ gates                                      │ │ Nook cannot tell whether what may be another program is     │┃
-    ┃│   ✓ test                              2.3s │ │ still of this step, so it does not stop it. It can have     │┃ ─╮
-    ┃│ still ran afterwards                       │ │ ended since. Look what it is before you stop it yourself.   │┃… │
-    ┃│ ▸ teardown                       1 process │ │                                                             │┃  │
-    ┃│   test                         2 processes │ │                                                             │┃──╯
+    ┃│ asked                                      │ │ 97  -zsh (may be another program)                           │┃d ┛
+    ┃│   Use the new logger in the mailer  claude │ │                                                             │┃
+    ┃│ gates                                      │ │ Nook cannot tell whether what may be another program is     │┃d
+    ┃│   ✓ test                              2.3s │ │ still of this step, so it does not stop it. It can have     │┃…
+    ┃│ still ran afterwards                       │ │ ended since. Look what it is before you stop it yourself.   │┃d
+    ┃│ ▸ teardown                       1 process │ │                                                             │┃
+    ┃│   test                         2 processes │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
     ┃│ commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Use the new logger               │ │                                                             │┃
@@ -37,15 +37,15 @@ AggggAiiiABlBjjjjBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACaCaa
 .....................b..................................................................................................
 ..ffrr.s..sss.sss.sss.ssssss.ss.sss.ssssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.oooo.oo.o.oo.rGIGrGHGrr.d..
 ....r.r.rrrrr.z.r.rrrrr.z.o.ooo.z.o.oo........................................................ooooo.o.oooo.ooooooo.rcc..
-wBwBrFtFtttttFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFGIIIGGGGGGGGGGGFrBee.
+wBwBrFtFtttttFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFGIIIGGGGGGGGGGGFrwBe.
 wBBCrrr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.zz.mmmm.mmmmmmmm.mmmm.mmmmmmm.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzrkBe.
-....rr.mmmmm......................................r.z.............................................................zrBBe.
-....rr.....................................oooooo.r.z.............................................................zreee.
-....rr.mmmmm......................................r.z.............................................................zr....
-....rr...s...................................oooo.r.z.............................................................zr.bb.
-....rr.mmmmm.mmm.mmmmmmmmmm.......................r.z.............................................................zrh.b.
-....rrGnGHHHHHHHHGGGGGGGGGGGGGGGGGGGGGGGqGqqqqqqqGr.z.............................................................zr..b.
-....rr................................o.ooooooooo.r.z.............................................................zrbbb.
+....rr.mmmmm......................................r.z.............................................................zrwBe.
+....rr.....................................oooooo.r.z.............................................................zr....
+....rr.mmmmm......................................r.z.............................................................zru...
+....rr...s...................................oooo.r.z.............................................................zrh...
+....rr.mmmmm.mmm.mmmmmmmmmm.......................r.z.............................................................zru...
+....rrGnGHHHHHHHHGGGGGGGGGGGGGGGGGGGGGGGqGqqqqqqqGr.z.............................................................zr....
+....rr................................o.ooooooooo.r.z.............................................................zr....
 ....rr............................................r.z.............................................................zr....
 ....rr.mmmmmmm..m.................................r.z.............................................................zr....
 ....rr............................................r.z.............................................................zr....

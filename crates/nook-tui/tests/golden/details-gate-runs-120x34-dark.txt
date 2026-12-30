@@ -2,10 +2,10 @@
                      │
   Pr┏━ ⠋  Replace the hand-written date parser ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 19 · 2m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
-▌ 1 ┃ ⠋ the gates run  gate 3 of 4: test                                                            tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃  │
-    ┃│ asked                                      │ │ the output in /logs/check-3.stdout                          │┃  │
-    ┃│   Replace the hand-written date p…  claude │ │                                                             │┃──╯
+▌ 1 ┃ ⠋ the gates run  gate 3 of 4: test                                                            tab next task  ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
+    ┃│ asked                                      │ │ the output in /logs/check-3.stdout                          │┃
+    ┃│   Replace the hand-written date p…  claude │ │                                                             │┃
     ┃│ gates                                      │ │                                                             │┃
     ┃│   ✓ format                            2.3s │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
@@ -37,10 +37,10 @@ AffffAgggABiBhhhhBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACaCaa
 .....................b..................................................................................................
 ..eemm.n..nnnnnnn.nnn.nnnnnnnnnnnn.nnnn.nnnnnn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.pppp.pp.p.pp.mFHFmFGFmm.d..
 ....m.t.ttttt.z.j.jjjjj.z.p.ppp.z.p.pp.............................................ppppp.pppp.pp.pppppppp.pp.ppppp.mcc..
-xBxBmDoDoooDoooooDoooDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDFHHHFFFFFFFFFFFDm.bb.
-xBBCmmm.nnnn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.zz.jjj.jj.jjjjj.jjjjjjjj.jjjjjj.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzm..b.
-....mm.jjjjj......................................m.z.............................................................zm..b.
-....mm.....................................pppppp.m.z.............................................................zmbbb.
+xBxBmDoDoooDoooooDoooDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDFHHHFFFFFFFFFFFDmv...
+xBBCmmm.nnnn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.zz.jjj.jj.jjjjj.jjjjjjjj.jjjjjj.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzm....
+....mm.jjjjj......................................m.z.............................................................zm....
+....mm.....................................pppppp.m.z.............................................................zm....
 ....mm.jjjjj......................................m.z.............................................................zm....
 ....mm...u...................................pppp.m.z.............................................................zm....
 ....mm...u...................................pppp.m.z.............................................................zm....

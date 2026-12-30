@@ -1,5 +1,5 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
- ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
+ ┏━ 1 of 6  Add rate lim… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
  ┃ ? undecided  5 reasons, 4 not looked at                ┃
  ┃╭─ task ───────────────────────────────────────────────╮┃
@@ -24,7 +24,7 @@
   space keys   enter open   a approve   r reject   i talk…
 --- looks
 mbbbbmcccmmmmmmoaoaaaaoaaaomjjjmjjjjjjjmmjmjjjjjjmmjmjjjjjjm
-.xx.y.yy.y..yyy.yyyy.yyyyyyyy.y.xx.gggg.gg.g.ggg.xsAsxstsxx.
+.xx.y.yy.y..yyy.yyyy.yyyy.xx.gggg.gg.g.ggg.g.ggg.xsAsxstsxx.
 nx.i.iiiii.l.u.uuuuu.l.y.yyy.l.g.gg.......................xn
 .xpzpzzzzzzzzzppppppppppppppppppppppppppppppppppppppppppppx.
 .xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.

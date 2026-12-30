@@ -1,6 +1,7 @@
 //! How tasks belong together: what a card says about those that it waits for and those that
 //! wait for it, and the way from the details of one task to those of another and back.
 
+use nook_client::clock::Now;
 use nook_protocol::dependency::BlockerStatus;
 use nook_protocol::event::IssueChange;
 use nook_protocol::issue::known::KnownIssueState;
@@ -9,13 +10,19 @@ use nook_protocol::subscription::LiveTasks;
 use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::app::App;
+use crate::card::{age, fit_reason};
 use crate::details::{Details, Item, LeadsTo};
 use crate::reader::Reading;
-use crate::text::width;
+use crate::text::{fit, width};
+use crate::theme::{Hue, Theme};
 
-/// How many columns the reason of a task in the list keeps when something is said after it:
-/// `task 12 failed` fits.
-const REASON_KEEPS: usize = 14;
+use ratatui::style::Style;
+
+/// How many columns the reason of a task keeps when something is said after it: `high risk…`.
+const REASON_KEEPS: usize = 10;
+
+/// The fewest columns of a reason that are worth to be shown after something else: `waits…`.
+const WORTH_READING: usize = 6;
 
 /// Where a task is, seen from the selected one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +95,42 @@ impl Relations {
             [format!("{full} · {more}"), format!("{short} · {less}")]
         })
     }
+
+    /// What `task` says about itself, with its [notes](Self::notes), in at most `room` columns. The
+    /// notes get shorter first. They are after the reason, and go before that says too little. A
+    /// task that only waits for its turn says less with its reason, so there they are first.
+    pub(crate) fn with_notes(self, task: &Task, now: Now<'_>, room: usize) -> String {
+        let reason = |room| fit_reason(task, now, room);
+        let Some([full, short]) = self.notes(task) else {
+            return reason(room);
+        };
+        let are_first = task.state == TaskState::Queued;
+        let both = |note: &str, reason: String| {
+            if are_first {
+                format!("{note} · {reason}")
+            } else {
+                format!("{reason} · {note}")
+            }
+        };
+        let whole = both(&full, reason(usize::MAX));
+        if width(&whole) <= room {
+            return whole;
+        }
+        let left = room.saturating_sub(width(&short) + 3);
+        match are_first {
+            true if left < WORTH_READING => fit(&short, room),
+            false if left < REASON_KEEPS => reason(room),
+            _ => both(&short, reason(left)),
+        }
+    }
+
+    /// What is at the right of a task: how it stands to the selected one, or else its age.
+    pub(crate) fn side_or_age(self, task: &Task, now: Now<'_>, theme: Theme) -> (String, Style) {
+        match self.side {
+            Some(side) => (side.word().to_owned(), theme.bold(Hue::Blue)),
+            None => (age(task.state_since, now.at), theme.fg(Hue::Dim)),
+        }
+    }
 }
 
 /// How the issue of `task` is not anymore as it was when the task started, in full and in
@@ -123,27 +166,6 @@ fn changed_issue(task: &Task) -> Option<[String; 2]> {
         format!("issue: {}", changes.join(", ")),
         format!("issue: {first}"),
     ])
-}
-
-/// The reason that `fit` cuts to a width, with the `notes` after it, in at most `room`
-/// columns. The notes get shorter first, and go before the reason says too little.
-pub(crate) fn with_notes(
-    notes: Option<[String; 2]>,
-    room: usize,
-    fit: impl Fn(usize) -> String,
-) -> String {
-    let Some([full, short]) = notes else {
-        return fit(room);
-    };
-    let whole = format!("{} · {full}", fit(usize::MAX));
-    if width(&whole) <= room {
-        return whole;
-    }
-    let before = room.saturating_sub(width(&short) + 3);
-    if before < REASON_KEEPS {
-        return fit(room);
-    }
-    format!("{} · {short}", fit(before))
 }
 
 /// Why a task in Waiting has not started, in the few words that a card has room for: first

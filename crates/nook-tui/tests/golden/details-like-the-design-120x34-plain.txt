@@ -1,16 +1,16 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
-  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃  │
-    ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃──╯
-    ┃│ look at  ━━────────  1 of 5                │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃
-    ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.             │┃ ─╮
-    ┃│   docs/spec/auth.md:20                     │ │                                                             │┃… │
-    ┃│ ● protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minut │┃  │
-    ┃│   tests/legacy_login.rs                    │ │ es, and an email is sent.                                   │┃──╯
+▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃…
+    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃d
+    ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃
+    ┃│ look at  ━━────────  1 of 5                │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃d
+    ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.             │┃…
+    ┃│   docs/spec/auth.md:20                     │ │                                                             │┃d
+    ┃│ ● protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minut │┃
+    ┃│   tests/legacy_login.rs                    │ │ es, and an email is sent.                                   │┃
     ┃│ ● high risk  A dependency changed          │ │▸+After 10 failed attempts in a minute, further attempts are │┃
     ┃│   Cargo.lock                               │ │  refused for a minute.                                      │┃
     ┃│ ● gate not passed  mutation: exit code 2   │ │                                                             │┃
@@ -35,17 +35,17 @@
 --- looks
 .bbbb.bbb..b.bbbb...........................................................b.bbbb.bbb..bbb.bbbbbbb..b.bbbbbb..b.bbbbbb.
 .....................b..................................................................................................
-..bbaa.a.aa.a..aaa.aaaa.aaaaaaaa.aa.aaa.aaaaa.aaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbb.bb.b.bbb.a.a.a.a.aa.b..
+..bbaa.a.aa.a..aaa.aaaa.aaaaaaaa.aa.aaa.aaaaa.aaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbb.bb.b.bbb.b.bbb.a.a.a.a.aa.b..
 ....a.........b.a.aaaaa.b.a.aaa.b.b.bb.............................................bbbbbbb.bbbb.bbb.bbbb.bbbb.bbbb.abb..
-b.b.a.a.aaaaaaaaa..................................................................................................a.bb.
-b...aaa.aaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bb.aaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbab.b.
-....aa.aaaaa..aaaa.aaaaaa.........................a.b.aaaaaaaaa.aaaa.aaaaaaaa.aaaaa.aaa.aaaaaaaa.aa.aaaaaa........ba..b.
-....aa.....................................bbbbbb.a.b.aaaa.aaaaaaaaaaaaaaaaa......................................babbb.
-....aa.aaaa.aa....bbbbbbbb..b.bb.b................a.b.............................................................ba....
-....aa...aaaaaaaaa.aaaa.aaaaaaa..bbbbb.bbb.bbbbbb.a.b.............................................................ba.bb.
-....aa............................................a.b.............................................................bab.b.
-....aa...aaaaaaaaa.aaaa.aaaaaaa..bbbbb.bbb.bbb.bb.a.b.............................................................ba..b.
-....aa............................................a.b.............................................................babbb.
+b.b.a.a.aaaaaaaaa..................................................................................................ab...
+b...aaa.aaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bb.aaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbab...
+....aa.aaaaa..aaaa.aaaaaa.........................a.b.aaaaaaaaa.aaaa.aaaaaaaa.aaaaa.aaa.aaaaaaaa.aa.aaaaaa........bab...
+....aa.....................................bbbbbb.a.b.aaaa.aaaaaaaaaaaaaaaaa......................................ba....
+....aa.aaaa.aa....bbbbbbbb..b.bb.b................a.b.............................................................bab...
+....aa...aaaaaaaaa.aaaa.aaaaaaa..bbbbb.bbb.bbbbbb.a.b.............................................................bab...
+....aa............................................a.b.............................................................bab...
+....aa...aaaaaaaaa.aaaa.aaaaaaa..bbbbb.bbb.bbb.bb.a.b.............................................................ba....
+....aa............................................a.b.............................................................ba....
 ....aa...aaaa.aaaa..b.bbbbbbbbbb.bbbbbbb..........a.ba............................................................ba....
 ....aa............................................a.b.............................................................ba....
 ....aa...aaaa.aaa.aaaaaa..bbbbbbbbb.bbbb.bbbb.b...a.b.............................................................ba....

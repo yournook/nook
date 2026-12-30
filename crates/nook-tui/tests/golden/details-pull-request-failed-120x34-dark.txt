@@ -1,16 +1,16 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
-  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
+  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                   f gives the agent what is wrong, with the end of the logs ┃──
-▌ 1 ┃ ? undecided  PR #40 CI failed: test                                                           tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ CI failed: test                                             │┃  │
-    ┃│   #47 Delete accounts that were n…  claude │ │ Delete accounts never confirmed                             │┃──╯
-    ┃│ look at  ━━  1 of 1                        │ │ check failed, nook/12 into main, 1 commit                   │┃
-    ┃│ ▸ CI failed  test                          │ │ closes issue #47                                            │┃ ─╮
-    ┃│   pull request #40                         │ │                                                             │┃… │
-    ┃│ gates                                      │ │ checks on GitHub  ✓ build  ✗ test  ▸ lint                   │┃  │
-    ┃│   ✓ test                              2.3s │ │   log of test  /logs/pull-request/test.log                  │┃──╯
+▌ 1 ┃ ? undecided  PR #40 CI failed: test                                                           tab next task  ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃…
+    ┃│ asked  from GitHub                         │ │ CI failed: test                                             │┃d
+    ┃│   #47 Delete accounts that were n…  claude │ │ Delete accounts never confirmed                             │┃
+    ┃│ look at  ━━  1 of 1                        │ │ check failed, nook/12 into main, 1 commit                   │┃d
+    ┃│ ▸ CI failed  test                          │ │ closes issue #47                                            │┃…
+    ┃│   pull request #40                         │ │                                                             │┃d
+    ┃│ gates                                      │ │ checks on GitHub  ✓ build  ✗ test  ▸ lint                   │┃
+    ┃│   ✓ test                              2.3s │ │   log of test  /logs/pull-request/test.log                  │┃
     ┃│   ✓ mutation                          2.3s │ │ review            none yet                                  │┃
     ┃│ commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Delete accounts never confirmed  │ │ https://github.com/yournook/app/pull/40                     │┃
@@ -35,17 +35,17 @@
 --- looks
 wffffwhhhwxjxiiiixwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaaaayaaaywssswssssssswwswsssssswwswssssssw
 .....................b..................................................................................................
-..eeFF.G.GG.G..GGGGGG.GGGGGGGG.GGGGG.GGGGGGGGG.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.mmmm.mm.m.mm.FCKCFCDCFF.d..
+..eeFF.G.GG.G..GGGGGG.GGGGGGGG.GGGGG.GGGGGGGGG.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.mmmm.mm.m.mmm.m.mm.FCKCFCDCFF.d..
 ....F.p.ppppp.v.p.ppppp.v.m.mmm.v.G.GG...................m.mmmmm.mmm.mmmmm.mmmm.mm.mmmmmm.mmmm.mmm.mmm.mm.mmm.mmmm.Fcc..
-txtxFBIBIIIIIIIIIBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCKKKCCCCCCCCCCCBF.bb.
-txxyFFF.GGGG.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.vv.kkkk.kkkkkkk.kkk.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvFg.b.
-....FF.kkkkk..kkkk.kkkkkk.........................F.vAHHAHHHHHHHAHHHHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAvF..b.
-....FF.....................................mmmmmm.F.v.............................................................vFbbb.
-....FF.GGGG.GG..FF..m.mm.m........................F.v.FFFFF.FFFFFFF.FFFFFFF.FFFF.FFFFF.F.FFFFFF...................vF....
-....FFCJCKKCKKKKKKCCooooCCCCCCCCCCCCCCCCCCCCCCCCCCF.v.............................................................vF.bb.
-....FFCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCF.v.............................................................vFg.b.
-....FF.kkkkk......................................F.v.EEEEEE.EE.EEEEEE..E.EEEEE..E.EEEE..E.EEEE...................vF..b.
-....FF...q...................................mmmm.F.v...mmm.mm.mmmm..mmmmmmmmmmmmmmmmmmmmmmmmmmm..................vFbbb.
+txtxFBIBIIIIIIIIIBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCKKKCCCCCCCCCCCBFr...
+txxyFFF.GGGG.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.vv.kkkk.kkkkkkk.kkk.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvFg...
+....FF.kkkkk..kkkk.kkkkkk.........................F.vAHHAHHHHHHHAHHHHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAvFr...
+....FF.....................................mmmmmm.F.v.............................................................vF....
+....FF.GGGG.GG..FF..m.mm.m........................F.v.FFFFF.FFFFFFF.FFFFFFF.FFFF.FFFFF.F.FFFFFF...................vFr...
+....FFCJCKKCKKKKKKCCooooCCCCCCCCCCCCCCCCCCCCCCCCCCF.v.............................................................vFg...
+....FFCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCF.v.............................................................vFr...
+....FF.kkkkk......................................F.v.EEEEEE.EE.EEEEEE..E.EEEEE..E.EEEE..E.EEEE...................vF....
+....FF...q...................................mmmm.F.v...mmm.mm.mmmm..mmmmmmmmmmmmmmmmmmmmmmmmmmm..................vF....
 ....FF...q...................................mmmm.F.v.............................................................vF....
 ....FF.kkkkkkk..k.................................F.v.............................................................vF....
 ....FF............................................F.v.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.....................vF....

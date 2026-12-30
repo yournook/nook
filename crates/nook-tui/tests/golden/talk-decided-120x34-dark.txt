@@ -1,16 +1,16 @@
  nook app  ? help                                                           5 need you  5/4 running  1 queued  3 closed
                      │
-  Pr┏━ ⠋  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
+  Pr┏━ ⠋  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · #52 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
     ┃ ⠋ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
-▌ 1 ┃ ✓ decided  3 files changed                                                            f end talk, run gates  ┃ ─╮
-▌   ┃╭─ the terminal of the agent, i to type ────────────────╮ ╭─ changes so far  3 files ────────────────────────╮┃… │
-    ┃│> Keep the limit at 5 attempts, as the spec says.      │ │ M docs/spec/auth.md  +2 -0                       │┃  │
-    ┃│                                                       │ │ @@ -41,3 +41,5 @@                                │┃──╯
-    ┃│● Done. The limit is 5, as the spec says. I restored   │ │  ## Failed logins                                │┃
-    ┃│  docs/spec/auth.md and both tests, and they pass.     │ │                                                  │┃ ─╮
-    ┃│    Edit src/rate_limit.rs (+1 -1)                     │ │ +After 5 failed attempts within a minute, the ad │┃… │
-    ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs   │ │ dress is refused                                 │┃  │
-    ┃│  The new dependency in Cargo.lock is still there. Is t│ │ +for 15 minutes.                                 │┃──╯
+▌ 1 ┃ ✓ decided  3 files changed                                                            f end talk, run gates  ┃h
+▌   ┃╭─ the terminal of the agent, i to type ────────────────╮ ╭─ changes so far  3 files ────────────────────────╮┃…
+    ┃│> Keep the limit at 5 attempts, as the spec says.      │ │ M docs/spec/auth.md  +2 -0                       │┃d
+    ┃│                                                       │ │ @@ -41,3 +41,5 @@                                │┃
+    ┃│● Done. The limit is 5, as the spec says. I restored   │ │  ## Failed logins                                │┃d
+    ┃│  docs/spec/auth.md and both tests, and they pass.     │ │                                                  │┃…
+    ┃│    Edit src/rate_limit.rs (+1 -1)                     │ │ +After 5 failed attempts within a minute, the ad │┃d
+    ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs   │ │ dress is refused                                 │┃
+    ┃│  The new dependency in Cargo.lock is still there. Is t│ │ +for 15 minutes.                                 │┃
     ┃│hat fine?                                              │ │  The answer does not say whether the account exi │┃
     ┃│                                                       │ │ sts.                                             │┃
     ┃│───────────────────────────────────────────────────────│ │                                                  │┃
@@ -35,17 +35,17 @@
 --- looks
 CffffChhhCDjDiiiiDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEaEaaaaEaaaECxxxCxxxxxxxCCxCxxxxxxCCxCxxxxxxC
 .....................b..................................................................................................
-..eeAA.B..BBB.BBBB.BBBBBBBB.BB.BBB.BBBBB.BBBBBBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.ssss.ss.s.sss.s.s.ss.AILIAIJIAA.d..
+..eeAA.B..BBB.BBBB.BBBBBBBB.BB.BBB.BBBBB.BBBBBBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAA.ssss.ss.s.sss.s.sss.s.s.ss.AILIAIJIAA.d..
 ....A.q.qqqqq.z.s.sssss.z.s.sss.z.s.ss.............................................................sssss.sss.sssss.Acc..
-yDyDAGvGvvvvvvvGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGILIIIIIIIIIIIIIIIIIIIIIGA.bb.
-yDDEAzz.BBB.BBBBBBBB.BB.BBB.BBBBBB.B.BB.BBBB.zzzzzzzzzzzzzzzzz.pp.qqqqqqq.qq.qqq..q.qqqqq.pppppppppppppppppppppppppAg.b.
-....Azm.ssss.sss.sssss.ss.s.sssssssss.ss.sss.ssss.sssss......z.p.q.qqqqqqqqqqqqqqqqq..qq.qq.......................pA..b.
-....Az.......................................................z.p.rr.rrrrr.rrrrr.rr................................pAbbb.
-....Azm......................................................z.p..................................................pA....
-....Az.......................................................z.p..................................................pA.bb.
-....Az............................ll.kk......................z.p.uuuuuuFuFuuuuuuFuuuuuuuuFuuuuuuFuFuuuuuuuFuuuFuu.pAg.b.
-....Az.......................................................z.p.uuuuuFuuFuuuuuuuFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.pA..b.
-....Az.......................................................z.p.uuuuFuuFuuuuuuuuFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.pAbbb.
+yDyDAGvGvvvvvvvGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGILIIIIIIIIIIIIIIIIIIIIIGAw...
+yDDEAzz.BBB.BBBBBBBB.BB.BBB.BBBBBB.B.BB.BBBB.zzzzzzzzzzzzzzzzz.pp.qqqqqqq.qq.qqq..q.qqqqq.pppppppppppppppppppppppppAg...
+....Azm.ssss.sss.sssss.ss.s.sssssssss.ss.sss.ssss.sssss......z.p.q.qqqqqqqqqqqqqqqqq..qq.qq.......................pAw...
+....Az.......................................................z.p.rr.rrrrr.rrrrr.rr................................pA....
+....Azm......................................................z.p..................................................pAw...
+....Az.......................................................z.p..................................................pAg...
+....Az............................ll.kk......................z.p.uuuuuuFuFuuuuuuFuuuuuuuuFuuuuuuFuFuuuuuuuFuuuFuu.pAw...
+....Az.......................................................z.p.uuuuuFuuFuuuuuuuFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.pA....
+....Az.......................................................z.p.uuuuFuuFuuuuuuuuFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.pA....
 ....Az.......................................................z.p..................................................pA....
 ....Az.......................................................z.p..................................................pA....
 ....Azoooooooooooooooooooooooooooooooooooooooooooooooooooooooz.p..................................................pA....

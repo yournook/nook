@@ -1,6 +1,6 @@
  nook app  ? help    6 need you  ●+2 elsewhere  4/4 running  1 queued  3 closed
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+ ▌? 18  Add rate limiting to the login e… Specs are approved by humans +4   12m
 ╭─ what you can do here ───────────────────────────────────────────────────╮50m
 │ task 18                             go                                   │ 1h
 │  enter     open                      i         talk to an agent or a l…  │ 2h
@@ -23,45 +23,44 @@
 ╰──────────────────────────────────────────────────────────────────────────╯
   space keys   enter open   i talk…   n new   o task
 --- looks
-hgggghiiihjqjjjjjjhhleleeeeleeelhooohooooooooohhccchccccccchhchcccccchhchcccccch
-.mmmmm.mmm.b....................................................................
-jpqjddjfjdddjkkkjkkkkjkkkkkkkkjkkjkkkjkkkjpppppjpppjppppppppjppjppppppjppjjjdddj
-nnhoooohooohooohoohoooohnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbbb.
-nhaaaahaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
-nhjqqqqqjjjjjkkkkjjjjjjjjjjjjjjjjjjjjhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
-nhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhooohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnbbb.
-nhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhooooooooohhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
-nhaaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
-nhhohohhhhhhhcccchhhhhhhhhhhhhhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
-nhhoohohhhhhhcccccchcccchcccchhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnbbb.
-nhhoooooooohhchccccchccccchcchhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
-nhhooohhhhhhhchcccchcchccchcccccchhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
-nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhoooooohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
-nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
-nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
-nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhoooooooohhccccchcccccccchccccccchhhhn.bb.
-nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhoooooooohhchccccccchcchccchcccccchhhn.bb.
-nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
-nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhohohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
-nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
-nhhccccchchcccchcchchchccchccccchhhhccchhccccchhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn....
-hjqqqqqjjjjjjhjqqqqqjjjjjjhjqjjjjjjjhjqjjjjjhjqjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhh
+gffffghhhgipiiiiiiggkekeeeekeeekgnnngnnnnnnnnnggcccgcccccccggcgccccccggcgccccccg
+.lllll.lll.b....................................................................
+iopiddiijjjijjjjijjjjjjjjijjijjjijjjjjijjioooooioooiooooooooiooiooooooiooiiidddi
+mmgnnnngnnngnnngnngnnnngmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbbb.
+mgaaaagaagggggggggggggggggggggggggggggaagggggggggggggggggggggggggggggggggggm.bb.
+mgipppppiiiiijjjjiiiiiiiiiiiiiiiiiiiiggngggggggggggggggggggggggggggggggggggm.bb.
+mggngggggggggggggggggggggggggggggggggggnnngggggggggggggggggggggggggggggggggmbbb.
+mggngggggggggggggggggggggggggggggggggggnnnnnnnnngggggggggggggggggggggggggggm.bb.
+mgaaaagggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm....
+mggngngggggggccccggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm.bb.
+mggnngnggggggccccccgccccgccccggggggggggngggggggggggggggggggggggggggggggggggmbbb.
+mggnnnnnnnnggcgcccccgcccccgccggggggggggngggggggggggggggggggggggggggggggggggm.bb.
+mggnnngggggggcgccccgccgcccgccccccggggggngggggggggggggggggggggggggggggggggggm.bb.
+mggggggggggggggggggggggggggggggggggggggnnnnnnggggggggggggggggggggggggggggggm....
+mggggggggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm.bb.
+mggggggggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm....
+mggggggggggggggggggggggggggggggggggggggnnnnnnnnggcccccgccccccccgcccccccggggm.bb.
+mggggggggggggggggggggggggggggggggggggggnnnnnnnnggcgcccccccgccgcccgccccccgggm.bb.
+mggggggggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm....
+mggggggggggggggggggggggggggggggggggggggngngggggggggggggggggggggggggggggggggm....
+mggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggm....
+mggcccccgcgccccgccgcgcgcccgcccccggggcccggcccccgggggggggggggggggggggggggggggm....
+mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm....
+gipppppiiiiiigipppppiiiiiigipiiiiiiigipiiiiigipiiiiiiggggggggggggggggggggggggggg
 
 a blue on panel bold
 b dim
 c dim on panel
 d dim on surface
 e ink on yellow bold
-f line on surface
-g mauve on panel bold
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l on yellow
-m yellow bold
-n yellow on panel
-o yellow on panel bold
-p yellow on surface
-q yellow on surface bold
+f mauve on panel bold
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k on yellow
+l yellow bold
+m yellow on panel
+n yellow on panel bold
+o yellow on surface
+p yellow on surface bold

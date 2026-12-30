@@ -1,6 +1,6 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
-  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
+  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 1m ━ ? ━ ✕ ━┓ 0
     ┃ · agent ─ · gates ─ ? you ─ · PR                                           reopen the pull request on GitHub ┃──
 ▌ 1 ┃ ? stuck  its pull request was closed, so you decide                                                          ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the pull request was closed without a merge ───────────────╮┃
@@ -35,7 +35,7 @@
 --- looks
 rffffrgggrsishhhhsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrooorooooooor
 .....................b..................................................................................................
-..eexx.y.yy.y..yyyyyy.yyyyyyyy.yyyyy.yyyyyyyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.llll.ll.l.ll.xvBvxvwvxx.d..
+..eexx.y.yy.y..yyyyyy.yyyyyyyy.yyyyy.yyyyyyyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.llll.ll.l.lll.l.ll.xvBvxvwvxx.d..
 ....x.l.lllll.q.l.lllll.q.y.yyy.q.l.ll...........................................llllll.lll.llll.lllllll.ll.llllll.xcc..
 pspsxuzuzzzzzuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuux....
 psstxxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.qq.jjj.jjjj.jjjjjjj.jjj.jjjjjj.jjjjjjj.j.jjjjj.qqqqqqqqqqqqqqqqx....

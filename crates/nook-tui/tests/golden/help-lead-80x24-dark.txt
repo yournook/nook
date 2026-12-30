@@ -3,7 +3,7 @@
  ▌│ The columns            │ ◆ lead      An agent that belongs to no task.   │m
   │ The projects           │ i           In the list: talks to it.           │m
   │ Groups of projects     │ i p         On the board: the same.             │h
-  │ The line on a card     │                                                 │h
+  │ The steps of a task    │                                                 │h
   │ Gates                  │ ctrl+g      Stops typing to the lead.           │m
   │ Approve, reject, drop  │ c           Clears the conversation.            │h
  W│ Talking to the agent   │ q           Only leaves. The lead goes on.      │

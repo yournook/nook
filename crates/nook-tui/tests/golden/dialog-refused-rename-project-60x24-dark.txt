@@ -1,8 +1,8 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │limiting… Specs are approved … +4 12m
+  Projects           │ing to t… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
-▌ 1 app              │rash whe… the task changed nothi…  1h
+▌ 1 app              │when the… the task changed nothi…  1h
 ▌ ╭─ Project app ──────────────────────────────────── ✕ ─╮h
   │ name     app 2                                       │m
  ●│ folder   /code/app                                   │h
@@ -25,7 +25,7 @@
 --- looks
 ljjjjlmmmllllllpipiiiipiiiplffflfffffffllflffffffllflffffffl
 lllllllllllllllllllllr......................................
-lljjjjjjjjlllllllllllrbbbbbbbbb.ccccc.ccc.cccccccc.c.cc.aaa.
+lljjjjjjjjlllllllllllrbbb.bb.bb.ccccc.ccc.cccccccc.c.cc.aaa.
 lllllllllllllllllllllr.bbb.bbbb.ccccc.cccccc.ccccccc.cc.aaa.
 sngnooonnnnnnnnnnnnnnrbbbb.bbbb.ccc.cccc.ccccccc.cccccc..aa.
 snddleeeeeeeleeelddddddddddddddddddddddddddddddddddddnondda.

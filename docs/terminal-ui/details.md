@@ -35,6 +35,24 @@ A drag over the text or over the reason above it [copies it](copying.md).
 - `2 commits by you` lists [the commits that you added](by-hand.md) and that the gates have not seen. `in the worktree` says what is not committed, and what else is in the way.
 - `history  stopped 2 times` has [every stop and start](history.md) of the task. It is missing if the task has never stopped.
 
+## How far a task is
+
+The top line has the number of the task, [its issue](issues.md), and how long it has been in its state: `task 18 · #52 · 12m`. If Nook made the task because of [the label of the issue](issues.md#tasks-from-a-label), it is `sync #52`. The heading of the gates says which run it is, if there was more than one. Each retry, each fix, each recheck, and each [conversation about a task that has stopped](talking.md#a-conversation-about-a-task-that-has-stopped) is a run.
+
+The row below has the steps, such as `✓ agent ─ ✓ gates ─ ? you ─ · PR`:
+
+| Mark | The step |
+|---|---|
+| `·` | Not yet |
+| `⠹`, which turns | Runs now |
+| `?` | Waits for you |
+| `✓` | Done |
+| `✗` | Did not pass, also after you approved it, or you rejected it |
+| `!` | Stopped with an error |
+| `-` | Not needed: no one had to decide, or there is no gate |
+
+`PR` is `✓` once the [pull request](pull-requests.md) can be merged now, and after it was merged. It is a dim `·` if there is none with the last commit, and a yellow one if a rule of GitHub, such as a required approval, or [a push by somebody else](pull-requests.md#after-the-pull-request-is-open) stops the merge. `▸` is for checks that run, and `?` for a pull request that needs you.
+
 ## Why a task needs you
 
 If a task needs you, `look at` lists the reasons, and [`then`](actions.md#what-helps-first) in the rows below says what helps. Both are the same as in [`nook status <task-id>`](../status-json/needs-you.md).

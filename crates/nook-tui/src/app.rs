@@ -498,13 +498,14 @@ impl App {
     }
 }
 
-/// Whether the number, the prompt, the reason (as it is shown on the card and below the
+/// Whether the number, the issue, the prompt, the reason (as it is shown on the card and below the
 /// board, and as it was recorded), or the branch of the task has `needle`, which is folded,
 /// in it.
 fn contains(overview: &Task, needle: &str, now: Now<'_>) -> bool {
     let has = |text: &str| fold(text).contains(needle);
     has(&overview.id.to_string())
-        || has(&fit_reason(overview, now, usize::MAX, true))
+        || { overview.issue.as_ref() }.is_some_and(|issue| has(&format!("#{}", issue.number)))
+        || has(&fit_reason(overview, now, usize::MAX))
         || has(&reason(overview, now))
         || has(&overview.reason)
         || has(&overview.branch)

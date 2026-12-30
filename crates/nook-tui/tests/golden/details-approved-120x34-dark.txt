@@ -2,15 +2,15 @@
                      │
   Pr┏━ ✓  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✗ gates ─ ✓ you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  approved by you: The tests were wrong                                                tab next task  ┃ ━┓
+▌ 1 ┃ ✓ ready  approved by you: The tests were wrong                                                tab next task  ┃m ┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ Task number 18                                              │┃  ┃
-    ┃│ ▸ Task number 18                    claude │ │ with a second line                                          │┃━━┛
-    ┃│ why it needed you                          │ │                                                             │┃
-    ┃│ ● protected file changed  The tests are p… │ │                                                             │┃ ─╮
-    ┃│   tests/login.rs                           │ │                                                             │┃  │
-    ┃│ ● high risk  Signing in                    │ │                                                             │┃  │
-    ┃│   …ver/src/authentication/session/login.rs │ │                                                             │┃──╯
+    ┃│ asked                                      │ │ Task number 18                                              │┃… ┛
+    ┃│ ▸ Task number 18                    claude │ │ with a second line                                          │┃
+    ┃│ why it needed you                          │ │                                                             │┃h
+    ┃│ ● protected file changed  The tests are p… │ │                                                             │┃
+    ┃│   tests/login.rs                           │ │                                                             │┃
+    ┃│ ● high risk  Signing in                    │ │                                                             │┃
+    ┃│   …ver/src/authentication/session/login.rs │ │                                                             │┃
     ┃│ ● gate not passed  lint: exit code 1       │ │                                                             │┃
     ┃│   lint                                     │ │                                                             │┃
     ┃│ ● no gate  The task has no gate            │ │                                                             │┃
@@ -37,15 +37,15 @@ yggggyhhhyzjziiiizyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaa
 .....................b..................................................................................................
 ..ffpp.q..qqqq.qqqqqq.qq.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.mmmm.mm.m.mmm.pEKEpEFEpp.d..
 ....p.p.ppppp.x.H.HHHHH.x.p.ppp.x.m.mm........................................................mmmmm.m.mmmm.mmmmmmm.pcc..
-uzuzpDrDrrrrrDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDEKKKEEEEEEEEEEEDpzee.
+uzuzpDrDrrrrrDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDEKKKEEEEEEEEEEEDpuze.
 uzzAppp.qqqq.pppppppppppppppppppppppppppppppppppppp.xx.kkkk.kkk.kkkkk.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpzze.
-....pp.kkkkk......................................p.x.............................................................xpzze.
-....ppElEFFFFEFFFFFFEFFEEEEEEEEEEEEEEEEEEEEooooooEp.x.............................................................xpeee.
-....pp.JJJ.JJ.JJJJJJ.JJJ..........................p.x.............................................................xp....
-....pp.I.JJJJJJJJJ.JJJJ.JJJJJJJ..mmm.mmmmm.mmm.mm.p.x.............................................................xp.bb.
-....pp............................................p.x.............................................................xp..b.
-....pp.I.JJJJ.JJJJ..mmmmmmm.mm....................p.x.............................................................xp..b.
-....pp............................................p.x.............................................................xpbbb.
+....pp.kkkkk......................................p.x.............................................................xpuze.
+....ppElEFFFFEFFFFFFEFFEEEEEEEEEEEEEEEEEEEEooooooEp.x.............................................................xp....
+....pp.JJJ.JJ.JJJJJJ.JJJ..........................p.x.............................................................xps...
+....pp.I.JJJJJJJJJ.JJJJ.JJJJJJJ..mmm.mmmmm.mmm.mm.p.x.............................................................xp....
+....pp............................................p.x.............................................................xp....
+....pp.I.JJJJ.JJJJ..mmmmmmm.mm....................p.x.............................................................xp....
+....pp............................................p.x.............................................................xp....
 ....pp.I.JJJJ.JJJ.JJJJJJ..mmmmm.mmmm.mmmm.m.......p.x.............................................................xp....
 ....pp............................................p.x.............................................................xp....
 ....pp.I.JJ.JJJJ..mmm.mmmm.mmm.mm.mmmm............p.x.............................................................xp....

@@ -4,7 +4,7 @@
   ✗ 15  Task number 15                    2 newer commits · test: exit code… 5m
   ! 12  Task number 12                    2 commits by you · the check "tes… 3m
  Ready 1
-  ✓ 13  Task number 13                    1 commit by you · PR #41 ✓ ready … 1m
+  ✓ 13  Task number 13                    1 commit by you · ✓ ready to merge 1m
 
 
 
@@ -29,7 +29,7 @@ jpqjddjjkkkkjkkkkkkjkkjjjjjjjjjjjjjjjjjjjjpppjppppppjpppjpppppppppjpjpppppppjddj
 ..n.bb..aaaa.aaaaaa.aa....................m.mmmmm.mmmmmmm.m.mmmmm.mmmm.mmmmm.bb.
 ..n.bb..aaaa.aaaaaa.aa....................m.mmmmmmm.mm.mmm.m.mmm.mmmmm.mmmmm.bb.
 .eeeee.b........................................................................
-..e.bb....................................b.bbbbbb.bb.bbb.b.bb.bbb.b.bbbbb.b.bb.
+..e.bb....................................b.bbbbbb.bb.bbb.b.b.bbbbb.bb.bbbbb.bb.
 ................................................................................
 ................................................................................
 ................................................................................

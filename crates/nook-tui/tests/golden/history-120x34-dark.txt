@@ -2,10 +2,10 @@
                      │
   Pr┏━ ✓  Task number 24 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 24 · 5m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✓ gates ─ ✓ you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  approved by you                                                                                     ┃ ━┓
+▌ 1 ┃ ✓ ready  approved by you                                                                                     ┃m ┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ every stop and start ──────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ 09:31  ✗ stopped     test: exit code 101                    │┃  ┃
-    ┃│   Task number 24                    claude │ │ 09:32  ↻ retried     by itself, 1 of 2                      │┃━━┛
+    ┃│ asked                                      │ │ 09:31  ✗ stopped     test: exit code 101                    │┃… ┛
+    ┃│   Task number 24                    claude │ │ 09:32  ↻ retried     by itself, 1 of 2                      │┃
     ┃│ gates                                      │ │        told: the log of the gate                            │┃
     ┃│   ✓ test                              2.3s │ │ 09:41  ✗ stopped     test: exit code 101, lint: exit code 1 │┃
     ┃│ commits  1                                 │ │ 09:42  ↻ retried     by itself, 2 of 2                      │┃
@@ -37,10 +37,10 @@ wffffwgggwxixhhhhxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 .....................a..................................................................................................
 ..eenn.o..oooo.oooooo.oo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.llll.ll.l.ll.nBFBnBCBnn.c..
 ....n.n.nnnnn.v.n.nnnnn.v.n.nnn.v.l.ll........................................................lllll.l.llll.lllllll.nbb..
-sxsxnApApppppAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAnxdd.
+sxsxnApApppppAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAnsxd.
 sxxxnnn.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.vv.jjjjj.jjjj.jjj.jjjjj.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvnxxd.
-....nn.jjjjj......................................n.v.DDDDD..D.DDDDDDD.....DDDDD.DDDD.DDDD.DDD....................vnxxd.
-....nn.....................................llllll.n.v.............................................................vnddd.
+....nn.jjjjj......................................n.v.DDDDD..D.DDDDDDD.....DDDDD.DDDD.DDDD.DDD....................vnsxd.
+....nn.....................................llllll.n.v.............................................................vn....
 ....nn.jjjjj......................................n.v........lllll.lll.lll.ll.lll.llll............................vn....
 ....nn...o...................................llll.n.v.DDDDD..D.DDDDDDD.....DDDDD.DDDD.DDDD.DDDD.DDDDD.DDDD.DDDD.D.vn....
 ....nn.jjjjjjj..j.................................n.v.............................................................vn....

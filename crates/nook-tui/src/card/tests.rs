@@ -1,8 +1,7 @@
 use nook_protocol::board::Group;
 use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
-use nook_protocol::event::{PullRequest, PushFailed, StartFailed};
+use nook_protocol::event::{PushFailed, StartFailed};
 use nook_protocol::hold::Hold;
-use nook_protocol::issue::Issue;
 use nook_protocol::issue::known::IssueRef;
 use nook_protocol::next_start::StartReason;
 use nook_protocol::pull_request::{
@@ -43,13 +42,6 @@ fn a_task_that_runs_says_how_long_it_is_quiet() {
     assert_eq!(standing(&quiet).0, Mark::Runs);
     assert_eq!(standing(&quiet).1, Hue::Mauve);
     assert_eq!(quiet.group(), Some(Group::Working));
-    assert_eq!(
-        card(&quiet_for(agent(), 240), 33)[2..],
-        [
-            "│ the agent works · quiet 4m    │",
-            "╰ ▸agent ·gates ·you ·PR ───────╯",
-        ]
-    );
 }
 
 /// docs/terminal-ui/board.md
@@ -76,20 +68,20 @@ fn an_agent_that_solves_a_conflict_before_the_gates_says_so() {
 #[test]
 fn the_name_of_a_gate_is_cut_before_how_long_it_is_quiet() {
     let gate = quiet_for(verifying(1, (2, 4, "integration"), 600), 240);
-    let fitted = |room| fit_reason(&gate, here(), room, true);
+    let fitted = |room| fit_reason(&gate, here(), room);
     assert_eq!(fitted(35), "gate 2 of 4: integration · quiet 4m");
     assert_eq!(fitted(34), "gate 2 of 4: integrati… · quiet 4m");
     assert_eq!(fitted(23), "gate 2 of 4… · quiet 4m");
     assert_eq!(fitted(22), "quiet 4m");
     let agent = quiet_for(task(1, TaskState::Running, "ready", 600), 240);
-    let fitted = |room| fit_reason(&agent, here(), room, true);
+    let fitted = |room| fit_reason(&agent, here(), room);
     assert_eq!(fitted(26), "the agent works · quiet 4m");
     assert_eq!(fitted(25), "the agent wor… · quiet 4m");
     assert_eq!(fitted(16), "quiet 4m");
     for (language, name) in LANGUAGES {
         let gate = quiet_for(verifying(1, (2, 4, name), 600), 240);
         for room in 0..60 {
-            let text = fit_reason(&gate, here(), room, true);
+            let text = fit_reason(&gate, here(), room);
             assert!(width(&text) <= room, "{language}, {room}: {text}");
             let is_whole = text.ends_with("quiet 4m");
             assert_eq!(is_whole, room >= 8, "{language}, {room}: {text}");
@@ -107,10 +99,9 @@ fn a_task_whose_agent_waits_needs_the_user_and_says_so() {
     assert_eq!(
         card(&overview, 33),
         [
-            "╭─ ? 1 ─────────────────── 10m ─╮",
-            "│ Task number 1                 │",
-            "│ waits for you                 │",
-            "╰ ?agent ·gates ·you ·PR ───────╯",
+            "  ? 1                       10m  ",
+            "  Task number 1                  ",
+            "  waits for you                  ",
         ]
     );
 }
@@ -158,7 +149,7 @@ fn a_note_is_the_first_thing_that_a_card_says_until_the_task_is_decided() {
 fn a_card_says_the_first_cause_and_how_many_others_there_are_if_it_has_room() {
     let text = "Specs are approved by humans, and 2 more: Tests are not deleted, it is risky";
     let review = task(7, TaskState::NeedsReview, text, 1);
-    let fitted = |room| fit_reason(&review, here(), room, true);
+    let fitted = |room| fit_reason(&review, here(), room);
     assert_eq!(fitted(40), "Specs are approved by humans +2");
     assert_eq!(fitted(20), "Specs are approv… +2");
     assert_eq!(fitted(14), "Specs are app…");
@@ -171,7 +162,7 @@ fn a_failed_task_does_not_need_the_user_as_long_as_nook_retries_it() {
     assert_eq!(standing(&planned).0, Mark::Still("✗"));
     assert_eq!(steps(&planned), "✓agent ✗gates ·you ·PR");
     assert_eq!(reason(&planned, here()), "test: exit code 1 · retry in 40s");
-    assert_eq!(fit_reason(&planned, here(), 14, true), "retry in 40s");
+    assert_eq!(fit_reason(&planned, here(), 14), "retry in 40s");
     let error = Task {
         state: TaskState::Error,
         ..planned.clone()
@@ -212,7 +203,7 @@ fn a_pending_task_whose_pull_request_was_closed_says_that_the_user_decides() {
     };
     for left in [queued.clone(), in_use, waiting_and_closed()] {
         assert_eq!(reason(&left, here()), says);
-        assert_eq!(fit_reason(&left, here(), 100, true), says);
+        assert_eq!(fit_reason(&left, here(), 100), says);
         assert_eq!(left.group(), Some(Group::NeedsYou));
         assert_eq!(standing(&left).0, Mark::Still("?"));
         assert_eq!(steps(&left), "·agent ·gates ?you ·PR");
@@ -257,7 +248,7 @@ fn a_task_that_waits_for_others_says_which_and_where_they_are() {
     assert_eq!(reason(&waiting, here()), said);
     assert_eq!(standing(&waiting).0, Mark::Still("·"));
     assert_eq!(steps(&waiting), "·agent ·gates ·you ·PR");
-    let fitted = |room| fit_reason(&waiting, here(), room, true);
+    let fitted = |room| fit_reason(&waiting, here(), room);
     assert_eq!(fitted(49), "task 12 needs review · task 3 failed");
     assert_eq!(fitted(14), "task 12 needs…");
     // The user has to act on those, not on this one.
@@ -271,14 +262,11 @@ fn a_task_that_waits_for_room_says_what_is_free_now_and_in_little_room_only_that
     let mut queued = task(2, TaskState::Queued, "waiting for space on the disk", 1);
     // There is room again, and a slot or something else is what it waits for now.
     assert_eq!(reason(&queued, here()), "waiting for its turn");
-    assert_eq!(
-        fit_reason(&queued, here(), 60, true),
-        "waiting for its turn"
-    );
+    assert_eq!(fit_reason(&queued, here(), 60), "waiting for its turn");
     queued.no_room.clone_from(&no_room);
     let said = "the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB";
     assert_eq!(reason(&queued, here()), said);
-    let fitted = |room| fit_reason(&queued, here(), room, true);
+    let fitted = |room| fit_reason(&queued, here(), room);
     assert_eq!(fitted(said.len()), said);
     assert_eq!(fitted(said.len() - 1), "3.1 GB free on ~/.nook");
     assert_eq!(fitted(16), "3.1 GB free on …");
@@ -288,7 +276,7 @@ fn a_task_that_waits_for_room_says_what_is_free_now_and_in_little_room_only_that
         no_room,
         ..same_files(2, 1)
     };
-    let fitted = |room| fit_reason(&same_files, here(), room, true);
+    let fitted = |room| fit_reason(&same_files, here(), room);
     assert_eq!(fitted(60), "task 1 runs and may change the same files");
     assert!(fitted(20).starts_with("task 1 runs"));
 }
@@ -300,7 +288,7 @@ fn a_conflict_that_the_user_has_to_solve_comes_before_an_issue_that_is_open() {
         ..conflicted(4)
     };
     let said = "the changes of task 2 and task 3 conflict in src/lib.rs";
-    assert_eq!(fit_reason(&blocked, here(), 60, true), said);
+    assert_eq!(fit_reason(&blocked, here(), 60), said);
     assert_eq!(blocked.group(), Some(Group::NeedsYou));
 }
 
@@ -313,7 +301,7 @@ fn a_task_behind_a_dropped_one_needs_the_user_also_through_another() {
     let said = "waits for task 2 (waiting), stuck behind task 1 (dropped)";
     assert_eq!(reason(&second, here()), said);
     // A card has little room, so the task that was dropped comes first there.
-    let fitted = |stuck, room| fit_reason(stuck, here(), room, true);
+    let fitted = |stuck, room| fit_reason(stuck, here(), room);
     assert_eq!(fitted(&first, 36), "task 1 was dropped");
     assert_eq!(fitted(&second, 36), "task 1 was dropped · after task 2");
     for stuck in [first, second] {
@@ -362,7 +350,7 @@ fn a_task_whose_gate_waits_stands_still_and_says_for_which_task() {
 
 #[test]
 fn the_name_of_a_gate_that_waits_is_cut_before_the_task_that_it_waits_for() {
-    let fitted = |of, room| fit_reason(&waiting(21, "mutants", of, 1), here(), room, true);
+    let fitted = |of, room| fit_reason(&waiting(21, "mutants", of, 1), here(), room);
     assert_eq!(fitted(None, 25), "mutants waits for task 19");
     assert_eq!(fitted(None, 24), "mutan… waits for task 19");
     assert_eq!(fitted(None, 19), "… waits for task 19");
@@ -375,17 +363,17 @@ fn the_name_of_a_gate_that_waits_is_cut_before_the_task_that_it_waits_for() {
 
     for (language, name) in LANGUAGES {
         for room in 0..60 {
-            let text = fit_reason(&waiting(21, name, None, 1), here(), room, true);
+            let text = fit_reason(&waiting(21, name, None, 1), here(), room);
             assert!(width(&text) <= room, "{language}, {room}: {text}");
             let is_whole = text.ends_with("waits for task 19");
             assert_eq!(is_whole, room >= 17, "{language}, {room}: {text}");
         }
     }
     let hostile = waiting(21, "a\u{1b}[31m\u{202e}b", None, 1);
-    let text = fit_reason(&hostile, here(), 60, true);
+    let text = fit_reason(&hostile, here(), 60);
     assert_eq!(text, r"a\u{1b}[31m\u{202e}b waits for task 19");
     let other = task(1, TaskState::Error, "agent: exit code 1", 1);
-    assert_eq!(fit_reason(&other, here(), 8, true), "agent: …");
+    assert_eq!(fit_reason(&other, here(), 8), "agent: …");
 }
 
 #[test]
@@ -444,8 +432,8 @@ fn a_task_that_could_not_be_updated_after_a_merge_needs_the_user() {
 fn a_passed_task_names_its_pull_request_and_whether_that_has_the_last_commit() {
     // GitHub was not asked yet.
     for (commit, says, step) in [
-        ("c0de", "PR #40 ▸ waits for GitHub", "▸PR"),
-        ("1a7e", "PR #40 lacks the last commit", "·PR"),
+        ("c0de", "PR #40 ▸ waits for GitHub", "▸ PR"),
+        ("1a7e", "PR #40 lacks the last commit", "· PR"),
     ] {
         let overview = Task {
             commit: Some(commit.to_owned()),
@@ -453,7 +441,7 @@ fn a_passed_task_names_its_pull_request_and_whether_that_has_the_last_commit() {
             ..task(1, TaskState::Passed, "recorded", 1)
         };
         assert_eq!(reason(&overview, here()), says);
-        let steps = super::steps(&overview, still(Scheme::Plain), "");
+        let steps = super::steps(&overview, still(Scheme::Plain));
         assert_eq!(steps[3].0, step);
     }
 }
@@ -594,210 +582,74 @@ fn still(scheme: Scheme) -> Look {
     }
 }
 
-/// The top line of a card that is `w` cells wide.
-fn top(overview: &Task, w: u16, chosen: bool) -> String {
-    let area = Rect::new(0, 0, w, CARD_HEIGHT);
-    let mut buffer = Buffer::empty(area);
-    draw_in(&mut buffer, still(Scheme::Plain), |ui| {
-        let relations = Relations::default();
-        draw(ui, area, (overview, None), chosen, relations, here());
-    });
-    (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
-}
-
-/// The same for a card of `project` on the board of a group.
-fn top_in(overview: &Task, w: u16, project: &str) -> String {
-    let area = Rect::new(0, 0, w, CARD_HEIGHT);
-    let mut buffer = Buffer::empty(area);
-    draw_in(&mut buffer, still(Scheme::Plain), |ui| {
-        let relations = Relations::default();
-        draw(
-            ui,
-            area,
-            (overview, Some(project)),
-            false,
-            relations,
-            here(),
-        );
-    });
-    (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
-}
-
 #[test]
 fn a_card_names_its_project_as_far_as_there_is_room() {
     for (w, project, says) in [
-        (30, "app", "╭─ ▸ 4 · app ─────────── 3m ─╮"),
+        (28, "app", "  ▸ 4 · app             3m  "),
         // 16 columns at most.
-        (
-            40,
-            "a-project-16-col",
-            "╭─ ▸ 4 · a-project-16-col ──────── 3m ─╮",
-        ),
-        (
-            40,
-            "a-project-17-cols",
-            "╭─ ▸ 4 · a-project-17-co… ──────── 3m ─╮",
-        ),
-        (23, "website", "╭─ ▸ 4 · webs… ── 3m ─╮"),
-        (22, "website", "╭─ ▸ 4 ───────── 3m ─╮"),
+        (32, "a-project-16-col", "  ▸ 4 · a-project-16-col    3m  "),
+        (32, "a-project-17-cols", "  ▸ 4 · a-project-17-co…    3m  "),
+        (18, "website", "  ▸ 4 · webs… 3m  "),
+        (17, "website", "  ▸ 4        3m  "),
         // A shorter name that fits is shown.
-        (21, "app", "╭─ ▸ 4 · app ── 3m ─╮"),
-        (20, "app", "╭─ ▸ 4 ─────── 3m ─╮"),
+        (16, "app", "  ▸ 4 · app 3m  "),
+        (15, "app", "  ▸ 4      3m  "),
         // The second cell of a wide character is a blank here.
         (
-            30,
+            28,
             "検索結果の並べ替え",
-            "╭─ ▸ 4 · 検 索 結 果 の … ─── 3m ─╮",
+            "  ▸ 4 · 検 索 結 果 の 並 べ … 3m  ",
         ),
     ] {
-        assert_eq!(top_in(&running(None), w, project), says, "{w} {project}");
+        let relations = Relations::default();
+        let rows = card_with((&running(), Some(project)), false, relations, w);
+        assert_eq!(rows[0].trim_end(), says.trim_end(), "{w} {project}");
     }
 }
 
 #[test]
-fn a_card_is_drawn_if_it_is_at_least_6_columns_wide() {
-    for w in 0..=5 {
-        assert_eq!(top(&running(Some(176)), w, false).trim(), "", "{w}");
-    }
-    assert_eq!(top(&running(Some(176)), 6, false), "╭─ ▸ ╮");
+fn only_the_chosen_card_has_a_frame_and_its_text_stays_where_it_was() {
+    let relations = Relations::default();
+    let rows = |chosen| card_with((&running(), None), chosen, relations, 24);
+    assert_eq!(
+        rows(true),
+        [
+            "┏ ▸ 4               3m ┓",
+            "┃ Task number 4        ┃",
+            "┗ the agent works      ┛",
+        ]
+    );
+    let without = rows(true).map(|row| row.replace(['┏', '┓', '┃', '┗', '┛'], " "));
+    assert_eq!(rows(false), without);
+}
+
+#[test]
+fn a_card_that_is_too_narrow_leaves_out_the_age_and_then_everything() {
+    let top = |w| card(&running(), w)[0].trim_end().to_owned();
+    assert_eq!(top(12), "  ▸ 4   3m");
+    assert_eq!(top(10), "  ▸ 4 3m");
+    assert_eq!(top(9), "  ▸ 4");
+    assert_eq!(top(5), "");
 }
 
 /// Task 4, which has been running for 3 minutes.
-fn running(issue: Option<u64>) -> Task {
-    Task {
-        issue: issue.map(|number| Issue {
-            number,
-            ..crate::fixtures::issue(52)
-        }),
-        ..task(4, TaskState::Running, "", 180)
-    }
-}
-
-#[test]
-fn a_card_shows_the_issue_as_long_as_there_is_room() {
-    let overview = running(Some(176));
-    for (w, expected) in [
-        (40, "╭─ ▸ 4 ─ issue #176 ────────────── 3m ─╮"),
-        (28, "╭─ ▸ 4 ─ issue #176 ── 3m ─╮"),
-        (27, "╭─ ▸ 4 ─ #176 ─────── 3m ─╮"),
-        (22, "╭─ ▸ 4 ─ #176 ── 3m ─╮"),
-        // The age goes before the issue does.
-        (21, "╭─ ▸ 4 ─ #176 ──────╮"),
-        (17, "╭─ ▸ 4 ─ #176 ──╮"),
-        (16, "╭─ ▸ 4 ─── 3m ─╮"),
-    ] {
-        assert_eq!(top(&overview, w, false), expected, "{w}");
-    }
-}
-
-#[test]
-fn the_line_between_the_numbers_is_that_of_the_border() {
-    let overview = running(Some(176));
-    for (w, expected) in [
-        (40, "┏━ ▸ 4 ━ issue #176 ━━━━━━━━━━━━━━ 3m ━┓"),
-        (22, "┏━ ▸ 4 ━ #176 ━━ 3m ━┓"),
-        (17, "┏━ ▸ 4 ━ #176 ━━┓"),
-        (16, "┏━ ▸ 4 ━━━ 3m ━┓"),
-    ] {
-        assert_eq!(top(&overview, w, true), expected, "{w}");
-    }
-}
-
-#[test]
-fn a_card_without_an_issue_shows_the_number_and_the_age() {
-    for (w, expected) in [
-        (40, "╭─ ▸ 4 ─────────────────────────── 3m ─╮"),
-        (15, "╭─ ▸ 4 ── 3m ─╮"),
-        (14, "╭─ ▸ 4 ──────╮"),
-        (10, "╭─ ▸ 4 ──╮"),
-        (9, "╭─ ▸ 4──╮"),
-    ] {
-        assert_eq!(top(&running(None), w, false), expected, "{w}");
-    }
-}
-
-/// The columns are 20, 28, and 33 cells wide. Without the run, the lines are those of
-/// [`a_card_shows_the_issue_as_long_as_there_is_room`].
-#[test]
-fn a_card_says_how_often_the_task_ran_as_long_as_there_is_room() {
-    let overview = Task {
-        runs: 2,
-        ..running(Some(176))
-    };
-    for (w, expected) in [
-        (38, "╭─ ▸ 4 ─ issue #176 ─ run 2 ──── 3m ─╮"),
-        (36, "╭─ ▸ 4 ─ issue #176 ─ run 2 ── 3m ─╮"),
-        // The word goes before the run does.
-        (35, "╭─ ▸ 4 ─ #176 ─ run 2 ─────── 3m ─╮"),
-        (33, "╭─ ▸ 4 ─ #176 ─ run 2 ───── 3m ─╮"),
-        (30, "╭─ ▸ 4 ─ #176 ─ run 2 ── 3m ─╮"),
-        // The run goes before the age and the issue do.
-        (29, "╭─ ▸ 4 ─ issue #176 ─── 3m ─╮"),
-        (28, "╭─ ▸ 4 ─ issue #176 ── 3m ─╮"),
-        (27, "╭─ ▸ 4 ─ #176 ─────── 3m ─╮"),
-        (20, "╭─ ▸ 4 ─ #176 ─────╮"),
-        (16, "╭─ ▸ 4 ─── 3m ─╮"),
-        (9, "╭─ ▸ 4──╮"),
-    ] {
-        assert_eq!(top(&overview, w, false), expected, "{w}");
-    }
-}
-
-#[test]
-fn a_card_without_an_issue_says_how_often_the_task_ran() {
-    let overview = Task {
-        runs: 2,
-        ..running(None)
-    };
-    for (w, expected) in [
-        (33, "╭─ ▸ 4 ─ run 2 ──────────── 3m ─╮"),
-        (28, "╭─ ▸ 4 ─ run 2 ─────── 3m ─╮"),
-        (23, "╭─ ▸ 4 ─ run 2 ── 3m ─╮"),
-        (22, "╭─ ▸ 4 ───────── 3m ─╮"),
-        (20, "╭─ ▸ 4 ─────── 3m ─╮"),
-        (14, "╭─ ▸ 4 ──────╮"),
-    ] {
-        assert_eq!(top(&overview, w, false), expected, "{w}");
-    }
-    let often = Task {
-        runs: 12,
-        ..overview
-    };
-    assert_eq!(top(&often, 24, false), "╭─ ▸ 4 ─ run 12 ── 3m ─╮");
-    assert_eq!(top(&often, 23, false), "╭─ ▸ 4 ────────── 3m ─╮");
-}
-
-#[test]
-fn the_line_before_the_run_is_that_of_the_border() {
-    let with = |issue| Task {
-        runs: 2,
-        ..running(issue)
-    };
-    for (issue, w, expected) in [
-        (Some(176), 38, "┏━ ▸ 4 ━ issue #176 ━ run 2 ━━━━ 3m ━┓"),
-        (Some(176), 30, "┏━ ▸ 4 ━ #176 ━ run 2 ━━ 3m ━┓"),
-        (Some(176), 20, "┏━ ▸ 4 ━ #176 ━━━━━┓"),
-        (None, 28, "┏━ ▸ 4 ━ run 2 ━━━━━━━ 3m ━┓"),
-        (None, 23, "┏━ ▸ 4 ━ run 2 ━━ 3m ━┓"),
-        (None, 20, "┏━ ▸ 4 ━━━━━━━ 3m ━┓"),
-    ] {
-        assert_eq!(top(&with(issue), w, true), expected, "{w}");
-    }
+fn running() -> Task {
+    task(4, TaskState::Running, "", 180)
 }
 
 #[test]
 fn a_card_has_the_title_that_the_user_gave() {
     let given = Task {
         given_title: Some("Mine".parse().unwrap()),
-        ..running(None)
+        ..running()
     };
-    assert!(card(&given, 33)[1].starts_with("│ Mine "));
+    assert!(card(&given, 33)[1].starts_with("  Mine "));
 }
 
 /// The steps of a task as text.
 fn steps(overview: &Task) -> String {
-    let steps = super::steps(overview, still(Scheme::Plain), "");
-    steps.map(|(step, _)| step).join(" ")
+    let steps = super::steps(overview, still(Scheme::Plain));
+    steps.map(|(step, _)| step.replace(' ', "")).join(" ")
 }
 
 #[test]
@@ -840,7 +692,7 @@ fn each_problem_of_a_pull_request_makes_a_passed_task_need_the_user() {
         assert_eq!(overview.group(), Some(Group::NeedsYou), "{says}");
         // The gates and the user stay as they were. Only the pull request asks.
         assert_eq!(steps(&overview), "✓agent ✓gates -you ?PR", "{says}");
-        let styles = super::steps(&overview, look, "");
+        let styles = super::steps(&overview, look);
         assert_eq!(styles[3].1, theme.bold(Hue::Yellow));
         assert_eq!(styles[2].1, theme.fg(Hue::Dim));
     }
@@ -930,7 +782,7 @@ fn a_pull_request_that_needs_nothing_says_whether_it_can_be_merged_and_leaves_th
         assert_eq!(standing(&overview).1, Hue::Green, "{says}");
         assert_eq!(overview.group(), Some(Group::Ready), "{says}");
         assert_eq!(steps(&overview), format!("✓agent ✓gates -you {step}"));
-        let styles = super::steps(&overview, look, "");
+        let styles = super::steps(&overview, look);
         assert_eq!(styles[3].1, theme.fg(hue), "{says}");
     }
 }
@@ -962,7 +814,7 @@ fn a_pull_request_without_a_mark_of_its_own_says_why_in_words() {
     ] {
         assert_eq!(steps(overview), "✓agent ✓gates -you ·PR");
         assert_eq!(reason(overview, here()), says);
-        let styles = super::steps(overview, look, "");
+        let styles = super::steps(overview, look);
         assert_eq!(styles[3].1, theme.fg(hue), "{says}");
     }
 }
@@ -1033,175 +885,66 @@ fn a_card_says_how_long_ago_github_last_answered() {
 }
 
 /// Every row of a card that is `w` cells wide.
-fn card(overview: &Task, w: u16) -> Vec<String> {
-    card_with(overview, Relations::default(), w)
+fn card(overview: &Task, w: u16) -> [String; 3] {
+    card_with((overview, None), false, Relations::default(), w)
 }
 
-fn card_with(overview: &Task, relations: Relations, w: u16) -> Vec<String> {
+fn card_with(
+    named: (&Task, Option<&str>),
+    chosen: bool,
+    relations: Relations,
+    w: u16,
+) -> [String; 3] {
     let area = Rect::new(0, 0, w, CARD_HEIGHT);
     let mut buffer = Buffer::empty(area);
     draw_in(&mut buffer, still(Scheme::Plain), |ui| {
-        draw(ui, area, (overview, None), false, relations, here());
+        draw(ui, area, named, chosen, relations, here());
     });
-    (0..CARD_HEIGHT)
-        .map(|y| (0..w).map(|x| buffer[(x, y)].symbol()).collect())
-        .collect()
+    [0, 1, 2].map(|y| (0..w).map(|x| buffer[(x, y)].symbol()).collect())
 }
 
 #[test]
-fn the_notes_of_a_card_are_beside_its_steps_or_in_their_place() {
-    let app = app(Scheme::Plain, related_tasks());
-    let live = &app.spaces.shown().live;
-    let of = |id: u64| live.task(TaskId::new(id).unwrap()).unwrap();
-    let bottom = |overview: &Task, w| {
-        let relations = Relations::of(overview, None, live);
-        card_with(overview, relations, w).remove(3)
-    };
-
-    let runs = of(2);
-    assert_eq!(
-        bottom(runs, 44),
-        "╰ ▸agent ·gates ·you ·PR ─ 2 wait for this ╯"
-    );
-    assert_eq!(
-        bottom(runs, 43),
-        "╰ 2 wait for this ────────────────────────╯"
-    );
-    let with_number = Task {
-        pull_request: Some(pull_request(40)),
-        ..runs.clone()
-    };
-    assert_eq!(
-        bottom(&with_number, 48),
-        "╰ ▸agent ·gates ·you ·PR #40 ─ 2 wait for this ╯"
-    );
-    assert_eq!(
-        bottom(&with_number, 47),
-        "╰ 2 wait for this ────────────────────────────╯"
-    );
-
-    let waits = of(3);
-    assert_eq!(bottom(waits, 29), "╰ urgent · 1 waits for this ╯");
-    assert_eq!(bottom(waits, 28), "╰ urgent · 1 waits ────────╯");
-    assert_eq!(bottom(waits, 20), "╰ urgent · 1 waits ╯");
-    assert_eq!(bottom(waits, 19), "╰ urgent 1 waits ─╯");
-    assert_eq!(bottom(waits, 17), "╰ urgent 1 wai… ╯");
-}
-
-#[test]
-fn the_word_of_a_task_beside_the_selected_one_goes_before_its_issue_and_its_run() {
+fn the_word_of_a_task_beside_the_selected_one_is_in_place_of_its_age() {
     let selected = task(1, TaskState::Running, "ready", 60);
-    let overview = Task {
-        issue: Some(crate::fixtures::issue(52)),
-        runs: 3,
-        ..waits_for(2, &[(1, TaskState::Running)], None)
-    };
+    let overview = waits_for(2, &[(1, TaskState::Running)], None);
     let app = app(Scheme::Plain, vec![selected.clone(), overview.clone()]);
     let relations = Relations::of(&overview, Some(&selected), &app.spaces.shown().live);
-    let top = |w| card_with(&overview, relations, w).remove(0);
+    let rows = |w| card_with((&overview, None), false, relations, w);
 
-    assert_eq!(top(38), "╭─ · 2 ─ issue #52 ─ run 3 ── after ─╮");
-    assert_eq!(top(37), "╭─ · 2 ─ #52 ─ run 3 ─────── after ─╮");
-    assert_eq!(top(31), "╭─ · 2 ─ issue #52 ─── after ─╮");
-    assert_eq!(top(24), "╭─ · 2 ─ #52 ── after ─╮");
-    assert_eq!(top(23), "╭─ · 2 ─────── after ─╮");
-    assert_eq!(top(18), "╭─ · 2 ── after ─╮");
-    assert_eq!(top(17), "╭─ · 2 ─────────╮");
-}
-
-#[test]
-fn the_bottom_line_says_how_far_the_task_is_and_which_pull_request_it_has() {
-    let overview = Task {
-        prompt: Some("Show the issue of a task on the card".to_owned()),
-        previous_state: Some(TaskState::NeedsReview),
-        issue: Some(Issue {
-            number: 199,
-            ..crate::fixtures::issue(52)
-        }),
-        pull_request: Some(PullRequest {
-            number: 213,
-            ..pull_request(8)
-        }),
-        ..with_status(8, github(), 180)
-    };
-
-    assert_eq!(
-        card(&overview, 33),
-        [
-            "╭─ ✓ 8 ─ issue #199 ─────── 3m ─╮",
-            "│ Show the issue of a task on … │",
-            "│ ✓ ready to merge              │",
-            "╰ ✓agent ✓gates ✓you ✓PR #213 ──╯",
-        ]
-    );
-}
-
-#[test]
-fn the_number_of_the_pull_request_is_on_a_card_once_in_the_steps_if_they_have_room() {
-    let overview = with_status(1, github(), 60);
-    let count = |rows: &[String]| rows.concat().matches("#40").count();
-
-    let roomy = card(&overview, 31);
-    assert_eq!(roomy[2], "│ ✓ ready to merge            │");
-    assert_eq!(roomy[3], "╰ ✓agent ✓gates -you ✓PR #40 ─╯");
-    assert_eq!(count(&roomy), 1);
-
-    let narrower = card(&overview, 30);
-    assert_eq!(narrower[2], "│ PR #40 ✓ ready to merge    │");
-    assert_eq!(narrower[3], "╰ ✓agent ✓gates -you ✓PR ────╯");
-    assert_eq!(count(&narrower), 1);
-
-    // A problem names the pull request without its number.
-    let conflict = with_status(1, conflicting(github(), None), 60);
-    assert_eq!(card(&conflict, 31)[2], "│ PR conflicts with main      │");
-    assert_eq!(card(&conflict, 30)[2], "│ PR #40 conflicts with main │");
+    assert_eq!(rows(18)[0], "  · 2      after  ");
+    assert_eq!(rows(11)[0], "  · 2      ");
+    assert_eq!(rows(18)[2], "  after task 1    ");
 }
 
 #[test]
 fn a_task_that_works_again_shows_the_pull_request_of_an_earlier_run() {
     let look = still(Scheme::Dark);
-    for (state, says) in [
-        (TaskState::Running, "the agent works"),
-        (TaskState::NeedsReview, "recorded"),
-    ] {
+    for state in [TaskState::Running, TaskState::NeedsReview] {
         let overview = Task {
             commit: Some("1a7e".to_owned()),
             pull_request: Some(pull_request(1)),
             pull_request_status: Some(github()),
             ..task(1, state, "recorded", 60)
         };
-        let rows = card(&overview, 40);
-        assert!(rows[3].contains(" ·PR #40 "), "{}", rows[3]);
-        assert_eq!(rows[2].trim_matches(['│', ' ']), says);
-        let styles = super::steps(&overview, look, "");
-        assert_eq!(styles[3].1, look.theme.fg(Hue::Dim), "{state}");
+        let [.., (step, style)] = super::steps(&overview, look);
+        assert_eq!((&*step, style), ("· PR", look.theme.fg(Hue::Dim)));
     }
 }
 
 #[test]
-fn the_words_about_a_pull_request_are_cut_at_the_end_on_a_narrow_card() {
+fn a_card_says_whether_the_pull_request_can_be_merged_and_not_its_number() {
     let overview = with_status(1, github(), 60);
-    for (w, expected) in [
-        (27, "│ PR #40 ✓ ready to merge │"),
-        (26, "│ PR #40 ✓ ready to mer… │"),
-        (14, "│ PR #40 ✓ … │"),
+    for (room, says) in [
+        (16, "✓ ready to merge"),
+        (15, "✓ ready to mer…"),
+        (3, "✓ …"),
     ] {
-        assert_eq!(card(&overview, w)[2], expected, "{w}");
+        assert_eq!(fit_reason(&overview, here(), room), says);
     }
     // That it has other commits comes first, so the checks are cut.
     let other = with_status(1, other_commits(), 60);
-    for (w, expected) in [
-        (29, "│ PR #40 has other commits… │"),
-        (28, "│ PR #40 has other commit… │"),
-    ] {
-        assert_eq!(card(&other, w)[2], expected, "{w}");
-    }
-    // Without the number, they fit in 16 columns.
-    for room in 0..40 {
-        let text = fit_reason(&overview, here(), room, false);
-        assert!(width(&text) <= room, "{room}: {text}");
-        assert_eq!(text == "✓ ready to merge", room >= 16, "{room}: {text}");
-    }
+    let fitted = fit_reason(&other, here(), 18);
+    assert_eq!(fitted, "has other commits…");
 }
 
 #[test]

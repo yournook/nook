@@ -1,6 +1,6 @@
  nook on build ! · app    6 need you  4/4 running  1 queued
  No connection to build, trying again: ssh: connect to host…
- ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
+ ┏━ 1 of 6  Add rate lim… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
  ┃ ? undecided  5 reasons, 4 not looked at                ┃
  ┃╭─ task ───────────────────────────────────────────────╮┃
@@ -25,7 +25,7 @@
 --- looks
 obbbbommoeeeeeoeomocccoooqaqaaaaqaaaqommmommmmmmmoomommmmmmo
 .xx.xxxxxxxxxx.xx.xxxxxx.xxxxxx.xxxxxx.xxxx.xxxxxxx.xx.xxxxx
-.yy.z.zz.z..zzz.zzzz.zzzzzzzz.z.yy.iiii.ii.i.iii.yvDvyvwvyy.
+.yy.z.zz.z..zzz.zzzz.zzzz.yy.iiii.ii.i.iii.i.iii.yvDvyvwvyy.
 py.k.kkkkk.n.x.xxxxx.n.z.zzz.n.i.ii.......................yp
 .ytBtBBBBBBBBBtttttttttttttttttttttttttttttttttttttttttttty.
 .yyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.

@@ -1,5 +1,5 @@
  nook app       5 need you  4/4 running  1 queued  3 closed
- ┏━ ✓  Delete accounts never co… ━━ task 12 · 2h ━ ? ━ ✕ ━┓
+ ┏━ ✓  Delete accounts ne… ━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR           m merges it ┃
  ┃ ✓ ready  PR #40 ✓ ready to merge        tab next task  ┃
  ┃╭─ Close pull request #40 ───────────────────────── ✕ ─╮┃
@@ -24,7 +24,7 @@
   space keys   enter open   m merge   i talk…   X close PR
 --- looks
 mbbbbmcccmmmmmmoaoaaaaoaaaomjjjmjjjjjjjmmjmjjjjjjmmjmjjjjjjm
-.gg.h..hhhhhh.hhhhhhhh.hhhhh.hhh.gg.ffff.ff.f.ff.gswsgstsgg.
+.gg.h..hhhhhh.hhhhhhhh.hhh.gg.ffff.ff.f.fff.f.ff.gswsgstsgg.
 .g.g.ggggg.l.g.ggggg.l.f.fff.l.g.gg...........f.ffffff.ff.g.
 .gpipiiiiippppppppppppppppppppppppppppppppswwwssssssssssspg.
 .guupvvvvvpvvvvpvvvvvvvpvvvpuuuuuuuuuuuuuuuuuuuuuuuuustsuug.

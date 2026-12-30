@@ -1,11 +1,11 @@
  nook shop group of 2  ? help       8 need you  5/8 running  1 queued  3 closed
                      │
-  Projects           │ rate limiting to … Specs are approved by humans +4   12m
+  Projects           │ limiting to the l… Specs are approved by humans +4   12m
                      │te the API client … lint: passed before, exit code 1… 50m
-▌ 1  shop ▾          │ the crash when th… the task changed nothing           1h
-▌    ?8  ▸5  ·1  ✓3  │ete accounts never… high risk: deletes data            2h
+▌ 1  shop ▾          │crash when the con… the task changed nothing           1h
+▌    ?8  ▸5  ·1  ✓3  │ccounts never conf… high risk: deletes data            2h
 ▌                    │ber 1               the task changed nothing          10m
-▌   11 app           │ort the customer l… test: exit code 101               25m
+▌   11 app           │he customer list a… test: exit code 101               25m
 ▌ ╭─ Remove the group shop ────────────────────────────────────────────── ✕ ─╮m
 ▌ │ app, api                                                                 │h
 ▌ │                                                                          │
@@ -25,12 +25,12 @@
 --- looks
 mllllmnnnnmgggggmggmgmpvppppppmmmmmrkrkkkkrkkkrmgggmgggggggmmgmggggggmmgmggggggm
 mmmmmmmmmmmmmmmmmmmmmu..........................................................
-mmllllllllmmmmmmmmmmmu.cccc.cccccccc.cc.c.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
+mmllllllllmmmmmmmmmmmu.cccccccc.cc.ccc.cc.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
 mmmmmmmmmmmmmmmmmmmmmucc.ccc.ccc.cccccc.c.eeeee.eeeeee.eeeeeee.eeee.eeee.ee.aaa.
-vphppqqqqphppppppppppu.ccc.ccccc.cccc.ccc.eee.eeee.eeeeeee.eeeeeee...........aa.
-vppprkkrpffpphhppiippuccc.cccccccc.cccccc.eeee.eeeee.eeeeeee.eeee............aa.
+vphppqqqqphppppppppppuccccc.cccc.ccc.cccc.eee.eeee.eeeeeee.eeeeeee...........aa.
+vppprkkrpffpphhppiippuccccccc.ccccc.ccccc.eeee.eeeee.eeeeeee.eeee............aa.
 vppppppppppppppppppppuccc.c...............eee.eeee.eeeeeee.eeeeeee..........aaa.
-vppphhpqqqpppppppppppuccc.ccc.cccccccc.cc.ddddd.dddd.dddd.ddd...............aaa.
+vppphhpqqqpppppppppppucc.cccccccc.cccc.cc.ddddd.dddd.dddd.ddd...............aaa.
 vpssmttttttmtttmtttttmttttmsssssssssssssssssssssssssssssssssssssssssssssspqpssa.
 vpsmnnnnmnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsa.
 vpsmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmms..

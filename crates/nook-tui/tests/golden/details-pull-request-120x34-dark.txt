@@ -2,15 +2,15 @@
                      │
   Pr┏━ ✓  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                                                     it cannot be merged yet ┃──
-▌ 1 ┃ ✓ ready  PR #40 ▸ waits for GitHub                                                            tab next task  ┃ ━┓
+▌ 1 ┃ ✓ ready  PR #40 ▸ waits for GitHub                                                            tab next task  ┃m ┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ Task number 11                                              │┃  ┃
-    ┃│   Task number 11                    claude │ │                                                             │┃━━┛
-    ┃│ pull request                               │ │ GitHub was not asked yet                                    │┃
-    ┃│ ▸ #40 Task number 11                       │ │                                                             │┃ ─╮
-    ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃  │
-    ┃│   ccccccc Use the new logger               │ │ pushed  c0de                                                │┃  │
-    ┃│ changes  1 file                            │ │                                                             │┃──╯
+    ┃│ asked                                      │ │ Task number 11                                              │┃b ┛
+    ┃│   Task number 11                    claude │ │                                                             │┃
+    ┃│ pull request                               │ │ GitHub was not asked yet                                    │┃h
+    ┃│ ▸ #40 Task number 11                       │ │                                                             │┃
+    ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃
+    ┃│   ccccccc Use the new logger               │ │ pushed  c0de                                                │┃
+    ┃│ changes  1 file                            │ │                                                             │┃
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
@@ -37,15 +37,15 @@ yggggyhhhyzjziiiizyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaa
 .....................b..................................................................................................
 ..ffqq.r..rrrr.rrrrrr.rr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.nnnn.nn.n.nn.qDFDqDEDqq.d..
 ....q.q.qqqqq.x.q.qqqqq.x.n.nnn.x.k.kk.....................................................nn.nnnnnn.nn.nnnnnn.nnn.qcc..
-vzvzqCsCsssssCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCDFFFDDDDDDDDDDDCqzee.
+vzvzqCsCsssssCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCDFFFDDDDDDDDDDDCqvze.
 vzzAqqq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.xx.llll.lllllll.lll.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxqzze.
-....qq.lllll......................................q.x.............................................................xqzze.
-....qq.....................................nnnnnn.q.x.............................................................xqeee.
-....qq.llll.lllllll...............................q.x.nnnnnn.nnn.nnn.nnnnn.nnn....................................xq....
-....qqDmDEEEDEEEEDEEEEEEDEEDDDDDDDDDDDDDDDDDDDDDDDq.x.............................................................xq.bb.
-....qq.lllllll..l.................................q.x.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.....................xq..b.
-....qq............................................q.x.nnnnnn..nnnn................................................xq..b.
-....qq.lllllll..l.llll............................q.x.............................................................xqbbb.
+....qq.lllll......................................q.x.............................................................xqvze.
+....qq.....................................nnnnnn.q.x.............................................................xq....
+....qq.llll.lllllll...............................q.x.nnnnnn.nnn.nnn.nnnnn.nnn....................................xqt...
+....qqDmDEEEDEEEEDEEEEEEDEEDDDDDDDDDDDDDDDDDDDDDDDq.x.............................................................xq....
+....qq.lllllll..l.................................q.x.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.....................xq....
+....qq............................................q.x.nnnnnn..nnnn................................................xq....
+....qq.lllllll..l.llll............................q.x.............................................................xq....
 ....qq.....................................nnn.nn.q.x.............................................................xq....
 ....qq.llll.......................................q.x.............................................................xq....
 ....qq............................................q.x.............................................................xq....

@@ -3,7 +3,7 @@
  ▌│ The columns            │ PR          Nook pushes a task that passed, and │m
   │ The projects           │             opens one.                          │m
   │ Groups of projects     │ p           Does so by hand, once you confirm.  │h
-  │ The line on a card     │ O           Opens the PR or issue on GitHub.    │h
+  │ The steps of a task    │ O           Opens the PR or issue on GitHub.    │h
   │ Gates                  │ review      If it asks for changes, or a check  │m
   │ Approve, reject, drop  │             fails, the task needs you. f lets   │h
  W│ Talking to the agent   │             the agent fix it, i talks to it.    │

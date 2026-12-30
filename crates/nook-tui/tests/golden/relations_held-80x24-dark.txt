@@ -8,7 +8,7 @@
   · 5   Drop the old settings             after task 3                      40s
   · 4   Write the manual                  after task 2 · low                40s
  ▌· 7   Send the export                   task 6 failed                     40s
-  · 8 ─ #52 Translate the menu            after #9                          40s
+  · 8   Translate the menu                after #9                          40s
 
 
 
@@ -23,17 +23,17 @@
 
   space keys   enter open   i talk…   C change   E edit   D drop   n new
 --- looks
-kjjjjklllkmsmmmmmmkkkkkkkkkkkkkkkkkohohhhhohhhokeeekeeeeeeekkekeeeeeekkekeeeeeek
-.rrrrr.rrr.c....................................................................
-..q.c...bbbb.bbb.bbbbbb...................pppppp.pppppp.p.p.ppppp........aaaaaa.
+jiiiijkkkjlrlllllljjjjjjjjjjjjjjjjjnhnhhhhnhhhnjeeejeeeeeeejjejeeeeeejjejeeeeeej
+.qqqqq.qqq.c....................................................................
+..p.c...bbbb.bbb.bbbbbb...................oooooo.oooooo.o.o.ooooo........aaaaaa.
 .aaaaaaa.c......................................................................
 ..a.c.....................................ccc.ccccc.ccccc.c.c.cccc.ccc.cccc..cc.
 .dddddd.c.......................................................................
 ..d.c.....................................ccccc.cccc.c.c.cccccc.c.c.ccccc...ccc.
 ..d.c.....................................ccccc.cccc.c......................ccc.
 ..d.c.....................................ccccc.cccc.c.c.ccc................ccc.
-mfgmfmmmnnnnmnnnmnnnnnnmmmmmmmmmmmmmmmmmmmffffmfmffffffmmmmmmmmmmmmmmmmmmmmmfffm
-..d.c.i.ccc...............................ccccc.cc..........................ccc.
+lfglflllmmmmlmmmlmmmmmmlllllllllllllllllllfffflflfffffflllllllllllllllllllllfffl
+..d.c.....................................ccccc.cc..........................ccc.
 ................................................................................
 ................................................................................
 ................................................................................
@@ -46,7 +46,7 @@ mfgmfmmmnnnnmnnnmnnnnnnmmmmmmmmmmmmmmmmmmmffffmfmffffffmmmmmmmmmmmmmmmmmmmmmfffm
 ................................................................................
 ................................................................................
 ................................................................................
-kmsssssmmmmmmkmsssssmmmmmmkmsmmmmmmmkmsmmmmmmmmkmsmmmmmmkmsmmmmmmkmsmmmmmkkkkkkk
+jlrrrrrlllllljlrrrrrlllllljlrllllllljlrlllllllljlrlllllljlrlllllljlrllllljjjjjjj
 
 a blue bold
 b bold
@@ -56,14 +56,13 @@ e dim on panel
 f dim on surface
 g dim on surface bold
 h ink on yellow bold
-i line
-j mauve on panel bold
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r yellow bold
-s yellow on surface bold
+i mauve on panel bold
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q yellow bold
+r yellow on surface bold

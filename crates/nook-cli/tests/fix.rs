@@ -114,7 +114,7 @@ impl Fixture {
     /// Like [`Fixture::run`], and waits until pull request 1 has what the agent did.
     fn run_to_pull_request(&self) -> (StopDaemon<'_>, Terminal) {
         let (stop, terminal) = self.run();
-        terminal.wait_for_text(LONG, "PR #1");
+        terminal.wait_for_text(LONG, "▸ waits for GitHub");
         (stop, terminal)
     }
 
@@ -323,7 +323,7 @@ fn a_closed_pull_request_is_done_again_in_a_new_one() {
 
     let told = fixture.wait_for_fix("another");
     assert!(told.contains("> Closing, the limit has to stay."), "{told}");
-    terminal.wait_for_text(LONG, "PR #2");
+    terminal.wait_for_text(LONG, "▸ waits for GitHub");
     assert_eq!(fixture.github.pull_requests().len(), 2);
 }
 
@@ -339,7 +339,7 @@ fn a_closed_pull_request_can_be_dropped_from_the_same_dialog() {
     terminal.wait_for_text(LONG, "Drop task 1");
     terminal.send(b"\r");
 
-    terminal.wait_for_text(LONG, "1 closed");
+    terminal.wait_for_text(LONG, "No open tasks.");
     assert_eq!(fixture.task().state, TaskState::Dropped);
     assert_eq!(fixture.told(2), None);
 }

@@ -2,10 +2,10 @@
                      │
   Pr┏━ 2 of 4  Export the customer list as CSV ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 2m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
-▌ 1 ┃ ✗ failed  lint: exit code 1                                                                   tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of lint, standard output ──────────────────────────────╮┃  │
-    ┃│ asked                                      │ │ a gate did not pass: lint: exit code 1                      │┃  │
-    ┃│   Export the customer list as CSV   claude │ │ the output in /logs/check-2.stdout                          │┃──╯
+▌ 1 ┃ ✗ failed  lint: exit code 1                                                                   tab next task  ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of lint, standard output ──────────────────────────────╮┃
+    ┃│ asked                                      │ │ a gate did not pass: lint: exit code 1                      │┃
+    ┃│   Export the customer list as CSV   claude │ │ the output in /logs/check-2.stdout                          │┃
     ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
     ┃│ ▸ a gate did not pass  lint: exit code 1   │ │                                                             │┃
     ┃│   log of lint                              │ │                                                             │┃
@@ -37,10 +37,10 @@ wffffwgggwxixhhhhxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaa
 .....................b..................................................................................................
 ..eeEE.F.FF.F..FFFFFF.FFF.FFFFFFFF.FFFF.FF.FFF.EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.llll.ll.l.ll.ECLCECDCEE.d..
 ....E.p.ppppp.v.F.FFFFF.v.I.III.v.l.ll...................l.lllll.lll.lllll.llll.ll.llllll.llll.lll.lll.ll.lll.llll.Ecc..
-txtxEBGBGGGGGGBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCLLLCCCCCCCCCCCBE.bb.
-txxyEEE.FFFF.EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.vv.jjj.jj.jjjjj.jjjjjjjj.jjjjjj.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvE..b.
-....EE.jjjjj......................................E.vAJAJJJJAJJJAJJJAJJJJJAJJJJJAJJJJAJJJJAJAAAAAAAAAAAAAAAAAAAAAAvE..b.
-....EE.....................................llllll.E.v.............................................................vEbbb.
+txtxEBGBGGGGGGBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCLLLCCCCCCCCCCCBEr...
+txxyEEE.FFFF.EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.vv.jjj.jj.jjjjj.jjjjjjjj.jjjjjj.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvE....
+....EE.jjjjj......................................E.vAJAJJJJAJJJAJJJAJJJJJAJJJJJAJJJJAJJJJAJAAAAAAAAAAAAAAAAAAAAAAvE....
+....EE.....................................llllll.E.v.............................................................vE....
 ....EE.IIII.II..HH..l.ll.l........................E.v.............................................................vE....
 ....EECKCLCLLLLCLLLCLLLCLLLLCCoooooCooooCooooCoCCCE.v.............................................................vE....
 ....EECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCE.v.............................................................vE....

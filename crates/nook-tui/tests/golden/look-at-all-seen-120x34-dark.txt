@@ -1,16 +1,16 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
-  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  5 reasons, all looked at                                                                        ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ result changed: test: exit code 101 before, passed now      │┃  │
-    ┃│   #52 Login has no rate limit       claude │ │ running 3 tests                                             │┃──╯
-    ┃│ look at  ━━━━━━━━━━  5 of 5                │ │ test login_is_limited ... ok                                │┃
-    ┃│ ○ protected file changed  Specs are appro… │ │ test export_has_a_header ... FAILED                         │┃ ─╮
-    ┃│   docs/spec/auth.md:20                     │ │ test login_works ... ok                                     │┃… │
-    ┃│ ○ protected file changed  Tests are not d… │ │                                                             │┃  │
-    ┃│   tests/legacy_login.rs                    │ │ error: test failed, to rerun pass `--lib`                   │┃──╯
+▌ 1 ┃ ? undecided  5 reasons, all looked at                                                                        ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃…
+    ┃│ asked  from GitHub                         │ │ result changed: test: exit code 101 before, passed now      │┃d
+    ┃│   #52 Login has no rate limit       claude │ │ running 3 tests                                             │┃
+    ┃│ look at  ━━━━━━━━━━  5 of 5                │ │ test login_is_limited ... ok                                │┃d
+    ┃│ ○ protected file changed  Specs are appro… │ │ test export_has_a_header ... FAILED                         │┃…
+    ┃│   docs/spec/auth.md:20                     │ │ test login_works ... ok                                     │┃d
+    ┃│ ○ protected file changed  Tests are not d… │ │                                                             │┃
+    ┃│   tests/legacy_login.rs                    │ │ error: test failed, to rerun pass `--lib`                   │┃
     ┃│ ○ high risk  A dependency changed          │ │ running 3 tests                                             │┃
     ┃│   Cargo.lock                               │ │ test login_is_limited ... ok                                │┃
     ┃│ ○ gate not passed  mutation: exit code 2   │ │ test export_has_a_header ... FAILED                         │┃
@@ -35,17 +35,17 @@
 --- looks
 xffffxhhhxyjyiiiiyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxzazaaaazaaazxtttxtttttttxxtxttttttxxtxttttttx
 .....................b..................................................................................................
-..eeII.J.JJ.J..JJJ.JJJJ.JJJJJJJJ.JJ.JJJ.JJJJJ.JJJJJJJJ.IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII.nnnn.nn.n.nnn.IDNDIDEDII.d..
+..eeII.J.JJ.J..JJJ.JJJJ.JJJJJJJJ.JJ.JJJ.JJJJJ.JJJJJJJJ.IIIIIIIIIIIIIIIIIIIIIIIIIIIIII.nnnn.nn.n.nnn.n.nnn.IDNDIDEDII.d..
 ....I.q.qqqqq.w.G.GGGGG.w.J.JJJ.w.n.nn.............................................nnnnnnn.nnnn.nnn.nnnn.nnnn.nnnn.Icc..
-uyuyICLCLLLLLLLLLCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCI.bb.
-uyyzIww.JJJJ.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.kk.lll.ll.lllll.llllllll.llllll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkIg.b.
-....Iw.lllll..llll.llllll.........................w.kBKKKKKKBKKKKKKKKBKKKKKBKKKKBKKKKBKKKBKKKKKKKBKKKKKKBKKKBBBBBBkI..b.
-....Iw.....................................nnnnnn.w.k.............................................................kIbbb.
-....Iw.JJJJ.JJ..IIIIIIIIII..n.nn.n................w.k.............................................................kI....
-....Iw.n.JJJJJJJJJ.JJJJ.JJJJJJJ..nnnnn.nnn.nnnnnn.w.k.FFFF.FFFFFFFFFFFFFFFFFFF.FFF.FFFFFF.........................kI.bb.
-....Iw............................................w.k.............................................................kIg.b.
-....Iw.n.JJJJJJJJJ.JJJJ.JJJJJJJ..nnnnn.nnn.nnn.nn.w.k.............................................................kI..b.
-....Iw............................................w.k.FFFFFF.FFFF.FFFFFFF.FF.FFFFF.FFFF.FFFFFFF...................kIbbb.
+uyuyICLCLLLLLLLLLCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCIs...
+uyyzIww.JJJJ.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.kk.lll.ll.lllll.llllllll.llllll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkIg...
+....Iw.lllll..llll.llllll.........................w.kBKKKKKKBKKKKKKKKBKKKKKBKKKKBKKKKBKKKBKKKKKKKBKKKKKKBKKKBBBBBBkIs...
+....Iw.....................................nnnnnn.w.k.............................................................kI....
+....Iw.JJJJ.JJ..IIIIIIIIII..n.nn.n................w.k.............................................................kIs...
+....Iw.n.JJJJJJJJJ.JJJJ.JJJJJJJ..nnnnn.nnn.nnnnnn.w.k.FFFF.FFFFFFFFFFFFFFFFFFF.FFF.FFFFFF.........................kIg...
+....Iw............................................w.k.............................................................kIs...
+....Iw.n.JJJJJJJJJ.JJJJ.JJJJJJJ..nnnnn.nnn.nnn.nn.w.k.............................................................kI....
+....Iw............................................w.k.FFFFFF.FFFF.FFFFFFF.FF.FFFFF.FFFF.FFFFFFF...................kI....
 ....Iw.n.JJJJ.JJJJ..n.nnnnnnnnnn.nnnnnnn..........w.k.............................................................kI....
 ....Iw............................................w.k.............................................................kI....
 ....Iw.n.JJJJ.JJJ.JJJJJJ..nnnnnnnnn.nnnn.nnnn.n...w.k.FFFF.FFFFFFFFFFFFFFFFFFF.FFF.FFFFFF.........................kI....

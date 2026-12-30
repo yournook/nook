@@ -1,10 +1,10 @@
  nook on build · app              6 need you  ●+2 elsewhere
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
+ ▌? 18  Add rate limiting to t… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
-  ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
-  ✗ 17 ─ #49 Export the custom… test: exit code 101     25m
+  ? 14  Fix the crash when the… the task changed nothi…  1h
+  ? 12  Delete accounts never … high risk: deletes data  2h
+  ✗ 17  Export the customer li… test: exit code 101     25m
   ! 15  Move image uploads to … agent: exit code 1       1h
  Working 4
   ⠋ 22  Show unread messages i… setup                    0s
@@ -23,14 +23,14 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-nmmmmnggnbbbbbngnooonnnnnnnnnnnnnrjrjjjjrjjjrnwwwnwwwwwwwwwn
-.vvvvv.vvv.e................................................
-pxyphhplphhhpqqqpqqqqpqqqqqqqqqpxxxxxpxxxpxxxxxxxxpxpxxphhhp
-..v.ee..cccccccccc.ccc.ccc.cccc.uuuuu.uuuuuu.uuuuuuu.uu.eee.
-..v.ee.k.eee.ccc.ccc.ccccc.cccc.uuu.uuuu.uuuuuuu.uuuuuu..ee.
-..v.ee.k.eee.cccccc.cccccccc.cc.uuuu.uuuuu.uuuuuuu.uuuu..ee.
-..t.ee.k.eee.cccccc.ccc.ccccccc.sssss.ssss.ssss.sss.....eee.
-..t.ee..cccc.ccccc.ccccccc.cc.c.ssssss.ssss.ssss.s.......ee.
+lkkkklgglbbbbblglmmmlllllllllllllpjpjjjjpjjjpluuuluuuuuuuuul
+.ttttt.ttt.e................................................
+nvwnhhnnooonoooonoooooooonoonoonvvvvvnvvvnvvvvvvvvnvnvvnhhhn
+..t.ee..cccccccccc.ccc.ccc.cccc.sssss.ssssss.sssssss.ss.eee.
+..t.ee..ccc.ccc.ccccc.cccc.cccc.sss.ssss.sssssss.ssssss..ee.
+..t.ee..cccccc.cccccccc.ccccc.c.ssss.sssss.sssssss.ssss..ee.
+..r.ee..cccccc.ccc.cccccccc.ccc.qqqqq.qqqq.qqqq.qqq.....eee.
+..r.ee..cccc.ccccc.ccccccc.cc.c.qqqqqq.qqqq.qqqq.q.......ee.
 .aaaaaaa.e..................................................
 ..a.ee..........................eeeee....................ee.
 ..a.ee..........................eee.eeeee.eeeee.........eee.
@@ -46,7 +46,7 @@ pxyphhplphhhpqqqpqqqqpqqqqqqqqqpxxxxxpxxxpxxxxxxxxpxpxxphhhp
 ............................................................
 ............................................................
 ............................................................
-npyyyyyppppppnpyyyyyppppppnpypppppppnpypppppnpyppppppnnnnnnn
+lnwwwwwnnnnnnlnwwwwwnnnnnnlnwnnnnnnnlnwnnnnnlnwnnnnnnlllllll
 
 a blue bold
 b blue on panel bold
@@ -58,18 +58,16 @@ g dim on panel
 h dim on surface
 i green bold
 j ink on yellow bold
-k line
-l line on surface
-m mauve on panel bold
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r on yellow
-s red
-t red bold
-u yellow
-v yellow bold
-w yellow on panel bold
-x yellow on surface
-y yellow on surface bold
+k mauve on panel bold
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r red bold
+s yellow
+t yellow bold
+u yellow on panel bold
+v yellow on surface
+w yellow on surface bold

@@ -1,31 +1,31 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
-                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
-  1  shop ▾          │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ╭─ ? 18 ─ #52 ────── 12m ─╮ ╭─ ✓ 11 ──────────────── 5h ─╮
-     ?8  ▸5  ·1  ✓3  ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
-                     ││ waits for a s… │ │ setup           │ │ Specs are approved … +4 │ │ every check passed         │
-▌   11 app           │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-▌      ?6 ▸4 ·1 ✓2   │
-                     │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
-   ●12 api           │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-       ?2  ▸1  ✓1    │                   │ the agent works │ │ lint: passed before, e… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-  2  website         │
-╭─ what you can do here ───────────────────────────────────────────────────╮────── 1h ─╮
-│ projects                            go                                   │ when the… │
-│  enter     go to the board           u         usage of your plan        │ged nothi… │
-│  esc       back to the project fro…  ?         what it all means         │ ?you ·PR ─╯
-│  i         talk to its lead          q q       leave nook                │
-│  b         hide the list                                                 │────── 2h ─╮
-│  n         add a project                                                 │ts never … │
-│  e         its name and its group                                        │letes data │
-│  s         stop it                                                       │ ?you ·PR ─╯
+  Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
+                     │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
+  1  shop ▾          │  · 23        1m     ⠋ 22              0s     ? 18                   12m     ✓ 11            5h
+     ?8  ▸5  ·1  ✓3  │  Update the ch…     Show unread message…     Add rate limiting to the …     Use the new logge…
+                     │  waits for a s…     setup                    Specs are approved by … +4     every check passed
+▌   11 app           │
+▌      ?6 ▸4 ·1 ✓2   │                     ⠋ 21             21m     ? 16                   50m     ✓ 10            1d
+                     │                     Rework the settings…     Regenerate the API client…     Remove the unused…
+   ●12 api           │                     the agent works          lint: passed before, exit…     every check passed
+       ?2  ▸1  ✓1    │
+                     │                     ⠋ 20              8m     ? 14                    1h
+  2  website         │                     Sort the search res…     Fix the crash when the co…
+╭─ what you can do here ───────────────────────────────────────────────────╮ changed nothing
+│ projects                            go                                   │
+│  enter     go to the board           u         usage of your plan        │                2h
+│  esc       back to the project fro…  ?         what it all means         │ccounts never con…
+│  i         talk to its lead          q q       leave nook                │k: deletes data
+│  b         hide the list                                                 │
+│  n         add a project                                                 │               25m
+│  e         its name and its group                                        │he customer list …
+│  s         stop it                                                       │it code 101
 │  D         remove it from nook                                           │
-│  z         fold the group                                                │───── 25m ─╮
-│  1-9       choose by its number                                          │stomer li… │
-│  ctrl+1-9  also from the board                                           │de 101     │
-│  j k       choose a project                                              │ ?you ·PR ─╯
+│  z         fold the group                                                │                1h
+│  1-9       choose by its number                                          │ge uploads to a b…
+│  ctrl+1-9  also from the board                                           │xit code 1
+│  j k       choose a project                                              │
 │  ctrl+j/k  the same, from anywhere                                       │
 │  gg G      first, last project                                           │
 │                                                                          │
@@ -33,71 +33,69 @@
 ╰──────────────────────────────────────────────────────────────────────────╯
   enter board   i lead   n add   e edit   s stop   D remove   esc back   b hide
 --- looks
-yxxxxyzzzyAGAAAAAAyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyCvCvvvvCvvvCyrrryrrrrrrryyryrrrrrryyryrrrrrry
-.....................D..................................................................................................
-..wwwwwwww...........D.eeeeee.........e...ccccccc.........c...mmmmm.mmm...............m...ggggg......................g..
-.....................D.dddddddddddddddd...bbbbbbbbbbbbbbbbb...lllllllllllllllllllllllll...ffffffffffffffffffffffffffff..
-..q.......q..........Daa.e.dd.aaaa.dd.aa.aa.c.dd.aaaaa.dd.aa.aa.m.dd.a.ddd.aaaaaa.ddd.aa.aa.g.dd.aaaaaaaaaaaaaaaa.dd.aa.
-....CvvC.nn..qq..tt..Da.hhhhhh.hhh.hhh.a.a.hhhh.hhhhhh.hhh.a.a.iii.iiii.iiiiiiii.ii.ii.a.a.hhh.hhh.hhh.hhhhhh.hh.hhhh.a.
-.....................Da.ddddd.ddd.d.dd.a.a.ddddd...........a.a.lllll.lll.llllllll.l.ll.a.a.ddddd.ddddd.dddddd.........a.
-GAAAssABBBAAAAAAAAAAADaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaa.a.ffffff.kkkkkk.mmmm.ddd.aa.a.ffffff.ffffff.dddd.ddd.aaaaa.
-GAAAAAAvvAppAssAuuAAAD..................................................................................................
-.....................D...................aa.c.dd.aaaa.ddd.aa.aa.m.dd.aaaaaaaaaaaa.ddd.aa.aa.g.dd.aaaaaaaaaaaaaaaa.dd.aa.
-...Dqq...............D...................a.hhhhhh.hhh.hhhh.a.a.iiiiiiiiii.iii.iii.iiii.a.a.hhhhhh.hhh.hhhhhh.hhhhhhhh.a.
-......CvvC.nn..tt....D...................a.ddd.ddddd.ddddd.a.a.lllll.llllll.lllllll.ll.a.a.ddddd.ddddd.dddddd.........a.
-.....................D...................aaaaaaaaaaaaaaaaaaa.a.ffffff.kkkkkk.mmmm.ddd.aa.a.ffffff.ffffff.dddd.ddd.aaaaa.
-..q..................D..................................................................................................
-EEyFFFFyFFFyFFFyFFyFFFFyEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEaaaaaa.dd.aa................................
-EyooooooooyyyyyyyyyyyyyyyyyyyyyyyyyyyyooyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyE.iiii.iiii.a................................
-EyAGGGGGAAAAABBABBABBBABBBBBAAAAAAAAAyyFyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyElll.llllll.a................................
-EyyFFFyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyFyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyE.mmmm.ddd.aa................................
-EyyFyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyFyFyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyE............................................
-EyyFyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyEaaaaaa.dd.aa................................
-EyyFyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyEii.iiiii.i.a................................
-EyyFyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyElllll.llll.a................................
-EyyFyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyE.mmmm.ddd.aa................................
-EyyFyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyE............................................
-EyyFyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyEjjjjj.ddd.jj................................
-EyyFFFyyyyyyyrrrrrryrryrrryrrrrrryyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyEiiiiii.iii.j................................
-EyyFFFFFFFFyyrrrryrrrryrrryrrrrryyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyEjj.jjj.....j................................
-EyyFyFyyyyyyyrrrrrryryrrrrrrryyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyE.mmmm.ddd.jj................................
-EyyFFFFFFFFyyrrryrrrrryrrrryrrrrrrrryyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyE............................................
-EyyFFyFyyyyyyrrrrrryrrrryrrrrrrryyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyE............................................
-EyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyE............................................
-EyyrrrrryryrrrryrryryryrrryrrrrryyyyrrryyrrrrryyyyyyyyyyyyyyyyyyyyyyyyyyyyyE............................................
-EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE............................................
-yAGGGGGAAAAAAAyAGAAAAAAyAGAAAAAyAGAAAAAAyAGAAAAAAyAGAAAAAAAAyAGGGAAAAAAyAGAAAAAAyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+wvvvvwxxxwyEyyyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwAtAttttAtttAwpppwpppppppwwpwppppppwwpwppppppw
+.....................B..................................................................................................
+..uuuuuuuu...........B.dddddd.........d...bbbbbbb..............b...kkkkk.kkk..................k...fffff..............f..
+.....................B.cccccccccccccccc...aaaaaaaaaaaaaaaaaaaaaa...jjjjjjjjjjjjjjjjjjjjjjjjjjjj...eeeeeeeeeeeeeeeeeeee..
+..o.......o..........B..d.cc........cc.....b.cc..............cc.....k.cc...................ccc.....f.cc............cc...
+....AttA.ll..oo..rr..B..gggggg.ggg.ggg.....gggg.gggggg.gggggggg.....hhh.hhhh.hhhhhhhh.hh.hhh.h.....ggg.ggg.ggg.gggggg...
+.....................B..ccccc.ccc.c.cc.....ccccc....................jjjjj.jjj.jjjjjjjj.jj.j.jj.....ccccc.ccccc.cccccc...
+EyyyqqyzzzyyyyyyyyyyyB..................................................................................................
+EyyyyyyttynnyqqyssyyyB.....................b.cc.............ccc.....k.cc...................ccc.....f.cc............cc...
+.....................B.....................gggggg.ggg.ggggggggg.....hhhhhhhhhh.hhh.hhh.hhhhhhh.....gggggg.ggg.ggggggg...
+...Boo...............B.....................ccc.ccccc.ccccc..........jjjjj.jjjjjj.jjjjjjj.jjjjj.....ccccc.ccccc.cccccc...
+......AttA.ll..rr....B..................................................................................................
+.....................B.....................b.cc..............cc.....k.cc....................cc..........................
+..o..................B.....................gggg.ggg.gggggg.gggg.....hhh.hhh.hhhhh.hhhh.hhh.hhh..........................
+CCwDDDDwDDDwDDDwDDwDDDDwCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.jjjjjjj.jjjjjjj............................
+CwmmmmmmmmwwwwwwwwwwwwwwwwwwwwwwwwwwwwmmwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwC............................................
+CwyEEEEEyyyyyzzyzzyzzzyzzzzzyyyyyyyyywwDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwC................cc..........................
+CwwDDDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwChhhhhhh.hhhhh.hhhh..........................
+CwwDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwDwDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwCjj.jjjjjjj.jjjj.............................
+CwwDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwC............................................
+CwwDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwC...............ccc..........................
+CwwDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwChh.hhhhhhhh.hhhh.h..........................
+CwwDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwCii.iiii.iii.................................
+CwwDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwC............................................
+CwwDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwC................cc..........................
+CwwDDDwwwwwwwppppppwppwpppwppppppwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwChh.hhhhhhh.hh.h.hh..........................
+CwwDDDDDDDDwwppppwppppwpppwpppppwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwCiii.iiii.i..................................
+CwwDwDwwwwwwwppppppwpwpppppppwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwC............................................
+CwwDDDDDDDDwwpppwpppppwppppwppppppppwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwC............................................
+CwwDDwDwwwwwwppppppwppppwpppppppwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwC............................................
+CwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwC............................................
+CwwpppppwpwppppwppwpwpwpppwpppppwwwwpppwwpppppwwwwwwwwwwwwwwwwwwwwwwwwwwwwwC............................................
+CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC............................................
+wyEEEEEyyyyyyywyEyyyyyywyEyyyyywyEyyyyyywyEyyyyyywyEyyyyyyyywyEEEyyyyyywyEyyyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 
-a #3b3d4f
-b #546994
-c #546994 bold
-d #56586d
-e #56586d bold
-f #628168
-g #628168 bold
-h #767a91
-i #767a91 bold
-j #89556b
-k #89556b bold
-l #8c806f
-m #8c806f bold
-n blue
-o blue on panel bold
-p blue on surface
-q dim
-r dim on panel
-s dim on surface
-t green
-u green on surface
-v ink on yellow bold
-w mauve bold
-x mauve on panel bold
-y on panel
-z on panel bold
-A on surface
-B on surface bold
-C on yellow
-D yellow bold
-E yellow on panel
-F yellow on panel bold
-G yellow on surface bold
+a #546994
+b #546994 bold
+c #56586d
+d #56586d bold
+e #628168
+f #628168 bold
+g #767a91
+h #767a91 bold
+i #89556b
+j #8c806f
+k #8c806f bold
+l blue
+m blue on panel bold
+n blue on surface
+o dim
+p dim on panel
+q dim on surface
+r green
+s green on surface
+t ink on yellow bold
+u mauve bold
+v mauve on panel bold
+w on panel
+x on panel bold
+y on surface
+z on surface bold
+A on yellow
+B yellow bold
+C yellow on panel
+D yellow on panel bold
+E yellow on surface bold

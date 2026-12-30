@@ -2,10 +2,10 @@
                      │
   Pr┏━ closed  4 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 1
     ┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
-▌ 1 ┃                                                                                                              ┃ ─╮
-▌   ┃ ▌-  9  Try another HTML sanitizer                      dropped  superseded by task 18                     1d ┃… │
-    ┃  ✓ 25  Add a dark mode                                 merged   PR #38                                    2d ┃  │
-    ┃  -  8  Cache the rendered Markdown                     dropped  measured it, not worth the extra state    2d ┃──╯
+▌ 1 ┃                                                                                                              ┃d
+▌   ┃ ▌-  9  Try another HTML sanitizer                      dropped  superseded by task 18                     1d ┃…
+    ┃  ✓ 25  Add a dark mode                                 merged   PR #38                                    2d ┃
+    ┃  -  8  Cache the rendered Markdown                     dropped  measured it, not worth the extra state    2d ┃
     ┃  -  7  Add a health check for the worker               cleaned  removed the worktree and deleted the mer… 3d ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
@@ -37,10 +37,10 @@ tffffthhhtujuiiiiutttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaa
 .....................b..................................................................................................
 ..eekk.llllll..l.lllll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkxzxkxyxkk.d..
 ....k.mmmmm.mmmmmmmmm.mmm.mmmmm.m.mmmmmmm.mmmm.mmm.mmm.mmmmm.mmmm.mmm.mmmmmmm......................................kcc..
-ruruk..............................................................................................................k.bb.
-ruuvkxooxxoxxyyyxyyyyyyyxyyyyxyyyyyyyyyxxxxxxxxxxxxxxxxxxxxxxoooooooxxooooooooooxooxooooxooxxxxxxxxxxxxxxxxxxxxxooxkg.b.
-....k..s.mm..................................................ssssss...mm.mmm....................................mm.k..b.
-....k..m..m..................................................mmmmmmm..mmmmmmmm.mmm.mmm.mmmmm.mmm.mmmmm.mmmmm....mm.kbbb.
+ruruk..............................................................................................................kp...
+ruuvkxooxxoxxyyyxyyyyyyyxyyyyxyyyyyyyyyxxxxxxxxxxxxxxxxxxxxxxoooooooxxooooooooooxooxooooxooxxxxxxxxxxxxxxxxxxxxxooxkg...
+....k..s.mm..................................................ssssss...mm.mmm....................................mm.k....
+....k..m..m..................................................mmmmmmm..mmmmmmmm.mmm.mmm.mmmmm.mmm.mmmmm.mmmmm....mm.k....
 ....k..m..m..................................................mmmmmmm..mmmmmmm.mmm.mmmmmmmm.mmm.mmmmmmm.mmm.mmmm.mm.k....
 ....k..............................................................................................................k....
 ....k..............................................................................................................k....

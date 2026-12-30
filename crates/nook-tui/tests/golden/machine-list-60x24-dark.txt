@@ -1,10 +1,10 @@
  nook on build · app      6 need you  4/4 running  1 queued
   build              │
-  Projects           │limiting… Specs are approved … +4 12m
+  Projects           │ing to t… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
-▌ 1 app              │rash whe… the task changed nothi…  1h
-▌   ?6  ▸4  ·1  ✓2   │counts n… high risk: deletes data  2h
-                     │e custom… test: exit code 101     25m
+▌ 1 app              │when the… the task changed nothi…  1h
+▌   ?6  ▸4  ·1  ✓2   │s never … high risk: deletes data  2h
+                     │tomer li… test: exit code 101     25m
  ●2 api              │oads to … agent: exit code 1       1h
     ?2  ▸1  ✓1       │
                      │ssages i… setup                    0s
@@ -25,11 +25,11 @@
 --- looks
 onnnnoiiogggggoiopppooooosmsmmmmsmmmsoiiioiiiiiiiooioiiiiiio
 oogggggoooooooooooooot......................................
-oonnnnnnnnoooooooooootccccccccc.eeeee.eee.eeeeeeee.e.ee.aaa.
+oonnnnnnnnoooooooooootccc.cc.cc.eeeee.eee.eeeeeeee.e.ee.aaa.
 ooooooooooooooooooooot.ccc.cccc.eeeee.eeeeee.eeeeeee.ee.aaa.
 uqjqrrrqqqqqqqqqqqqqqtcccc.cccc.eee.eeee.eeeeeee.eeeeee..aa.
-uqqsmmsqhhqqjjqqllqqqtcccccc.cc.eeee.eeeee.eeeeeee.eeee..aa.
-oooooooooooooooooooootc.ccccccc.ddddd.dddd.dddd.ddd.....aaa.
+uqqsmmsqhhqqjjqqllqqqtc.ccccc.c.eeee.eeeee.eeeeeee.eeee..aa.
+oooooooooooooooooooootccccc.ccc.ddddd.dddd.dddd.ddd.....aaa.
 otiooooooooooooooooootcccc.cc.c.dddddd.dddd.dddd.d.......aa.
 ooosmmsoffookkooooooot......................................
 oooooooooooooooooooootbbbbbb.bb.aaaaa....................aa.

@@ -2,10 +2,10 @@
                      │
   Pr┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ last message ──────────────────────────────────────────────╮┃… │
-    ┃│ asked                                      │ │ The mailer uses the new logger now, and every test passes.  │┃  │
-    ┃│   Use the new logger in the mailer  claude │ │                                                             │┃──╯
+▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃d
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ last message ──────────────────────────────────────────────╮┃…
+    ┃│ asked                                      │ │ The mailer uses the new logger now, and every test passes.  │┃d
+    ┃│   Use the new logger in the mailer  claude │ │                                                             │┃
     ┃│ look at  ━━  1 of 1                        │ │ <nook-note>                                                 │┃
     ┃│ ○ note left                                │ │ A retry can hang in the mailer                              │┃
     ┃│   A retry can hang in the mailer           │ │                                                             │┃
@@ -37,10 +37,10 @@ wffffwhhhwxjxiiiixwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaa
 .....................b..................................................................................................
 ..eeDD.E.EE.E..EEE.EEE.EEE.EEEEEE.EE.EEE.EEEEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.nnnn.nn.n.nn.DBGBDBCBDD.d..
 ....D.p.ppppp.v.p.ppppp.v.E.EEE.v.n.nn.............................................nnnnnnn.nnnn.nnn.nnnn.nnnn.nnnn.Dcc..
-txtxDAFAFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD.bb.
-txxyDDD.EEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.vv.kkkk.kkkkkkk.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvDg.b.
-....DD.kkkkk......................................D.v.............................................................vD..b.
-....DD.....................................nnnnnn.D.v.............................................................vDbbb.
+txtxDAFAFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADr...
+txxyDDD.EEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.vv.kkkk.kkkkkkk.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvDg...
+....DD.kkkkk......................................D.v.............................................................vDr...
+....DD.....................................nnnnnn.D.v.............................................................vD....
 ....DD.EEEE.EE..DD..n.nn.n........................D.v.............................................................vD....
 ....DD.n.EEEE.EEEE................................D.v.............................................................vD....
 ....DD............................................D.v.............................................................vD....

@@ -1,6 +1,6 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
-  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
+  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 1m ━ ? ━ ✕ ━┓ 0
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                          f lets the agent do it another way ┃──
 ▌ 1 ┃ ? undecided  PR #40 was closed without a merge                                                               ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃
@@ -35,7 +35,7 @@
 --- looks
 tfffftgggtuiuhhhhutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtppptpppppppt
 .....................b..................................................................................................
-..eeBB.C.CC.C..CCCCCC.CCCCCCCC.CCCCC.CCCCCCCCC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.llll.ll.l.ll.BzGzBzAzBB.d..
+..eeBB.C.CC.C..CCCCCC.CCCCCCCC.CCCCC.CCCCCCCCC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.llll.ll.l.lll.l.ll.BzGzBzAzBB.d..
 ....B.n.nnnnn.s.n.nnnnn.s.l.lll.s.C.CC..........................................l.llll.lll.lllll.ll.ll.lllllll.lll.Bcc..
 ququByEyEEEEEEEEEyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyB....
 quuvBBB.CCCC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.ss.jjjj.jjjjjjj.jjj.sssssssssssssssssssssssssssssssssssssssssssB....

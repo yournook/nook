@@ -1,6 +1,6 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
-  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
+  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 1m ━ ? ━ ✕ ━┓ 0
     ┃ · agent ─ · gates ─ ? you ─ · PR                                   D gives the task up, and keeps its branch ┃──
 ▌ 1 ┃ ? stuck  its pull request was closed, so you decide                                                          ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the pull request was closed without a merge ───────────────╮┃
@@ -35,7 +35,7 @@
 --- looks
 sffffsgggstithhhhtsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaausooosooooooos
 .....................b..................................................................................................
-..eezz.A.AA.A..AAAAAA.AAAAAAAA.AAAAA.AAAAAAAAA.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.llll.ll.l.ll.zxDxzxyxzz.d..
+..eezz.A.AA.A..AAAAAA.AAAAAAAA.AAAAA.AAAAAAAAA.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.llll.ll.l.lll.l.ll.zxDxzxyxzz.d..
 ....z.l.lllll.r.l.lllll.r.A.AAA.r.l.ll...................................l.lllll.lll.llll.lll.lll.lllll.lll.llllll.zcc..
 ptptzvBvBBBBBvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvz....
 pttuzzz.AAAA.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.rr.jjj.jjjj.jjjjjjj.jjj.jjjjjj.jjjjjjj.j.jjjjj.rrrrrrrrrrrrrrrrz....

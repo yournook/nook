@@ -14,7 +14,8 @@ use serde::{Deserialize, Serialize};
 
 use self::apply::Apply;
 use super::Scheduler;
-use super::request::names_of_tasks;
+use super::lead::{NOT_OPEN, is_task_already};
+use super::request::{last_task_of, names_of_tasks};
 use crate::Error;
 use crate::branch::{BranchName, known_names};
 use crate::config::{Config, load_project};
@@ -190,13 +191,13 @@ impl Scheduler {
         file: Option<GivenFile>,
     ) -> Result<Response, Error> {
         self.blocking(move |this| {
-            this.request_all_now(&project, &tasks, only_check, file.as_ref(), None)
+            this.request_all_now(&project, &tasks, only_check, file.as_ref(), None, false)
         })
         .await
     }
 
     /// The same. The tasks of a plan that a lead has drafted are `by_lead`, whose call makes them only
-    /// once.
+    /// once. With `only_new_issues`, an issue that is a task already or closed is a mistake.
     pub(super) fn request_all_now(
         &self,
         project: &ProjectName,
@@ -204,6 +205,7 @@ impl Scheduler {
         only_check: bool,
         file: Option<&GivenFile>,
         by_lead: Option<&ByLead>,
+        only_new_issues: bool,
     ) -> Result<Response, Error> {
         if tasks.is_empty() {
             return Err(Error::other("there is no task to create"));
@@ -231,9 +233,7 @@ impl Scheduler {
         let reaches = reaches(others.as_ref(), project, &loaded.config, &checked)?;
         let names = names_of_tasks(&store)?;
         let limits = running.limits(&loaded.config, &short);
-        let issues = checked.iter().filter_map(|task| task.issue.as_ref());
-        let closed = issues.filter(|issue| issue.is_closed);
-        let closed_issues = closed.map(|named| named.issue.number).collect();
+        let closed_issues = closed_among(&checked);
 
         // GitHub can have taken long to answer. Another client can have given the file since, a
         // task can have started, and somebody can have changed one. From here on nobody can.
@@ -249,6 +249,8 @@ impl Scheduler {
                 closed_issues,
             });
         }
+        let new_of = if only_new_issues { tasks } else { &[] };
+        check_new_issues(new_of, &before, &closed_issues, &mut mistakes);
         check_existing(tasks, &before, &mut mistakes);
         let keeps = before
             .values()
@@ -466,6 +468,32 @@ fn creation_order(needs: &[Vec<usize>], is_there: impl Fn(usize) -> bool) -> Vec
         order.push(place);
     }
     order
+}
+
+/// The issues of the `checked` tasks that are closed on GitHub.
+fn closed_among(checked: &[Checked]) -> Vec<u64> {
+    let issues = checked.iter().filter_map(|task| task.issue.as_ref());
+    let closed = issues.filter(|issue| issue.is_closed);
+    closed.map(|named| named.issue.number).collect()
+}
+
+/// Notes each issue that is one of the `closed` ones, or of which one of the tasks `there` was made, even if
+/// that is over.
+fn check_new_issues(
+    tasks: &[PlannedTask],
+    there: &BTreeMap<TaskId, Task>,
+    closed: &[u64],
+    mistakes: &mut Mistakes,
+) {
+    let there: Vec<_> = there.values().cloned().collect();
+    for (place, task) in tasks.iter().enumerate() {
+        let Some(issue) = task.issue else { continue };
+        if let Some(made) = last_task_of(&there, issue) {
+            mistakes.add(place, Field::Issue, is_task_already(made));
+        } else if closed.contains(&issue) {
+            mistakes.add(place, Field::Issue, NOT_OPEN);
+        }
+    }
 }
 
 /// Notes each number that no task in `there` has.

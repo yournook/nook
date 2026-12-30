@@ -86,6 +86,7 @@ fn a_size_is_in_words() {
 fn what_is_written_is_read_again_and_what_cannot_be_read_is_not_taken_for_no_plan() {
     let home = TempHome::new();
     let file = home.path().join("conversations/1/plans.json");
+    let read = read::<Draft>;
     assert_eq!(read(&file).unwrap(), []);
     let drafts = [draft("app", true), draft("api", false)];
     write(&file, &drafts).unwrap();
@@ -93,7 +94,7 @@ fn what_is_written_is_read_again_and_what_cannot_be_read_is_not_taken_for_no_pla
 
     fs::write(&file, "[{").unwrap();
     let error = read(&file).unwrap_err().to_string();
-    assert!(error.contains("which has the plans"), "{error}");
+    assert!(error.contains("which has what the lead drafted"), "{error}");
     fs::remove_file(&file).unwrap();
     fs::create_dir(&file).unwrap();
     assert!(read(&file).is_err());

@@ -86,6 +86,7 @@ impl Played {
         self.program.hear(&Message {
             session,
             transcript,
+            text: None,
             said,
         })
     }

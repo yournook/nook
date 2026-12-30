@@ -444,6 +444,15 @@ impl Engine {
             Request::DraftLeadPlan { secret, plan } => {
                 Response::LeadPlan(s.draft_lead_plan(&secret, plan).await?)
             }
+            Request::ReadLeadIssues { secret, issues } => Response::LeadAnswered {
+                text: s.read_lead_issues(&secret, issues).await?,
+            },
+            Request::SuggestLeadTasks { secret, list } => Response::LeadAnswered {
+                text: s.suggest_lead_tasks(&secret, list).await?,
+            },
+            Request::ShowLeadSuggestions { lead } => Response::LeadAnswered {
+                text: s.lead_suggestions(lead).await?,
+            },
             Request::ShowLeadPlan {
                 lead,
                 conversation,

@@ -5,7 +5,7 @@
 # which commit Nook has told it, does what follows `run `, asks its MCP server for a task with the
 # title after `task `, and answers. After `task for `, there is the name of the project first. After
 # `plan ` or `plan for ` and a project, there is the name of a file in the home directory with the
-# plan that it drafts.
+# plan that it drafts. After `suggest `, there is the issue from which it suggests a task.
 #
 # Needs perl with JSON::PP.
 use strict;
@@ -94,6 +94,13 @@ while (my $line = <STDIN>) {
         open my $file, '<', "$ENV{HOME}/$2" or die "no $2: $!";
         my $toml = do { local $/; <$file> };
         call_tool('draft_plan', plan => $toml, @project);
+    } elsif ($line =~ /^suggest (\d+)$/) {
+        call_tool('read_issues');
+        my %task = (
+            issue => $1 + 0, title => 'Limit it', prompt => 'Count the tries.', goal => 'It is safe.',
+            done_when => 'A test shows it.', reason => 'Nothing blocks it.',
+        );
+        call_tool('suggest_tasks', tasks => [\%task], left_out => []);
     }
     hook('Stop', stop_hook_active => JSON::PP::false, last_assistant_message => 'done');
     print "answer to <$line>\n";

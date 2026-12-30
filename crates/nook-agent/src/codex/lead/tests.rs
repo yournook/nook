@@ -255,12 +255,14 @@ fn the_server_for_tasks_is_allowed_by_a_name_that_nobody_knows_and_shows_no_secr
                 "tools": {
                     "add_task": { "approval_mode": "approve" },
                     "draft_plan": { "approval_mode": "approve" },
+                    "read_issues": { "approval_mode": "approve" },
+                    "suggest_tasks": { "approval_mode": "approve" },
                 },
             } })
         );
         assert!(start.env.is_empty(), "{:?}", start.env);
     }
-    let tool = format!("mcp__{SERVER}__draft_plan");
+    let tool = format!("mcp__{SERVER}__suggest_tasks");
     assert!(tool.len() <= 64, "a model takes no longer name");
 }
 
@@ -459,6 +461,8 @@ fn a_turn_begins_and_ends_with_the_lead_itself_and_not_with_an_agent_of_it() {
         ("Interrupt", Said::Interrupted),
     ] {
         let of_lead = hears(event, None);
+        let text = (said == Said::Prompted).then_some("hello");
+        assert_eq!(of_lead.text.as_deref(), text);
         assert_eq!((of_lead.session.as_deref(), of_lead.said), (Some(ID), said));
         assert_eq!(of_lead.transcript, Some("/t/s.jsonl".into()));
         // It could count as a message of the person, and allow tasks.

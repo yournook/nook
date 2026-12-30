@@ -55,6 +55,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
     Ok(Message {
         session: input.session,
         transcript: None,
+        text: None,
         said,
     })
 }

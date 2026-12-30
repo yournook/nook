@@ -27,6 +27,7 @@ fn the_start_says_nothing_about_the_conversation() {
     let started = Message {
         session: None,
         transcript: None,
+        text: None,
         said: Said::Started,
     };
     assert_eq!(read(&json!({ "event": "started" })), Ok(started));

@@ -33,7 +33,7 @@ cases=(
     push approve-itself no-hooks task-file project-stop issues skipped-go-test
     auto-retry same-gate limit prompt daemon-killed daemon-killed-again
     closed-pull-request issue-state plan-again removal space ssh groups
-    lead lead-killed by-hand by-hand-killed
+    lead lead-killed by-hand
     conflict conflict-killed ui-settings
 )
 
@@ -1750,13 +1750,17 @@ case_by_hand() {
     expect_same "and start no gate" "$(counted <"$HOME/checked")" "1 nook-1"
 
     push_by_hand
+    commits_again 3
+    commit="$(git -C "$worktree" rev-parse HEAD)"
+    expect_same "nor does a push" "$(counted <"$HOME/checked")" "1 nook-1"
+    nook task recheck 1 --yes
     wait_for is_task 1 '.state == "passed"'
-    expect_json "after the push, the gates ran on that commit" "
+    expect_json "once the person asks for it, the gates ran on that commit" "
         .commit == \"$commit\" and .runs == 2 and .by_hand == null
             and (.checks | map(select(.run == 2) | [.name, .outcome]))
                 == [[\"test\", \"passed\"], [\"is-corrected\", \"passed\"]]"
     expect_json "the task still says who made it" \
-        '.commits_by_hand | map([.subject, .by]) == [["Correct it", "person"], ["Say why", "person"]]'
+        '.commits_by_hand | map([.subject, .by]) == [["Correct it", "person"], ["Say why", "person"], ["Say why", "person"]]'
     expect_same "no agent started for it" "$(cat "$HOME/started")" "nook-1:"
     nook task pr 1
     expect_same "the pull request has it" \
@@ -1764,32 +1768,6 @@ case_by_hand() {
         "nook/1 $commit"
     merge_pull 1
     expect_same "and so does main once that is merged" "$(on_github show main:corrected)" yes
-}
-
-# No daemon runs when the person pushes, and the next one is killed while the gates run on that.
-case_by_hand_killed() {
-    local worktree commit gate
-    to_correct
-    kill_daemon
-    correct
-    push_by_hand
-    touch "$HOME/hold-gate-nook-1"
-    start_following
-    wait_for has_lines 2 "$HOME/checked"
-    gate="$(cat "$HOME/gate-nook-1")"
-    kill_daemon
-    start_following
-    wait_for is_gone "$gate"
-    rm "$HOME/hold-gate-nook-1"
-    wait_for is_task 1 '.state == "passed"'
-    commits_again 1
-    expect_json "the push counted once, and the gates began again on its commit" \
-        ".commit == \"$commit\" and .runs == 2 and (.began_again | length) == 1"
-    expect_json "which is still that of the person" \
-        '.commits_by_hand | map([.subject, .by]) == [["Correct it", "person"]]'
-    expect_same "only the gate that was stopped ran again" "$(counted <"$HOME/checked")" "3 nook-1"
-    expect_same "no agent started for it" "$(cat "$HOME/started")" "nook-1:"
-    expect_same "the branch is where the person left it" "$(git rev-parse nook/1~1)" "$commit"
 }
 
 # conflicting_tasks: tasks 1 and 2 begin at the same commit and write another name into the same

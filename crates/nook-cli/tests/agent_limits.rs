@@ -8,11 +8,11 @@ mod common;
 
 use std::fs;
 use std::path::PathBuf;
-use std::process::{Command, Output};
 
-use common::{LONG, StopDaemon};
+use common::LONG;
+use common::project::{FAKE, GitHubProject};
 use nook_test_support::{
-    FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, git, wait_until, wait_until_exists,
+    FakeGitHub, TempHome, Terminal, TerminalOptions, git, wait_until, wait_until_exists,
     write_executable,
 };
 
@@ -28,36 +28,19 @@ const TRY: &str = "try() {\n\
                    echo \"exit code $code\" >> \"$records/$name\"\n\
                    }\n";
 
-/// The registered project `app`, whose `origin` is on the fake GitHub.
-struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-    github: FakeGitHub,
-}
-
-impl Fixture {
+impl GitHubProject {
     /// `settings` comes after the agent in `nook.toml`.
     fn new(settings: &str) -> Self {
         let home = TempHome::new();
-        let github = FakeGitHub::new(home.path());
         fs::create_dir(home.path().join("records")).expect("the directory should be created");
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
-        repo.write_nook_toml(&format!(
-            "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
-             interactive_args = [\"{{prompt}}\"]\n{settings}",
-            home.path().join("agent").display()
-        ));
-        repo.commit("initial commit");
-        github.be_origin_of(&repo);
-        home.register_project("app", repo.path());
-        Self { home, repo, github }
+        let settings = format!("{FAKE}interactive_args = [\"{{prompt}}\"]\n{settings}");
+        Self::create(home, &[], &settings)
     }
 
     /// Lets every agent that starts from now on do what `script` says. It can use `$nook`,
     /// `$records`, [`TRY`], and the script `$inner`, which does what `inner` says.
     fn agent_does(&self, script: &str, inner: &str) {
-        let path = |name| self.home.path().join(name);
+        let path = |name| self.path(name);
         let start = format!(
             "#!/bin/sh\nset -eu\nnook='{}'\nrecords='{}'\ninner='{}'\n{TRY}",
             env!("CARGO_BIN_EXE_nook"),
@@ -65,26 +48,11 @@ impl Fixture {
             path("inner").display()
         );
         write_executable(&path("inner"), &format!("{start}{inner}\n"));
-        write_executable(&path("agent"), &format!("{start}{script}\n"));
-    }
-
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        let command_in_repo = command.args(args).current_dir(self.repo.path());
-        command_in_repo.env("SHELL", "/bin/sh");
-        command
-    }
-
-    /// Runs `nook` with `args`, which must exit with `code`.
-    #[track_caller]
-    fn nook(&self, args: &[&str], code: i32) -> Output {
-        let output = self.command(args).output().expect("nook should run");
-        assert_eq!(output.status.code(), Some(code), "{args:?}: {output:?}");
-        output
+        write_executable(&path("agent.sh"), &format!("{start}{script}\n"));
     }
 
     fn record(&self, name: &str) -> PathBuf {
-        self.home.path().join("records").join(name)
+        self.path("records").join(name)
     }
 
     /// What the agent recorded with `try <name>`.
@@ -109,10 +77,9 @@ impl Fixture {
 
 #[test]
 fn an_agent_cannot_decide_about_tasks_and_a_person_can_while_it_runs() {
-    let fixture = Fixture::new(
+    let fixture = GitHubProject::new(
         "[[gate]]\nname = \"test\"\ncommand = \"true\"\n[pull_request]\nauto = false\n",
     );
-    let _stop = StopDaemon(&fixture.home);
     // Task 1 has a pull request that can be merged, and task 2 needs review.
     fixture.agent_does("touch added", "");
     fixture.nook(&["run", "Add the file", "--wait"], 0);
@@ -172,8 +139,7 @@ fn an_agent_cannot_decide_about_tasks_and_a_person_can_while_it_runs() {
 
 #[test]
 fn the_board_opens_in_the_terminal_of_an_agent() {
-    let fixture = Fixture::new("");
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = GitHubProject::new("");
     fixture.agent_does("\"$nook\"\ntouch \"$records/left\"", "");
 
     let command = fixture.command(&["run", "--interactive", "Look around"]);
@@ -192,14 +158,13 @@ fn the_board_opens_in_the_terminal_of_an_agent() {
 #[track_caller]
 fn assert_only_the_agent_cannot_push(interactive: bool) {
     let push = |branch: &str| format!("git push -q {} HEAD:refs/heads/{branch}", FakeGitHub::URL);
-    let fixture = Fixture::new(&format!(
+    let fixture = GitHubProject::new(&format!(
         "[worktree]\nsetup = \"{}\"\n[[gate]]\nname = \"test\"\ncommand = \"{}\"\n",
         push("by-setup"),
         push("by-gate")
     ));
-    let _stop = StopDaemon(&fixture.home);
     git(fixture.home.path(), &["init", "-q", "--bare", "local.git"]);
-    let local = fixture.home.path().join("local.git");
+    let local = fixture.path("local.git");
     let local_path = local.to_str().expect("the path is UTF-8");
     let repo = &fixture.repo;
     repo.git(&["remote", "add", "split", local_path]);
@@ -225,10 +190,9 @@ fn assert_only_the_agent_cannot_push(interactive: bool) {
 
     wait_until(LONG, || {
         let pushed = fixture.github.branch("nook/1");
-        pushed.map(|_| ()).ok_or_else(|| {
-            let status = fixture.nook(&["status", "1"], 0);
-            String::from_utf8_lossy(&status.stdout).into_owned()
-        })
+        pushed
+            .map(|_| ())
+            .ok_or_else(|| fixture.prints(&["status", "1"]))
     });
     for name in ["origin", "url", "pushurl"] {
         fixture.assert_refused(name, NO_PUSH);
@@ -256,10 +220,8 @@ fn the_agent_of_a_conversation_cannot_push_to_another_machine_and_nook_can() {
 #[test]
 fn an_agent_can_use_a_daemon_of_its_own_in_another_data_directory() {
     let gate = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
-    let fixture = Fixture::new(&format!("{gate}[pull_request]\nauto = false\n"));
-    let own = Fixture::new(gate);
-    let _stop = StopDaemon(&fixture.home);
-    let _stop_own = StopDaemon(&own.home);
+    let fixture = GitHubProject::new(&format!("{gate}[pull_request]\nauto = false\n"));
+    let own = GitHubProject::new(gate);
     own.agent_does("", "");
     let script = format!(
         "touch added\n\

@@ -8,14 +8,15 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
 
+use common::project::{CLAUDE, CliProject};
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, task_id};
 use nook_client::Attempt;
 use nook_core::records::store::EventStore;
 use nook_core::service::protocol::Request;
 use nook_core::system::paths::NookDir;
 use nook_test_support::{
-    Cli, FakeCli, TempHome, TestRepo, child_processes, run_until_stopped, stderr_of, stdout_of,
-    wait_until, wait_until_exists, write_executable,
+    Cli, TempHome, TestRepo, child_processes, run_until_stopped, stdout_of, wait_until,
+    wait_until_exists, write_executable,
 };
 use rusqlite::Connection;
 use rustix::process::{Pid, Signal, kill_process};
@@ -31,69 +32,36 @@ const FAIL: &str = "SELECT RAISE(ABORT, 'database or disk is full')";
 /// What has run once a task has passed.
 const PASSED: [&str; 3] = ["setup", "agent", "gate"];
 
-/// The registered project `app`, each command of which adds its name to the file `ran`.
-struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-    agent: FakeCli,
-}
-
-impl Fixture {
+impl CliProject {
     fn new() -> Self {
-        let home = TempHome::new();
-        let agent = FakeCli::write_to(&home.path().join("agent"), Cli::ClaudeCode);
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
-        let says = |name: &str| format!("echo {name} >> '{}'", home.path().join("ran").display());
+        let says = |name: &str| format!("echo {name} >> '{{home}}/ran'");
         // In a trial, the setup waits so that the test can do something before the gate.
-        let go = wait_until_exists(&format!("'{}'", home.path().join("go").display()));
-        // The teardown goes on if there is this file.
-        let stay = home.path().join("stay");
-        repo.write_nook_toml(&format!(
-            "[[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"{}\"\n\
-             args = [\"--print\", \"--\", \"{{prompt}}\"]\n\
-             interactive_args = [\"--\", \"{{prompt}}\"]\n\
+        let go = wait_until_exists("'{home}/go'");
+        // The teardown goes on if there is a file `stay`.
+        let settings = format!(
+            "{CLAUDE}interactive_args = [\"--\", \"{{prompt}}\"]\n\
              [pull_request]\nauto = false\n\
              [worktree]\nsetup = '''{}\nif [ $NOOK_TASK_ID = 0 ]; then {go}; fi'''\n\
-             teardown = '''{}\nif [ -e '{}' ]; then exec {}; fi'''\n\
+             teardown = '''{}\nif [ -e '{{home}}/stay' ]; then exec {}; fi'''\n\
              [[gate]]\nname = \"fmt\"\ncommand = '''{}'''\n",
-            agent.path().display(),
             says("setup"),
             says("teardown"),
-            stay.display(),
             run_until_stopped(),
             says("gate"),
-        ));
-        repo.commit("initial commit");
-        home.register_project("app", repo.path());
-        agent.will_call(&[bash(&format!("echo x > work; {}", says("agent")))]);
-        let fixture = Self { home, repo, agent };
+        );
+        let fixture = Self::create(Cli::ClaudeCode, &settings);
+        let works = format!(
+            "echo x > work; echo agent >> '{}'",
+            fixture.path("ran").display()
+        );
+        fixture.agent.will_call(&[bash(&works)]);
         // The test needs the database before the first task.
-        fixture.store();
+        EventStore::create(&fixture.nook_dir(), &project()).expect("the store should open");
         fixture
     }
 
-    fn store(&self) -> EventStore {
-        let nook = NookDir::new(self.home.nook_dir());
-        EventStore::create(&nook, &project()).expect("the store should open")
-    }
-
     fn database(&self) -> PathBuf {
-        NookDir::new(self.home.nook_dir()).database(&project())
-    }
-
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        command.args(args).current_dir(self.repo.path());
-        command
-    }
-
-    /// Runs `nook` with `args`, which must exit with `code`, and returns what it printed.
-    #[track_caller]
-    fn nook(&self, args: &[&str], code: i32) -> String {
-        let output = self.command(args).output().expect("nook should run");
-        assert_eq!(output.status.code(), Some(code), "{args:?}: {output:?}");
-        stdout_of(&output) + &stderr_of(&output)
+        self.nook_dir().database(&project())
     }
 
     /// Starts `nook` with `args`, whose answer does not come while the daemon does not go on.
@@ -103,17 +71,9 @@ impl Fixture {
         command.spawn().expect("nook should start")
     }
 
-    /// The `task` of `nook status 1 --json`.
-    #[track_caller]
-    fn details(&self) -> Value {
-        let printed = self.nook(&["status", "1", "--json"], 0);
-        let mut json: Value = serde_json::from_str(&printed).expect("the output is JSON");
-        json["task"].take()
-    }
-
     /// The commands that have run, in order.
     fn ran(&self) -> Vec<String> {
-        let ran = fs::read_to_string(self.home.path().join("ran")).unwrap_or_default();
+        let ran = fs::read_to_string(self.path("ran")).unwrap_or_default();
         ran.lines().map(str::to_owned).collect()
     }
 
@@ -224,8 +184,7 @@ fn wait_for_end(pid: Pid) {
 /// commands `before` have run.
 #[track_caller]
 fn assert_never_runs(more: i32, command: &str, before: &[&str]) {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new();
     fixture.nook(&["daemon", "start"], 0);
     let held = Held::new(&fixture.database(), more, FOR_EVER);
     let command = command.replace("AGENT", &fixture.agent.path().display().to_string());
@@ -234,7 +193,7 @@ fn assert_never_runs(more: i32, command: &str, before: &[&str]) {
     fixture.crash(&held, &command, before, Some(run));
 
     wait_until(LONG, || {
-        let details = fixture.details();
+        let details = fixture.details(1);
         let ended = ["passed", "error"].map(Value::from);
         let is_over = ended.contains(&details["state"]);
         is_over.then_some(()).ok_or(details)
@@ -258,13 +217,10 @@ fn a_gate_that_is_not_recorded_does_not_run_after_a_crash() {
 
 #[test]
 fn an_agent_on_a_terminal_that_is_not_recorded_does_not_run_after_a_crash() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new();
     fixture.nook(&["run", "do it", "--wait"], 0);
     let held = Held::new(&fixture.database(), 0, FOR_EVER);
-    let Ok(Attempt::Ready(mut connection)) =
-        nook_client::attempt(NookDir::new(fixture.home.nook_dir()))
-    else {
+    let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(fixture.nook_dir()) else {
         panic!("the daemon should answer");
     };
     let asks = thread::spawn(move || {
@@ -280,7 +236,7 @@ fn an_agent_on_a_terminal_that_is_not_recorded_does_not_run_after_a_crash() {
 
     asks.join().expect("it does not panic");
     wait_until(LONG, || {
-        let details = fixture.details();
+        let details = fixture.details(1);
         let is_over = details["state"] != "running";
         is_over.then_some(()).ok_or(details)
     });
@@ -288,8 +244,7 @@ fn an_agent_on_a_terminal_that_is_not_recorded_does_not_run_after_a_crash() {
 
 #[test]
 fn a_teardown_that_is_not_recorded_does_not_run_after_a_crash() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new();
     fixture.nook(&["run", "do it", "--wait"], 0);
     let held = Held::new(&fixture.database(), 0, FOR_EVER);
 
@@ -305,10 +260,9 @@ fn a_teardown_that_is_not_recorded_does_not_run_after_a_crash() {
 /// Its task is over, so nothing else says that the daemon was still at it.
 #[test]
 fn a_teardown_that_runs_is_stopped_after_a_crash_and_runs_again_with_the_next_clean() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new();
     fixture.nook(&["run", "do it", "--wait"], 0);
-    let stay = fixture.home.path().join("stay");
+    let stay = fixture.path("stay");
     fs::write(&stay, "").expect("the file should be written");
     let mut clean = fixture.start(&["task", "clean", "1"]);
     let with_teardown = [&PASSED[..], &["teardown"]].concat();
@@ -334,7 +288,7 @@ fn a_teardown_that_runs_is_stopped_after_a_crash_and_runs_again_with_the_next_cl
     fixture.nook(&["status"], 0);
 
     wait_for_end(teardown);
-    let details = fixture.details();
+    let details = fixture.details(1);
     assert_eq!(details["state"], "passed", "{details}");
     assert_eq!(fixture.ran(), with_teardown);
     fs::remove_file(stay).expect("the file should go");
@@ -344,8 +298,7 @@ fn a_teardown_that_runs_is_stopped_after_a_crash_and_runs_again_with_the_next_cl
 
 #[test]
 fn a_gate_of_a_trial_that_is_not_recorded_does_not_run_after_a_crash() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new();
     fixture.nook(&["daemon", "start"], 0);
     let trials = fixture.home.nook_dir().join("trials");
     let trial = fixture.start(&["init", "--try"]);
@@ -355,7 +308,7 @@ fn a_gate_of_a_trial_that_is_not_recorded_does_not_run_after_a_crash() {
     });
     let database = NookDir::new(trials.join("app")).database(&project());
     let held = Held::new(&database, 0, FOR_EVER);
-    fs::write(fixture.home.path().join("go"), "").expect("the setup should go on");
+    fs::write(fixture.path("go"), "").expect("the setup should go on");
 
     let command = "null /bin/sh -c echo gate";
     fixture.crash(&held, command, &["setup"], Some(trial));
@@ -413,9 +366,8 @@ fn a_library_that_the_setup_has_yet_to_build_is_not_loaded_into_nook() {
 #[test]
 fn steps_start_also_once_the_program_of_the_daemon_was_replaced_or_deleted() {
     for is_deleted in [true, false] {
-        let fixture = Fixture::new();
-        let _stop = StopDaemon(&fixture.home);
-        let place = fixture.home.path().join("nook");
+        let fixture = CliProject::new();
+        let place = fixture.path("nook");
         // A file of its own and no link of `OwnNook`, so that nothing is left of it once it is deleted.
         // Another process writes it, because Linux runs none that a child of another test may still
         // hold open.
@@ -441,21 +393,24 @@ fn steps_start_also_once_the_program_of_the_daemon_was_replaced_or_deleted() {
         // What the agent does depends on its hook too, which is not a step.
         let ran = fixture.ran();
         let has_run = |step: &str| ran.iter().any(|it| it == step);
-        assert!(has_run("setup") && has_run("gate"), "{}", fixture.details());
+        assert!(
+            has_run("setup") && has_run("gate"),
+            "{}",
+            fixture.details(1)
+        );
     }
 }
 
 #[test]
 fn a_command_whose_process_group_cannot_be_recorded_does_not_run_and_the_task_says_why() {
     for (more, before) in [(0, &[][..]), (1, &["setup"]), (2, &["setup", "agent"])] {
-        let fixture = Fixture::new();
-        let _stop = StopDaemon(&fixture.home);
+        let fixture = CliProject::new();
         Held::new(&fixture.database(), more, FAIL);
 
         fixture.nook(&["run", "do it", "--wait"], 5);
 
         assert_eq!(fixture.ran(), before);
-        let details = fixture.details();
+        let details = fixture.details(1);
         assert_eq!(details["state"], "error");
         let reason = details["reason"].as_str().expect("there is a reason");
         assert!(reason.contains("database or disk is full"), "{reason}");
@@ -465,8 +420,7 @@ fn a_command_whose_process_group_cannot_be_recorded_does_not_run_and_the_task_sa
 /// Its group is recorded, so it is no danger. At worst, the next agent is told its text once more.
 #[test]
 fn an_agent_goes_on_if_it_cannot_be_recorded_that_it_runs() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new();
     let database = Connection::open(fixture.database()).expect("the database should open");
     let trigger = format!(
         "CREATE TRIGGER held BEFORE INSERT ON events \

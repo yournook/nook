@@ -6,12 +6,9 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use common::project::{NOOK, Project, add_project};
 use common::{LONG, StopDaemon, open_gate};
-use nook_core::records::queue::Priority;
-use nook_core::records::store::EventStore;
 use nook_core::records::task::TaskState;
-use nook_core::repository::project::ProjectName;
-use nook_core::system::paths::NookDir;
 use nook_test_support::{
     FakeAgent, Modes, SettingsRecord, Step, TempHome, Terminal, TerminalOptions, TestRepo,
     child_processes, stderr_of, stdout_of, wait_until,
@@ -19,77 +16,44 @@ use nook_test_support::{
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use serde_json::Value;
 
-/// The registered project `app`.
-struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-    /// The script of the agent of every project.
-    agent: PathBuf,
-}
-
 /// A repository `dir` in the home, registered as `project`, whose agent is the
 /// script `agent` and whose gate passes.
-fn registered_repo(home: &TempHome, dir: &str, project: &str, agent: &Path) -> TestRepo {
-    let repo = committed_repo(home, dir, agent);
-    home.register_project(project, repo.path());
-    repo
-}
+/// What every `nook.toml` has here. `{agent}` is the program.
+const SETTINGS: &str = "max_parallel = 2\n\
+     [[agent]]\nname = \"fake\"\ncommand = \"{agent}\"\nargs = [\"{prompt}\"]\n\
+     [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
+     [pull_request]\nauto = false\n";
 
-/// A repository `dir` in the home that nook does not know, with the `nook.toml` that
-/// registered ones have, committed.
-fn committed_repo(home: &TempHome, dir: &str, agent: &Path) -> TestRepo {
+/// A repository `dir` in the home that nook does not know, with a `nook.toml`, committed.
+fn committed_repo(home: &TempHome, dir: &str) -> TestRepo {
     let repo = TestRepo::init(home.path().join(dir));
     repo.set_user();
-    repo.write_nook_toml(&format!(
-        "max_parallel = 2\n\
-         [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
-         [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
-             [pull_request]\nauto = false\n",
-        agent.display()
-    ));
+    let agent = home.path().join("agent.sh").display().to_string();
+    repo.write_nook_toml(&SETTINGS.replace("{agent}", &agent));
     repo.commit("initial commit");
     repo
 }
 
-impl Fixture {
+impl Project {
     fn new(agent: &FakeAgent) -> Self {
         Self::in_home(TempHome::new(), agent)
     }
 
     fn in_home(home: TempHome, agent: &FakeAgent) -> Self {
-        let agent = agent.write_to(home.path()).path().to_owned();
-        let repo = registered_repo(&home, "repo", "app", &agent);
-        Self { home, repo, agent }
+        let _ = agent.write_to(home.path());
+        Self::create(home, &[], &SETTINGS.replace("{agent}", "{home}/agent.sh"))
+    }
+
+    /// Registers another project, `name`, whose agent is the script in the directory `agent`.
+    fn add_with_agent(&self, name: &str, agent: &str) -> TestRepo {
+        let agent = format!("{{home}}/{agent}/agent.sh");
+        let settings = SETTINGS.replace("{agent}", &agent);
+        add_project(&self.home, name, name, &[], &settings)
     }
 
     /// Registers another project, `name`, with the same agent.
     fn add_project(&self, name: &str) -> TestRepo {
-        registered_repo(&self.home, name, name, &self.agent)
-    }
-
-    fn command(&self, args: &[&str]) -> Command {
-        self.command_in(self.repo.path(), args)
-    }
-
-    fn command_in(&self, dir: &Path, args: &[&str]) -> Command {
-        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        command.args(args).current_dir(dir);
-        command
-    }
-
-    /// Runs `nook` with `args` and returns what it printed.
-    fn nook(&self, args: &[&str]) -> String {
-        self.nook_in(self.repo.path(), args)
-    }
-
-    /// Runs `nook` with `args` in the repository `dir`.
-    fn nook_in(&self, dir: &Path, args: &[&str]) -> String {
-        let output = self
-            .command_in(dir, args)
-            .output()
-            .expect("nook should run");
-        assert!(output.status.success(), "{}", stderr_of(&output));
-        stdout_of(&output)
+        self.add_with_agent(name, ".")
     }
 
     /// The board on a terminal of the size.
@@ -97,65 +61,17 @@ impl Fixture {
         Terminal::spawn(self.command(&[]), options)
     }
 
+    /// The tasks of `nook status --json`.
+    #[track_caller]
+    fn listed(&self) -> Vec<Value> {
+        let tasks = self.json(&["status", "--json"])["tasks"].take();
+        serde_json::from_value(tasks).expect("it has a list of tasks")
+    }
+
     /// Has the mark of what runs stand still.
     fn turn_the_motion_off(&self) {
         let settings = self.home.nook_dir().join("ui.toml");
         std::fs::write(settings, "[screen]\nmotion = false\n").expect("the file is written");
-    }
-
-    /// Starts the daemon, so that a board does not.
-    fn daemon(&self) -> StopDaemon<'_> {
-        self.nook(&["daemon", "start"]);
-        StopDaemon(&self.home)
-    }
-
-    fn status(&self) -> Vec<Value> {
-        let json = self.nook(&["status", "--json"]);
-        let mut output: Value = serde_json::from_str(&json).expect("the output is JSON");
-        match output["tasks"].take() {
-            Value::Array(tasks) => tasks,
-            other => panic!("{other}"),
-        }
-    }
-
-    fn wait_for_state(&self, id: u64, state: &str) {
-        wait_until(LONG, || {
-            let tasks = self.status();
-            match tasks.iter().find(|task| task["id"] == id) {
-                Some(task) if task["state"] == state => Ok(()),
-                _ => Err(tasks),
-            }
-        });
-    }
-
-    /// Records a task in `state` as the daemon would have. Call it while the
-    /// daemon runs: one that starts ends the active tasks.
-    fn record(&self, state: TaskState, reason: &str) {
-        let nook = NookDir::new(self.home.nook_dir());
-        let project: ProjectName = "app".parse().expect("the name is valid");
-        let mut store = EventStore::create(&nook, &project).expect("the store should open");
-        store
-            .create_task(|id| {
-                let branch = format!("nook/{id}");
-                nook_protocol::event::TaskCreated {
-                    worktree: nook.worktrees(&project).join(branch.replace('/', "-")),
-                    branch,
-                    state,
-                    reason: reason.to_owned(),
-                    prompt: None,
-                    agent: None,
-                    scope: Vec::new(),
-                    interactive: false,
-                    issue: None,
-                    title: None,
-                    by_label: false,
-                    after: Vec::new(),
-                    blocked_by: Vec::new(),
-                    priority: Priority::Normal,
-                    from_file: None,
-                }
-            })
-            .expect("the task should be created");
     }
 }
 
@@ -197,9 +113,9 @@ fn nook_under(shell: &Terminal) -> u32 {
 
 #[test]
 fn the_board_shows_the_tasks_with_the_states_and_the_reasons_of_status_json() {
-    let fixture = Fixture::new(&FakeAgent::new());
+    let fixture = Project::new(&FakeAgent::new());
     fixture.turn_the_motion_off();
-    let _stop = fixture.daemon();
+    fixture.nook(&["daemon", "start"], 0);
     for (state, reason) in [
         (TaskState::Queued, "waiting for a slot"),
         (TaskState::Preparing, "a slot was free"),
@@ -211,9 +127,9 @@ fn the_board_shows_the_tasks_with_the_states_and_the_reasons_of_status_json() {
         (TaskState::Error, "agent: exit code 1"),
         (TaskState::Cleaned, "the worktree was removed"),
     ] {
-        fixture.record(state, reason);
+        fixture.record_task(state, reason);
     }
-    let tasks = fixture.status();
+    let tasks = fixture.listed();
     assert_eq!(tasks.len(), 9, "{tasks:?}");
 
     let terminal = fixture.board(&size(40, 200));
@@ -260,12 +176,12 @@ fn the_board_shows_the_tasks_with_the_states_and_the_reasons_of_status_json() {
 #[test]
 fn the_mark_of_a_running_task_turns_unless_the_motion_is_off() {
     for turns in [true, false] {
-        let fixture = Fixture::new(&FakeAgent::new());
+        let fixture = Project::new(&FakeAgent::new());
         if !turns {
             fixture.turn_the_motion_off();
         }
-        let _stop = fixture.daemon();
-        fixture.record(TaskState::Running, "the agent started");
+        fixture.nook(&["daemon", "start"], 0);
+        fixture.record_task(TaskState::Running, "the agent started");
         // Without room for the list of projects, whose count has a `▸` too.
         let terminal = fixture.board(&size(30, 100));
         wait_for_tasks(&terminal);
@@ -312,17 +228,17 @@ fn cpu_seconds(pid: u32) -> f64 {
 fn cpu_of_an_open_board() {
     const FOR: std::time::Duration = std::time::Duration::from_secs(40);
     let measure = |turns: bool| {
-        let fixture = Fixture::new(&FakeAgent::new());
+        let fixture = Project::new(&FakeAgent::new());
         if !turns {
             fixture.turn_the_motion_off();
         }
-        let _stop = fixture.daemon();
+        fixture.nook(&["daemon", "start"], 0);
         for state in [
             TaskState::Preparing,
             TaskState::Running,
             TaskState::Verifying,
         ] {
-            fixture.record(state, "it works");
+            fixture.record_task(state, "it works");
         }
         let terminal = fixture.board(&size(34, 120));
         wait_for_tasks(&terminal);
@@ -350,9 +266,9 @@ fn cpu_of_an_open_board() {
 #[test]
 fn q_twice_and_a_signal_give_the_terminal_back_as_it_was() {
     for way_out in ["q q", "SIGTERM", "SIGHUP"] {
-        let fixture = Fixture::new(&FakeAgent::new());
-        let _stop = fixture.daemon();
-        let record = SettingsRecord::new(&fixture.home.path().join("settings"));
+        let fixture = Project::new(&FakeAgent::new());
+        fixture.nook(&["daemon", "start"], 0);
+        let record = SettingsRecord::new(&fixture.path("settings"));
         let mut terminal = Terminal::spawn(
             record.wrap(&fixture.command(&[])),
             &TerminalOptions::default(),
@@ -379,21 +295,21 @@ fn q_twice_and_a_signal_give_the_terminal_back_as_it_was() {
 fn a_task_goes_on_after_the_board_is_left_and_ends_passed() {
     let home = TempHome::new();
     let gate = home.path().join("gate");
-    let fixture = Fixture::in_home(
+    let fixture = Project::in_home(
         home,
         &FakeAgent::new()
             .step(Step::WaitForFile(gate.clone()))
             .write("change.txt", "changed\n"),
     );
-    let _stop = fixture.daemon();
-    fixture.nook(&["run", "wait at the gate"]);
+    fixture.nook(&["daemon", "start"], 0);
+    fixture.nook(&["run", "wait at the gate"], 0);
     let mut terminal = fixture.board(&size(30, 120));
     terminal.wait_for_text(LONG, "the agent works");
 
     leave(&terminal);
     terminal.wait_for_exit(LONG);
 
-    let tasks = fixture.status();
+    let tasks = fixture.listed();
     assert_eq!(tasks[0]["state"], "running", "{tasks:?}");
     open_gate(&gate);
     fixture.wait_for_state(1, "passed");
@@ -401,10 +317,10 @@ fn a_task_goes_on_after_the_board_is_left_and_ends_passed() {
 
 #[test]
 fn a_project_that_is_not_shown_is_followed_and_its_tasks_do_not_reach_the_board() {
-    let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&FakeAgent::new().write("change.txt", "changed\n"));
+    fixture.nook(&["daemon", "start"], 0);
     let other = fixture.add_project("other");
-    fixture.nook(&["run", "the task of app"]);
+    fixture.nook(&["run", "the task of app"], 0);
     fixture.wait_for_state(1, "passed");
     // The list beside the board takes 22 columns, so the cards need more than 120.
     let mut terminal = fixture.board(&size(30, 140));
@@ -412,9 +328,9 @@ fn a_project_that_is_not_shown_is_followed_and_its_tasks_do_not_reach_the_board(
 
     // Task 1 of `other` has the same number as the task of `app`, and ends while
     // the board is open.
-    fixture.nook_in(other.path(), &["run", "the task of other"]);
+    fixture.nook_in(other.path(), &["run", "the task of other"], 0);
     wait_until(LONG, || {
-        let json = fixture.nook_in(other.path(), &["status", "--json"]);
+        let json = stdout_of(&fixture.nook_in(other.path(), &["status", "--json"], 0));
         let status: Value = serde_json::from_str(&json).expect("the output is JSON");
         match status["tasks"][0]["state"].as_str() {
             Some("passed") => Ok(()),
@@ -422,7 +338,7 @@ fn a_project_that_is_not_shown_is_followed_and_its_tasks_do_not_reach_the_board(
         }
     });
     // The board is still alive, and still follows `app`.
-    fixture.nook(&["run", "the second task of app"]);
+    fixture.nook(&["run", "the second task of app"], 0);
     terminal.wait_for_text(LONG, "the second task of app");
 
     let screen = terminal.screen_text();
@@ -436,11 +352,11 @@ fn a_project_that_is_not_shown_is_followed_and_its_tasks_do_not_reach_the_board(
 fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_that_needs_you() {
     // The task of `app` ends passed, and that of `other` waits for the user,
     // because its agent changes nothing.
-    let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
-    let _stop = fixture.daemon();
-    let quiet = FakeAgent::new().write_to(&fixture.home.path().join("quiet"));
-    let other = registered_repo(&fixture.home, "other", "other", quiet.path());
-    fixture.nook(&["run", "the task of app"]);
+    let fixture = Project::new(&FakeAgent::new().write("change.txt", "changed\n"));
+    fixture.nook(&["daemon", "start"], 0);
+    let _ = FakeAgent::new().write_to(&fixture.path("quiet"));
+    let other = fixture.add_with_agent("other", "quiet");
+    fixture.nook(&["run", "the task of app"], 0);
     fixture.wait_for_state(1, "passed");
     // 140 columns have room for the list beside the board.
     let terminal = fixture.board(&size(30, 140));
@@ -453,13 +369,13 @@ fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_tha
 
     // A task of the project that is not shown needs the user: the list says it
     // and marks the project, and the board stays that of `app`.
-    fixture.nook_in(other.path(), &["run", "the task of other"]);
+    fixture.nook_in(other.path(), &["run", "the task of other"], 0);
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         (text.contains("●2 other") && text.contains("?1")).then_some(())
     });
     // The list of `app` follows its own events while that board is shown.
-    fixture.nook(&["run", "the second task of app"]);
+    fixture.nook(&["run", "the second task of app"], 0);
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         (text.contains("the second task of app") && text.contains("✓2")).then_some(())
@@ -483,9 +399,9 @@ fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_tha
 
 #[test]
 fn open_details_show_the_gates_and_the_changes_as_soon_as_there_are_any() {
-    let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
-    let _stop = fixture.daemon();
-    fixture.nook(&["run", "change a file"]);
+    let fixture = Project::new(&FakeAgent::new().write("change.txt", "changed\n"));
+    fixture.nook(&["daemon", "start"], 0);
+    fixture.nook(&["run", "change a file"], 0);
     let terminal = fixture.board(&size(30, 120));
 
     terminal.wait_for_text(LONG, "change a file");
@@ -501,18 +417,18 @@ fn open_details_show_the_gates_and_the_changes_as_soon_as_there_are_any() {
 
 #[test]
 fn the_board_says_that_the_daemon_is_lost_and_shows_the_tasks_after_it_returns() {
-    let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
-    let _stop = fixture.daemon();
-    fixture.nook(&["run", "the first"]);
+    let fixture = Project::new(&FakeAgent::new().write("change.txt", "changed\n"));
+    fixture.nook(&["daemon", "start"], 0);
+    fixture.nook(&["run", "the first"], 0);
     fixture.wait_for_state(1, "passed");
     let terminal = fixture.board(&size(30, 120));
     terminal.wait_for_text(LONG, "✓ 1 ");
 
-    fixture.nook(&["daemon", "stop"]);
+    fixture.nook(&["daemon", "stop"], 0);
     terminal.wait_for_text(LONG, "Connection lost");
 
     // The next command starts a daemon, and with it a task.
-    fixture.nook(&["run", "the second"]);
+    fixture.nook(&["run", "the second"], 0);
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         (!text.contains("Connection lost") && text.contains("✓ 1 ") && text.contains("2 "))
@@ -525,8 +441,8 @@ fn the_board_says_that_the_daemon_is_lost_and_shows_the_tasks_after_it_returns()
 
 #[test]
 fn another_key_takes_the_question_back_and_q_twice_leaves() {
-    let fixture = Fixture::new(&FakeAgent::new());
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&FakeAgent::new());
+    fixture.nook(&["daemon", "start"], 0);
     let mut terminal = fixture.board(&size(24, 80));
     terminal.wait_for_text(LONG, "No open tasks");
 
@@ -549,10 +465,10 @@ fn another_key_takes_the_question_back_and_q_twice_leaves() {
 
 #[test]
 fn typed_text_of_another_language_finds_a_task_and_the_cursor_follows_it() {
-    let fixture = Fixture::new(&FakeAgent::new());
-    let _stop = fixture.daemon();
-    fixture.record(TaskState::Failed, "ｶﾞｰﾄﾞの検査");
-    fixture.record(TaskState::Failed, "test: exit code 101");
+    let fixture = Project::new(&FakeAgent::new());
+    fixture.nook(&["daemon", "start"], 0);
+    fixture.record_task(TaskState::Failed, "ｶﾞｰﾄﾞの検査");
+    fixture.record_task(TaskState::Failed, "test: exit code 101");
     let mut terminal = fixture.board(&size(24, 80));
     wait_for_tasks(&terminal);
     terminal.wait_for_text(LONG, "▌✗ 2");
@@ -577,10 +493,10 @@ fn typed_text_of_another_language_finds_a_task_and_the_cursor_follows_it() {
 fn the_colors_follow_the_background_of_the_terminal_and_the_environment() {
     // The mark of a task that failed and the mark of one that passed.
     let colors = |options: TerminalOptions| {
-        let fixture = Fixture::new(&FakeAgent::new());
-        let _stop = fixture.daemon();
-        fixture.record(TaskState::Failed, "test: exit code 101");
-        fixture.record(TaskState::Passed, "all checks passed");
+        let fixture = Project::new(&FakeAgent::new());
+        fixture.nook(&["daemon", "start"], 0);
+        fixture.record_task(TaskState::Failed, "test: exit code 101");
+        fixture.record_task(TaskState::Passed, "all checks passed");
         let terminal = fixture.board(&options);
         wait_for_tasks(&terminal);
         let found = terminal.with_screen(|screen| {
@@ -650,8 +566,8 @@ fn the_colors_follow_the_background_of_the_terminal_and_the_environment() {
 
 #[test]
 fn an_answer_about_the_colors_that_comes_too_late_is_not_typed() {
-    let fixture = Fixture::new(&FakeAgent::new());
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&FakeAgent::new());
+    fixture.nook(&["daemon", "start"], 0);
     let terminal = fixture.board(&size(40, 132).background(None));
     terminal.wait_for_text(LONG, "No open tasks");
     let answers = b"\x1b]10;rgb:ffff/ffff/ffff\x1b\\\x1b]11;rgb:0000/0000/0000\x1b\\";
@@ -671,8 +587,8 @@ fn an_answer_about_the_colors_that_comes_too_late_is_not_typed() {
 
 #[test]
 fn a_key_that_begins_as_an_answer_does_not_wait_for_another_one() {
-    let fixture = Fixture::new(&FakeAgent::new());
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&FakeAgent::new());
+    fixture.nook(&["daemon", "start"], 0);
     let terminal = fixture.board(&size(40, 132));
     terminal.wait_for_text(LONG, "No open tasks");
     let hint = "Press q twice to leave nook.";
@@ -699,8 +615,8 @@ fn keys_of_space(terminal: &Terminal) -> String {
 
 #[test]
 fn a_terminal_that_reports_ctrl_with_a_digit_goes_to_the_project_with_that_number() {
-    let fixture = Fixture::new(&FakeAgent::new());
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&FakeAgent::new());
+    fixture.nook(&["daemon", "start"], 0);
     fixture.add_project("other");
     let terminal = fixture.board(&size(30, 140).exact_keys(true));
     wait_for_board_of(&terminal, "app");
@@ -721,8 +637,8 @@ fn a_terminal_that_reports_ctrl_with_a_digit_goes_to_the_project_with_that_numbe
 
 #[test]
 fn a_terminal_that_does_not_report_ctrl_with_a_digit_keeps_esc_and_goes_with_ctrl_p() {
-    let fixture = Fixture::new(&FakeAgent::new());
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&FakeAgent::new());
+    fixture.nook(&["daemon", "start"], 0);
     fixture.add_project("other");
     let terminal = fixture.board(&size(30, 140));
     wait_for_board_of(&terminal, "app");
@@ -747,8 +663,8 @@ fn a_terminal_that_does_not_report_ctrl_with_a_digit_keeps_esc_and_goes_with_ctr
 #[test]
 fn a_terminal_that_does_not_report_ctrl_with_a_digit_goes_nowhere_with_the_keys_that_look_like_it()
 {
-    let fixture = Fixture::new(&FakeAgent::new());
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&FakeAgent::new());
+    fixture.nook(&["daemon", "start"], 0);
     // Each of the numbers 4 to 7 is there.
     for project in ["b", "c", "d", "e", "f", "g"] {
         fixture.add_project(project);
@@ -788,7 +704,7 @@ fn unregistered() -> (TempHome, TestRepo) {
 
 /// Opens the board in `dir`.
 fn board_in(home: &TempHome, dir: &Path) -> Terminal {
-    let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
+    let mut command = home.command(NOOK);
     command.current_dir(dir);
     Terminal::spawn(command, &size(30, 140))
 }
@@ -809,8 +725,8 @@ fn leave_and_wait(mut terminal: Terminal) {
 }
 
 /// The projects `app` and `other`, of which the board of `other` was open last.
-fn other_was_open_last() -> (Fixture, TestRepo) {
-    let fixture = Fixture::new(&FakeAgent::new());
+fn other_was_open_last() -> (Project, TestRepo) {
+    let fixture = Project::new(&FakeAgent::new());
     let other = fixture.add_project("other");
     let terminal = fixture.board(&size(30, 140));
     wait_for_board_of(&terminal, "app");
@@ -827,8 +743,7 @@ fn registry_of(home: &TempHome) -> Option<String> {
 #[test]
 fn in_a_project_and_in_its_worktree_the_board_of_that_project_is_first() {
     let (fixture, _other) = other_was_open_last();
-    let _stop = StopDaemon(&fixture.home);
-    let worktree = fixture.home.path().join("worktree");
+    let worktree = fixture.path("worktree");
     let path = worktree.to_str().expect("the path is UTF-8");
     fixture.repo.git(&["worktree", "add", "-b", "topic", path]);
 
@@ -842,7 +757,6 @@ fn in_a_project_and_in_its_worktree_the_board_of_that_project_is_first() {
 #[test]
 fn outside_of_a_repository_the_last_open_board_is_first_and_after_its_removal_the_first_one() {
     let (fixture, _other) = other_was_open_last();
-    let _stop = StopDaemon(&fixture.home);
     let outside = fixture.home.path();
 
     let terminal = board_in(&fixture.home, outside);
@@ -851,7 +765,7 @@ fn outside_of_a_repository_the_last_open_board_is_first_and_after_its_removal_th
     assert!(!screen.contains("is not in nook"), "{screen}");
     leave_and_wait(terminal);
 
-    fixture.nook(&["project", "remove", "other"]);
+    fixture.nook(&["project", "remove", "other"], 0);
     let terminal = board_in(&fixture.home, outside);
     wait_for_board_of(&terminal, "app");
     leave_and_wait(terminal);
@@ -859,12 +773,12 @@ fn outside_of_a_repository_the_last_open_board_is_first_and_after_its_removal_th
 
 #[test]
 fn after_a_group_is_gone_the_project_of_the_card_that_was_chosen_there_is_first() {
-    let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&FakeAgent::new().write("change.txt", "changed\n"));
+    fixture.nook(&["daemon", "start"], 0);
     let other = fixture.add_project("other");
-    fixture.nook(&["run", "the task of app", "--wait"]);
-    fixture.nook_in(other.path(), &["run", "the task of other", "--wait"]);
-    fixture.nook(&["group", "add", "shop", "app", "other"]);
+    fixture.nook(&["run", "the task of app", "--wait"], 0);
+    fixture.nook_in(other.path(), &["run", "the task of other", "--wait"], 0);
+    fixture.nook(&["group", "add", "shop", "app", "other"], 0);
     let terminal = fixture.board(&size(30, 140));
     terminal.wait_for_text(LONG, "the task of app");
     terminal.send(b"\x101\r");
@@ -882,12 +796,12 @@ fn after_a_group_is_gone_the_project_of_the_card_that_was_chosen_there_is_first(
     let terminal = board_in(&fixture.home, fixture.home.path());
     terminal.wait_for_text(LONG, "shop group of 2");
     terminal.wait_for_text(LONG, "the task of other");
-    let last = NookDir::new(fixture.home.nook_dir()).last_project();
+    let last = fixture.nook_dir().last_project();
     let last = std::fs::read_to_string(last).expect("it was saved");
     assert!(last.starts_with("other\ngroup "), "{last}");
     choose_other_and_leave(terminal);
 
-    fixture.nook(&["group", "remove", "shop"]);
+    fixture.nook(&["group", "remove", "shop"], 0);
     let terminal = board_in(&fixture.home, fixture.home.path());
     terminal.wait_for_text(LONG, "nook other");
     leave_and_wait(terminal);
@@ -896,8 +810,7 @@ fn after_a_group_is_gone_the_project_of_the_card_that_was_chosen_there_is_first(
 #[test]
 fn in_a_directory_that_was_deleted_the_board_opens() {
     let (fixture, _other) = other_was_open_last();
-    let _stop = StopDaemon(&fixture.home);
-    let gone = fixture.home.path().join("gone");
+    let gone = fixture.path("gone");
     std::fs::create_dir(&gone).expect("the directory should be created");
     let mut command = fixture.home.command("/bin/sh");
     command
@@ -916,8 +829,7 @@ fn in_a_directory_that_was_deleted_the_board_opens() {
 #[test]
 fn in_a_repository_that_git_cannot_read_the_board_opens() {
     let (fixture, _other) = other_was_open_last();
-    let _stop = StopDaemon(&fixture.home);
-    let broken = fixture.home.path().join("broken");
+    let broken = fixture.path("broken");
     std::fs::create_dir(&broken).expect("the directory should be created");
     std::fs::write(broken.join(".git"), "gitdir: /nowhere\n").expect("the file should be written");
 
@@ -930,9 +842,7 @@ fn in_a_repository_that_git_cannot_read_the_board_opens() {
 #[test]
 fn the_board_opens_while_the_folder_of_the_last_project_is_missing() {
     let (fixture, other) = other_was_open_last();
-    let _stop = StopDaemon(&fixture.home);
-    std::fs::rename(other.path(), fixture.home.path().join("moved"))
-        .expect("the folder should be moved");
+    std::fs::rename(other.path(), fixture.path("moved")).expect("the folder should be moved");
 
     let terminal = board_in(&fixture.home, fixture.home.path());
 
@@ -952,8 +862,7 @@ fn the_board_opens_while_the_folder_of_the_last_project_is_missing() {
 #[test]
 fn an_unregistered_repository_shows_the_last_board_and_a_message_and_stays_as_it_is() {
     let (fixture, _other) = other_was_open_last();
-    let _stop = StopDaemon(&fixture.home);
-    let shop = committed_repo(&fixture.home, "code/shop", &fixture.agent);
+    let shop = committed_repo(&fixture.home, "code/shop");
     let before = registry_of(&fixture.home);
 
     let terminal = board_in(&fixture.home, shop.path());
@@ -1038,8 +947,8 @@ fn closed_terminal_fixture() {
 
 #[test]
 fn a_board_ends_if_its_terminal_is_closed_while_it_starts() {
-    let fixture = Fixture::new(&FakeAgent::new());
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&FakeAgent::new());
+    fixture.nook(&["daemon", "start"], 0);
     let output = fixture
         .home
         .command(std::env::current_exe().expect("the test binary has a path"))
@@ -1093,9 +1002,9 @@ fn waiting_agent(home: &TempHome) -> (FakeAgent, PathBuf) {
 
 #[test]
 fn a_repository_is_added_renamed_removed_and_added_again_by_keys_and_its_tasks_are_back() {
-    let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
-    let _stop = fixture.daemon();
-    let shop = committed_repo(&fixture.home, "code/shop", &fixture.agent);
+    let fixture = Project::new(&FakeAgent::new().write("change.txt", "changed\n"));
+    fixture.nook(&["daemon", "start"], 0);
+    let shop = committed_repo(&fixture.home, "code/shop");
     // The list beside the board takes 22 columns more than the cards need.
     let mut terminal = fixture.board(&size(40, 140));
     terminal.wait_for_text(LONG, "No open tasks.");
@@ -1108,9 +1017,9 @@ fn a_repository_is_added_renamed_removed_and_added_again_by_keys_and_its_tasks_a
     type_text(&terminal, "shop");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "Added shop.");
-    fixture.nook_in(shop.path(), &["run", "the task of shop"]);
+    fixture.nook_in(shop.path(), &["run", "the task of shop"], 0);
     wait_until(LONG, || {
-        let json = fixture.nook_in(shop.path(), &["status", "--json"]);
+        let json = stdout_of(&fixture.nook_in(shop.path(), &["status", "--json"], 0));
         let status: Value = serde_json::from_str(&json).expect("the output is JSON");
         match status["tasks"][0]["state"].as_str() {
             Some("passed") => Ok(()),
@@ -1164,9 +1073,9 @@ fn a_repository_is_added_renamed_removed_and_added_again_by_keys_and_its_tasks_a
 fn a_project_with_a_running_task_is_not_removed_and_the_dialog_says_why_until_the_task_ends() {
     let home = TempHome::new();
     let (agent, gate) = waiting_agent(&home);
-    let fixture = Fixture::in_home(home, &agent);
-    let _stop = fixture.daemon();
-    fixture.nook(&["run", "wait at the gate"]);
+    let fixture = Project::in_home(home, &agent);
+    fixture.nook(&["daemon", "start"], 0);
+    fixture.nook(&["run", "wait at the gate"], 0);
     let mut terminal = fixture.board(&size(40, 140));
     terminal.wait_for_text(LONG, "the agent works");
 
@@ -1179,7 +1088,7 @@ fn a_project_with_a_running_task_is_not_removed_and_the_dialog_says_why_until_th
     let screen = terminal.screen_text();
     assert!(screen.contains("Remove app from nook"), "{screen}");
     assert!(!screen.contains("No projects yet."), "{screen}");
-    assert_eq!(fixture.status().len(), 1, "the project stays");
+    assert_eq!(fixture.listed().len(), 1, "the project stays");
 
     open_gate(&gate);
     fixture.wait_for_state(1, "passed");
@@ -1197,9 +1106,9 @@ fn a_project_with_a_running_task_is_not_removed_and_the_dialog_says_why_until_th
 fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_started() {
     let home = TempHome::new();
     let (agent, gate) = waiting_agent(&home);
-    let fixture = Fixture::in_home(home, &agent);
-    let _stop = fixture.daemon();
-    fixture.nook(&["run", "first"]);
+    let fixture = Project::in_home(home, &agent);
+    fixture.nook(&["daemon", "start"], 0);
+    fixture.nook(&["run", "first"], 0);
     let mut terminal = fixture.board(&size(40, 140));
     terminal.wait_for_text(LONG, "the agent works");
 
@@ -1213,8 +1122,12 @@ fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_st
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "task 1  first");
     terminal.send(b"\r");
+    wait_until(LONG, || {
+        let listed = fixture.listed();
+        (listed.len() == 2).then_some(()).ok_or(listed)
+    });
     fixture.wait_for_state(2, "waiting");
-    let second = &fixture.status()[1];
+    let second = &fixture.listed()[1];
     assert_eq!(second["held_back_by"][0]["task"], 1, "{second}");
 
     // The new task is chosen, so its keys are shown.
@@ -1224,7 +1137,7 @@ fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_st
     terminal.send(b"\x1b[C");
     open_gate(&gate);
     wait_until(LONG, || {
-        let tasks = fixture.status();
+        let tasks = fixture.listed();
         match tasks[1]["state"].as_str() {
             Some("waiting" | "queued") | None => Err(tasks),
             Some(_) => Ok(()),
@@ -1235,7 +1148,7 @@ fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_st
     let screen = terminal.screen_text();
     assert!(screen.contains("Change when task 2 starts"), "{screen}");
     assert!(screen.contains("task 1  first"), "{screen}");
-    assert_eq!(fixture.status()[1]["priority"], "normal");
+    assert_eq!(fixture.listed()[1]["priority"], "normal");
 
     terminal.esc_until_gone(LONG, "Change when task 2 starts");
     leave(&terminal);
@@ -1246,11 +1159,11 @@ fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_st
 fn a_project_with_a_queued_task_is_not_removed_and_the_dialog_says_which() {
     let home = TempHome::new();
     let (agent, gate) = waiting_agent(&home);
-    let fixture = Fixture::in_home(home, &agent);
-    let _stop = fixture.daemon();
+    let fixture = Project::in_home(home, &agent);
+    fixture.nook(&["daemon", "start"], 0);
     // Two tasks fill the slots of the project, so that the third one waits.
     for prompt in ["first", "second", "third"] {
-        fixture.nook(&["run", prompt]);
+        fixture.nook(&["run", prompt], 0);
     }
     // The third one can be queued while the first one still prepares.
     fixture.wait_for_state(1, "running");
@@ -1267,11 +1180,11 @@ fn a_project_with_a_queued_task_is_not_removed_and_the_dialog_says_which() {
     let screen = terminal.screen_text();
     assert!(screen.contains("task 1 is running"), "{screen}");
     assert!(screen.contains("Remove app from nook"), "{screen}");
-    assert_eq!(fixture.status().len(), 3, "the project stays");
+    assert_eq!(fixture.listed().len(), 3, "the project stays");
 
     open_gate(&gate);
     terminal.esc_until_gone(LONG, "Remove app from nook");
-    assert_eq!(fixture.status().len(), 3, "the project stays");
+    assert_eq!(fixture.listed().len(), 3, "the project stays");
     leave(&terminal);
     assert!(terminal.wait_for_exit(LONG).success());
 }

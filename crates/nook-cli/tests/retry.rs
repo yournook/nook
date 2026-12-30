@@ -5,21 +5,16 @@
 mod common;
 
 use std::fs;
+use std::ops::Deref;
 use std::path::PathBuf;
-use std::process::{Output, Stdio};
 
-use common::{LONG, StopDaemon, is_alive, pid_in_lock, project};
+use common::LONG;
+use common::project::{FAKE, Project};
 use nook_core::records::note::FORM;
-use nook_core::records::queue::Priority;
-use nook_core::records::store::EventStore;
-use nook_core::records::task::{Task, TaskId, TaskState};
-use nook_core::system::paths::NookDir;
-use nook_protocol::event::{Event, TaskCreated};
+use nook_core::records::task::TaskState;
 use nook_test_support::{
-    AgentScript, FakeAgent, Step, TempHome, TestRepo, git, stderr_of, stdout_of, wait_until,
-    write_executable,
+    AgentScript, FakeAgent, Step, TempHome, git, wait_until, write_executable,
 };
-use rustix::process::{Signal, kill_process};
 use serde_json::{Value, json};
 
 /// A check that passes if the file `code` says `good`.
@@ -28,10 +23,17 @@ const GOOD: &str = "[[gate]]\nname = \"test\"\ncommand = \"grep -qx good code\"\
 /// The registered project `app`. Its agent `fake` does something else each time
 /// it runs, over all tasks.
 struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
+    project: Project,
     agents: Vec<AgentScript>,
     slots: usize,
+}
+
+impl Deref for Fixture {
+    type Target = Project;
+
+    fn deref(&self) -> &Project {
+        &self.project
+    }
 }
 
 impl Fixture {
@@ -52,37 +54,40 @@ impl Fixture {
             home.path().display()
         );
         write_executable(&home.path().join("agent.sh"), &script);
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
-        repo.write("tests/a", "a test\n");
-        let fixture = Self {
+        let settings = Self::settings(slots, config);
+        let project = Project::create(
             home,
-            repo,
-            agents,
-            slots,
-        };
-        fixture.write_config(config);
-        fixture.repo.commit("initial commit");
-        fixture.home.register_project("app", fixture.repo.path());
+            &[(
+                "tests/a", "a test
+",
+            )],
+            &settings,
+        );
         // Some tests commit to the base branch between two runs, and look at what the task changed
         // since it started.
-        let settings = fixture.home.nook_dir().join("nook.toml");
+        let settings = project.home.nook_dir().join("nook.toml");
         fs::write(settings, "[worktree]\ntake_in_base = false\n").expect("it is written");
-        fixture
+        Self {
+            project,
+            agents,
+            slots,
+        }
+    }
+
+    fn settings(slots: usize, config: &str) -> String {
+        format!(
+            "max_parallel = {slots}\n{FAKE}args = [\"{{prompt}}\"]\n\
+             [[agent]]\nname = \"other\"\ncommand = \"/bin/sh\"\n\
+             args = [\"-c\", \"echo good > code\", \"{{prompt}}\"]\n{config}"
+        )
     }
 
     /// Writes `nook.toml` without committing it.
     fn write_config(&self, config: &str) {
         let home = self.home.path().to_string_lossy();
-        let text = format!(
-            "max_parallel = {}\n\
-             [[agent]]\nname = \"fake\"\ncommand = \"{home}/agent.sh\"\nargs = [\"{{prompt}}\"]\n\
-             [[agent]]\nname = \"other\"\ncommand = \"/bin/sh\"\n\
-             args = [\"-c\", \"echo good > code\", \"{{prompt}}\"]\n{}",
-            self.slots,
-            config.replace("{home}", &home),
-        );
-        self.repo.write_nook_toml(&text);
+        let settings = Self::settings(self.slots, config);
+        self.repo
+            .write_nook_toml(&settings.replace("{home}", &home));
     }
 
     /// Changes `nook.toml` on the base branch.
@@ -90,27 +95,6 @@ impl Fixture {
         self.write_config(config);
         self.repo
             .git(&["commit", "-q", "-a", "-m", "change nook.toml"]);
-    }
-
-    fn worktree(&self, id: u64) -> PathBuf {
-        self.home
-            .nook_dir()
-            .join(format!("worktrees/app/nook-{id}"))
-    }
-
-    /// Runs `nook` with `args`, which must exit with `code`.
-    #[track_caller]
-    fn nook(&self, args: &[&str], code: i32) -> Output {
-        let output = self
-            .home
-            .command(env!("CARGO_BIN_EXE_nook"))
-            .args(args)
-            .current_dir(self.repo.path())
-            .stdin(Stdio::null())
-            .output()
-            .expect("nook should run");
-        assert_eq!(output.status.code(), Some(code), "{output:?}");
-        output
     }
 
     /// Runs the next task and waits for its end.
@@ -124,8 +108,8 @@ impl Fixture {
     #[track_caller]
     fn retry(&self, options: &[&str]) -> Value {
         let args = [&["task", "retry", "1"], options].concat();
-        let output = self.nook(&args, 0);
-        assert_eq!(stdout_of(&output), "retrying task 1\n");
+        let output = self.prints(&args);
+        assert_eq!(output, "retrying task 1\n");
         self.wait_until_ended(1);
         self.details(1)
     }
@@ -137,52 +121,10 @@ impl Fixture {
         let (events, state) = (self.events(id), self.task(id).state);
         let id_text = id.to_string();
         let args = [&["task", "retry", &*id_text], options].concat();
-        let output = self.nook(&args, 1);
-        let message = stderr_of(&output);
+        let message = self.refused(&args);
         assert!(message.contains(reason), "{message}");
-        assert_eq!(stdout_of(&output), "");
         assert_eq!(self.events(id), events);
         assert_eq!(self.task(id).state, state);
-    }
-
-    #[track_caller]
-    fn wait_until_ended(&self, id: u64) {
-        wait_until(LONG, || {
-            let state = self.task(id).state;
-            state.is_finished().then_some(()).ok_or(state)
-        });
-    }
-
-    #[track_caller]
-    fn wait_for_state(&self, id: u64, wanted: TaskState) {
-        wait_until(LONG, || {
-            let state = self.task(id).state;
-            (state == wanted).then_some(()).ok_or(state)
-        });
-    }
-
-    /// The `task` of `nook status <id> --json`.
-    #[track_caller]
-    fn details(&self, id: u64) -> Value {
-        let output = self.nook(&["status", &id.to_string(), "--json"], 0);
-        let mut json: Value = serde_json::from_slice(&output.stdout).expect("the output is JSON");
-        json["task"].take()
-    }
-
-    fn store(&self) -> EventStore {
-        EventStore::create(&NookDir::new(self.home.nook_dir()), &project())
-            .expect("the store should open")
-    }
-
-    fn task(&self, id: u64) -> Task {
-        let id = TaskId::new(id).expect("the ID is valid");
-        self.store().task(id).expect("the task should be read")
-    }
-
-    fn events(&self, id: u64) -> Vec<Event> {
-        let id = TaskId::new(id).expect("the ID is valid");
-        let events = self.store().events(id).expect("the events should be read");
-        events.into_iter().map(|recorded| recorded.event).collect()
     }
 
     /// The subjects of the commits that task 1 added to `base`, oldest first.
@@ -217,7 +159,6 @@ fn a_retry_that_fixes_the_check_passes_with_the_commits_of_both_runs() {
     let first = bad().commit("the first run").write("first", "left\n");
     let second = good().step(Step::RecordArgs).commit("the second run");
     let fixture = Fixture::new(&[first, second], GOOD);
-    let _stop = StopDaemon(&fixture.home);
     let base = fixture.repo.head();
     fixture.run(4);
 
@@ -250,7 +191,7 @@ fn a_retry_that_fixes_the_check_passes_with_the_commits_of_both_runs() {
     );
     // Nook tries to push it on its own, which fails without a remote. The rows
     // are the same before that and after.
-    let status = || stdout_of(&fixture.nook(&["status", "1"], 0));
+    let status = || fixture.prints(&["status", "1"]);
     let text = status();
     assert_eq!(fact(&text, "runs"), Some("2"), "{text}");
     assert!(text.contains("\n  agent (run 2)  "), "{text}");
@@ -277,7 +218,6 @@ fn a_test_that_the_first_run_deleted_still_needs_review() {
     let protect = "[[protect]]\npaths = [\"tests\"]\nreason = \"people write the tests\"\n";
     let first = bad().step(Step::delete("tests/a"));
     let fixture = Fixture::new(&[first, good()], &format!("{protect}{GOOD}"));
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
 
     let details = fixture.retry(&[]);
@@ -308,7 +248,6 @@ fn a_rejected_task_is_retried_with_a_text_after_the_first_prompt() {
         ],
         "[[gate]]\nname = \"test\"\ncommand = \"test ! -e stop\"\n",
     );
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(6);
     fixture.assert_refused(1, &[], "task 1 is needs_review");
     fixture.nook(&["task", "reject", "1", "--reason", "nothing changed"], 0);
@@ -330,7 +269,7 @@ fn a_rejected_task_is_retried_with_a_text_after_the_first_prompt() {
     assert_eq!(prompts, ["a prompt", "change something"]);
     // The decision was about the change before the retry.
     assert_eq!(details["decision"], Value::Null);
-    let text = stdout_of(&fixture.nook(&["status", "1"], 0));
+    let text = fixture.prints(&["status", "1"]);
     let asked = "\nasked by the user, for run 1\n  a prompt\n\n\
                  asked by the user, for run 2\n  change something\n";
     assert!(text.contains(asked), "{text}");
@@ -347,7 +286,6 @@ fn a_task_whose_setup_failed_runs_to_its_end_once_setup_is_fixed() {
         &[good()],
         &config("\".env\", \".secret\"", "touch half; exit 3"),
     );
-    let _stop = StopDaemon(&fixture.home);
     // Not committed, so git does not ignore the copies.
     for name in [".env", ".secret"] {
         fixture.repo.write(name, "OLD=1\n");
@@ -384,7 +322,6 @@ fn a_task_whose_setup_failed_runs_to_its_end_once_setup_is_fixed() {
 #[test]
 fn a_task_whose_branch_could_not_be_created_starts_over() {
     let fixture = Fixture::new(&[good()], GOOD);
-    let _stop = StopDaemon(&fixture.home);
     fixture.repo.git(&["branch", "taken"]);
     fixture.nook(&["run", "a prompt", "--branch", "taken", "--wait"], 5);
     assert!(
@@ -405,7 +342,6 @@ fn changes_left_in_a_prepared_worktree_are_kept_and_setup_does_not_run_again() {
     let config =
         format!("[worktree]\ncopy = [\".env\"]\nsetup = \"echo run >> '{{home}}/setups'\"\n{GOOD}");
     let fixture = Fixture::new(&[first, good()], &config);
-    let _stop = StopDaemon(&fixture.home);
     fixture.repo.write(".env", "A=1\n");
     let base = fixture.repo.head();
     fixture.run(5);
@@ -423,12 +359,12 @@ fn changes_left_in_a_prepared_worktree_are_kept_and_setup_does_not_run_again() {
     assert_eq!(details["state"], "passed", "{details:#}");
     assert_eq!(details["diff"]["base_commit"], base);
     assert_eq!(changed(&details), ["code", "note", "partial"]);
-    let setups = fs::read_to_string(fixture.home.path().join("setups")).expect("setup ran");
+    let setups = fs::read_to_string(fixture.path("setups")).expect("setup ran");
     assert_eq!(setups, "run\n");
     let env = fs::read_to_string(fixture.worktree(1).join(".env")).expect("the copy is there");
     assert_eq!(env, "A=2\n");
     // The edited copy is somebody's work.
-    let refused = stderr_of(&fixture.nook(&["task", "clean", "1"], 1));
+    let refused = fixture.refused(&["task", "clean", "1"]);
     assert!(refused.contains("?? .env"), "{refused}");
 }
 
@@ -437,7 +373,6 @@ fn a_copy_that_a_person_edited_after_setup_failed_is_kept() {
     let config =
         |setup: &str| format!("[worktree]\ncopy = [\".env\"]\nsetup = \"{setup}\"\n{GOOD}");
     let fixture = Fixture::new(&[good()], &config("exit 3"));
-    let _stop = StopDaemon(&fixture.home);
     fixture.repo.write(".env", "A=1\n");
     fixture.run(5);
     fs::write(fixture.worktree(1).join(".env"), "A=2\n").expect("written");
@@ -447,7 +382,7 @@ fn a_copy_that_a_person_edited_after_setup_failed_is_kept() {
 
     assert_eq!(details["state"], "passed", "{details:#}");
     assert_eq!(changed(&details), ["code"]);
-    let refused = stderr_of(&fixture.nook(&["task", "clean", "1"], 1));
+    let refused = fixture.refused(&["task", "clean", "1"]);
     assert!(refused.contains("?? .env"), "{refused}");
 }
 
@@ -461,7 +396,7 @@ fn with_full_slots(agents: &[FakeAgent]) -> (Fixture, PathBuf) {
     let fixture = Fixture::in_home(home, &agents, 1, GOOD);
     fixture.run(4);
     fixture.nook(&["run", "a second prompt"], 0);
-    fixture.wait_for_state(2, TaskState::Running);
+    fixture.wait_for_state(2, "running");
     (fixture, hold)
 }
 
@@ -469,12 +404,11 @@ fn with_full_slots(agents: &[FakeAgent]) -> (Fixture, PathBuf) {
 fn a_retry_at_the_limit_waits_behind_the_tasks_that_were_queued_before() {
     // The third run is that of task 3, and the fourth the retry.
     let (fixture, hold) = with_full_slots(&[good(), good().step(Step::RecordArgs)]);
-    let _stop = StopDaemon(&fixture.home);
     fixture.nook(&["run", "a third prompt"], 0);
 
-    let output = fixture.nook(&["task", "retry", "1", "--prompt", "again"], 0);
+    let output = fixture.prints(&["task", "retry", "1", "--prompt", "again"]);
 
-    assert_eq!(stdout_of(&output), "queued task 1 for a retry\n");
+    assert_eq!(output, "queued task 1 for a retry\n");
     let details = fixture.details(1);
     assert_eq!(details["state"], "queued");
     assert_eq!(
@@ -493,15 +427,14 @@ fn a_retry_at_the_limit_waits_behind_the_tasks_that_were_queued_before() {
 #[test]
 fn a_task_that_is_queued_for_a_retry_is_cleaned_with_its_worktree() {
     let (fixture, hold) = with_full_slots(&[]);
-    let _stop = StopDaemon(&fixture.home);
     fixture.nook(&["task", "retry", "1"], 0);
     fs::write(fixture.worktree(1).join("untracked"), "x\n").expect("written");
-    let refused = stderr_of(&fixture.nook(&["task", "clean", "1"], 1));
+    let refused = fixture.refused(&["task", "clean", "1"]);
     assert!(refused.contains("?? untracked"), "{refused}");
     assert_eq!(fixture.task(1).state, TaskState::Queued);
     fs::remove_file(fixture.worktree(1).join("untracked")).expect("removed");
 
-    let output = stdout_of(&fixture.nook(&["task", "clean", "1"], 0));
+    let output = fixture.prints(&["task", "clean", "1"]);
 
     assert!(output.contains("kept the branch nook/1"), "{output}");
     assert_eq!(fixture.task(1).state, TaskState::Cleaned);
@@ -515,14 +448,8 @@ fn a_task_that_is_queued_for_a_retry_is_cleaned_with_its_worktree() {
 #[test]
 fn a_queued_retry_survives_the_daemon() {
     let (fixture, _hold) = with_full_slots(&[good()]);
-    let _stop = StopDaemon(&fixture.home);
     fixture.nook(&["task", "retry", "1"], 0);
-    let daemon = pid_in_lock(&fixture.home).expect("a daemon should run");
-
-    kill_process(daemon, Signal::KILL).expect("SIGKILL should be sent");
-    wait_until(LONG, || {
-        (!is_alive(daemon)).then_some(()).ok_or("still alive")
-    });
+    fixture.kill_daemon();
     fixture.nook(&["daemon", "start"], 0);
 
     fixture.wait_until_ended(1);
@@ -533,9 +460,7 @@ fn a_queued_retry_survives_the_daemon() {
 #[test]
 fn a_task_in_any_other_state_is_refused() {
     let fixture = Fixture::new(&[], GOOD);
-    let _stop = StopDaemon(&fixture.home);
     fixture.nook(&["daemon", "start"], 0);
-    let nook = NookDir::new(fixture.home.nook_dir());
     for state in [
         TaskState::Queued,
         TaskState::Preparing,
@@ -545,28 +470,7 @@ fn a_task_in_any_other_state_is_refused() {
         TaskState::Passed,
         TaskState::Cleaned,
     ] {
-        let created = |id| {
-            let branch = format!("nook/{id}");
-            TaskCreated {
-                worktree: nook.worktrees(&project()).join(branch.replace('/', "-")),
-                branch,
-                state,
-                reason: "recorded by the test".to_owned(),
-                prompt: Some("a prompt".to_owned()),
-                agent: Some("fake".to_owned()),
-                interactive: false,
-                issue: None,
-                title: None,
-                by_label: false,
-                after: Vec::new(),
-                blocked_by: Vec::new(),
-                priority: Priority::Normal,
-                from_file: None,
-                scope: Vec::new(),
-            }
-        };
-        let task = fixture.store().create_task(created);
-        let id = task.expect("the task should be created").id.get();
+        let id = fixture.record_task(state, "recorded by the test");
 
         fixture.assert_refused(
             id,
@@ -579,7 +483,6 @@ fn a_task_in_any_other_state_is_refused() {
 #[test]
 fn another_agent_runs_and_is_the_one_of_the_next_retry() {
     let fixture = Fixture::new(&[bad()], GOOD);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     fixture.assert_refused(1, &["--agent", "nobody"], "no agent named \"nobody\"");
 
@@ -597,7 +500,7 @@ fn another_agent_runs_and_is_the_one_of_the_next_retry() {
         agents(&details),
         [(json!(1), json!("fake")), (json!(2), json!("other"))]
     );
-    let text = stdout_of(&fixture.nook(&["status", "1"], 0));
+    let text = fixture.prints(&["status", "1"]);
     assert!(
         text.contains("\nagents\n  run 1  fake\n  run 2  other\n"),
         "{text}"
@@ -608,7 +511,6 @@ fn another_agent_runs_and_is_the_one_of_the_next_retry() {
 fn the_agent_of_the_last_run_is_the_default() {
     let failing = "[[gate]]\nname = \"test\"\ncommand = \"false\"\n";
     let fixture = Fixture::new(&[bad()], failing);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     fixture.retry(&["--agent", "other", "--prompt", "another prompt"]);
 
@@ -623,7 +525,6 @@ fn the_agent_of_the_last_run_is_the_default() {
 #[test]
 fn a_worktree_that_is_gone_or_on_another_branch_is_refused() {
     let fixture = Fixture::new(&[bad()], GOOD);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     let worktree = fixture.worktree(1);
 
@@ -647,7 +548,6 @@ fn a_check_that_passes_on_the_same_commit_after_a_retry_needs_review() {
     let flaky = "[[gate]]\nname = \"test\"\n\
                  command = \"test -e '{home}/ran' || { touch '{home}/ran'; exit 1; }\"\n";
     let fixture = Fixture::new(&[good(), FakeAgent::new()], flaky);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
 
     let details = fixture.retry(&[]);
@@ -660,14 +560,13 @@ fn a_check_that_passes_on_the_same_commit_after_a_retry_needs_review() {
 fn a_recheck_does_not_take_the_commit_from_before_a_retry() {
     let failing = FakeAgent::new().write("code", "good\n").exit(7);
     let fixture = Fixture::new(&[bad(), failing], GOOD);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
 
     let details = fixture.retry(&[]);
 
     assert_eq!(details["state"], "error");
     assert_eq!(details["commit"], Value::Null);
-    let message = stderr_of(&fixture.nook(&["task", "recheck", "1"], 1));
+    let message = fixture.refused(&["task", "recheck", "1"]);
     assert!(message.contains("has no recorded commit"), "{message}");
 }
 
@@ -678,10 +577,9 @@ fn a_retry_is_no_changed_ref_for_a_task_that_runs_meanwhile() {
     let holding = good().step(Step::WaitForFile(hold.clone()));
     let again = FakeAgent::new().write("code", "still bad\n");
     let fixture = Fixture::in_home(home, &[bad(), holding, again], 2, GOOD);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     fixture.nook(&["run", "a second prompt"], 0);
-    fixture.wait_for_state(2, TaskState::Running);
+    fixture.wait_for_state(2, "running");
     // The agent has started once it has written its file, after the snapshot.
     wait_until(LONG, || {
         let code = fixture.worktree(2).join("code");
@@ -703,7 +601,6 @@ fn a_retry_is_no_changed_ref_for_a_task_that_runs_meanwhile() {
 fn the_scope_of_the_task_applies_to_the_changes_of_every_run() {
     let first = bad().write("outside", "x\n");
     let fixture = Fixture::new(&[first, good()], GOOD);
-    let _stop = StopDaemon(&fixture.home);
     fixture.nook(&["run", "a prompt", "--scope", "code", "--wait"], 4);
 
     let details = fixture.retry(&[]);
@@ -721,7 +618,6 @@ fn a_retry_does_not_hide_what_changed_while_an_earlier_agent_ran() {
         .exit(7);
     let gate = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
     let fixture = Fixture::new(&[failing, good()], gate);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(5);
     // The changed setting stopped the project.
     fixture.nook(&["project", "start"], 0);
@@ -753,7 +649,6 @@ fn a_dropped_task_goes_on_from_its_branch_in_a_new_worktree() {
         &[first.step(Step::Exit(1)), second],
         &format!("[worktree]\nsetup = \"echo run >> {{home}}/setups\"\n{GOOD}"),
     );
-    let _stop = StopDaemon(&fixture.home);
     let base = fixture.repo.head();
     fixture.run(5);
     fixture.nook(&["task", "drop", "1"], 0);
@@ -775,7 +670,7 @@ fn a_dropped_task_goes_on_from_its_branch_in_a_new_worktree() {
     let left = fs::read_to_string(fixture.worktree(1).join("left")).expect("the file is there");
     assert_eq!(left, "uncommitted\n");
     // The new worktree was prepared too.
-    let setups = fs::read_to_string(fixture.home.path().join("setups")).expect("setup ran");
+    let setups = fs::read_to_string(fixture.path("setups")).expect("setup ran");
     assert_eq!(setups, "run\nrun\n");
 
     // It can be dropped again.
@@ -787,7 +682,6 @@ fn a_dropped_task_goes_on_from_its_branch_in_a_new_worktree() {
 #[test]
 fn a_dropped_task_without_its_branch_is_refused() {
     let fixture = Fixture::new(&[bad()], GOOD);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     fixture.nook(&["task", "drop", "1"], 0);
     fixture.repo.git(&["branch", "-D", "nook/1"]);

@@ -5,17 +5,14 @@
 mod common;
 
 use std::fs;
+use std::ops::Deref;
 use std::os::unix::fs::MetadataExt as _;
 
-use common::{LONG, StopDaemon, bash, task_id};
-use nook_client::Attempt;
-use nook_core::records::store::EventStore;
-use nook_core::records::task::{Task, TaskId, TaskState};
-use nook_core::service::protocol::Request;
-use nook_core::system::paths::NookDir;
-use nook_test_support::{
-    Cli, FakeCli, TempHome, TestRepo, stderr_of, stdout_of, wait_until, write_executable,
-};
+use common::bash;
+use common::project::Project;
+use nook_core::records::task::TaskState;
+use nook_core::service::protocol::Response;
+use nook_test_support::{Cli, FakeCli, TempHome, write_executable};
 use serde_json::{Value, json};
 
 /// The registered project `app`. Its agent `claude` has a sandbox, `open` has none, and the
@@ -23,10 +20,17 @@ use serde_json::{Value, json};
 /// are the same fake Claude Code. `codex` is a fake Codex with a sandbox that reaches no host
 /// and opens one directory.
 struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
+    project: Project,
     claude: FakeCli,
     codex: FakeCli,
+}
+
+impl Deref for Fixture {
+    type Target = Project;
+
+    fn deref(&self) -> &Project {
+        &self.project
+    }
 }
 
 impl Fixture {
@@ -40,8 +44,6 @@ impl Fixture {
             write_executable(&bin.join(program), "#!/bin/sh\n");
         }
         let path = std::env::var("PATH").expect("PATH is set");
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
         let agent = |name: &str, args: &str, sandbox: &str| {
             format!(
                 "[[agent]]\nname = \"{name}\"\nkind = \"claude-code\"\ncommand = \"{}\"\n\
@@ -58,62 +60,37 @@ impl Fixture {
             + &agent("open", "", "")
             + &agent("leaky", leaks, on)
             + &agent("home", "", home_is_open);
-        repo.write_nook_toml(&format!(
+        let settings = format!(
             "{agents}[[agent]]\nname = \"codex\"\nkind = \"codex\"\ncommand = \"{}\"\n\
              args = ['exec', '--sandbox', 'workspace-write', '--', '{{prompt}}']\nsandbox = true\n\
              sandbox_write = ['~/.cache/tool']\n\
              [[gate]]\nname = \"test\"\ncommand = \"true\"\n[env]\nPATH = '{}:{path}'\n",
             codex.path().display(),
             bin.display()
-        ));
-        repo.commit("initial commit");
-        home.register_project("app", repo.path());
+        );
+        let project = Project::create(home, &[], &settings);
         Self {
-            home,
-            repo,
+            project,
             claude,
             codex,
         }
     }
 
-    /// Runs a task with `agent`, which writes a file if it starts.
-    fn run(&self, agent: &str) {
+    /// Runs a task with `agent`, which writes a file if it starts, and which must exit with `code`.
+    #[track_caller]
+    fn run(&self, agent: &str, code: i32) {
         for cli in [&self.claude, &self.codex] {
             cli.will_call(&[bash("echo done > work")]);
         }
-        self.nook(&["run", "--wait", "--agent", agent, "do it"]);
-    }
-
-    fn nook(&self, args: &[&str]) -> String {
-        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        let output = command.args(args).current_dir(self.repo.path()).output();
-        let output = output.expect("nook should run");
-        stdout_of(&output) + &stderr_of(&output)
-    }
-
-    fn task(&self, id: TaskId) -> Task {
-        let nook = NookDir::new(self.home.nook_dir());
-        let project = "app".parse().expect("the name is valid");
-        let store = EventStore::open(&nook, &project).expect("the store should open");
-        store.task(id).expect("the task is read")
+        self.nook(&["run", "--wait", "--agent", agent, "do it"], code);
     }
 
     /// Talks with the agent of task 1 until it ends.
     fn talk(&self) {
         self.claude.will_call(&[bash("echo more > work")]);
-        let nook = NookDir::new(self.home.nook_dir());
-        let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(&nook) else {
-            panic!("the daemon should answer");
-        };
-        let started = connection.request_task(&Request::StartConversation {
-            project: "app".parse().expect("the name is valid"),
-            task: task_id(1),
-        });
-        started.expect("the conversation should start");
-        wait_until(LONG, || {
-            let state = self.task(task_id(1)).state;
-            state.is_finished().then_some(()).ok_or(state)
-        });
+        let started = self.start_conversation(1);
+        assert!(matches!(started, Response::Task(_)), "{started:?}");
+        self.wait_until_ended(1);
     }
 
     /// The directory that the sandboxes open. It does not exist yet.
@@ -136,7 +113,6 @@ impl Fixture {
 #[test]
 fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
     let user = { fs::metadata(fixture.home.path()) }
         .expect("the home exists")
         .uid();
@@ -163,13 +139,13 @@ fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
         },
     });
 
-    fixture.run("claude");
-    assert_eq!(fixture.task(task_id(1)).state, TaskState::Passed);
+    fixture.run("claude", 0);
+    assert_eq!(fixture.task(1).state, TaskState::Passed);
     assert_eq!(fixture.sandbox("1"), on);
     fixture.talk();
     assert_eq!(fixture.sandbox("1/run-2"), on);
 
-    let status = fixture.nook(&["status", "1"]);
+    let status = fixture.prints(&["status", "1"]);
     for run in ["run 1", "run 2"] {
         let shown = format!(
             "added by Nook for the agent of {run}\n  a sandbox for its commands, which reach \
@@ -177,10 +153,9 @@ fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
         );
         assert!(status.contains(&shown), "{status}");
     }
-    let json: Value =
-        serde_json::from_str(&fixture.nook(&["status", "1", "--json"])).expect("it is JSON");
+    let details = fixture.details(1);
     assert_eq!(
-        json["task"]["agent_runs"][0]["added"]["sandbox"],
+        details["agent_runs"][0]["added"]["sandbox"],
         json!({
             "hosts": ["crates.io", "*.example.com"],
             "write": ["~/.cache/tool"],
@@ -193,19 +168,17 @@ fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
 #[test]
 fn codex_gets_its_sandbox_in_the_arguments_and_the_details_show_it() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
 
-    fixture.run("codex");
+    fixture.run("codex", 6);
 
     let results = fixture.codex.results().expect("the agent ran");
     assert_eq!(results.len(), 1);
-    let status = fixture.nook(&["status", "1"]);
+    let status = fixture.prints(&["status", "1"]);
     let shown = "a sandbox for its commands, which reach no host and can also write in \
                  ~/.cache/tool\n";
     assert!(status.contains(shown), "{status}");
-    let json: Value =
-        serde_json::from_str(&fixture.nook(&["status", "1", "--json"])).expect("it is JSON");
-    let added = json["task"]["agent_runs"][0]["added"]["args"].to_string();
+    let details = fixture.details(1);
+    let added = details["agent_runs"][0]["added"]["args"].to_string();
     let sandbox = json!([
         "--sandbox",
         "workspace-write",
@@ -226,13 +199,12 @@ fn codex_gets_its_sandbox_in_the_arguments_and_the_details_show_it() {
 #[test]
 fn an_agent_without_the_setting_has_no_sandbox_and_the_details_say_so() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
 
-    fixture.run("open");
+    fixture.run("open", 0);
 
-    assert_eq!(fixture.task(task_id(1)).state, TaskState::Passed);
+    assert_eq!(fixture.task(1).state, TaskState::Passed);
     assert_eq!(fixture.sandbox("1"), Value::Null);
-    let status = fixture.nook(&["status", "1"]);
+    let status = fixture.prints(&["status", "1"]);
     let shown = "added by Nook for the agent\n  no sandbox\n";
     assert!(status.contains(shown), "{status}");
 }
@@ -240,11 +212,10 @@ fn an_agent_without_the_setting_has_no_sandbox_and_the_details_say_so() {
 #[test]
 fn an_agent_whose_settings_let_commands_out_of_the_sandbox_does_not_start() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
 
-    fixture.run("leaky");
+    fixture.run("leaky", 5);
 
-    let task = fixture.task(task_id(1));
+    let task = fixture.task(1);
     assert_eq!(task.state, TaskState::Error);
     let reason = "the agent cannot start: `sandbox.excludedCommands` in its settings lets \
                   commands run outside of the sandbox";
@@ -255,11 +226,10 @@ fn an_agent_whose_settings_let_commands_out_of_the_sandbox_does_not_start() {
 #[test]
 fn an_agent_whose_sandbox_would_open_the_data_of_nook_does_not_start() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
 
-    fixture.run("home");
+    fixture.run("home", 5);
 
-    let task = fixture.task(task_id(1));
+    let task = fixture.task(1);
     assert_eq!(task.state, TaskState::Error);
     let reason = "the agent cannot start: `sandbox_write` of its [[agent]] has \"~/.nook\", which \
                   would let commands change ";

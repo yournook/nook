@@ -4,25 +4,15 @@
 mod common;
 
 use std::fs;
-use std::process::Command;
 
-use common::{LONG, StopDaemon, fail, is_alive, pid_in_lock, succeed};
-use nook_test_support::{
-    TempHome, Terminal, TerminalOptions, TestRepo, fakes, wait_until, write_executable,
-};
+use common::project::Project;
+use common::{LONG, fail, is_alive, pid_in_lock};
+use nook_test_support::{TempHome, Terminal, TerminalOptions, fakes, wait_until, write_executable};
 use rustix::process::{Pid, Signal, kill_process};
-use serde_json::Value;
 
 const NOOK: &str = env!("CARGO_BIN_EXE_nook");
 
-/// The project `app`, whose agent is `lead` of `nook-fakes`. That says what it does for each line that
-/// a person types.
-struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-}
-
-impl Fixture {
+impl Project {
     fn new() -> Self {
         Self::with("\"--\"")
     }
@@ -33,54 +23,25 @@ impl Fixture {
         let agent = home.path().join("claude");
         let runs = format!("#!/bin/sh\nexec '{}' lead \"$@\"\n", fakes());
         write_executable(&agent, &runs);
-        let repo = TestRepo::init(home.path().join("app"));
-        repo.set_user();
-        repo.write_nook_toml(&format!(
-            "[[agent]]\nname = \"claude\"\nkind = \"claude-code\"\ncommand = \"{}\"\n\
-             args = [\"--\", \"{{prompt}}\"]\ninteractive_args = [{args}, \"{{prompt}}\"]\n",
-            agent.display(),
-        ));
-        repo.commit("initial commit");
-        home.register_project("app", repo.path());
-        Self { home, repo }
-    }
-
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = self.home.command(NOOK);
-        command
-            .args(args)
-            .env("SHELL", "/bin/sh")
-            .current_dir(self.repo.path());
-        command
-    }
-
-    #[track_caller]
-    fn nook(&self, args: &[&str]) -> String {
-        let output = self.command(args).output();
-        succeed(&output.expect("nook should run"))
+        let settings = format!(
+            "[[agent]]
+name = \"claude\"
+kind = \"claude-code\"
+command = \"{{home}}/claude\"
+\
+             args = [\"--\", \"{{prompt}}\"]
+interactive_args = [{args}, \"{{prompt}}\"]
+"
+        );
+        Self::create(home, &[], &settings)
     }
 
     /// `nook lead`, once the terminal shows `text`.
     #[track_caller]
     fn talk(&self, text: &str) -> Terminal {
-        let options = TerminalOptions::default().size(40, 240);
-        let terminal = Terminal::spawn(self.command(&["lead"]), &options);
+        let terminal = self.open(&["lead"], 40, 240);
         terminal.wait_for_text(LONG, text);
         terminal
-    }
-
-    #[track_caller]
-    fn wait_for_state(&self, expected: &str) {
-        wait_until(LONG, || {
-            let status = self.nook(&["status", "1", "--json"]);
-            let status: Value = serde_json::from_str(&status).expect("the output is JSON");
-            let state = status["task"]["state"].as_str().map(str::to_owned);
-            if state.as_deref() == Some(expected) {
-                Ok(())
-            } else {
-                Err(state)
-            }
-        });
     }
 }
 
@@ -102,9 +63,8 @@ fn leaves(mut terminal: Terminal) -> String {
 
 #[test]
 fn a_person_talks_with_the_lead_leaves_it_comes_back_and_begins_anew() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
-    let nothing = fixture.nook(&["lead", "clear"]);
+    let fixture = Project::new();
+    let nothing = fixture.prints(&["lead", "clear"]);
     assert_eq!(nothing, "there is no conversation with the lead of app\n");
     let terminal = fixture.talk("is new");
     // It is in the project itself, as if the person had started it.
@@ -128,7 +88,7 @@ fn a_person_talks_with_the_lead_leaves_it_comes_back_and_begins_anew() {
 
     // It is cleared for whoever talks.
     let mut terminal = fixture.talk("goes on");
-    let cleared = fixture.nook(&["lead", "clear"]);
+    let cleared = fixture.prints(&["lead", "clear"]);
     let says = "ended the conversation with the lead of app; the next one is new\n";
     assert_eq!(cleared, says);
     terminal.wait_for_exit(LONG);
@@ -137,43 +97,40 @@ fn a_person_talks_with_the_lead_leaves_it_comes_back_and_begins_anew() {
 
 #[test]
 fn a_lead_makes_a_task_and_decides_about_it_after_its_program_has_asked() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new();
     let terminal = fixture.talk("is new");
     asks(&terminal, &format!("run '{NOOK}' run 'Fix it'"));
-    fixture.wait_for_state("needs_review");
+    fixture.wait_for_state(1, "needs_review");
     asks(
         &terminal,
         &format!("run '{NOOK}' task approve 1 --reason fine"),
     );
-    fixture.wait_for_state("passed");
+    fixture.wait_for_state(1, "passed");
     asks(&terminal, &format!("run '{NOOK}' task drop 1"));
-    fixture.wait_for_state("dropped");
+    fixture.wait_for_state(1, "dropped");
     leaves(terminal);
 }
 
 #[test]
 fn a_lead_whose_program_does_not_ask_decides_nothing_and_names_the_command() {
-    let fixture = Fixture::with("\"--permission-mode\", \"dontAsk\", \"--\"");
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::with("\"--permission-mode\", \"dontAsk\", \"--\"");
     let terminal = fixture.talk("is new");
     asks(&terminal, &format!("run '{NOOK}' run 'Fix it'"));
-    fixture.wait_for_state("needs_review");
+    fixture.wait_for_state(1, "needs_review");
     asks(&terminal, &format!("run '{NOOK}' task approve 1"));
     let screen = terminal.screen_text();
     let says = "they can run `nook task approve 1` in another terminal";
     assert!(screen.contains(says), "{screen}");
-    fixture.wait_for_state("needs_review");
+    fixture.wait_for_state(1, "needs_review");
     // A person can.
-    fixture.nook(&["task", "approve", "1"]);
+    fixture.nook(&["task", "approve", "1"], 0);
     leaves(terminal);
 }
 
 /// `docs/terminal-ui/lead.md`
 #[test]
 fn a_person_talks_with_the_lead_in_the_terminal_ui_and_clears_it() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new();
     let options = TerminalOptions::default().size(40, 132);
     let mut screen = Terminal::spawn(fixture.command(&[]), &options);
     screen.wait_for_text(LONG, "No open tasks.");
@@ -201,14 +158,13 @@ fn a_person_talks_with_the_lead_in_the_terminal_ui_and_clears_it() {
 
 #[test]
 fn after_a_daemon_was_killed_the_conversation_goes_on_and_nothing_runs_twice() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new();
     let mut terminal = fixture.talk("is new");
     asks(&terminal, "hello");
     // It ignores that its terminal is gone, as a program can.
     terminal
         .send(b"run trap '' HUP; echo $$ > \"$HOME/p\"; mv \"$HOME/p\" \"$HOME/pid\"; sleep 600\r");
-    let file = fixture.home.path().join("pid");
+    let file = fixture.path("pid");
     let pid = wait_until(LONG, || fs::read_to_string(&file));
     let pid = Pid::from_raw(pid.trim().parse().unwrap()).unwrap();
     let daemon = pid_in_lock(&fixture.home).expect("the daemon runs");
@@ -226,8 +182,7 @@ fn after_a_daemon_was_killed_the_conversation_goes_on_and_nothing_runs_twice() {
 
 #[test]
 fn nobody_talks_without_a_terminal() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new();
     fail(
         &fixture
             .command(&["lead"])

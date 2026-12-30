@@ -418,7 +418,9 @@ pub(crate) fn events_of(keys: Sequence) -> Vec<KeyEvent> {
 /// The default key of `action`, or the second one of two.
 #[cfg(test)]
 pub(crate) fn default_of(action: KeyAction) -> KeyEvent {
-    *events_of(Keys::default().of(action)[0]).last().unwrap()
+    // Tests ask for it thousands of times.
+    static KEYS: std::sync::LazyLock<Keys> = std::sync::LazyLock::new(Keys::default);
+    *events_of(KEYS.of(action)[0]).last().unwrap()
 }
 
 /// The default key of something that is done to a task.

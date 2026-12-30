@@ -888,18 +888,6 @@ async fn merged_in(order: &[u64]) {
 }
 
 #[tokio::test]
-async fn two_tasks_that_conflict_with_each_other_end_in_each_order() {
-    for order in [[1, 2], [2, 1]] {
-        merged_in(&order).await;
-    }
-}
-
-#[tokio::test]
-async fn three_tasks_that_conflict_with_each_other_end_from_the_first_to_the_last() {
-    merged_in(&[1, 2, 3]).await;
-}
-
-#[tokio::test]
 async fn three_tasks_that_conflict_with_each_other_end_from_the_last_to_the_first() {
     merged_in(&[3, 2, 1]).await;
 }

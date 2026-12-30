@@ -15,11 +15,8 @@ use crate::task_git::TaskGit;
 /// The arguments of Git that decide which files a checkout has.
 type Mode = &'static [&'static str];
 
-/// What leaves out `other`, with cone mode and without it.
-const MODES: [Mode; 2] = [
-    &["sparse-checkout", "set", "--cone", "src"],
-    &["sparse-checkout", "set", "--no-cone", "/*", "!/other/"],
-];
+/// What leaves out `other`. The tests of `task_git::sparse` have the patterns without cone mode too.
+const SPARSE: Mode = &["sparse-checkout", "set", "--cone", "src"];
 
 const MORE: &str = "echo more > added";
 
@@ -113,35 +110,33 @@ fn outside(content: &str) -> String {
 /// Also if the files in the worktree are as before then, because the agent chose its own side.
 #[tokio::test]
 async fn a_conflict_is_solved_by_a_merge_also_in_a_sparse_checkout() {
-    for mode in MODES {
-        for solved in ["both", "mine"] {
-            let script = "echo mine > code; echo x > added";
-            let (mut fixture, others) = Fixture::sparse_with_conflict(mode, script).await;
-            let first = fixture.github.branch("nook/1").unwrap();
-            let told = fixture.talk().await;
-            assert!(told.contains(&format!("git merge {others}")), "{told}");
+    for solved in ["both", "mine"] {
+        let script = "echo mine > code; echo x > added";
+        let (mut fixture, others) = Fixture::sparse_with_conflict(SPARSE, script).await;
+        let first = fixture.github.branch("nook/1").unwrap();
+        let told = fixture.talk().await;
+        assert!(told.contains(&format!("git merge {others}")), "{told}");
 
-            let merge = format!("git merge -q {others} || true; echo {solved} > code");
-            let task = fixture.say(&merge).await;
+        let merge = format!("git merge -q {others} || true; echo {solved} > code");
+        let task = fixture.say(&merge).await;
 
-            assert_eq!(task.state, TaskState::Passed, "{solved}: {}", task.reason);
-            let commit = task.commit.clone().unwrap();
-            assert_eq!(fixture.parents(&commit), format!("{first} {others}"));
-            fixture.has_others(&commit, &others, &task);
-            assert_eq!(fixture.file_at(&commit, "code"), solved);
-            let details = fixture.details().await;
-            assert_eq!(details.signals, []);
-            assert_eq!(changed(&details), ["added", "code"]);
-            let patch = fixture.diff();
-            assert!(!patch.contains("other/"), "{patch}");
+        assert_eq!(task.state, TaskState::Passed, "{solved}: {}", task.reason);
+        let commit = task.commit.clone().unwrap();
+        assert_eq!(fixture.parents(&commit), format!("{first} {others}"));
+        fixture.has_others(&commit, &others, &task);
+        assert_eq!(fixture.file_at(&commit, "code"), solved);
+        let details = fixture.details().await;
+        assert_eq!(details.signals, []);
+        assert_eq!(changed(&details), ["added", "code"]);
+        let patch = fixture.diff();
+        assert!(!patch.contains("other/"), "{patch}");
 
-            fixture.push(id(1)).await;
-            assert_eq!(fixture.github.branch("nook/1"), Some(commit));
-            fixture.round().await;
-            assert_eq!(fixture.status().mergeability, Mergeability::Clean);
-            fixture.scheduler.clean(project(), id(1)).await.unwrap();
-            assert!(!task.worktree.exists());
-        }
+        fixture.push(id(1)).await;
+        assert_eq!(fixture.github.branch("nook/1"), Some(commit));
+        fixture.round().await;
+        assert_eq!(fixture.status().mergeability, Mergeability::Clean);
+        fixture.scheduler.clean(project(), id(1)).await.unwrap();
+        assert!(!task.worktree.exists());
     }
 }
 
@@ -149,236 +144,222 @@ async fn a_conflict_is_solved_by_a_merge_also_in_a_sparse_checkout() {
 /// anything. The task would otherwise be as before, and nobody would hear of the merge.
 #[tokio::test]
 async fn a_conversation_that_is_stopped_after_such_a_merge_has_changed_something() {
-    for mode in MODES {
-        let (fixture, others) = Fixture::sparse_with_conflict(mode, "echo mine > code").await;
-        fixture.talk().await;
-        let worktree = fixture.task().worktree;
-        let merge = crate::git::git(&worktree, ["merge", "--quiet", &others]);
-        assert!(!merge.succeeds().unwrap(), "there is a conflict");
-        fs::write(worktree.join("code"), "mine\n").unwrap();
+    let (fixture, others) = Fixture::sparse_with_conflict(SPARSE, "echo mine > code").await;
+    fixture.talk().await;
+    let worktree = fixture.task().worktree;
+    let merge = crate::git::git(&worktree, ["merge", "--quiet", &others]);
+    assert!(!merge.succeeds().unwrap(), "there is a conflict");
+    fs::write(worktree.join("code"), "mine\n").unwrap();
 
-        fixture.scheduler.stop(&project(), id(1)).await.unwrap();
+    fixture.scheduler.stop(&project(), id(1)).await.unwrap();
 
-        let task = fixture.task();
-        assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-        assert_eq!(git(&worktree, &["rev-parse", "MERGE_HEAD"]), others);
-    }
+    let task = fixture.task();
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert_eq!(git(&worktree, &["rev-parse", "MERGE_HEAD"]), others);
 }
 
 /// An earlier run left the merge. The user ends the agent without a word, or it goes on by itself.
 #[tokio::test]
 async fn a_merge_that_an_earlier_run_left_is_not_committed_until_an_agent_goes_on_with_it() {
-    for mode in MODES {
-        for (does, state) in [
-            ("true", TaskState::Error),
-            ("git add code", TaskState::Passed),
-        ] {
-            let (fixture, others) = Fixture::sparse_with_conflict(mode, "echo mine > code").await;
-            fixture.talk().await;
-            let worktree = fixture.task().worktree;
-            let merge = crate::git::git(&worktree, ["merge", "--quiet", &others]);
-            assert!(!merge.succeeds().unwrap(), "there is a conflict");
-            if state == TaskState::Passed {
-                fs::write(worktree.join("code"), "mine\n").unwrap();
-            }
-            fixture.scheduler.stop(&project(), id(1)).await.unwrap();
-            let left = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
-            assert_eq!(left.state, TaskState::Error);
-            let head = fixture.head_of(1);
-            let files = fs::read_to_string(worktree.join("code")).unwrap();
-            assert_eq!(files.contains("<<<<<<<"), state == TaskState::Error);
+    for (does, state) in [
+        ("true", TaskState::Error),
+        ("git add code", TaskState::Passed),
+    ] {
+        let (fixture, others) = Fixture::sparse_with_conflict(SPARSE, "echo mine > code").await;
+        fixture.talk().await;
+        let worktree = fixture.task().worktree;
+        let merge = crate::git::git(&worktree, ["merge", "--quiet", &others]);
+        assert!(!merge.succeeds().unwrap(), "there is a conflict");
+        if state == TaskState::Passed {
+            fs::write(worktree.join("code"), "mine\n").unwrap();
+        }
+        fixture.scheduler.stop(&project(), id(1)).await.unwrap();
+        let left = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+        assert_eq!(left.state, TaskState::Error);
+        let head = fixture.head_of(1);
+        let files = fs::read_to_string(worktree.join("code")).unwrap();
+        assert_eq!(files.contains("<<<<<<<"), state == TaskState::Error);
 
-            write_executable(&agent(&fixture.home), &format!("#!/bin/sh\n{does}\n"));
-            let started = fixture.scheduler.start_conversation(project(), id(1));
-            started.await.unwrap();
-            let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+        write_executable(&agent(&fixture.home), &format!("#!/bin/sh\n{does}\n"));
+        let started = fixture.scheduler.start_conversation(project(), id(1));
+        started.await.unwrap();
+        let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
 
-            assert_eq!(task.state, state, "{}", task.reason);
-            if state == TaskState::Passed {
-                assert_eq!(fixture.parents("nook/1"), format!("{head} {others}"));
-                fixture.has_others("nook/1", &others, &task);
-            } else {
-                assert_eq!(task.reason, left.reason);
-                assert_eq!(fixture.head_of(1), head);
-                assert_eq!(git(&worktree, &["rev-parse", "MERGE_HEAD"]), others);
-            }
+        assert_eq!(task.state, state, "{}", task.reason);
+        if state == TaskState::Passed {
+            assert_eq!(fixture.parents("nook/1"), format!("{head} {others}"));
+            fixture.has_others("nook/1", &others, &task);
+        } else {
+            assert_eq!(task.reason, left.reason);
+            assert_eq!(fixture.head_of(1), head);
+            assert_eq!(git(&worktree, &["rev-parse", "MERGE_HEAD"]), others);
         }
     }
 }
 
 #[tokio::test]
 async fn something_else_that_is_staged_in_the_merge_needs_a_person_in_a_sparse_checkout() {
-    for mode in MODES {
-        let (fixture, others) = Fixture::sparse_with_conflict(mode, "echo mine > code").await;
-        fixture.talk().await;
-        let merge = format!(
-            "git merge -q {others} || true; echo both > code; git add code; mkdir -p other; \
-             echo mine > other/same; git add --sparse other/same; rm -rf other"
-        );
+    let (fixture, others) = Fixture::sparse_with_conflict(SPARSE, "echo mine > code").await;
+    fixture.talk().await;
+    let merge = format!(
+        "git merge -q {others} || true; echo both > code; git add code; mkdir -p other; \
+         echo mine > other/same; git add --sparse other/same; rm -rf other"
+    );
 
-        let task = fixture.say(&merge).await;
+    let task = fixture.say(&merge).await;
 
-        assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-        let says = "a change of other/same is staged but not committed";
-        assert!(task.reason.contains(says), "{}", task.reason);
-        let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
-        let error = dropped.unwrap_err();
-        assert!(matches!(error, Error::Refused { .. }), "{error:?}");
-        assert!(error.to_string().contains(says), "{error}");
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let says = "a change of other/same is staged but not committed";
+    assert!(task.reason.contains(says), "{}", task.reason);
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
+    let error = dropped.unwrap_err();
+    assert!(matches!(error, Error::Refused { .. }), "{error:?}");
+    assert!(error.to_string().contains(says), "{error}");
 
-        // As the error says.
-        git(&task.worktree, &["commit", "-qm", "all of it"]);
-        fixture
-            .scheduler
-            .drop_task(project(), id(1), None)
-            .await
-            .unwrap();
-        assert_eq!(fixture.file_at("nook/1", "other/same"), "mine");
-        assert_eq!(fixture.file_at("nook/1", "other/changed"), "theirs");
-        assert_eq!(fixture.file_at("nook/1", "code"), "both");
-    }
+    // As the error says.
+    git(&task.worktree, &["commit", "-qm", "all of it"]);
+    fixture
+        .scheduler
+        .drop_task(project(), id(1), None)
+        .await
+        .unwrap();
+    assert_eq!(fixture.file_at("nook/1", "other/same"), "mine");
+    assert_eq!(fixture.file_at("nook/1", "other/changed"), "theirs");
+    assert_eq!(fixture.file_at("nook/1", "code"), "both");
 }
 
 #[tokio::test]
 async fn a_change_outside_the_patterns_keeps_a_task_from_being_dropped() {
-    for mode in MODES {
-        for (is_staged, why) in [
-            (true, "a change of other/same is staged but not committed"),
-            (false, "other/same is outside the patterns"),
-        ] {
-            let script = "echo mine > code";
-            let fixture = Fixture::sparse_with_pull_request(mode, script).await;
-            let task = fixture.task();
-            fixture.leave_something();
-            let other = task.worktree.join("other");
-            fs::create_dir(&other).unwrap();
-            fs::write(other.join("same"), "mine\n").unwrap();
-            if is_staged {
-                git(&task.worktree, &["add", "--sparse", "other/same"]);
-                fs::remove_dir_all(&other).unwrap();
-            }
-            let error = fixture.drop_refused().await;
-            assert!(error.contains(why), "{error}");
-            let kept = if is_staged {
-                git(&task.worktree, &["show", ":other/same"])
-            } else {
-                fs::read_to_string(other.join("same")).unwrap()
-            };
-            assert_eq!(kept.trim(), "mine");
+    for (is_staged, why) in [
+        (true, "a change of other/same is staged but not committed"),
+        (false, "other/same is outside the patterns"),
+    ] {
+        let script = "echo mine > code";
+        let fixture = Fixture::sparse_with_pull_request(SPARSE, script).await;
+        let task = fixture.task();
+        fixture.leave_something();
+        let other = task.worktree.join("other");
+        fs::create_dir(&other).unwrap();
+        fs::write(other.join("same"), "mine\n").unwrap();
+        if is_staged {
+            git(&task.worktree, &["add", "--sparse", "other/same"]);
+            fs::remove_dir_all(&other).unwrap();
         }
+        let error = fixture.drop_refused().await;
+        assert!(error.contains(why), "{error}");
+        let kept = if is_staged {
+            git(&task.worktree, &["show", ":other/same"])
+        } else {
+            fs::read_to_string(other.join("same")).unwrap()
+        };
+        assert_eq!(kept.trim(), "mine");
     }
 }
 
 #[tokio::test]
 async fn a_conflict_outside_the_patterns_is_an_error_that_says_so() {
-    for mode in MODES {
-        let script = format!("echo mine > code; {}", outside("mine"));
-        let (fixture, others) = Fixture::sparse_with_conflict(mode, &script).await;
-        fixture.talk().await;
-        let merge = format!("git merge -q {others} || true; echo both > code; git add code");
+    let script = format!("echo mine > code; {}", outside("mine"));
+    let (fixture, others) = Fixture::sparse_with_conflict(SPARSE, &script).await;
+    fixture.talk().await;
+    let merge = format!("git merge -q {others} || true; echo both > code; git add code");
 
-        let task = fixture.say(&merge).await;
+    let task = fixture.say(&merge).await;
 
-        assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-        let says = "other/changed is in conflict and outside the patterns of the sparse checkout";
-        assert!(task.reason.contains(says), "{}", task.reason);
-        assert!(task.worktree.exists());
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let says = "other/changed is in conflict and outside the patterns of the sparse checkout";
+    assert!(task.reason.contains(says), "{}", task.reason);
+    assert!(task.worktree.exists());
 
-        // As the error says.
-        let file = task.worktree.join("other/changed");
-        fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(&file, "both\n").unwrap();
-        git(&task.worktree, &["add", "--sparse", "other/changed"]);
-        git(&task.worktree, &["commit", "-qm", "solved"]);
-        let retry = fixture
-            .scheduler
-            .retry(project(), id(1), Some("true".to_owned()), None);
-        retry.await.unwrap();
-        let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
-        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-        let commit = task.commit.unwrap();
-        for path in ["code", "other/changed"] {
-            assert_eq!(fixture.file_at(&commit, path), "both", "{path}");
-        }
-        assert_eq!(fixture.file_at(&commit, "other/new"), "theirs");
+    // As the error says.
+    let file = task.worktree.join("other/changed");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, "both\n").unwrap();
+    git(&task.worktree, &["add", "--sparse", "other/changed"]);
+    git(&task.worktree, &["commit", "-qm", "solved"]);
+    let retry = fixture
+        .scheduler
+        .retry(project(), id(1), Some("true".to_owned()), None);
+    retry.await.unwrap();
+    let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let commit = task.commit.unwrap();
+    for path in ["code", "other/changed"] {
+        assert_eq!(fixture.file_at(&commit, path), "both", "{path}");
     }
+    assert_eq!(fixture.file_at(&commit, "other/new"), "theirs");
 }
 
 /// Git puts both sides into the file then, and stages that. Nobody would hear of the conflict.
 #[tokio::test]
 async fn an_agent_cannot_hide_a_conflict_outside_the_patterns_with_attributes() {
-    for mode in MODES {
-        let script = format!("echo mine > code; {}", outside("mine"));
-        let (fixture, others) = Fixture::sparse_with_conflict(mode, &script).await;
-        // So that it is no change of the task.
-        fixture.repo.write(".git/info/exclude", ".gitattributes\n");
-        fixture.talk().await;
-        let merge = format!(
-            "echo 'other/changed merge=union' > .gitattributes; git merge -q {others} || true; \
-             echo both > code; git add code"
-        );
+    let script = format!("echo mine > code; {}", outside("mine"));
+    let (fixture, others) = Fixture::sparse_with_conflict(SPARSE, &script).await;
+    // So that it is no change of the task.
+    fixture.repo.write(".git/info/exclude", ".gitattributes\n");
+    fixture.talk().await;
+    let merge = format!(
+        "echo 'other/changed merge=union' > .gitattributes; git merge -q {others} || true; \
+         echo both > code; git add code"
+    );
 
-        let task = fixture.say(&merge).await;
+    let task = fixture.say(&merge).await;
 
-        assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-        let says = "a change of other/changed is staged but not committed";
-        assert!(task.reason.contains(says), "{}", task.reason);
-    }
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let says = "a change of other/changed is staged but not committed";
+    assert!(task.reason.contains(says), "{}", task.reason);
 }
 
 /// The agent of a fix solves it, or leaves the merge to a drop or to the next agent.
 #[tokio::test]
 async fn a_conflict_with_an_earlier_task_is_solved_in_a_sparse_checkout() {
-    for mode in MODES {
-        for then in ["", "drop", "retry"] {
-            let ours = "echo ours > code";
-            let fixture = Fixture::sparse_and_behind(mode, ours, &better(mode)).await;
-            let refused = fixture.scheduler.update(project(), id(2)).await;
-            refused.unwrap_err();
-            let before = fixture.store().task(id(2)).unwrap();
-            let theirs = before.update_conflict.clone().unwrap().built_on.start;
-            let plan = fixture
-                .scheduler
-                .plan_fix(project(), id(2), 0)
-                .await
-                .unwrap();
-            // The files in the worktree are as before then.
-            let merge = format!("git merge -q {theirs} || true; echo ours > code; git add code");
-            let script = if then.is_empty() {
-                merge
-            } else {
-                format!("{merge}; exit 3")
-            };
+    for then in ["", "drop", "retry"] {
+        let ours = "echo ours > code";
+        let fixture = Fixture::sparse_and_behind(SPARSE, ours, &better(SPARSE)).await;
+        let refused = fixture.scheduler.update(project(), id(2)).await;
+        refused.unwrap_err();
+        let before = fixture.store().task(id(2)).unwrap();
+        let theirs = before.update_conflict.clone().unwrap().built_on.start;
+        let plan = fixture
+            .scheduler
+            .plan_fix(project(), id(2), 0)
+            .await
+            .unwrap();
+        // The files in the worktree are as before then.
+        let merge = format!("git merge -q {theirs} || true; echo ours > code; git add code");
+        let script = if then.is_empty() {
+            merge
+        } else {
+            format!("{merge}; exit 3")
+        };
 
-            let fix = fixture
-                .scheduler
-                .fix(project(), id(2), plan.faults(), script, 0, None);
-            fix.await.unwrap();
-            let mut task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+        let fix = fixture
+            .scheduler
+            .fix(project(), id(2), plan.faults(), script, 0, None);
+        fix.await.unwrap();
+        let mut task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
 
-            if !then.is_empty() {
-                assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-            }
-            if then == "drop" {
-                let dropped = fixture.scheduler.drop_task(project(), id(2), None);
-                dropped.await.unwrap();
-                assert!(!task.worktree.exists());
-            } else {
-                if then == "retry" {
-                    let nothing = Some("true".to_owned());
-                    let retried = fixture.scheduler.retry(project(), id(2), nothing, None);
-                    retried.await.unwrap();
-                    task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
-                }
-                assert_eq!(task.state, TaskState::Passed, "{then}: {}", task.reason);
-                fixture.has_others("nook/2", &theirs, &task);
-                assert_eq!(changed(&fixture.details_of(2).await), ["code"], "{then}");
-            }
-            let parents = format!("{} {theirs}", before.commit.unwrap());
-            assert_eq!(fixture.parents("nook/2"), parents, "{then}");
-            assert_eq!(fixture.file_at("nook/2", "other/changed"), "better");
-            assert_eq!(fixture.file_at("nook/2", "code"), "ours");
+        if !then.is_empty() {
+            assert_eq!(task.state, TaskState::Error, "{}", task.reason);
         }
+        if then == "drop" {
+            let dropped = fixture.scheduler.drop_task(project(), id(2), None);
+            dropped.await.unwrap();
+            assert!(!task.worktree.exists());
+        } else {
+            if then == "retry" {
+                let nothing = Some("true".to_owned());
+                let retried = fixture.scheduler.retry(project(), id(2), nothing, None);
+                retried.await.unwrap();
+                task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+            }
+            assert_eq!(task.state, TaskState::Passed, "{then}: {}", task.reason);
+            fixture.has_others("nook/2", &theirs, &task);
+            assert_eq!(changed(&fixture.details_of(2).await), ["code"], "{then}");
+        }
+        let parents = format!("{} {theirs}", before.commit.unwrap());
+        assert_eq!(fixture.parents("nook/2"), parents, "{then}");
+        assert_eq!(fixture.file_at("nook/2", "other/changed"), "better");
+        assert_eq!(fixture.file_at("nook/2", "code"), "ours");
     }
 }
 
@@ -442,7 +423,7 @@ async fn killed_in_an_update(mode: Mode) -> (Fixture, Task) {
 
 #[tokio::test]
 async fn a_daemon_that_was_killed_in_an_update_leaves_no_changes_of_others_to_a_person() {
-    for mode in [ORDINARY, MODES[0], MODES[1]] {
+    for mode in [ORDINARY, SPARSE] {
         for then in ["retry", "drop", "clean"] {
             let (fixture, task) = killed_in_an_update(mode).await;
             let nook = NookDir::new(fixture.home.nook_dir());
@@ -480,7 +461,7 @@ async fn a_daemon_that_was_killed_in_an_update_leaves_no_changes_of_others_to_a_
 /// The checks were interrupted by the user, and that is said too.
 #[tokio::test]
 async fn an_index_that_the_next_daemon_cannot_repair_is_named_in_the_reason() {
-    let (fixture, task) = killed_in_an_update(MODES[0]).await;
+    let (fixture, task) = killed_in_an_update(SPARSE).await;
     let git_dir = git(&task.worktree, &["rev-parse", "--absolute-git-dir"]);
     let in_the_way = Path::new(&git_dir).join("nook-index");
     fs::create_dir(&in_the_way).unwrap();
@@ -502,7 +483,7 @@ async fn an_index_that_the_next_daemon_cannot_repair_is_named_in_the_reason() {
 /// begins that would read it.
 #[tokio::test]
 async fn an_update_that_could_not_replace_the_index_loses_nothing() {
-    for mode in [ORDINARY, MODES[0], MODES[1]] {
+    for mode in [ORDINARY, SPARSE] {
         for then in ["retry", "drop", "clean"] {
             let fixture = Fixture::sparse_and_behind(mode, MORE, &better(mode)).await;
             let worktree = fixture.store().task(id(2)).unwrap().worktree;
@@ -567,25 +548,23 @@ async fn an_update_that_could_not_replace_the_index_loses_nothing() {
 /// The index is up to date after the update, so this is a change of the agent.
 #[tokio::test]
 async fn what_an_agent_stages_after_an_update_as_it_was_before_is_not_lost() {
-    for mode in MODES {
-        let line = "mkdir -p other; echo new > other/new; git add --sparse other/new; \
-                    git commit -qm outside; rm -rf other";
-        let fixture = Fixture::sparse_and_behind(mode, MORE, line).await;
-        fixture.scheduler.update(project(), id(2)).await.unwrap();
-        let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
-        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-        assert_eq!(fixture.file_at("nook/2", "other/new"), "new");
+    let line = "mkdir -p other; echo new > other/new; git add --sparse other/new; \
+                git commit -qm outside; rm -rf other";
+    let fixture = Fixture::sparse_and_behind(SPARSE, MORE, line).await;
+    fixture.scheduler.update(project(), id(2)).await.unwrap();
+    let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    assert_eq!(fixture.file_at("nook/2", "other/new"), "new");
 
-        let script = "#!/bin/sh\necho again > again\ngit rm -q --cached --sparse other/new\n";
-        write_executable(&agent(&fixture.home), script);
-        let started = fixture.scheduler.start_conversation(project(), id(2));
-        started.await.unwrap();
-        let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+    let script = "#!/bin/sh\necho again > again\ngit rm -q --cached --sparse other/new\n";
+    write_executable(&agent(&fixture.home), script);
+    let started = fixture.scheduler.start_conversation(project(), id(2));
+    started.await.unwrap();
+    let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
 
-        assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-        let says = "a change of other/new is staged but not committed";
-        assert!(task.reason.contains(says), "{}", task.reason);
-        let status = git(&task.worktree, &["status", "--porcelain"]);
-        assert_eq!(status, "D  other/new\n?? again");
-    }
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let says = "a change of other/new is staged but not committed";
+    assert!(task.reason.contains(says), "{}", task.reason);
+    let status = git(&task.worktree, &["status", "--porcelain"]);
+    assert_eq!(status, "D  other/new\n?? again");
 }

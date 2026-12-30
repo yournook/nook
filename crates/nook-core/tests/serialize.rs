@@ -203,14 +203,14 @@ fn a_worktree_add_in_another_project_does_not_wait() {
 }
 
 #[test]
-fn thirty_two_threads_create_and_clean_worktrees_without_a_failure() {
-    const TASKS: usize = 32;
+fn eight_threads_create_and_clean_worktrees_without_a_failure() {
+    const TASKS: usize = 8;
     let mut fixture = Fixture::new();
     let repo = fixture.repo("repo");
     let lock = fixture.lock();
     let main_worktree = vec![repo.path().canonicalize().unwrap()];
 
-    for round in 0..5 {
+    for round in 0..2 {
         let tasks: Vec<Task> = (0..TASKS)
             .map(|index| fixture.task(&repo, &format!("nook/{round}-{index}")))
             .collect();

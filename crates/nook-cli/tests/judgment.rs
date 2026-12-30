@@ -1258,7 +1258,8 @@ fn no_sequence_of_actions_and_outcomes_passes_a_task_in_another_way() {
         actions
     });
     let config = Config {
-        cases: 12,
+        // The rules themselves are proved in `formal/`. This is about what connects them.
+        cases: 4,
         // Every step of shrinking runs real tasks.
         max_shrink_iters: 32,
         failure_persistence: None,

@@ -6,22 +6,22 @@
 //! It knows no words of a runner that fails by itself if it finds no test, such as nextest. Of
 //! pytest, Jest, and Vitest, it knows those of a run that skipped every test, which passes.
 
-use std::fs::File;
-use std::io::{self, BufRead, BufReader, Read};
+use std::fs;
+use std::io;
 
 use nook_protocol::text::plain;
 
-use crate::records::task_log::{CUT, LogFiles};
+use crate::records::task_log::LogFiles;
 
-/// No runner says how many tests it ran in a line of this many bytes.
-const LONGEST_LINE: u64 = 4096;
+/// Nothing is said about a longer output. That of a gate that ran no test is short.
+const LONGEST: u64 = 1024 * 1024;
 
 /// What comes after the number of tests that ran, or that ran with this result.
 const RAN: [&str; 8] = [
     "passed", "pass", "passing", "failed", "failing", "measured", "xfailed", "xpassed",
 ];
 
-/// Whether the gate with this `log` ran no test. Reads no more than what it needs to know.
+/// Whether the gate with this `log` ran no test.
 ///
 /// # Errors
 ///
@@ -29,20 +29,10 @@ const RAN: [&str; 8] = [
 pub(super) fn ran_no_test(log: &LogFiles) -> io::Result<bool> {
     let mut output = TestOutput::default();
     for path in [&log.stdout, &log.stderr] {
-        let mut file = BufReader::new(File::open(path)?);
-        let mut line = Vec::new();
-        while !output.may_have_run {
-            line.clear();
-            let read = file.by_ref().take(LONGEST_LINE);
-            if { read }.read_until(b'\n', &mut line)? == 0 {
-                break;
-            }
-            if line.ends_with(b"\n") || (line.len() as u64) < LONGEST_LINE {
-                output.read(&String::from_utf8_lossy(&line));
-            } else {
-                file.skip_until(b'\n')?;
-            }
+        if fs::metadata(path)?.len() > LONGEST {
+            return Ok(false);
         }
+        output.read(&String::from_utf8_lossy(&fs::read(path)?));
     }
     Ok(output.ran_no_test())
 }
@@ -50,8 +40,8 @@ pub(super) fn ran_no_test(log: &LogFiles) -> io::Result<bool> {
 /// What the lines of an output said so far.
 #[derive(Debug, Default)]
 struct TestOutput {
-    /// A runner ran a test, or the output has no end that could tell.
-    may_have_run: bool,
+    /// A runner ran a test.
+    has_run: bool,
     /// A runner other than `cargo test` ran none.
     ran_none: bool,
     /// The test binaries that `cargo test` started.
@@ -63,17 +53,17 @@ struct TestOutput {
 }
 
 impl TestOutput {
-    fn read(&mut self, line: &str) {
-        for line in plain(line).lines().map(str::trim) {
+    fn read(&mut self, text: &str) {
+        for line in plain(text).lines().map(str::trim) {
             let words: Vec<&str> = line.split_whitespace().collect();
             match words[..] {
                 ["Running", .., path] if in_parentheses(path) => self.binaries += 1,
                 ["Doc-tests", _] => self.doctests += 1,
                 _ => match ran_tests(line, &words) {
-                    Some(true) => self.may_have_run = true,
+                    Some(true) => self.has_run = true,
                     Some(false) => self.ran_none = true,
                     None if line.starts_with("test result: ok. 0 passed;") => self.empty += 1,
-                    None => self.may_have_run |= line == CUT.trim(),
+                    None => {}
                 },
             }
         }
@@ -83,7 +73,7 @@ impl TestOutput {
     /// to say that it ran none. Doctests alone do not count: most crates have none, and a gate for
     /// them is there for the first one.
     fn ran_no_test(&self) -> bool {
-        !self.may_have_run
+        !self.has_run
             && (self.ran_none || self.binaries > 0)
             && self.empty >= self.binaries + self.doctests
     }

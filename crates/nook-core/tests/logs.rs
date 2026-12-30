@@ -241,11 +241,12 @@ async fn output_over_the_limit_is_cut_visibly_and_the_exit_code_decides() {
 
         assert_eq!(ended.task.state, state, "{}", ended.task.reason);
         let logs = read_all(&ended.logs);
-        let kept = "begin\n".bytes().chain("y\n".bytes().cycle());
-        let expected: Vec<u8> = kept.take(LIMIT - CUT.len()).chain(CUT.bytes()).collect();
+        let mut expected = format!("begin\n{}", "y\n".repeat(LIMIT / 2));
+        expected.truncate(LIMIT - CUT.len());
+        expected.push_str(CUT);
         for name in ["check-1.stdout", "check-1.stderr"] {
             // Not `assert_eq`, which would print both contents.
-            assert!(logs[name] == expected, "{name} differs");
+            assert!(logs[name] == expected.as_bytes(), "{name} differs");
         }
         assert_eq!(logs["check-2.stdout"], b"next\n");
     }
@@ -258,8 +259,11 @@ async fn output_of_exactly_the_limit_is_not_cut() {
     let ended = run_task(&[], "true", "true", [&check, "true"]).await;
 
     let logs = read_all(&ended.logs);
-    let expected: Vec<u8> = "y\n".bytes().cycle().take(LIMIT).collect();
-    assert!(logs["check-1.stdout"] == expected, "check-1.stdout differs");
+    let expected = "y\n".repeat(LIMIT / 2);
+    assert!(
+        logs["check-1.stdout"] == expected.as_bytes(),
+        "check-1.stdout differs"
+    );
 }
 
 /// The file is trimmed while the process runs, not only at its end: the check

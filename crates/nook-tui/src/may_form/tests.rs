@@ -249,6 +249,18 @@ fn a_click_chooses_and_does_nothing_once_it_is_saved() {
         let screen = seen(&mut app);
         assert!(screen.contains(shown), "{shown}: {screen}");
     }
+    // Nothing is chosen with what is right of a value.
+    let row = "issues        off   ‹ suggest tasks ›  add tasks";
+    let screen = seen(&mut app);
+    let mut lines = screen.lines().zip(0..);
+    let (line, y) = lines.find(|(line, _)| line.contains(row)).unwrap();
+    for value in ["issues        off", row] {
+        let (before, _) = line.split_once(value).unwrap();
+        let x = before.chars().count() + value.chars().count();
+        click(&mut app, (u16::try_from(x).unwrap(), y));
+        let screen = seen(&mut app);
+        assert!(screen.contains(row), "{value}: {screen}");
+    }
     press(&mut app, KeyCode::Enter);
     app.choose_lead_may(Part::Issues, 0);
     let form = app.project_form.as_ref().unwrap();

@@ -791,8 +791,7 @@ fn each_way_to_a_person_has_its_cause_and_what_helps_best_first() {
 }
 
 /// Drawn as they are by a test of the terminal UI, `every_way_to_a_person_is_drawn_as_the_core_says`,
-/// so that it cannot forget a cause or an action. Each field is on a line of its own, so that Git
-/// can merge two new ones.
+/// so that it cannot forget a cause or an action. Each way is one line.
 #[test]
 fn the_terminal_ui_gets_each_way_to_a_person() {
     let ways = ways().into_iter().map(|(shown, ..)| {
@@ -812,7 +811,7 @@ fn the_terminal_ui_gets_each_way_to_a_person() {
             "details": details,
             "not_closed": not_closed,
         });
-        serde_json::to_string_pretty(&way).unwrap() + "\n"
+        way.to_string() + "\n"
     });
     let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/ways.jsonl");
     assert_golden(golden, &ways.collect::<String>());

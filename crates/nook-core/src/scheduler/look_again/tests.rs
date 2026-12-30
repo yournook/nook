@@ -10,12 +10,12 @@ use nook_test_support::{FakeGitHub, TempHome, system_path, wait_until, wait_unti
 use tokio::task::spawn_blocking;
 
 use super::*;
-use crate::recovery::kept::StopOf;
 use crate::recovery::{Recovered, recover_without_an_answer};
 use crate::scheduler::fixture::{App, DEADLINE, until};
 use crate::scheduler::restarted_checks_tests::{
     app_in, kill, kill_during_slow, nook_toml, restart, stop_at_once,
 };
+use crate::store::kept::StopOf;
 use crate::supervisor::Supervisor;
 
 /// A project with one slot, whose agent waits for the file `go` in the home the first time that it runs

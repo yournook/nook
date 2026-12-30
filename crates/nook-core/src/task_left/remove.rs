@@ -4,9 +4,9 @@ use nook_protocol::event::LeftProcess;
 use tokio::runtime::Handle;
 
 use super::recorded::RecordedLeft;
-use super::stop;
 use crate::Error;
 use crate::error::describe;
+use crate::left::stop;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::room::size;

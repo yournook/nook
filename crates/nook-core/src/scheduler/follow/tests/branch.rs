@@ -10,9 +10,9 @@ use nook_protocol::event::Subject;
 use nook_test_support::wait_until_exists;
 
 use super::*;
-use crate::recovery::kept::StopOf;
 use crate::scheduler::fixture::until;
 use crate::scheduler::{NewTask, Work};
+use crate::store::kept::StopOf;
 
 impl Fixture {
     /// The commit of the local branch of task 1, if there is one.

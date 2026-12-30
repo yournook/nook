@@ -15,17 +15,15 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::{Output, Stdio};
 
-use crate::terminal::size_of;
-
 #[cfg(not(test))]
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use nook_protocol::terminal::TerminalSize;
 use pty_process::{Pts, Pty};
 use rustix::io::{FdFlags, fcntl_dupfd_cloexec, fcntl_setfd};
 
 #[cfg(not(target_os = "linux"))]
 use crate::left::trace_pipe;
-use crate::terminal::TerminalSize;
 
 /// Held from the creation of the pipes of a process until it has started.
 #[cfg(not(test))]
@@ -83,6 +81,10 @@ pub(crate) fn open_terminal(size: TerminalSize) -> io::Result<(Pty, Pts)> {
     let (pty, pts) = pty_process::open().map_err(as_io)?;
     pty.resize(size_of(size)).map_err(as_io)?;
     Ok((pty, pts))
+}
+
+pub(crate) fn size_of(size: TerminalSize) -> pty_process::Size {
+    pty_process::Size::new(size.rows.get(), size.cols.get())
 }
 
 /// Starts `command` as the leader of a new process group without input. With a `terminal`,

@@ -6,8 +6,9 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{Compared, TaskGit, gitlinks, known_path, paths, remove};
+use super::{Compared, TaskGit, gitlinks, known_path, paths};
 use crate::Error;
+use crate::files::remove;
 use crate::git::STATUS;
 
 /// What [`TaskGit::uncommitted`] found.

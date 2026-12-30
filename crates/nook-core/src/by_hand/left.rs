@@ -14,10 +14,10 @@ use tokio::time::{Instant, timeout_at};
 use crate::Error;
 use crate::branch::resolve_branch;
 use crate::error::describe;
-use crate::left::recorded::RecordedLeft;
 use crate::recovery::ensure_over;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
+use crate::task_left::recorded::RecordedLeft;
 
 /// How long the end of a run waits for this. The disk of the repository can be away.
 const PATIENCE: Duration = Duration::from_secs(10);

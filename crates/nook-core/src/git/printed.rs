@@ -4,8 +4,9 @@ use std::io::{self, Read, Take, Write};
 use std::process::{Child, ChildStdout, Stdio};
 use std::thread::{self, JoinHandle};
 
-use super::{Git, group};
+use super::Git;
 use crate::Error;
+use crate::supervisor::git_group;
 
 /// How many bytes are kept of what git says about errors. They are the last ones, because the
 /// reason of a failure comes after all warnings.
@@ -18,7 +19,7 @@ impl Git {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child = group::start(&mut self.command).map_err(|error| self.failed(error))?;
+        let mut child = git_group::start(&mut self.command).map_err(|error| self.failed(error))?;
         let stdout = child.stdout.take().expect("the output is a pipe");
         let mut stderr = child.stderr.take().expect("the errors are a pipe");
         // Git waits when a pipe is full. `GIT_TRACE`, or a warning about each line of a file,

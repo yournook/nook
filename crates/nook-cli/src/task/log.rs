@@ -6,10 +6,10 @@ use std::time::{Duration, SystemTime};
 use anyhow::{Context, bail};
 use clap::{ArgGroup, Args};
 use nook_client::text::{age, one_line};
-use nook_core::operation::log::{LoggedOperation, LoggedOperations, read};
 use nook_core::operation::{Answer, OperationEnd};
 use nook_core::status::{AgentReport, OperationsLog, StepLog};
 use nook_core::task::TaskId;
+use nook_core::task_log::operations::{LoggedOperation, LoggedOperations, read};
 use nook_core::task_text::{Stream, TaskText};
 
 use crate::Here;

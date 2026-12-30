@@ -2,12 +2,12 @@ use std::fs;
 
 use nook_protocol::event::{CommitRecorded, DiffSummary};
 
-use crate::operation;
 use crate::protocol::Response;
 use crate::scheduler::fixture::{App, DO_NOTHING};
 use crate::store::fixture::created;
 use crate::task::TaskId;
 use crate::task_log;
+use crate::task_log::operations;
 use crate::task_text::{Stream, TaskText};
 
 /// A project with two tasks that are only recorded.
@@ -82,7 +82,7 @@ async fn each_text_of_a_task_is_the_file_that_the_daemon_wrote_for_it() {
     fs::write(logs.join("agent.stdout"), "said").unwrap();
     fs::write(logs.join("agent.stderr"), "warned").unwrap();
     fs::write(second.join("agent.stdout"), "said again").unwrap();
-    fs::write(operation::log::path(&second), "a line").unwrap();
+    fs::write(operations::path(&second), "a line").unwrap();
     // The checks that a restarted daemon runs again have a directory of their own.
     fs::create_dir(second.join("pass-2")).unwrap();
     fs::write(second.join("check-1.stdout"), "interrupted").unwrap();

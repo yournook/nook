@@ -13,11 +13,11 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use nook_protocol::config;
 use nook_protocol::event::{CopiedFile, MadeBySetup, MadeEntry, SharedLink, WorktreePrepared};
 
 use super::{file_hash, paths, still_the_same};
 use crate::Error;
-use crate::config;
 use crate::git::git;
 
 /// How much [`find`] records.

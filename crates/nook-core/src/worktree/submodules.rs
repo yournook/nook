@@ -26,16 +26,17 @@ use std::io::ErrorKind;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
-use super::clean::{canonical, not_removed};
+use super::clean::not_removed;
 use super::commits;
 use super::entry::git_dir_of;
 use super::remove_listed;
 use super::rest::Keeper;
 use crate::Error;
 use crate::error::describe;
+use crate::files::{canonical, file_error, read_if_exists};
 use crate::git::{Git, PROTOCOLS, git};
 use crate::paths::{NookDir, is_there};
-use crate::task_git::{TaskGit, dir_of, file_error, read_if_exists};
+use crate::task_git::{TaskGit, dir_of};
 
 /// Where the repositories of submodules are in the Git directory of a worktree.
 const MODULES: &str = "modules";

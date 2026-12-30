@@ -12,14 +12,13 @@ use std::io;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Component, Path, PathBuf};
 
+use nook_protocol::config;
 use nook_protocol::event::{CopiedFile, SharedLink, WorktreePrepared};
 use sha2::Digest as _;
 use sha2::Sha256;
 
 use crate::Error;
-use crate::config;
 
-pub(crate) mod event;
 pub(crate) mod made;
 
 /// What an `earlier` preparation of `worktree` left that another one with `config`

@@ -5,8 +5,8 @@ use nook_protocol::event::{CheckOutcome, CheckResult, Event, RefsRead, StateChan
 use crate::check::event::samples::sample_result;
 use crate::config::{Failure, OnFail};
 use crate::limit_wait::LimitStep;
-use crate::recovery::kept::{Kept, StopOf};
 use crate::store::fixture::{Fixture, change, created, note};
+use crate::store::kept::{Kept, StopOf};
 use crate::store::{EventStore, Stores};
 use crate::task::TaskState::{self, Error, Failed, Passed, Preparing, Running, Verifying};
 use crate::task::event::samples::sample_limit;

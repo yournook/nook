@@ -437,7 +437,7 @@ fn a_sparse_checkout_is_compared_also_in_a_process_group() {
     let group = rustix::process::getpgrp().as_raw_nonzero().get();
     let group = group.cast_unsigned();
     let group = (crate::supervisor::Joining::of(group), group);
-    crate::git::in_group(group, sparse.home.path(), || {
+    crate::supervisor::git_group::in_group(group, sparse.home.path(), || {
         git.read("HEAD").unwrap();
         assert_eq!(git.paths_that_differ("HEAD").unwrap().tracked, NONE);
     });

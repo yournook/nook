@@ -19,23 +19,21 @@ mod uncommitted;
 
 use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
-use std::fs::{self, DirBuilder, OpenOptions};
-use std::io::{self, ErrorKind, Read as _};
+use std::fs::{self, DirBuilder};
+use std::io::{self, ErrorKind};
 use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
-use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
-
-use rustix::fs::OFlags;
 
 use crate::Error;
 use crate::error::describe;
+use crate::files::{file_error, is_gone, read_if_exists, remove, remove_dir};
 use crate::git::{
     Git, Hooks, PATCH_OPTIONS, PATCH_SETTINGS, PROTOCOLS, git, listed, untracked_path,
 };
 use crate::prepared::made::{LeftOut, is_below};
-use crate::task::TaskId;
 use crate::task_git::sparse::staged::Expected;
-use crate::worktree::is_gone;
+use nook_protocol::task::TaskId;
 
 /// How many changed files an error names.
 const MAX_LISTED: usize = 10;
@@ -864,47 +862,10 @@ fn excluding_submodule(path: &Path) -> OsString {
     OsString::from_vec(pathspec)
 }
 
-/// The content of the file at `path`, or `None` if there is none.
-pub(crate) fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>, Error> {
-    let read = || {
-        let mut content = Vec::new();
-        // The agent can put a FIFO in its place, which would wait for a writer.
-        OpenOptions::new()
-            .read(true)
-            .custom_flags(OFlags::NONBLOCK.bits().cast_signed())
-            .open(path)?
-            .read_to_end(&mut content)?;
-        Ok::<_, std::io::Error>(content)
-    };
-    match read() {
-        Ok(content) => Ok(Some(content)),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(file_error(path, &error)),
-    }
-}
-
-fn remove(path: &Path) -> Result<(), Error> {
-    match fs::remove_file(path) {
-        Err(error) if error.kind() != ErrorKind::NotFound => Err(file_error(path, &error)),
-        _ => Ok(()),
-    }
-}
-
-pub(crate) fn remove_dir(path: &Path) -> Result<(), Error> {
-    match fs::remove_dir_all(path) {
-        Err(error) if error.kind() != ErrorKind::NotFound => Err(file_error(path, &error)),
-        _ => Ok(()),
-    }
-}
-
 /// `path` as an entry of [`ALTERNATES`], which separates them with colons.
 fn alternate(path: &Path) -> String {
     let path = path.to_string_lossy();
     format!("\"{}\"", path.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
-pub(crate) fn file_error(path: &Path, error: &std::io::Error) -> Error {
-    Error::other(format!("could not use {}: {error}", path.display()))
 }
 
 /// Whether the ref `head` is the one of `branch`.

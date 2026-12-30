@@ -14,16 +14,17 @@ use rustix::process::{Pid, WaitId, WaitIdOptions, waitid};
 use tokio::task::spawn_blocking;
 
 use super::event::Leader;
-use super::{REASON, boot_id, ensure_over, recover, recover_in};
+use super::{REASON, ensure_over, recover, recover_in};
+use crate::boot::boot_id;
 use crate::config::Failure;
 use crate::left::group::started;
-use crate::operation::log;
 use crate::paths::NookDir;
 use crate::store::EventStore;
 use crate::store::fixture::created;
 use crate::task::samples::task;
 use crate::task::{TaskId, TaskState};
 use crate::task_log;
+use crate::task_log::operations;
 use crate::transition::Trigger;
 
 /// Kills the group when the test ends, even when it panics.
@@ -106,12 +107,6 @@ fn group_of_one() -> KillGroup {
     let group = KillGroup(child.id());
     std::thread::spawn(move || child.wait());
     group
-}
-
-#[test]
-fn the_boot_id_is_stable_within_a_boot() {
-    let id = boot_id().unwrap();
-    assert_eq!(boot_id().unwrap(), id);
 }
 
 /// What a trial left is kept until the next daemon, because its names would be written there.
@@ -355,7 +350,7 @@ async fn what_the_agent_was_told_is_in_doubt_if_it_told_of_no_operation() {
         let id = store.tasks().unwrap()[0].id;
         let logs = nook.task_logs(&"app".parse().unwrap(), id);
         std::fs::create_dir_all(&logs).unwrap();
-        std::fs::write(log::path(&logs), operations).unwrap();
+        std::fs::write(operations::path(&logs), operations).unwrap();
 
         recover(&nook).await.unwrap();
 

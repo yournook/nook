@@ -4,12 +4,13 @@ use std::io;
 use nook_protocol::event::ProcessGroupStarted;
 
 use super::*;
+use crate::boot::boot_id;
 use crate::left::group::{Members, Patience, Proof, Recorded};
 use crate::recovery::groups::tests::{
     App, Group as Started, IGNORES, failed, job, leader_of, made_up, no_others, nobody_says, there,
     wait_until_ended,
 };
-use crate::recovery::{Recovered, boot_id, recover_in, recover_with, recover_without_an_answer};
+use crate::recovery::{Recovered, recover_in, recover_with, recover_without_an_answer};
 use crate::store::fixture::created;
 use crate::task::TaskState::{self, Error as Errored, Preparing, Running, Verifying};
 use crate::task_dir::{self, Whose};

@@ -8,13 +8,13 @@
 //!
 //! A [`Guard`] that is made when the run starts says which operations are refused.
 //!
-//! Every operation goes into a file next to the logs of the run ([`log`]), and a refused one is
-//! an event too. All of it is what the agent says, so it never decides about a task. A refused
-//! operation did not happen, so it does not either. Two things can hold a task back: that an
-//! agent said nothing at all, because its hook did not run, and that it told of an operation
-//! that can change a branch when one changed ([`RefWatch`]). The
-//! file of the conversation that an agent names can only change the words for a failure, see
-//! [`crate::agent`].
+//! Every operation goes into a file next to the logs of the run
+//! ([`operations`](crate::task_log::operations)), and a refused one is an event too. All of it is
+//! what the agent says, so it never decides about a task. A refused operation did not happen, so
+//! it does not either. Two things can hold a task back: that an agent said nothing at all, because
+//! its hook did not run, and that it told of an operation that can change a branch when one
+//! changed ([`RefWatch`]). The file of the conversation that an agent names can only change the
+//! words for a failure, see [`crate::agent`].
 //!
 //! When an operation last started or ended is also a sign that the agent is not quiet, see
 //! [`crate::activity`].
@@ -40,16 +40,15 @@ use crate::project::ProjectName;
 use crate::resume::record::Mark;
 use crate::store::{EventStore, Stores};
 use crate::task::{Task, TaskId};
+use crate::task_log::operations::{Line, LoggedOperation, OperationLog};
 
 pub use nook_agent::{DIR, Hook, SECRET, Said, Told};
 pub use nook_protocol::operation::*;
 
 pub(crate) use guard::Guard;
-use log::{Line, LoggedOperation, OperationLog};
 
 pub mod event;
 mod guard;
-pub mod log;
 
 /// The longest ID of a conversation. Those of the agents have about 30 bytes.
 const ID_LIMIT: usize = 128;

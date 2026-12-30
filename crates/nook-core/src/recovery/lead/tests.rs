@@ -4,11 +4,12 @@ use std::process::{Child, Command, Stdio};
 use nook_protocol::event::ProcessGroupStarted;
 use nook_test_support::{TempHome, TestRepo, run_until_stopped};
 
+use crate::boot::boot_id;
 use crate::lead::Record;
 use crate::left::group;
 use crate::paths::NookDir;
 use crate::recovery::event::Leader;
-use crate::recovery::{boot_id, recover};
+use crate::recovery::recover;
 
 /// A process that leads its own group, until the end of the test.
 struct Runs(Child);

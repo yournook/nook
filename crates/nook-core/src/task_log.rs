@@ -35,6 +35,8 @@ use crate::private;
 
 pub use nook_protocol::task_log::*;
 
+pub mod operations;
+
 /// The largest size of one log file, in bytes.
 pub(crate) const LIMIT: u64 = 64 * 1024 * 1024;
 

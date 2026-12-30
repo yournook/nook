@@ -11,7 +11,6 @@ use tokio::runtime::Handle;
 use super::away;
 use super::clean::{cannot_be_read, check_no_changes, not_removed, remove_worktree};
 use super::drop_task::short;
-use super::gone::is_gone;
 use super::protocol::Problems;
 use super::rest::{self, Keeper};
 use super::submodules;
@@ -20,6 +19,7 @@ use crate::Error;
 use crate::config;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
+use crate::files::is_gone;
 use crate::left;
 use crate::paths::{NookDir, is_there};
 use crate::project::ProjectName;
@@ -29,6 +29,7 @@ use crate::supervisor::Supervisor;
 use crate::task::Task;
 use crate::task_dir;
 use crate::task_git::TaskGit;
+use crate::task_left;
 use crate::task_log::{self, Step};
 
 /// Why a worktree stays that the user locked.
@@ -287,20 +288,20 @@ impl Teardown<'_> {
     /// Makes sure that nothing of `task` runs in its worktree, which goes now, also if something
     /// could not be stopped, because the user is done with the task.
     fn empty(&self, store: &EventStore, task: &Task) {
-        left::remove::stop_left(self.nook, self.project, store, task);
+        task_left::remove::stop_left(self.nook, self.project, store, task);
         Handle::current().block_on(left::stop::log_who_works_in(task));
     }
 
     /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary
-    /// files, unless something [can still need them](left::remove::NeededBy), and the note that
+    /// files, unless something [can still need them](task_left::remove::NeededBy), and the note that
     /// its setup has to run again. Does nothing if it is gone too. Returns what Nook has moved out
     /// of the worktree and does not delete, for the user, also if the temporary files stay.
     pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) -> Option<String> {
         // Usually there is none.
         let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
-        let needed_by = left::remove::stop_left(self.nook, self.project, store, task);
+        let needed_by = task_left::remove::stop_left(self.nook, self.project, store, task);
         let kept = task_dir::settle(self.nook, self.project, task.id.into());
-        left::remove::remove_temporary(self.nook, self.project, task.id.into(), needed_by);
+        task_left::remove::remove_temporary(self.nook, self.project, task.id.into(), needed_by);
         rest::kept(&kept)
     }
 }

@@ -57,14 +57,12 @@ pub use nook_protocol::worktree::*;
 pub use around::worktree_around;
 pub use clean::clean;
 pub(crate) use clean::{
-    branch_commit, canonical, delete_branch, has_worktree, is_locked, is_on_another_branch,
-    worktrees_on,
+    branch_commit, delete_branch, has_worktree, is_locked, is_on_another_branch, worktrees_on,
 };
 pub(crate) use commits::unfinished;
 pub(crate) use drop_task::{
     Place, close_merged, drop_again, drop_task, may_close_merged, was_branch_deleted,
 };
-pub(crate) use gone::is_gone;
 pub use prepare::{Preparation, prepare};
 pub(crate) use prepare::{place_files, set_up_again};
 use rest::Keeper;
@@ -77,7 +75,6 @@ mod commits;
 pub mod drop_task;
 mod entry;
 pub mod event;
-mod gone;
 mod prepare;
 pub(crate) mod reclaim;
 pub(crate) mod rest;

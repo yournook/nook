@@ -22,12 +22,13 @@ use super::TaskRun;
 use crate::Error;
 use crate::earlier::event::Update;
 use crate::error::describe;
+use crate::files::remove_dir;
 use crate::git_step::{self, Worked};
 use crate::prepared::made::LeftOut;
 use crate::private;
 use crate::store::EventStore;
 use crate::task::Task;
-use crate::task_git::{TaskGit, remove_dir};
+use crate::task_git::TaskGit;
 
 /// How long the move to a merge with the base branch may take, and how long Git may read the files of
 /// the worktree before it. The move takes moments. This is for a disk that hangs.

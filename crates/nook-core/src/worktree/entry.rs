@@ -5,10 +5,9 @@ use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
-use super::clean::canonical;
 use super::submodules::dirs_in;
 use crate::Error;
-use crate::task_git::read_if_exists;
+use crate::files::{canonical, read_if_exists};
 
 /// The Git directory of `worktree`, whose directory can be gone. `None` if the repository with the
 /// Git directory `common_dir` has none for certain.

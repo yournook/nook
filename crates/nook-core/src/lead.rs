@@ -18,10 +18,10 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::{OwnedMutexGuard, watch};
 use tokio::task::JoinSet;
 
+use crate::files::is_gone;
 use crate::project::ProjectName;
-use crate::resume::Conversation;
+use crate::task::conversations::Conversation;
 use crate::terminal::{Attachment, Terminal, TerminalSize};
-use crate::worktree::is_gone;
 use crate::{Error, private};
 
 /// The commands before which a lead always asks the person, each with `*` for any text: the path of

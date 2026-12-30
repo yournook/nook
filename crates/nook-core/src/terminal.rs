@@ -33,9 +33,9 @@ use tokio::time::timeout;
 use crate::Error;
 use crate::activity::{Session, Watch};
 use crate::private;
-use crate::protocol::{Response, SessionOutput};
 use crate::spawn;
 use crate::step::End;
+use nook_protocol::protocol::{Response, SessionOutput};
 
 pub use nook_protocol::terminal::*;
 
@@ -53,10 +53,6 @@ const RECORDING_LIMIT: u64 = 1024 * 1024 * 1024;
 /// How many chunks are read at most when nothing more is waited for. A terminal
 /// holds less, but a process that left the session can go on printing.
 const DRAINED_CHUNKS: usize = 64;
-
-pub(crate) fn size_of(size: TerminalSize) -> pty_process::Size {
-    pty_process::Size::new(size.rows.get(), size.cols.get())
-}
 
 /// The part of a recording that clients may read.
 #[derive(Debug, Clone, Default)]
@@ -389,7 +385,7 @@ impl Screen<'_> {
                 self.host.watch.in_session(Session::resized);
                 // It belongs to the old size.
                 self.drain()?;
-                match self.pty.resize(size_of(size)) {
+                match self.pty.resize(spawn::size_of(size)) {
                     Ok(()) => self.record(&Response::SessionResized(size))?,
                     Err(error) => tracing::warn!(%error, "could not resize a terminal"),
                 }

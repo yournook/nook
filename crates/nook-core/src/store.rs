@@ -22,6 +22,7 @@ mod first_end;
 pub(crate) mod fixture;
 mod issue_reports;
 mod issues;
+pub(crate) mod kept;
 mod project_history;
 mod readable;
 mod refs_read;
@@ -51,11 +52,10 @@ use crate::error::describe;
 use crate::hold::{self, Hold, Limits};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
-use crate::protocol::Snapshot;
 use crate::pull_request::PullRequestStatus;
 use crate::queue::{self, PrioritySource, Reschedule};
-use crate::recovery::kept::Kept;
 use crate::stop::{Stop, lets_start};
+use crate::store::kept::Kept;
 use crate::task::fold::{fold, fold_unarranged};
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
@@ -64,6 +64,7 @@ use nook_protocol::event::{
     BlockersChanged, Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis,
 };
 use nook_protocol::pattern::PathPattern;
+use nook_protocol::protocol::Snapshot;
 
 /// How long to wait for another connection to release the database.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);

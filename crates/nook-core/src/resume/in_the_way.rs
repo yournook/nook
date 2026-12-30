@@ -6,10 +6,11 @@
 
 use tokio::task::spawn_blocking;
 
-use super::{Conversation, ask, look_for};
+use super::{ask, look_for};
 use crate::account::{Accounts, Obstacle, not_this};
 use crate::config;
 use crate::environment::Environment;
+use crate::task::conversations::{AGAIN, Conversation};
 
 /// Why `agent` cannot go on in `conversation` because of `obstacle`, for a user who can still
 /// decide what to do. `talks` says whether they talk to the agent. This reads the record.
@@ -66,14 +67,6 @@ pub(super) fn ask_about(
         Err(gone) => ask(gone),
     };
     Some(asks)
-}
-
-/// How the advice of [`ask_about`] begins.
-const AGAIN: &str = ": remove the variable and resume the task again";
-
-/// What [`ask_about`] says, without its advice.
-pub(super) fn without_advice(asks: &str) -> &str {
-    asks.split_once(AGAIN).map_or(asks, |(why, _)| why)
 }
 
 /// Like [`super::is_gone`], but only what the account says, for an agent that did not start.

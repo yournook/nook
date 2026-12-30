@@ -13,7 +13,6 @@ use super::clean::{
     Outcome, branch_commit, cannot_be_read, check_no_changes, delete_branch, forgotten,
     has_worktree, is_detached, not_removed, with_details, worktrees_on,
 };
-use super::gone::is_gone;
 use super::protocol::{Ended, Problems};
 use super::rest::LEFT;
 use super::teardown::{Teardown, check_before_commit, tear_down};
@@ -21,6 +20,7 @@ use super::unsaved::check_nothing_only_staged;
 use crate::Error;
 use crate::commit::{commit, undecided};
 use crate::config::LoadedConfig;
+use crate::files::is_gone;
 use crate::git::{STATUS, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, Comparison, made::LeftOut};

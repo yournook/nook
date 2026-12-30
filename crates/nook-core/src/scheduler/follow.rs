@@ -40,6 +40,7 @@ use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
 use crate::config::{IssueLabels, load_project};
 use crate::error::describe;
+use crate::git::merge;
 use crate::github::{GitHub, line};
 use crate::private;
 use crate::project::{ProjectName, Registry};
@@ -48,7 +49,6 @@ use crate::pull_request::{
     self, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     PullRequestUnreachable,
 };
-use crate::start::merge;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 use crate::worktree::{self, Ended, Outcome};

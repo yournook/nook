@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::check::{self, CheckRun, EarlierChecks};
+use nook_core::check::{self, CheckRun};
 use nook_core::config::{self, Config, LoadedConfig, OnFail};
 use nook_core::environment::Environment;
 use nook_core::exclusive::Line;
@@ -17,6 +17,7 @@ use nook_core::refs::GitSettings;
 use nook_core::status::CheckReport;
 use nook_core::store::{EventStore, Stores};
 use nook_core::supervisor::Supervisor;
+use nook_core::task::earlier_checks::EarlierChecks;
 use nook_core::task::{Task, TaskState};
 use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;

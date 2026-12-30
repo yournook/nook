@@ -5,9 +5,9 @@ use nook_protocol::event::{CheckOutcome, CheckResult, DiffSummary, SignalKind, S
 use super::super::tests::facts;
 use super::super::{EndedCheck, Facts};
 use super::detect;
-use crate::check::EarlierChecks;
 use crate::config::{ConfigFile, Gate, OnFail};
 use crate::status::CheckReport;
+use crate::task::earlier_checks::EarlierChecks;
 
 fn result(name: &str, outcome: CheckOutcome, commit: &str, env_hash: &str) -> CheckResult {
     CheckResult {

@@ -13,7 +13,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use crate::operation::log;
+use crate::task_log::operations;
 
 /// These prompts, as they are after some events of a task.
 #[derive(Debug, Default)]
@@ -93,7 +93,7 @@ impl Undelivered {
 /// Whether an agent that Nook lost sight of may never have begun: it could tell Nook of its
 /// operations, and told of none. `logs` is the directory of its run.
 pub(crate) fn is_in_doubt(logs: &Path) -> bool {
-    match fs::metadata(log::path(logs)) {
+    match fs::metadata(operations::path(logs)) {
         Ok(file) => file.len() == 0,
         // An agent that cannot tell has no such file.
         Err(error) => error.kind() != ErrorKind::NotFound,

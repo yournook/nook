@@ -1,8 +1,8 @@
 use nook_test_support::TempHome;
 
 use super::*;
-use crate::git::in_group;
 use crate::supervisor::Joining;
+use crate::supervisor::git_group::in_group;
 
 /// Otherwise a step would wait for a `ps` that hangs, whatever its limit is.
 #[test]

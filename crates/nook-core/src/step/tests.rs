@@ -13,9 +13,8 @@ use tokio::sync::oneshot;
 use super::{End, Ended, StepCommand, run};
 use crate::Error;
 use crate::error::describe;
-use crate::peer::Role;
 use crate::store::fixture::{Fixture, created};
-use crate::supervisor::Supervisor;
+use crate::supervisor::{Role, Supervisor};
 use crate::task::TaskId;
 
 const LONG: Duration = Duration::from_secs(60);

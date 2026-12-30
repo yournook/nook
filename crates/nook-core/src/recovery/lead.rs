@@ -5,8 +5,8 @@
 
 use nook_protocol::event::ProcessGroupStarted;
 
-use super::boot_id;
 use super::groups::{self, Group};
+use crate::boot::boot_id;
 use crate::error::describe;
 use crate::lead::Record;
 use crate::paths::NookDir;

@@ -10,11 +10,11 @@ use nook_test_support::TempHome;
 use super::is_in_doubt;
 use crate::config::event::samples::sample_config;
 use crate::fix::Fault;
-use crate::operation::log;
 use crate::protocol::samples::issue::sample_issue;
 use crate::store::fixture::{created, recorded};
 use crate::task::TaskState::{self, Error, Failed, Passed, Preparing, Running, Waiting};
 use crate::task::history::History;
+use crate::task_log::operations;
 use crate::transition::Trigger;
 
 fn changed(from: TaskState, trigger: Trigger) -> StateChanged {
@@ -331,7 +331,7 @@ fn what_an_agent_got_that_nook_lost_sight_of_is_in_doubt_if_it_told_of_nothing()
     }
 
     let home = TempHome::new();
-    let file = log::path(home.path());
+    let file = operations::path(home.path());
     assert!(!is_in_doubt(home.path()), "it cannot tell");
     fs::write(&file, "").unwrap();
     assert!(is_in_doubt(home.path()));

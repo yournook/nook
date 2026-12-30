@@ -4,7 +4,7 @@ use super::Scheduler;
 use crate::Error;
 use crate::interruption::Interruption;
 use crate::project::{ProjectName, Registry};
-use crate::recovery::kept::StopOf;
+use crate::store::kept::StopOf;
 
 #[cfg(doc)]
 use crate::store::EventStore;

@@ -23,11 +23,11 @@ use sha2::{Digest, Sha256};
 use tokio::process::Command;
 
 use crate::Error;
-use crate::project::ProjectName;
 use crate::spawn::spawn;
 use crate::start_time::StartTime;
 use crate::supervisor::{KILL_DEADLINE, ProcessGroup, kill_within};
-use crate::task::TaskId;
+use nook_protocol::project::ProjectName;
+use nook_protocol::task::TaskId;
 
 /// The variables that differ between tasks by design, so they are left out
 /// of the [`EnvHash`].

@@ -18,11 +18,11 @@ use crate::config::OnFail::{self, Fail, Review};
 use crate::config::RiskLevel;
 use crate::fix::{self, Fault};
 use crate::logging::logged;
-use crate::operation;
 use crate::paths::NookDir;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_log;
+use crate::task_log::operations;
 use crate::transition::Trigger;
 
 /// A task in the project `app` whose events and log files are written step
@@ -509,7 +509,7 @@ fn each_run_has_the_last_message_and_the_note_of_its_agent() {
 fn a_run_has_its_operations_if_their_file_is_there_and_the_log_tells_if_it_is_unreadable() {
     let fixture = Fixture::new();
     let operations = || logged(|| fixture.details().agent_runs.remove(0).operations.log);
-    let file = operation::log::path(&task_log::run_dir(&fixture.logs, 1));
+    let file = operations::path(&task_log::run_dir(&fixture.logs, 1));
     // An agent without a hook has no such file, and nothing is wrong with that.
     assert_eq!(operations(), (None, String::new()));
 

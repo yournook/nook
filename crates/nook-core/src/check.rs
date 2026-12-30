@@ -80,16 +80,15 @@ use crate::step::{self, End, StepCommand, Surroundings};
 use crate::stop;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
+use crate::task::earlier_checks::EarlierChecks;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log::{self, Step};
 use crate::test_files::{self, TestFiles};
 use crate::transition::Trigger;
 
-pub use earlier::EarlierChecks;
 use with_daemon::stopped_too;
 
-mod earlier;
 pub(crate) mod event;
 mod test_output;
 pub(crate) mod with_daemon;

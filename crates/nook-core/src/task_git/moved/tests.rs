@@ -8,8 +8,8 @@ use std::time::UNIX_EPOCH;
 use nook_test_support::{TempHome, TestRepo, isolate_git, kill_process_group, run_until_stopped};
 
 use super::*;
-use crate::git::in_group;
 use crate::supervisor::Joining;
+use crate::supervisor::git_group::in_group;
 
 /// A repository with the files `code` and `mine`, and a commit on top that changes `code` and
 /// adds `new`.

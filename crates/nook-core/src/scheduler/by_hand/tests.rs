@@ -14,13 +14,13 @@ use tokio::task::spawn_blocking;
 use tokio::time::timeout;
 
 use super::{Look, Round};
+use crate::boot::boot_id;
 use crate::branch::BranchName;
 use crate::by_hand::{ByHand, CommitBy, WorktreeNow};
 use crate::error::Error;
 use crate::left::group;
 use crate::logging::logged;
 use crate::project::{Project, Registry};
-use crate::recovery::boot_id;
 use crate::scheduler::fixture::{App, DEADLINE, HOLD, that_leaves, until};
 use crate::scheduler::restarted_checks_tests::{kill, restart};
 use crate::spawn;

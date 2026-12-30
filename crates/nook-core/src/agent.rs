@@ -38,16 +38,16 @@ use crate::error::{describe, describe_exit};
 use crate::interruption::lasting;
 use crate::note;
 use crate::operation::{self, Asking, Guard, Hooks, RefWatch};
-use crate::peer::Role;
 use crate::project::ProjectName;
 use crate::refs;
 use crate::resume::in_the_way::stopped_by_account;
-use crate::resume::undelivered::is_in_doubt;
-use crate::resume::{self, Conversation, printed};
+use crate::resume::{self, printed};
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::stop;
 use crate::store::EventStore;
-use crate::supervisor::Supervisor;
+use crate::supervisor::{Role, Supervisor};
+use crate::task::conversations::{Conversation, without_question};
+use crate::task::undelivered::is_in_doubt;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_dir;
 use crate::task_log;
@@ -401,7 +401,7 @@ async fn without_conversation(
     reason: String,
 ) -> (Trigger, String) {
     if solves {
-        let why = resume::without_question(&reason).to_owned();
+        let why = without_question(&reason).to_owned();
         return (unchanged.await.unwrap_or(Trigger::AgentFailed), why);
     }
     (Trigger::ConversationGone, reason)

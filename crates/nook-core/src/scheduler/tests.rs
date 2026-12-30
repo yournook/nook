@@ -16,11 +16,11 @@ use crate::branch::BranchName;
 use crate::config::load_project;
 use crate::hold::Limits;
 use crate::lock::ProjectLock;
-use crate::operation::log;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::store::fixture::{change, created};
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_log::operations;
 
 /// The paused clock moves on only when every task is idle and no blocking
 /// work runs. The timeout therefore passes exactly when both the scheduler
@@ -78,7 +78,7 @@ async fn an_error_of_nook_leaves_in_doubt_what_an_agent_got_that_told_of_nothing
     store.change_state(task.id, ready).unwrap();
     let logs = app.nook.task_logs(&app.project, task.id);
     fs::create_dir_all(&logs).unwrap();
-    fs::write(log::path(&logs), "").unwrap();
+    fs::write(operations::path(&logs), "").unwrap();
 
     let reason = "the disk is full".to_owned();
     let recorded = app

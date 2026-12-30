@@ -11,7 +11,7 @@ use nook_test_support::{SilentFile, TempHome, TestRepo};
 
 use super::{
     Answer, Asking, Guard, Hooks, Message, Operation, OperationEnd, RefWatch, SECRET, Said, guard,
-    lock, log, new_uuid,
+    lock, new_uuid,
 };
 use crate::activity::Watch;
 use crate::environment::Environment;
@@ -19,6 +19,7 @@ use crate::logging::logged;
 use crate::store::Stores;
 use crate::store::fixture::{Fixture, created};
 use crate::task::{Task, TaskId};
+use crate::task_log::operations;
 
 fn command(command: &str) -> Operation {
     Operation::Command {
@@ -69,7 +70,11 @@ fn tell_in(
     let answers = messages.into_iter();
     let answers = answers.map(|message| hooks.hear(secret, message).unwrap());
     let logs = fixture.nook.task_logs(&fixture.project, task.id);
-    (answers.collect(), log::path(&logs), asking.transcript())
+    (
+        answers.collect(),
+        operations::path(&logs),
+        asking.transcript(),
+    )
 }
 
 /// Lets the agent of `task` begin, at which `watch` looks.
@@ -169,7 +174,7 @@ fn a_run_ends_while_an_edit_of_its_agent_waits_for_a_disk_and_keeps_nothing_of_i
         "{events:?}"
     );
     let logs = fixture.nook.task_logs(&fixture.project, task.id);
-    assert_eq!(fs::read_to_string(log::path(&logs)).unwrap(), "");
+    assert_eq!(fs::read_to_string(operations::path(&logs)).unwrap(), "");
 }
 
 #[test]
@@ -240,7 +245,7 @@ fn a_refused_operation_and_each_new_id_of_the_conversation_are_events() {
         refusal: refusal.clone(),
     });
     assert_eq!(events, [reported("a"), refused, reported("b")]);
-    let logged = log::read(fs::File::open(&file).unwrap())
+    let logged = operations::read(fs::File::open(&file).unwrap())
         .unwrap()
         .operations
         .into_iter();
@@ -388,7 +393,7 @@ fn an_agent_goes_on_if_what_it_says_cannot_be_recorded_and_the_log_tells() {
 
     assert_eq!(answers, [Answer::Allow]);
     assert_eq!(
-        log::read(fs::File::open(&file).unwrap())
+        operations::read(fs::File::open(&file).unwrap())
             .unwrap()
             .operations
             .len(),

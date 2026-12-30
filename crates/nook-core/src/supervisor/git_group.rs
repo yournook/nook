@@ -59,7 +59,7 @@ pub(crate) fn group_of_thread() -> Option<u32> {
 }
 
 /// Starts `command` in the group of this thread, if there is one.
-pub(super) fn start(command: &mut Command) -> io::Result<Child> {
+pub(crate) fn start(command: &mut Command) -> io::Result<Child> {
     match GROUP.with_borrow(Clone::clone) {
         Some(Group { joining, id, .. }) => joining.start(id, command),
         None => spawn::spawn_blocking(command),

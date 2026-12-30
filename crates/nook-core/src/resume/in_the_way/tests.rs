@@ -7,7 +7,7 @@ use super::{ask_about, why_not};
 use crate::account::Obstacle;
 use crate::config::Agent;
 use crate::config::event::samples::sample_config;
-use crate::resume::Conversation;
+use crate::task::conversations::Conversation;
 
 /// What the user is told before a resume, and what they are asked after one, if a variable is in
 /// the way.

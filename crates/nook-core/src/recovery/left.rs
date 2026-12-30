@@ -22,7 +22,6 @@ use std::path::Path;
 use nook_protocol::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
 
 use super::REASON;
-use super::kept::{Kept, StopOf};
 use crate::Error;
 use crate::branch::ensure_at;
 use crate::config::Failure;
@@ -35,6 +34,7 @@ use crate::pull_request::BaseBranch;
 use crate::recheck;
 use crate::refs::{self, Snapshot, why_not_compared};
 use crate::store::EventStore;
+use crate::store::kept::{Kept, StopOf};
 use crate::task::{Task, TaskState};
 use crate::task_git::{TaskGit, worktree_gone};
 use crate::task_log;

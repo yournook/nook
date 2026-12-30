@@ -13,7 +13,7 @@ use crate::Error;
 use crate::error::describe;
 use crate::paths::has_database;
 use crate::project::{ProjectName, Registry};
-use crate::recovery::kept::StopOf;
+use crate::store::kept::StopOf;
 use crate::supervisor::GRACE;
 
 impl Scheduler {

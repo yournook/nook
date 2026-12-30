@@ -24,13 +24,10 @@ pub(crate) use self::macos::trace_pipe;
 use self::macos::{holders, mark_of};
 use nook_protocol::event::LeftProcess;
 
-pub(crate) mod event;
 pub(crate) mod group;
 mod looked;
 #[cfg(not(target_os = "linux"))]
 mod macos;
-pub(crate) mod recorded;
-pub(crate) mod remove;
 pub(crate) mod snapshot;
 pub(crate) mod stop;
 mod took;

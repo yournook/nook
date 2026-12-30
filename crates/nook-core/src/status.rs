@@ -10,11 +10,10 @@ use nook_protocol::event::{CheckOutcome, CheckResult};
 use crate::Error;
 use crate::config::OnFail;
 use crate::note::{self, LastMessage};
-use crate::operation;
 use crate::store::EventStore;
 use crate::task::history::{History, Run};
 use crate::task::{Task, TaskId, TaskState};
-use crate::task_log::{self, LogFiles, Step};
+use crate::task_log::{self, LogFiles, Step, operations};
 
 pub use nook_protocol::status::*;
 
@@ -158,8 +157,8 @@ fn last_message(run: u32, logs: &[StepLog]) -> Option<LastMessage> {
 
 /// The operations in `logs`, the directory of one run, if the file with them is there.
 fn operations(logs: &Path) -> Option<OperationsLog> {
-    let file = operation::log::path(logs);
-    match operation::log::count(&file) {
+    let file = operations::path(logs);
+    match operations::count(&file) {
         Ok((total, is_cut)) => Some(OperationsLog {
             total,
             is_cut,

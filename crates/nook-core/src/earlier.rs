@@ -18,11 +18,11 @@ use std::path::Path;
 
 use crate::Error;
 use crate::bases::is_ancestor;
-use crate::git::git;
+use crate::git::{git, merge};
 use crate::github::lines;
 use crate::pull_request::{BaseBranch, Push, fetch};
 use crate::recheck;
-use crate::start::{commit_tree, merge, needed_by};
+use crate::start::{commit_tree, needed_by};
 use crate::store::EventStore;
 use crate::task::TaskId;
 

@@ -24,8 +24,8 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use super::resolve_branch;
 use crate::Error;
+use crate::files::{file_error, read_if_exists};
 use crate::git::git;
-use crate::task_git::{file_error, read_if_exists};
 
 const ORIGIN_HEAD: &str = "refs/remotes/origin/HEAD";
 

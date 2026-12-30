@@ -35,6 +35,7 @@ use crate::operation::RefWatch;
 use crate::refs;
 use crate::resume;
 use crate::store::EventStore;
+use crate::task::conversations::without_question;
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
@@ -147,7 +148,7 @@ impl TaskRun<'_> {
         };
         let (accounts, environment) = (self.accounts, &self.environment);
         let gone = resume::is_gone(conversation, agent, accounts, environment, false).await?;
-        Some(resume::without_question(&gone).to_owned())
+        Some(without_question(&gone).to_owned())
     }
 
     /// Lets the agent of the Running `task`, which is asked for that, solve the conflict with the base

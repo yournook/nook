@@ -4,9 +4,9 @@ use std::path::Path;
 use std::{fs, io};
 
 use crate::Error;
+use crate::files::is_gone;
 use crate::private;
-use crate::project::ProjectName;
-use crate::worktree::is_gone;
+use nook_protocol::project::ProjectName;
 
 pub use nook_protocol::paths::*;
 

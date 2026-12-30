@@ -51,14 +51,15 @@ use crate::Error;
 use crate::branch::default_branch;
 use crate::environment::Environment;
 use crate::error::describe;
+use crate::files::{file_error, read_if_exists};
 use crate::git::{git, without_logins};
 use crate::lock::ProjectLock;
 use crate::paths::is_there;
 use crate::stop::StoppedBy;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_git::TaskGit;
 use crate::task_git::sparse::PATTERNS;
-use crate::task_git::{TaskGit, file_error, read_if_exists};
 use crate::transition::Trigger;
 use crate::worktree::was_branch_deleted;
 

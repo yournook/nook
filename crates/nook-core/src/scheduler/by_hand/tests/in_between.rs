@@ -14,8 +14,8 @@ use super::*;
 use crate::by_hand::left;
 use crate::lock::ProjectLock;
 use crate::next_start::NextStart;
-use crate::recovery::kept::StopOf;
 use crate::scheduler::by_hand::is_same_wait;
+use crate::store::kept::StopOf;
 
 /// Nook retries a task once, whatever failed. Only one task runs at a time.
 fn retrying(settings: &str) -> App {

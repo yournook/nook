@@ -9,12 +9,12 @@ use nook_protocol::event::{
 use nook_test_support::TempHome;
 
 use super::{Detector, Facts, judge, run};
-use crate::check::EarlierChecks;
 use crate::config::{
     Config, IssueLabels, IssueWriting, LoadedConfig, RetryRule, RiskLevel, Worktree,
 };
 use crate::paths::NookDir;
 use crate::store::EventStore;
+use crate::task::earlier_checks::EarlierChecks;
 use crate::transition::Trigger;
 
 /// What `find` returns for a task that made `changes` and has nothing else.

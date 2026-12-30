@@ -1,6 +1,6 @@
 //! Recording the worktree of a task in the event store.
 
-use nook_protocol::event::Event;
+use nook_protocol::event::{Event, WorktreePrepared};
 
 use crate::Error;
 use crate::store::EventStore;
@@ -20,5 +20,18 @@ impl EventStore {
         created: WorktreeCreated,
     ) -> Result<(), Error> {
         self.record(id, Event::WorktreeCreated(created))
+    }
+
+    /// Records what nook put in the worktree of a task.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such task or SQLite fails.
+    pub(crate) fn record_prepared(
+        &mut self,
+        id: TaskId,
+        prepared: WorktreePrepared,
+    ) -> Result<(), Error> {
+        self.record(id, Event::WorktreePrepared(prepared))
     }
 }

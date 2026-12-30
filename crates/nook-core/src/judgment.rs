@@ -21,12 +21,12 @@ use nook_protocol::event::{
 use nook_test_reader::TestFile;
 
 use crate::Error;
-use crate::check::EarlierChecks;
 use crate::config::{LoadedConfig, OnFail};
 use crate::earlier::Earlier;
 use crate::rust_tests::RustFile;
 use crate::store::EventStore;
 use crate::task::TaskId;
+use crate::task::earlier_checks::EarlierChecks;
 use crate::transition::Trigger;
 
 pub use risk::risk;

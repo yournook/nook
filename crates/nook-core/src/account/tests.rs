@@ -25,8 +25,8 @@ use crate::Error;
 use crate::environment::Environment;
 use crate::paths::NookDir;
 use crate::protocol::Response;
-use crate::resume::Conversation;
 use crate::supervisor::Supervisor;
+use crate::task::conversations::Conversation;
 use crate::terminal::TerminalSize;
 use crate::usage::{Asker, Finding, Meter};
 

@@ -41,7 +41,7 @@ use crate::error::describe;
 use crate::paths::NookDir;
 use crate::private;
 use crate::project::Registry;
-use crate::resume::Conversation;
+use crate::task::conversations::Conversation;
 
 pub use nook_protocol::account::*;
 

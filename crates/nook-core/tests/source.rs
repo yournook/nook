@@ -212,7 +212,7 @@ fn nothing_that_nobody_can_look_up_is_taken_for_missing() {
         uses.is_empty(),
         "`Path::exists` also says no if nobody can tell, for example because a directory cannot be \
          read or a disk is away. Use instead:\n\
-         - `worktree::is_gone` for what can be work or lead to it, above all a worktree. A link that \
+         - `files::is_gone` for what can be work or lead to it, above all a worktree. A link that \
          leads nowhere is an error, because its disk can be away.\n\
          - `paths::has_database`, or just `Stores::open`, for the database of a project.\n\
          - `paths::is_there` for everything else in nook-core, such as a file of Nook or of Git. A \

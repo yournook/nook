@@ -16,7 +16,7 @@ use nook_protocol::event::LeftProcess;
 
 use super::group::{Asked, Listed};
 use super::stop::Running;
-use crate::git::output_in_group;
+use crate::supervisor::git_group;
 
 /// The columns of `ps` that [`process`] reads.
 const COLUMNS: &str = "pid=,stat=,lstart=,command=";
@@ -119,7 +119,7 @@ pub(super) async fn process_with(id: u32) -> Option<LeftProcess> {
 /// Like [`process_with`], for a caller that may block. In a step, `ps` is stopped with that.
 pub(super) fn process_now(id: u32) -> Option<LeftProcess> {
     let args = ["-ww", "-o", COLUMNS, "-p", &id.to_string()];
-    let listed = output_in_group(&mut command("/bin/ps", &args), Stdio::null());
+    let listed = git_group::output(&mut command("/bin/ps", &args), Stdio::null());
     let listed = listed.inspect_err(|error| tracing::warn!(%error, "could not look at a process"));
     let listed = listed.ok()?.stdout;
     String::from_utf8_lossy(&listed).lines().find_map(process)

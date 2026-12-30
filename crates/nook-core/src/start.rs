@@ -22,7 +22,7 @@ use crate::bases::{has_commit, is_ancestor};
 use crate::branch::resolve_branch;
 use crate::earlier::event::{BuiltOn, Taken};
 use crate::environment::Environment;
-use crate::git::{Git, git, merge_tree};
+use crate::git::{git, merge};
 use crate::pull_request::{PullRequestState, fetch};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -352,15 +352,6 @@ fn closed_without_a_task(task: &Task) -> impl Iterator<Item = &str> {
     })
 }
 
-/// What a merge of two commits gives.
-#[derive(Debug)]
-pub(crate) struct Merged {
-    /// The hash of the tree, in which a file in conflict has the marks of it.
-    pub(crate) tree: String,
-    /// The files in conflict.
-    pub(crate) files: Vec<String>,
-}
-
 /// The message of a merge with the changes of the tasks that the task `id` needs.
 pub(crate) fn needed_by(id: TaskId) -> String {
     format!("Merge what task {id} needs")
@@ -378,24 +369,4 @@ pub(crate) fn commit_tree(
     let commit_tree = ["commit-tree", tree, "-p", first, "-p", second, "-m"];
     let made = git(repo, commit_tree).args([message]).text()?;
     Ok(made.trim().to_owned())
-}
-
-/// Merges `theirs` into `ours`. Changes nothing but the objects of the repository.
-///
-/// The attributes come from `base`, a commit of the base branch. Without one, Git reads them where
-/// it is started, and an agent can write a file there that selects a merge driver.
-pub(crate) fn merge(repo: &Path, base: &str, ours: &str, theirs: &str) -> Result<Merged, Error> {
-    let git = || git(repo, [""; 0]).attributes_from(base);
-    merge_with(git, ours, theirs)
-}
-
-/// Like [`merge`], but in the repository of what `git` returns.
-pub(crate) fn merge_with(git: impl Fn() -> Git, ours: &str, theirs: &str) -> Result<Merged, Error> {
-    let options = ["--name-only", "--no-messages", "-z"];
-    let output = merge_tree(git, &options, [ours, theirs])?;
-    let output = String::from_utf8_lossy(&output.stdout);
-    let mut entries = output.split('\0').filter(|entry| !entry.is_empty());
-    let tree = entries.next().unwrap_or_default().to_owned();
-    let files = entries.map(str::to_owned).collect();
-    Ok(Merged { tree, files })
 }

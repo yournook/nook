@@ -14,13 +14,13 @@ use super::super::fixture::{
     App, DO_NOTHING, leaves_alone, that_leaves, until, until_ended, was_woken,
 };
 use super::*;
+use crate::boot::boot_id;
 use crate::changes;
 use crate::config::load_project;
 use crate::environment::Environment;
 use crate::interruption::Interruption;
 use crate::logging::logged;
 use crate::paths::NookDir;
-use crate::recovery::boot_id;
 use crate::store::EventStore;
 use crate::store::fixture::created;
 use crate::supervisor::Supervisor;

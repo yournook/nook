@@ -27,16 +27,17 @@ use crate::activity::Watch;
 use crate::config::{Agent, ConfigFile, Failure};
 use crate::environment::Environment;
 use crate::note::FORM;
-use crate::operation::{Hooks, RefWatch, log};
-use crate::recovery::kept::StopOf;
-use crate::resume::Conversation;
+use crate::operation::{Hooks, RefWatch};
 use crate::step::{End, Ended};
 use crate::stop::StoppedBy;
 use crate::store::fixture::{Fixture, created};
+use crate::store::kept::StopOf;
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
+use crate::task::conversations::Conversation;
 use crate::task::event::samples::sample_limit;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_log::operations;
 use crate::terminal::{Host, channel};
 use crate::transition::Trigger;
 
@@ -234,7 +235,7 @@ async fn left_after_start(
     let logs = fixture.nook.task_logs(&fixture.project, task.id);
     let tells = |step: &Step| match step {
         Step::Write { path, contents } if path == "operations" => Step::Write {
-            path: log::path(&logs).display().to_string(),
+            path: operations::path(&logs).display().to_string(),
             contents: contents.clone(),
         },
         step => step.clone(),

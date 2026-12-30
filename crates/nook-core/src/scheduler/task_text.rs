@@ -3,11 +3,10 @@
 use super::Scheduler;
 use crate::Error;
 use crate::commits::{self, TaskCommit};
-use crate::operation;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
 use crate::task::TaskId;
-use crate::task_log::{self, SETTLED};
+use crate::task_log::{self, SETTLED, operations};
 use crate::task_text::{Stream, TaskText, Text};
 
 impl Scheduler {
@@ -48,7 +47,7 @@ impl Scheduler {
                     Text::of_file(&path, from, limit)
                 }
                 TaskText::Operations { run, from } => {
-                    let path = operation::log::path(&task_log::run_dir(&logs, run));
+                    let path = operations::path(&task_log::run_dir(&logs, run));
                     Text::of_file(&path, from, u64::MAX)
                 }
                 TaskText::Diff => Text::of_file(&nook.task_diff(&name, id), 0, u64::MAX),
@@ -102,9 +101,9 @@ impl Scheduler {
         run: u32,
     ) -> Result<(usize, bool), Error> {
         let logs = self.0.nook.task_logs(project, id);
-        let path = operation::log::path(&task_log::run_dir(&logs, run));
+        let path = operations::path(&task_log::run_dir(&logs, run));
         self.blocking(move |_| {
-            operation::log::count(&path).map_err(|source| {
+            operations::count(&path).map_err(|source| {
                 Error::failed(format!("could not read {}", path.display()), source)
             })
         })

@@ -17,7 +17,7 @@ use super::{
     Output, POLL_INTERVAL, ProcessGroup, State, Supervisor, kill_sessions_within, kill_within,
     may_run, parent_in, parents, process_ids, terminate, unless_ended,
 };
-use crate::peer::Role;
+use crate::supervisor::Role;
 
 const LONG: Duration = Duration::from_secs(30);
 

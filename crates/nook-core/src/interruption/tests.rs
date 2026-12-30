@@ -7,8 +7,8 @@ use std::time::Duration;
 use tokio::time::{Instant, sleep, timeout};
 
 use super::{Interruption, lasting};
-use crate::recovery::kept::StopOf;
 use crate::store::fixture::{Fixture, created};
+use crate::store::kept::StopOf;
 
 /// Whether `future` is complete without a wait.
 async fn is_complete<T>(future: impl Future<Output = T>) -> bool {

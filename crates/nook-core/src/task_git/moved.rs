@@ -20,13 +20,15 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 
 use super::sparse::staged::Expected;
-use super::{MAX_LISTED, TaskGit, file_error, paths, read_if_exists, remove};
+use super::{MAX_LISTED, TaskGit, paths};
 use crate::Error;
 use crate::bases::has_commit;
+use crate::boot::boot_id;
 use crate::error::describe;
-use crate::git::{Git, group_of_thread, listed};
+use crate::files::{file_error, read_if_exists, remove};
+use crate::git::{Git, listed};
 use crate::left::group::started_now;
-use crate::recovery::boot_id;
+use crate::supervisor::git_group::group_of_thread;
 use crate::supervisor::may_run;
 
 /// The note, in the Git directory of the worktree, see [`Note`].

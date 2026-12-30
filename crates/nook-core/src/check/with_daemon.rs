@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use tokio::time::sleep;
 
-use crate::recovery::kept::StopOf;
 use crate::store::EventStore;
+use crate::store::kept::StopOf;
 use crate::supervisor::Supervisor;
 use crate::task::TaskId;
 

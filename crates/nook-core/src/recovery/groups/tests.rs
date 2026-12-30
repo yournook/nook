@@ -17,14 +17,14 @@ use super::{
     HOLDS, Members, Owner, Patience, Proof, Recorded, look, look_at_others, look_until,
     members_now, members_of, others_now, stop_with, take,
 };
+use crate::boot::boot_id;
 use crate::check::event::samples::sample_result;
 use crate::environment::LOGIN_SHELL_TIMEOUT;
-use crate::left::remove::{NeededBy, stop_left};
 use crate::left::stop::is_same;
 use crate::left::{Trace, group};
 use crate::paths::NookDir;
 use crate::recovery::event::Leader;
-use crate::recovery::{boot_id, recover_in};
+use crate::recovery::recover_in;
 use crate::start_time::START_TIMEOUT;
 use crate::start_time::{StartTime, ToStop};
 use crate::store::EventStore;
@@ -34,6 +34,7 @@ use crate::task::TaskState::{
 };
 use crate::task::{TaskId, TaskState};
 use crate::task_dir::{self, Whose};
+use crate::task_left::remove::{NeededBy, stop_left};
 use crate::task_log::Step;
 
 /// Nobody says in time what runs of `groups`, which may all still run then.

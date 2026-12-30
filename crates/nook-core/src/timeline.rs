@@ -23,7 +23,7 @@ use nook_protocol::text::{cut, plain};
 use crate::config::OnFail;
 use crate::limit_wait::LimitStep;
 use crate::prompt::parts::{GATES, REJECTED, has_part};
-use crate::resume::without_question;
+use crate::task::conversations::without_question;
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
 

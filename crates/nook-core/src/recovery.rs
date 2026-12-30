@@ -13,13 +13,13 @@
 //! that ran for a task that is over, and so is the program of a [`lead`].
 
 use std::cell::LazyCell;
-use std::io;
 use std::path::{Path, PathBuf};
 
 use nook_protocol::event::ProcessGroupStarted;
 use tokio::runtime::Handle;
 
 use crate::Error;
+use crate::boot::boot_id;
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::git_step;
@@ -40,7 +40,6 @@ use unsaid::{OpenTask, Unsaid};
 
 pub(crate) mod event;
 mod groups;
-pub(crate) mod kept;
 pub(crate) mod lead;
 mod left;
 mod teardown;
@@ -48,33 +47,6 @@ pub(crate) mod unsaid;
 
 /// How the reason begins that is recorded for each task that an earlier daemon left active.
 pub const REASON: &str = "daemon stopped unexpectedly";
-
-/// The ID of the current boot of the machine, which changes on every reboot.
-///
-/// # Errors
-///
-/// Returns an error if the OS does not tell.
-pub fn boot_id() -> io::Result<String> {
-    #[cfg(target_os = "linux")]
-    let id = std::fs::read_to_string("/proc/sys/kernel/random/boot_id")?;
-    #[cfg(not(target_os = "linux"))]
-    let id = {
-        let mut sysctl = std::process::Command::new("/usr/sbin/sysctl");
-        let output = crate::spawn::output(sysctl.args(["-n", "kern.bootsessionuuid"]))?;
-        if !output.status.success() {
-            return Err(io::Error::other(format!(
-                "sysctl failed: {}",
-                output.status
-            )));
-        }
-        String::from_utf8(output.stdout).map_err(io::Error::other)?
-    };
-    let id = id.trim();
-    if id.is_empty() {
-        return Err(io::Error::other("the boot ID is empty"));
-    }
-    Ok(id.to_owned())
-}
 
 /// The active tasks of one project or of its trial, and the store to record in what becomes of them.
 struct Orphans {

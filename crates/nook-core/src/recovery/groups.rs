@@ -30,7 +30,7 @@
 //! runs goes on, and is recorded as left running, for a person to see. Its processes are
 //! recorded without the time of their start, as an older version of Nook did it. So nothing takes them
 //! for those of the task, no later daemon either, and the temporary files stay until the computer
-//! starts again, see [`RecordedLeft`](crate::left::recorded).
+//! starts again, see [`RecordedLeft`](crate::task_left::recorded).
 //!
 //! If the system did not answer in time, that is none of the three, and the same daemon [asks
 //! again](super::unsaid).

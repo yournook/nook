@@ -11,10 +11,10 @@
 
 use std::fs;
 use std::io::{self, BufReader, ErrorKind, Read as _};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use nook_agent::{Kind, Resume};
-use nook_protocol::event::{AccountUsed, RecordedEvent, SessionReported, Verdict};
+use nook_agent::Resume;
+use nook_protocol::event::{RecordedEvent, Verdict};
 use nook_protocol::requests::asked_now;
 use tokio::task::spawn_blocking;
 
@@ -29,6 +29,7 @@ use crate::prompt::parts::{GATES, Parts, REJECTED};
 use crate::resume::in_the_way::{ask_about, why_not};
 use crate::resume::record::Mark;
 use crate::task::Task;
+use crate::task::conversations::{ANEW, Conversation};
 use crate::task::history::History;
 use crate::task_log;
 
@@ -37,7 +38,6 @@ pub use nook_protocol::resume::*;
 pub(crate) mod in_the_way;
 pub(crate) mod printed;
 pub(crate) mod record;
-pub(crate) mod undelivered;
 
 /// How much of a record Nook reads until something was said in it. The first message can have
 /// pictures.
@@ -45,67 +45,6 @@ const RECORD_LIMIT: u64 = 1 << 24;
 
 /// How much of the end of what an agent printed Nook reads.
 const PRINTED_LIMIT: usize = 1 << 14;
-
-/// A conversation of an agent.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Conversation {
-    /// The name of the agent.
-    pub(crate) agent: String,
-    /// The kind that it had then.
-    pub(crate) kind: Option<Kind>,
-    /// The ID.
-    pub(crate) session: String,
-    /// The file in which the agent keeps it, if it named one.
-    pub(crate) transcript: Option<PathBuf>,
-    /// The account in which it began. No other one can go on in it. `None` for the one that every
-    /// agent finds by itself.
-    pub(crate) account: Option<AccountUsed>,
-}
-
-/// The conversations in the runs of a task, as far as one of them can go on.
-#[derive(Debug, Default)]
-pub(crate) struct Conversations {
-    /// That of the last run whose agent started, if its ID is known.
-    last: Option<Conversation>,
-    /// The last one before that run.
-    before: Option<Conversation>,
-}
-
-impl Conversations {
-    /// An agent starts, which goes on in the last conversation if it `resumes`.
-    pub(crate) fn begin(&mut self, resumes: bool) {
-        self.before.clone_from(&self.last);
-        if !resumes {
-            self.last = None;
-        }
-    }
-
-    /// The `agent` said which conversation it has.
-    pub(crate) fn report(
-        &mut self,
-        agent: String,
-        kind: Option<Kind>,
-        account: Option<AccountUsed>,
-        reported: SessionReported,
-    ) {
-        self.last = Some(Conversation {
-            agent,
-            kind,
-            session: reported.session,
-            transcript: reported.transcript,
-            account,
-        });
-    }
-
-    /// Nothing happened in the last one, so the one before it counts again.
-    pub(crate) fn go_back(&mut self) {
-        self.last = self.before.take();
-    }
-
-    pub(crate) fn last(&self) -> Option<&Conversation> {
-        self.last.as_ref()
-    }
-}
 
 /// Fails, with the reason, unless `agent` can go on in `conversation` now. `talks` says whether
 /// the user talks to it on a terminal. This reads the record.
@@ -293,19 +232,9 @@ pub(crate) async fn mark(conversation: &Conversation) -> Option<Mark> {
         .ok()
 }
 
-/// What the user is asked about a task whose conversation is gone.
-const ANEW: &str = "; retry the task in a new conversation?";
-
 /// Asks the user what to do about a task whose conversation is gone, and says `why` it is.
 pub(crate) fn ask(why: String) -> String {
     why + ANEW
-}
-
-/// The reason in what [`is_gone`] says, without what the user is asked. For a new conversation that
-/// began without that question.
-pub(crate) fn without_question(asks: &str) -> &str {
-    let why = asks.strip_suffix(ANEW).unwrap_or(asks);
-    in_the_way::without_advice(why)
 }
 
 /// The error for a user who wanted to resume `task`, with `why` that is not possible and what

@@ -30,13 +30,26 @@ use crate::launch::program::Program;
 use crate::launch::{self, Launch, Output, not_started};
 use crate::left::Trace;
 use crate::paths::NookDir;
-use crate::peer::Role;
 use crate::room::Room;
 use crate::spawn;
 
 use still_runs::{LIST_INTERVAL, StillRuns, groups_and_sessions};
 
+pub(crate) mod git_group;
 mod still_runs;
+
+/// What an agent runs for. The first ones may do less.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Role {
+    /// A task, also if a person talks with it.
+    Task,
+    /// The [lead](crate::lead) of a project.
+    Lead {
+        /// Whether its program asks the person before the commands of
+        /// [`ASKS_BEFORE`](crate::lead::ASKS_BEFORE).
+        asks: bool,
+    },
+}
 
 /// How long a process group gets to leave after `SIGTERM` before it is sent
 /// `SIGKILL`.

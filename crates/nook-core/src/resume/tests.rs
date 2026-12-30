@@ -7,7 +7,7 @@ use nook_agent::Kind;
 use nook_protocol::event::{AccountUsed, AgentPrompted, AgentStarted, Event, Retry, StateChanged};
 use nook_test_support::TempHome;
 
-use super::{Conversation, check, check_state, is_gone, opening, refuse, without_question};
+use super::{check, check_state, is_gone, opening, refuse};
 use crate::account::Accounts;
 use crate::config::Agent;
 use crate::config::event::samples::sample_config;
@@ -18,6 +18,7 @@ use crate::pull_request::event::samples::{sample_pull_request, sample_status};
 use crate::resume::in_the_way::stopped_by_account;
 use crate::status::describe;
 use crate::store::fixture::{Fixture, created, recorded};
+use crate::task::conversations::{Conversation, without_question};
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
 use crate::transition::Trigger;

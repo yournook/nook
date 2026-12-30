@@ -5,8 +5,8 @@ use std::fs;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
-use super::canonical;
 use crate::Error;
+use crate::files::canonical;
 use crate::git::git;
 use crate::paths::is_there;
 use crate::project::{Found, look_for_repository};

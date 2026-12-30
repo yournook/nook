@@ -7,10 +7,11 @@ use nook_protocol::event::{CopiedFile, WorktreePrepared};
 use nook_test_support::{TempHome, TestRepo};
 
 use super::{
-    branch_commit, can_be_read, canonical, check_no_changes, delete_branch, has_worktree,
-    is_detached, is_listed, is_locked, is_on_another_branch, remove_worktree,
+    branch_commit, can_be_read, check_no_changes, delete_branch, has_worktree, is_detached,
+    is_listed, is_locked, is_on_another_branch, remove_worktree,
 };
 use crate::Error;
+use crate::files::canonical;
 use crate::prepared::{file_hash, unchanged};
 use crate::task::samples::task;
 use crate::task::{Task, TaskState};

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use nook_protocol::event::StateChanged;
 
-use crate::resume::undelivered::is_in_doubt;
+use crate::task::undelivered::is_in_doubt;
 
 pub use nook_protocol::transition::*;
 

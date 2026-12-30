@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::Error;
 use crate::git::git;
-use crate::task::TaskId;
+use nook_protocol::task::TaskId;
 
 pub use nook_protocol::branch::*;
 

@@ -6,7 +6,7 @@ use strum::VariantArray as _;
 use toml::{Table, Value};
 
 use super::Reader;
-use crate::retry::rule::{Failure, RetryRule};
+use nook_protocol::retry::rule::{Failure, RetryRule};
 
 /// The `[retry]` section of one file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

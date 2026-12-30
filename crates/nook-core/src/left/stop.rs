@@ -19,11 +19,11 @@ use tokio::time::{Instant, sleep};
 #[cfg(not(target_os = "linux"))]
 use super::macos::{running, working_dirs};
 use crate::Error;
+use crate::files::canonical;
 use crate::supervisor::{GRACE, KILL_DEADLINE};
-use crate::task::Task;
 use crate::task_dir::Whose;
-use crate::worktree::canonical;
 use nook_protocol::event::LeftProcess;
+use nook_protocol::task::Task;
 
 /// How often is looked whether the processes are gone. Looking takes some milliseconds.
 const POLL: Duration = Duration::from_millis(50);
@@ -157,7 +157,7 @@ impl Owner {
     }
 
     /// Whether a process that runs now provably belongs to this owner, wherever it works.
-    pub(super) async fn has_any(&self) -> io::Result<bool> {
+    pub(crate) async fn has_any(&self) -> io::Result<bool> {
         Ok(running().await?.iter().any(|running| self.owns(running)))
     }
 

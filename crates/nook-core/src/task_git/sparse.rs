@@ -19,8 +19,9 @@ use std::{collections::HashSet, ffi::OsStr};
 
 use rustix::io::Errno;
 
-use super::{TaskGit, file_error, read_if_exists, remove};
+use super::TaskGit;
 use crate::Error;
+use crate::files::{file_error, read_if_exists, remove};
 
 /// The file with the patterns, in the Git directory of each worktree.
 pub(crate) const PATTERNS: &str = "info/sparse-checkout";

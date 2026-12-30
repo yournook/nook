@@ -19,8 +19,6 @@ use tokio::runtime::Handle;
 use crate::Error;
 use crate::delete::remove_all;
 use crate::error::describe;
-use crate::left::recorded::{RecordedLeft, this_boot};
-use crate::left::remove::{NeededBy, remove_temporary};
 use crate::left::stop::Owner;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
@@ -28,6 +26,8 @@ use crate::private;
 use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::task_dir::{self, Whose};
+use crate::task_left::recorded::{RecordedLeft, this_boot};
+use crate::task_left::remove::{NeededBy, remove_temporary};
 
 /// What the trials of a project left, as [`NookDir::trial_left`] has it.
 #[derive(Debug, Default, Serialize, Deserialize)]

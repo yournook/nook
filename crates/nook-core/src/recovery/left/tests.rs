@@ -11,16 +11,17 @@ use nook_test_support::{TempHome, TestRepo, git, run_until_stopped, system_path}
 
 use super::{Left, MAX_RESTARTS};
 use crate::Error;
+use crate::boot::boot_id;
 use crate::config::Failure;
 use crate::left::group;
 use crate::limit_wait::{LimitStep, NoResume};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
-use crate::recovery::kept::StopOf;
-use crate::recovery::{boot_id, record_kept_end, recover};
+use crate::recovery::{record_kept_end, recover};
 use crate::refs::{Snapshot, note};
 use crate::spawn;
 use crate::store::EventStore;
+use crate::store::kept::StopOf;
 use crate::task::event::samples::sample_limit;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;

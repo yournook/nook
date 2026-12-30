@@ -4,9 +4,9 @@ use super::Scheduler;
 use crate::Error;
 use crate::interruption::Interruption;
 use crate::project::{ProjectName, Registry};
-use crate::recovery::kept::StopOf;
 use crate::stop::{Stop, StoppedBy};
 use crate::store::EventStore;
+use crate::store::kept::StopOf;
 
 impl Scheduler {
     /// Keeps every agent and gate of `project` from starting until a person

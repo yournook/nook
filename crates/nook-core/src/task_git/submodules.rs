@@ -11,8 +11,9 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use super::{GITLINK, TaskGit, file_error, gitlinks, known_path};
+use super::{GITLINK, TaskGit, gitlinks, known_path};
 use crate::Error;
+use crate::files::file_error;
 
 /// The mode of an entry that is a file.
 const FILE: &str = "100644";

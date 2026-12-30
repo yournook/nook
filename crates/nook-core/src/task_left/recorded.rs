@@ -8,9 +8,9 @@
 
 use nook_protocol::event::{Event, LeftProcess};
 
-use super::stop::Owner;
 use crate::Error;
-use crate::recovery::boot_id;
+use crate::boot::boot_id;
+use crate::left::stop::Owner;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 

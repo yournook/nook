@@ -7,9 +7,10 @@ use super::start::{changed, start};
 use super::*;
 use crate::Error;
 use crate::earlier::event::{BuiltOn, Taken, Update};
-use crate::recovery::kept::StopOf;
+use crate::git::merge;
 use crate::recovery::recover;
-use crate::start::{commit_tree, merge};
+use crate::start::commit_tree;
+use crate::store::kept::StopOf;
 use crate::task_git::TaskGit;
 
 /// The arguments of Git that decide which files a checkout has.

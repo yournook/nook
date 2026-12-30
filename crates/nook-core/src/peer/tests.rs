@@ -2,8 +2,9 @@ use std::collections::HashMap;
 
 use tokio::net::UnixStream;
 
-use super::{Peer, Role, groups_of};
+use super::{Peer, groups_of};
 use crate::protocol::Allowed;
+use crate::supervisor::Role;
 
 const TASK: (i32, Role) = (10, Role::Task);
 const LEAD: (i32, Role) = (60, Role::Lead { asks: true });

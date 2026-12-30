@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 use nook_protocol::event::StateChanged;
 
 use super::entry::git_dir_of;
-use super::gone::is_gone;
 use super::protocol::{Ended, Problems};
 use super::remove_listed;
 use super::rest::{Keeper, LEFT};
@@ -20,6 +19,7 @@ use crate::Error;
 use crate::bases::is_ancestor;
 use crate::branch::resolve_branch;
 use crate::error::describe;
+use crate::files::{canonical, is_gone, read_if_exists};
 use crate::git::{git, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, made::is_below};
@@ -27,7 +27,7 @@ use crate::start::unrecorded;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
-use crate::task_git::{TaskGit, dir_of, read_if_exists};
+use crate::task_git::{TaskGit, dir_of};
 use crate::transition::Trigger;
 
 pub use nook_protocol::worktree::clean::*;
@@ -450,16 +450,6 @@ pub(crate) fn is_locked(repo: &Path, worktree: &Path) -> Result<bool, Error> {
         }
     }
     Ok(false)
-}
-
-/// The canonical form of `path`, which git prints for worktrees. If `path` no
-/// longer exists, that of the nearest directory above it that does is used.
-pub(crate) fn canonical(path: &Path) -> PathBuf {
-    path.canonicalize()
-        .unwrap_or_else(|_| match (path.parent(), path.file_name()) {
-            (Some(parent), Some(name)) => canonical(parent).join(name),
-            _ => path.to_path_buf(),
-        })
 }
 
 #[cfg(test)]

@@ -19,24 +19,11 @@ use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::protocol::{Allowed, Request};
-use crate::supervisor::{self, Supervisor};
+use crate::supervisor::{self, Role, Supervisor};
 
 /// The process at the other end of a connection, or `None` if the system does not say it.
 #[derive(Debug, Clone, Copy)]
 pub struct Peer(Option<i32>);
-
-/// What an agent runs for. The first ones may do less.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Role {
-    /// A task, also if a person talks with it.
-    Task,
-    /// The [lead](crate::lead) of a project.
-    Lead {
-        /// Whether its program asks the person before the commands of
-        /// [`ASKS_BEFORE`](crate::lead::ASKS_BEFORE).
-        asks: bool,
-    },
-}
 
 /// Where a process comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

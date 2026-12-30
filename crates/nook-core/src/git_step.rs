@@ -17,14 +17,14 @@ use tokio::sync::oneshot;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::git::in_group;
+use crate::files::remove_dir;
 use crate::paths::MERGE;
 use crate::spawn;
 use crate::step::{self, End, StepCommand};
 use crate::store::EventStore;
+use crate::supervisor::git_group::in_group;
 use crate::supervisor::{ProcessGroup, Supervisor};
 use crate::task::TaskId;
-use crate::task_git::remove_dir;
 
 /// What the leader does: it reads its standard output, which is a pipe that Nook holds open, and
 /// ends with the line that comes once the work is done.

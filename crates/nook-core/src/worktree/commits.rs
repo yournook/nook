@@ -24,8 +24,8 @@ use std::path::{Path, PathBuf};
 use super::submodules::{ensure_readable, git_in, git_of};
 use crate::Error;
 use crate::error::describe;
+use crate::files::{file_error, read_if_exists};
 use crate::git::{Git, git};
-use crate::task_git::{file_error, read_if_exists};
 
 /// The refs that each worktree has for itself.
 const OWN_REFS: [&str; 3] = ["refs/worktree", "refs/bisect", "refs/rewritten"];

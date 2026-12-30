@@ -2,13 +2,42 @@
 
 use std::fs::{self, DirBuilder};
 use std::os::unix::fs::DirBuilderExt as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{self, Output};
 use std::{env, io};
 
-use super::{Git, PROTOCOLS};
+use super::{Git, PROTOCOLS, git};
 use crate::Error;
-use crate::task_git::{file_error, remove_dir};
+use crate::files::{file_error, remove_dir};
+
+/// What a merge of two commits gives.
+#[derive(Debug)]
+pub(crate) struct Merged {
+    /// The hash of the tree, in which a file in conflict has the marks of it.
+    pub(crate) tree: String,
+    /// The files in conflict.
+    pub(crate) files: Vec<String>,
+}
+
+/// Merges `theirs` into `ours`. Changes nothing but the objects of the repository.
+///
+/// The attributes come from `base`, a commit of the base branch. Without one, Git reads them where
+/// it is started, and an agent can write a file there that selects a merge driver.
+pub(crate) fn merge(repo: &Path, base: &str, ours: &str, theirs: &str) -> Result<Merged, Error> {
+    let git = || git(repo, [""; 0]).attributes_from(base);
+    merge_with(git, ours, theirs)
+}
+
+/// Like [`merge`], but in the repository of what `git` returns.
+pub(crate) fn merge_with(git: impl Fn() -> Git, ours: &str, theirs: &str) -> Result<Merged, Error> {
+    let options = ["--name-only", "--no-messages", "-z"];
+    let output = merge_tree(git, &options, [ours, theirs])?;
+    let output = String::from_utf8_lossy(&output.stdout);
+    let mut entries = output.split('\0').filter(|entry| !entry.is_empty());
+    let tree = entries.next().unwrap_or_default().to_owned();
+    let files = entries.map(str::to_owned).collect();
+    Ok(Merged { tree, files })
+}
 
 /// Whether `git merge-tree` could merge, also with a conflict. It also ends with 1 if it does not know
 /// a commit, but it prints no tree then.

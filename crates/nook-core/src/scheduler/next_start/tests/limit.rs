@@ -781,7 +781,7 @@ impl Unstoppable {
             started,
             mark: None,
         };
-        let boot = crate::recovery::boot_id().unwrap();
+        let boot = crate::boot::boot_id().unwrap();
         let started = ProcessGroupStarted::new(leader, boot);
         let recorded = app.open_store().record_process_group(id, started);
         recorded.unwrap();

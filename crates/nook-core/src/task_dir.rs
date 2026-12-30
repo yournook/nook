@@ -24,8 +24,8 @@ use crate::Error;
 use crate::delete::{Deletion, make_writable, remove_all};
 use crate::paths::NookDir;
 use crate::private;
-use crate::project::ProjectName;
-use crate::task::TaskId;
+use nook_protocol::project::ProjectName;
+use nook_protocol::task::TaskId;
 
 /// The file in the directory that names the task.
 pub(crate) const MARK: &str = ".nook-task";

@@ -11,7 +11,7 @@ use nook_protocol::event::{
     AccountUsed, AgentNote, AgentUnheard, BranchLeft, BuiltOn, CheckResult, CommitsFound,
     ConfigRecorded, Decision, DiffSummary, Event, IssueOpened, PlannedCheck, ProcessGroupStarted,
     ProcessesLeft, RecordedEvent, RefChange, RefsChanged, Replanned, Risk, SessionReported, Signal,
-    StateChanged, TaskCreated, Update, Verdict, WorktreePrepared,
+    StateChanged, TaskCreated, Update, UpdateConflict, Verdict, WorktreePrepared,
 };
 use nook_protocol::limit::GateLimit;
 use nook_protocol::pattern::PathPattern;
@@ -20,20 +20,19 @@ use nook_shell::Rules;
 
 use crate::Error;
 use crate::bases::Bases;
-use crate::by_hand::{ByHand, CommitBy, NewCommit};
-use crate::check::EarlierChecks;
 use crate::config::{Agent, Worktree};
-use crate::earlier::event::UpdateConflict;
-use crate::fix::Fault;
 use crate::issue::Issue;
-use crate::resume::undelivered::Undelivered;
-use crate::resume::{Conversation, Conversations};
 use crate::status::{AgentReport, CheckReport, LeftRunning, OperationsSource};
 use crate::store::EventStore;
+use crate::task::conversations::{Conversation, Conversations};
+use crate::task::earlier_checks::EarlierChecks;
+use crate::task::undelivered::Undelivered;
 use crate::task::{TaskId, TaskState};
 use crate::task_git::sparse::staged::Expected;
 use crate::task_log;
 use crate::transition::Trigger;
+use nook_protocol::by_hand::{ByHand, CommitBy, NewCommit};
+use nook_protocol::fix::Fault;
 
 /// What was recorded about the runs of a task, up to the one that its events end in.
 #[derive(Debug, Default)]

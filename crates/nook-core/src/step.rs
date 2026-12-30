@@ -21,15 +21,14 @@ use tokio::time::{Instant, sleep};
 
 use crate::Error;
 use crate::account::InUse;
+use crate::boot::boot_id;
 use crate::environment::{CheckVariables, Environment, TaskVariables};
 use crate::launch::{Launch, Launched, Output, never_ran};
 use crate::left::{Trace, group};
-use crate::peer::Role;
 use crate::project::ProjectName;
-use crate::recovery::boot_id;
 use crate::recovery::event::Leader;
 use crate::store::EventStore;
-use crate::supervisor::{Spawned, Supervisor};
+use crate::supervisor::{Role, Spawned, Supervisor};
 use crate::task::{Task, TaskId};
 use crate::task_log::{self, Trimmer};
 use crate::terminal::{Host, Screen};

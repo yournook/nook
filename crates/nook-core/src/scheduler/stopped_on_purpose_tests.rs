@@ -10,8 +10,8 @@ use nook_test_support::{TempHome, TestRepo, wait_until_exists};
 use super::fixture::{App, until};
 use super::restarted_checks_tests::{app_in, kill, restart, stop_at_once};
 use crate::lock::ProjectLock;
-use crate::recovery::kept::StopOf;
 use crate::store::fixture::created;
+use crate::store::kept::StopOf;
 use crate::task::{TaskId, TaskState};
 
 /// Each in another state of the task.

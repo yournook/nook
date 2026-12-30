@@ -10,8 +10,9 @@ use std::path::Path;
 
 use super::{Outside, displayed};
 use crate::Error;
-use crate::start::merge_with;
-use crate::task_git::{MAX_LISTED, TaskGit, read_if_exists, remove};
+use crate::files::{read_if_exists, remove};
+use crate::git::merge_with;
+use crate::task_git::{MAX_LISTED, TaskGit};
 
 /// What Nook knows about how the index of a worktree came to differ from `HEAD`.
 #[derive(Debug, Default)]

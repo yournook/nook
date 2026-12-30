@@ -16,10 +16,11 @@ use tokio::time::{advance, pause, resume, timeout};
 use super::Engine;
 use crate::launch::Output;
 use crate::paths::NookDir;
-use crate::peer::{Peer, Role};
+use crate::peer::Peer;
 use crate::project::ProjectName;
 use crate::protocol::{Reply, Request, Response};
 use crate::scheduler::Scheduler;
+use crate::supervisor::Role;
 use crate::task::TaskId;
 
 const LONG: Duration = Duration::from_secs(30);

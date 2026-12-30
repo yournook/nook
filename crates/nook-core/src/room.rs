@@ -37,8 +37,8 @@ use crate::Error;
 use crate::error::describe;
 use crate::exclusive;
 use crate::paths::NookDir;
-use crate::project::Project;
 use crate::supervisor::Supervisor;
+use nook_protocol::project::Project;
 pub use nook_protocol::room::*;
 
 #[cfg(not(target_os = "linux"))]

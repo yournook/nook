@@ -11,7 +11,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use super::{EventStore, Folded, InDatabase as _, begin, lock};
 use crate::Error;
 use crate::error::describe;
-use crate::recovery::kept::{Kept, StopOf};
+use crate::store::kept::{Kept, StopOf};
 use crate::task::{StoppedBy, Task, TaskId, TaskState};
 
 /// Removes what is kept about the run of the task `id`, if there is something.

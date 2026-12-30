@@ -7,9 +7,10 @@ use nook_test_support::{TempHome, TestRepo};
 
 use super::{Daemon, SOCKET_PATH_LIMIT, check_socket_path};
 use crate::Error;
+use crate::boot::boot_id;
 use crate::paths::NookDir;
 use crate::recovery::event::Leader;
-use crate::recovery::{boot_id, recover_without_an_answer};
+use crate::recovery::recover_without_an_answer;
 use crate::store::EventStore;
 use crate::store::fixture::created;
 use crate::task::TaskState;

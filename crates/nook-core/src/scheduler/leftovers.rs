@@ -23,14 +23,14 @@ use tokio::time::sleep;
 use super::Scheduler;
 use crate::Error;
 use crate::error::describe;
-use crate::left;
+use crate::files::{self, canonical};
 use crate::left::snapshot::Snapshot;
 use crate::left::stop::Owner;
 use crate::lock::ProjectLock;
 use crate::project::{ProjectName, Registry};
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_left;
 use crate::trial;
-use crate::worktree::{self, canonical};
 
 /// A task that no longer needs what it made outside of its worktree.
 struct Done {
@@ -60,7 +60,7 @@ fn no_longer_needs(task: &Task) -> bool {
 
 /// Whether the worktree is proved to be gone. If nobody can tell, it may still be there.
 fn is_gone(task: &Task) -> bool {
-    worktree::is_gone(&task.worktree) == Ok(true)
+    files::is_gone(&task.worktree) == Ok(true)
 }
 
 impl Scheduler {
@@ -183,8 +183,8 @@ impl Scheduler {
         let _lock = ProjectLock::acquire(&nook.project_lock(project))?;
         let task = store.task(id)?;
         if no_longer_needs(&task) && self.is_over(project, id)? {
-            let needed_by = left::remove::stop_left(nook, project, &store, &task);
-            left::remove::remove_temporary(nook, project, id.into(), needed_by);
+            let needed_by = task_left::remove::stop_left(nook, project, &store, &task);
+            task_left::remove::remove_temporary(nook, project, id.into(), needed_by);
         }
         Ok(())
     }

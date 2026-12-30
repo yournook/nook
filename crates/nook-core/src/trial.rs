@@ -41,7 +41,6 @@ use crate::note;
 use crate::paths::{NookDir, is_there};
 use crate::private;
 use crate::project::{self, Project, ProjectName, Registry};
-use crate::protocol::{ErrorCode, Response};
 use crate::room;
 use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
@@ -52,6 +51,7 @@ use crate::task_log::{self, check_step};
 use crate::transition::Trigger;
 use crate::worktree;
 use crate::worktree::rest::{self, Keeper};
+use nook_protocol::protocol::{ErrorCode, Response};
 
 pub use nook_protocol::trial::*;
 

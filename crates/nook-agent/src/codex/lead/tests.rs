@@ -257,12 +257,14 @@ fn the_server_for_tasks_is_allowed_by_a_name_that_nobody_knows_and_shows_no_secr
                     "draft_plan": { "approval_mode": "approve" },
                     "read_issues": { "approval_mode": "approve" },
                     "suggest_tasks": { "approval_mode": "approve" },
+                    "read_stopped_tasks": { "approval_mode": "approve" },
+                    "take_small_step": { "approval_mode": "approve" },
                 },
             } })
         );
         assert!(start.env.is_empty(), "{:?}", start.env);
     }
-    let tool = format!("mcp__{SERVER}__suggest_tasks");
+    let tool = format!("mcp__{SERVER}__read_stopped_tasks");
     assert!(tool.len() <= 64, "a model takes no longer name");
 }
 

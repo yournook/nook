@@ -1,4 +1,4 @@
-use nook_core::protocol::{LeadTask, LeftIssue, PlanState, SuggestedTask};
+use nook_core::protocol::{AskedStepKind, LeadTask, LeftIssue, PlanState, SuggestedTask};
 use nook_core::queue::Priority;
 use nook_core::task::{TaskId, TaskState};
 
@@ -83,7 +83,7 @@ fn a_client_gets_the_version_that_it_asks_for_if_this_one_knows_it() {
 }
 
 #[test]
-fn there_are_four_tools_and_each_takes_only_what_it_names() {
+fn there_are_six_tools_and_each_takes_only_what_it_names() {
     let answer = says(r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
     let tools = answer["result"]["tools"].as_array().unwrap();
     let takes = |tool: &Value| {
@@ -105,6 +105,12 @@ fn there_are_four_tools_and_each_takes_only_what_it_names() {
             "suggest_tasks",
             ["left_out", "project", "tasks"],
             ["tasks", "left_out"]
+        ]),
+        json!(["read_stopped_tasks", ["project", "task"], null]),
+        json!([
+            "take_small_step",
+            ["project", "reason", "step", "task", "text"],
+            ["task", "step", "reason"]
         ]),
     ];
     assert_eq!(tools.iter().map(takes).collect::<Vec<_>>(), expected);
@@ -128,9 +134,9 @@ fn suggestion() -> Value {
         "project": "app",
         "tasks": [{
             "issue": 52, "title": "T", "prompt": "P", "goal": "G", "done_when": "D",
-            "reason": "R", "after": [51], "priority": "urgent",
+            "reason": "R", "after": [51], "after_tasks": [7], "priority": "urgent",
         }],
-        "left_out": [{"issue": 53, "reason": "it is not clear"}],
+        "left_out": [{"issue": 53, "no_room": true, "reason": "it is not clear"}],
     })
 }
 
@@ -172,11 +178,13 @@ fn the_tools_for_issues_ask_for_what_their_schemas_name_and_say_what_the_daemon_
             done_when: "D".to_owned(),
             reason: "R".to_owned(),
             after: vec![51],
+            after_tasks: vec![TaskId::new(7).unwrap()],
             priority: Priority::Urgent,
         }],
         left_out: vec![LeftIssue {
             issue: 53,
             reason: "it is not clear".to_owned(),
+            no_room: true,
         }],
     });
     let expected = [
@@ -224,6 +232,82 @@ fn the_tools_for_issues_ask_for_what_their_schemas_name_and_say_what_the_daemon_
         assert_eq!(answer["result"]["isError"], json!(true));
         let text = answer["result"]["content"][0]["text"].as_str().unwrap();
         assert!(text.starts_with(why), "{text}");
+    }
+}
+
+#[test]
+fn the_tools_for_small_things_ask_for_what_their_schemas_name() {
+    let call = |name: &str, arguments: Value| {
+        let meta = json!({"claudecode/toolUseId": "toolu_04"});
+        calls(&json!({"name": name, "arguments": arguments, "_meta": meta}))
+    };
+    let all = json!({"project": "app", "task": 18, "step": "fix", "reason": "R", "text": "T"});
+    let mut lines = vec![
+        call("read_stopped_tasks", json!({"project": "app", "task": 18})),
+        call("read_stopped_tasks", json!({})),
+        call("read_stopped_tasks", json!(null)),
+        call("take_small_step", all),
+    ];
+    let steps = small::take_step()["inputSchema"]["properties"]["step"]["enum"].take();
+    lines.extend(steps.as_array().unwrap().iter().map(|step| {
+        let arguments = json!({"task": 18, "step": step, "reason": "R"});
+        call("take_small_step", arguments)
+    }));
+    let lines: Vec<_> = lines.iter().map(String::as_str).collect();
+    let (answers, asked) = talk(&lines, &Ok(Done::Answered("It is done".to_owned())));
+
+    let id = TaskId::new(18).unwrap();
+    let app = || Some("app".to_owned());
+    let reads = |project_name, task| Asked::Stopped(AskedStopped { project_name, task });
+    let takes = |project_name, step, text: Option<&str>| {
+        Asked::Step(AskedStep {
+            call: "toolu_04".to_owned(),
+            project_name,
+            task: id,
+            step,
+            reason: "R".to_owned(),
+            text: text.map(str::to_owned),
+        })
+    };
+    let expected = [
+        reads(app(), Some(id)),
+        reads(None, None),
+        reads(None, None),
+        takes(app(), AskedStepKind::Fix, Some("T")),
+        takes(None, AskedStepKind::Retry, None),
+        takes(None, AskedStepKind::Fix, None),
+        takes(None, AskedStepKind::Update, None),
+        takes(None, AskedStepKind::Leave, None),
+    ];
+    assert_eq!(asked, expected);
+    let content = json!([{"type": "text", "text": "It is done"}]);
+    let result = json!({"content": content, "isError": false});
+    assert!(
+        answers.iter().all(|it| it["result"] == result),
+        "{answers:?}"
+    );
+
+    let step = |step: &str| json!({"task": 18, "step": step, "reason": "R"});
+    let no_reason = json!({"task": 18, "step": "retry"});
+    let mut unknown = step("retry");
+    unknown["agent"] = json!("x");
+    let (read, take) = ("read_stopped_tasks", "take_small_step");
+    for (name, arguments, why) in [
+        (read, json!({"all": true}), "unknown field `all`"),
+        (take, no_reason, "missing field `reason`"),
+        (take, unknown, "unknown field `agent`"),
+        (take, step("approve"), "unknown variant `approve`"),
+        (take, step("merge"), "unknown variant `merge`"),
+    ] {
+        let start = if name == read {
+            "You get no stopped tasks: "
+        } else {
+            "Nothing was done: "
+        };
+        let answer = says(&call(name, arguments));
+        assert_eq!(answer["result"]["isError"], json!(true));
+        let text = answer["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.starts_with(&format!("{start}{why}")), "{text}");
     }
 }
 
@@ -428,6 +512,16 @@ fn only_a_lost_answer_is_asked_for_again_and_never_called_a_failure() {
             vec![lost(), lost()],
             Err("Nobody knows whether the list was kept: it broke."),
         ),
+        (
+            Tool::Stopped,
+            vec![lost(), lost()],
+            Err("You get no stopped tasks: it broke"),
+        ),
+        (
+            Tool::Step,
+            vec![lost(), lost()],
+            Err("Nobody knows whether the step was taken: it broke."),
+        ),
     ] {
         let mut sent = sent.into_iter();
         let settled = settle(tool, || sent.next().expect("it is not sent so often"));
@@ -471,11 +565,29 @@ fn a_request_that_the_daemon_would_not_read_to_its_end_is_not_sent() {
             left_out: Vec::new(),
         })
     };
-    let asks: [(&dyn Fn(usize) -> Asked, &str); 4] = [
+    let stopped = |length: usize| {
+        Asked::Stopped(AskedStopped {
+            project_name: Some("p".repeat(length)),
+            task: None,
+        })
+    };
+    let step = |length: usize| {
+        Asked::Step(AskedStep {
+            call: "a".to_owned(),
+            project_name: None,
+            task: TaskId::new(1).unwrap(),
+            step: AskedStepKind::Leave,
+            reason: "p".repeat(length),
+            text: None,
+        })
+    };
+    let asks: [(&dyn Fn(usize) -> Asked, &str); 6] = [
         (&task, "the title and the prompt are too long"),
         (&plan, "the plan is too long"),
         (&issues, "the name is too long"),
         (&list, "the list is too long"),
+        (&stopped, "the name is too long"),
+        (&step, "the reason and the text are too long"),
     ];
     for (asked, why) in asks {
         let around = serde_json::to_vec(&request("s".to_owned(), asked(0)).unwrap()).unwrap();

@@ -50,6 +50,7 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Finished { .. }, _) => "Finish",
         (Then::Changes { .. }, _) => "Changes",
         (Then::Lead(_), _) => "Lead",
+        (Then::LeadMay { .. }, _) => "LeadMay",
         (Then::Kept { .. }, _) => "Kept",
         (Then::Sync(_), _) => "Sync",
         (Then::Tried, Want::Open(_)) => "Open",

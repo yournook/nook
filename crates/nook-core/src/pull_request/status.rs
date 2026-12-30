@@ -293,6 +293,17 @@ pub struct PullRequestUnreachable {
 }
 
 impl PullRequestStatus {
+    /// What tells each failure and each request for changes from a later one that reads the same, such
+    /// as the job of a check that failed again.
+    pub(crate) fn what_is_wrong(&self) -> Vec<String> {
+        let checks = self.checks.iter();
+        let checks = checks.filter(|it| it.outcome.counts_as_failed() || it.times_cut_off() > 0);
+        let checks = checks.map(|it| format!("{} {:?} {:?}", it.name, it.job, it.url));
+        let reviews = self.reviews.iter();
+        let reviews = reviews.filter(|it| it.verdict == ReviewVerdict::ChangesRequested);
+        checks.chain(reviews.map(|it| it.id.clone())).collect()
+    }
+
     /// This answer of GitHub with what is known from `before`, an earlier status. What
     /// GitHub decided about the same commit holds until it decides again, so that a task
     /// stays where it is meanwhile.

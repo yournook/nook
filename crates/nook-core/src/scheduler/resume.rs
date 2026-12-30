@@ -103,6 +103,7 @@ fn by_the_user(
         reason: "the user resumed the task".to_owned(),
         runs: asked.runs(retry, triggers, goes_on),
         rule: None,
+        by_lead: None,
     }))
 }
 

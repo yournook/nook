@@ -1,8 +1,9 @@
 //! What there is to know about a lead beside its terminal: what `nook lead` says before and after it.
 
-use nook_client::lead::change;
+use nook_client::clock::Now;
+use nook_client::lead::{change, did};
 use nook_client::text::one_line;
-use nook_core::protocol::{ClearedLead, Lead, LeadChange, LeadCopy, LeadKey, LeadTask};
+use nook_core::protocol::{ClearedLead, Lead, LeadChange, LeadCopy, LeadDid, LeadKey, LeadTask};
 use nook_core::ui_settings::Keys;
 
 use crate::doc::LineKind;
@@ -18,7 +19,13 @@ type Line = (LineKind, String);
 
 /// Everything there is to know about `lead`, with an empty line between its parts. What matters
 /// most is first. `has_board` says whether its project or its group is still in Nook.
-pub(crate) fn lines(lead: &LeadTalk, machine: &Machine, keys: &Keys, has_board: bool) -> Vec<Line> {
+pub(crate) fn lines(
+    lead: &LeadTalk,
+    machine: &Machine,
+    keys: &Keys,
+    has_board: bool,
+    clock: Now<'_>,
+) -> Vec<Line> {
     let host = machine.host();
     let changes = |all: &[LeadChange]| -> Vec<Line> {
         // The last one is the news.
@@ -45,16 +52,20 @@ pub(crate) fn lines(lead: &LeadTalk, machine: &Machine, keys: &Keys, has_board: 
             said,
             changes: made,
             tasks: added,
+            did,
             ..
         } = &**cleared;
         let mut all = lead.said.clone();
         all.extend(said.iter().filter(|it| !lead.said.contains(it)).cloned());
-        parts.extend([sentences(&all), changes(made), tasks(added)]);
+        parts.push(sentences(&all));
+        parts.extend(by_itself(did, clock));
+        parts.extend([changes(made), tasks(added)]);
     } else {
         parts.push(sentences(&lead.said));
         if let Some(now) = &lead.lead {
             parts.push(sentences(&now.plans));
             parts.push(still_runs(now));
+            parts.extend(by_itself(&now.did, clock));
             parts.push(changes(&now.changes));
             parts.push(tasks(&now.tasks));
             parts.push(copies(now));
@@ -75,13 +86,16 @@ pub(crate) fn lines(lead: &LeadTalk, machine: &Machine, keys: &Keys, has_board: 
 
 /// What a person has to know first, for the one row beside the terminal, and how much there is. A
 /// program that still runs keeps the lead from everything else, and the rest can wait.
-pub(crate) fn news(lead: &LeadTalk, machine: &Machine) -> Option<(String, usize)> {
+pub(crate) fn news(lead: &LeadTalk, machine: &Machine, clock: Now<'_>) -> Option<(String, usize)> {
     let host = machine.host();
     let now = lead.lead.as_ref();
     let changes = now.map_or(&[][..], |now| &now.changes);
     let plans = now.map_or(&[][..], |now| &now.plans);
     let runs = now.and_then(|now| now.still_runs.as_ref());
+    let new = now.into_iter().flat_map(|now| &now.did);
+    let new: Vec<_> = new.filter(|did| did.is_new).collect();
     let count = lead.said.len()
+        + new.len()
         + plans.len()
         + changes.len()
         + usize::from(runs.is_some())
@@ -97,6 +111,7 @@ pub(crate) fn news(lead: &LeadTalk, machine: &Machine) -> Option<(String, usize)
         .or(taken_away)
         // It waits for an answer, and what is said is only to know.
         .or_else(|| plans.last().cloned())
+        .or_else(|| new.last().map(|it| did(it, clock)))
         .or_else(|| lead.said.last().cloned())?;
     Some((one_line(&first), count))
 }
@@ -213,6 +228,27 @@ fn still_runs(lead: &Lead) -> Vec<Line> {
         (LineKind::Failure, text)
     })
     .collect()
+}
+
+/// What the lead did without being asked, the newest first: what the person has not seen yet, and the
+/// rest.
+fn by_itself(all: &[LeadDid], now: Now<'_>) -> [Vec<Line>; 2] {
+    let part = |is_new, title: &str, kind| {
+        let of_it = all.iter().rev().filter(|it| it.is_new == is_new);
+        let mut lines: Vec<Line> = of_it.map(|it| (kind, did(it, now))).collect();
+        if !lines.is_empty() {
+            lines.insert(0, (LineKind::Plain, title.to_owned()));
+        }
+        lines
+    };
+    [
+        part(
+            true,
+            "The lead did this by itself since you looked last:",
+            LineKind::Waits,
+        ),
+        part(false, "It did this by itself before:", LineKind::Added),
+    ]
 }
 
 /// The tasks that the lead has made, the newest first.

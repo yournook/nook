@@ -37,6 +37,7 @@ use crate::lead::program::Program;
 use crate::lead::protocol::Lead;
 use crate::lead::record::{Known, Record, Talk};
 use crate::lead::seat::{Alone, Seat};
+use crate::lead::wake::Wake;
 use crate::left::{Trace, group};
 use crate::no_push::without_push;
 use crate::operation::{self, Guard, add_rules};
@@ -167,17 +168,18 @@ impl Variables {
 
 impl Scheduler {
     /// Runs the program of `lead` from its start until everything about its end is recorded. `tell`
-    /// gets the lead once it runs, or why it does not.
+    /// gets the lead once it runs, or why it does not. If it is to `wake` it, it starts with that message.
     pub(super) async fn run_lead(
         self,
         lead: LeadKey,
         seat: Arc<Seat>,
         alone: Alone,
         tell: oneshot::Sender<Result<Lead, Error>>,
+        wake: Option<Arc<Wake>>,
     ) {
         // Dropped last, because the session is over for the clients then.
         let (mut host, terminal) = terminal::channel();
-        let started = self.start_program(&lead, &seat, (&mut host, &terminal));
+        let started = self.start_program(&lead, &seat, (&mut host, &terminal), wake);
         // The futures of a start and of a run are large.
         let running = match Box::pin(started).await {
             Ok((shown, running)) => {
@@ -198,8 +200,10 @@ impl Scheduler {
         let ended = Box::pin(self.run_to_its_end(running, &terminal)).await;
         let _alone = seat.alone().await;
         let of = Arc::clone(&program);
-        self.blocking(move |this| this.record_end(&lead, &of, ended))
-            .await;
+        self.blocking(move |this| {
+            this.record_end(&lead, &of, ended);
+        })
+        .await;
         seat.set_program(None);
         self.0.leads.tell();
         program.set_over();
@@ -212,10 +216,13 @@ impl Scheduler {
         key: &LeadKey,
         seat: &Seat,
         (host, terminal): (&'h mut Host, &Terminal),
+        wake: Option<Arc<Wake>>,
     ) -> Result<(Lead, Running<'h>), Error> {
         { self.stop_left(key).await }.map_err(|error| not_started(&describe(&error)))?;
         let of = key.clone();
-        let plan = self.blocking(move |this| this.plan_lead(&of)).await?;
+        let gets_message = wake.is_some();
+        let plan = self.blocking(move |this| this.plan_lead(&of, gets_message));
+        let plan = plan.await?;
         let environment = self.0.environment.with_overrides(&plan.settings.env);
         let conversation = match plan.begin {
             Begin::Resumed => plan.record.talk.as_ref().and_then(Talk::conversation),
@@ -234,7 +241,7 @@ impl Scheduler {
         let prepared = self.blocking(move |this| {
             let mut plan = plan;
             talk_of(&mut plan.record).account = used;
-            this.prepare_lead(&of, plan, variables, shown)
+            this.prepare_lead(&of, plan, variables, shown, wake)
         });
         let Prepared {
             command,
@@ -317,8 +324,9 @@ impl Scheduler {
     }
 
     /// Finds out what the next program of `lead` starts with, and brings each copy to the commit that
-    /// a new task would start with. Records the conversation.
-    fn plan_lead(&self, lead: &LeadKey) -> Result<Plan, Error> {
+    /// a new task would start with. Records the conversation. Fails if it is to get a message and its agent
+    /// has no place for one.
+    fn plan_lead(&self, lead: &LeadKey, gets_message: bool) -> Result<Plan, Error> {
         let nook = &self.0.nook;
         let registry = Registry::load(nook)?;
         let owner = lead.owner(&registry)?;
@@ -326,6 +334,10 @@ impl Scheduler {
         let mut latest = self.look_up(names, Instant::now() + LOOK_LIMIT);
         let mut settings = self.settings_of_lead(lead, &owner, &mut latest)?;
         let kind = { settings.agent.kind }.expect("only an agent with a kind can be the lead");
+        if gets_message {
+            // As the person wrote the arguments. Of those of Codex, a lead keeps none with a message in it.
+            settings.agent.check_interactive(true)?;
+        }
         settings.agent = as_lead(settings.agent)?;
         let agent = &settings.agent;
         let file = nook.lead_record(lead);
@@ -465,6 +477,7 @@ impl Scheduler {
         plan: Plan,
         variables: Variables,
         terminal: Terminal,
+        wake: Option<Arc<Wake>>,
     ) -> Result<Prepared, Error> {
         let Plan {
             name,
@@ -527,7 +540,8 @@ impl Scheduler {
         });
         let start = start.map_err(|why| not_started(&why))?;
         // The copy is up to date by now, because the program can be a script in it.
-        let asks = command_of(lead, &agent, vec![], &environment, &runs_in, &branch);
+        let none = (vec![], None);
+        let asks = command_of(lead, &agent, none, &environment, &runs_in, &branch);
         self.check_version(kind, &agent.command, asks)?;
         if conversation.is_none() {
             (talk.session, talk.transcript) = (start.session, None);
@@ -544,10 +558,17 @@ impl Scheduler {
             .map_err(|error| Error::failed("could not make a secret for the agent", error))?;
         let environment = environment.with_overrides(&start.env);
         let environment = environment.with_overrides(&for_hooks(&secret, hooks.dir()));
-        let command = command_of(lead, &agent, start.args, &environment, &runs_in, &branch);
+        let args = (start.args, wake.as_ref().map(|wake| wake.text.as_str()));
+        let command = command_of(lead, &agent, args, &environment, &runs_in, &branch);
         let said = (record.said.clone(), start.doubt);
         let talk = talk_of(&mut record);
         let program = Program::new(secret, terminal, guard, (name, projects), talk, said);
+        if let Some(wake) = wake {
+            let mut args = command.as_std().get_args().filter_map(OsStr::to_str);
+            let sent = args.find(|arg| arg.contains(&wake.text));
+            let sent = sent.unwrap_or(&wake.text).to_owned();
+            program.wake(wake, sent);
+        }
         Ok(Prepared {
             command,
             resumed: conversation.map(|conversation| Resumed {
@@ -727,7 +748,7 @@ impl Scheduler {
         tracing::info!(%lead, ?ending, "a lead has ended");
         let file = self.0.nook.lead_record(lead);
         let mut record = Record::read(&file)?;
-        program.take_told(&mut record.said);
+        program.take_told(&mut record);
         if let Some(sentence) = ending.sentence() {
             record.say(sentence);
         }
@@ -865,12 +886,12 @@ fn for_hooks(secret: &str, dir: &Path) -> BTreeMap<String, String> {
     ])
 }
 
-/// The program of `agent` with the `args` that Nook gives it, as `lead`. It works in `runs_in`, and the
-/// lead of a project has a copy of `branch` there.
+/// The program of `agent` with the `args` that Nook gives it, as `lead`, and with the `prompt` if there is
+/// one. It works in `runs_in`, and the lead of a project has a copy of `branch` there.
 fn command_of(
     lead: &LeadKey,
     agent: &config::Agent,
-    args: Vec<Arg>,
+    (args, prompt): (Vec<Arg>, Option<&str>),
     environment: &Environment,
     runs_in: &Path,
     branch: &str,
@@ -883,11 +904,18 @@ fn command_of(
         check: None,
     };
     let mut command = Command::new(&agent.command);
+    let has_place =
+        { args.iter() }.any(|arg| matches!(arg, Arg::User(arg) if arg.contains(PROMPT)));
     command.args(args.into_iter().filter_map(|arg| match arg {
         Arg::Nook(arg) => Some(arg),
-        // The person says it on the terminal.
-        Arg::User(arg) => (!arg.contains(PROMPT)).then_some(arg),
+        Arg::User(arg) if !arg.contains(PROMPT) => Some(arg),
+        // Without one, the person says it on the terminal.
+        Arg::User(arg) => prompt.map(|prompt| arg.replace(PROMPT, prompt)),
     }));
+    if let Some(prompt) = prompt.filter(|_| !has_place) {
+        // Its place was taken out with what a lead does not get. No option can follow it.
+        command.args(["--", prompt]);
+    }
     command.current_dir(runs_in);
     environment.apply(&mut command, &about);
     if lead.is_group() {

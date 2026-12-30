@@ -16,6 +16,7 @@ use super::super::fixture::{TOML, Talks, app, lead_of_app, project};
 use super::*;
 use crate::event::ProcessGroupStarted;
 use crate::lead::decide::InTurn;
+use crate::lead::did::Did;
 use crate::left::group;
 use crate::logging::logged;
 use crate::operation::Said;
@@ -346,6 +347,12 @@ async fn the_lead_goes_with_its_project_and_what_it_said_and_changed_stays() {
     let (_, run) = it.start_heard().await;
     it.has_a_turn(&run).await;
     run.does("echo x > new").await;
+    // Nobody has seen it, so a new conversation of the same lead would show it.
+    let mut record = it.record();
+    let text = "added task 1 of app".to_owned();
+    record.keep_did(Did::new(SystemTime::now(), 1, ("call-1", 3), text));
+    record.write(&it.app.nook.lead_record(&it.lead)).unwrap();
+    assert_eq!(it.show().await.did.len(), 1);
     assert_eq!(it.remove().await, Ok(()));
     assert!(is_gone(run.pid()));
     assert!(!it.is_registered() && it.is_cleared());
@@ -369,6 +376,7 @@ async fn the_lead_goes_with_its_project_and_what_it_said_and_changed_stays() {
     );
     let (lead, next) = it.start().await;
     assert_eq!((lead.conversation, lead.said.len()), (2, 0));
+    assert!(lead.did.is_empty(), "{:?}", lead.did);
     assert_eq!(next.option("--resume"), None);
 }
 

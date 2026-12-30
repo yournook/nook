@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use self::apply::Apply;
 use super::Scheduler;
-use super::lead::{NOT_OPEN, is_task_already};
+use super::lead::{NOT_OPEN, ensure_may_add, is_task_already};
 use super::request::{last_task_of, names_of_tasks};
 use crate::Error;
 use crate::branch::{BranchName, known_names};
@@ -239,7 +239,7 @@ impl Scheduler {
         // task can have started, and somebody can have changed one. From here on nobody can.
         let mut attempt = store.attempt()?;
         let before = attempt.tasks().clone();
-        ensure_not_made(&before, by_lead)?;
+        ensure_lead_adds(&registry, by_lead, &before, tasks.len())?;
         let now = FilePlan::of(file, tasks, before.values());
         let difference = now.steps();
         // With a mistake, nothing is applied anyway, and the user has to hear of that first.
@@ -402,6 +402,17 @@ fn reaches(
         Ok(can_read.then(|| others.clone()))
     });
     reaches.collect()
+}
+
+/// Fails if `by_lead` may not add so many `more` tasks to those that are `there`.
+fn ensure_lead_adds(
+    registry: &Registry,
+    by_lead: Option<&ByLead>,
+    there: &BTreeMap<TaskId, Task>,
+    more: usize,
+) -> Result<(), Error> {
+    ensure_not_made(there, by_lead)?;
+    ensure_may_add(registry, by_lead, there.values(), more)
 }
 
 /// Fails if the plan of `by_lead` has its tasks `there` already, such as after two clients agreed to it.

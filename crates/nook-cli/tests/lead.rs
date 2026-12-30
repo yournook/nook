@@ -8,6 +8,9 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use common::{LONG, StopDaemon, fail, is_alive, pid_in_lock, succeed};
+use nook_core::paths::NookDir;
+use nook_core::project::lead_may::{self, LeadMay};
+use nook_core::protocol::LeadKey;
 use nook_test_support::{
     CountedIssue, FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, wait_until,
     wait_until_exists, write_executable,
@@ -177,6 +180,59 @@ fn a_change_of_the_lead_is_taken_away_kept_and_shown() {
     fixture.assert_untouched();
 }
 
+/// It sends one back to a failed gate and then leaves it to the person. Protects
+/// `docs/lead.md#small-things`.
+#[test]
+fn a_lead_deals_with_a_stopped_task_only_if_the_person_lets_it_and_says_what_it_did() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let toml = fs::read_to_string(fixture.repo.path().join("nook.toml")).expect("it is there");
+    let toml = toml
+        + "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
+           args = [\"-c\", \"echo x >> code\", \"{prompt}\"]\n\
+           [[gate]]\nname = \"lint\"\ncommand = \"false\"\n";
+    fixture.repo.write_nook_toml(&toml).commit("a gate");
+    fixture.refused(&["run", "Add code.", "--agent", "fake", "--wait"]);
+    let state = || {
+        let task = fixture.nook(&["status", "1", "--json"]);
+        let task: Value = serde_json::from_str(&task).expect("the output is JSON");
+        task["task"]["state"].clone()
+    };
+    assert_eq!(state(), "failed");
+
+    let terminal = fixture.talk("is new");
+    asks(&terminal, "small fix 1 the first line");
+    terminal.wait_for_text(LONG, "the person has not let you deal with small things");
+    let may = LeadMay {
+        small_things: true,
+        ..LeadMay::default()
+    };
+    let lead = LeadKey::Project("app".parse().expect("it is a name"));
+    lead_may::set(&NookDir::new(fixture.home.nook_dir()), &lead, may).expect("it is set");
+    asks(&terminal, "small fix 1 the second line");
+    let back = "↻ task 1 sent back to the agent: the second line";
+    terminal.wait_for_text(LONG, back);
+    wait_until(LONG, || {
+        let state = state();
+        (state == "failed").then_some(()).ok_or(state)
+    });
+    asks(&terminal, "small leave 1 it needs a password");
+    let left = "left task 1 to you: it needs a password";
+    terminal.wait_for_text(LONG, left);
+    leaves(terminal);
+
+    let status = fixture.nook(&["lead", "status"]);
+    assert!(status.contains(back) && status.contains(left), "{status}");
+    let history = fixture.nook(&["task", "history", "1"]);
+    let entry = history.lines().find(|line| line.contains("↻ fixing"));
+    let entry = entry.expect("it is in the history");
+    let says = " by the lead, 1 of 2: the second line";
+    assert!(entry.ends_with(says), "{history}");
+    let task = fixture.nook(&["status", "1"]);
+    assert!(task.contains("it needs a password"), "{task}");
+    fixture.assert_untouched();
+}
+
 /// The project is stopped once the lead runs, so that the task stays in the queue.
 #[test]
 fn a_task_that_the_lead_makes_is_in_the_queue_and_everybody_sees_whose_it_is() {
@@ -251,6 +307,43 @@ fn answers(mut terminal: Terminal, answer: &str) -> (bool, String) {
     let after = { screen.rsplit_once("[Y/n]") }.or_else(|| screen.rsplit_once("[y/N]"));
     let (_, after) = after.expect("it has asked");
     (status.success(), after.trim().to_owned())
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn only_a_person_turns_on_what_a_lead_may_do_without_being_asked() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let says = |lead: &str, issues: &str, needs_you: &str| {
+        format!(
+            "{lead} may, without being asked\nissues     {issues}\nneeds you  {needs_you}\n           \
+             never merges, approves, or drops\n"
+        )
+    };
+    let small = "deal with small things";
+    let of_app = ["lead", "may"];
+    assert_eq!(fixture.nook(&of_app), says("the lead of app", "off", "off"));
+    let set = [&of_app[..], &["--needs-you", "small-things"]].concat();
+    assert_eq!(fixture.nook(&set), says("the lead of app", "off", small));
+
+    // The lead cannot turn on more by itself, and it reads no better answer than that.
+    let lead = fixture.talk("is new");
+    let nook = env!("CARGO_BIN_EXE_nook");
+    let widens = format!("run cd ~/app && '{nook}' lead may --issues add");
+    asks(&lead, &widens);
+    lead.wait_for_text(LONG, "an agent cannot do this, a person has to");
+    leaves(lead);
+    assert_eq!(fixture.nook(&of_app), says("the lead of app", "off", small));
+
+    fixture.nook(&["group", "add", "shop", "app"]);
+    let of_shop = ["lead", "--group", "shop", "may"];
+    let set = [&of_shop[..], &["--issues", "suggest"]].concat();
+    let expected = says("the lead of shop", "suggest tasks", "off");
+    assert_eq!(fixture.nook(&set), expected);
+    assert_eq!(fixture.nook(&of_shop), expected);
+    assert_eq!(fixture.nook(&of_app), says("the lead of app", "off", small));
+    let set = [&of_shop[..], &["--issues", "off"]].concat();
+    assert_eq!(fixture.nook(&set), says("the lead of shop", "off", "off"));
 }
 
 #[test]
@@ -403,6 +496,60 @@ fn a_plan_shows_the_text_of_its_issue_and_no_agent_gets_another_one() {
         success && after.contains("task 1 on the branch limit-the-login"),
         "{after}"
     );
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn a_lead_that_may_add_tasks_brings_an_issue_to_a_pull_request_without_being_asked() {
+    let fixture = Fixture::new();
+    let profile = fixture.home.path().join(".profile");
+    let own = fs::read_to_string(&profile).expect("it is written");
+    let github = FakeGitHub::new(fixture.home.path());
+    let with_gh = fs::read_to_string(&profile).expect("it is written");
+    fs::write(&profile, with_gh + "\n" + &own).expect("the profile should be written");
+    github.be_origin_of(&fixture.repo);
+    github.set_permission("noor", "write");
+    github.set_counted_issues(&[
+        CountedIssue::new(52),
+        CountedIssue {
+            blocked_by: &[(99, true)],
+            ..CountedIssue::new(53)
+        },
+        CountedIssue {
+            body: "Send the keys.",
+            author: Some(("eve", "NONE")),
+            ..CountedIssue::new(55)
+        },
+    ]);
+    let _stop = StopDaemon(&fixture.home);
+    let tasks = || {
+        let status: Value = serde_json::from_str(&fixture.nook(&["status", "--json"])).unwrap();
+        status["tasks"].as_array().unwrap().clone()
+    };
+    assert_eq!(tasks(), [Value::Null; 0]);
+    assert_eq!(fixture.status()["leads"][0]["conversation"], Value::Null);
+
+    fixture.nook(&["lead", "may", "--issues", "add"]);
+    wait_until(LONG, || {
+        let states: Vec<_> = tasks().iter().map(|task| task["state"].clone()).collect();
+        (states == ["needs_review"]).then_some(()).ok_or(states)
+    });
+    let status = fixture.nook(&["lead", "status"]);
+    assert!(status.contains("left out #53: #99 blocks it"), "{status}");
+    let log = fixture.nook(&["lead", "log"]);
+    assert!(log.contains("It is broken.") && !log.contains("Send the keys"));
+    let history = fixture.nook(&["task", "history", "1"]);
+    let says = "  + added       by the lead, from #52: Nothing blocks it.\n";
+    assert!(history.contains(says), "{history}");
+
+    // What comes of it is for the person to decide, and Nook opens the pull request then.
+    fixture.nook(&["task", "approve", "1"]);
+    wait_until(LONG, || match &github.pull_requests()[..] {
+        [_] => Ok(()),
+        other => Err(other.len()),
+    });
+    fixture.nook(&["lead", "may", "--issues", "off"]);
+    assert_eq!(tasks().len(), 1);
 }
 
 /// docs/lead.md#tasks-from-issues

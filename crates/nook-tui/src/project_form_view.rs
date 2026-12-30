@@ -9,6 +9,7 @@ use ratatui::style::Style;
 use crate::app::App;
 use crate::canvas::Canvas;
 use crate::form_view::{VALUE_AT, WIDTH, centered, field};
+use crate::may_form::{self, Focus, Part};
 use crate::parts::{
     Button, Look, buttons, edge_hint, error_below_list, out_of_view, row_ground, scrolled,
 };
@@ -337,6 +338,21 @@ fn about(app: &App, form: &ProjectForm, theme: Theme, room: usize, most: usize) 
     }
 }
 
+/// The rows about what the lead may do. The open list of groups needs their room.
+fn about_lead(form: &ProjectForm, theme: Theme) -> Vec<(Line, Style)> {
+    if form.may.is_none() || form.focus() == Focus::Group {
+        return Vec::new();
+    }
+    let text = theme.fg(Hue::Text);
+    vec![
+        (Line::Text(String::new()), text),
+        (Line::Text(may_form::TITLE.to_owned()), text),
+        (Line::May(Part::Issues), text),
+        (Line::May(Part::NeedsYou), text),
+        (Line::Never, theme.fg(Hue::Dim)),
+    ]
+}
+
 /// The dialogs about the project or the group that is shown.
 #[expect(
     clippy::too_many_lines,
@@ -366,8 +382,9 @@ fn draw_about(
         title,
         hue,
         verb,
-        lines,
+        mut lines,
     } = about(app, form, theme, room, groups);
+    lines.extend(about_lead(form, theme));
     let len = |lines: usize| u16::try_from(lines).unwrap_or(u16::MAX);
     // The error has the rows that the text does not need.
     let rows = usize::from(screen.height.saturating_sub(len(lines.len()) + 3));
@@ -378,7 +395,13 @@ fn draw_about(
     // The borders, the error, and the buttons.
     let fixed = len(error.len()) + 3;
     let most = usize::from(screen.height.saturating_sub(fixed));
-    let lines: Vec<_> = lines.into_iter().take(most).collect();
+    // What has the keys is always in view.
+    while lines.len() > most
+        && let Some(at) = lines.iter().rposition(|(line, _)| line.can_go())
+    {
+        lines.remove(at);
+    }
+    lines.truncate(most);
     let height = (len(lines.len()) + fixed).min(screen.height);
     if height < 3 {
         return None;
@@ -403,11 +426,23 @@ fn draw_about(
                 Line::Field(name, hint) => {
                     canvas.put(frame.x + 2, y, name, *style);
                     let area = value_at(frame, y);
-                    if form.group.is_some() {
+                    if form.may.is_some() {
                         hits.push((area, Does::GroupRow(false)));
                     }
                     let at = field(&mut canvas, theme, area, &mut form.field, hint);
-                    cursor = at.filter(|_| form.open_group().is_none());
+                    cursor = at.filter(|_| form.focus() == Focus::Name);
+                }
+                Line::May(part) => {
+                    canvas.put(frame.x + 2, y, part.name(), *style);
+                    if let Some(may) = &form.may {
+                        let area = lead_at(frame, y);
+                        may.draw(*part, (&mut canvas, theme), area, hits);
+                    }
+                }
+                Line::Never => {
+                    let area = lead_at(frame, y);
+                    let says = fit(may_form::NEVER, area.width.into());
+                    canvas.put(area.x, y, &says, *style);
                 }
                 Line::Group => {
                     canvas.put(frame.x + 2, y, "group", *style);
@@ -445,15 +480,19 @@ fn draw_about(
         height: 1,
     };
     let main = Button::new(KeyCode::Enter, "enter", verb).filled(hue);
-    let hint = form.group.as_ref().map(|group| {
-        if group.has_keys {
-            let hint = out_of_view(group.first_row, groups, group.rows().len());
-            edge_hint(canvas, frame, &hint, theme);
-            "↑ ↓  choose    tab  name"
-        } else {
-            "tab  group"
-        }
-    });
+    if let Some(group) = form.group.as_ref().filter(|group| group.has_keys) {
+        let hint = out_of_view(group.first_row, groups, group.rows().len());
+        edge_hint(canvas, frame, &hint, theme);
+    }
+    let hint = match (form.focus(), form.beside(true)) {
+        (Focus::Name, Focus::Name) => None,
+        (Focus::Name, Focus::Group) => Some("tab  group"),
+        (Focus::Name, Focus::May(_)) => Some("tab  the lead"),
+        (Focus::Group, Focus::May(_)) => Some("↑ ↓  choose    tab  the lead"),
+        (Focus::Group, _) => Some("↑ ↓  choose    tab  name"),
+        (Focus::May(_), Focus::May(_)) => Some("← →  choose    tab  next"),
+        (Focus::May(_), _) => Some("← →  choose    tab  name"),
+    };
     last_row(form, (canvas, look, hits), last, (Some(main), hint, hue));
     if form.sending {
         cursor = None;
@@ -472,6 +511,16 @@ fn value_at(frame: Rect, y: u16) -> Rect {
         x: frame.x + 2 + VALUE_AT,
         y,
         width: frame.width.saturating_sub(4 + VALUE_AT),
+        height: 1,
+    }
+}
+
+/// Where the value of a row about the lead is, in the dialog `frame`.
+fn lead_at(frame: Rect, y: u16) -> Rect {
+    Rect {
+        x: frame.x + 2 + may_form::VALUE_AT,
+        y,
+        width: frame.width.saturating_sub(4 + may_form::VALUE_AT),
         height: 1,
     }
 }
@@ -552,6 +601,20 @@ enum Line {
     Group,
     /// One of the rows that are in view of the list of groups.
     Choice(usize),
+    /// What the lead may do.
+    May(Part),
+    /// What it never does.
+    Never,
+}
+
+impl Line {
+    /// Whether it only tells something, so that it can be left out on a small screen.
+    fn can_go(&self) -> bool {
+        matches!(
+            self,
+            Self::Text(_) | Self::Folder | Self::Disk(..) | Self::Never
+        )
+    }
 }
 
 /// Draws the buttons and the keys of the dialog, or that it waits for the thread.

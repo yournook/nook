@@ -58,13 +58,15 @@ pub fn is_about_the_branch(event: &Event) -> bool {
     matches!(event, Event::BranchLeft(_) | Event::CommitsFound(_))
 }
 
-/// What `nook status <id> --json` printed, but for what the worktree takes on the disk. The daemon
-/// measures that when it likes, so it can be another number, or none, a moment later.
+/// What `nook status <id> --json` printed, but for what the daemon finds out when it likes, so that it
+/// can be another a moment later: what the worktree takes on the disk, and the conflicts with others.
 #[track_caller]
-pub fn all_but_the_disk(printed: &str) -> Value {
+pub fn all_but_what_is_looked_up(printed: &str) -> Value {
     let mut status: Value = serde_json::from_str(printed).expect("the output is JSON");
     let task = status["task"].as_object_mut().expect("it is about a task");
-    task.remove("disk").expect("it has the field, also if null");
+    for field in ["disk", "conflicts"] {
+        task.remove(field).expect("it has the field, also if null");
+    }
     status
 }
 

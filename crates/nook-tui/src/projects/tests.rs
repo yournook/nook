@@ -346,7 +346,17 @@ fn asks_nothing_for_a_task(app: &App) -> bool {
         let Want::Daemon(request) = &ask.want else {
             return false;
         };
-        matches!(**request, Request::ListAccounts | Request::RefreshUsage)
+        // The dialog of a project asks what its lead may do.
+        matches!(
+            **request,
+            Request::ListAccounts
+                | Request::RefreshUsage
+                | Request::LetLead {
+                    issues: None,
+                    small_things: None,
+                    ..
+                }
+        )
     };
     app.asks
         .iter()

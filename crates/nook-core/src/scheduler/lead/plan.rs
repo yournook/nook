@@ -407,6 +407,9 @@ fn by_lead(lead: &LeadKey, label: String, conversation: u32, draft: &Draft) -> B
         label,
         conversation,
         call: draft.call.clone(),
+        by_itself: false,
+        reason: None,
+        reasons: [].into(),
     }
 }
 

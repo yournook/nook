@@ -141,6 +141,8 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "draft_lead_plan",
         "read_lead_issues",
         "suggest_lead_tasks",
+        "read_stopped_tasks",
+        "take_small_step",
     ];
     assert_eq!(for_agents, expected.map(str::to_owned).into());
     for name in [
@@ -175,8 +177,28 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "show_lead_plan",
         "add_lead_plan",
         "turn_down_lead_plan",
+        "let_lead",
     ] {
         assert!(for_people.contains(name), "{name}: {for_people:?}");
+    }
+}
+
+/// Protects `docs/lead.md#small-things`. A lead that asks the daemon directly has no word for these.
+#[test]
+fn a_lead_has_no_way_to_ask_for_what_only_a_person_does() {
+    let line = |step: &str| {
+        let line = serde_json::json!({
+            "type": "take_small_step", "secret": "5ec7e7", "call": "toolu_01", "task": 1,
+            "step": step, "reason": "a log says so",
+        });
+        line.to_string()
+    };
+    assert!(parse_request(line("retry").as_bytes()).is_ok());
+    for step in [
+        "approve", "reject", "merge", "drop", "stop", "answer", "allow", "recheck", "resume",
+    ] {
+        let refused = handle(&mut Session::Ready, &line(step));
+        assert_eq!(error_code(&refused), &ErrorCode::InvalidRequest, "{step}");
     }
 }
 

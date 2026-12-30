@@ -6,10 +6,12 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 
 use super::copy::Change;
+use super::did::LeadDid;
 use super::key::LeadKey;
 use super::record::Known;
 use crate::event::unix_millis;
 use crate::project::ProjectName;
+use crate::project::lead_may::LeadMay;
 use crate::queue::Priority;
 use crate::reach::Reached;
 use crate::task::{Task, TaskId, TaskState};
@@ -54,7 +56,8 @@ pub struct LeadStatus {
     pub state: Option<LeadState>,
     /// `None` without a conversation: before the first talk, and after one was cleared.
     pub lead: Option<Lead>,
-    /// As [`Lead::plans`], if there is no `lead`.
+    /// As [`Lead::plans`], if there is no `lead`, and what keeps Nook from beginning a conversation by
+    /// itself.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plans: Vec<String>,
     /// The numbers of the earlier conversations, which can still be read, the first one first.
@@ -85,6 +88,9 @@ pub struct ClearedLead {
     pub changes: Vec<LeadChange>,
     /// As [`Lead::tasks`].
     pub tasks: Vec<LeadTask>,
+    /// As [`Lead::did`], what nobody has seen yet.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub did: Vec<LeadDid>,
 }
 
 /// The copy of the repository of one project that a lead reads.
@@ -130,6 +136,13 @@ pub struct Lead {
     pub changes: Vec<LeadChange>,
     /// The tasks that the lead has made in this conversation, as they are now, the first one first.
     pub tasks: Vec<LeadTask>,
+    /// What it may do without being asked.
+    #[serde(default, skip_serializing_if = "LeadMay::is_nothing")]
+    pub may: LeadMay,
+    /// What it did without being asked in this conversation, the first first, and before that what
+    /// nobody has seen of the earlier ones. Only the last of them are kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub did: Vec<LeadDid>,
 }
 
 /// A task that a lead asks for.
@@ -239,6 +252,9 @@ pub struct SuggestedTask {
     /// The issues of the same list whose tasks have to be done before.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<u64>,
+    /// The tasks that are there already and have to be done before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after_tasks: Vec<TaskId>,
     #[serde(default, skip_serializing_if = "Priority::is_normal")]
     pub priority: Priority,
 }
@@ -249,6 +265,9 @@ pub struct SuggestedTask {
 pub struct LeftIssue {
     pub issue: u64,
     pub reason: String,
+    /// Whether it could begin, and only the list had no room for it. The lead hears of it again then.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_room: bool,
 }
 
 impl LeftIssue {
@@ -256,6 +275,46 @@ impl LeftIssue {
     pub(crate) fn line(&self) -> String {
         format!("left out #{}: {}", self.issue, one_line(&self.reason))
     }
+}
+
+/// Which stopped tasks a lead wants to read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedStopped {
+    /// As in [`AskedTask`]. Without a `task`, `None` is for all that the lead has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
+    /// The one to read with its logs and its changes, or `None` for a list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<TaskId>,
+}
+
+/// What a lead can do by itself with a task that stopped. There is nothing here that approves, merges,
+/// drops, or answers a question for a permission, so a lead cannot ask for that.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AskedStepKind {
+    Retry,
+    Fix,
+    Update,
+    /// Leaves the task to the person, with what the lead found out.
+    Leave,
+}
+
+/// What a lead wants to do with a task that stopped.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedStep {
+    /// The ID of this call. The same one never acts twice.
+    pub call: String,
+    /// As in [`AskedTask`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
+    pub task: TaskId,
+    pub step: AskedStepKind,
+    /// Why, for the person. An agent wrote it, which nobody has checked. This also holds for the text.
+    pub reason: String,
+    /// What the agent of the task is told, which only a fix has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 /// A plan that a lead has drafted, as it stands now.

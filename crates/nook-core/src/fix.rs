@@ -187,6 +187,21 @@ impl FixPlan {
     }
 }
 
+/// The part of the text of a fix with what a lead has `found`, which began that by itself.
+pub(crate) fn found_by_lead(found: &str) -> String {
+    let body = format!(
+        "Another agent, the lead of the project, read the log and the changes and sent the task back to \
+         you. It can be wrong. It wrote:\n\n{found}"
+    );
+    part("What the lead found", &body)
+}
+
+/// Whether gates that did not pass are all that its agent can fix in the task of `details`.
+pub(crate) fn only_gates_failed(details: &TaskDetails) -> bool {
+    let mut faults = faults(details).into_iter();
+    faults.all(|fault| matches!(fault, Fault::GateNotPassed { .. }))
+}
+
 /// The text of a fix that the user confirmed, with what they wrote for the task `after` the fix was
 /// planned.
 ///

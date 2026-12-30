@@ -1,11 +1,12 @@
 //! `nook lead-tools`: the MCP server that gives the program of a lead its tools: [`ADD_TASK`],
-//! [`DRAFT_PLAN`], and those of [`issues`].
+//! [`DRAFT_PLAN`], and those of [`issues`] and [`small`].
 //!
 //! The program of the lead starts it outside of its sandbox, and both talk on the input and the
 //! output of this one, with a message of JSON-RPC on each line. The secret of the lead is in the
 //! environment. The daemon decides about each call, so nothing is allowed here.
 
 mod issues;
+mod small;
 
 use std::fs;
 use std::io::{self, BufRead, Write};
@@ -16,12 +17,13 @@ use anyhow::{Context, anyhow, ensure};
 use nook_client::text::one_line;
 use nook_client::{self as client, Attempt, unexpected};
 use nook_core::operation::{
-    ADD_TASK, DIR, DRAFT_PLAN, LEAD_TOOLS, READ_ISSUES, SECRET, SUGGEST_TASKS, is_id, new_uuid,
+    ADD_TASK, DIR, DRAFT_PLAN, LEAD_TOOLS, READ_ISSUES, READ_STOPPED, SECRET, SUGGEST_TASKS,
+    TAKE_STEP, is_id, new_uuid,
 };
 use nook_core::paths::NookDir;
 use nook_core::protocol::{
-    AddedTask, AskedIssues, AskedPlan, AskedSuggestion, AskedTask, LeadPlan, MAX_LINE_BYTES,
-    Request, Response,
+    AddedTask, AskedIssues, AskedPlan, AskedStep, AskedStopped, AskedSuggestion, AskedTask,
+    LeadPlan, MAX_LINE_BYTES, Request, Response,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -48,6 +50,8 @@ enum Tool {
     Plan,
     Issues,
     Suggest,
+    Stopped,
+    Step,
 }
 
 impl Tool {
@@ -57,6 +61,8 @@ impl Tool {
             DRAFT_PLAN => Some(Self::Plan),
             READ_ISSUES => Some(Self::Issues),
             SUGGEST_TASKS => Some(Self::Suggest),
+            READ_STOPPED => Some(Self::Stopped),
+            TAKE_STEP => Some(Self::Step),
             _ => None,
         }
     }
@@ -68,6 +74,8 @@ impl Tool {
             Self::Plan => format!("No plan was drafted: {error:#}"),
             Self::Issues => format!("You get no issues: {error:#}"),
             Self::Suggest => format!("No list was kept: {error:#}"),
+            Self::Stopped => format!("You get no stopped tasks: {error:#}"),
+            Self::Step => format!("Nothing was done: {error:#}"),
         }
     }
 
@@ -77,8 +85,9 @@ impl Tool {
             Self::Task => ("task was made", "names the tasks that you have made"),
             Self::Plan => ("plan was drafted", "names each plan that waits for them"),
             // To read them changes nothing.
-            Self::Issues => return self.nothing(lost),
+            Self::Issues | Self::Stopped => return self.nothing(lost),
             Self::Suggest => ("list was kept", "shows the list that they can choose from"),
+            Self::Step => ("step was taken", "shows what you have done"),
         };
         format!(
             "Nobody knows whether the {what}: {lost:#}. Do not ask for it again by yourself. Tell the \
@@ -94,6 +103,8 @@ enum Asked {
     Plan(AskedPlan),
     Issues(AskedIssues),
     Suggest(AskedSuggestion),
+    Stopped(AskedStopped),
+    Step(AskedStep),
 }
 
 impl Asked {
@@ -103,6 +114,8 @@ impl Asked {
             Self::Plan(_) => Tool::Plan,
             Self::Issues(_) => Tool::Issues,
             Self::Suggest(_) => Tool::Suggest,
+            Self::Stopped(_) => Tool::Stopped,
+            Self::Step(_) => Tool::Step,
         }
     }
 }
@@ -210,7 +223,14 @@ fn answer(line: &[u8], ask: &mut impl FnMut(Asked) -> Result<Done, String>) -> O
         }
         "ping" => json!({}),
         "tools/list" => {
-            json!({"tools": [add_task(), draft_plan(), issues::read_issues(), issues::suggest_tasks()]})
+            json!({"tools": [
+                add_task(),
+                draft_plan(),
+                issues::read_issues(),
+                issues::suggest_tasks(),
+                small::read_stopped(),
+                small::take_step(),
+            ]})
         }
         "tools/call" => {
             let Some(tool) = Tool::called(&parameters["name"]) else {
@@ -345,6 +365,8 @@ fn asked(tool: Tool, parameters: &Value) -> anyhow::Result<Asked> {
         }
         Tool::Issues => Asked::Issues(issues::asked_issues(arguments)?),
         Tool::Suggest => Asked::Suggest(issues::asked_suggestion(call, arguments)?),
+        Tool::Stopped => Asked::Stopped(small::asked_stopped(arguments)?),
+        Tool::Step => Asked::Step(small::asked_step(call, arguments)?),
     })
 }
 
@@ -399,6 +421,11 @@ fn request(secret: String, asked: Asked) -> anyhow::Result<Request> {
         Asked::Plan(plan) => (Request::DraftLeadPlan { secret, plan }, "the plan is"),
         Asked::Issues(issues) => (Request::ReadLeadIssues { secret, issues }, "the name is"),
         Asked::Suggest(list) => (Request::SuggestLeadTasks { secret, list }, "the list is"),
+        Asked::Stopped(stopped) => (Request::ReadStoppedTasks { secret, stopped }, "the name is"),
+        Asked::Step(step) => (
+            Request::TakeSmallStep { secret, step },
+            "the reason and the text are",
+        ),
     };
     let length = serde_json::to_vec(&request)?.len();
     ensure!(length < MAX_LINE_BYTES, "{what} too long");

@@ -32,17 +32,19 @@ impl Scheduler {
         self.blocking(move |this| {
             let (_, loaded) = load_project(&this.0.nook, &project)?;
             this.ensure_git(&loaded.config)?;
-            this.bring_up_to_date(&project, id, reason)
+            this.bring_up_to_date(&project, id, reason, |_, _, again| Ok(again))
         })
         .await
     }
 
-    /// Does what [`Scheduler::update`] does, for this `reason`.
+    /// Does what [`Scheduler::update`] does, for this `reason`. `as_asked` gets the run before it is
+    /// recorded, and can refuse it or say who asked for it.
     pub(super) fn bring_up_to_date(
         &self,
         project: &ProjectName,
         id: TaskId,
         reason: &str,
+        as_asked: impl Fn(&Task, &History, Again) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
@@ -93,11 +95,13 @@ impl Scheduler {
                     "task {id} has another commit by now, so it was not updated; try again"
                 )));
             }
-            Ok(Again {
+            let again = Again {
                 reason: reason.to_owned(),
                 runs: Runs::Update(update.clone()),
                 rule: None,
-            })
+                by_lead: None,
+            };
+            as_asked(task, history, again)
         })
     }
 }

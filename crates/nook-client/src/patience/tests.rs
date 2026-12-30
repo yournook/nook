@@ -4,7 +4,10 @@ use std::os::fd::OwnedFd;
 
 use nook_core::account::AccountName;
 use nook_core::config::Kind;
-use nook_core::protocol::{AskedIssues, AskedPlan, AskedSuggestion, AskedTask, LeadKey};
+use nook_core::protocol::{
+    AskedIssues, AskedPlan, AskedStep, AskedStepKind, AskedStopped, AskedSuggestion, AskedTask,
+    LeadKey,
+};
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 
@@ -110,11 +113,31 @@ fn a_talk_with_a_lead_has_no_limit_and_its_start_a_long_one() {
             left_out: Vec::new(),
         },
     };
+    let stopped = Request::ReadStoppedTasks {
+        secret: "5ec7e7".to_owned(),
+        stopped: AskedStopped {
+            project_name: None,
+            task: None,
+        },
+    };
+    let step = Request::TakeSmallStep {
+        secret: "5ec7e7".to_owned(),
+        step: AskedStep {
+            call: "1".to_owned(),
+            project_name: None,
+            task: TaskId::new(1).unwrap(),
+            step: AskedStepKind::Leave,
+            reason: "Why".to_owned(),
+            text: None,
+        },
+    };
     for request in [
         add,
         draft,
         read,
         suggest,
+        stopped,
+        step,
         Request::ShowLeadSuggestions { lead: lead() },
         Request::ShowLeadPlan {
             lead: lead(),

@@ -18,16 +18,16 @@ use crate::during::{self, GatesDuring};
 use crate::earlier::event::UpdateConflict;
 use crate::event::{
     AccountUsed, AgentNote, AgentUnheard, BranchLeft, BuiltOn, CheckResult, ChecksNotRunAgain,
-    CommitsFound, ConfigRecorded, Decision, DiffSummary, Event, IssueOpened, PlannedCheck,
-    ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefChange, RefsChanged, Replanned,
-    RetryTakenOver, Risk, SessionReported, Signal, StateChanged, TakenConversation, TaskCreated,
-    Update, Verdict, WorktreePrepared,
+    CommitsFound, ConfigRecorded, Decision, DiffSummary, Event, IssueOpened, LeadActed,
+    PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefChange, RefsChanged,
+    Replanned, RetryTakenOver, Risk, SessionReported, Signal, StateChanged, TakenConversation,
+    TaskCreated, Update, Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
-use crate::pull_request::{CiRerun, RuleReport};
+use crate::pull_request::{CiRerun, PullRequestStatus, RuleReport};
 use crate::reach::{RepoChanged, RepoGiven};
 use crate::requests::{AskedBy, AskedPart, Requests};
 use crate::resume::undelivered::Undelivered;
@@ -73,6 +73,9 @@ pub(crate) struct History {
     pub(crate) found: Found,
     /// What it was before the last run of the agent. It holds again if that changes nothing.
     pub(crate) before: Found,
+    /// The changes of the task when they were last compared, whatever ran after that. An agent that
+    /// failed has none recorded, and those from before are still there.
+    pub(crate) last_diff: Option<DiffSummary>,
     /// The run that the state is from, if every later one was a conversation in which
     /// nothing happened.
     pub(crate) back_in_run: Option<u32>,
@@ -176,6 +179,13 @@ pub(crate) struct History {
     pub(crate) ci_reruns: Vec<CiRerun>,
     /// What the rules did about a closed pull request, oldest first.
     pub(crate) closing_rules: Vec<RuleReport>,
+    /// How many steps leads have taken for the task by themselves. Nothing sets this back.
+    pub(crate) steps_of_leads: usize,
+    /// What a lead found out about the task before it left it to the person, until its state changes, or
+    /// what is wrong with its pull request.
+    pub(crate) left_by_lead: Option<LeadActed>,
+    /// See [`PullRequestStatus::what_is_wrong`].
+    wrong_on_github: Vec<String>,
     conversations: Conversations,
     /// What the user wrote that no agent got yet. The next one gets it, whatever starts it.
     pub(crate) undelivered: Undelivered,
@@ -466,7 +476,7 @@ impl History {
             Event::BranchLeft(left) => self.leave_branch(left),
             Event::CommitsFound(found) => self.find_commits(found),
             Event::CommitsTaken(taken) => self.take_commits(*taken),
-            Event::DiffSummaryRecorded(summary) => self.found.diff = Some(summary),
+            Event::DiffSummaryRecorded(summary) => self.record_diff(summary),
             Event::ChecksPlanned(planned) => {
                 run.planned = planned.checks;
                 run.is_set_up = true;
@@ -480,8 +490,10 @@ impl History {
             Event::RiskJudged(judged) => self.found.risk = Some(judged),
             Event::SignalsFound(signals) => self.found.signals = signals.signals,
             Event::PullRequestRecorded(_) => self.replaces_closed = false,
-            Event::PullRequestObserved(status) => self.bases.add(status.base_commit),
+            Event::PullRequestObserved(status) => self.observe(*status),
             Event::ChecksNotRunAgain(refused) => self.refuse_rerun(refused),
+            Event::LeadActed(acted) if acted.step.is_some() => self.steps_of_leads += 1,
+            Event::LeadActed(left) => self.left_by_lead = Some(*left),
             // `read` takes the first two in, with their times.
             Event::ChecksRunAgain(_)
             | Event::NotDropped(_)
@@ -814,8 +826,20 @@ impl History {
         });
     }
 
+    /// Takes in the `status` of the pull request. What a lead found out was about what was wrong with
+    /// it before.
+    fn observe(&mut self, status: PullRequestStatus) {
+        let wrong = status.what_is_wrong();
+        if self.wrong_on_github != wrong {
+            self.left_by_lead = None;
+            self.wrong_on_github = wrong;
+        }
+        self.bases.add(status.base_commit);
+    }
+
     fn change_state(&mut self, mut change: StateChanged) {
         self.stops += u32::from(change.is_stop());
+        self.left_by_lead = None;
         if change.from == TaskState::Running {
             self.miss_compared();
         }
@@ -1024,6 +1048,11 @@ impl History {
     pub(crate) fn check_logs(&self, logs: &Path) -> PathBuf {
         let run = self.runs.last().expect("there is a run");
         run.check_logs(&task_log::run_dir(logs, self.run()))
+    }
+
+    fn record_diff(&mut self, diff: DiffSummary) {
+        self.last_diff = Some(diff.clone());
+        self.found.diff = Some(diff);
     }
 
     fn start_run(&mut self, change: &StateChanged) {

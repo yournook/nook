@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 use super::{Added, Change, Changed, How, PATH_HINT, ProjectForm, Row, name_of, path_of};
 use crate::app::{App, Bottom, Update};
-use crate::asker::{Ask, File, Work};
+use crate::asker::{Ask, File, Then, Work};
 use crate::fixtures::*;
 use crate::project_group::Entry;
 use crate::theme::Scheme;
@@ -50,6 +50,9 @@ fn adding() -> App {
 fn about(key: char) -> App {
     let mut app = managing(Scheme::Plain);
     type_keys(&mut app, &format!("\u{10}{key}"));
+    // `may_form` has the tests of what this dialog asks about the lead.
+    app.asks
+        .retain(|ask| !matches!(ask.then, Then::LeadMay { .. }));
     app
 }
 
@@ -274,6 +277,33 @@ fn the_rename_dialog_has_the_name_and_not_the_label_and_a_path_below() {
     let screen = text(&render(&mut app, 120, 34));
     assert!(screen.contains("Project shop (/code/app)"), "{screen}");
     assert!(screen.contains("/code/app"), "{screen}");
+}
+
+#[test]
+fn the_arrows_move_in_the_name_while_it_has_the_keys() {
+    let mut app = about('e');
+    let name = written(&app);
+    for code in [KeyCode::Left, KeyCode::Left, KeyCode::Right] {
+        press(&mut app, code);
+    }
+    type_keys(&mut app, "x");
+    let (before, last) = name.split_at(name.len() - 1);
+    assert_eq!(written(&app), format!("{before}x{last}"));
+}
+
+/// The lines that the dialog can do without leave it only while there is no room for them.
+#[test]
+fn the_dialog_of_a_project_has_the_whole_height_until_all_of_it_fits() {
+    let rows = |height| {
+        let mut app = about('e');
+        let screen = text(&render(&mut app, 120, height));
+        let row = |part: &str| screen.lines().position(|line| line.contains(part)).unwrap();
+        row(&format!("╰{}╯", "─".repeat(62))) - row("─ Project app ─") + 1
+    };
+    let whole = rows(40);
+    for height in 12..=24 {
+        assert_eq!(rows(height), whole.min(height.into()), "{height}");
+    }
 }
 
 #[test]

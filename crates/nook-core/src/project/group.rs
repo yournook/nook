@@ -24,6 +24,7 @@ use unicode_normalization::UnicodeNormalization;
 use super::{DisplayName, Project, ProjectName, Registry, random_suffix};
 use crate::Error;
 use crate::paths::NookDir;
+use crate::project::lead_may::LeadMay;
 use crate::text::is_invisible;
 
 /// What nook calls being in no group, which no group can be called.
@@ -193,6 +194,9 @@ pub enum ToGroup {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(super) struct GroupEntry {
     name: GroupName,
+    /// What the lead may do without being asked.
+    #[serde(default, skip_serializing_if = "LeadMay::is_nothing")]
+    pub(super) lead_may: LeadMay,
     #[serde(flatten)]
     unknown: Table,
 }
@@ -220,7 +224,7 @@ impl Registry {
     }
 
     /// The group that `key` names.
-    fn find_group(&self, key: &GroupKey) -> Result<ProjectGroup, Error> {
+    pub(super) fn find_group(&self, key: &GroupKey) -> Result<ProjectGroup, Error> {
         let groups = self.groups();
         match key {
             GroupKey::Id(id) => {
@@ -253,7 +257,14 @@ impl Registry {
             }
         };
         let unknown = Table::new();
-        self.groups.insert(id.clone(), GroupEntry { name, unknown });
+        self.groups.insert(
+            id.clone(),
+            GroupEntry {
+                name,
+                lead_may: LeadMay::default(),
+                unknown,
+            },
+        );
         Ok(id)
     }
 

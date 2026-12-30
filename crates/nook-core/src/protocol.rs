@@ -136,12 +136,15 @@ use crate::issue::agreement::AgreementPlan;
 use crate::issue::known::IssueSync;
 use crate::issue::plan::PlannedIssue;
 use crate::issue::{Issue, NamedIssue, OpenIssues};
+pub use crate::lead::did::LeadDid;
+pub use crate::lead::event::ByLead;
 pub use crate::lead::key::LeadKey;
 pub use crate::lead::protocol::*;
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::operation::{Answer, Message};
 use crate::peer::Peer;
+use crate::project::lead_may::{FromIssues, LeadMay};
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
 use crate::project_history::ProjectHistory;
@@ -863,6 +866,24 @@ pub enum Request {
         #[serde(flatten)]
         list: AskedSuggestion,
     },
+    /// Asks for the tasks that stopped, or for the logs and the changes of one, if the person lets the
+    /// lead deal with small things. Only the lead sends this, as [`Request::AddLeadTask`]. It answers
+    /// [`Response::LeadAnswered`].
+    ReadStoppedTasks {
+        /// As in [`Request::HearAgent`].
+        secret: String,
+        #[serde(flatten)]
+        stopped: AskedStopped,
+    },
+    /// Takes a small step for a task that stopped, or leaves it to the person. Nook decides which step
+    /// is small. Only the lead sends this, as [`Request::ReadStoppedTasks`]. It answers
+    /// [`Response::LeadAnswered`].
+    TakeSmallStep {
+        /// As in [`Request::HearAgent`].
+        secret: String,
+        #[serde(flatten)]
+        step: AskedStep,
+    },
     /// Asks for the tasks that a lead suggests from issues and that the person can still choose, with the
     /// whole text of each issue and each prompt. It answers [`Response::LeadAnswered`].
     ShowLeadSuggestions {
@@ -881,6 +902,17 @@ pub enum Request {
         /// last one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         number: Option<u32>,
+    },
+    /// Changes what a lead may do without being asked, and leaves what is missing as it is. With
+    /// nothing in it, only asks. It answers [`Response::LeadMay`]. Only a person can send this.
+    LetLead {
+        #[serde(flatten)]
+        lead: LeadKey,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        issues: Option<FromIssues>,
+        /// See [`LeadMay::small_things`].
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        small_things: Option<bool>,
     },
     /// Creates all tasks of a plan that a lead has drafted, or none, because the person agrees to it.
     /// With `only_check`, tells them as they would be. It answers [`Response::TasksRequested`], or an
@@ -922,8 +954,8 @@ impl Request {
     /// is refused at once instead of after GitHub was asked. `Attach` is for a person too,
     /// because a client that is attached can type.
     ///
-    /// `AddLeadTask`, `DraftLeadPlan`, and `SuggestLeadTasks` are the only exceptions. They have the
-    /// secret of a lead, which decides about them. To agree to a plan is for a person, as everything
+    /// `AddLeadTask`, `DraftLeadPlan`, `SuggestLeadTasks`, and `TakeSmallStep` are the only exceptions.
+    /// They have the secret of a lead, which decides about them. To agree to a plan is for a person, as everything
     /// else.
     ///
     /// `ProposeProject` is such a plan. `FindRepositories` only reads, but it is for a person
@@ -965,6 +997,8 @@ impl Request {
                 | Self::DraftLeadPlan { .. }
                 | Self::ReadLeadIssues { .. }
                 | Self::SuggestLeadTasks { .. }
+                | Self::ReadStoppedTasks { .. }
+                | Self::TakeSmallStep { .. }
         )
     }
 }
@@ -1231,6 +1265,8 @@ pub enum Response {
         /// What the lead reads, or the person. It can have any characters in it.
         text: String,
     },
+    /// The answer to [`Request::LetLead`]: what the lead may do now without being asked.
+    LeadMay(LeadMay),
     /// The answer to [`Request::ListLeadTasks`].
     LeadTasks {
         /// The tasks as they are now, the first one first.

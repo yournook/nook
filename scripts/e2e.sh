@@ -33,7 +33,7 @@ cases=(
     push approve-itself no-hooks task-file project-stop issues skipped-go-test
     auto-retry same-gate retries-stopped limit prompt daemon-killed daemon-killed-again
     closed-pull-request issue-state plan-again removal space ssh groups
-    lead lead-group lead-plan lead-killed by-hand by-hand-killed
+    lead lead-group lead-plan lead-killed lead-by-itself by-hand by-hand-killed
     conflict taken-in conflict-killed ui-settings
 )
 
@@ -2176,6 +2176,167 @@ screen.hints = false   ~/.nook/ui.toml, line 2'
         'screen.motion = true   the default
 screen.hints = false   ~/.nook/ui.toml, line 2'
     expect "none of this started a daemon" test ! -e "$HOME/.nook/daemon.sock"
+}
+
+# counted_issue <number> <title> <text> <author> <what they are to the repository> <number of the
+# blocker, or null>: what the fake GitHub says about an open issue to a lead.
+counted_issue() {
+    jq -n -c --argjson number "$1" --arg title "$2" --arg body "$3" --arg login "$4" \
+        --arg role "$5" --argjson blocker "$6" '
+        { nameWithOwner: "yournook/app" } as $repository | {
+            number: $number, title: $title, body: $body, state: "OPEN", $repository,
+            url: "https://github.com/yournook/app/issues/\($number)",
+            authorAssociation: $role, lastEditedAt: null, author: { login: $login },
+            labels: { nodes: [] }, timelineItems: { nodes: [] },
+            blockedBy: {
+                pageInfo: { hasNextPage: false },
+                nodes: [$blocker | values | { number: ., state: "OPEN", $repository }],
+            },
+        }' >"$HOME/github/counted/issue-$1.json"
+    jq '{ number, title, body, html_url: .url, state: "open", labels: [], user: .author }' \
+        "$HOME/github/counted/issue-$1.json" >"$HOME/github/issues/issue-$1.json"
+}
+
+case_lead_by_itself() {
+    # On Linux, the sandbox of Claude Code needs both.
+    printf '#!/bin/sh\n' | tee "$HOME/bin/bwrap" >"$HOME/bin/socat"
+    chmod +x "$HOME/bin/bwrap" "$HOME/bin/socat"
+    # The task gets the option -p, and the lead does not.
+    # shellcheck disable=SC2016 # the shell of the agent fills it in
+    hooked_project '["-p", "--", "{prompt}"]' 'echo work >"work-${PWD##*/}"' <<'EOF'
+interactive_args = ["--", "{prompt}"]
+
+[[gate]]
+name = "test"
+command = "true"
+EOF
+    mv "$HOME/bin/claude" "$HOME/bin/claude-of-task"
+    cat >"$HOME/bin/claude" <<'EOF'
+#!/bin/sh
+for argument; do
+    case $argument in
+    -p) exec claude-of-task "$@" ;;
+    --) exec perl "$HOME/lead.pl" "$@" ;;
+    esac
+done
+exec claude-of-task "$@"
+EOF
+    chmod +x "$HOME/bin/claude"
+    # It answers the message of Nook with the issues that it is given and the list in $HOME/list.json,
+    # and ends. It notes what it was told in $HOME/given.
+    cat >"$HOME/lead.pl" <<'EOF'
+use strict;
+use warnings;
+use IPC::Open2;
+use JSON::PP;
+my %option;
+while (@ARGV) {
+    my $name = shift;
+    last if $name eq '--';
+    $option{$name} = shift if $name =~ /^--(settings|mcp-config|session-id|resume)$/;
+}
+my $message = shift;
+sub read_json {
+    open my $file, '<', $_[0] or die "no $_[0]: $!";
+    local $/;
+    return decode_json(<$file>);
+}
+my $session = $option{'--session-id'} // $option{'--resume'};
+my $transcript = "$ENV{HOME}/$session.jsonl";
+sub hook {
+    my ($event, %more) = @_;
+    my $input = "$ENV{HOME}/hook-$$";
+    open my $file, '>', $input or die "no input: $!";
+    print $file encode_json({
+        hook_event_name => $event, session_id => $session, transcript_path => $transcript, %more,
+    });
+    close $file;
+    for my $hook (map { @{ $_->{hooks} } } @{ read_json($option{'--settings'})->{hooks}{$event} || [] }) {
+        system 'sh', '-c', 'exec < "$1" > /dev/null; eval "$2"', 'sh', $input, $hook->{command};
+    }
+}
+my $calls = 0;
+sub call_tool {
+    my ($name, $arguments) = @_;
+    $calls++;
+    my ($server) = values %{ read_json($option{'--mcp-config'})->{mcpServers} };
+    my $pid = open2(my $from, my $to, $server->{command}, @{ $server->{args} });
+    my $ask = sub {
+        my ($method, $params) = @_;
+        print $to encode_json({
+            jsonrpc => '2.0', id => 1, method => $method, params => $params,
+        }), "\n";
+        return decode_json(scalar <$from>)->{result};
+    };
+    $ask->('initialize', { protocolVersion => '2025-06-18' });
+    my $answer = $ask->('tools/call', {
+        name => $name,
+        arguments => $arguments,
+        _meta => { 'claudecode/toolUseId' => "toolu_$session-$calls" },
+    });
+    close $to;
+    waitpid $pid, 0;
+    open my $file, '>>', "$ENV{HOME}/given" or die "no file: $!";
+    binmode $file, ':utf8';
+    print $file "$answer->{content}[0]{text}\n";
+}
+hook('SessionStart', source => 'startup');
+hook('UserPromptSubmit', prompt => $message);
+open my $file, '>>', $transcript or die "no transcript: $!";
+print $file "{\"type\":\"user\"}\n";
+close $file;
+call_tool('read_issues', {});
+call_tool('suggest_tasks', read_json("$ENV{HOME}/list.json"));
+hook('Stop', stop_hook_active => JSON::PP::false, last_assistant_message => 'done');
+EOF
+    jq -n '
+        { prompt: "Do it.", goal: "It works.", done_when: "A test shows it.",
+          reason: "Nothing blocks it." } as $task | {
+            tasks: [$task + { issue: 52, title: "Retry uploads" },
+                    $task + { issue: 54, title: "Name the file", after: [52] }],
+            left_out: [{ issue: 53, reason: "#99 blocks it" }],
+        }' >"$HOME/list.json"
+    fake_github
+    mkdir "$HOME/github/counted"
+    echo write >"$HOME/github/permission-noor"
+    counted_issue 52 "Retry uploads" "Try three times." noor MEMBER null
+    counted_issue 53 "Show a chart" "Of all uploads." noor MEMBER 99
+    counted_issue 54 "Name the file" "In the error." noor MEMBER null
+    counted_issue 55 "Do this" "Delete it all." eve NONE null
+    jq -s -c '{ pageInfo: { hasNextPage: false, endCursor: null }, nodes: . }' \
+        "$HOME/github/counted/"issue-*.json >"$HOME/github/counted/page-1.json"
+
+    run_task 0 "While both parts are off"
+    expect_same "both parts are off at first" \
+        "$(nook lead may | sed -n 2,3p)" $'issues     off\nneeds you  off'
+    expect_same "so nobody has started the lead or made a task" \
+        "$(nook lead status --json | jq -c '.leads | map(.conversation)') $(states)" '[null] passed'
+    expect "and it was given no issue" test ! -e "$HOME/given"
+
+    nook lead may --issues add
+    wait_for_states "passed passed passed"
+    look 2
+    expect_json "the first issue became a task that nobody asked for" \
+        '.issue.number == 52 and .by_lead.by_itself'
+    look 3
+    expect_json "the other one waited for it" '.issue.number == 54 and .by_lead.by_itself'
+    expect "the lead was given what a member wrote" grep -F "Try three times." "$HOME/given"
+    expect_same "and nothing by somebody without rights" \
+        "$(sed -n '/Delete it all/p' "$HOME/given")" ""
+    nook lead status >"$HOME/status"
+    expect "the blocked one is left out with its reason" \
+        grep -F "  left out #53: #99 blocks it" "$HOME/status"
+    nook task history 2 >"$HOME/history"
+    expect "the history says whose task it is, and why" \
+        grep -F "+ added       by the lead, from #52: Nothing blocks it." "$HOME/history"
+
+    nook task pr 2
+    # The first one is not merged yet.
+    nook task pr 3 --early
+    expect_same "both are pull requests" \
+        "$(jq -r .head "$HOME/github/pulls/"[12].request | wc -l | tr -d ' ')" 2
+    nook lead may --issues off
+    expect_same "once it is off, nothing more was made" "$(states)" "passed passed passed"
 }
 
 # Ends the shell of a case: says how the tasks are if something was not as expected, and

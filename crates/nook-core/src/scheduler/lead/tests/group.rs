@@ -1084,6 +1084,9 @@ async fn no_task_is_made_in_a_project_that_has_left_the_group_meanwhile() {
         label: "shop".to_owned(),
         conversation: 1,
         call: "call-1".to_owned(),
+        by_itself: false,
+        reason: None,
+        reasons: [].into(),
     };
     let makes = |name: &str| {
         let new = NewTask::new(project(name), Work::Prompt("Fix it.".to_owned()));

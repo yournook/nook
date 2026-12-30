@@ -89,6 +89,9 @@ async fn a_task_of_a_lead_waits_as_any_other_and_everybody_sees_whose_it_is() {
         label: "app".to_owned(),
         conversation: 1,
         call: "call-1".to_owned(),
+        by_itself: false,
+        reason: None,
+        reasons: [].into(),
     };
     assert_eq!(task.by_lead.as_deref(), Some(&expected));
     assert_eq!(task.prompt, Some(asked("").prompt));

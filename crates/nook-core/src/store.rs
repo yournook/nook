@@ -23,6 +23,7 @@ mod first_end;
 pub(crate) mod fixture;
 mod issue_reports;
 mod issues;
+pub(crate) mod lead_acts;
 mod project_history;
 mod readable;
 mod refs_read;
@@ -630,6 +631,7 @@ impl EventStore {
                 return Ok(None);
             };
             folded.ensure_may_start(&events)?;
+            lead_acts::ensure_may_act(&tx, path, id, &events)?;
             refs_read::heed_stop(&tx, path, &folded, id, &mut events)?;
             let settled = folded.settle(id, &events)?;
             let events = events.into_iter().map(|event| (id, event));

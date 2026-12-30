@@ -152,8 +152,8 @@ impl LimitWait {
         *self == Self::default()
     }
 
-    /// Takes in a change of the state that was recorded at `at`.
-    pub(crate) fn change_state(&mut self, change: &StateChanged, at: SystemTime) {
+    /// Takes in a change of the state that was recorded at `at`. A run that a lead begins is `by_lead`.
+    pub(crate) fn change_state(&mut self, change: &StateChanged, by_lead: bool, at: SystemTime) {
         if change.asks_to_solve() {
             // Whoever began the run before is still the one who did, and that one goes on.
             return;
@@ -166,7 +166,7 @@ impl LimitWait {
         }
         let plan = self.plan.take();
         if change.starts_run() {
-            self.begin_run(change, at, plan);
+            self.begin_run(change, by_lead, at, plan);
         }
         // The task can have waited for its slot since it was started.
         if change.to == TaskState::Running && self.began_last {
@@ -186,7 +186,13 @@ impl LimitWait {
     }
 
     /// Takes in a change that starts a run at `at`, before which the task had this `plan`.
-    fn begin_run(&mut self, change: &StateChanged, at: SystemTime, plan: Option<Plan>) {
+    fn begin_run(
+        &mut self,
+        change: &StateChanged,
+        by_lead: bool,
+        at: SystemTime,
+        plan: Option<Plan>,
+    ) {
         self.before = plan;
         self.began_last = change.limit_step == Some(LimitStep::Over);
         self.count_before = self.began_last.then_some(self.count);
@@ -201,7 +207,7 @@ impl LimitWait {
                 began_after: plan.and_then(Plan::end),
                 far_from: None,
             };
-        } else if !change.is_by_nook() && change.to != TaskState::Verifying {
+        } else if !change.is_by_nook() && !by_lead && change.to != TaskState::Verifying {
             // A run of the checks alone does not say that a person looked at the task: Nook also
             // updates one by itself, and no agent goes on in either.
             self.begin_by_person();

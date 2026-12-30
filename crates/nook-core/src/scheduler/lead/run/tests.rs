@@ -10,6 +10,7 @@ use super::*;
 use crate::lead::decide::InTurn::{No, Yes};
 use crate::lead::protocol::{LeadCopy, LeadState};
 use crate::operation::Said;
+use crate::project::lead_may::LeadMay;
 use crate::scheduler::fixture::{DEADLINE, until};
 
 #[tokio::test]
@@ -37,6 +38,8 @@ async fn the_first_talk_starts_the_agent_where_a_new_task_would_start() {
         can_make_tasks: true,
         changes: vec![],
         tasks: vec![],
+        may: LeadMay::default(),
+        did: vec![],
     };
     assert_eq!(lead, expected);
     assert_eq!(it.show().await, expected);

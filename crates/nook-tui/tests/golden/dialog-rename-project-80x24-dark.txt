@@ -1,23 +1,23 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
                      │
   Projects           │limiting to the lo… every check passed, but Specs ar… 12m
-                     │ API client from t… every check passed, but lint: pa… 50m
-▌ 1 app              │rash when the conf… the task changed nothing           1h
-▌   ?6  ▸4  ·1  ✓2   │counts never confi… every check passed, but high ris…  2h
-        ╭─ Project app ──────────────────────────────────────────── ✕ ─╮    25m
- ●2 api │ name     app                                                 │     1h
-    ?2  │ folder   /code/app                                           │
-        │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, 1 not   │     0s
-  3 webs│          fully measured, the oldest 3h ago                   │    21m
-    ✓1  │                                                              │     8m
-        │ group    no group                                            │     1m
-  4 docs│ A project is in one group at most. Its board shows the tasks │
-    no o│ of its projects together.                                    │     1m
-        │                                                              │
-        │  enter save   esc cancel   tab  group                        │     5h
-        ╰──────────────────────────────────────────────────────────────╯     1d
-                     │
-                     │
+        ╭─ Project app ──────────────────────────────────────────── ✕ ─╮pa… 50m
+▌ 1 app │ name     app                                                 │     1h
+▌   ?6  │ folder   /code/app                                           │is…  2h
+        │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, 1 not   │    25m
+ ●2 api │          fully measured, the oldest 3h ago                   │     1h
+    ?2  │                                                              │
+        │ group    no group                                            │     0s
+  3 webs│ A project is in one group at most. Its board shows the tasks │    21m
+    ✓1  │ of its projects together.                                    │     8m
+        │                                                              │     1m
+  4 docs│ the lead may, without being asked                            │
+    no o│ issues        …                                              │     1m
+        │ needs you     …                                              │
+        │               never merges, approves, or drops               │     5h
+        │                                                              │     1d
+        │  enter save   esc cancel   tab  group                        │
+        ╰──────────────────────────────────────────────────────────────╯
                      │
                      │
   + add a project    │
@@ -69,17 +69,18 @@
 2:66-70 #8c806f
 2:72-74 #8c806f
 2:76-78 #56586d
-3:0-20 on panel
-3:21-21 yellow on panel bold
-3:23-25 #767a91 bold
-3:27-32 #767a91 bold
-3:34-37 #767a91 bold
-3:39-40 #767a91 bold
-3:42-46 #8c806f
-3:48-52 #8c806f
-3:54-60 #8c806f
-3:62-64 #8c806f
-3:66-70 #8c806f
+3:0-7 on panel
+3:8-9 blue on panel
+3:10-10 on panel
+3:11-17 blue on panel bold
+3:18-18 on panel
+3:19-21 blue on panel bold
+3:22-22 on panel
+3:23-66 blue on panel
+3:67-67 on surface
+3:68-68 on surface bold
+3:69-69 on surface
+3:70-71 blue on panel
 3:72-74 #8c806f
 3:76-78 #56586d
 4:0-0 yellow on surface bold
@@ -87,16 +88,12 @@
 4:2-2 dim on surface
 4:3-3 on surface
 4:4-6 on surface bold
-4:7-20 on surface
-4:21-21 yellow on panel bold
-4:22-25 #767a91 bold
-4:27-30 #767a91 bold
-4:32-34 #767a91 bold
-4:36-40 #767a91 bold
-4:42-44 #8c806f
-4:46-49 #8c806f
-4:51-57 #8c806f
-4:59-65 #8c806f
+4:7-7 on surface
+4:8-8 blue on panel
+4:9-17 on panel
+4:18-69 on surface
+4:70-70 on panel
+4:71-71 blue on panel
 4:77-78 #56586d
 5:0-0 yellow on surface bold
 5:1-2 on surface
@@ -104,44 +101,26 @@
 5:4-5 ink on yellow bold
 5:6-6 on yellow
 5:7-7 on surface
-5:8-9 blue on surface
-5:10-11 on surface
-5:12-13 dim on surface
-5:14-15 on surface
-5:16-17 green on surface
-5:18-20 on surface
-5:21-21 yellow on panel bold
-5:22-27 #767a91 bold
-5:29-33 #767a91 bold
-5:35-40 #767a91 bold
-5:42-46 #8c806f
-5:48-52 #8c806f
-5:54-60 #8c806f
-5:62-64 #8c806f
-5:66-69 #8c806f
-5:71-74 #8c806f
+5:8-8 blue on panel
+5:9-9 on panel
+5:10-15 dim on panel
+5:16-70 on panel
+5:71-71 blue on panel
+5:72-74 #8c806f
 5:77-78 #56586d
 6:0-7 on panel
-6:8-9 blue on panel
-6:10-10 on panel
-6:11-17 blue on panel bold
-6:18-18 on panel
-6:19-21 blue on panel bold
-6:22-22 on panel
-6:23-66 blue on panel
-6:67-67 on surface
-6:68-68 on surface bold
-6:69-69 on surface
-6:70-71 blue on panel
+6:8-8 blue on panel
+6:9-9 on panel
+6:10-13 dim on panel
+6:14-70 on panel
+6:71-71 blue on panel
 6:76-78 #56586d
 7:0-0 on panel
 7:1-1 yellow on panel bold
 7:2-2 dim on panel
 7:3-7 on panel
 7:8-8 blue on panel
-7:9-17 on panel
-7:18-69 on surface
-7:70-70 on panel
+7:9-70 on panel
 7:71-71 blue on panel
 7:77-78 #56586d
 8:0-2 on panel
@@ -150,15 +129,13 @@
 8:6-6 on yellow
 8:7-7 on panel
 8:8-8 blue on panel
-8:9-9 on panel
-8:10-15 dim on panel
-8:16-70 on panel
+8:9-70 on panel
 8:71-71 blue on panel
 9:0-7 on panel
 9:8-8 blue on panel
-9:9-9 on panel
-9:10-13 dim on panel
-9:14-70 on panel
+9:9-17 on panel
+9:18-69 on surface
+9:70-70 on panel
 9:71-71 blue on panel
 9:77-78 #56586d
 10:0-1 on panel
@@ -177,9 +154,7 @@
 11:77-78 #56586d
 12:0-7 on panel
 12:8-8 blue on panel
-12:9-17 on panel
-12:18-69 on surface
-12:70-70 on panel
+12:9-70 on panel
 12:71-71 blue on panel
 12:77-78 #56586d
 13:0-1 on panel
@@ -193,39 +168,57 @@
 14:6-6 on panel
 14:7-7 dim on panel
 14:8-8 blue on panel
-14:9-70 on panel
+14:9-23 on panel
+14:24-24 dim on panel
+14:25-70 on panel
 14:71-71 blue on panel
 14:77-78 #56586d
 15:0-7 on panel
 15:8-8 blue on panel
-15:9-70 on panel
+15:9-23 on panel
+15:24-24 dim on panel
+15:25-70 on panel
 15:71-71 blue on panel
 16:0-7 on panel
 16:8-8 blue on panel
-16:9-9 on panel
-16:10-10 on blue
-16:11-15 ink on blue bold
-16:16-16 on blue
-16:17-20 ink on blue bold
-16:21-21 on blue
-16:22-22 on panel
-16:23-23 on surface
-16:24-26 yellow on surface bold
-16:27-34 on surface
-16:35-36 on panel
-16:37-39 dim on panel
-16:40-41 on panel
-16:42-46 dim on panel
-16:47-70 on panel
+16:9-23 on panel
+16:24-28 dim on panel
+16:29-29 on panel
+16:30-36 dim on panel
+16:37-37 on panel
+16:38-46 dim on panel
+16:47-47 on panel
+16:48-49 dim on panel
+16:50-50 on panel
+16:51-55 dim on panel
+16:56-70 on panel
 16:71-71 blue on panel
 16:77-78 #56586d
 17:0-7 on panel
-17:8-71 blue on panel
+17:8-8 blue on panel
+17:9-70 on panel
+17:71-71 blue on panel
 17:77-78 #56586d
-18:0-20 on panel
-18:21-21 yellow on panel bold
-19:0-20 on panel
-19:21-21 yellow on panel bold
+18:0-7 on panel
+18:8-8 blue on panel
+18:9-9 on panel
+18:10-10 on blue
+18:11-15 ink on blue bold
+18:16-16 on blue
+18:17-20 ink on blue bold
+18:21-21 on blue
+18:22-22 on panel
+18:23-23 on surface
+18:24-26 yellow on surface bold
+18:27-34 on surface
+18:35-36 on panel
+18:37-39 dim on panel
+18:40-41 on panel
+18:42-46 dim on panel
+18:47-70 on panel
+18:71-71 blue on panel
+19:0-7 on panel
+19:8-71 blue on panel
 20:0-20 on panel
 20:21-21 yellow on panel bold
 21:0-20 on panel

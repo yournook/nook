@@ -14,6 +14,7 @@ use tokio::task::JoinSet;
 use super::decide::InTurn;
 use super::key::LeadKey;
 use super::program::Program;
+use super::wake::Wakes;
 use crate::Error;
 use crate::project::ProjectName;
 
@@ -58,6 +59,11 @@ impl Seat {
         Arc::clone(&self.alone).lock_owned().await
     }
 
+    /// The same if nobody else has something to do with it now.
+    pub(crate) fn try_alone(&self) -> Option<Alone> {
+        Arc::clone(&self.alone).try_lock_owned().ok()
+    }
+
     /// The program, from right before it starts until everything about its end is recorded.
     pub(crate) fn program(&self) -> Option<Arc<Program>> {
         lock(&self.program).clone()
@@ -89,6 +95,7 @@ struct State {
     changed: watch::Sender<()>,
     /// Those that wait for the repository of a project that did not answer in time.
     hanging: HashMap<ProjectName, JoinHandle<()>>,
+    wakes: Arc<Wakes>,
 }
 
 impl Default for Leads {
@@ -101,6 +108,7 @@ impl Default for Leads {
             message_limit: MESSAGE_LIMIT,
             changed: watch::Sender::new(()),
             hanging: HashMap::new(),
+            wakes: Arc::default(),
         }))
     }
 }
@@ -132,6 +140,11 @@ impl Leads {
         let programs =
             { state.seats.iter() }.filter_map(|(lead, seat)| Some((lead.clone(), seat.program()?)));
         programs.collect()
+    }
+
+    /// What is known of those that work by themselves.
+    pub(crate) fn wakes(&self) -> Arc<Wakes> {
+        Arc::clone(&lock(&self.0).wakes)
     }
 
     /// Hears each time that a program has started or is over, or that a conversation was cleared.

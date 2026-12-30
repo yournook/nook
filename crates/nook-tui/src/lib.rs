@@ -49,6 +49,7 @@ mod lead_notes;
 mod lead_talk;
 mod lead_view;
 mod machine;
+mod may_form;
 mod menu;
 mod motion;
 mod new_project;

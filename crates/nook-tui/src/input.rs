@@ -525,6 +525,7 @@ impl App {
             Does::Entry(key) => self.choose_entry(key),
             Does::Leave => self.leave_dialog(),
             Does::GroupRow(has_keys) => self.choose_group_row(has_keys),
+            Does::LeadMay(part, at) => self.choose_lead_may(part, at),
             Does::Pick(at) if self.top() == Top::ProjectForm => self.pick_project(at),
             Does::Pick(at) if self.top() == Top::NewProject => self.pick_kind(at),
             Does::Pick(at) if self.top() == Top::Agree => self.open_waiting_issue(at),

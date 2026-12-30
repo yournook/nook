@@ -18,10 +18,11 @@ use crate::dependency::{Blocker, BlockerStatus, Holder};
 use crate::earlier::Earlier;
 use crate::earlier::event::samples::sample_conflict as sample_update_conflict;
 use crate::event::{
-    CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, Event, PushFailed, Retry, Signal,
-    SignalKind, SignalsFound, StateChanged, Subject, Unused, Verdict,
+    CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, Event, LeadActed, PushFailed,
+    Retry, Signal, SignalKind, SignalsFound, StateChanged, Subject, Unused, Verdict,
 };
 use crate::issue::known::IssueRef;
+use crate::lead::event::samples::sample_acted;
 use crate::next_start::event::samples::sample_start_failed;
 use crate::protocol::TaskNotClosed;
 use crate::pull_request::closing::samples::queued_and_closed;
@@ -228,6 +229,32 @@ fn slow_with_commits_of_a_person(is_ready: bool) -> Shown {
     let before = ready.into_iter().chain([slow]).collect();
     Shown::stopped(TaskState::Verifying, Trigger::CheckFailed, before)
         .with(|task| task.by_hand = Some(Box::new(sample_by_hand())))
+}
+
+/// Protects `docs/lead.md#small-things`.
+#[test]
+fn what_a_lead_found_out_is_the_first_place_while_the_causes_are_the_same() {
+    let failed = || not_passed(&[CheckOutcome::Failed]);
+    let without = failed().told().unwrap();
+    let left = |causes: Vec<String>| {
+        let mut shown = failed();
+        let acted = LeadActed {
+            causes,
+            ..sample_acted(None, 1)
+        };
+        shown.events.push(Event::LeadActed(Box::new(acted)));
+        shown.told().unwrap()
+    };
+    let mut with = left(without.causes.iter().map(Cause::describe).collect());
+    let place = with.causes[0].look_at.remove(0);
+    let expected = Place::FromLead {
+        label: "app".to_owned(),
+        text: "the lint gate failed".to_owned(),
+    };
+    assert_eq!(place, expected);
+    // It is only shown. What a person can do is as before.
+    assert_eq!(with, without);
+    assert_eq!(left(vec!["something else".to_owned()]), without);
 }
 
 fn given_up(task: u64) -> Holder {

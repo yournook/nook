@@ -81,6 +81,9 @@
       "after": [
         52
       ],
+      "after_tasks": [
+        24
+      ],
       "priority": "urgent"
     }
   ],
@@ -88,6 +91,11 @@
     {
       "issue": 53,
       "reason": "it does not say when it is done"
+    },
+    {
+      "issue": 55,
+      "reason": "it does not say when it is done",
+      "no_room": true
     }
   ]
 }
@@ -115,6 +123,9 @@
       "after": [
         52
       ],
+      "after_tasks": [
+        24
+      ],
       "priority": "urgent"
     }
   ],
@@ -122,8 +133,57 @@
     {
       "issue": 53,
       "reason": "it does not say when it is done"
+    },
+    {
+      "issue": 55,
+      "reason": "it does not say when it is done",
+      "no_room": true
     }
   ]
+}
+{
+  "type": "read_stopped_tasks",
+  "secret": "5ec7e7"
+}
+{
+  "type": "read_stopped_tasks",
+  "secret": "5ec7e7",
+  "project_name": "app",
+  "task": 18
+}
+{
+  "type": "take_small_step",
+  "secret": "5ec7e7",
+  "call": "toolu_01D",
+  "task": 18,
+  "step": "retry",
+  "reason": "the lint gate failed"
+}
+{
+  "type": "take_small_step",
+  "secret": "5ec7e7",
+  "call": "toolu_01D",
+  "project_name": "app",
+  "task": 18,
+  "step": "fix",
+  "reason": "the lint gate failed",
+  "text": "The line is too long."
+}
+{
+  "type": "take_small_step",
+  "secret": "5ec7e7",
+  "call": "toolu_01D",
+  "task": 18,
+  "step": "update",
+  "reason": "the lint gate failed"
+}
+{
+  "type": "take_small_step",
+  "secret": "5ec7e7",
+  "call": "toolu_01D",
+  "task": 18,
+  "step": "leave",
+  "reason": "the lint gate failed"
 }
 {
   "type": "clear_lead",
@@ -164,6 +224,16 @@
   "project": "app",
   "conversation": 2,
   "number": 1
+}
+{
+  "type": "let_lead",
+  "project": "app"
+}
+{
+  "type": "let_lead",
+  "project": "app",
+  "issues": "suggest",
+  "small_things": true
 }
 {
   "type": "add_lead_plan",
@@ -231,6 +301,16 @@
   "group": "shop-1",
   "conversation": 2,
   "number": 1
+}
+{
+  "type": "let_lead",
+  "group": "shop-1"
+}
+{
+  "type": "let_lead",
+  "group": "shop-1",
+  "issues": "suggest",
+  "small_things": true
 }
 {
   "type": "add_lead_plan",
@@ -320,6 +400,22 @@
       "title": "Retry failed uploads",
       "state": "queued"
     }
+  ],
+  "may": {
+    "issues": "suggest",
+    "small_things": false
+  },
+  "did": [
+    {
+      "at_ms": 1700000060000,
+      "text": "left out #53: it does not say when it is done",
+      "is_new": false
+    },
+    {
+      "at_ms": 1700000060000,
+      "text": "left out #53: it does not say when it is done",
+      "is_new": true
+    }
   ]
 }
 {
@@ -394,6 +490,22 @@
             "label": "App",
             "title": "Retry failed uploads",
             "state": "queued"
+          }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
           }
         ]
       },
@@ -478,6 +590,22 @@
             "title": "Retry failed uploads",
             "state": "queued"
           }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
+          }
         ]
       },
       "cleared": [
@@ -561,6 +689,22 @@
             "title": "Retry failed uploads",
             "state": "queued"
           }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
+          }
         ]
       },
       "cleared": [
@@ -643,6 +787,22 @@
             "label": "App",
             "title": "Retry failed uploads",
             "state": "queued"
+          }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
           }
         ]
       },
@@ -785,6 +945,22 @@
             "title": "Retry failed uploads",
             "state": "queued"
           }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
+          }
         ]
       },
       "cleared": [
@@ -845,6 +1021,13 @@
       "title": "Retry failed uploads",
       "state": "queued"
     }
+  ],
+  "did": [
+    {
+      "at_ms": 1700000060000,
+      "text": "left out #53: it does not say when it is done",
+      "is_new": true
+    }
   ]
 }
 {
@@ -878,6 +1061,16 @@
 {
   "type": "lead_answered",
   "text": "The list is kept."
+}
+{
+  "type": "lead_may",
+  "issues": "add",
+  "small_things": true
+}
+{
+  "type": "lead_may",
+  "issues": "off",
+  "small_things": false
 }
 {
   "type": "lead_plan",
@@ -943,4 +1136,88 @@
   "limits": [
     "Add a table: its agent reads only its own project"
   ]
+}
+{
+  "type": "event",
+  "seq": 41,
+  "task": 7,
+  "recorded_at_ms": 1700000000041,
+  "kind": "lead_acted",
+  "data": {
+    "step": "retry",
+    "by": {
+      "project": "app-k3x9",
+      "label": "app",
+      "conversation": 2,
+      "call": "toolu_01A"
+    },
+    "reason": "the lint gate failed",
+    "causes": [
+      "a gate failed: exit code 1"
+    ],
+    "seen": 40
+  }
+}
+{
+  "type": "event",
+  "seq": 42,
+  "task": 7,
+  "recorded_at_ms": 1700000000042,
+  "kind": "lead_acted",
+  "data": {
+    "step": "fix",
+    "by": {
+      "project": "app-k3x9",
+      "label": "app",
+      "conversation": 2,
+      "call": "toolu_01A"
+    },
+    "reason": "the lint gate failed",
+    "causes": [
+      "a gate failed: exit code 1"
+    ],
+    "seen": 40
+  }
+}
+{
+  "type": "event",
+  "seq": 43,
+  "task": 7,
+  "recorded_at_ms": 1700000000043,
+  "kind": "lead_acted",
+  "data": {
+    "step": "update",
+    "by": {
+      "project": "app-k3x9",
+      "label": "app",
+      "conversation": 2,
+      "call": "toolu_01A"
+    },
+    "reason": "the lint gate failed",
+    "causes": [
+      "a gate failed: exit code 1"
+    ],
+    "seen": 40
+  }
+}
+{
+  "type": "event",
+  "seq": 44,
+  "task": 7,
+  "recorded_at_ms": 1700000000044,
+  "kind": "lead_acted",
+  "data": {
+    "step": null,
+    "by": {
+      "project": "app-k3x9",
+      "label": "app",
+      "conversation": 2,
+      "call": "toolu_01A"
+    },
+    "reason": "the lint gate failed",
+    "causes": [
+      "a gate failed: exit code 1"
+    ],
+    "seen": 40
+  }
 }

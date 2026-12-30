@@ -56,6 +56,7 @@
           "state": "queued"
         }
       ],
+      "did": [],
       "cleared": [
         1
       ],
@@ -81,9 +82,10 @@ There is one item for each project, sorted by `lead`, and after them one for eac
 | `copies` | array | What the lead was given in this conversation: one item for a project, and one for each project of a group. Empty without a conversation. |
 | `is_running` | boolean | Whether its program runs. The next talk starts it if not. |
 | `still_runs` | string or null | What may still run of an earlier program that Nook could not stop, such as `its process group 4711 may still run`. Null as soon as it has ended. The wording can change. |
-| `said` | array | Sentences for a person, such as why a copy is not up to date, how the program ended, which [plan](../lead.md#a-plan-of-several-tasks) waits for them, or which [tasks from issues](../lead.md#tasks-from-issues) they can choose. A plan is named also without a conversation. Their wording can change. |
+| `said` | array | Sentences for a person, such as why a copy is not up to date, how the program ended, which [plan](../lead.md#a-plan-of-several-tasks) waits for them, or which [tasks from issues](../lead.md#tasks-from-issues) they can choose. A plan is named also without a conversation, and so is what keeps Nook from beginning one by itself. Their wording can change. |
 | `changes` | array | What it changed in its copies in this conversation, and what Nook took away, the oldest first. |
 | `tasks` | array | The tasks that it has [made](../lead.md#making-a-task) in this conversation, as they are now, the oldest first. Without those that their project does not have anymore. If Nook cannot read those of a project, they are missing here and `said` has a sentence about that. |
+| `did` | array | What it did [without being asked](../lead.md#what-it-may-do-without-being-asked) in this conversation, the oldest first, and before that what nobody has seen yet of the earlier ones. Nook keeps the last 200 of each lead. |
 | `cleared` | array | The numbers of the earlier conversations, which `nook lead log <number>` prints. |
 | `error` | string or null | Why nobody can tell how this lead stands. The other leads are not affected. |
 
@@ -121,6 +123,14 @@ Each item of `tasks`:
 | `title` | string | The title of the task, which the lead wrote. |
 | `state` | string | The [state](../status-json.md) of the task. |
 
+Each item of `did`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `at_ms` | number | When the lead did it, in milliseconds since 1970 in UTC. |
+| `text` | string | What it did and why, for a person, such as `left out #53: it does not say when it is done`. The lead wrote parts of it. The wording can change. |
+| `is_new` | boolean | Whether nobody has gone to the conversation since. |
+
 ## The task of a lead
 
 `by_lead` is a field of [one task](../status-json.md#one-task), and null for a task that no lead has made. It stays as it was when the task was made, also if the conversation is over or the project or the group gets another name. It has either `project` or `group`:
@@ -132,3 +142,5 @@ Each item of `tasks`:
 | `label` | string | The name that was shown for that project or group. |
 | `conversation` | number | The number of the conversation in which the lead made it. |
 | `call` | string | The ID of the call with which the agent asked for it. One call makes at most one task. |
+| `by_itself` | boolean | True if nobody has asked for the task or chosen it, because the lead [may add tasks](../lead.md#what-it-may-do-without-being-asked). Missing otherwise. |
+| `reason` | string | Why the lead added it by itself, in its own words. Missing if nothing is known of that. |

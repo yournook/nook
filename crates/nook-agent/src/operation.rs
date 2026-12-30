@@ -35,8 +35,21 @@ pub const READ_ISSUES: &str = "read_issues";
 /// The one that suggests tasks from them. None of them is made before the person chooses it.
 pub const SUGGEST_TASKS: &str = "suggest_tasks";
 
-/// All tools of that server.
-pub(crate) const TOOLS_OF_LEAD: [&str; 4] = [ADD_TASK, DRAFT_PLAN, READ_ISSUES, SUGGEST_TASKS];
+/// The one that gives a lead the tasks that stopped, if the person has turned that on.
+pub const READ_STOPPED: &str = "read_stopped_tasks";
+
+/// The one with which a lead takes a small step for such a task, or leaves it to the person.
+pub const TAKE_STEP: &str = "take_small_step";
+
+/// All tools of that server. Nook decides about each call, so a lead is allowed all of them.
+pub(crate) const TOOLS_OF_LEAD: [&str; 6] = [
+    ADD_TASK,
+    DRAFT_PLAN,
+    READ_ISSUES,
+    SUGGEST_TASKS,
+    READ_STOPPED,
+    TAKE_STEP,
+];
 
 /// The variable with the secret of the run.
 pub const SECRET: &str = "NOOK_HOOK_SECRET";
@@ -75,9 +88,15 @@ pub struct Message {
 /// The beginning of `prompt`, the field of an agent for the message that it got, for
 /// [`Message::text`].
 pub(crate) fn beginning_of(prompt: &Value) -> Option<String> {
-    let mut text = prompt.as_str()?.to_owned();
+    prompt.as_str().map(beginning)
+}
+
+/// What [`Message::text`] is for a message with this `prompt`.
+#[must_use]
+pub fn beginning(prompt: &str) -> String {
+    let mut text = prompt.to_owned();
     cut(&mut text, MOST_OF_PROMPT);
-    Some(text)
+    text
 }
 
 /// What a [`Message`] says. Only [`Said::Asks`] and [`Said::Ends`] wait for an [`Answer`], and

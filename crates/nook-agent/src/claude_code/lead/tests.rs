@@ -96,7 +96,9 @@ fn a_lead_has_no_tool_that_edits_and_its_commands_cannot_write_in_the_copy() {
         json!({
             "allow": [
                 "Edit", "mcp__nook_new__add_task", "mcp__nook_new__draft_plan",
-                "mcp__nook_new__read_issues", "mcp__nook_new__suggest_tasks", "Read(//copy/**)",
+                "mcp__nook_new__read_issues", "mcp__nook_new__suggest_tasks",
+                "mcp__nook_new__read_stopped_tasks", "mcp__nook_new__take_small_step",
+                "Read(//copy/**)",
             ],
             "deny": [
                 "Read(~/.ssh/**)", "Edit", "Write", "NotebookEdit", "Edit(//copy/**)",
@@ -313,11 +315,28 @@ fn only_a_lead_gets_the_tool_for_tasks_from_a_server_with_a_name_that_nobody_els
                 "type": "stdio", "command": "/nook", "args": ["lead-tools"],
             } } })
         );
-        let tools = ["add_task", "draft_plan", "read_issues", "suggest_tasks"];
-        let [task, plan, issues, suggest] = tools.map(|it| format!("mcp__{server}__{it}"));
-        assert!(suggest.len() <= 64, "a model takes no longer name");
+        let tools = [
+            "add_task",
+            "draft_plan",
+            "read_issues",
+            "suggest_tasks",
+            "read_stopped_tasks",
+            "take_small_step",
+        ];
+        let tools = tools.map(|it| format!("mcp__{server}__{it}"));
+        let is_short = |it: &String| it.len() <= 64;
+        assert!(tools.iter().all(is_short), "a model takes no longer name");
+        let [task, plan, issues, suggest, stopped, step] = tools;
         let allowed = &settings["permissions"]["allow"];
-        let expected = json!([task, plan, issues, suggest, "Read(//copy/**)"]);
+        let expected = json!([
+            task,
+            plan,
+            issues,
+            suggest,
+            stopped,
+            step,
+            "Read(//copy/**)"
+        ]);
         assert_eq!(*allowed, expected);
 
         let (start, settings) = started(false).unwrap();

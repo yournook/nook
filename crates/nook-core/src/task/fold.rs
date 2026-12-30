@@ -223,6 +223,7 @@ impl Task {
             Event::BranchLeft(_) => self.by_hand = None,
             Event::CommitsFound(found) => self.find_commits(found),
             Event::CommitsTaken(_) => self.retries.note_commits_taken(),
+            Event::LeadActed(acted) if acted.step.is_some() => self.retries.note_lead(),
             Event::TaskCreated(_)
             | Event::DiffSummaryRecorded(_)
             | Event::ProcessGroupStarted(_)
@@ -245,7 +246,8 @@ impl Task {
             | Event::ConversationLeft(_)
             | Event::UpdatePrepared(_)
             | Event::PromptAdded(_)
-            | Event::RetriesAllowed(_) => {}
+            | Event::RetriesAllowed(_)
+            | Event::LeadActed(_) => {}
         }
     }
 
@@ -404,7 +406,8 @@ impl Task {
         self.start_failed = None;
         self.by_hand = None;
         self.retries.change_state(change);
-        self.limit_wait.change_state(change, at);
+        let by_lead = self.retries.by_lead();
+        self.limit_wait.change_state(change, by_lead, at);
         // Only the end of an agent says something about the limit, unless nothing happened.
         let did_nothing = change.back_from.is_some() || change.conversation_gone;
         if change.from == TaskState::Running && !did_nothing {

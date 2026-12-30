@@ -19,11 +19,15 @@ use crate::issue::counted::Counted;
 use crate::issue::known::IssueRef;
 use crate::project::ProjectName;
 use crate::scheduler::{Needed, PlannedTask};
-use crate::task::TaskId;
+use crate::task::{Task, TaskId};
 use crate::text::{cut, one_line};
 
 /// How many tasks one list can have.
 const TASKS_PER_LIST: usize = 5;
+
+/// How many tasks that a lead has added without being asked can wait for their start, over all its lists
+/// and projects.
+pub(crate) const MOST_WAITING: usize = 5;
 
 /// How many characters of what a list says about an issue a person gets for each thing.
 const LINE_LIMIT: usize = 300;
@@ -43,6 +47,81 @@ pub(crate) struct Suggestion {
     pub(crate) project: ProjectName,
     pub(crate) tasks: Vec<Suggested>,
     pub(crate) left_out: Vec<LeftIssue>,
+    /// The numbers of the tasks that Nook still has to add without being asked. The person can choose
+    /// each of them too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) to_add: Vec<u32>,
+    /// The issues of those tasks that the person was given to choose from. Nook adds none of them by
+    /// itself, also if the lead lists them again.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub(crate) for_person: BTreeSet<u64>,
+}
+
+impl Suggestion {
+    /// Says which of its tasks Nook adds by itself: all if it `adds`, apart from those that the person has
+    /// to choose since one of the `lists` before it, and those that come after one of these or that it
+    /// blocks. The lead was `given` the issues.
+    pub(crate) fn share(
+        &mut self,
+        adds: bool,
+        lists: &[Suggestion],
+        given: &BTreeMap<u64, Counted>,
+    ) {
+        let of_project = lists.iter().filter(|it| it.project == self.project);
+        let mut theirs: BTreeSet<_> = { of_project.flat_map(|it| &it.for_person) }
+            .copied()
+            .collect();
+        if !adds {
+            theirs.extend(self.tasks.iter().map(|it| it.read.number));
+        }
+        // One can wait for another that waits for one of them.
+        for _ in 0..self.tasks.len() {
+            for it in &self.tasks {
+                let blockers = { given.get(&it.read.number).into_iter() }
+                    .flat_map(|it| &it.blocked_by)
+                    .filter(|it| it.repository.is_none())
+                    .map(|it| it.number);
+                let mut before = it.task.after.iter().copied().chain(blockers);
+                if before.any(|it| theirs.contains(&it)) {
+                    theirs.insert(it.read.number);
+                }
+            }
+        }
+        let issues = self.tasks.iter().map(|it| it.read.number);
+        self.for_person = issues.filter(|it| theirs.contains(it)).collect();
+        let own = { self.tasks.iter() }.filter(|it| !self.for_person.contains(&it.read.number));
+        self.to_add = own.map(|it| it.number).collect();
+    }
+
+    /// The tasks that Nook still has to add without being asked.
+    pub(crate) fn waiting(&self) -> impl Iterator<Item = &Suggested> {
+        let tasks = self.tasks.iter();
+        tasks.filter(|it| self.to_add.contains(&it.number))
+    }
+
+    /// The issues whose state the lead has judged with this list, or that it suggests a task for. One that
+    /// only had no room is none of them.
+    pub(crate) fn judged(&self) -> impl Iterator<Item = u64> {
+        let left = self.left_out.iter().filter(|it| !it.no_room);
+        let tasks = self.tasks.iter().map(|it| it.read.number);
+        tasks.chain(left.map(|it| it.issue))
+    }
+}
+
+/// Lets what the list `by` says of an issue count from now on, and not what one of the `lists` before it
+/// does. Returns the issues whose tasks Nook does not add from those anymore. What `by` does not judge is
+/// still to be added.
+pub(crate) fn take_over(lists: &mut [Suggestion], by: &Suggestion) -> Vec<u64> {
+    let judged: BTreeSet<_> = by.judged().collect();
+    let mut taken = Vec::new();
+    for list in lists.iter_mut().filter(|it| it.project == by.project) {
+        let of_it = { list.waiting() }.filter(|it| judged.contains(&it.read.number));
+        let of_it: Vec<_> = of_it.map(|it| (it.number, it.read.number)).collect();
+        list.to_add
+            .retain(|number| of_it.iter().all(|(taken, _)| taken != number));
+        taken.extend(of_it.into_iter().map(|(_, issue)| issue));
+    }
+    taken
 }
 
 /// A task of a list.
@@ -100,7 +179,13 @@ impl Suggested {
     }
 
     /// The task as it is asked for, after the tasks `after`. Its agent gets the text of the issue first.
-    fn planned(&self, after: Vec<Needed>) -> Result<PlannedTask, Error> {
+    fn planned(&self, mut after: Vec<Needed>) -> Result<PlannedTask, Error> {
+        for on in self.task.after_tasks.iter().copied().map(Needed::Task) {
+            // One can be that of an issue which it comes after too.
+            if !after.contains(&on) {
+                after.push(on);
+            }
+        }
         Ok(PlannedTask {
             name: Some(self.read.number.to_string()),
             prompt: Some(self.prompt()),
@@ -167,6 +252,14 @@ pub(crate) fn check(
     }
     for left in &left_out {
         says(left.issue, "reason", &left.reason, LINE_LIMIT)?;
+        // So each list takes the project further, and there is no end of lists that only wait.
+        if left.no_room && tasks.len() < TASKS_PER_LIST {
+            return refused(format!(
+                "issue #{} is left out with `no_room`, but the list has room for a task from it: suggest \
+                 one, or say why you leave it out",
+                left.issue
+            ));
+        }
     }
     for task in &tasks {
         // How long the whole prompt can be is known only with the issue.
@@ -205,6 +298,8 @@ pub(crate) fn check(
         project,
         tasks: tasks.collect::<Result<_, _>>()?,
         left_out,
+        to_add: Vec::new(),
+        for_person: BTreeSet::new(),
     })
 }
 
@@ -260,6 +355,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) label: &'a str,
     /// The command that shows the whole text of each issue and each prompt.
     pub(crate) command: &'a str,
+    /// Whether the lead may add tasks by itself now.
+    pub(crate) adds: bool,
 }
 
 /// The `list` for a person, a line for each entry, without the issues of which `is_task` says that they
@@ -285,7 +382,68 @@ pub(crate) fn lines(
     let mut lines = vec![head];
     lines.extend(open.iter().map(|it| it.line()));
     lines.extend(list.left_out.iter().map(LeftIssue::line));
+    let waiting = open.iter().filter(|it| list.to_add.contains(&it.number));
+    let waiting: Vec<_> = waiting.map(|it| it.number.to_string()).collect();
+    if shown.adds && !waiting.is_empty() {
+        lines.push(format!(
+            "Nook adds {} by itself once it can: at most {MOST_WAITING} of the tasks that it has added \
+             so wait for their start, and it adds none near the limit of your plan.",
+            waiting.join(", ")
+        ));
+    }
     lines
+}
+
+/// Those of the tasks `left` that are added first if there is `room` for so many. One that comes after
+/// others of them, or that is `blocked_by` their issues, does not come before those. Nor does it come
+/// before the tasks `held`, which cannot be added now.
+pub(crate) fn first_of<'a>(
+    mut left: Vec<&'a Suggested>,
+    held: &[&Suggested],
+    blocked_by: &BTreeMap<u64, Vec<IssueRef>>,
+    room: usize,
+) -> Vec<&'a Suggested> {
+    let mut first = Vec::new();
+    while first.len() < room {
+        let waits = |it: &Suggested| {
+            let blockers = blocked_by.get(&it.read.number).into_iter().flatten();
+            let blockers = blockers.filter(|on| on.repository.is_none());
+            let mut before = blockers.map(|on| on.number).chain(it.task.after.clone());
+            before.any(|on| left.iter().chain(held).any(|it| it.read.number == on))
+        };
+        let next = match left.iter().position(|it| !waits(it)) {
+            // Those that wait for each other are refused later, with the reason.
+            None if held.is_empty() && !left.is_empty() => 0,
+            None => break,
+            Some(next) => next,
+        };
+        first.push(left.remove(next));
+    }
+    first
+}
+
+/// What a lead gets of the `tasks` that are there and not done, so that others can come after them. It is
+/// between two lines with the `mark` too, because a title can come from an issue.
+pub(crate) fn tasks_text(tasks: &[Task], mark: &str) -> String {
+    let open = tasks.iter().filter(|task| !task.state.is_closed());
+    let lines: Vec<_> = open
+        .map(|task| {
+            let state = task.state.as_str().replace('_', " ");
+            let from =
+                { task.issue.as_ref() }.map_or_default(|it| format!(" · from #{}", it.number));
+            let mut title = one_line(&task.title());
+            cut(&mut title, SHORT_TITLE);
+            format!("task {} · {title} · {state}{from}\n", task.id)
+        })
+        .collect();
+    if lines.is_empty() {
+        return String::new();
+    }
+    format!(
+        "\n{mark} begin tasks\n{}{mark} end tasks\nThese tasks are there already and not done. One that \
+         would change the same files comes after them: name them in its `after_tasks`.\n",
+        lines.concat()
+    )
 }
 
 /// The same for the lead, which has written the list itself: only what can still be chosen, and short,

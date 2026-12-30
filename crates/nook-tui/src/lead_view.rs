@@ -1,6 +1,7 @@
 //! Drawing the conversation with a lead: one frame, with the terminal of the lead between the rows
 //! of Nook.
 
+use nook_client::clock::Now;
 use nook_client::text::one_line;
 use nook_core::protocol::{Lead, LeadState, LeadTask};
 use nook_core::ui_settings::{KeyAction, Keys, Window};
@@ -37,8 +38,12 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
     let has_board = app.spaces.has(&entry_of(&app.lead.as_ref()?.of));
     let lead = app.lead.as_mut()?;
     let frame = frame_in(screen, app.layout, &link)?;
+    let now = Now {
+        at: app.clock,
+        zone: &app.zone,
+    };
     let keys = &app.settings.keys().on(Window::Lead);
-    lead.write(lines(lead, &app.machine, keys, has_board));
+    lead.write(lines(lead, &app.machine, keys, has_board, now));
     let (kind, label) = (lead.of.kind(), one_line(&lead.label));
     // The mark, the line of the frame, the help, and the cross keep their places.
     let title = format!("◆  the lead of the {kind} {label}");
@@ -47,7 +52,7 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
     let last = body.row(body.height - 1);
     let mut ui = outer.within(body);
     top_row(&mut ui, body.take_top(1).inset(), lead.lead.as_ref());
-    let news = news(lead, &app.machine);
+    let news = news(lead, &app.machine, now);
     state_row(&mut ui, body.take_top(1).inset(), (lead, keys), state, news);
     let mut below = body.take_bottom(ui.last_rows());
     // It keeps its size while the notes are shown in its place.
@@ -127,7 +132,8 @@ fn reads(names: &[String], room: usize) -> String {
     format!("reads {shown}{more}")
 }
 
-/// What the lead reads, and that it changes nothing itself.
+/// What the lead reads, and that it changes nothing itself. What it may do without being asked has to be
+/// known, so that takes the place of the other two, and what does not fit is in the notes.
 fn top_row(ui: &mut Ui<'_>, mut row: Rect, lead: Option<&Lead>) {
     const NOTHING: &str = "changes nothing itself";
     let theme = ui.theme();
@@ -135,18 +141,26 @@ fn top_row(ui: &mut Ui<'_>, mut row: Rect, lead: Option<&Lead>) {
     let copies = lead.map_or(&[][..], |lead| &lead.copies);
     let readable = copies.iter().filter(|copy| copy.commit.is_some());
     let names: Vec<String> = readable.map(|copy| one_line(&copy.label)).collect();
-    let more = match lead {
-        Some(lead) if !lead.can_make_tasks => " · cannot make a task now",
-        _ => " · makes a task when you ask",
+    let cannot = lead.is_some_and(|lead| !lead.can_make_tasks);
+    let does = lead
+        .map_or_else(Vec::new, |lead| lead.may.does())
+        .join(" · ");
+    let more = if cannot {
+        "cannot make a task now"
+    } else if does.is_empty() {
+        "makes a task when you ask"
+    } else {
+        &does
     };
-    let whole = format!("{NOTHING}{more}");
+    let whole = format!("{NOTHING} · {more}");
     let wanted = columns(&reads(&names, usize::MAX));
     // That it cannot make a task has to be known, and the rest of the names is in the notes.
-    let must_say = lead.is_some_and(|lead| !lead.can_make_tasks);
-    let right = if must_say || row.width >= columns(&whole) + 2 + wanted {
+    let right = if cannot || row.width >= columns(&whole) + 2 + wanted {
         whole
-    } else {
+    } else if does.is_empty() {
         NOTHING.to_owned()
+    } else {
+        does
     };
     ui.put_last(&mut row, &right, theme.fg(Hue::Dim));
     row.take_right(2);

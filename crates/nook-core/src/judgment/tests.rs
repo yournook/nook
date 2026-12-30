@@ -5,15 +5,18 @@ use std::time::Duration;
 
 use nook_test_support::TempHome;
 
-use super::{Detector, Facts, judge, run};
+use super::{Detector, Facts, judge, needs_look_anyway, run};
 use crate::check::EarlierChecks;
 use crate::config::{
     Config, IssueLabels, IssueWriting, LoadedConfig, RetryRule, RiskLevel, Worktree,
 };
 use crate::event::{
-    DiffSummary, Event, Risk, Signal, SignalKind, SignalsFound, Subject, TaskCreated,
+    DiffSummary, Event, FileChange, HeardOfRefs, MatchedRiskRule, RefChange, RefsChanged, Risk,
+    Signal, SignalKind, SignalsFound, Subject, TaskCreated,
 };
+use crate::note::event::samples::sample_note;
 use crate::paths::NookDir;
+use crate::reach::event::samples::sample_changed;
 use crate::store::EventStore;
 use crate::transition::Trigger;
 
@@ -124,6 +127,81 @@ fn two_signals_are_recorded_as_one_event_in_a_fixed_order() {
         let found = Event::SignalsFound(SignalsFound { signals });
         assert_eq!(events, [Event::RiskJudged(low()), found]);
     }
+}
+
+#[test]
+fn some_signals_are_there_whatever_the_gates_say() {
+    let changes = |path: &str| DiffSummary {
+        base_commit: "ba5e".to_owned(),
+        files: vec![FileChange {
+            path: path.to_owned(),
+            is_new: false,
+            added: Some(1),
+            deleted: Some(0),
+        }],
+    };
+    let code = changes("src/lib.rs");
+    // Nothing was checked yet, which is a signal of its own and does not count here.
+    facts(&code, |facts| {
+        assert_ne!(super::signals(facts), []);
+        assert!(!needs_look_anyway(facts));
+    });
+    // Nook protects its own settings always.
+    assert!(facts(&changes("nook.toml"), needs_look_anyway));
+
+    let risk = Risk {
+        level: RiskLevel::High,
+        rules: vec![MatchedRiskRule {
+            level: RiskLevel::High,
+            reason: "money".to_owned(),
+            files: vec!["src/lib.rs".to_owned()],
+        }],
+    };
+    let refs = [RefsChanged {
+        changes: vec![RefChange {
+            name: "refs/heads/main".to_owned(),
+            old: None,
+            new: Some("new".to_owned()),
+        }],
+        pulled: Vec::new(),
+        heard: HeardOfRefs::NoChange,
+    }];
+    let notes = [(1, sample_note())];
+    let others: Vec<_> = sample_changed().into_iter().map(|it| (1, it)).collect();
+    facts(&code, |facts| {
+        for (what, found) in [
+            (
+                "risk",
+                Facts {
+                    risk: &risk,
+                    ..*facts
+                },
+            ),
+            (
+                "ref",
+                Facts {
+                    ref_changes: &refs,
+                    ..*facts
+                },
+            ),
+            (
+                "note",
+                Facts {
+                    notes: &notes,
+                    ..*facts
+                },
+            ),
+            (
+                "clone",
+                Facts {
+                    others_changed: &others,
+                    ..*facts
+                },
+            ),
+        ] {
+            assert!(needs_look_anyway(&found), "{what}");
+        }
+    });
 }
 
 #[test]

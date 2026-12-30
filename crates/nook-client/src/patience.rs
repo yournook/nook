@@ -98,8 +98,11 @@ impl Patience {
             | Request::DraftLeadPlan { .. }
             | Request::ReadLeadIssues { .. }
             | Request::SuggestLeadTasks { .. }
+            | Request::ReadStoppedTasks { .. }
+            | Request::TakeSmallStep { .. }
             | Request::ShowLeadSuggestions { .. }
             | Request::ShowLeadPlan { .. }
+            | Request::LetLead { .. }
             | Request::AddLeadPlan { .. }
             | Request::TurnDownLeadPlan { .. }
             | Request::ClearLead { .. } => Some(LONG),

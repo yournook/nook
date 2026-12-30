@@ -285,6 +285,7 @@ fn auto_retry(
         reason: "nook retried the task by itself".to_owned(),
         runs: Runs::Agent(retry, triggers, goes_on),
         rule: None,
+        by_lead: None,
     })
 }
 
@@ -312,8 +313,12 @@ fn after_limit(
             format!("nook retried the task by itself in a new conversation {over}, because {why}"),
         ),
     };
-    let (runs, rule) = (Runs::Agent(retry, triggers, goes_on), None);
-    Ok(Again { reason, runs, rule })
+    Ok(Again {
+        reason,
+        runs: Runs::Agent(retry, triggers, goes_on),
+        rule: None,
+        by_lead: None,
+    })
 }
 
 /// The run of `task` that Nook starts by itself: in its last conversation if that can go on, and

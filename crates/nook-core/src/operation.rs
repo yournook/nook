@@ -36,7 +36,7 @@ use base64::engine::general_purpose::STANDARD;
 use nook_agent::Printed;
 pub use nook_agent::{
     ADD_TASK, Answer, DIR, DRAFT_PLAN, Hook, LEAD_TOOLS, Message, Operation, OperationEnd,
-    READ_ISSUES, Refusal, SECRET, SUGGEST_TASKS, Said, Told,
+    READ_ISSUES, READ_STOPPED, Refusal, SECRET, SUGGEST_TASKS, Said, TAKE_STEP, Told,
 };
 use tokio::sync::{mpsc, oneshot};
 

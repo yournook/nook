@@ -230,8 +230,16 @@ impl LeadTalk {
         is_there && !self.is_clearing
     }
 
-    /// Takes in what the daemon says about the conversation. It says some things only once.
-    fn take(&mut self, lead: Lead) {
+    /// Takes in what the daemon says about the conversation. It says some things only once. What was new
+    /// when the user came stays so until they come again, although the daemon counts it as seen now.
+    fn take(&mut self, mut lead: Lead) {
+        let new = self.lead.iter().flat_map(|it| &it.did);
+        let new: Vec<_> = new.filter(|it| it.is_new).collect();
+        for did in &mut lead.did {
+            did.is_new |= new
+                .iter()
+                .any(|it| (it.at, &it.text) == (did.at, &did.text));
+        }
         let known = self.lead.as_ref().map(|it| it.conversation);
         if known != Some(lead.conversation) {
             self.said.clear();

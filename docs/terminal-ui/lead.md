@@ -30,7 +30,7 @@ The mark at the end of the name of a project or a group says what its lead does:
 | Mark | What it means |
 |---|---|
 | `◇` | It waits, and there is nothing new |
-| `●` | It has answered since you last looked, or it asks you for a permission or a choice |
+| `●` | It has answered or done something by itself since you last looked, or it asks you for a permission or a choice |
 | `▸` | It works |
 
 A project without [an agent that can be the lead](../lead.md#which-agent-it-is) has no mark, and neither has a lead of which Nook cannot read what it has recorded. A lead is not counted among the tasks that need you, nor among those that run.
@@ -53,7 +53,7 @@ A project without [an agent that can be the lead](../lead.md#which-agent-it-is) 
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ```
 
-The first row says which projects the lead is given to read. [It can read more than that](../lead.md#what-it-reads). The rows in the middle are the terminal of its program. Nook writes the last task that the lead made in green below it. It stays there while the conversation goes on, with `+2 before` if there were others.
+The first row says which projects the lead is given to read. [It can read more than that](../lead.md#what-it-reads). If the lead [may do something without being asked](../lead.md#what-it-may-do-without-being-asked), the row names that at its end, such as `adds tasks from issues · deals with small things`. The rows in the middle are the terminal of its program. Nook writes the last task that the lead made in green below it. It stays there while the conversation goes on, with `+2 before` if there were others.
 
 Every key and everything you paste goes to the lead, also `esc` and `ctrl+c`. Only `ctrl+g` belongs to Nook. It stops typing, and then these keys work:
 
@@ -80,6 +80,7 @@ Everything that `nook lead` prints before and after the terminal is in the notes
 - hooks that you have not [trusted](../lead.md#a-lead-with-codex)
 - [what the lead changed](../lead.md#it-changes-nothing), which Nook took away, and where it is kept
 - a program that Nook could not stop
+- what the lead did [without being asked](../lead.md#what-it-may-do-without-being-asked), each with its time and its reason: first what is new since somebody looked last, and then the rest
 - the commit of each project that it reads, and why it cannot read one
 - each task that it made in this conversation
 - each [plan](../lead.md#a-plan-of-several-tasks) that it has drafted and that waits for you, with the command that shows it, such as `nook lead plan 1 --conversation 2`; the terminal UI has no window for a plan yet, so use that command in another terminal, for a project in its directory

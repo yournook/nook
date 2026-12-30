@@ -86,6 +86,10 @@ fn place_of(daemon: &Address, task: &TaskReport, place: &Place) -> String {
         Place::Diff => command(&format!("task diff {}", task.id)),
         Place::Page { url } => one_line(url),
         Place::Worktree { path: worktree } => path(worktree),
+        Place::FromLead { label, text } => {
+            let (label, text) = (one_line(label), one_line(text));
+            format!("what the lead of {label} found out: {text}")
+        }
     }
 }
 

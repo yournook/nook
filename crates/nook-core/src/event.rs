@@ -131,6 +131,7 @@ pub enum Event {
     CommitsFound(CommitsFound),
     /// The run that begins takes these commits over.
     CommitsTaken(Box<ByHand>),
+    LeadActed(Box<LeadActed>),
 }
 
 /// An event as stored.

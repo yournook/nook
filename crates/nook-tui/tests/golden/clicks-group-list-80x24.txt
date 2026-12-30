@@ -21,7 +21,7 @@ ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 kkkkkkkkkkkkkkkkkkkkkcaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaallllllllammmmmmmannnnnnnnaooooooooannnnnnnnnnaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaallllllllammmmmmmannnnnnnnaooooooooappppppppppaaaaaaaaaaaaaaaaaaaa
 
 a click: projects have keys: false
   wheel: 
@@ -49,7 +49,9 @@ l click: asks for ["Lead"]
   wheel: 
 m click: project form true; asks for ["Repositories"]
   wheel: 
-n click: project form true
+n click: project form true; asks for ["LeadMay"]
   wheel: 
 o click: folded [GroupId(ProjectName("shop"))]
+  wheel: 
+p click: project form true
   wheel: 

@@ -1,25 +1,25 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
-                     │
-  Projects           │limiting… every check passed, bu… 12m
-                     │ API cli… every check passed, bu… 50m
-▌ ╭─ Project app ──────────────────────────────────── ✕ ─╮h
-▌ │ name     app 2                                       │h
+  ╭─ Project app ──────────────────────────────────── ✕ ─╮
+  │ name     app 2                                       │m
   │ folder   /code/app                                   │m
- ●│ disk     41.3 GB in 8 worktrees, up to 38 GB can go, │h
-  │          1 not fully measured, the oldest 3h ago     │
-  │                                                      │s
-  │ group    no group                                    │m
-  │ A project is in one group at most. Its board shows   │m
-  │ the tasks of its projects together.                  │m
+▌ │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, │h
+▌ │          1 not fully measured, the oldest 3h ago     │h
+  │                                                      │m
+ ●│ group    no group                                    │h
+  │ A project is in one group at most. Its board shows   │
+  │ the tasks of its projects together.                  │s
+  │                                                      │m
+  │ the lead may, without being asked                    │m
+  │ issues        …                                      │m
+  │ needs you     …                                      │
+  │               never merges, approves, or drops       │m
   │ The task was changed by another client while this    │
-  │ dialog was open, so nothing was done; close it with  │m
-  │ esc, look at the task again in its details, and then │
-  │ decide whether you still want to do this, because    │h
-  │ the answer may be another one                        │d
+  │ dialog was open, so nothing was done; close it with  │h
+  │ esc, look at the task again in its details, and then │d
+  │ decide whether you still want to do this, because    │
+  │ the answer may be another one                        │
   │  enter save   esc cancel   tab  group                │
   ╰──────────────────────────────────────────────────────╯
-                     │
-                     │
   + add a project    │
   enter board   i lead   n add   e edit   s stop
 --- styles
@@ -48,62 +48,57 @@
 0:52-52 on panel
 0:53-58 dim on panel
 0:59-59 on panel
-1:0-20 on panel
-1:21-21 yellow on panel bold
+1:0-1 on panel
+1:2-3 blue on panel
+1:4-4 on panel
+1:5-11 blue on panel bold
+1:12-12 on panel
+1:13-15 blue on panel bold
+1:16-16 on panel
+1:17-52 blue on panel
+1:53-53 on surface
+1:54-54 on surface bold
+1:55-55 on surface
+1:56-57 blue on panel
 2:0-1 on panel
-2:2-9 mauve on panel bold
-2:10-20 on panel
-2:21-21 yellow on panel bold
-2:22-30 #767a91 bold
-2:32-36 #8c806f
-2:38-42 #8c806f
-2:44-50 #8c806f
-2:52-54 #8c806f
-2:56-58 #56586d
-3:0-20 on panel
-3:21-21 yellow on panel bold
-3:23-25 #767a91 bold
-3:27-30 #767a91 bold
-3:32-36 #8c806f
-3:38-42 #8c806f
-3:44-50 #8c806f
-3:52-54 #8c806f
-3:56-58 #56586d
+2:2-2 blue on panel
+2:3-11 on panel
+2:12-55 on surface
+2:56-56 on panel
+2:57-57 blue on panel
+2:58-58 #56586d
+3:0-1 on panel
+3:2-2 blue on panel
+3:3-3 on panel
+3:4-9 dim on panel
+3:10-56 on panel
+3:57-57 blue on panel
+3:58-58 #56586d
 4:0-0 yellow on surface bold
 4:1-1 on surface
-4:2-3 blue on panel
-4:4-4 on panel
-4:5-11 blue on panel bold
-4:12-12 on panel
-4:13-15 blue on panel bold
-4:16-16 on panel
-4:17-52 blue on panel
-4:53-53 on surface
-4:54-54 on surface bold
-4:55-55 on surface
-4:56-57 blue on panel
+4:2-2 blue on panel
+4:3-3 on panel
+4:4-7 dim on panel
+4:8-56 on panel
+4:57-57 blue on panel
 4:58-58 #56586d
 5:0-0 yellow on surface bold
 5:1-1 on surface
 5:2-2 blue on panel
-5:3-11 on panel
-5:12-55 on surface
-5:56-56 on panel
+5:3-56 on panel
 5:57-57 blue on panel
 5:58-58 #56586d
 6:0-1 on panel
 6:2-2 blue on panel
-6:3-3 on panel
-6:4-9 dim on panel
-6:10-56 on panel
+6:3-56 on panel
 6:57-57 blue on panel
 6:58-58 #56586d
 7:0-0 on panel
 7:1-1 yellow on panel bold
 7:2-2 blue on panel
-7:3-3 on panel
-7:4-7 dim on panel
-7:8-56 on panel
+7:3-11 on panel
+7:12-55 on surface
+7:56-56 on panel
 7:57-57 blue on panel
 7:58-58 #56586d
 8:0-1 on panel
@@ -117,9 +112,7 @@
 9:58-58 #56586d
 10:0-1 on panel
 10:2-2 blue on panel
-10:3-11 on panel
-10:12-55 on surface
-10:56-56 on panel
+10:3-56 on panel
 10:57-57 blue on panel
 10:58-58 #56586d
 11:0-1 on panel
@@ -129,146 +122,164 @@
 11:58-58 #56586d
 12:0-1 on panel
 12:2-2 blue on panel
-12:3-56 on panel
+12:3-17 on panel
+12:18-18 dim on panel
+12:19-56 on panel
 12:57-57 blue on panel
 12:58-58 #56586d
 13:0-1 on panel
 13:2-2 blue on panel
-13:3-3 on panel
-13:4-6 red on panel bold
-13:7-7 on panel
-13:8-11 red on panel bold
-13:12-12 on panel
-13:13-15 red on panel bold
-13:16-16 on panel
-13:17-23 red on panel bold
-13:24-24 on panel
-13:25-26 red on panel bold
-13:27-27 on panel
-13:28-34 red on panel bold
-13:35-35 on panel
-13:36-41 red on panel bold
-13:42-42 on panel
-13:43-47 red on panel bold
-13:48-48 on panel
-13:49-52 red on panel bold
-13:53-56 on panel
+13:3-17 on panel
+13:18-18 dim on panel
+13:19-56 on panel
 13:57-57 blue on panel
 14:0-1 on panel
 14:2-2 blue on panel
-14:3-3 on panel
-14:4-9 red on panel bold
-14:10-10 on panel
-14:11-13 red on panel bold
-14:14-14 on panel
-14:15-19 red on panel bold
-14:20-20 on panel
-14:21-22 red on panel bold
+14:3-17 on panel
+14:18-22 dim on panel
 14:23-23 on panel
-14:24-30 red on panel bold
+14:24-30 dim on panel
 14:31-31 on panel
-14:32-34 red on panel bold
-14:35-35 on panel
-14:36-40 red on panel bold
+14:32-40 dim on panel
 14:41-41 on panel
-14:42-46 red on panel bold
-14:47-47 on panel
-14:48-49 red on panel bold
-14:50-50 on panel
-14:51-54 red on panel bold
-14:55-56 on panel
+14:42-43 dim on panel
+14:44-44 on panel
+14:45-49 dim on panel
+14:50-56 on panel
 14:57-57 blue on panel
 14:58-58 #56586d
 15:0-1 on panel
 15:2-2 blue on panel
 15:3-3 on panel
-15:4-7 red on panel bold
-15:8-8 on panel
-15:9-12 red on panel bold
-15:13-13 on panel
-15:14-15 red on panel bold
+15:4-6 red on panel bold
+15:7-7 on panel
+15:8-11 red on panel bold
+15:12-12 on panel
+15:13-15 red on panel bold
 15:16-16 on panel
-15:17-19 red on panel bold
-15:20-20 on panel
-15:21-24 red on panel bold
-15:25-25 on panel
-15:26-30 red on panel bold
-15:31-31 on panel
-15:32-33 red on panel bold
-15:34-34 on panel
-15:35-37 red on panel bold
-15:38-38 on panel
-15:39-46 red on panel bold
-15:47-47 on panel
-15:48-50 red on panel bold
-15:51-51 on panel
-15:52-55 red on panel bold
-15:56-56 on panel
+15:17-23 red on panel bold
+15:24-24 on panel
+15:25-26 red on panel bold
+15:27-27 on panel
+15:28-34 red on panel bold
+15:35-35 on panel
+15:36-41 red on panel bold
+15:42-42 on panel
+15:43-47 red on panel bold
+15:48-48 on panel
+15:49-52 red on panel bold
+15:53-56 on panel
 15:57-57 blue on panel
 16:0-1 on panel
 16:2-2 blue on panel
 16:3-3 on panel
 16:4-9 red on panel bold
 16:10-10 on panel
-16:11-17 red on panel bold
-16:18-18 on panel
-16:19-21 red on panel bold
-16:22-22 on panel
-16:23-27 red on panel bold
-16:28-28 on panel
-16:29-32 red on panel bold
-16:33-33 on panel
-16:34-35 red on panel bold
-16:36-36 on panel
-16:37-38 red on panel bold
-16:39-39 on panel
-16:40-44 red on panel bold
-16:45-45 on panel
-16:46-52 red on panel bold
-16:53-56 on panel
+16:11-13 red on panel bold
+16:14-14 on panel
+16:15-19 red on panel bold
+16:20-20 on panel
+16:21-22 red on panel bold
+16:23-23 on panel
+16:24-30 red on panel bold
+16:31-31 on panel
+16:32-34 red on panel bold
+16:35-35 on panel
+16:36-40 red on panel bold
+16:41-41 on panel
+16:42-46 red on panel bold
+16:47-47 on panel
+16:48-49 red on panel bold
+16:50-50 on panel
+16:51-54 red on panel bold
+16:55-56 on panel
 16:57-57 blue on panel
 16:58-58 #56586d
 17:0-1 on panel
 17:2-2 blue on panel
 17:3-3 on panel
-17:4-6 red on panel bold
-17:7-7 on panel
-17:8-13 red on panel bold
-17:14-14 on panel
-17:15-17 red on panel bold
-17:18-18 on panel
-17:19-20 red on panel bold
-17:21-21 on panel
-17:22-28 red on panel bold
-17:29-29 on panel
-17:30-32 red on panel bold
-17:33-56 on panel
+17:4-7 red on panel bold
+17:8-8 on panel
+17:9-12 red on panel bold
+17:13-13 on panel
+17:14-15 red on panel bold
+17:16-16 on panel
+17:17-19 red on panel bold
+17:20-20 on panel
+17:21-24 red on panel bold
+17:25-25 on panel
+17:26-30 red on panel bold
+17:31-31 on panel
+17:32-33 red on panel bold
+17:34-34 on panel
+17:35-37 red on panel bold
+17:38-38 on panel
+17:39-46 red on panel bold
+17:47-47 on panel
+17:48-50 red on panel bold
+17:51-51 on panel
+17:52-55 red on panel bold
+17:56-56 on panel
 17:57-57 blue on panel
 17:58-58 #56586d
 18:0-1 on panel
 18:2-2 blue on panel
 18:3-3 on panel
-18:4-4 on blue
-18:5-9 ink on blue bold
-18:10-10 on blue
-18:11-14 ink on blue bold
-18:15-15 on blue
-18:16-16 on panel
-18:17-17 on surface
-18:18-20 yellow on surface bold
-18:21-28 on surface
-18:29-30 on panel
-18:31-33 dim on panel
-18:34-35 on panel
-18:36-40 dim on panel
-18:41-56 on panel
+18:4-9 red on panel bold
+18:10-10 on panel
+18:11-17 red on panel bold
+18:18-18 on panel
+18:19-21 red on panel bold
+18:22-22 on panel
+18:23-27 red on panel bold
+18:28-28 on panel
+18:29-32 red on panel bold
+18:33-33 on panel
+18:34-35 red on panel bold
+18:36-36 on panel
+18:37-38 red on panel bold
+18:39-39 on panel
+18:40-44 red on panel bold
+18:45-45 on panel
+18:46-52 red on panel bold
+18:53-56 on panel
 18:57-57 blue on panel
 19:0-1 on panel
-19:2-57 blue on panel
-20:0-20 on panel
-20:21-21 yellow on panel bold
-21:0-20 on panel
-21:21-21 yellow on panel bold
+19:2-2 blue on panel
+19:3-3 on panel
+19:4-6 red on panel bold
+19:7-7 on panel
+19:8-13 red on panel bold
+19:14-14 on panel
+19:15-17 red on panel bold
+19:18-18 on panel
+19:19-20 red on panel bold
+19:21-21 on panel
+19:22-28 red on panel bold
+19:29-29 on panel
+19:30-32 red on panel bold
+19:33-56 on panel
+19:57-57 blue on panel
+20:0-1 on panel
+20:2-2 blue on panel
+20:3-3 on panel
+20:4-4 on blue
+20:5-9 ink on blue bold
+20:10-10 on blue
+20:11-14 ink on blue bold
+20:15-15 on blue
+20:16-16 on panel
+20:17-17 on surface
+20:18-20 yellow on surface bold
+20:21-28 on surface
+20:29-30 on panel
+20:31-33 dim on panel
+20:34-35 on panel
+20:36-40 dim on panel
+20:41-56 on panel
+20:57-57 blue on panel
+21:0-1 on panel
+21:2-57 blue on panel
 22:0-1 on panel
 22:2-2 dim on panel
 22:3-3 on panel

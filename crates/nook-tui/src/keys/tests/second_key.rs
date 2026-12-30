@@ -48,6 +48,16 @@ fn the_row_names_what_can_follow_and_both_ways_do_it() {
         click(&mut by_click, (place.x, place.y));
         assert_eq!(purpose(by_click), expected);
     }
+    // Also if nothing else can follow.
+    let mut alone = board();
+    set(&mut alone, "approve = \"x a\"");
+    type_keys(&mut alone, "x");
+    assert_eq!(last_row(&mut alone), " x  a approve   esc cancel");
+    let approve = Does::Action(KeyAction::Approve);
+    let place = alone.hits.place(&approve).unwrap();
+    click(&mut alone, (place.x, place.y));
+    let expected = Some(Purpose::Act(Action::Approve, id(2)));
+    assert_eq!(purpose(alone), expected);
     // The other places name both keys.
     press(&mut app, KeyCode::Esc);
     let row = screen(&mut app, LARGE);

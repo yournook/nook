@@ -622,6 +622,20 @@ fn a_text_names_the_key_in_use_or_what_else_does_it() {
     assert_eq!(fill(&in_lead.on(Window::Lead), text), "x, x, j k");
 }
 
+/// In a window without a task, only the command for its agent does not help.
+#[test]
+fn a_text_names_no_command_for_the_agent_of_a_task_where_there_is_no_task() {
+    let without_both = keys("help = []\ntalk = []");
+    for (window, talk) in [
+        (Window::Board, ":talk"),
+        (Window::Lead, "an entry after space"),
+    ] {
+        let keys = without_both.on(window);
+        let named = [KeyAction::Help, KeyAction::Talk].map(|action| name(&keys, action));
+        assert_eq!(named, [":help", talk]);
+    }
+}
+
 #[test]
 fn what_a_text_names_instead_of_a_key_is_a_command() {
     let mut found = 0;

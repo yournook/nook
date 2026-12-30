@@ -82,6 +82,8 @@ mod made;
 mod measure_script;
 #[path = "../mutants_script.rs"]
 mod mutants_script;
+#[path = "../new_tests_script.rs"]
+mod new_tests_script;
 #[path = "../nightly_failure.rs"]
 mod nightly_failure;
 #[path = "../note.rs"]

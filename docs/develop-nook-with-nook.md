@@ -155,3 +155,5 @@ To run them on your own machine:
    ```
 
 On your own machine, the script itself first runs the tests of the packages with mutants on the unchanged code. It also tries what you have not committed, but a new file only after `git add`. The lists are in `mutants.out`. Other arguments go to `cargo mutants`, such as `--list`, which only prints the mutants. When it ends or you stop it, the script stops every process that the tests left and deletes their temporary files. If something kills the script itself, a directory `/tmp/nkm.…` stays, and you can delete it.
+
+A test that fails now and then costs a run of CI later. `scripts/new-tests.sh main` runs only the tests that are new on the branch, three times each.

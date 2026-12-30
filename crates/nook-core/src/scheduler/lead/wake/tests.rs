@@ -393,6 +393,28 @@ async fn what_keeps_nook_from_beginning_a_conversation_is_in_the_status() {
 
 /// The lead is not given the text of one that is too long, and cannot name it in a list.
 /// docs/lead.md#what-it-may-do-without-being-asked
+/// Whoever breaks an answer off does not want the same again, but who turns it on after that does.
+#[tokio::test]
+async fn an_answer_that_is_broken_off_after_a_change_of_the_settings_counts_for_nothing() {
+    for is_changed in [false, true] {
+        let (it, _github) = with(FromIssues::Suggest, &TWO).await;
+        let run = wakes(&it).await;
+        it.hears_nook(&run).await;
+        if is_changed {
+            lets(&it, FromIssues::Off).await;
+            lets(&it, FromIssues::Suggest).await;
+        }
+        it.hears(&run, Said::Interrupted).await.unwrap();
+        exits(&it, &run).await;
+        if is_changed {
+            let run = wakes(&it).await;
+            assert!(message(&run).contains("\nin app: #3, #4\n"));
+        } else {
+            wakes_nobody(&it).await;
+        }
+    }
+}
+
 #[tokio::test]
 async fn nobody_is_woken_while_nook_cannot_read_what_the_lead_was_told() {
     let (it, _github) = with(FromIssues::Suggest, &TWO).await;
@@ -700,6 +722,7 @@ async fn what_nook_found_for_a_conversation_that_is_over_counts_for_no_other() {
         let (scheduler, lead) = (&it.app.scheduler, it.lead.clone());
         scheduler.wake(lead, wake.clone(), Vec::new()).await;
         nobody_has(&it).await;
+        assert!(it.seat().program().is_none());
         assert_eq!(it.runs(), runs);
     };
     wakes_with().await;

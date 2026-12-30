@@ -27,11 +27,11 @@
 │   ccccccc Remove the old login form        │ │                                                                       │
 │ changes  6 files                           │ │                                                                       │
 │   docs/spec/auth.md                  +2 -2 │ │                                                                       │
-╰───────────────────────────────── ↓ 8 more ─╯ ╰─ enter next ● protected file changed  tests/legacy_login.rs ──────────╯
-  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
-        4 not looked at yet
+│   src/auth/limit.rs                 +84 -0 │ │                                                                       │
+│   src/auth/login.rs                 +12 -5 │ │                                                                       │
+╰───────────────────────────────── ↓ 6 more ─╯ ╰─ enter next ● protected file changed  tests/legacy_login.rs ──────────╯
 
-  space more   q back   tab next   t resume   c recheck   o task   D drop           j k scroll  g G first, last  / find
+  space more   q back   a approve all 5, 4 not looked at   r reject   i talk   O GitHub   tab next           j k scroll
 --- looks
 rsssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwmwmmmmwmmmwrfrffrfrfffffffr
 .C.CC.C..CCC.CCCC.CCCCCCCC.CC.CCC.CCCCC.CCCCCCCC............................................eeee.ee.e.eee.e.eee..uGu.uvu
@@ -62,11 +62,11 @@ n............................................n.a................................
 n............................................n.a.......................................................................a
 n.bbbbbbb..b.bbbbb...........................n.a.......................................................................a
 n......................................ee.ee.n.a.......................................................................a
+n.....................................eee.ee.n.a.......................................................................a
+n.....................................eee.ee.n.a.......................................................................a
 nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.e.e.eeee.nn.aa.CCCCC.eeee.B.ccccccccc.cccc.ccccccc........................aaaaaaaaaaa
-..cccc.uGukkkkkkkukkkuku..uGuAAAAAAu..ee..uGuuuuuuuuuuuuuuuuuuu..uGuuuuuuuuuuuuuuuu.....................................
-........B.BBB.BBBBBB.BB.BBB.............................................................................................
 ........................................................................................................................
-ruGGGGGuuuuuuruGuuuuuuruGGGuuuuuuruGuuuuuuuuruGuuuuuuuuuruGuuuuuuruGuuuuuurrrrrrrrrrfrfrffffffrrfrfrffffffrffffrrfrffffr
+ruGGGGGuuuuuuruGuuuuuuruGukkkkkkkukkkukkukukkkukkkkkkukkuruGuAAAAAAuruGuuuuuuruGuuuuuuuuruGGGuuuuuurrrrrrrrrrfrfrffffffr
 
 a blue
 b blue bold

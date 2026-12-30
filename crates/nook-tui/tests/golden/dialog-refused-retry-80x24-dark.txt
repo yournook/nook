@@ -21,7 +21,7 @@
 │ │ may be another one                                                       │ │
 ╰─│  enter retry   esc cancel   ctrl+j new line  tab next                    │─╯
   ╰──────────────────────────────────────────────────────────────────────────╯
-  then  f fix   space more   q close   i talk   t resume   T retry   c recheck
+  space more   q close   f fix   i talk   t resume   T retry   e stderr
 --- looks
 ijaaibbbbbibbbbibbbiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaklkaaci
 .naijjjjijjjjjjijjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiialk
@@ -44,9 +44,9 @@ f.aioooiooooioooioooooooiooioooooooiooooooioooooiooooiooooooioooioooooiooiooia.f
 f.aioooooioooioooooioooooiooiooooiooooiooooiooioooiooooioooooiooioooioooooooia.f
 f.aioioooiooooiooooooioooooooioooioooooiooooiooiooioooooioooooooioooiooooooiia.f
 f.aioooiooioooooooioooiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
-ffaigeeeeegeeeeegikqqqkkkkkkkkiiccccccicccicccciicccicccciiiiiiiiiiiiiiiiiiiiaff
+ffaigeeeeegeeeeegikpppkkkkkkkkiiccccccicccicccciicccicccciiiiiiiiiiiiiiiiiiiiaff
 ..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..
-iijjjjiipiiiiiikqqqqqkkkkkkikqkkkkkkkikqkkkkkkikqkkkkkkkkikqkkkkkkkikqkkkkkkkkki
+ikpppppkkkkkkikpkkkkkkkigegeeegikpkkkkkkikpkkkkkkkkikpkkkkkkkikpkkkkkkkkiiiiiiii
 
 a blue on panel
 b blue on panel bold
@@ -63,5 +63,4 @@ l on surface bold
 m red
 n red bold
 o red on panel bold
-p yellow on panel bold
-q yellow on surface bold
+p yellow on surface bold

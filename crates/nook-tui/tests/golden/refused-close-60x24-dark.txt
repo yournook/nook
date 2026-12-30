@@ -1,7 +1,7 @@
  app                             5 need you  4 of 4 running
  ✓  Delete accounts never conf…  task 12 · #47 · 2h   ?   ✕
  ✓ agent ─ ✓ gates ─ - you ─ ✓ PR               m merges it
- ✓ ready  PR #40 ✓ ready to merge            tab next task
+ ✓ ready  PR #40 ✓ ready to merge
 ╭─╭─ Close pull request #40 ───────────────────────── ✕ ─╮─╮
 │ │ Delete accounts never confirmed                      │ │
 │ │                                                      │ │
@@ -21,12 +21,12 @@
 │                                                          │
 ╰─────────────────────────────────────────────── 1-7 of 9 ─╯
 
-  space more   q close   tab next   m merge   i talk
+  space more   q close   m merge   i talk   O GitHub
 --- looks
 ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiingnggggngggnibibbibibbbbbbbi
 .d..dddddd.dddddddd.ddddd.ddddd..aaaa.aa.a.aaa.a.aa..lql.lml
 .c.ccccc.h.c.ccccc.h.a.aaa.h.c.cc...............a.aaaaaa.aa.
-ieieeeeeiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiilqqqllllllllllli
+ieieeeeeiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 ccooipppppippppipppppppipppiooooooooooooooooooooooooolmloocc
 c.oijjjjjjijjjjjjjjijjjjjijjjjjjjjjiiiiiiiiiiiiiiiiiiiiiio.c
 c.oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio.c
@@ -46,7 +46,7 @@ h.oooooooooooooooooooooooooooooooooooooooooooooooooooooooo.h
 h..........................................................h
 hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.aaa.aa.a.hh
 ............................................................
-ilqqqqqllllllilqlllllllilqqqllllllilqlllllllilqlllllliiiiiii
+ilqqqqqllllllilqlllllllilqlllllllilqllllllilqlllllllliiiiiii
 
 a dim
 b dim on panel

@@ -19,52 +19,51 @@
 │ ╰──────────────────────────────────────────────────────────────────────────╯ │
 │ logger. It needs an issue of its own.                                        │
 │                                                                              │
-╰─ all looked at  then  a approve ─────────────────────────────────────────────╯
+╰─ all looked at ──────────────────────────────────────────────────────────────╯
 
-  then  a approve   space more   q close   tab next   i talk   t resume
+  space more   q close   a approve   i talk   r reject   tab next    j k reason
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhplclcclclcccccccl
-.r.rr.r..rrr.rrr.rrr.rrrrrr.rr.rrr.rrrrrr..................bbbb.bb.b.bb..ntn.non
-.d.ddddd.i.d.ddddd.i.r.rrr.i.b.bb...............bbbbbbb.bbbb.bbb.bbbb.bbbb.bbbb.
-lslsssssssssllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
-q.eelffffffflfffflfffleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeenonee.q
-q.elmmmlmmmlmmmlmmmmmmlmmlmmmlmmmmmmllllllllllllllllllllllllllllllllllllllllle.q
-q.elllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle.q
-qnelclcccclccccllclccccclccclcccclcclccclccccccllllllllllllllllllllllllllllllenq
-qnellllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllenq
-q.elllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle.q
-q.elccccccclcclccccccclccccccclccccclcccclccccllllllllllllllllllllllllllllllle.q
-qqelllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllleqq
-iielllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllleii
-ikelnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnleki
-i.elllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle.i
-i.elllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle.i
-i.eljgggggjgggggggjlntttnnnnnnnnllllllllllllllllllllllllllllllllllllllllllllle.i
-i.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.i
-i..............................................................................i
-i..............................................................................i
-ii.bbb.bbbbbb.bb..aaaa..r.........iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkogoggggogggokbkbbkbkbbbbbbbk
+.q.qq.q..qqq.qqq.qqq.qqqqqq.qq.qqq.qqqqqq..................aaaa.aa.a.aa..msm.mnm
+.c.ccccc.h.c.ccccc.h.q.qqq.h.a.aa...............aaaaaaa.aaaa.aaa.aaaa.aaaa.aaaa.
+krkrrrrrrrrrkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+pp.qqqq.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+p.ddkeeeeeeekeeeekeeekdddddddddddddddddddddddddddddddddddddddddddddddddddmnmdd.p
+p.dklllklllklllkllllllkllklllkllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.p
+p.dkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.p
+pmdkbkbbbbkbbbbkkbkbbbbbkbbbkbbbbkbbkbbbkbbbbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkdmp
+pmdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkdmp
+p.dkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.p
+p.dkbbbbbbbkbbkbbbbbbbkbbbbbbbkbbbbbkbbbbkbbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.p
+ppdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkdpp
+hhdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkdhh
+hjdkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkdjh
+h.dkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.h
+h.dkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.h
+h.dkifffffifffffffikmsssmmmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.h
+h.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.h
+h..............................................................................h
+h..............................................................................h
+hh.aaa.aaaaaa.aa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 ................................................................................
-llmmmmllsllllllllllntttttnnnnnnlntnnnnnnnlntttnnnnnnlntnnnnnnlntnnnnnnnnllllllll
+kmsssssmmmmmmkmsmmmmmmmkififffffffikmsmmmmmmkmsmmmmmmmmkmsssmmmmmmkkkbkbkbbbbbbk
 
-a bold
-b dim
-c dim on panel
-d green
-e green on panel
-f green on panel bold
-g ink on green bold
-h ink on yellow bold
-i line
-j on green
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q yellow
-r yellow bold
-s yellow on panel bold
-t yellow on surface bold
+a dim
+b dim on panel
+c green
+d green on panel
+e green on panel bold
+f ink on green bold
+g ink on yellow bold
+h line
+i on green
+j on note
+k on panel
+l on panel bold
+m on surface
+n on surface bold
+o on yellow
+p yellow
+q yellow bold
+r yellow on panel bold
+s yellow on surface bold

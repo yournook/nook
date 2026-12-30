@@ -21,7 +21,7 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
-  space more   q close   s stop   o task         j k move  ctrl+d ctrl+u scroll
+  space more   q close   s stop          j k move  ctrl+d ctrl+u scroll  / find
 --- looks
 lmmmllllllllllllllllllllllllllllllllllllllllllggggggglggggglgggllglgglglgggggggl
 .d..dddd.ddd.ddddddd.dd.dddd...............................ffff.ff.f.ff..npn.non
@@ -46,7 +46,7 @@ k..............................................................................k
 k..............................................................................k
 kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
 ................................................................................
-lnpppppnnnnnnlnpnnnnnnnlnpnnnnnnlnpnnnnnnllllllllglglggggllgggggglgggggglggggggl
+lnpppppnnnnnnlnpnnnnnnnlnpnnnnnnlllllllllglglggggllgggggglgggggglggggggllglggggl
 
 a blue bold
 b blue on surface

@@ -1,7 +1,7 @@
  app                                                 1 need you  1 of 4 running
  ·  Move the settings                                      task 3 · 40s   ?   ✕
  · agent ─ · gates ─ · you ─ · PR           next: the agent, once they are done
- · waiting  waits for task 2 (running)                           tab next task
+ · waiting  waits for task 2 (running)
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ asked                                                                        │
 │ ▸ Move the settings                                                   claude │
@@ -21,12 +21,12 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
-  space more   q close   tab next   C change   E edit   o task   D drop
+  space more   q close   tab next        j k move  ctrl+d ctrl+u scroll  / find
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjejeejejeeeeeeej
 .d..dddd.ddd.dddddddd......................................cccc.c.c.ccc..lol.lml
 .c.ccccc.i.c.ccccc.i.c.ccc.i.c.cc...........ccccc.ccc.cccccc.cccc.cccc.ccc.cccc.
-jfjfffffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlooolllllllllllj
+jfjfffffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 cc.dddd.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c.aaaaa........................................................................c
 clblmmmmlmmmlmmmmmmmmlllllllllllllllllllllllllllllllllllllllllllllllllllgggggglc
@@ -46,7 +46,7 @@ i..............................................................................i
 i..............................................................................i
 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 ................................................................................
-jlooooolllllljlollllllljlooolllllljlolllllllljlolllllljlolllllljlolllllljjjjjjjj
+jlooooolllllljlollllllljlooolllllljjjjjjjejejeeeejjeeeeeejeeeeeejeeeeeejjejeeeej
 
 a blue bold
 b blue on surface

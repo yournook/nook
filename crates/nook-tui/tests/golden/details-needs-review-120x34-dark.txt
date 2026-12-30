@@ -27,11 +27,11 @@
 │   assets/logo.png                   binary │ │                                                                       │
 │   tests/login.rs                    +1 -20 │ │                                                                       │
 │ logs                                       │ │                                                                       │
-╰───────────────────────────────── ↓ 2 more ─╯ ╰─ next ● high risk  crates/server/src/authentication/session/login.rs ─╯
-  then  a Approve all 4    r Reject   or   i Talk to the agent
-        3 not looked at yet
+│   setup                                    │ │                                                                       │
+│   agent                                    │ │                                                                       │
+╰────────────────────────────────────────────╯ ╰─ next ● high risk  crates/server/src/authentication/session/login.rs ─╯
 
-  space more   q close   tab next   t resume   c recheck   o task   D drop     j k reason  ctrl+d ctrl+u scroll  / find
+  space more   q close   a approve all 4, 3 not looked at   r reject   i talk   tab next                     j k reason
 --- looks
 opppooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooootktkkkktkkktoeoeeoeoeeeeeeeo
 .z.zz.z..zzzz.zzzzzz.zz...........................................................................dddd.dd.d.ddd..rDr.rsr
@@ -62,11 +62,11 @@ y.....................................ddd.dd.y.l................................
 y.....................................dddddd.y.l.......................................................................l
 y.....................................dd.ddd.y.l.......................................................................l
 y.aaaa.......................................y.l.......................................................................l
-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.d.d.dddd.yy.ll.dddd.y.bbbb.bbbb....................................................ll
-..bbbb.rDrjjjjjjjrjjjrjr..rDrxxxxxxr..dd..rDrrrrrrrrrrrrrrrrrrr.........................................................
-........y.yyy.yyyyyy.yy.yyy.............................................................................................
+y............................................y.l.......................................................................l
+y............................................y.l.......................................................................l
+yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.ll.dddd.y.bbbb.bbbb....................................................ll
 ........................................................................................................................
-orDDDDDrrrrrrorDrrrrrrrorDDDrrrrrrorDrrrrrrrrorDrrrrrrrrrorDrrrrrrorDrrrrrrooooeoeoeeeeeeooeeeeeeoeeeeeeoeeeeeeooeoeeeeo
+orDDDDDrrrrrrorDrrrrrrrorDrjjjjjjjrjjjrjjrjrjjjrjjjjjjrjjrorDrxxxxxxrorDrrrrrrorDDDrrrrrrooooooooooooooooooooeoeoeeeeeeo
 
 a blue bold
 b bold

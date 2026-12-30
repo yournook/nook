@@ -1,7 +1,7 @@
  app                                                 6 need you  4 of 4 running
  ✓  Use the new logger in the mailer                       task 11 · 5h   ?   ✕
  ✓ agent ─ ✓ gates ─ - you ─ · PR                          next: a pull request
- ✓ ready  every check passed                                     tab next task
+ ✓ ready  every check passed
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ asked                                                                        │
 │   Use the new logger in the mailer                                    claude │
@@ -21,12 +21,12 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
-  space more   q close   tab next   p pull request   i talk   t resume
+  space more   q close   p pull request   i talk   tab next            j k move
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjdjddjdjdddddddj
 .f..fff.fff.fff.ffffff.ff.fff.ffffff.......................cccc.cc.c.cc..lol.lml
 .e.eeeee.i.e.eeeee.i.c.ccc.i.c.cc..........................ccccc.c.cccc.ccccccc.
-jgjgggggjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlooolllllllllllj
+jgjgggggjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 ee.ffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 e.aaaaa........................................................................e
 e.......................................................................cccccc.e
@@ -46,7 +46,7 @@ i..............................................................................i
 i..............................................................................i
 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 ................................................................................
-jlooooolllllljlollllllljlooolllllljlolllllllllllllljlolllllljlolllllllljjjjjjjjj
+jlooooolllllljlollllllljlolllllllllllllljlolllllljlooolllllljjjjjjjjjjjdjdjddddj
 
 a blue bold
 b blue on surface

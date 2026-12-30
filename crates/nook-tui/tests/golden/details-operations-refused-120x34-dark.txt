@@ -27,11 +27,11 @@
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
 ╰────────────────────────────────────────────╯ ╰───────────────────────────────────────────────────────────────────────╯
-  t Resume    T Retry    i Talk to the agent
 
-
-  space more   q close   c recheck   o task   D drop                           j k reason  ctrl+d ctrl+u scroll  / find
+  space more   q close   i talk   t resume   T retry                           j k reason  ctrl+d ctrl+u scroll  / find
 --- looks
 hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhdhddhdhdddddddh
 .n.nn.n..nnnn.nnnnnn.nn............................................................................cccc.cc.c.cc..jsj.jkj
@@ -62,11 +62,11 @@ m............................................m.g................................
 m............................................m.g.......................................................................g
 m............................................m.g.......................................................................g
 m............................................m.g.......................................................................g
+m............................................m.g.......................................................................g
+m............................................m.g.......................................................................g
 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
-.jsjjjjjjjj..jsjjjjjjj..jsjjjjjjjjjjjjjjjjjjj...........................................................................
 ........................................................................................................................
-........................................................................................................................
-hjsssssjjjjjjhjsjjjjjjjhjsjjjjjjjjjhjsjjjjjjhjsjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhdhdhddddddhhddddddhddddddhddddddhhdhddddh
+hjsssssjjjjjjhjsjjjjjjjhjsjjjjjjhjsjjjjjjjjhjsjjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhdhdhddddddhhddddddhddddddhddddddhhdhddddh
 
 a blue bold
 b blue on surface

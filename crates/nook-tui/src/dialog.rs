@@ -4,9 +4,8 @@ use std::time::SystemTime;
 
 use nook_client::clock::Now;
 use nook_protocol::board::Group;
-use nook_protocol::pull_request::{PullRequestState, PullRequestUnreachable};
+use nook_protocol::pull_request::PullRequestUnreachable;
 use nook_protocol::task::Task;
-use nook_protocol::task::TaskState;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Layout};
@@ -14,7 +13,7 @@ use crate::canvas::{Canvas, THIN};
 use crate::card::{PROJECT_NAME, age, standing, steps};
 use crate::details::{Details, Item, LOOK_AT, Looked, Pane, Status, TextState, Tone, fit_about};
 use crate::doc::{LineKind, Pager, Row as TextRow};
-use crate::keys::{Press, label, moving, with_find};
+use crate::keys::{label, moving, with_find};
 use crate::motion::{Mark, Motion};
 use crate::notice;
 use crate::parts::{Button, columns, scrolled};
@@ -37,9 +36,6 @@ const LIST_WIDTH: u16 = 46;
 
 /// How tall the list is above the text.
 const LIST_HEIGHT: u16 = 9;
-
-/// The rows of a screen from which the actions have a row of their own.
-const ROWS_WITH_ACTIONS: u16 = 26;
 
 /// Where the task is among those that need the user, or its mark.
 fn place_of(card: Card, mark: Mark, waiting: &[Card], motion: Motion) -> String {
@@ -80,90 +76,51 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         hue,
         status: Status::of(overview, details, &space.looked, now, keys),
         status_hue: hue,
-        next: (others_wait && overview.state != TaskState::NeedsReview)
-            .then(|| Button::of(keys, KeyAction::NextNeeding, "next task")),
+        next: None,
     };
-    let (mut body, last_row) = window(ui, screen, frame, &head, app.clock);
-
-    let has_room = screen.height >= ROWS_WITH_ACTIONS;
+    let (body, last_row) = window(ui, screen, frame, &head, app.clock);
     let then = Then::of(details, overview, &space.looked, has_page, keys);
-    let (large, small): (Vec<Action>, Vec<Action>) = Action::offered(overview)
-        .into_iter()
-        .partition(|&action| has_room && !action.is_small(overview));
-    // Until it was read what helps, no button is the one to press.
-    let needs_you = !overview.causes().is_empty();
-    let large = if has_room {
-        large_buttons(overview, &large, !needs_you, keys)
-    } else {
-        Vec::new()
-    };
-    let rows = match (has_room, needs_you) {
-        (false, _) => 0,
-        (true, true) => 2,
-        (true, false) => u16::from(!large.is_empty()),
-    };
-    let row_of_large = body.take_bottom(rows);
     let (list, text) = areas(body, app.layout);
     let parts = &mut ui.within(body);
     draw_list(parts, list, details, &space.looked, hue);
     let hint = draw_text(parts, text, details, now, app.selection.as_mut());
     let goes_on = label(keys, KeyAction::Open);
     let edge = (goes_on.as_str(), hint.as_str());
-    draw_next(parts, text, details, &space.looked, then.as_ref(), edge);
+    // The last one can still be read.
+    let all_seen = then.is_some() && details.signals(&space.looked).1 == 0;
+    draw_next(parts, text, details, &space.looked, all_seen, edge);
     // A window without a body has its status in the last row.
-    if frame.height > 4 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
-        let (small, page_is_small) = if let Some(then) = &then {
-            if has_room {
-                then.draw(ui, row_of_large);
-            }
-            (then.small(has_room), false)
-        } else {
-            let mut row = row_of_large.inset();
-            let mut large = large.iter();
-            while large.next().is_some_and(|it| ui.large_button(&mut row, it)) {}
-            let small = small_buttons(overview, &small, has_room, keys);
-            (small, has_page)
-        };
-        let (all, moves) = keys_of(details, small, (others_wait, page_is_small), keys);
-        let mut row = last_row;
-        if let Some(then) = then.filter(|_| !has_room && ui.look.has_hints) {
-            ui.fill(row, Hue::Panel);
-            row.take_left(2);
-            then.keys(ui, &mut row);
-            row.take_left(1);
+    let is_free = !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_));
+    if frame.height > 4 && is_free && ui.look.has_hints {
+        ui.fill(last_row, Hue::Panel);
+        let mut row = last_row.inset();
+        let (before, after) = keys_of(details, others_wait, has_page && then.is_none(), keys);
+        for button in &before {
+            ui.button(&mut row, button);
         }
-        ui.hints(row, &all, &moves);
+        if let Some(then) = then {
+            then.draw(ui, &mut row);
+        } else {
+            for button in buttons_of(overview, keys) {
+                ui.button(&mut row, &button);
+            }
+        }
+        for button in &after {
+            ui.button(&mut row, button);
+        }
+        ui.moves(row, &moves_of(details, keys));
     }
     Some(last_row)
 }
 
-/// The buttons of `actions` for the last row, and of the conversation and of a merge that is
-/// not possible now if they are not large. The latter is where that of a possible one would be.
-fn small_buttons(
-    overview: &Task,
-    actions: &[Action],
-    others_are_large: bool,
-    keys: &Keys,
-) -> Vec<Button> {
-    let (talk, merge_waits) = if others_are_large {
-        (None, None)
-    } else {
-        let merge_waits = Action::waiting_merge(overview, true, keys);
-        (talk::button(overview, keys), merge_waits)
-    };
-    let ends = |action: &&Action| matches!(action, Action::Close | Action::Drop);
-    let mut all = talk::buttons_with(talk, overview, actions, keys);
-    let before = actions.iter().take_while(|action| !ends(action)).count();
-    let at = all.len() - (actions.len() - before);
-    all.splice(at..at, merge_waits);
+/// The buttons of a task for which nothing is said to help: for what it allows and is not done less
+/// often, for the conversation, and for a merge that is not possible now.
+fn buttons_of(overview: &Task, keys: &Keys) -> Vec<Button> {
+    let mut actions = Action::offered(overview);
+    actions.retain(|action| !action.is_small(overview));
+    let mut all = talk::buttons_with(talk::button(overview, keys), overview, &actions, keys);
+    all.extend(Action::waiting_merge(overview, keys));
     all
-}
-
-/// Whether the pull request that Nook opened for the task is still open, or no
-/// answer of GitHub says it is not. A push goes to an open one only.
-fn pull_request_is_open(overview: &Task) -> bool {
-    let status = overview.pull_request_status.as_ref();
-    status.is_none_or(|status| status.state == PullRequestState::Open)
 }
 
 /// Where a window is that is open in place of the board on `screen`, if there is room for it: below
@@ -188,71 +145,42 @@ fn areas(body: Rect, layout: Layout) -> (Rect, Rect) {
     (list, text)
 }
 
-/// What the large button for `action` is called. The task has `reasons` things for the user.
-pub(crate) fn name_of(action: Action, overview: &Task, reasons: usize) -> String {
-    let pushes = overview.pull_request.is_some() && pull_request_is_open(overview);
-    match action {
-        Action::PullRequest if pushes => "Push to the pull request".to_owned(),
-        Action::PullRequest => "Open a pull request".to_owned(),
-        Action::Approve if reasons > 1 => format!("Approve all {reasons}"),
-        Action::Approve => "Approve".to_owned(),
-        Action::Reject => "Reject".to_owned(),
-        Action::Stop => "Stop".to_owned(),
-        Action::Change => "Change".to_owned(),
-        Action::Prompt => "Edit".to_owned(),
-        Action::NoResume => "Do not resume".to_owned(),
-        Action::Fix => "Fix".to_owned(),
-        Action::Resume => "Resume".to_owned(),
-        Action::Retry => "Retry".to_owned(),
-        Action::Update => "Update".to_owned(),
-        Action::Recheck => "Check again".to_owned(),
-        Action::Merge => "Merge".to_owned(),
-        Action::Close => "Close the pull request".to_owned(),
-        Action::Drop => "Drop".to_owned(),
-    }
-}
-
-/// The large buttons of a task for which nothing is said to be the best: for `actions`, for the
-/// conversation, and for a merge that is not possible now.
-fn large_buttons(
-    overview: &Task,
-    actions: &[Action],
-    are_filled: bool,
-    keys: &Keys,
-) -> Vec<Button> {
-    let fill = |button: Button, hue| {
-        if are_filled {
-            button.filled(hue)
-        } else {
-            button
-        }
-    };
-    let button = |&action: &Action| {
-        let name = name_of(action, overview, 0);
-        fill(Button::of(keys, action.key(), name), action.hue())
-    };
-    let mut all: Vec<Button> = actions.iter().map(button).collect();
-    all.extend(Action::waiting_merge(overview, false, keys));
-    if talk::is_possible(overview) {
-        // A conversation that is open comes before the actions, and a new one after them.
-        let (at, name) = if overview.has_open_talk() {
-            (0, "Go on talking")
-        } else {
-            (all.len(), "Talk to the agent")
-        };
-        let talk = Button::of(keys, KeyAction::Talk, name);
-        all.insert(at, fill(talk, Hue::Mauve));
-    }
-    all
-}
-
-/// What can be done in the details, and the keys that only move.
+/// What can be done in the details, before and after what can be done with the task.
 fn keys_of(
     details: &Details,
-    actions: Vec<Button>,
-    (others_wait, has_page): (bool, bool),
+    others_wait: bool,
+    has_page: bool,
     keys: &Keys,
-) -> (Vec<Button>, String) {
+) -> (Vec<Button>, Vec<Button>) {
+    let is_last = details.pane == Pane::List && details.came_from().is_none();
+    let close = if is_last { "close" } else { "back" };
+    let mut first = vec![
+        Button::of(keys, KeyAction::Menu, "more"),
+        Button::of(keys, KeyAction::Back, close),
+    ];
+    if details.search.is_some() {
+        first.push(Button::of(keys, KeyAction::NextMatch, "next match"));
+    }
+    let mut last = Vec::new();
+    if has_page {
+        last.push(Button::of(keys, KeyAction::Page, "GitHub"));
+    }
+    if others_wait {
+        last.push(Button::of(keys, KeyAction::NextNeeding, "next"));
+    }
+    if details.has_other_stream() {
+        let other = if details.shows_stderr() {
+            "stdout"
+        } else {
+            "stderr"
+        };
+        last.push(Button::of(keys, KeyAction::OtherOutput, other));
+    }
+    (first, last)
+}
+
+/// The keys that only move in the details.
+fn moves_of(details: &Details, keys: &Keys) -> String {
     use KeyAction::{Down, First, HalfDown, HalfUp, Last, Up};
     let steps = |does| moving(keys, [Down, Up], does);
     let half = || moving(keys, [HalfDown, HalfUp], "scroll");
@@ -261,37 +189,7 @@ fn keys_of(
         Pane::List => [steps("move"), half()],
         Pane::Text => [steps("scroll"), moving(keys, [First, Last], "first, last")],
     };
-    let moves = with_find(keys, &moves);
-    let is_last = details.pane == Pane::List && details.came_from().is_none();
-    let close = if is_last { "close" } else { "back" };
-    let mut all = vec![
-        Button::of(keys, KeyAction::Menu, "more"),
-        Button::of(keys, KeyAction::Back, close),
-    ];
-    if details.search.is_some() {
-        all.push(Button::of(keys, KeyAction::NextMatch, "next match"));
-    }
-    if others_wait {
-        all.push(Button::of(keys, KeyAction::NextNeeding, "next"));
-    }
-    // What gives the task up is the last one.
-    let gives_up = |button: &Button| button.press() == Press::Do(KeyAction::Drop);
-    let (last, actions): (Vec<Button>, Vec<Button>) = actions.into_iter().partition(gives_up);
-    all.extend(actions);
-    if details.has_other_stream() {
-        let other = if details.shows_stderr() {
-            "stdout"
-        } else {
-            "stderr"
-        };
-        all.push(Button::of(keys, KeyAction::OtherOutput, other));
-    }
-    if has_page {
-        all.push(Button::of(keys, KeyAction::Page, "GitHub"));
-    }
-    all.push(Button::of(keys, KeyAction::Asked, "task"));
-    all.extend(last);
-    (all, moves)
+    with_find(keys, &moves)
 }
 
 /// What the window of a task says above its parts.
@@ -516,14 +414,14 @@ fn draw_seen(ui: &mut Ui<'_>, mut row: Rect, seen: &[bool]) {
     ui.put(row, &said, theme.fg(Hue::Dim));
 }
 
-/// Says in the lower edge of the text in `area` which reason is next, or what comes after the last
-/// one. The key that goes there is before it, and a `hint` is at the right end of that edge.
+/// Says in the lower edge of the text in `area` which reason is next, or that the last one was
+/// seen. The key that goes there is before it, and a `hint` is at the right end of that edge.
 fn draw_next(
     ui: &mut Ui<'_>,
     area: Rect,
     details: &Details,
     looked: &Looked,
-    then: Option<&Then<'_>>,
+    all_seen: bool,
     (key, hint): (&str, &str),
 ) {
     let theme = ui.theme();
@@ -538,9 +436,7 @@ fn draw_next(
         },
     );
     let next = details.next_reason(looked);
-    // The last one can still be read.
-    let then = then.filter(|_| details.signals(looked).1 == 0);
-    if matches!(row.width, ..12) || (next.is_none() && then.is_none()) {
+    if matches!(row.width, ..12) || (next.is_none() && !all_seen) {
         return;
     }
     ui.fill(row, Hue::Ground);
@@ -566,12 +462,8 @@ fn draw_next(
             let about = fitted.unwrap_or_else(|| fit(about, room));
             ui.put_next(&mut row, &about, theme.fg(Hue::Text));
         }
-    } else if let Some(then) = then {
+    } else {
         ui.put_next(&mut row, "all looked at", theme.fg(Hue::Dim));
-        if then.fits(row.width.saturating_sub(2)) {
-            row.take_left(2);
-            then.keys(ui, &mut row);
-        }
     }
     // The line of the frame goes on after it.
     let end = row.x + 1;

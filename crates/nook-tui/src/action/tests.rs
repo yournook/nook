@@ -85,13 +85,22 @@ fn every_state_offers_what_the_transition_table_allows_and_nothing_else() {
         offered.sort_by_key(place);
         assert_eq!(offered, allowed, "{state}");
         render(&mut app, 120, 34);
-        let buttons = app.hits.buttons().into_iter();
-        let mut buttons: Vec<char> = buttons
-            .filter_map(|(_, key)| key.code.as_char())
-            .filter(|key| KEYS.contains(key))
-            .collect();
-        buttons.sort_by_key(place);
-        assert_eq!(buttons, allowed, "the buttons in {state}");
+        let sections = app.sections();
+        let entries = sections.iter().flat_map(|it| &it.entries);
+        let listed: Vec<char> = entries.filter_map(|it| it.label.parse().ok()).collect();
+        let is_listed = |key: &char| listed.contains(key);
+        assert_eq!(
+            Vec::from(KEYS.map(|key| is_listed(&key))),
+            Vec::from(KEYS.map(|key| allowed.contains(&key))),
+            "the list in {state}"
+        );
+        // The row has nothing else.
+        let mut buttons = app.hits.buttons().into_iter();
+        let is_there = |key: char| !KEYS.contains(&key) || allowed.contains(&key);
+        assert!(
+            buttons.all(|(_, key)| key.code.as_char().is_none_or(is_there)),
+            "{state}"
+        );
     }
 }
 

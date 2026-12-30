@@ -21,7 +21,7 @@
 │                                                                              │
 ╰─────────────────────────────────────────────────────────────────── 1-7 of 9 ─╯
 
-  space more   q close   tab next   m merge   i talk   X close PR   t resume
+  space more   q close   m merge   i talk   O GitHub   tab next        j k move
 --- looks
 .aaa................................................dbdbbbbdbbbd.c.cc.c.ccccccc.
 .a..aaaaaa.aaaaaaaa.aaaaa.aaaaaaaaa..................cccc.cc.c.ccc.c.cc...a...a.
@@ -46,7 +46,7 @@ c.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.c
 c..............................................................................c
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.ccc.cc.c.cc
 ................................................................................
-..aaaaa........a.........aaa........a.........a........a............a...........
+..aaaaa........a.........a.........a........a..........aaa.............c.c.cccc.
 
 a bold
 b bold | reversed

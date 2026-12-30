@@ -109,7 +109,7 @@ impl Action {
         self == Self::Resume && self.is_possible(overview) && !Self::Retry.is_possible(overview)
     }
 
-    /// Whether it is done less often for the task, so that it has only a small button.
+    /// Whether it is done less often for the task, so that only the list of what can be done has it.
     pub(crate) fn is_small(self, overview: &Task) -> bool {
         matches!(
             self,
@@ -170,7 +170,7 @@ impl Action {
         }
     }
 
-    /// A small button for it, for the task `overview`.
+    /// A button for it, for the task `overview`.
     pub(crate) fn button(self, overview: &Task, keys: &Keys) -> Button {
         let name = match self {
             Self::Prompt => prompt_form::verb(overview.prompt_edit()),
@@ -187,16 +187,13 @@ impl Action {
         Self::Close.is_possible(overview) && !Self::Merge.is_possible(overview)
     }
 
-    /// The button for a [merge that waits](Self::merge_waits). Its key says why. The small one has
-    /// to fit beside the others in 80 columns.
-    pub(crate) fn waiting_merge(overview: &Task, is_small: bool, keys: &Keys) -> Option<Button> {
-        let name = if is_small {
-            "no merge"
-        } else if has_other_commits(overview) {
+    /// The button for a [merge that waits](Self::merge_waits). Its key says why.
+    pub(crate) fn waiting_merge(overview: &Task, keys: &Keys) -> Option<Button> {
+        let name = if has_other_commits(overview) {
             // Nook does not merge them later either.
-            "Merge, not here"
+            "merge, not here"
         } else {
-            "Merge, not yet"
+            "merge, not yet"
         };
         Self::merge_waits(overview).then(|| Button::of(keys, KeyAction::Merge, name).dimmed())
     }
@@ -222,7 +219,7 @@ impl Action {
         }
     }
 
-    /// The color of its dialog and of its large button.
+    /// The color of its dialog and of its button if it goes on.
     pub(crate) fn hue(self) -> Hue {
         match self {
             Self::Approve | Self::PullRequest | Self::Merge => Hue::Green,

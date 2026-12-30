@@ -1,47 +1,43 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 .....................................................bbb.aaa
 ............................................................
-............................................ccccccccccccccc.
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dffffffffffffffffffffffffffffffffffffffffffffffffffffffffffd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
-ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
-ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
-ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
-ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
-ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
-ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
-ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
-gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 ............................................................
-.iiiiiiiiiiii.aaaaaaaaa.cccccccccc.jjjjjjjjjj.kkkkkkkk......
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
+fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
+fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
+fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
+fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
+fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
+fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+............................................................
+.hhhhhhhhhhhh.aaaaaaaaa.iiiiiiiiii..........................
 
 a click: no details
   wheel: 
 b click: help Some(Decisions)
   wheel: 
-c click: chosen Some(TaskId(6)); details of 6; item None; text from None
-  wheel: 
-d click: 
+c click: 
   wheel: item Some(1)
-e click: details of 2; item None; text from None
+d click: details of 2; item None; text from None
   wheel: item Some(1)
-f click: details of 5; item None; text from None
+e click: details of 5; item None; text from None
   wheel: item Some(1)
-g click: pane Text
+f click: pane Text
   wheel: 
-h click: pane Text; selects Some(Text)
+g click: pane Text; selects Some(Text)
   wheel: 
-i click: menu Some(0)
+h click: menu Some(0)
   wheel: 
-j click: form Some(Act(Change, TaskId(3)))
-  wheel: 
-k click: form Some(Act(Prompt, TaskId(3)))
+i click: chosen Some(TaskId(6)); details of 6; item None; text from None
   wheel: 

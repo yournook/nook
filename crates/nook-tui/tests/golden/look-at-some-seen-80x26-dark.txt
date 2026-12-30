@@ -19,11 +19,11 @@
 │ nute.                                                                        │
 │                                                                              │
 │  The answer never says whether the email address exists.                     │
-╰─ next ● protected file changed  tests/legacy_login.rs ─────────── 5-8 of 11 ─╯
-  then  a Approve all 5    r Reject   or   i Talk to the agent
-        4 not looked at yet
+│                                                                              │
+│ -Example: the sixth attempt with a correct password is refused.              │
+╰─ next ● protected file changed  tests/legacy_login.rs ────────── 5-10 of 11 ─╯
 
-  space more   q close   tab next   t resume   c recheck   o task   D drop
+  space more   q close   a approve all 5, 4 not looked at   r reject   i talk
 --- looks
 mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmririiiiriiirmdmddmdmdddddddm
 .w.ww.w..www.wwww.wwwwwwww.ww.www.wwwww.wwwwwwww....cccc.cc.c.ccc.c.ccc..pAp.pqp
@@ -46,11 +46,11 @@ jwggggggkggkggggggkggggggggkggkgkgggggggkgggggggkggggggggkgggkgggggggkgggkgkgg.j
 j.gggggkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.j
 j..............................................................................j
 j..............................................................................j
-jj.cccc.v.bbbbbbbbb.bbbb.bbbbbbb........................jjjjjjjjjjj.ccc.cc.cc.jj
-..bbbb.pAphhhhhhhphhhphp..pApuuuuuup..cc..pAppppppppppppppppppp.................
-........v.vvv.vvvvvv.vv.vvv.....................................................
+j..............................................................................j
+j.tttttttttotttotttttotttttttottttototttttttottttttttottottttttttooooooooooooo.j
+jj.cccc.v.bbbbbbbbb.bbbb.bbbbbbb........................jjjjjjjjjj.cccc.cc.cc.jj
 ................................................................................
-mpAAAAAppppppmpApppppppmpAAAppppppmpAppppppppmpApppppppppmpAppppppmpAppppppmmmmm
+mpAAAAAppppppmpApppppppmpAphhhhhhhphhhphhphphhhphhhhhhphhpmpApuuuuuupmpAppppppmm
 
 a blue bold
 b bold

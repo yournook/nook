@@ -1,7 +1,7 @@
  app                                                 4 need you  3 of 4 running
  2 of 4  Export the customer list as CSV                   task 17 · 2m   ?   ✕
  ✓ agent ─ ✗ gates ─ ? you ─ · PR
- ✗ failed  lint: exit code 1                                     tab next task
+ ✗ failed  lint: exit code 1
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ asked                                                                        │
 │   Export the customer list as CSV                                     claude │
@@ -19,56 +19,56 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰─ all looked at  then  f fix ─────────────────────────────────────────────────╯
+╰─ all looked at ──────────────────────────────────────────────────────────────╯
 
-  then  f fix   space more   q close   tab next   i talk   t resume   T retry
+  space more   q close   f fix   i talk   t resume   T retry   tab next
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkohohhhhohhhokdkddkdkdddddddk
-.q.qq.q..qqqqqq.qqq.qqqqqqqq.qqqq.qq.qqq...................cccc.cc.c.cc..mxm.mnm
-.f.fffff.i.q.qqqqq.i.t.ttt.i.c.cc...............................................
-krkrrrrrrkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmxxxmmmmmmmmmmmk
-pp.qqqq.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
-p.aaaaa........................................................................p
-p.......................................................................cccccc.p
-p.tttt.tt..ss..c.cc.c..........................................................p
-pmwmxmxxxxmxxxmxxxmxxxxmmeeeeemeeeemeeeememmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
-pmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
-p.aaaaa........................................................................p
-p...g.....................................................................cccc.p
-ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.c.cc.cccc.pp
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhplclcclclcccccccl
+.r.rr.r..rrrrrr.rrr.rrrrrrrr.rrrr.rr.rrr...................bbbb.bb.b.bb..nxn.non
+.e.eeeee.i.r.rrrrr.i.u.uuu.i.b.bb...............................................
+lslsssssslllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+q.aaaaa........................................................................q
+q.......................................................................bbbbbb.q
+q.uuuu.uu..tt..b.bb.b..........................................................q
+qnwnxnxxxxnxxxnxxxnxxxxnndddddnddddnddddndnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq
+qnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq
+q.aaaaa........................................................................q
+q...f.....................................................................bbbb.q
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.b.bb.bbbb.qq
 ii.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-ijujuuuujuuujuuujuuuuujuuuuujuuuujuuuujujjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjji
+ikvkvvvvkvvvkvvvkvvvvvkvvvvvkvvvvkvvvvkvkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkki
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i
-ii.ccc.cccccc.cc..bbbb..t.....iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+ii.bbb.bbbbbb.bb.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 ................................................................................
-kkllllkkvkkkkkkmxxxxxmmmmmmkmxmmmmmmmkmxxxmmmmmmkmxmmmmmmkmxmmmmmmmmkmxmmmmmmmkk
+lnxxxxxnnnnnnlnxnnnnnnnljgjgggjlnxnnnnnnlnxnnnnnnnnlnxnnnnnnnlnxxxnnnnnnllllllll
 
 a blue bold
-b bold
-c dim
-d dim on panel
-e dim on surface
-f green
-g green bold
+b dim
+c dim on panel
+d dim on surface
+e green
+f green bold
+g ink on blue bold
 h ink on yellow bold
 i line
-j on note
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r red on panel bold
-s yellow
-t yellow bold
-u yellow on note bold
-v yellow on panel bold
+j on blue
+k on note
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r red bold
+s red on panel bold
+t yellow
+u yellow bold
+v yellow on note bold
 w yellow on surface
 x yellow on surface bold

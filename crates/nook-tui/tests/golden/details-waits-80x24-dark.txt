@@ -1,7 +1,7 @@
  app                                                 4 need you  4 of 4 running
  1 of 4  Task number 21                                   task 21 · 10m   ?   ✕
  ? agent ─ · gates ─ · you ─ · PR  i shows the agent, so that you can answer it
- ? waits for you  quiet 4m                                       tab next task
+ ? waits for you  quiet 4m
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ asked                                                                        │
 │   Task number 21                                                      claude │
@@ -19,23 +19,23 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰─ all looked at  then  i go on talking ───────────────────────────────────────╯
+╰─ all looked at ──────────────────────────────────────────────────────────────╯
 
-  then  i go on talking   space more   q close   tab next   s stop   o task
+  space more   q close   i go on talking   s stop   tab next         j k reason
 --- looks
-ghhhggggggggggggggggggggggggggggggggggggggggggggggggkekeeeekeeekgdgddgdgdddddddg
-.m.mm.m..mmmm.mmmmmm.mm...................................cccc.cc.c.ccc..ipi.iji
-.m.mmmmm.f.c.ccccc.f.c.ccc.f.c.cc..c.ccccc.ccc.cccccc.cc.cccc.ccc.ccc.cccccc.cc.
-gngnnnnngnnngnnnggggggggggggggggggggggggggggggggggggggggggggggggipppiiiiiiiiiiig
-ll.mmmm.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-l.aaaaa........................................................................l
-l.......................................................................cccccc.l
-l.mmmm.mm..ll..c.cc.c..........................................................l
-lioipppipppppipppppipppippppippppppiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiil
-l.aaaa.........................................................................l
-l..............................................................................l
-l..............................................................................l
-llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhleleeeeleeelhchcchchccccccch
+.n.nn.n..nnnn.nnnnnn.nn...................................bbbb.bb.b.bbb..jqj.jkj
+.n.nnnnn.f.b.bbbbb.f.b.bbb.f.b.bb..b.bbbbb.bbb.bbbbbb.bb.bbbb.bbb.bbb.bbbbbb.bb.
+hohooooohooohooohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+mm.nnnn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+m.aaaaa........................................................................m
+m.......................................................................bbbbbb.m
+m.nnnn.nn..mm..b.bb.b..........................................................m
+mjpjqqqjqqqqqjqqqqqjqqqjqqqqjqqqqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjm
+m.aaaa.........................................................................m
+m..............................................................................m
+m..............................................................................m
+mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
 ff.aaa.aaaaa.aaaaa.aaa.aaaa.aaaaaa.fffffffffffffffffffffffffffffffffffffffffffff
 f..............................................................................f
 f..............................................................................f
@@ -44,23 +44,24 @@ f..............................................................................f
 f..............................................................................f
 f..............................................................................f
 f..............................................................................f
-ff.ccc.cccccc.cc..bbbb..m...............ffffffffffffffffffffffffffffffffffffffff
+ff.bbb.bbbbbb.bb.fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 ................................................................................
-gghhhhggnggggggggggggggggipppppiiiiiigipiiiiiiigipppiiiiiigipiiiiiigipiiiiiigggg
+hjqqqqqjjjjjjhjqjjjjjjjhgdgddgddgdddddddghjqjjjjjjhjqqqjjjjjjhhhhhhhhchchcccccch
 
 a blue bold
-b bold
-c dim
-d dim on panel
+b dim
+c dim on panel
+d ink on mauve bold
 e ink on yellow bold
 f line
-g on panel
-h on panel bold
-i on surface
-j on surface bold
-k on yellow
-l yellow
-m yellow bold
-n yellow on panel bold
-o yellow on surface
-p yellow on surface bold
+g on mauve
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l on yellow
+m yellow
+n yellow bold
+o yellow on panel bold
+p yellow on surface
+q yellow on surface bold

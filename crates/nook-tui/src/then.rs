@@ -1,4 +1,4 @@
-//! `then`, which is what a person can do about a task that needs them. What helps, in which order,
+//! What a person can do about a task that needs them. What helps, in which order,
 //! and what of it takes the task on is said by the [core](nook_protocol::cause). Here each gets its
 //! key, and what only this program can do comes after it.
 
@@ -14,8 +14,7 @@ use nook_protocol::task::{Task, TaskId};
 use crate::action::Action;
 use crate::app::App;
 use crate::details::{Details, Looked};
-use crate::dialog::name_of;
-use crate::parts::{Button, columns};
+use crate::parts::Button;
 use crate::reader::{Reading, Results};
 use crate::talk;
 use crate::theme::Hue;
@@ -73,42 +72,24 @@ impl By {
         }
     }
 
-    /// The large and the small button with its key in `keys`, and the color.
-    fn button(self, overview: &Task, reasons: usize, keys: &Keys) -> Option<(Button, Button, Hue)> {
-        let both = |action, large: &'static str, small: &'static str| {
-            let button = |name| Button::of(keys, action, name);
-            (button(large), button(small))
-        };
-        let ((large, small), hue) = match self {
-            Self::Act(action) => {
-                let large = Button::of(keys, action.key(), name_of(action, overview, reasons));
-                ((large, action.button(overview, keys)), action.hue())
-            }
-            Self::Talk if overview.has_open_talk() => (
-                both(KeyAction::Talk, "Go on talking", "go on talking"),
-                Hue::Mauve,
-            ),
-            Self::Talk => (
-                both(KeyAction::Talk, "Talk to the agent", "talk"),
-                Hue::Mauve,
-            ),
-            Self::NoMerge => {
-                let button = |is_small| Action::waiting_merge(overview, is_small, keys);
-                ((button(false)?, button(true)?), Hue::Green)
-            }
-            Self::Page => (both(KeyAction::Page, "Open on GitHub", "GitHub"), Hue::Blue),
+    /// The button with its key in `keys`, and its color.
+    fn button(self, overview: &Task, keys: &Keys) -> Option<(Button, Hue)> {
+        Some(match self {
+            Self::Act(action) => (action.button(overview, keys), action.hue()),
+            Self::Talk => (talk::button(overview, keys)?, Hue::Mauve),
+            Self::NoMerge => (Action::waiting_merge(overview, keys)?, Hue::Green),
+            Self::Page => (Button::of(keys, KeyAction::Page, "GitHub"), Hue::Blue),
             Self::Hand => return None,
-        };
-        Some((large, small, hue))
+        })
     }
 
-    /// Whether it is done less often, so that it has no large button unless it goes on.
+    /// Whether it is done less often, so that only the list has it unless it goes on.
     fn is_small(self, overview: &Task) -> bool {
         matches!(self, Self::Act(action) if action.is_small(overview))
     }
 }
 
-/// One thing behind `then`.
+/// One thing that can be done.
 #[derive(Debug)]
 struct Step {
     by: By,
@@ -116,7 +97,7 @@ struct Step {
     does: String,
 }
 
-/// What stands behind `then` for a task.
+/// What can be done about a task, the best first.
 pub(crate) struct Then<'a> {
     overview: &'a Task,
     steps: Vec<Step>,
@@ -125,16 +106,6 @@ pub(crate) struct Then<'a> {
     /// How many of the reasons the user has not seen.
     left: usize,
     keys: &'a Keys,
-}
-
-/// What an action does that the core does not name, because it helps for no cause. Only what has a
-/// large button says so.
-fn does(action: Action) -> &'static str {
-    match action {
-        Action::Stop => "stops the agent",
-        Action::Merge => "merges the pull request on GitHub",
-        _ => "opens a dialog that says what it does",
-    }
 }
 
 /// The actions that are offered for the task `overview`, for which `needs_you` says what helps.
@@ -203,28 +174,27 @@ impl<'a> Then<'a> {
                 }),
             }
         }
-        let instead = |by, does: &str| Step {
+        let instead = |by| Step {
             by,
             goes_on: false,
-            does: does.to_owned(),
+            does: String::new(),
         };
         let has = |steps: &[Step], by| steps.iter().any(|step| step.by == by);
         if can_talk(needs_you) && talk::is_possible(overview) && !has(&steps, By::Talk) {
             let at = steps.iter().take_while(|step| step.goes_on).count();
-            let does = "lets you talk with the agent about it";
-            steps.insert(at, instead(By::Talk, does));
+            steps.insert(at, instead(By::Talk));
         }
         for action in offered(overview, Some(needs_you)) {
             let by = By::Act(action).now(overview);
             if let Some(by) = by.filter(|&by| !has(&steps, by)) {
-                steps.push(instead(by, does(action)));
+                steps.push(instead(by));
             }
         }
         if Action::merge_waits(overview) {
-            steps.push(instead(By::NoMerge, "says why it cannot be merged now"));
+            steps.push(instead(By::NoMerge));
         }
         if has_page {
-            steps.push(instead(By::Page, "opens its page in the browser"));
+            steps.push(instead(By::Page));
         }
         if !steps.iter().any(|step| step.goes_on) {
             let nothing = Step {
@@ -243,9 +213,24 @@ impl<'a> Then<'a> {
         })
     }
 
-    /// The large and the small button of `step`, and their color.
-    fn button(&self, step: &Step) -> Option<(Button, Button, Hue)> {
-        step.by.button(self.overview, self.reasons, self.keys)
+    /// The button of `step` in a row with `room` columns left, and its color. That of an approval
+    /// says how much it is about and how much of that nobody has seen, as far as there is room.
+    fn button(&self, step: &Step, room: u16) -> Option<(Button, Hue)> {
+        let (button, hue) = step.by.button(self.overview, self.keys)?;
+        if step.by != By::Act(Action::Approve) {
+            return Some((button, hue));
+        }
+        let all = match self.reasons {
+            ..2 => "approve".to_owned(),
+            many => format!("approve all {many}"),
+        };
+        let unseen = match self.left {
+            0 => None,
+            left => Some(format!("{all}, {left} not looked at")),
+        };
+        let named = |name| Button::of(self.keys, KeyAction::Approve, name);
+        let whole = unseen.map(named).filter(|it| it.width() <= room);
+        Some((whole.unwrap_or_else(|| named(all)), hue))
     }
 
     fn goes_on(&self) -> impl Iterator<Item = &Step> {
@@ -253,165 +238,74 @@ impl<'a> Then<'a> {
     }
 
     /// What goes on, and what is not done less often.
-    fn large(&self) -> impl Iterator<Item = &Step> {
-        let is_large = |step: &&Step| step.goes_on || !step.by.is_small(self.overview);
-        self.steps.iter().filter(is_large)
+    fn main(&self) -> impl Iterator<Item = &Step> {
+        let is_main = |step: &&Step| step.goes_on || !step.by.is_small(self.overview);
+        self.steps.iter().filter(is_main)
     }
 
     /// What the state line says comes next.
     pub(crate) fn next(&self) -> String {
         let talks = self.steps.iter().any(|step| step.by == By::Talk);
         let first = self.goes_on().next();
-        first.map_or_else(String::new, |first| match self.button(first) {
-            _ if first.by == By::Act(Action::Approve) && talks => {
-                "approve goes on, talk goes back".to_owned()
+        first.map_or_else(String::new, |first| {
+            match first.by.button(self.overview, self.keys) {
+                _ if first.by == By::Act(Action::Approve) && talks => {
+                    "approve goes on, talk goes back".to_owned()
+                }
+                Some((button, ..)) if !button.label().is_empty() => {
+                    format!("{} {}", button.label(), first.does)
+                }
+                _ => first.does.clone(),
             }
-            Some((button, ..)) if !button.label().is_empty() => {
-                format!("{} {}", button.label(), first.does)
-            }
-            _ => first.does.clone(),
         })
     }
 
-    /// The large buttons, and below them what the one under the mouse does. `area` has two rows.
-    pub(crate) fn draw(&self, ui: &mut Ui<'_>, area: Rect) {
-        let theme = ui.theme();
-        let mut area = area.inset();
-        area.take_left(1);
-        let mut row = area.take_top(1);
-        ui.put_next(&mut row, "then", theme.bold(Hue::Text));
-        row.take_left(1);
-        let mut said: Vec<&str> = Vec::new();
-        let mut under_the_mouse = None;
-        let mut has_or = false;
+    /// Draws the main things from the left of `row` on, as far as there is room. Only the first one
+    /// is filled, and an approval only once every reason was seen.
+    pub(crate) fn draw(&self, ui: &mut Ui<'_>, row: &mut Rect) {
         let mut is_first = true;
-        for step in self.large() {
-            let button = self.button(step);
-            if !step.goes_on && !has_or {
-                let wanted = button.as_ref().map_or(0, |(large, ..)| large.width());
-                if row.width < wanted + 4 {
-                    break;
-                }
-                ui.put_next(&mut row, "or", theme.fg(Hue::Dim));
-                row.take_left(2);
-                has_or = true;
-            }
-            let Some((large, _, hue)) = button else {
+        for step in self.main() {
+            let Some((button, hue)) = self.button(step, row.width) else {
                 row.take_left(1);
-                let is_whole = self.sentence(ui, &mut row, step);
+                self.sentence(ui, row, step);
                 row.take_left(2);
-                said.extend((!is_whole).then_some(step.does.as_str()));
                 continue;
             };
             let is_held = step.by == By::Act(Action::Approve) && self.left > 0;
-            let large = match step.goes_on {
-                true if is_first && !is_held => large.filled(hue),
-                true => large.named(hue),
-                false => large,
+            let button = match step.goes_on {
+                true if is_first && !is_held => button.filled(hue),
+                true => button.named(hue),
+                false => button,
             };
             is_first = false;
-            let place = Rect {
-                width: large.width(),
-                ..row
-            };
-            if !ui.large_button(&mut row, &large) {
+            if !ui.button(row, &button) {
                 break;
             }
-            if ui.look.is_over(place) {
-                under_the_mouse = Some(step.does.as_str());
-            }
         }
-        area.take_left(6);
-        let decides = self.goes_on().any(|it| it.by == By::Act(Action::Approve));
-        if decides && self.left > 0 {
-            let text = format!("{} not looked at yet", self.left);
-            ui.put_next(&mut area, &text, theme.fg(Hue::Yellow));
-            area.take_left(2);
-        }
-        let below = under_the_mouse.map_or_else(|| said.join("  "), str::to_owned);
-        ui.put(area, &below, theme.fg(Hue::Dim));
     }
 
     /// Writes what `step` says into `row`, in at most half of it if something comes after it.
-    /// Returns whether that is all of it.
-    fn sentence(&self, ui: &mut Ui<'_>, row: &mut Rect, step: &Step) -> bool {
-        let style = ui.theme().fg(Hue::Text);
-        let mut part = row.take_left(self.room_of_a_sentence(row.width));
-        let left = part.width;
-        ui.put_next(&mut part, &step.does, style);
-        let used = left - part.width;
-        // What was not needed is there for what comes next.
-        row.x -= part.width;
-        row.width += part.width;
-        used == columns(&step.does)
-    }
-
-    fn room_of_a_sentence(&self, width: u16) -> u16 {
-        if self.steps.len() > 1 {
-            width / 2
+    fn sentence(&self, ui: &mut Ui<'_>, row: &mut Rect, step: &Step) {
+        let room = if self.steps.len() > 1 {
+            row.width / 2
         } else {
-            width
-        }
+            row.width
+        };
+        let part = Rect {
+            width: room,
+            ..*row
+        };
+        let said = ui.put(part, &step.does, ui.theme().fg(Hue::Text));
+        row.take_left(said.width);
     }
 
-    /// Whether [`Self::keys`] has room in `width` for all of the first thing that goes on.
-    pub(crate) fn fits(&self, width: u16) -> bool {
-        let room = width.saturating_sub(columns("then") + 2);
-        self.goes_on()
-            .next()
-            .is_some_and(|step| match self.button(step) {
-                Some((_, small, _)) => small.width() - 2 <= room,
-                None => columns(&step.does) <= self.room_of_a_sentence(room),
-            })
-    }
-
-    /// `then` with the keys of what goes on, from the left of `row` as far as there is room.
-    pub(crate) fn keys(&self, ui: &mut Ui<'_>, row: &mut Rect) {
-        let theme = ui.theme();
-        ui.put_next(row, "then", theme.bold(Hue::Text));
-        for step in self.goes_on() {
-            let Some((_, small, _)) = self.button(step) else {
-                row.take_left(2);
-                self.sentence(ui, row, step);
-                continue;
-            };
-            if row.width < small.width() {
-                break;
-            }
-            row.take_left(2);
-            put_key(ui, row, &small);
-        }
-    }
-
-    /// A small button for each main thing that has a key and can be done now, in the order of the
+    /// A button for each main thing that has a key and can be done now, in the order of the
     /// details.
     pub(crate) fn buttons(&self) -> Vec<Button> {
-        let can_be_done = self.large().filter(|step| step.by != By::NoMerge);
-        let buttons = can_be_done.filter_map(|step| self.button(step));
-        buttons.map(|(_, small, _)| small).collect()
+        let can_be_done = self.main().filter(|step| step.by != By::NoMerge);
+        let buttons = can_be_done.filter_map(|step| step.by.button(self.overview, self.keys));
+        buttons.map(|(button, _)| button).collect()
     }
-
-    /// The small buttons for what has no large one. Without `large` ones, that is everything but
-    /// what goes on.
-    pub(crate) fn small(&self, large: bool) -> Vec<Button> {
-        let is_here = |step: &&Step| !step.goes_on && (!large || step.by.is_small(self.overview));
-        let here = self.steps.iter().filter(is_here);
-        here.filter_map(|step| self.button(step))
-            .map(|(_, small, _)| small)
-            .collect()
-    }
-}
-
-/// The key and the name of `button` from the left of `row` on, without its ground.
-fn put_key(ui: &mut Ui<'_>, row: &mut Rect, button: &Button) {
-    let theme = ui.theme();
-    let at = row.take_left(button.width() - 2);
-    let mut text = at;
-    ui.put(text, button.label(), theme.bold(Hue::Yellow));
-    text.take_left(button.name_at());
-    let name = theme.marked(Hue::Text, ui.look.is_over(at));
-    ui.put(text, button.name(), name);
-    ui.hits.push((at, button.press().into()));
 }
 
 /// `task` with the tasks that it needs, also through others.

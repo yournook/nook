@@ -1,7 +1,7 @@
  app                                                 6 need you  4 of 4 running
  4 of 6  Delete accounts never confirmed             task 12 · #47 · 2h   ?   ✕
  ✓ agent ─ ✓ gates ─ - you ─ ? PR
- ? undecided  PR #40 was taken out of the merge queue: failed …  tab next task
+ ? undecided  PR #40 was taken out of the merge queue: failed checks
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ asked  from GitHub                                                           │
 │   #47 Delete accounts that were never confirmed                       claude │
@@ -19,53 +19,54 @@
 │                                                                              │
 │ checks on GitHub  ✓ test                                                     │
 │ review            none yet                                                   │
-╰─ all looked at  then  m merge ──────────────────────────────────── 1-6 of 9 ─╯
+╰─ all looked at ─────────────────────────────────────────────────── 1-6 of 9 ─╯
 
-  then  m merge   space more   q close   tab next   i talk   t resume
+  space more   q close   m merge   i talk   O GitHub   tab next      j k reason
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkohohhhhohhhokdkddkdkdddddddk
-.q.qq.q..qqqqqq.qqqqqqqq.qqqqq.qqqqqqqqq.............cccc.cc.c.ccc.c.cc..mum.mnm
-.f.fffff.i.f.fffff.i.c.ccc.i.q.qq...............................................
-kskssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmuuummmmmmmmmmmk
-pp.qqqq.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
-p.aaaaa..aaaa.aaaaaa...........................................................p
-p.......................................................................cccccc.p
-p.qqqq.qq..pp..c.cc.c..........................................................p
-pmtmuuuuuumuuuumuumuuumuumuuumuuuuumuuuuummeeeeeemeeeeeemmmmmmmmmmmmmmmmmmmmmmmp
-pmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
-p.aaaaa........................................................................p
-p...g.....................................................................cccc.p
-pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.c.c.cccc.pp
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhplclcclclcccccccl
+.r.rr.r..rrrrrr.rrrrrrrr.rrrrr.rrrrrrrrr.............bbbb.bb.b.bbb.b.bb..nvn.non
+.e.eeeee.i.e.eeeee.i.b.bbb.i.r.rr...............................................
+ltltttttttttllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+q.aaaaa..aaaa.aaaaaa...........................................................q
+q.......................................................................bbbbbb.q
+q.rrrr.rr..qq..b.bb.b..........................................................q
+qnunvvvvvvnvvvvnvvnvvvnvvnvvvnvvvvvnvvvvvnnddddddnddddddnnnnnnnnnnnnnnnnnnnnnnnq
+qnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq
+q.aaaaa........................................................................q
+q...f.....................................................................bbbb.q
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.b.b.bbbb.qq
 ii.aaaa.aaaaaaa.aaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-ijrrrrrrjrrrrjrrjrrrjrrjrrrjrrrrrjrrrrrrjrrrrrrjrrrrrrjjjjjjjjjjjjjjjjjjjjjjjjji
+iksssssskssssksskssskssksssksssssksssssskssssssksssssskkkkkkkkkkkkkkkkkkkkkkkkki
 i..............................................................................i
-i.ppppp.ppp.pp.ppp.ppppp.pppppp.ppppppp.pppp.ppppp.p.pppppp....................i
-i..............................................................................i
-i..............................................................................i
+i.qqqqq.qqq.qq.qqq.qqqqq.qqqqqq.qqqqqqq.qqqq.qqqqq.q.qqqqqq....................i
 i..............................................................................i
 i..............................................................................i
-ii.ccc.cccccc.cc..bbbb..q.......iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.ccc.cc.c.ii
+i..............................................................................i
+i..............................................................................i
+ii.bbb.bbbbbb.bb.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.bbb.bb.b.ii
 ................................................................................
-kkllllkkskkkkkkkkmuuuuummmmmmkmummmmmmmkmuuummmmmmkmummmmmmkmummmmmmmmkkkkkkkkkk
+lnvvvvvnnnnnnlnvnnnnnnnljgjgggggjlnvnnnnnnlnvnnnnnnnnlnvvvnnnnnnlllllclclccccccl
 
 a blue bold
-b bold
-c dim
-d dim on panel
-e dim on surface
-f green
-g green bold
+b dim
+c dim on panel
+d dim on surface
+e green
+f green bold
+g ink on green bold
 h ink on yellow bold
 i line
-j on note
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p yellow
-q yellow bold
-r yellow on note bold
-s yellow on panel bold
-t yellow on surface
-u yellow on surface bold
+j on green
+k on note
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q yellow
+r yellow bold
+s yellow on note bold
+t yellow on panel bold
+u yellow on surface
+v yellow on surface bold

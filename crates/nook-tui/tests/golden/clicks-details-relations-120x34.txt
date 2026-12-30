@@ -1,59 +1,53 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 .................................................................................................................bbb.aaa
 ........................................................................................................................
-........................................................................................................ccccccccccccccc.
-dddddddddddddddddddddddddddddddddddddddddddddd.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dggggggggggggggggggggggggggggggggggggggggggggd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe
-dddddddddddddddddddddddddddddddddddddddddddddd.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 ........................................................................................................................
-.iiiiiiiiiiii.aaaaaaaaa.cccccccccc.jjjjjjjjjj.kkkkkkkk..........llllllll................................................
+cccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cffffffffffffffffffffffffffffffffffffffffffffc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cggggggggggggggggggggggggggggggggggggggggggggc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+........................................................................................................................
+.hhhhhhhhhhhh.aaaaaaaaa.iiiiiiiiii......................................................................................
 
 a click: no details
   wheel: 
 b click: help Some(Decisions)
   wheel: 
-c click: chosen Some(TaskId(6)); details of 6; item None; text from None
-  wheel: 
-d click: 
+c click: 
   wheel: item Some(1)
-e click: pane Text
+d click: pane Text
   wheel: 
-f click: pane Text; selects Some(Text)
+e click: pane Text; selects Some(Text)
   wheel: 
-g click: details of 2; item None; text from None
+f click: details of 2; item None; text from None
   wheel: item Some(1)
-h click: details of 5; item None; text from None
+g click: details of 5; item None; text from None
   wheel: item Some(1)
-i click: menu Some(0)
+h click: menu Some(0)
   wheel: 
-j click: form Some(Act(Change, TaskId(3)))
-  wheel: 
-k click: form Some(Act(Prompt, TaskId(3)))
-  wheel: 
-l click: form Some(Act(Drop, TaskId(3)))
+i click: chosen Some(TaskId(6)); details of 6; item None; text from None
   wheel: 

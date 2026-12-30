@@ -1,49 +1,49 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 .....................................................bbb.aaa
 ............................................................
-............................................ccccccccccccccc.
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dffffffffffffffffffffffffffffffffffffffffffffffffffffffffffd
-dggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 ............................................................
-.jjjjjjjjjjjj.aaaaaaaaa.cccccccccc.kkkkkkkkk.llllllll.......
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
+cffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
+............................................................
+.iiiiiiiiiiii.aaaaaaaaa.jjjjjjjjj.kkkkkkkk.llllllllll.......
 
 a click: no details
   wheel: 
 b click: help Some(Decisions)
   wheel: 
-c click: chosen Some(TaskId(18)); details of 18; item None; text from None
-  wheel: 
-d click: 
+c click: 
   wheel: item Some(2); text from None
-e click: item Some(0)
+d click: item Some(0)
   wheel: item Some(2); text from None
-f click: item Some(2); text from None
+e click: item Some(2); text from None
   wheel: item Some(2); text from None
-g click: item Some(3); text from None
+f click: item Some(3); text from None
   wheel: item Some(2); text from None
-h click: pane Text
+g click: pane Text
   wheel: text from Some((5, 30))
-i click: pane Text; selects Some(Text)
+h click: pane Text; selects Some(Text)
   wheel: text from Some((5, 30))
-j click: menu Some(0)
+i click: menu Some(0)
   wheel: 
-k click: form Some(Act(Merge, TaskId(12))); asks for ["MergePlan"]
+j click: form Some(Act(Merge, TaskId(12))); asks for ["MergePlan"]
   wheel: 
-l click: bottom Message("Starting a conversation about task 12."); asks for ["Talk"]
+k click: bottom Message("Starting a conversation about task 12."); asks for ["Talk"]
+  wheel: 
+l click: bottom Done { text: "Opening PR #40 in the browser.", since: None }; asks for ["Open"]
   wheel: 

@@ -19,23 +19,23 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰─ all looked at  then  D drop ────────────────────────────────────────────────╯
+╰─ all looked at ──────────────────────────────────────────────────────────────╯
 
-  then  D drop   space more   q close   C change   E edit   O GitHub   o task
+  space more   q close   D drop   O GitHub     j k reason  ctrl+d ctrl+u scroll
 --- looks
-ghhhggggggggggggggggggggggggggggggggggggggggggggggggkekeeeekeeekgdgddgdgdddddddg
-.m.mm.m..mmmmmm.mmmmmmmm.mmmmm.mmmmmmmmm.............cccc.cc.c.ccc.c.cc..ipi.iji
-.c.ccccc.f.c.ccccc.f.m.mmm.f.c.cc.....c.ccccc.ccc.cccc.ccc.ccc.ccccc.ccc.cccccc.
-gngnnnnngggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
-ll.mmmm.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-l.aaaaa..aaaa.aaaaaa...........................................................l
-l.......................................................................cccccc.l
-l.mmmm.mm..ll..c.cc.c..........................................................l
-lioipppippppipppppppipppippppppipppppppipipppppiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiil
-l.aaaa.aaaaaaa..aaaaaa.........................................................l
-l..............................................................................l
-l.aaaa.........................................................................l
-llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.c.c.cccc.ll
+ghhhggggggggggggggggggggggggggggggggggggggggggggggggleleeeeleeelgcgccgcgcccccccg
+.n.nn.n..nnnnnn.nnnnnnnn.nnnnn.nnnnnnnnn.............bbbb.bb.b.bbb.b.bb..jqj.jkj
+.b.bbbbb.f.b.bbbbb.f.n.nnn.f.b.bb.....b.bbbbb.bbb.bbbb.bbb.bbb.bbbbb.bbb.bbbbbb.
+gogooooogggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
+mm.nnnn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+m.aaaaa..aaaa.aaaaaa...........................................................m
+m.......................................................................bbbbbb.m
+m.nnnn.nn..mm..b.bb.b..........................................................m
+mjpjqqqjqqqqjqqqqqqqjqqqjqqqqqqjqqqqqqqjqjqqqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjm
+m.aaaa.aaaaaaa..aaaaaa.........................................................m
+m..............................................................................m
+m.aaaa.........................................................................m
+mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.b.b.bbbb.mm
 ff.aaa.aaaa.aaaaaaa.aaa.aaaaaa.aaaaaaa.a.aaaaa.fffffffffffffffffffffffffffffffff
 f..............................................................................f
 f..............................................................................f
@@ -44,23 +44,24 @@ f..............................................................................f
 f..............................................................................f
 f..............................................................................f
 f..............................................................................f
-ff.ccc.cccccc.cc..bbbb..m......fffffffffffffffffffffffffffffffffffffffffffffffff
+ff.bbb.bbbbbb.bb.fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 ................................................................................
-gghhhhggngggggggipppppiiiiiigipiiiiiiigipiiiiiiiigipiiiiiigipiiiiiiiigipiiiiiigg
+gjqqqqqjjjjjjgjqjjjjjjjgididdddigjqjjjjjjjjggggcgcgccccccggccccccgccccccgccccccg
 
 a blue bold
-b bold
-c dim
-d dim on panel
+b dim
+c dim on panel
+d ink on red bold
 e ink on yellow bold
 f line
 g on panel
 h on panel bold
-i on surface
-j on surface bold
-k on yellow
-l yellow
-m yellow bold
-n yellow on panel bold
-o yellow on surface
-p yellow on surface bold
+i on red
+j on surface
+k on surface bold
+l on yellow
+m yellow
+n yellow bold
+o yellow on panel bold
+p yellow on surface
+q yellow on surface bold

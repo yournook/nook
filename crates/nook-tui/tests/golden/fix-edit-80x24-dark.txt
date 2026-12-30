@@ -21,50 +21,51 @@
 │ ╰──────────────────────────────────────────────────────────────────────────╯ │
 ╰─ next ● CI failed  pull request #40 ───────────────────────────── 1-6 of 12 ─╯
 
-  then  f fix   space more   q close   tab next   i talk   t resume  j k reason
+  space more   q close   f fix   i talk   m merge, not yet   O GitHub
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhpleleeleleeeeeeel
-.r.rr.r..rrrrrr.rrrrrrrr.rrrrr.rrrrrrrrr.............dddd.dd.d.ddd.d.dd..ntn.non
-.f.fffff.i.f.fffff.i.d.ddd.i.r.rr........d.dddd.ddd.ddddd.ddddd.ddd.dddd.dddddd.
-lsaalbbblbblbbbblaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaanonaanl
-qqalmmmmmmmmlmmmmlmmmmlllllllllllllllllllllllllllllllllllllllllllllllllllllllaqq
-q.almmlmmmmmmmlmmmmlllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
-q.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
-q.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
-qnalnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlanq
-qnalnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlanq
-q.alnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnla.q
-q.alnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnla.q
-qqalnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlaqq
-iialnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlaii
-ikalnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlaki
-i.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.i
-i.allllllllljggggggjlnnnnnnnlnnnnnnnllllllllllllllllllllllllllllllllllllllllla.i
-i.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.i
-i.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.i
-i.aljgggggjgggjlntttnnnnnnnnlleeeeeeleeeleeeelleeeleeeelllllllllllllllllllllla.i
-i.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.i
-ii.dddd.q.cc.cccccc...................iiiiiiiiiiiiiiiiiiiiiiiiiiiii.ddd.dd.dd.ii
+mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqiqiiiiqiiiqmemeememeeeeeeem
+.s.ss.s..ssssss.ssssssss.sssss.sssssssss.............dddd.dd.d.ddd.d.dd..ouo.opo
+.g.ggggg.j.g.ggggg.j.d.ddd.j.s.ss........d.dddd.ddd.ddddd.ddddd.ddd.dddd.dddddd.
+mtaambbbmbbmbbbbmaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaopoaamm
+rramnnnnnnnnmnnnnmnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmarr
+r.amnnmnnnnnnnmnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.r
+r.ammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.r
+r.ammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.r
+roamoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomaor
+roamoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomaor
+r.amooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooma.r
+r.amooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooma.r
+rramoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomarr
+jjamoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomajj
+jlamoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomalj
+j.ammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.j
+j.ammmmmmmmmkhhhhhhkmooooooomooooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.j
+j.ammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.j
+j.ammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.j
+j.amkhhhhhkhhhkmouuuoooooooommeeeeeemeeemeeeemmeeemeeeemmmmmmmmmmmmmmmmmmmmmma.j
+j.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.j
+jj.dddd.r.cc.cccccc...................jjjjjjjjjjjjjjjjjjjjjjjjjjjjj.ddd.dd.dd.jj
 ................................................................................
-llmmmmllsllllllntttttnnnnnnlntnnnnnnnlntttnnnnnnlntnnnnnnlntnnnnnnnnleleleeeeeel
+mouuuuuoooooomouooooooomkhkhhhkmouoooooomofoffffffofffofffomouoooooooommmmmmmmmm
 
 a blue on panel
 b blue on panel bold
 c bold
 d dim
 e dim on panel
-f green
-g ink on blue bold
-h ink on yellow bold
-i line
-j on blue
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q yellow
-r yellow bold
-s yellow on panel bold
-t yellow on surface bold
+f dim on surface
+g green
+h ink on blue bold
+i ink on yellow bold
+j line
+k on blue
+l on note
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r yellow
+s yellow bold
+t yellow on panel bold
+u yellow on surface bold

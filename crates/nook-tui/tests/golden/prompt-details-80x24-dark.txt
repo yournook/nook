@@ -21,7 +21,7 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
-  space more   q close   f fix   i talk   t resume   T retry   E add   j k move
+  space more   q close   f fix   i talk   t resume   T retry   e stderr
 --- looks
 hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhdddddddhdddddhdddhhdhddhdhdddddddh
 .m..mmmm.mmm.mmmmmm.mmmmmmm................................cccc.c.c.ccc..jpj.jkj
@@ -46,7 +46,7 @@ g..............................................................................g
 g..............................................................................g
 gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 ................................................................................
-hjpppppjjjjjjhjpjjjjjjjhjpjjjjjhjpjjjjjjhjpjjjjjjjjhjpjjjjjjjhjpjjjjjhhdhdhddddh
+hjpppppjjjjjjhjpjjjjjjjhjpjjjjjhjpjjjjjjhjpjjjjjjjjhjpjjjjjjjhjpjjjjjjjjhhhhhhhh
 
 a blue bold
 b blue on surface

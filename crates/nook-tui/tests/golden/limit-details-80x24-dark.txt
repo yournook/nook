@@ -21,7 +21,7 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
-  space more   q close   i talk   t resume   T retry   E add   s no resume
+  space more   q close   i talk   t resume   T retry                   j k move
 --- looks
 fgggffffffffffffffffffffffffffffffffffffffffffdddddddfdddddfdddffdfddfdfdddddddf
 .k..kkkk.kkk.kkkkkk.kkkkkkk.................................cccc.c.c.cc..hmh.hih
@@ -46,7 +46,7 @@ e..............................................................................e
 e..............................................................................e
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 ................................................................................
-fhmmmmmhhhhhhfhmhhhhhhhfhmhhhhhhfhmhhhhhhhhfhmhhhhhhhfhmhhhhhfhmhhhhhhhhhhhfffff
+fhmmmmmhhhhhhfhmhhhhhhhfhmhhhhhhfhmhhhhhhhhfhmhhhhhhhffffffffffffffffffdfdfddddf
 
 a blue bold
 b blue on surface

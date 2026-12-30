@@ -1,7 +1,7 @@
  app                                                 5 need you  4 of 4 running
  ✓  Delete accounts never confirmed                  task 12 · #47 · 2h   ?   ✕
  ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                       it cannot be merged yet
- ✓ ready  PR #40 ▸ checks run                                    tab next task
+ ✓ ready  PR #40 ▸ checks run
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ asked  from GitHub                                                           │
 │   #47 Delete accounts that were never confirmed                       claude │
@@ -21,12 +21,12 @@
 │                                                                              │
 ╰─────────────────────────────────────────────────────────────────── 1-7 of 9 ─╯
 
-  space more   q close   tab next   i talk   m no merge   X close PR   j k move
+  space more   q close   i talk   m merge, not yet   O GitHub   tab next
 --- looks
 lmmmllllllllllllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjpleleeleleeeeeeel
 .h..hhhhhh.hhhhhhhh.hhhhh.hhhhhhhhh..................dddd.dd.d.ddd.d.dd..nqn.non
 .g.ggggg.k.g.ggggg.k.d.ddd.k.a.aa.......................dd.dddddd.dd.dddddd.ddd.
-liliiiiillllllllllllllllllllllllllllllllllllllllllllllllllllllllnqqqnnnnnnnnnnnl
+liliiiiillllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
 gg.hhhh.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 g.bbbbb..bbbb.bbbbbb...........................................................g
 g.......................................................................dddddd.g
@@ -46,7 +46,7 @@ k..............................................................................k
 k..............................................................................k
 kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.ddd.dd.d.kk
 ................................................................................
-lnqqqqqnnnnnnlnqnnnnnnnlnqqqnnnnnnlnqnnnnnnlnfnffnfffffnlnqnnnnnnnnnnlleleleeeel
+lnqqqqqnnnnnnlnqnnnnnnnlnqnnnnnnlnfnffffffnfffnfffnlnqnnnnnnnnlnqqqnnnnnnlllllll
 
 a blue
 b blue bold

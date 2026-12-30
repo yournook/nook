@@ -1,7 +1,7 @@
  app                                                 3 need you  4 of 4 running
  ·  Sort the results by date                               task 21 · 2m   ?   ✕
  ✓ agent ─ · gates ─ · you ─ · PR               next: you, if anything is found
- · the gates wait  mutants waits for task 19 of web              tab next task
+ · the gates wait  mutants waits for task 19 of web
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ asked                                                                        │
 │ ▸ Sort the results by date                                            claude │
@@ -21,12 +21,12 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
-  space more   q close   tab next   s stop   o task                    j k move
+  space more   q close   s stop   tab next       j k move  ctrl+d ctrl+u scroll
 --- looks
 nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
 .d..dddd.ddd.ddddddd.dd.dddd...............................ffff.ff.f.ff..psp.pqp
 .j.jjjjj.m.f.fffff.m.f.fff.m.f.ff...............fffff.ffff.ff.ffffffff.ff.fffff.
-neneeeneeeeeneeeennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpssspppppppppppn
+neneeeneeeeeneeeennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
 cc.dddd.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 c.aaaaa........................................................................c
 cpbpqqqqpqqqpqqqqqqqpqqpqqqqppppppppppppppppppppppppppppppppppppppppppppiiiiiipc
@@ -46,7 +46,7 @@ m..............................................................................m
 m..............................................................................m
 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
 ................................................................................
-npsssssppppppnpspppppppnpsssppppppnpsppppppnpsppppppnnnnnnnnnnnnnnnnnnnhnhnhhhhn
+npsssssppppppnpspppppppnpsppppppnpsssppppppnnnnnnhnhnhhhhnnhhhhhhnhhhhhhnhhhhhhn
 
 a blue bold
 b blue on surface

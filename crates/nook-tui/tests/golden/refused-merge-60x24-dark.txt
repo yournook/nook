@@ -21,12 +21,12 @@
 │ │  enter merge   esc cancel   ← → another way          │ │
 ╰─╰──────────────────────────────────────────────────────╯─╯
 
-  space more   q close   tab next   m merge   i talk
+  space more   q close   m merge   i talk   O GitHub
 --- looks
 mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmqiqiiiiqiiiqmbmbbmbmbbbbbbbm
 .deemfffffmffffmfffffffmffffmeeeeeeeeeeeeeeeeeeeeeeeeopoeepo
 .cemnnnmnnnmnnnmnnnnnnmnnmnnnmnnnnnnmmmmmmmmmmmmmmmmmmmmmea.
-mfemmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmeom
+mfemmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmemm
 ccemmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmecc
 c.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.c
 c.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.c
@@ -46,7 +46,7 @@ j.emmrrrrrrmrrrmrrmrrrrrrrmrrrmmmmmmmmmmmmmmmmmmmmmmmmmmme.j
 j.emlhhhhhlhhhhhlmotttoooooooommbmbmbbbbbbbmbbbmmmmmmmmmme.j
 jjeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeejj
 ............................................................
-motttttoooooomotooooooomotttoooooomotooooooomotoooooommmmmmm
+motttttoooooomotooooooomotooooooomotoooooomotoooooooommmmmmm
 
 a dim
 b dim on panel

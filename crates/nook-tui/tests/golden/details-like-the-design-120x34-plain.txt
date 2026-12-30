@@ -27,11 +27,11 @@
 │   ccccccc Remove the old login form        │ │                                                                       │
 │ changes  6 files                           │ │                                                                       │
 │   docs/spec/auth.md                  +2 -2 │ │                                                                       │
-╰───────────────────────────────── ↓ 8 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ────────────────╯
-  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
-        4 not looked at yet
+│   src/auth/limit.rs                 +84 -0 │ │                                                                       │
+│   src/auth/login.rs                 +12 -5 │ │                                                                       │
+╰───────────────────────────────── ↓ 6 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ────────────────╯
 
-  space more   q close   tab next   t resume   c recheck   o task   D drop     j k reason  ctrl+d ctrl+u scroll  / find
+  space more   q close   a approve all 5, 4 not looked at   r reject   i talk   O GitHub   tab next          j k reason
 --- looks
 .aaa........................................................................................dbdbbbbdbbbd.c.cc.c.ccccccc.
 .a.aa.a..aaa.aaaa.aaaaaaaa.aa.aaa.aaaaa.aaaaaaaa............................................cccc.cc.c.ccc.c.ccc...a...a.
@@ -62,11 +62,11 @@ a............................................a.c................................
 a............................................a.c.......................................................................c
 a.aaaaaaa..a.aaaaa...........................a.c.......................................................................c
 a......................................cc.cc.a.c.......................................................................c
+a.....................................ccc.cc.a.c.......................................................................c
+a.....................................ccc.cc.a.c.......................................................................c
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.c.c.cccc.aa.cc.cccc...aaaaaaaaa.aaaa.aaaaaaa........................ccccccccccccccccc
-..aaaa..a.aaaaaaa.aaa.a....a.aaaaaa...cc...a......................a.....................................................
 ........................................................................................................................
-........................................................................................................................
-..aaaaa........a.........aaa........a..........a...........a........a..........c.c.cccccc..cccccc.cccccc.cccccc..c.cccc.
+..aaaaa........a.........a.aaaaaaa.aaa.aa.a.aaa.aaaaaa.aa...a.aaaaaa...a........a..........aaa...............c.c.cccccc.
 
 a bold
 b bold | reversed

@@ -21,32 +21,32 @@
 │                                                          │
 ╰─ next ● protected file changed  …y_login.rs ─ 6-9 of 11 ─╯
 
-  then  a approve  r reject   space more   q close
+  space more   q close   a approve all 5, 4 not looked at
 --- looks
-lddlrrrrrlrldlmmmlllllllllllllllphphhhhphhhpldlddldldddddddl
-.qq.qqqqqqqqqq.qq.qqqqqq.qqqqqq.qqqqqq.qqqq.qqqqqqq.qq.qqqqq
-.t.tt.t..ttt.tttt.tttttttt.ttt..cccc.cc.c.ccc.c.ccc..nxn.non
-.f.fffff.i.q.qqqqq.i.t.ttt.i.c.cc...........................
-lvlvvvvvvvvvllllllllllllllllllllllllllllllllllllllllllllllll
-ss.tttt.ssssssssssssssssssssssssssssssssssssssssssssssssssss
-s.aaaaa..aaaa.aaaaaa.......................................s
-s...................................................cccccc.s
-s.tttt.tt..ssiiiiiiii..c.cc.c..............................s
-snwnxxxxxxxxxnxxxxnxxxxxxxnneeeeeneeeneeeeeeeeneeneeeeeennns
-snnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnns
-s.s.ttttttttt.tttt.ttttttt..ccccc.ccc.ccc.ccccccc..........s
-s..........................................................s
-sssssssssssssssssssssssssssssssssssssssssssssss.c.cc.cccc.ss
-ii.aaaaaaaaaaaaaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-ikuuuuuuuuukuuuukuuuuuuuukuuuuukuuukuuuuuuuukuukuuuuuukkkkki
-itggggggjggjggggggjggggggggjggjgjgggggggjgggggggjggggggggj.i
-i.gggjgggggggjgggjgjgggggggjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.i
-i..........................................................i
-i..........................................................i
-i..........................................................i
-ii.cccc.s.bbbbbbbbb.bbbb.bbbbbbb..............i.ccc.cc.cc.ii
+mddmsssssmsmdmnnnmmmmmmmmmmmmmmmqiqiiiiqiiiqmdmddmdmdddddddm
+.rr.rrrrrrrrrr.rr.rrrrrr.rrrrrr.rrrrrr.rrrr.rrrrrrr.rr.rrrrr
+.u.uu.u..uuu.uuuu.uuuuuuuu.uuu..cccc.cc.c.ccc.c.ccc..oyo.opo
+.f.fffff.j.r.rrrrr.j.u.uuu.j.c.cc...........................
+mwmwwwwwwwwwmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+tt.uuuu.tttttttttttttttttttttttttttttttttttttttttttttttttttt
+t.aaaaa..aaaa.aaaaaa.......................................t
+t...................................................cccccc.t
+t.uuuu.uu..ttjjjjjjjj..c.cc.c..............................t
+toxoyyyyyyyyyoyyyyoyyyyyyyooeeeeeoeeeoeeeeeeeeoeeoeeeeeeooot
+toooooooooooooooooooooooooooooooooooooooooooooooooooooooooot
+t.t.uuuuuuuuu.uuuu.uuuuuuu..ccccc.ccc.ccc.ccccccc..........t
+t..........................................................t
+ttttttttttttttttttttttttttttttttttttttttttttttt.c.cc.cccc.tt
+jj.aaaaaaaaaaaaaaaaa.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+jlvvvvvvvvvlvvvvlvvvvvvvvlvvvvvlvvvlvvvvvvvvlvvlvvvvvvlllllj
+juggggggkggkggggggkggggggggkggkgkgggggggkgggggggkggggggggk.j
+j.gggkgggggggkgggkgkgggggggkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.j
+j..........................................................j
+j..........................................................j
+j..........................................................j
+jj.cccc.t.bbbbbbbbb.bbbb.bbbbbbb..............j.ccc.cc.cc.jj
 ............................................................
-llmmmmllvllllllllllvlllllllllnxxxxxnnnnnnlnxnnnnnnnlllllllll
+moyyyyyoooooomoyooooooomoyohhhhhhhohhhohhohohhhohhhhhhohhomm
 
 a blue bold
 b bold
@@ -55,20 +55,21 @@ d dim on panel
 e dim on surface
 f green
 g green on added
-h ink on yellow bold
-i line
-j on added
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red bold
-r red on panel bold
-s yellow
-t yellow bold
-u yellow on note bold
-v yellow on panel bold
-w yellow on surface
-x yellow on surface bold
+h green on surface bold
+i ink on yellow bold
+j line
+k on added
+l on note
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r red bold
+s red on panel bold
+t yellow
+u yellow bold
+v yellow on note bold
+w yellow on panel bold
+x yellow on surface
+y yellow on surface bold

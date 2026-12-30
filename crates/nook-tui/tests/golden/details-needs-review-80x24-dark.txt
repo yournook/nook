@@ -21,32 +21,32 @@
 │                                                                              │
 ╰─ next ● high risk  crates/server/src/authentication/session/login.rs ────────╯
 
-  then  a approve  r reject   space more   q close   tab next   i talk
+  space more   q close   a approve all 4, 3 not looked at   r reject   i talk
 --- looks
-mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmririiiiriiirmemeememeeeeeeem
-.v.vv.v..vvvv.vvvvvv.vv...................................dddd.dd.d.ddd..pzp.pqp
-.g.ggggg.j.s.sssss.j.v.vvv.j.d.dd...............ddddddd.dddd.ddd.dddd.dddd.dddd.
-mxmxxxxxxxxxmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-uu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
-u.aaaaa........................................................................u
-u.......................................................................dddddd.u
-u.vvvv.vv..uujjjjjj..d.dd.d....................................................u
-upypzzzzzzzzzpzzzzpzzzzzzzppfffpfffffpfffpfffffffffppppppppppppppppppppppppppppu
-uppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppu
-u.u.vvvv.vvvv..ddddddd.dd......................................................u
-u..............................................................................u
-uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.d.dd.dddd.uu
-jj.aaaaaaaaaaaaaa.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-jlwwwwwwwwwlwwwwlwwwwwwwwlwwwlwwwwwlwwwlwwwwwwwwwllllllllllllllllllllllllllllllj
-j.aaaa.aaaaaaaaaaaaaa..........................................................j
-j.cc.cccc.cccc.cc.cc.c.........................................................j
-j..............................................................................j
-j.ttttotttottttooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.j
-j.hhhhkhhhkhhhhkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.j
-j..............................................................................j
-jj.dddd.u.bbbb.bbbb....................................................jjjjjjjjj
+nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnsjsjjjjsjjjsneneeneneeeeeeen
+.x.xx.x..xxxx.xxxxxx.xx...................................dddd.dd.d.ddd..qBq.qrq
+.g.ggggg.k.t.ttttt.k.x.xxx.k.d.dd...............ddddddd.dddd.ddd.dddd.dddd.dddd.
+nznzzzzzzzzznnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+ww.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+w.aaaaa........................................................................w
+w.......................................................................dddddd.w
+w.xxxx.xx..wwkkkkkk..d.dd.d....................................................w
+wqAqBBBBBBBBBqBBBBqBBBBBBBqqfffqfffffqfffqfffffffffqqqqqqqqqqqqqqqqqqqqqqqqqqqqw
+wqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqw
+w.w.xxxx.xxxx..ddddddd.dd......................................................w
+w..............................................................................w
+wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.d.dd.dddd.ww
+kk.aaaaaaaaaaaaaa.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kmyyyyyyyyymyyyymyyyyyyyymyyymyyyyymyyymyyyyyyyyymmmmmmmmmmmmmmmmmmmmmmmmmmmmmmk
+k.aaaa.aaaaaaaaaaaaaa..........................................................k
+k.cc.cccc.cccc.cc.cc.c.........................................................k
+k..............................................................................k
+k.uuuupuuupuuuuppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.k
+k.hhhhlhhhlhhhhlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.k
+k..............................................................................k
+kk.dddd.w.bbbb.bbbb....................................................kkkkkkkkk
 ................................................................................
-mmnnnnmmxmmmmmmmmmmxmmmmmmmmmpzzzzzppppppmpzpppppppmpzzzppppppmpzppppppmmmmmmmmm
+nqBBBBBqqqqqqnqBqqqqqqqnqBqiiiiiiiqiiiqiiqiqiiiqiiiiiiqiiqnqBqvvvvvvqnqBqqqqqqnn
 
 a blue bold
 b bold
@@ -56,21 +56,23 @@ e dim on panel
 f dim on surface
 g green
 h green on added
-i ink on yellow bold
-j line
-k on added
-l on note
-m on panel
-n on panel bold
-o on removed
-p on surface
-q on surface bold
-r on yellow
-s red bold
-t red on removed
-u yellow
-v yellow bold
-w yellow on note bold
-x yellow on panel bold
-y yellow on surface
-z yellow on surface bold
+i green on surface bold
+j ink on yellow bold
+k line
+l on added
+m on note
+n on panel
+o on panel bold
+p on removed
+q on surface
+r on surface bold
+s on yellow
+t red bold
+u red on removed
+v red on surface bold
+w yellow
+x yellow bold
+y yellow on note bold
+z yellow on panel bold
+A yellow on surface
+B yellow on surface bold

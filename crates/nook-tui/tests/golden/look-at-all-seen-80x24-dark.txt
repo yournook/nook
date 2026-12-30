@@ -19,54 +19,56 @@
 │ test login_works ... ok                                                      │
 │                                                                              │
 │ error: test failed, to rerun pass `--lib`                                    │
-╰─ all looked at  then  a approve  r reject ───────────────────── 13-18 of 18 ─╯
+╰─ all looked at ──────────────────────────────────────────────── 13-18 of 18 ─╯
 
-  then  a approve  r reject   space more   q back   tab next   i talk
+  space more   q back   a approve all 5   r reject   i talk   O GitHub
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkohohhhhohhhokekeekekeeeeeeek
-.r.rr.r..rrr.rrrr.rrrrrrrr.rr.rrr.rrrrr.rrrrrrrr....dddd.dd.d.ddd.d.ddd..mvm.mnm
-.g.ggggg.i.q.qqqqq.i.r.rrr.i.d.dd...............ddddddd.dddd.ddd.dddd.dddd.dddd.
-ktktttttttttkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-ii.rrrr.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhpldlddldldddddddl
+.t.tt.t..ttt.tttt.tttttttt.tt.ttt.ttttt.tttttttt....cccc.cc.c.ccc.c.ccc..nxn.non
+.f.fffff.i.r.rrrrr.i.t.ttt.i.c.cc...............ccccccc.cccc.ccc.cccc.cccc.cccc.
+lvlvvvvvvvvvllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+ii.tttt.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 i..............................................................................i
-i.d.rrrr.rrrr..d.dddddddddd.ddddddd............................................i
+i.c.tttt.tttt..c.cccccccccc.ccccccc............................................i
 i..............................................................................i
-i.d.rrrr.rrr.rrrrrr..ddddddddd.dddd.dddd.d.....................................i
+i.c.tttt.ttt.tttttt..ccccccccc.cccc.cccc.c.....................................i
 i..............................................................................i
-imumvvvvvvmvvvvvvvmmfffffmffffmffffmfffmfffffffmffffffmfffmmmmmmmmmmmmmmmmmmmmmi
-immmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmi
-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.d.d..d.dd.dddd.ii
+inwnxxxxxxnxxxxxxxnneeeeeneeeeneeeeneeeneeeeeeeneeeeeeneeennnnnnnnnnnnnnnnnnnnni
+innnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnni
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.c.c..c.cc.cccc.ii
 aa.bbb.bb.bbbbb.bbbbbbbb.bbbbbb.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-ajssssssjssssssssjsssssjssssjssssjsssjsssssssjssssssjsssjjjjjjjjjjjjjjjjjjjjjjja
+akuuuuuukuuuuuuuukuuuuukuuuukuuuukuuukuuuuuuukuuuuuukuuukkkkkkkkkkkkkkkkkkkkkkka
 a..............................................................................a
 a..............................................................................a
-a.pppp.ppppppppppppppppppp.ppp.pppppp..........................................a
+a.qqqq.qqqqqqqqqqqqqqqqqqq.qqq.qqqqqq..........................................a
 a..............................................................................a
 a..............................................................................a
-a.pppppp.pppp.ppppppp.pp.ppppp.pppp.ppppppp....................................a
-aa.ddd.dddddd.dd..cccc..r..........r........aaaaaaaaaaaaaaaaaaaaa.ddddd.dd.dd.aa
+a.qqqqqq.qqqq.qqqqqqq.qq.qqqqq.qqqq.qqqqqqq....................................a
+aa.ccc.cccccc.cc.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.ccccc.cc.cc.aa
 ................................................................................
-kkllllkktkkkkkkkkkktkkkkkkkkkmvvvvvmmmmmmkmvmmmmmmkmvvvmmmmmmkmvmmmmmmkkkkkkkkkk
+lnxxxxxnnnnnnlnxnnnnnnljgjgggggggjgggjgjlnxnssssssnlnxnnnnnnlnxnnnnnnnnlllllllll
 
 a blue
 b blue bold
-c bold
-d dim
-e dim on panel
-f dim on surface
-g green
+c dim
+d dim on panel
+e dim on surface
+f green
+g ink on green bold
 h ink on yellow bold
 i line
-j on note
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r yellow bold
-s yellow on note bold
-t yellow on panel bold
-u yellow on surface
-v yellow on surface bold
+j on green
+k on note
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r red bold
+s red on surface bold
+t yellow bold
+u yellow on note bold
+v yellow on panel bold
+w yellow on surface
+x yellow on surface bold

@@ -21,32 +21,32 @@
 │                                                          │
 ╰─ next ● protected file changed  tests/legacy_login.rs ───╯
 
-  then  a approve  r reject   space more   q close
+  space more   q close   a approve all 5, 4 not looked at
 --- looks
-lmmmllllllllllllllllllllllllllllrhrhhhhrhhhrldlddldldddddddl
-.x.xx.x..xxx.xxxx.xxxxxxxx.xxx..cccc.cc.c.ccc.c.ccc..pzp.pqp
-.e.eeeee.i.s.sssss.i.x.xxx.i.c.cc...........................
-lylyyyyyyyyyllllllllllllllllllllllllllllllllllllllllllllllll
-ww.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
-w.aaaaa..aaaa.aaaaaa.......................................w
-w.ttluuuuuuluuuuluultttttttttttttttttttttttttttttttttpqptt.w
-w.tlmmmlmmmmlmmmmmmmmlmmlmmmlmmmmmlmmmmmmmmllllllllllllllt.w
-wptlllllllllllllllllllllllllllllllllllllllllllllllllllllltpw
-wptlllllllllllllllllllllllllllllllllllllllllllllllllllllltpw
-w.tlpppppppppppppppppppppppppppppppppppppppppppppppppppplt.w
-w.tlpppppppppppppppppppppppppppppppppppppppppppppppppppplt.w
-wwtlppppppppppppppppppppppppppppppppppppppppppppppppppppltww
-iitlllllllllllllllllllllllllllllllllllllllllllllllllllllltii
-iktlllllllllllllllllllllllllllllllllllllllllllllllllllllltki
-i.tlngggggnggggggnlpzzzppppppppllddddddldddlddddlllllllllt.i
-i.tttttttttttttttttttttttttttttttttttttttttttttttttttttttt.i
-i..........................................................i
-i.vvvvovvvovvvvooooooooooooooooooooooooooooooooooooooooooo.i
-i.ffffjfffjffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.i
-i..........................................................i
-ii.cccc.w.bbbbbbbbb.bbbb.bbbbbbb........................iiii
+mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmsisiiiisiiismdmddmdmdddddddm
+.y.yy.y..yyy.yyyy.yyyyyyyy.yyy..cccc.cc.c.ccc.c.ccc..qAq.qrq
+.e.eeeee.j.t.ttttt.j.y.yyy.j.c.cc...........................
+mzmzzzzzzzzzmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+xx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+x.aaaaa..aaaa.aaaaaa.......................................x
+x.uumvvvvvvmvvvvmvvmuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuqrquu.x
+x.umnnnmnnnnmnnnnnnnnmnnmnnnmnnnnnmnnnnnnnnmmmmmmmmmmmmmmu.x
+xqummmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmuqx
+xqummmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmuqx
+x.umqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqmu.x
+x.umqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqmu.x
+xxumqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqmuxx
+jjummmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmujj
+jlummmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmulj
+j.umohhhhhohhhhhhomqAAAqqqqqqqqmmddddddmdddmddddmmmmmmmmmu.j
+j.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.j
+j..........................................................j
+j.wwwwpwwwpwwwwppppppppppppppppppppppppppppppppppppppppppp.j
+j.ffffkfffkffffkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.j
+j..........................................................j
+jj.cccc.x.bbbbbbbbb.bbbb.bbbbbbb........................jjjj
 ............................................................
-llmmmmllyllllllllllylllllllllpzzzzzpppppplpzppppppplllllllll
+mqAAAAAqqqqqqmqAqqqqqqqmqAqgggggggqgggqggqgqgggqggggggqggqmm
 
 a blue bold
 b bold
@@ -54,23 +54,24 @@ c dim
 d dim on panel
 e green
 f green on added
-g ink on red bold
-h ink on yellow bold
-i line
-j on added
-k on note
-l on panel
-m on panel bold
-n on red
-o on removed
-p on surface
-q on surface bold
-r on yellow
-s red bold
-t red on panel
-u red on panel bold
-v red on removed
-w yellow
-x yellow bold
-y yellow on panel bold
-z yellow on surface bold
+g green on surface bold
+h ink on red bold
+i ink on yellow bold
+j line
+k on added
+l on note
+m on panel
+n on panel bold
+o on red
+p on removed
+q on surface
+r on surface bold
+s on yellow
+t red bold
+u red on panel
+v red on panel bold
+w red on removed
+x yellow
+y yellow bold
+z yellow on panel bold
+A yellow on surface bold

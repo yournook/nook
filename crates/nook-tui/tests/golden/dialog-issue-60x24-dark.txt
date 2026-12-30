@@ -21,7 +21,7 @@
 │ │                                                      │ │
 ╰─│  enter open issue   esc cancel   tab next            │─╯
   ╰──────────────────────────────────────────────────────╯
-  then  a approve   space more   q close   i talk
+  space more   q close   a approve   i talk   r reject
 --- looks
 ijcciddddiddidddddiddddidddiddddiddiddddidddiccccccccklkccai
 .nciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiclk
@@ -46,7 +46,7 @@ f.ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic.f
 f.ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic.f
 ffcigeeeeegeeeegeeeeegikpppkkkkkkkkiiaaaiaaaaiiiiiiiiiiiicff
 ..cccccccccccccccccccccccccccccccccccccccccccccccccccccccc..
-iijjjjiioiiiiiiiiiikpppppkkkkkkikpkkkkkkkikpkkkkkkiiiiiiiiii
+ikpppppkkkkkkikpkkkkkkkigegeeeeeeegikpkkkkkkikpkkkkkkkkiiiii
 
 a dim on panel
 b green

@@ -21,7 +21,7 @@
 │   web       https://docs.rs/tracing                                          │
 ╰──────────────────────────────────────────────────────────────── 56-60 of 60 ─╯
 
-  space more   q close   s stop   o task         j k move  ctrl+d ctrl+u scroll
+  space more   q close   s stop          j k move  ctrl+d ctrl+u scroll  / find
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjfffffffjfffffjfffjjfjffjfjfffffffj
 .b..bbbb.bbbbbb.bb.........................................eeee.ee.e.ee..lpl.lml
@@ -46,7 +46,7 @@ h..............................................................................h
 h..............................................................................h
 hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.eeeee.ee.ee.hh
 ................................................................................
-jlppppplllllljlpllllllljlplllllljlplllllljjjjjjjjfjfjffffjjffffffjffffffjffffffj
+jlppppplllllljlpllllllljlplllllljjjjjjjjjfjfjffffjjffffffjffffffjffffffjjfjffffj
 
 a blue
 b blue bold

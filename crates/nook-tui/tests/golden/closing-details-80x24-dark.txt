@@ -19,51 +19,52 @@
 │                                                                              │
 │ checks on GitHub  none                                                       │
 │ review            none yet                                                   │
-╰─ all looked at  then  f fix ────────────────────────────────────── 1-6 of 9 ─╯
+╰─ all looked at ─────────────────────────────────────────────────── 1-6 of 9 ─╯
 
-  then  f fix   space more   q close   i talk   p pull request   O GitHub
+  space more   q close   f fix   i talk   p pull request   O GitHub  j k reason
 --- looks
-ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimfmffffmfffmididdididddddddi
-.o.oo.o..oooooo.oooooooo.ooooo.ooooooooo.............cccc.cc.c.ccc.c.cc..ksk.klk
-.e.eeeee.g.e.eeeee.g.c.ccc.g.o.oo............c.cccc.ccc.ccccc.cc.cc.ccccccc.ccc.
-iqiqqqqqqqqqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-nn.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-n.aaaaa..aaaa.aaaaaa...........................................................n
-n.......................................................................cccccc.n
-n.oooo.oo..nn..c.cc.c..........................................................n
-nkrkssskssssksssssssksssksssssskssssssskskssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkn
-nkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkn
-n.aaaa.........................................................................n
-n..............................................................................n
-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.c.c.cccc.nn
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnfnffffnfffnjcjccjcjcccccccj
+.p.pp.p..pppppp.pppppppp.ppppp.ppppppppp.............bbbb.bb.b.bbb.b.bb..ltl.lml
+.d.ddddd.g.d.ddddd.g.b.bbb.g.p.pp............b.bbbb.bbb.bbbbb.bb.bb.bbbbbbb.bbb.
+jrjrrrrrrrrrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+oo.pppp.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+o.aaaaa..aaaa.aaaaaa...........................................................o
+o.......................................................................bbbbbb.o
+o.pppp.pp..oo..b.bb.b..........................................................o
+olsltttlttttltttttttltttlttttttltttttttltltttttllllllllllllllllllllllllllllllllo
+ollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllo
+o.aaaa.........................................................................o
+o..............................................................................o
+oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.b.b.bbbb.oo
 gg.aaaa.aaaaaaa.aaa.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
-ghppphpppphppppppphppphpppppphppppppphphppppphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+giqqqiqqqqiqqqqqqqiqqqiqqqqqqiqqqqqqqiqiqqqqqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiig
 g..............................................................................g
-g.nnnnnnn.nnnnnnn.nnnn.nnnn....................................................g
-g..............................................................................g
-g..............................................................................g
+g.ooooooo.ooooooo.oooo.oooo....................................................g
 g..............................................................................g
 g..............................................................................g
-gg.ccc.cccccc.cc..bbbb..o.....gggggggggggggggggggggggggggggggggggggg.ccc.cc.c.gg
+g..............................................................................g
+g..............................................................................g
+gg.bbb.bbbbbb.bb.ggggggggggggggggggggggggggggggggggggggggggggggggggg.bbb.bb.b.gg
 ................................................................................
-iijjjjiiqiiiiiikssssskkkkkkikskkkkkkkikskkkkkkikskkkkkkkkkkkkkkikskkkkkkkkiiiiii
+jltttttlllllljltllllllljheheeehjltlllllljltlllllllllllllljltlllllllljcjcjccccccj
 
 a blue bold
-b bold
-c dim
-d dim on panel
-e green
+b dim
+c dim on panel
+d green
+e ink on blue bold
 f ink on yellow bold
 g line
-h on note
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m on yellow
-n yellow
-o yellow bold
-p yellow on note bold
-q yellow on panel bold
-r yellow on surface
-s yellow on surface bold
+h on blue
+i on note
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o yellow
+p yellow bold
+q yellow on note bold
+r yellow on panel bold
+s yellow on surface
+t yellow on surface bold

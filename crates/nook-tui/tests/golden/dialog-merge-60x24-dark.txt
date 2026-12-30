@@ -21,12 +21,12 @@
 │                                                          │
 ╰─────────────────────────────────────────────── 1-7 of 9 ─╯
 
-  space more   q close   tab next   m merge   i talk
+  space more   q close   m merge   i talk   O GitHub
 --- looks
 mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmqiqiiiiqiiiqmbmbbmbmbbbbbbbm
 .d..dddddd.dddddddd.ddddd.ddddd..aaaa.aa.a.aaa.a.aa..oso.opo
 .c.ccccc.j.c.ccccc.j.a.aaa.j.c.cc...............a.aaaaaa.aa.
-mfeemfffffmffffmfffffffmffffmeeeeeeeeeeeeeeeeeeeeeeeeopoeeom
+mfeemfffffmffffmfffffffmffffmeeeeeeeeeeeeeeeeeeeeeeeeopoeemm
 ccemnnnmnnnmnnnmnnnnnnmnnmnnnmnnnnnnmmmmmmmmmmmmmmmmmmmmmecc
 c.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.c
 c.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.c
@@ -46,7 +46,7 @@ j.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.j
 j..........................................................j
 jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.aaa.aa.a.jj
 ............................................................
-mosssssoooooomosooooooomosssoooooomosooooooomosoooooommmmmmm
+mosssssoooooomosooooooomosooooooomosoooooomosoooooooommmmmmm
 
 a dim
 b dim on panel

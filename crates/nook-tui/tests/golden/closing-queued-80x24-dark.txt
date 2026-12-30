@@ -21,7 +21,7 @@
 │                                                                              │
 ╰─ all looked at ──────────────────────────────────────────────────────────────╯
 
-  then  reopen the pull request on GitHub   space more   q close   C change
+  space more   q close   reopen the pull request on…   O GitHub      j k reason
 --- looks
 fgggffffffffffffffffffffffffffffffffffffffffffffffffjdjddddjdddjfcfccfcfcccccccf
 .l.ll.l..llllll.llllllll.lllll.lllllllll.............bbbb.bb.b.bbb.b.bb..hoh.hih
@@ -46,7 +46,7 @@ e..............................................................................e
 e..............................................................................e
 ee.bbb.bbbbbb.bb.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 ................................................................................
-ffggggfffffffffffffffffffffffffffffffffffffhooooohhhhhhfhohhhhhhhfhohhhhhhhhffff
+fhooooohhhhhhfhohhhhhhhfffffffffffffffffffffffffffffffhohhhhhhhhfffffcfcfccccccf
 
 a blue bold
 b dim

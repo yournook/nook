@@ -1,7 +1,7 @@
  app                                                 6 need you  4 of 4 running
  4 of 6  Delete accounts never confirmed             task 12 · #47 · 2h   ?   ✕
  ✓ agent ─ ✓ gates ─ - you ─ ? PR        f lets the agent merge the base branch
- ? undecided  PR #40 conflicts with main                         tab next task
+ ? undecided  PR #40 conflicts with main
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ ╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮ │
 │ │ Conflict with main                                                       │ │
@@ -21,51 +21,52 @@
 │   log of test  /logs/pull-request/test.log                                   │
 ╰─ next ● CI failed  pull request #40 ───────────────────────────── 1-6 of 12 ─╯
 
-  then  f fix   space more   q close   tab next   i talk   t resume  j k reason
+  space more   q close   f fix   i talk   m merge, not yet   O GitHub
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhpleleeleleeeeeeel
-.s.ss.s..ssssss.ssssssss.sssss.sssssssss.............dddd.dd.d.ddd.d.dd..nun.non
-.f.fffff.i.f.fffff.i.d.ddd.i.s.ss........d.dddd.ddd.ddddd.ddddd.ddd.dddd.dddddd.
-ltltttttttttllllllllllllllllllllllllllllllllllllllllllllllllllllnuuunnnnnnnnnnnl
-rr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
-r.aalbbblbblbbbblaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaanonaa.r
-r.almmmmmmmmlmmmmlmmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllla.r
-r.allleeeeeeeeeeeeelllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.r
-rnalmmlmmmmmmmlmmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllanr
-rnallleeeeleeeeeeeeeeeeeeeeeeeeeeeeeeeeleeeleeeeeelllllllllllllllllllllllllllanr
-r.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.r
-r.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.r
-rrallllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllarr
-iiallllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllaii
-ikallllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllaki
-i.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.i
-i.aljgggggjgggjlnunnnnnnlnunnnnnnlnuuunnnnnnnnllllllllllllllllllllllllllllllla.i
-i.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.i
-i..............................................................................i
-i.qqqqqq.qq.qqqqqq..q.qqqqq..q.qqqq..q.qqqq....................................i
-i...ddd.dd.dddd..ddddddddddddddddddddddddddd...................................i
-ii.dddd.r.cc.cccccc...................iiiiiiiiiiiiiiiiiiiiiiiiiiiii.ddd.dd.dd.ii
+mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqiqiiiiqiiiqmemeememeeeeeeem
+.t.tt.t..tttttt.tttttttt.ttttt.ttttttttt.............dddd.dd.d.ddd.d.dd..ovo.opo
+.g.ggggg.j.g.ggggg.j.d.ddd.j.t.tt........d.dddd.ddd.ddddd.ddddd.ddd.dddd.dddddd.
+mumuuuuuuuuummmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+ss.tttt.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+s.aambbbmbbmbbbbmaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaopoaa.s
+s.amnnnnnnnnmnnnnmnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.s
+s.ammmeeeeeeeeeeeeemmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.s
+soamnnmnnnnnnnmnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmaos
+soammmeeeemeeeeeeeeeeeeeeeeeeeeeeeeeeeemeeemeeeeeemmmmmmmmmmmmmmmmmmmmmmmmmmmaos
+s.ammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.s
+s.ammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.s
+ssammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmass
+jjammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmajj
+jlammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmalj
+j.ammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.j
+j.amkhhhhhkhhhkmovoooooomovoooooomovvvoooooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.j
+j.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.j
+j..............................................................................j
+j.rrrrrr.rr.rrrrrr..r.rrrrr..r.rrrr..r.rrrr....................................j
+j...ddd.dd.dddd..ddddddddddddddddddddddddddd...................................j
+jj.dddd.s.cc.cccccc...................jjjjjjjjjjjjjjjjjjjjjjjjjjjjj.ddd.dd.dd.jj
 ................................................................................
-llmmmmlltllllllnuuuuunnnnnnlnunnnnnnnlnuuunnnnnnlnunnnnnnlnunnnnnnnnleleleeeeeel
+movvvvvoooooomovooooooomkhkhhhkmovoooooomofoffffffofffofffomovoooooooommmmmmmmmm
 
 a blue on panel
 b blue on panel bold
 c bold
 d dim
 e dim on panel
-f green
-g ink on blue bold
-h ink on yellow bold
-i line
-j on blue
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red
-r yellow
-s yellow bold
-t yellow on panel bold
-u yellow on surface bold
+f dim on surface
+g green
+h ink on blue bold
+i ink on yellow bold
+j line
+k on blue
+l on note
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r red
+s yellow
+t yellow bold
+u yellow on panel bold
+v yellow on surface bold

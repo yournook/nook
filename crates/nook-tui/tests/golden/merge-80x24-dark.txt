@@ -21,12 +21,12 @@
 │                                                                              │
 ╰─────────────────────────────────────────────────────────────────── 1-7 of 9 ─╯
 
-  space more   q close   tab next   m merge   i talk   X close PR   t resume
+  space more   q close   m merge   i talk   O GitHub   tab next        j k move
 --- looks
 mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqiqiiiiqiiiqmbmbbmbmbbbbbbbm
 .d..dddddd.dddddddd.ddddd.ddddddddd..................aaaa.aa.a.aaa.a.aa..oso.opo
 .c.ccccc.j.c.ccccc.j.a.aaa.j.c.cc...................................a.aaaaaa.aa.
-mfeemfffffmffffmfffffffmffffmeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeopoeeom
+mfeemfffffmffffmfffffffmffffmeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeopoeemm
 ccemnnnmnnnmnnnmnnnnnnmnnmnnnmnnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmecc
 c.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.c
 c.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.c
@@ -46,7 +46,7 @@ j.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.j
 j..............................................................................j
 jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.aaa.aa.a.jj
 ................................................................................
-mosssssoooooomosooooooomosssoooooomosooooooomosoooooomosoooooooooomosoooooooommm
+mosssssoooooomosooooooomosooooooomosoooooomosoooooooomosssoooooommmmmmmbmbmbbbbm
 
 a dim
 b dim on panel

@@ -1,7 +1,7 @@
  app                                                                                         1 need you  1 of 4 running
  ·  Move the settings                                                                              task 3 · 40s   ?   ✕
  · agent ─ · gates ─ · you ─ · PR                                                   next: the agent, once they are done
- · waiting  waits for task 2 (running)                                                                   tab next task
+ · waiting  waits for task 2 (running)
 ╭─ task ─────────────────────────────────────╮ ╭─ what was asked ──────────────────────────────────────────────────────╮
 │ asked                                      │ │ Move the settings                                                     │
 │ ▸ Move the settings                 claude │ │                                                                       │
@@ -31,12 +31,12 @@
 │                                            │ │                                                                       │
 ╰────────────────────────────────────────────╯ ╰───────────────────────────────────────────────────────────────────────╯
 
-  space more   q close   tab next   C change   E edit   o task   D drop          j k move  ctrl+d ctrl+u scroll  / find
+  space more   q close   tab next                                                j k move  ctrl+d ctrl+u scroll  / find
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjejeejejeeeeeeej
 .d..dddd.ddd.dddddddd..............................................................................cccc.c.c.ccc..lol.lml
 .c.ccccc.i.c.ccccc.i.c.ccc.i.c.cc...................................................ccccc.ccc.cccccc.cccc.cccc.ccc.cccc.
-jfjfffffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlooolllllllllllj
+jfjfffffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 cc.dddd.cccccccccccccccccccccccccccccccccccccc.ii.aaaa.aaa.aaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 c.aaaaa......................................c.i.......................................................................i
 clblmmmmlmmmlmmmmmmmmlllllllllllllllllgggggglc.i.......................................................................i
@@ -66,7 +66,7 @@ c............................................c.i................................
 c............................................c.i.......................................................................i
 cccccccccccccccccccccccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 ........................................................................................................................
-jlooooolllllljlollllllljlooolllllljlolllllllljlolllllljlolllllljlolllllljjjjjjjjjejejeeeejjeeeeeejeeeeeejeeeeeejjejeeeej
+jlooooolllllljlollllllljlooolllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjejejeeeejjeeeeeejeeeeeejeeeeeejjejeeeej
 
 a blue bold
 b blue on surface

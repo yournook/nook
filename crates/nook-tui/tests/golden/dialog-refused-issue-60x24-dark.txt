@@ -19,54 +19,53 @@
 │ the loop in src/mailer.rs never ends. I did not change   │
 │ it, because the task is about the logger. It needs an    │
 │ issue of its own.                                        │
-╰─ all looked at  then  a approve ─────────────────────────╯
+╰─ all looked at ──────────────────────────────────────────╯
 
-  then  a approve   space more   q close   i talk
+  space more   q close   a approve   i talk   r reject
 --- looks
-mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmqiqiiiiqiiiqmdmddmdmdddddddm
-.t.tt.t..ttt.ttt.ttt.tttttt.tt.ttt.tt..cccc.cc.c.cc..ovo.opo
-.e.eeeee.j.e.eeeee.j.t.ttt.j.c.cc...........................
-mumuuuuuuuuummmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-ss.tttt.ssssssssssssssssssssssssssssssssssssssssssssssssssss
-s.aaaaa....................................................s
-s...................................................cccccc.s
-s.ffmggggmggmgggggmggggmgggmggggmggmggggmgggmffffffffopoff.s
-sofmddddddddmdddmdddddmddddmdddmdddddmmmmmmmmmmmmmmmmmmmmfos
-sofmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmfos
-s.fmrrrmrrrrmrrrmrrrrrrrmrrmrrrrrrrmrrrrrrmrrrrrmrrrrmrrmf.s
-s.fmrrrrmrrrmrrrrrmrrmrrrrrrrmrrrmrrrrrmrrrrrmrrmrrrrmrrmf.s
-ssfmrrmrrrrmrrmrrrmrrrrmrrrrrmrrmrrrmrrrrrrrrmrrrmrrrrmrmfss
-jjfmrrrrrmrrrrrrrmrrrmrrrrrmrrrrmrrmrrmrrrrrmrrrrrrrmrrrmfjj
-jlfmmrrrrrrmrrrmrrmrrrrrrrmrrrmmmmmmmmmmmmmmmmmmmmmmmmmmmflj
-j.fmkhhhhhkhhhhkhhhhhkmovvvoooooooommmmmmmmmmmmmmmmmmmmmmf.j
-j.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.j
-j..........................................................j
-j..........................................................j
-j..........................................................j
-j..........................................................j
-jj.ccc.cccccc.cc..bbbb..t.........jjjjjjjjjjjjjjjjjjjjjjjjjj
+lmmmllllllllllllllllllllllllllllphphhhhphhhplclcclclcccccccl
+.s.ss.s..sss.sss.sss.ssssss.ss.sss.ss..bbbb.bb.b.bb..nun.non
+.d.ddddd.i.d.ddddd.i.s.sss.i.b.bb...........................
+ltltttttttttllllllllllllllllllllllllllllllllllllllllllllllll
+rr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+r.aaaaa....................................................r
+r...................................................bbbbbb.r
+r.eelfffflfflffffflfffflffflfffflfflfffflfffleeeeeeeenonee.r
+rnelcccccccclccclccccclcccclccclcccccllllllllllllllllllllenr
+rnellllllllllllllllllllllllllllllllllllllllllllllllllllllenr
+r.elqqqlqqqqlqqqlqqqqqqqlqqlqqqqqqqlqqqqqqlqqqqqlqqqqlqqle.r
+r.elqqqqlqqqlqqqqqlqqlqqqqqqqlqqqlqqqqqlqqqqqlqqlqqqqlqqle.r
+rrelqqlqqqqlqqlqqqlqqqqlqqqqqlqqlqqqlqqqqqqqqlqqqlqqqqlqlerr
+iielqqqqqlqqqqqqqlqqqlqqqqqlqqqqlqqlqqlqqqqqlqqqqqqqlqqqleii
+ikellqqqqqqlqqqlqqlqqqqqqqlqqqllllllllllllllllllllllllllleki
+i.eljgggggjggggjgggggjlnuuunnnnnnnnlllllllllllllllllllllle.i
+i.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.i
+i..........................................................i
+i..........................................................i
+i..........................................................i
+i..........................................................i
+ii.bbb.bbbbbb.bb.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 ............................................................
-mmnnnnmmummmmmmmmmmovvvvvoooooomovooooooomovoooooommmmmmmmmm
+lnuuuuunnnnnnlnunnnnnnnljgjgggggggjlnunnnnnnlnunnnnnnnnlllll
 
 a blue bold
-b bold
-c dim
-d dim on panel
-e green
-f green on panel
-g green on panel bold
-h ink on green bold
-i ink on yellow bold
-j line
-k on green
-l on note
-m on panel
-n on panel bold
-o on surface
-p on surface bold
-q on yellow
-r red on panel bold
-s yellow
-t yellow bold
-u yellow on panel bold
-v yellow on surface bold
+b dim
+c dim on panel
+d green
+e green on panel
+f green on panel bold
+g ink on green bold
+h ink on yellow bold
+i line
+j on green
+k on note
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red on panel bold
+r yellow
+s yellow bold
+t yellow on panel bold
+u yellow on surface bold

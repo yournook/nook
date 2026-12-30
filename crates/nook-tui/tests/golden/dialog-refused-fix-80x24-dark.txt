@@ -19,54 +19,52 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰─ all looked at  then  f fix ─────────────────────────────────────────────────╯
+╰─ all looked at ──────────────────────────────────────────────────────────────╯
 
-  then  f fix   space more   q close   i talk   t resume   T retry   c recheck
+  space more   q close   f fix   i talk   t resume   T retry   e stderr
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhpleleeleleeeeeeel
-.r.rr.r..rrrr.rrrrrr.rr...................................dddd.dd.d.ddd..nvn.non
-.f.fffff.i.r.rrrrr.i.t.ttt.i.d.dd...............................................
-lslsssssslllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
-q.aalbbblbbbblbbblaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaanonaa.q
-q.almmmmlmmmlmmmlmmmmmlmmmmlllllllllllllllllllllllllllllllllllllllllllllllllla.q
-q.allleeeeleeeeeeeeeeeeeeeeeeeeeeleeeleeeeeellllllllllllllllllllllllllllllllla.q
-qnallllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllanq
-qnallllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllanq
-q.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
-q.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
-qqalssslsssslssslssssssslsslssssssslsssssslssssslsssslsssssslssslssssslsslsslaqq
-iialssssslssslssssslssssslsslsssslsssslsssslsslssslsssslssssslsslssslssssssslaii
-ikalslssslsssslsssssslssssssslssslssssslsssslsslsslssssslssssssslssslssssssllaki
-i.alssslsslssssssslsssllllllllllllllllllllllllllllllllllllllllllllllllllllllla.i
-i.aljgggggjgggjlnvnnnnnnlnvnnnnnnlnvnnnnnnnnnnnnnnlnvvvnnnnnnnnlllllllllllllla.i
-i.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-ii.ddd.dddddd.dd..cccc..t.....iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkogoggggogggokdkddkdkdddddddk
+.q.qq.q..qqqq.qqqqqq.qq...................................cccc.cc.c.ccc..mtm.mnm
+.e.eeeee.h.q.qqqqq.h.s.sss.h.c.cc...............................................
+krkrrrrrrkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+pp.qqqq.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+p.aakbbbkbbbbkbbbkaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaamnmaa.p
+p.akllllklllklllklllllkllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka.p
+p.akkkddddkddddddddddddddddddddddkdddkddddddkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka.p
+pmakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkamp
+pmakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkamp
+p.akkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka.p
+p.akkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka.p
+ppakrrrkrrrrkrrrkrrrrrrrkrrkrrrrrrrkrrrrrrkrrrrrkrrrrkrrrrrrkrrrkrrrrrkrrkrrkapp
+hhakrrrrrkrrrkrrrrrkrrrrrkrrkrrrrkrrrrkrrrrkrrkrrrkrrrrkrrrrrkrrkrrrkrrrrrrrkahh
+hjakrkrrrkrrrrkrrrrrrkrrrrrrrkrrrkrrrrrkrrrrkrrkrrkrrrrrkrrrrrrrkrrrkrrrrrrkkajh
+h.akrrrkrrkrrrrrrrkrrrkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka.h
+h.akifffffifffikmtmmmmmmkmtmmmmmmkmtmmmmmmmmmmmmmmkmtttmmmmmmmmkkkkkkkkkkkkkka.h
+h.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.h
+h..............................................................................h
+h..............................................................................h
+h..............................................................................h
+hh.ccc.cccccc.cc.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 ................................................................................
-llmmmmllullllllnvvvvvnnnnnnlnvnnnnnnnlnvnnnnnnlnvnnnnnnnnlnvnnnnnnnlnvnnnnnnnnnl
+kmtttttmmmmmmkmtmmmmmmmkififffikmtmmmmmmkmtmmmmmmmmkmtmmmmmmmkmtmmmmmmmmkkkkkkkk
 
 a blue on panel
 b blue on panel bold
-c bold
-d dim
-e dim on panel
-f green
-g ink on blue bold
-h ink on yellow bold
-i line
-j on blue
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red
-r red bold
-s red on panel bold
-t yellow bold
-u yellow on panel bold
-v yellow on surface bold
+c dim
+d dim on panel
+e green
+f ink on blue bold
+g ink on yellow bold
+h line
+i on blue
+j on note
+k on panel
+l on panel bold
+m on surface
+n on surface bold
+o on yellow
+p red
+q red bold
+r red on panel bold
+s yellow bold
+t yellow on surface bold

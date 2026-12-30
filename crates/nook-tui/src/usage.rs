@@ -10,7 +10,7 @@ use nook_protocol::task::LimitStop;
 use nook_protocol::usage::{Answer, Finding, Limit, LimitKind, Report, Usage};
 
 use crate::accounts::{Choice, Said};
-use crate::app::{App, Bottom, Layout};
+use crate::app::{App, Layout};
 use crate::asker::{Ask, Then};
 use crate::card::age;
 use crate::form_view::centered;
@@ -356,24 +356,6 @@ pub(crate) fn on_the_board(app: &App, ui: &mut Ui<'_>, row: &mut Rect) {
             rest.take_left(3);
         }
     }
-}
-
-/// Says the usage above the last row of the window in `area`, which is open in place of the board,
-/// and how much is `out_of_view` before it. While a message is there, that has the row.
-pub(crate) fn in_a_window(app: &App, ui: &mut Ui<'_>, area: Rect, out_of_view: &str) {
-    let is_free = match app.bottom {
-        Bottom::Keys => true,
-        // Without hints, there is only one row for all of it.
-        Bottom::Waits(_) | Bottom::Find(_) | Bottom::Command(_) => ui.look.has_hints,
-        Bottom::Message(_) | Bottom::Done { .. } | Bottom::Wrong(_) | Bottom::Leave(_) => false,
-    };
-    // A window without a body has where the task stands in that row.
-    if !is_free || area.height <= 4 {
-        return;
-    }
-    let mut row = area.row(area.height - ui.last_rows());
-    on_the_board(app, ui, &mut row);
-    ui.put_last(&mut row.inset(), out_of_view, ui.theme().fg(Hue::Dim));
 }
 
 /// One row of the dialog.

@@ -1,77 +1,78 @@
- app                                                 6 need you  4 of 4 running
- 1 of 6  Add rate limiting to the login endpoint    task 18 · #52 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR               approve goes on, talk goes back
- ? undecided  5 reasons, 4 not looked at
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked  from GitHub                                                           │
-│   #52 Login has no rate limit                                         claude │
-│ look at  ━━────────  1 of 5                                                  │
-│ ▸ protected file changed  Specs are approved by humans                       │
-│   docs/spec/auth.md:20                                                       │
-│ ● protected file changed  Tests are not deleted                              │
-│   tests/legacy_login.rs                                                      │
-╰────────────────────────────────────────────────────────────────── ↓ 24 more ─╯
-╭─ docs/spec/auth.md ──────────────────────────────────────────────────────────╮
-│ protected file changed: Specs are approved by humans                         │
-│ -After 5 failed attempts the account is locked for 15 minutes, and an email  │
-│ is sent.                                                                     │
-│▸+After 10 failed attempts in a minute, further attempts are refused for a mi │
-│ nute.                                                                        │
-│                                                                              │
-│  The answer never says whether the email address exists.                     │
-╰─ next ● protected file changed  tests/legacy_login.rs ─────────── 5-8 of 11 ─╯
-
-  space more   q close   a approve all 5, 4 not looked at   r reject   i talk
+ app  ? help                                         6 need you  4 of 4 running
+ ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
+ ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                                       │┃
+ ┃│   #52 Login has no rate limit                                     claude │┃
+ ┃│ look at  ━━────────  1 of 5                                              │┃
+ ┃│ ▸ protected file changed  Specs are approved by humans                   │┃
+ ┃│   docs/spec/auth.md:20                                                   │┃
+ ┃│ ● protected file changed  Tests are not deleted                          │┃
+ ┃│   tests/legacy_login.rs                                                  │┃
+ ┃╰────────────────────────────────────────────────────────────── ↓ 24 more ─╯┃
+ ┃╭─ docs/spec/auth.md ──────────────────────────────────────────────────────╮┃
+ ┃│ protected file changed: Specs are approved by humans                     │┃
+ ┃│▸+After 10 failed attempts in a minute, further attempts are refused for  │┃
+ ┃│ a minute.                                                                │┃
+ ┃│                                                                          │┃
+ ┃│  The answer never says whether the email address exists.                 │┃
+ ┃╰─ next ● protected file changed  tests/legacy_login.rs ─────── 6-8 of 11 ─╯┃
+ ┃                                                                            ┃
+ ┃  then  a approve  r reject   space more   q close   tab next   i talk      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmririiiiriiirmdmddmdmdddddddm
-.w.ww.w..www.wwww.wwwwwwww.ww.www.wwwww.wwwwwwww....cccc.cc.c.ccc.c.ccc..pAp.pqp
-.f.fffff.j.s.sssss.j.w.www.j.c.cc...............ccccccc.cccc.ccc.cccc.cccc.cccc.
-mymyyyyyyyyymmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-vv.wwww.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-v.aaaaa..aaaa.aaaaaa...........................................................v
-v.......................................................................cccccc.v
-v.wwww.ww..vvjjjjjjjj..c.cc.c..................................................v
-vpzpAAAAAAAAApAAAApAAAAAAAppeeeeepeeepeeeeeeeepeepeeeeeepppppppppppppppppppppppv
-vppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppv
-v.v.wwwwwwwww.wwww.wwwwwww..ccccc.ccc.ccc.ccccccc..............................v
-v..............................................................................v
-vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.c.cc.cccc.vv
-jj.aaaaaaaaaaaaaaaaa.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-jlxxxxxxxxxlxxxxlxxxxxxxxlxxxxxlxxxlxxxxxxxxlxxlxxxxxxlllllllllllllllllllllllllj
-j.ttttttotottttttottttttttotttotttttttottottttttotttottottttttttotttottottttto.j
-j.ttotttttoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.j
-jwggggggkggkggggggkggggggggkggkgkgggggggkgggggggkggggggggkgggkgggggggkgggkgkgg.j
-j.gggggkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.j
-j..............................................................................j
-j..............................................................................j
-jj.cccc.v.bbbbbbbbb.bbbb.bbbbbbb........................jjjjjjjjjjj.ccc.cc.cc.jj
-................................................................................
-mpAAAAAppppppmpApppppppmpAphhhhhhhphhhphhphphhhphhhhhhphhpmpApuuuuuupmpAppppppmm
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+.ww.x.xx.x..xxx.xxxx.xxxxxxxx.xx.xxx.xxxxx.xxxxxxxx.ww.gggg.gg.g.ggg.wtBtwtutww.
+nw.i.iiiii.l.v.vvvvv.l.x.xxx.l.g.gg...........ggggggg.gggg.ggg.gggg.gggg.gggg.wn
+.wrzrzzzzzzzzzrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrw.
+.www.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+.ww.eeeee..eeee.eeeeee.......................................................ww.
+.ww...................................................................gggggg.ww.
+.ww.xxxx.xx..wwllllllll..g.gg.g..............................................ww.
+.wwtAtBBBBBBBBBtBBBBtBBBBBBBtthhhhhthhhthhhhhhhhthhthhhhhhtttttttttttttttttttww.
+.wwttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttww.
+.ww.w.xxxxxxxxx.xxxx.xxxxxxx..ggggg.ggg.ggg.ggggggg..........................ww.
+.ww..........................................................................ww.
+.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.g.gg.gggg.www.
+.wll.eeeeeeeeeeeeeeeee.lllllllllllllllllllllllllllllllllllllllllllllllllllllllw.
+.wlqyyyyyyyyyqyyyyqyyyyyyyyqyyyyyqyyyqyyyyyyyyqyyqyyyyyyqqqqqqqqqqqqqqqqqqqqqlw.
+.wlxjjjjjjpjjpjjjjjjpjjjjjjjjpjjpjpjjjjjjjpjjjjjjjpjjjjjjjjpjjjpjjjjjjjpjjjp.lw.
+.wl.jpjjjjjjjppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.lw.
+.wl..........................................................................lw.
+.wl..........................................................................lw.
+.wll.gggg.w.fffffffff.ffff.fffffff........................lllllll.ggg.gg.gg.llw.
+.w............................................................................w.
+.wrrssssrrzrrrrrrrrrrzrrrrrrrrrtBBBBBttttttrtBtttttttrtBBBttttttrtBttttttrrrrrw.
+.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndncccnmmmmmmmmmmmmm
 
-a blue bold
-b bold
-c dim
-d dim on panel
-e dim on surface
-f green
-g green on added
-h green on surface bold
-i ink on yellow bold
-j line
-k on added
-l on note
-m on panel
-n on panel bold
-o on removed
-p on surface
-q on surface bold
-r on yellow
-s red bold
-t red on removed
-u red on surface bold
-v yellow
-w yellow bold
-x yellow on note bold
-y yellow on panel bold
-z yellow on surface
-A yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on surface
+i green
+j green on added
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on added
+q on note
+r on panel
+s on panel bold
+t on surface
+u on surface bold
+v red bold
+w yellow
+x yellow bold
+y yellow on note bold
+z yellow on panel bold
+A yellow on surface
+B yellow on surface bold

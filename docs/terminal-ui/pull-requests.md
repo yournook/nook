@@ -43,18 +43,18 @@ The text is written when the pull request is opened. A later run does not change
 
 ## After the pull request is open
 
-Nook asks GitHub about once a minute, and right after a push. The details show the checks, the reviews, and the comments. While nothing is wrong, the task stays in Ready, and the card, the details, and `nook status` say whether it can be merged. The details and `nook status` add the number, such as `PR #40 ✓ ready to merge`:
+Nook asks GitHub about once a minute, and right after a push. The details show the checks, the reviews, and the comments. While nothing is wrong, the task stays in Ready, and the card, the details, and `nook status` say whether it can be merged:
 
 | On GitHub | The card says |
 |---|---|
-| A check runs | `▸ checks run` |
-| GitHub has not answered about the last commit yet | `▸ waits for GitHub` |
-| Every check passed or was skipped, and it can be merged | `✓ ready to merge` |
-| It has no checks, and it can be merged | `✓ ready to merge` |
-| Every check passed, and a rule stops the merge | `✓ checks passed, draft`, or `needs an approval`, `behind main`, `blocked by a rule` |
-| It has no checks, and a rule stops the merge | `PR draft` |
-| It is in [the merge queue](#a-merge-queue) | `▸ in the merge queue` |
-| Its branch has commits that Nook did not push | `has other commits, ✓ checks passed`, or what else GitHub says about them |
+| A check runs | `PR #40 ▸ checks run` |
+| GitHub has not answered about the last commit yet | `PR #40 ▸ waits for GitHub` |
+| Every check passed or was skipped, and it can be merged | `PR #40 ✓ ready to merge` |
+| It has no checks, and it can be merged | `PR #40 ✓ ready to merge` |
+| Every check passed, and a rule stops the merge | `PR #40 ✓ checks passed, draft`, or `needs an approval`, `behind main`, `blocked by a rule` |
+| It has no checks, and a rule stops the merge | `PR #40 draft` |
+| It is in [the merge queue](#a-merge-queue) | `PR #40 ▸ in the merge queue` |
+| Its branch has commits that Nook did not push | `PR #40 has other commits, ✓ checks passed`, or what else GitHub says about them |
 
 - **Right after a push,** GitHub may not have registered the checks of the commit yet. A commit without checks counts as one without any only two minutes after Nook pushed it, and until then the card says `▸ waits for GitHub`.
 - **If GitHub still talks about an earlier commit** than the one that Nook pushed last, that does not count, and the card waits.
@@ -65,19 +65,19 @@ The task stays Passed whatever GitHub says, but it moves to Needs you if somethi
 
 | The card says | What you can do |
 |---|---|
-| `PR conflicts with main` | `f`: the agent merges the base branch into the branch of the task and solves the conflict |
-| `PR changes requested` | `f`: the agent does what the comments that are not resolved ask for |
-| `PR CI failed: test` | `f`: the agent gets the log of the failed check and fixes it. A check that was cancelled or cut off counts as failed too. If its machine was the reason, run it again on GitHub |
-| `PR was taken out of the merge queue: failed checks` | `m` puts the same commit into [the queue](#a-merge-queue) again. If the change has to be another one, `i` and then `t` talk with the agent about it |
-| `PR was closed without a merge` | `f`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task. See [below](#a-pull-request-that-was-closed) |
-| `PR was merged, but the task is open` | Mostly, the task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task. If Nook [could not close it](#a-merged-task-that-stays-open), the details say why, and that Nook tries again |
+| `PR #40 conflicts with main` | `f`: the agent merges the base branch into the branch of the task and solves the conflict |
+| `PR #40 changes requested` | `f`: the agent does what the comments that are not resolved ask for |
+| `PR #40 CI failed: test` | `f`: the agent gets the log of the failed check and fixes it. A check that was cancelled or cut off counts as failed too. If its machine was the reason, run it again on GitHub |
+| `PR #40 was taken out of the merge queue: failed checks` | `m` puts the same commit into [the queue](#a-merge-queue) again. If the change has to be another one, `i` and then `t` talk with the agent about it |
+| `PR #40 was closed without a merge` | `f`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task. See [below](#a-pull-request-that-was-closed) |
+| `PR #40 was merged, but the task is open` | Mostly, the task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task. If Nook [could not close it](#a-merged-task-that-stays-open), the details say why, and that Nook tries again |
 
 - **`f` is [a fix](fix.md)** that the agent does alone. With `i` in the details, or `i` and then `t` on the board, you talk with the agent about the same things.
 - **After both,** all gates run again. If the task is Passed, its new commit goes to the same pull request. Nothing is fixed until you ask.
 - **It goes back to Ready on its own** when nothing is wrong anymore, for example after a check passed that was run again. While that check runs, the card says `▸ checks run`. The task stays where it is while GitHub has not decided about a conflict. A request for changes is answered by a push, and counts again with the next review.
 - **Every check counts,** also one that GitHub does not require. One that timed out, was cancelled, was cut off, or could not start has failed, and one that was skipped has passed. Only people who can write to the repository can request changes.
 - **When the pull request is merged,** the task is closed as merged and leaves the board. Its worktree and its local branch are removed, and its logs stay until 20 more tasks are closed. Changes that were not committed are committed to the branch first. Ignored files, such as build output, are deleted with the worktree, and nobody asks you. The branch stays if its last commit is not the one that GitHub merged, for example because of such changes, if another worktree has it checked out, or if Git cannot delete it. [The list of closed tasks](closed-tasks.md) then says why. It does not matter whether your local base branch has the merge, or whether it was a squash or a rebase. Neither does it matter who pushed the commit of the task, nor whether its gates failed. If somebody pushed more on top before the merge, Nook gets that from GitHub to see that your commit is in it. Some merged tasks [stay open](#a-merged-task-that-stays-open).
-- **If GitHub does not answer,** the card keeps its last mark and says how old it is, such as `✓ ready to merge, as of 5m ago`, and the details show what GitHub said last. No task moves because of it, and Nook asks less often until there is an answer.
+- **If GitHub does not answer,** the card keeps its last mark and says how old it is, such as `PR #40 ✓ ready to merge, as of 5m ago`, and the details show what GitHub said last. No task moves because of it, and Nook asks less often until there is an answer.
 
 ### A pull request that was closed
 

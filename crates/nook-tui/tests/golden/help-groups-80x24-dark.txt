@@ -1,9 +1,9 @@
- app                                                 6 need you  4 of 4 running
+ app  ? help                                         6 need you  4 of 4 running
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ group       Has a board with all their tasks.   │m
   │ The projects           │ 11          The first project of group 1.       │m
   │ Groups of projects     │ z ▾ ▸       In the list: hides or shows them.   │h
-  │ The steps of a task    │ e           In the list: puts a project into a  │h
+  │ The line on a card     │ e           In the list: puts a project into a  │h
   │ Gates                  │             group, or renames a group.          │m
   │ Approve, reject, drop  │ D           In the list: removes only the       │h
  W│ Talking to the agent   │             group.                              │
@@ -23,7 +23,7 @@
 
   space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-opppooooooooooooooooooooooooooooooooooooooooooooooooslsllllslllsohohhohohhhhhhho
+opppoqwqqqqqqoooooooooooooooooooooooooooooooooooooooslsllllslllsohohhohohhhhhhho
 .tbboccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb..
 qvboooooooooooooooooooooooomouuuuuooooooooooooooooooooooooooooooooooooooooooobiq
 ..boooooooooooooooooooooooomouuoooooooooooooooooooooooooooooooooooooooooooooobf.

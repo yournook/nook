@@ -11,4 +11,4 @@
 | `/` | Finds a closed task, as on the board |
 | `q`, `v`, `esc` | Goes back to the board |
 
-A click on the chosen task opens it, and one on `✕` closes the list. A merged or cleaned task cannot run again.
+A click on the chosen task opens it, and one outside closes the list. A merged or cleaned task cannot run again.

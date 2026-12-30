@@ -1,69 +1,73 @@
- app                             1 need you  0 of 4 running
- 1 of 1  Task number 21               task 21 · 50m   ?   ✕
- ✓╭─ Give task 21 more time? ──────────────────────── ✕ ─╮
- ✗│ Task number 21                                       │
-╭─│                                                      │─╮
-│ │ mutants did not finish in 45m.                       │ │
-│ │ They run again on the same commit with these limits, │ │
-│ │ and go on from where they stopped if they can.       │ │
-│ │ The other gates keep their results. nook.toml stays. │ │
-│ │ An empty field runs every gate again instead.        │ │
-│ │  mutants 90m                                         │ │
-│ │                                                      │ │
-╰─│                                                      │─╯
-╭─│                                                      │─╮
-│ │ the task was changed by another client while this di │ │
-│ │ alog was open, so nothing was done; close it with es │ │
-│ │ c, look at the task again in its details, and then d │ │
-│ │ ecide whether you still want to do this, because the │ │
-│ │  answer may be another one                           │ │
-│ │  enter recheck   esc cancel   ctrl+j new line        │ │
-│ ╰──────────────────────────────────────────────────────╯ │
-╰─ all looked at ──────────────────────────────────────────╯
-
-  space more   q close   f fix   i talk   t resume
+ app  ? help                     1 need you  0 of 4 running
+ ┏━ 1 of 1  Task number 21 ━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓
+ ┃╭─ Give task 21 more time? ──────────────────────── ✕ ─╮┃
+ ┃│ Task number 21                                       │┃
+ ┃│                                                      │┃
+ ┃│ mutants did not finish in 45m.                       │┃
+ ┃│ They run again on the same commit with these limits, │┃
+ ┃│ and go on from where they stopped if they can.       │┃
+ ┃│ The other gates keep their results. nook.toml stays. │┃
+ ┃│ An empty field runs every gate again instead.        │┃
+ ┃│  mutants 90m                                         │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│ the task was changed by another client while this di │┃
+ ┃│ alog was open, so nothing was done; close it with es │┃
+ ┃│ c, look at the task again in its details, and then d │┃
+ ┃│ ecide whether you still want to do this, because the │┃
+ ┃│  answer may be another one                           │┃
+ ┃│  enter recheck   esc cancel   ctrl+j new line        │┃
+ ┃╰──────────────────────────────────────────────────────╯┃
+ ┃  then  f fix   space more   q close   i talk           ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   f fix   i talk…   t resume
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkogoggggogggokdkddkdkdddddddk
-.q.qq.q..qqqq.qqqqqq.qq...............cccc.cc.c.ccc..msm.mnm
-.eaakbbbbkbbbbkbbkbbbbkbbbbbkaaaaaaaaaaaaaaaaaaaaaaaamnmaa..
-krakllllkllllllkllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkakk
-ppakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkapp
-p.akkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka.p
-p.akkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka.p
-p.akkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka.p
-pmakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkamp
-pmakddkdddddkdddddkddddkdddddkddddkdddddkddddddddkkkkkkkkamp
-p.akmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmka.p
-p.akmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmka.p
-ppakmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkapp
-hhakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkahh
-hjakrrrkrrrrkrrrkrrrrrrrkrrkrrrrrrrkrrrrrrkrrrrrkrrrrkrrkajh
-hjakrrrrkrrrkrrrrrkrrkrrrrrrrkrrrkrrrrrkrrrrrkrrkrrrrkrrkajh
-h.akrrkrrrrkrrkrrrkrrrrkrrrrrkrrkrrrkrrrrrrrrkrrrkrrrrkrka.h
-h.akrrrrrkrrrrrrrkrrrkrrrrrkrrrrkrrkrrkrrrrrkrrrrrrrkrrrka.h
-h.akkrrrrrrkrrrkrrkrrrrrrrkrrrkkkkkkkkkkkkkkkkkkkkkkkkkkka.h
-h.akifffffifffffffikmsssmmmmmmmmkkddddddkdddkddddkkkkkkkka.h
-h.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.h
-hh.ccc.cccccc.cc.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-............................................................
-kmsssssmmmmmmkmsmmmmmmmkififffikmsmmmmmmkmsmmmmmmmmkkkkkkkkk
+kbbbkldlcccclkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
+.ss.t.tt.t..tttt.tttttt.tt.sssssss.gggg.gg.g.ggg.sqwqsqrqss.
+lseeoffffoffffoffoffffofffffoeeeeeeeeeeeeeeeeeeeeeeeeqrqeesl
+.seoppppoppppppoppoooooooooooooooooooooooooooooooooooooooes.
+.seooooooooooooooooooooooooooooooooooooooooooooooooooooooes.
+.seooooooooooooooooooooooooooooooooooooooooooooooooooooooes.
+.seooooooooooooooooooooooooooooooooooooooooooooooooooooooes.
+.seooooooooooooooooooooooooooooooooooooooooooooooooooooooes.
+.seooooooooooooooooooooooooooooooooooooooooooooooooooooooes.
+.seohhohhhhhohhhhhohhhhohhhhhohhhhohhhhhohhhhhhhhooooooooes.
+.seoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqoes.
+.seoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqoes.
+.seoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqoes.
+.seooooooooooooooooooooooooooooooooooooooooooooooooooooooes.
+.seouuuouuuuouuuouuuuuuuouuouuuuuuuouuuuuuouuuuuouuuuouuoes.
+.seouuuuouuuouuuuuouuouuuuuuuouuuouuuuuouuuuuouuouuuuouuoes.
+.seouuouuuuouuouuuouuuuouuuuuouuouuuouuuuuuuuouuuouuuuouoes.
+.seouuuuuouuuuuuuouuuouuuuuouuuuouuouuouuuuuouuuuuuuouuuoes.
+.seoouuuuuuouuuouuouuuuuuuouuuoooooooooooooooooooooooooooes.
+.seonjjjjjnjjjjjjjnoqwwwqqqqqqqqoohhhhhhohhhohhhhooooooooes.
+.seeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeees.
+.sooppppoovooooooqwwwwwqqqqqqoqwqqqqqqqoqwqqqqqqoooooooooos.
+.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+kldddddlcccclkldddddlcccclkldlccclkldlccccclkldlcccccclkkkkk
 
-a blue on panel
-b blue on panel bold
-c dim
-d dim on panel
-e green
-f ink on blue bold
-g ink on yellow bold
-h line
-i on blue
-j on note
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r red on panel bold
-s yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue on panel
+f blue on panel bold
+g dim
+h dim on panel
+i hover on #1c1c2b
+j ink on blue bold
+k on #1c1c2b
+l on #252536
+m on #6b635b
+n on blue
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s red
+t red bold
+u red on panel bold
+v yellow on panel bold
+w yellow on surface bold

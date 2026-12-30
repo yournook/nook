@@ -1,69 +1,74 @@
- app                                                 1 need you  0 of 4 running
- 1 of 1  Task number 11                                    task 11 · 5m   ?   ✕
- ! agent ─ · gates ─ ? you ─ · PR    t lets the agent go on in its conversation
- ! stopped  agent: exit code 1
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Fix it                                                              claude │
-│ look at  ━━  1 of 1                                                          │
-│ ○ Nook does not know for sure what stopped it  agent: exit code 1            │
-│   log of agent                                                               │
-│ what the agent did  not known                                                │
-│ ▸ not known, it has no kind                                                  │
-╰─────────────────────────────────────────────────────────────────── ↓ 3 more ─╯
-╭─ not known, it has no kind ──────────────────────────────────────────────────╮
-│ Nook does not know what the agent claude did, because it has no `kind` in    │
-│ nook.toml. Nook can ask only an agent whose kind it knows.                   │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰─ all looked at ──────────────────────────────────────────────────────────────╯
-
-  space more   q close   t resume   i talk   T retry                 j k reason
+ app  ? help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓
+ ┃ ! agent ─ · gates ─ ? you ─ · PR                                           ┃
+ ┃ ! stopped  agent: exit code 1                                              ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Fix it                                                          claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ○ Nook does not know for sure what stopped it  agent: exit code 1        │┃
+ ┃│   log of agent                                                           │┃
+ ┃│ what the agent did  not known                                            │┃
+ ┃│ ▸ not known, it has no kind                                              │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 3 more ─╯┃
+ ┃╭─ not known, it has no kind ──────────────────────────────────────────────╮┃
+ ┃│ Nook does not know what the agent claude did, because it has no `kind`   │┃
+ ┃│ in nook.toml. Nook can ask only an agent whose kind it knows.            │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰─ all looked at  then  t resume ──────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  then  t resume   space more   q close   i talk   T retry   c recheck      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   t resume   i talk…   T retry   n new
 --- looks
-ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimfmffffmfffmididdididddddddi
-.o.oo.o..oooo.oooooo.oo....................................cccc.cc.c.cc..ksk.klk
-.o.ooooo.g.c.ccccc.g.r.rrr.g.c.cc....c.cccc.ccc.ccccc.cc.cc.cc.ccc.cccccccccccc.
-ipipppppppiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-nn.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-n.aaaaa........................................................................n
-n.......................................................................cccccc.n
-n.rrrr.rr..qq..c.cc.c..........................................................n
-n.c.rrrr.rrrr.rrr.rrrr.rrr.rrrr.rrrr.rrrrrrr.rr..cccccc.cccc.cccc.c............n
-n..............................................................................n
-n.aaaa.aaa.aaaaa.aaa..aaa.aaaaa................................................n
-nkbklllkllllllkllklllkllkllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkn
-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.c.c.cccc.nn
-gg.aaa.aaaaaa.aa.aaa.aa.aaaa.ggggggggggggggggggggggggggggggggggggggggggggggggggg
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-gg.ccc.cccccc.cc.ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
-................................................................................
-ikssssskkkkkkikskkkkkkkiheheeeeeehikskkkkkkikskkkkkkkiiiiiiiiiiiiiiiidididdddddi
+kbbbkldlcccclkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
+.rr.s.ss.s..ssss.ssssss.ss.rrrrrrrrrrrrrrrrrrrrrrrrrrrr.hhhh.hh.h.hh.rpxprpqprr.
+lr.s.sssss.j.h.hhhhh.j.v.vvv.j.h.hh...........................................rl
+.rntntttttttnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnr.
+.rrr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
+.rr.eeeee....................................................................rr.
+.rr...................................................................hhhhhh.rr.
+.rr.vvvv.vv..uu..h.hh.h......................................................rr.
+.rr.h.vvvv.vvvv.vvv.vvvv.vvv.vvvv.vvvv.vvvvvvv.vv..hhhhhh.hhhh.hhhh.h........rr.
+.rr..........................................................................rr.
+.rr.eeee.eee.eeeee.eee..eee.eeeee............................................rr.
+.rrpfpqqqpqqqqqqpqqpqqqpqqpqqqqpppppppppppppppppppppppppppppppppppppppppppppprr.
+.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.h.h.hhhh.rrr.
+.rjj.eee.eeeeee.ee.eee.ee.eeee.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjr.
+.rj..........................................................................jr.
+.rj..........................................................................jr.
+.rj..........................................................................jr.
+.rj..........................................................................jr.
+.rj..........................................................................jr.
+.rjj.hhh.hhhhhh.hh..gggg..v........jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjr.
+.r............................................................................r.
+.rnnoooonnwnnnnnnnnnpxxxxxppppppnpxpppppppnpxppppppnpxpppppppnpxpppppppppnnnnnr.
+.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
+kldddddlcccclkldddddlcccclkldlcccccclkldlccccclkldlccccclkldlccclkkkkkkkkkkkkkkk
 
-a blue bold
-b blue on surface
-c dim
-d dim on panel
-e ink on blue bold
-f ink on yellow bold
-g line
-h on blue
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m on yellow
-n red
-o red bold
-p red on panel bold
-q yellow
-r yellow bold
-s yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on surface
+g bold
+h dim
+i hover on #1c1c2b
+j line
+k on #1c1c2b
+l on #252536
+m on #6b635b
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r red
+s red bold
+t red on panel bold
+u yellow
+v yellow bold
+w yellow on panel bold
+x yellow on surface bold

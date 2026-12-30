@@ -1,64 +1,69 @@
- app                                          nothing needs you  0 of 4 running
- !  Sort the search results                                 task 1 · 1m   ?   ✕
- ! agent ─ · gates ─ · you ─ · PR                    next: the agent, by itself
- ! stopped  usage limit · resumes at 11:01
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Sort the search results                                             claude │
-│ why it stopped                                                               │
-│ ▸ usage limit                                                                │
-│ more                                                                         │
-│   logs                                                                       │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭─ why it stopped ─────────────────────────────────────────────────────────────╮
-│ usage limit                                                                  │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-                                                    claude  ! limit until 11:00
-  space more   q close   i talk   t resume   T retry                   j k move
+ app  ? help                                  nothing needs you  0 of 4 running
+ ┏━ !  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━━ task 1 · 1m ━ ? ━ ✕ ━┓
+ ┃ ! agent ─ · gates ─ · you ─ · PR                next: the agent, by itself ┃
+ ┃ ! stopped  usage limit · resumes at 11:01                                  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Sort the search results                                         claude │┃
+ ┃│ why it stopped                                                           │┃
+ ┃│ ▸ usage limit                                                            │┃
+ ┃│ more                                                                     │┃
+ ┃│   logs                                                                   │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╭─ why it stopped ─────────────────────────────────────────────────────────╮┃
+ ┃│ usage limit                                                              │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space more   q close   i talk   t resume   T retry   E add   s no resume  ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   i talk…   t resume      claude  ! limit until 11:00
 --- looks
-fgggffffffffffffffffffffffffffffffffffffffffffdddddddfdddddfdddffdfddfdfdddddddf
-.k..kkkk.kkk.kkkkkk.kkkkkkk.................................cccc.c.c.cc..hnh.hih
-.k.kkkkk.e.c.ccccc.e.c.ccc.e.c.cc....................ccccc.ccc.cccccc.cc.cccccc.
-flflllllllffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-jj.kkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-j.aaaaa........................................................................j
-j.......................................................................cccccc.j
-j.kkk.kk.kkkkkkk...............................................................j
-jhbhiiiiihiiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhj
-j.aaaa.........................................................................j
-j..............................................................................j
-j..............................................................................j
-jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-ee.aaa.aa.aaaaaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-e..............................................................................e
-e..............................................................................e
-e..............................................................................e
-e..............................................................................e
-e..............................................................................e
-e..............................................................................e
-e..............................................................................e
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-....................................................cccccc..m.mmmmm.mmmmm.mmmmm.
-fhnnnnnhhhhhhfhnhhhhhhhfhnhhhhhhfhnhhhhhhhhfhnhhhhhhhffffffffffffffffffdfdfddddf
+jaaajkckbbbbkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhhhhhhhjhhhhhjhhhjjhjhhjhjhhhhhhhj
+.oo.p..pppp.ppp.pppppp.ppppppp.ooooooooooooooooooooooooo.ffff.f.f.ff.omsmomnmoo.
+ko.p.ppppp.i.f.fffff.i.f.fff.i.f.ff................fffff.fff.ffffff.ff.ffffff.ok
+.olqlqqqqqqqllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllo.
+.ooo.pppp.ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.
+.oo.ddddd....................................................................oo.
+.oo...................................................................ffffff.oo.
+.oo.ppp.pp.ppppppp...........................................................oo.
+.oomemnnnnnmnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoo.
+.oo.dddd.....................................................................oo.
+.oo..........................................................................oo.
+.oo..........................................................................oo.
+.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.
+.oii.ddd.dd.ddddddd.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio.
+.oi..........................................................................io.
+.oi..........................................................................io.
+.oi..........................................................................io.
+.oi..........................................................................io.
+.oi..........................................................................io.
+.oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio.
+.o............................................................................o.
+.olmsssssmmmmmmlmsmmmmmmmlmsmmmmmmlmsmmmmmmmmlmsmmmmmmmlmsmmmmmlmsmmmmmmmmmmmlo.
+.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.
+jkccccckbbbbkjkccccckbbbbkjkckbbbbbkjkckbbbbbbkjjjjjggggggjjrjrrrrrjrrrrrjrrrrrj
 
-a blue bold
-b blue on surface
-c dim
-d dim on panel
-e line
-f on panel
-g on panel bold
-h on surface
-i on surface bold
-j red
-k red bold
-l red on panel bold
-m yellow bold
-n yellow on surface bold
+a #5b5e73 on #1c1c2b bold
+b #5b5e73 on #252536
+c #6b635b on #252536 bold
+d blue bold
+e blue on surface
+f dim
+g dim on #1c1c2b
+h hover on #1c1c2b
+i line
+j on #1c1c2b
+k on #252536
+l on panel
+m on surface
+n on surface bold
+o red
+p red bold
+q red on panel bold
+r yellow on #1c1c2b bold
+s yellow on surface bold

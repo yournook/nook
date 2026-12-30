@@ -457,7 +457,7 @@ impl App {
         match does {
             Does::Close => self.close_window(),
             Does::Key(key) => self.key(key),
-            // It is also where its key does nothing, such as in the details.
+            // It is also in view where its key does nothing, such as below the details.
             Does::Action(KeyAction::Usage) => {
                 self.bottom = Bottom::Keys;
                 self.open_usage();

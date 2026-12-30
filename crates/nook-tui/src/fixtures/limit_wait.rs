@@ -174,7 +174,7 @@ fn s_keeps_a_task_from_resuming_after_a_question_and_says_how_it_goes_on() {
         assert!(app.form.is_none());
         let said = "Nook does not resume task 1 by itself. t resumes it.";
         assert_shows(&mut app, said);
-        assert_shows(&mut app, "no resume by itself: you");
+        assert_shows(&mut app, "no resume by itself: yo…");
     }
 }
 
@@ -234,10 +234,8 @@ fn only_a_task_that_resumes_by_itself_offers_not_to() {
         assert_eq!(is_there, offers, "{says}\n{shown}");
         let mut app = start(overview.clone(), "");
         open(&mut app, results(&overview), &named);
-        press(&mut app, KeyCode::Char(' '));
         let shown = screen(&mut app);
-        let is_there = shown.contains("keep it from resuming");
-        assert_eq!(is_there, offers, "{says}\n{shown}");
+        assert_eq!(shown.contains("s no resume"), offers, "{says}\n{shown}");
     }
 }
 
@@ -287,7 +285,7 @@ fn a_person_reads_in_which_way_the_task_waits_and_whether_it_needs_them() {
 
 #[test]
 fn the_narrowest_card_still_says_when_the_task_resumes() {
-    let fitted = |overview: &Task, room| crate::card::fit_reason(overview, here(), room);
+    let fitted = |overview: &Task, room| crate::card::fit_reason(overview, here(), room, true);
     let waits = resumes_after(Duration::from_hours(3));
     assert_eq!(fitted(&waits, 30), "usage limit · resumes at 11:01");
     assert_eq!(fitted(&waits, 29), "resumes at 11:01");

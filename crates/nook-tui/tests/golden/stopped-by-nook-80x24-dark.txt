@@ -1,4 +1,4 @@
- api                                   2 need you  +6 elsewhere  1 of 4 running
+ api  ? help                           2 need you  +6 elsewhere  1 of 4 running
  ■ Nook stopped the project: while task 3 …. ctrl+p and then s starts it again.
  Needs you 2
  ▌? 1   Task number 1                     the task changed nothing          10m
@@ -23,7 +23,7 @@
 
   space more   enter open   i talk…   n new
 --- looks
-hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlglgggglggglhpphppppppppphhdhddhdhdddddddh
+hiiihjrjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhlglgggglggglhpphppppppppphhdhddhdhdddddddh
 .o.oooo.ooooooo.ooo.oooooooo.ooooo.oooo.o.oo.oooooo.ooo.oooo.o.oooooo.oo.oooooo.
 .ooooo.ooo.c....................................................................
 jqrjejjjkkkkjkkkkkkjkjjjjjjjjjjjjjjjjjjjjjqqqjqqqqjqqqqqqqjqqqqqqqjjjjjjjjjjeeej

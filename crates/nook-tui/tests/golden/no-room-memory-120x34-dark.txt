@@ -1,11 +1,11 @@
- app                                                                                  nothing needs you  1 of 4 running
+ app  ? help                                                                          nothing needs you  1 of 4 running
                      │
-  Projects           │ Queued         1   Working              1   Needs you                  0   Ready              0
-                     │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │  · 22       40s   ┏ · 21              2m ┓
-▌   ▸1  ·1           │  Task number 22   ┃ Sort the results by… ┃
-                     │  memory is sho…   ┗ mu… waits for memory ┛
-                     │
+  Projects           │ Queued         1   Working         1   Needs you               0   Ready                      0
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ · 22 ─── 40s ─╮ ┏━ · 21 ━━━━━ 2m ━┓
+▌   ▸1  ·1           ││ Task number 22 │ ┃ Sort the resul… ┃
+                     ││ memory is sho… │ ┃ waits for memo… ┃
+                     │╰────────────────╯ ┗━━━━━━━━━━━━━━━━━┛
                      │
                      │
                      │
@@ -33,14 +33,14 @@
   + add a project    │
   space more   enter open   i talk…   s stop   n new
 --- looks
-nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhhhhhhhnhhhhhnhhhnnhnhhnhnhhhhhhhn
+nooonptppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhhhhhhhnhhhhhnhhhnnhnhhnhnhhhhhhhn
 .....................l..................................................................................................
-..mmmmmmmm...........l.gggggg.........g...bbbbbbb..............b...sssss.sss..................s...kkkkk..............k..
-.....................l.ffffffffffffffff...aaaaaaaaaaaaaaaaaaaaaa...rrrrrrrrrrrrrrrrrrrrrrrrrrrr...jjjjjjjjjjjjjjjjjjjj..
-ipipqqqppppppppppppppl..g.ff.......fff...dpepiippppppppppppppiipd.......................................................
-ipppccppiipppppppppppl...................dpqqqqpqqqpqqqqqqqpqqqpd.......................................................
-.....................l..ffffff.ff.ffff...dpiiipiiiiipiiipiiiiiipd.......................................................
-.....................l..................................................................................................
+..mmmmmmmm...........l.gggggg.........g...bbbbbbb.........b...sssss.sss...............s...kkkkk......................k..
+.....................l.ffffffffffffffff...aaaaaaaaaaaaaaaaa...rrrrrrrrrrrrrrrrrrrrrrrrr...jjjjjjjjjjjjjjjjjjjjjjjjjjjj..
+ipipqqqpppppppppppppplll.g.ff.lll.fff.ll.ddpepiipdddddpiipdd............................................................
+ipppccppiipppppppppppll................l.dpqqqqpqqqpqqqqqqpd............................................................
+.....................ll.ffffff.ff.ffff.l.dpiiiiipiiipiiiiipd............................................................
+.....................lllllllllllllllllll.ddddddddddddddddddd............................................................
 .....................l..................................................................................................
 .....................l..................................................................................................
 .....................l..................................................................................................

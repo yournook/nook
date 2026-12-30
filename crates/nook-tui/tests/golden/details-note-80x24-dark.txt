@@ -1,71 +1,75 @@
- app                                                 7 need you  4 of 4 running
- 5 of 7  Use the new logger in the mailer                  task 11 · 5h   ?   ✕
- ✓ agent ─ ✓ gates ─ ? you ─ · PR               approve goes on, talk goes back
- ? undecided  1 reason, all looked at
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Use the new logger in the mailer                                    claude │
-│ look at  ━━  1 of 1                                                          │
-│ ▸ note left                                                                  │
-│   A retry can hang in the mailer                                             │
-│ gates                                                                        │
-│   ✓ test                                                                2.3s │
-╰─────────────────────────────────────────────────────────────────── ↓ 6 more ─╯
-╭─ note of the agent ──────────────────────────────────────────────────────────╮
-│ The agent wrote this, and it can be wrong.                                   │
-│ A retry can hang in the mailer                                               │
-│                                                                              │
-│ If the server closes the connection while send() waits, the loop in          │
-│ src/mailer.rs never ends. I did not change it, because the task is about the │
-│ logger. It needs an issue of its own.                                        │
-│                                                                              │
-╰─ all looked at ──────────────────────────────────────────────────────────────╯
-
-  space more   q close   a approve   i talk   r reject   tab next    j k reason
+ app  ? help                                         7 need you  4 of 4 running
+ ┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
+ ┃ ? undecided  1 reason, all looked at                                       ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Use the new logger in the mailer                                claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ note left                                                              │┃
+ ┃│   A retry can hang in the mailer                                         │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✓ test                                                            2.3s │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 6 more ─╯┃
+ ┃╭─ note of the agent ──────────────────────────────────────────────────────╮┃
+ ┃│ The agent wrote this, and it can be wrong.                               │┃
+ ┃│ A retry can hang in the mailer                                           │┃
+ ┃│                                                                          │┃
+ ┃│ If the server closes the connection while send() waits, the loop in      │┃
+ ┃│ src/mailer.rs never ends. I did not change it, because the task is about │┃
+ ┃╰─ all looked at  then  a approve ─────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  then  a approve   space more   q close   tab next   i talk   t resume     ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   i talk…   r reject   n new
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkogoggggogggokckcckckccccccck
-.q.qq.q..qqq.qqq.qqq.qqqqqq.qq.qqq.qqqqqq..................bbbb.bb.b.bb..mum.mnm
-.d.ddddd.h.d.ddddd.h.q.qqq.h.b.bb...............bbbbbbb.bbbb.bbb.bbbb.bbbb.bbbb.
-kskssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-pp.qqqq.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
-p.aaaaa........................................................................p
-p.......................................................................bbbbbb.p
-p.qqqq.qq..pp..b.bb.b..........................................................p
-pmtmuuuumuuuummmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
-pmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
-p.aaaaa........................................................................p
-p...e.....................................................................bbbb.p
-pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.b.b.bbbb.pp
-hh.aaaa.aa.aaa.aaaaa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-hjrrrjrrrrrjrrrrrjrrrrrjrrrjrrjrrrjrrjrrrrrrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjh
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-hh.bbb.bbbbbb.bb.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-................................................................................
-kmuuuuummmmmmkmummmmmmmkififffffffikmummmmmmkmummmmmmmmkmuuummmmmmkkkckckcccccck
+lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
+.tt.u.uu.u..uuu.uuu.uuu.uuuuuu.uu.uuu.uuuuuu.tttttttttt.gggg.gg.g.gg.tryrtrsrtt.
+.t.h.hhhhh.k.h.hhhhh.k.u.uuu.k.g.gg...........ggggggg.gggg.ggg.gggg.gggg.gggg.t.
+.tpwpwwwwwwwwwppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppt.
+.ttt.uuuu.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
+.tt.eeeee....................................................................tt.
+mtt...................................................................gggggg.ttm
+.tt.uuuu.uu..tt..g.gg.g......................................................tt.
+.ttrxryyyyryyyyrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtt.
+.ttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtt.
+.tt.eeeee....................................................................tt.
+.tt...i.................................................................gggg.tt.
+.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.g.g.gggg.ttt.
+.tkk.eeee.ee.eee.eeeee.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
+.tkovvvovvvvvovvvvvovvvvvovvvovvovvvovvovvvvvvoooooooooooooooooooooooooooooookt.
+.tk..........................................................................kt.
+.tk..........................................................................kt.
+.tk..........................................................................kt.
+.tk..........................................................................kt.
+.tkk.ggg.gggggg.gg..ffff..u.........kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
+.t............................................................................t.
+.tppqqqqppwppppppppppryyyyyrrrrrrpryrrrrrrrpryyyrrrrrrpryrrrrrrpryrrrrrrrrppppt.
+.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
+lmdddddmccccmlmdddddmccccmlmdmcccccccmlmdmcccccmlmdmccccccmlmdmcccmlllllllllllll
 
-a blue bold
-b dim
-c dim on panel
-d green
-e green bold
-f ink on green bold
-g ink on yellow bold
-h line
-i on green
-j on note
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p yellow
-q yellow bold
-r yellow on note bold
-s yellow on panel bold
-t yellow on surface
-u yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h green
+i green bold
+j hover on #1c1c2b
+k line
+l on #1c1c2b
+m on #252536
+n on #6b635b
+o on note
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t yellow
+u yellow bold
+v yellow on note bold
+w yellow on panel bold
+x yellow on surface
+y yellow on surface bold

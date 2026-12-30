@@ -140,7 +140,7 @@ pub(crate) fn is_possible(overview: &Task) -> bool {
     overview.has_open_talk() || overview.can_start_talk()
 }
 
-/// A button that opens the conversation of the task or starts one.
+/// A small button that opens the conversation of the task or starts one.
 pub(crate) fn button(overview: &Task, keys: &Keys) -> Option<Button> {
     let name = if overview.has_open_talk() {
         "go on talking"
@@ -150,7 +150,7 @@ pub(crate) fn button(overview: &Task, keys: &Keys) -> Option<Button> {
     is_possible(overview).then(|| Button::of(keys, KeyAction::Talk, name))
 }
 
-/// The button on the board, where the key asks who to talk to. So it is there for each task, and
+/// The small button on the board, where the key asks who to talk to. So it is there for each task, and
 /// without one.
 pub(crate) fn on_the_board(keys: &Keys) -> Button {
     Button::of(keys, KeyAction::Talk, "talk…")
@@ -178,7 +178,7 @@ pub(crate) fn place_among(actions: &[Action]) -> usize {
     actions.iter().take_while(decides).count()
 }
 
-/// Buttons for `actions` of the task `overview`, with `talk` among them.
+/// Small buttons for `actions` of the task `overview`, with `talk` among them.
 pub(crate) fn buttons_with(
     talk: Option<Button>,
     overview: &Task,

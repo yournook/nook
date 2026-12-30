@@ -226,7 +226,9 @@ fn the_pull_request_is_the_first_choice_and_says_its_problem_in_the_heading() {
         let rows: Vec<&str> = screen.lines().collect();
         let is_chosen = |row: &&str| row.contains(&format!("▸ {says}"));
         let chosen = rows.iter().position(is_chosen).expect(&screen);
-        let above = rows[chosen - 1].split('│').nth(1).expect(&screen);
+        // The window has a frame, and the list in it has one too.
+        let in_the_window = rows[chosen - 1].split('┃').nth(1).expect(&screen);
+        let above = in_the_window.split('│').nth(1).expect(&screen);
         assert_eq!(above.trim(), heading, "{screen}");
         assert!(screen.contains("╭─ pull request #40 ─"), "{screen}");
     }
@@ -461,13 +463,32 @@ fn a_closed_pull_request_offers_another_one_and_an_open_one_a_push() {
     };
     let closed = in_state(github(), PullRequestState::Closed);
     for (overview, button) in [
-        (with_status(1, closed, 60), "p pull request"),
-        (ahead(github()), "p pull request"),
+        (with_status(1, closed, 60), "p Open a pull request"),
+        (ahead(github()), "p Push to the pull request"),
     ] {
         let mut app = of_pull_request(overview);
 
         let shown = screen(&mut app);
 
         assert!(shown.contains(button), "{button:?} is not on\n{shown}");
+    }
+}
+
+#[test]
+fn the_buttons_for_a_pull_request_that_needs_the_user_are_large() {
+    let waits = with_status(1, mika_asks_for_changes(), 60);
+    let fine = with_status(1, github(), 60);
+    for (overview, large) in [(waits, true), (fine, false)] {
+        let mut tall = of_pull_request(overview.clone());
+        let shown = screen(&mut tall);
+        assert_eq!(shown.contains("O Open on GitHub"), large, "{shown}");
+        assert!(shown.contains("i Talk to the agent"), "{shown}");
+        assert!(shown.contains("O GitHub") != large, "{shown}");
+
+        // With too few rows, they are small.
+        let mut short = of_pull_request(overview);
+        let shown = text(&render(&mut short, 132, 22));
+        assert!(!shown.contains("O Open on GitHub"), "{shown}");
+        assert!(shown.contains("O GitHub"), "{shown}");
     }
 }

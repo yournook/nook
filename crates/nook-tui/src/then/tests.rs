@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use nook_protocol::cause::{Action as Helps, CauseKind};
 use nook_protocol::config::OnFail;
-use nook_protocol::event::{Event, RecordedEvent, StartFailed, StateChanged};
+use nook_protocol::event::{Event, PushFailed, RecordedEvent, StartFailed, StateChanged};
 use nook_protocol::next_start::StartReason;
 use nook_protocol::protocol::Response;
 use nook_protocol::pull_request::ReviewVerdict;
@@ -23,7 +23,7 @@ use crate::ui::Does;
 use crate::ui_settings::{InUse, Look};
 use crate::{TICK, patience};
 
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 use ratatui::style::Modifier;
 
 /// Wide enough that nothing is left out.
@@ -34,24 +34,26 @@ fn screen(app: &mut App, size: (u16, u16)) -> String {
     text(&render(app, size.0, size.1))
 }
 
-/// What the last row has after the keys that every task has.
+/// The row of large buttons, or the one of the keys, from `then` on.
 fn row_of(screen: &str) -> &str {
-    let last = screen.lines().last().unwrap();
-    let row = { last.split_once("  q close ") }.or_else(|| last.split_once("  q back "));
-    let (_, row) = row.unwrap_or_else(|| panic!("no row of buttons on:\n{screen}"));
-    row.trim_start()
+    let mut lines = screen.lines().rev();
+    let row = lines.find_map(|line| line.split_once("┃  then  ")?.1.split('┃').next());
+    row.unwrap_or_else(|| panic!("no row of buttons on:\n{screen}"))
 }
 
-/// The keys in the list behind `space`.
-fn listed(app: &App) -> Vec<String> {
-    let entries = app.sections().into_iter().flat_map(|it| it.entries);
-    entries.map(|it| it.label).collect()
+/// The line below the large buttons.
+fn below(screen: &str) -> &str {
+    let mut lines = screen.lines();
+    lines.find(|line| line.contains("┃  then  ")).unwrap();
+    let mut parts = lines.next().unwrap().split('┃');
+    parts.nth(1).unwrap().trim()
 }
 
 /// What the state line says comes next.
 fn next(screen: &str) -> &str {
     let line = screen.lines().find(|line| line.contains(" you ─")).unwrap();
-    line.split(" PR").nth(1).unwrap().trim()
+    let after = line.split(" PR ").nth(1).unwrap();
+    after.split('┃').next().unwrap().trim()
 }
 
 /// What a key opens.
@@ -121,35 +123,31 @@ fn every_way_to_a_person_is_drawn_as_the_core_says() {
         }
 
         let row = row_of(&shown);
-        let place = |text: &str| {
-            let mut found = row.match_indices(text).map(|(at, _)| at);
-            found.find(|&at| at == 0 || row[..at].ends_with("  "))
-        };
-        let goes_on = needs_you.actions.iter().filter(|it| it.goes_on);
-        let others = needs_you.actions.iter().filter(|it| !it.goes_on);
+        let (first, others) = row.split_once("  or   ").unwrap_or((row, ""));
         let mut before = 0;
-        for action in goes_on.chain(others) {
+        for action in &needs_you.actions {
             let Some((key, opens)) = key_of(action.kind) else {
-                let at = place(&super::said(action));
-                assert!(at.is_some_and(|at| at >= before), "{action:?}, {told}");
-                before = at.unwrap();
+                let part = if action.goes_on { first } else { others };
+                assert!(
+                    part.contains(&*one_line(&action.does)),
+                    "{action:?}, {told}"
+                );
                 continue;
             };
-            let at = place(&format!("{key} "));
+            let place = app.hits.button(KeyCode::Char(key));
+            assert!(place.is_some(), "{action:?}, {told}");
+            let label = format!("{key} ");
+            let mut buttons = first.match_indices(&label).map(|(at, _)| at);
+            let at = buttons.find(|&at| at == 0 || first[..at].ends_with("  "));
             // Two that have the same key are one button.
-            let mut all = needs_you.actions.iter().filter(|it| it.goes_on);
-            let is_twice = all.any(|it| key_of(it.kind).is_some_and(|(it, _)| it == key));
-            if action.goes_on {
-                assert!(at.is_some_and(|at| at >= before), "{action:?}, {told}");
-                before = at.unwrap();
-            } else if !is_twice {
-                // What is done less often is only in the list.
-                assert!(at.is_none_or(|at| at > before), "{action:?}, {told}");
+            let mut all = needs_you.actions.iter();
+            let goes_on =
+                all.any(|it| it.goes_on && key_of(it.kind).is_some_and(|(it, _)| it == key));
+            assert_eq!(at.is_some(), goes_on, "{action:?}, {told}");
+            if let Some(at) = at.filter(|_| action.goes_on) {
+                assert!(at >= before, "{action:?}, {told}");
+                before = at;
             }
-            assert!(
-                listed(&app).contains(&key.to_string()),
-                "{action:?}, {told}"
-            );
             let mut app = details_of_way(way);
             screen(&mut app, LARGE);
             press(&mut app, KeyCode::Char(key));
@@ -192,24 +190,22 @@ fn what_a_person_does_elsewhere_is_a_sentence_with_its_command_and_no_button() {
 }
 
 #[test]
-fn a_sentence_that_does_not_fit_beside_the_buttons_is_whole_in_the_list() {
+fn a_sentence_that_does_not_fit_beside_the_buttons_is_whole_below_them() {
     let long = "frees a place on the disk of the machine that has the worktrees of the task";
     let mut app = with_actions(vec![elsewhere(long, None)]);
     let shown = screen(&mut app, SIZE);
-    let row = row_of(&shown);
-    assert!(row.starts_with("frees a place"), "{shown}");
-    assert!(row.contains("…  ") && row.contains(" i talk "), "{shown}");
-    press(&mut app, KeyCode::Char(' '));
-    let list = screen(&mut app, SIZE).replace(['│', '\n'], " ");
-    let words: Vec<&str> = list.split_whitespace().collect();
-    assert!(words.join(" ").contains("worktrees of the task"), "{list}");
+    assert!(!row_of(&shown).contains(long), "{shown}");
+    assert!(row_of(&shown).contains("…  or   i Talk"), "{shown}");
+    assert_eq!(below(&shown), long);
 
+    // One that fits is said once.
     let mut app = with_actions(vec![elsewhere("frees the disk", None)]);
     let shown = screen(&mut app, SIZE);
     assert!(
-        row_of(&shown).starts_with("frees the disk   i talk"),
+        row_of(&shown).starts_with("frees the disk  or   i Talk"),
         "{shown}"
     );
+    assert_eq!(below(&shown), "");
 }
 
 #[test]
@@ -217,13 +213,14 @@ fn without_anything_that_helps_that_is_said_before_what_can_be_done_anyway() {
     let nothing = "Nook does not know what helps";
     let mut app = with_actions(Vec::new());
     let shown = screen(&mut app, SIZE);
-    let start = format!("{nothing}   i talk ");
+    let start = format!("{nothing}  or   i Talk to the agent");
     assert!(row_of(&shown).starts_with(&start), "{shown}");
     assert_eq!(next(&shown), nothing);
     // Nothing was left out on purpose, so what the state allows is there.
     screen(&mut app, LARGE);
     for key in ['f', 't', 'T', 'c', 'D'] {
-        assert!(listed(&app).contains(&key.to_string()), "no {key}");
+        let place = app.hits.button(KeyCode::Char(key));
+        assert!(place.is_some(), "no button {key}");
     }
 }
 
@@ -233,6 +230,27 @@ fn button(app: &App, key: char) -> Rect {
     let mut places = app.hits.places.iter().rev();
     let place = places.find(|(_, does)| *does == wanted);
     place.unwrap_or_else(|| panic!("no button {key}")).0
+}
+
+#[test]
+fn the_button_under_the_mouse_says_below_what_it_does() {
+    let mut app = six_reasons(Scheme::Dark);
+    let left = "4 not looked at yet";
+    assert_eq!(below(&screen(&mut app, SIZE)), left);
+    let (approve, reject) = (button(&app, 'a'), button(&app, 'r'));
+    // The gap between two buttons belongs to neither.
+    assert_eq!(reject.x, approve.right() + 2);
+    let mut over = |column| {
+        mouse(&mut app, MouseEventKind::Moved, (column, approve.y));
+        below(&screen(&mut app, SIZE)).to_owned()
+    };
+    let accepts = over(approve.x);
+    assert!(accepts.starts_with(&format!("{left}  ")), "{accepts}");
+    assert_eq!(over(approve.right() - 1), accepts);
+    assert_eq!(over(approve.right()), left);
+    let rejects = over(reject.x);
+    assert!(rejects.starts_with(&format!("{left}  ")), "{rejects}");
+    assert_ne!(rejects, accepts);
 }
 
 #[test]
@@ -260,8 +278,7 @@ fn only_the_first_button_is_filled_and_the_approval_once_every_reason_was_seen()
     assert_eq!(filled(&mut app, ['a', 'r', 'i']), [false; 3]);
     look_at_all(&mut app, SIZE);
     assert_eq!(filled(&mut app, ['a', 'r', 'i']), [true, false, false]);
-    let shown = screen(&mut app, SIZE);
-    assert!(row_of(&shown).starts_with("a approve all 5   r"), "{shown}");
+    assert_eq!(below(&screen(&mut app, SIZE)), "");
 
     let (overview, results) = failed(1);
     let mut app = details_of(Scheme::Dark, overview, results);
@@ -283,21 +300,24 @@ fn only_a_button_that_goes_on_has_its_name_in_a_color() {
     assert_eq!(of('i'), (theme.fg(Hue::Text).fg, false));
 }
 
-/// What nobody looked at is no less important than a second button.
 #[test]
-fn an_approval_says_how_much_was_not_looked_at_as_far_as_there_is_room() {
-    let whole = "a approve all 5, 4 not looked at";
-    for (width, says) in [
-        (120, whole),
-        (80, whole),
-        (59, whole),
-        (58, "a approve all 5"),
-    ] {
+fn below_26_rows_the_keys_of_what_goes_on_begin_the_last_row() {
+    for width in [80, 120] {
         let mut app = six_reasons(Scheme::Dark);
-        let shown = screen(&mut app, (width, 24));
+        let shown = screen(&mut app, (width, 26));
+        assert!(shown.contains("a Approve all 5"), "{shown}");
+        let shown = screen(&mut app, (width, 25));
+        assert!(!shown.contains("a Approve all 5"), "{shown}");
         let row = row_of(&shown);
-        let is_said = row == says || row.starts_with(&format!("{says}   r reject"));
-        assert!(is_said, "{width}:\n{shown}");
+        assert!(
+            row.starts_with("a approve  r reject   space more"),
+            "{shown}"
+        );
+        // Only the key and its name can be clicked.
+        let reject = button(&app, 'r');
+        assert_eq!(reject.width, 8);
+        click(&mut app, (reject.right() - 1, reject.y));
+        assert_eq!(opened(&app), Some(Opens::Dialog(Action::Reject)));
     }
 }
 
@@ -305,7 +325,7 @@ fn an_approval_says_how_much_was_not_looked_at_as_far_as_there_is_room() {
 fn what_does_not_fit_is_left_out_from_the_end_and_is_in_the_list_behind_space() {
     let mut app = six_reasons(Scheme::Dark);
     let shown = screen(&mut app, (80, 30));
-    assert!(row_of(&shown).contains("i talk"), "{shown}");
+    assert!(row_of(&shown).contains("i Talk to the agent"), "{shown}");
     assert!(!row_of(&shown).contains("GitHub"), "{shown}");
     press(&mut app, KeyCode::Char(' '));
     let list = screen(&mut app, (80, 60));
@@ -313,21 +333,35 @@ fn what_does_not_fit_is_left_out_from_the_end_and_is_in_the_list_behind_space() 
 }
 
 #[test]
-fn at_no_width_a_button_is_cut() {
-    let all = [
-        "a approve all 5, 4 not looked at",
-        "a approve all 5",
-        "r reject",
-        "i talk",
-        "O GitHub",
-        "tab next",
-        "j k reason",
+fn at_no_width_a_button_is_cut_or_or_stands_alone() {
+    let large = [
+        "a Approve all 5",
+        "r Reject",
+        "i Talk to the agent",
+        "O Open on GitHub",
     ];
-    for width in 40..130 {
-        let shown = screen(&mut six_reasons(Scheme::Dark), (width, 30));
-        let parts = row_of(&shown).split("  ").map(str::trim);
-        for part in parts.filter(|part| !part.is_empty()) {
-            assert!(all.contains(&part), "{width}, {part}:\n{shown}");
+    let small = ["a approve", "r reject"];
+    for width in 24..110 {
+        let mut app = six_reasons(Scheme::Dark);
+        let shown = screen(&mut app, (width, 30));
+        let Some((_, row)) = shown.split_once("  then  ") else {
+            continue;
+        };
+        let row = row.split('┃').next().unwrap().replace("  or   ", "  ");
+        let parts = row
+            .split("  ")
+            .map(str::trim)
+            .filter(|part| !part.is_empty());
+        for (part, whole) in parts.zip(large) {
+            assert_eq!(part, whole, "{width}:\n{shown}");
+        }
+
+        let shown = screen(&mut app, (width, 24));
+        let row = row_of(&shown);
+        for (at, whole) in small.iter().enumerate() {
+            let part = row.split("  ").nth(at).unwrap_or_default().trim();
+            let is_other = part.is_empty() || part == "space more";
+            assert!(is_other || part == *whole, "{width}:\n{shown}");
         }
     }
 }
@@ -342,7 +376,7 @@ fn helps(kind: ActionKind, goes_on: bool) -> Helps {
 }
 
 #[test]
-fn a_drop_and_a_conversation_that_would_be_refused_are_not_offered() {
+fn a_drop_and_a_conversation_that_would_be_refused_have_no_button() {
     use ActionKind::{CorrectSettings, Drop, Fix, Resume};
     // Only the agent of a fix is wrong in the settings then.
     let of_the_fix = vec![helps(CorrectSettings, true), helps(Resume, false)];
@@ -355,9 +389,8 @@ fn a_drop_and_a_conversation_that_would_be_refused_are_not_offered() {
         let told = format!("{actions:?}");
         let mut app = with_actions(actions);
         screen(&mut app, LARGE);
-        let has = |key: char| listed(&app).contains(&key.to_string());
+        let has = |key| app.hits.button(KeyCode::Char(key)).is_some();
         assert_eq!((has('D'), has('i')), (has_drop, has_talk), "{told}");
-        assert!(app.hits.button(KeyCode::Char('D')).is_none(), "{told}");
     }
 }
 
@@ -384,7 +417,7 @@ fn the_button_to_approve_counts_only_what_is_approved() {
     let mut app = details_of(Scheme::Dark, overview, results);
     let shown = screen(&mut app, SIZE);
     assert!(shown.contains("6 reasons"), "{shown}");
-    assert!(row_of(&shown).starts_with("a approve all 5, "), "{shown}");
+    assert!(row_of(&shown).starts_with("a Approve all 5 "), "{shown}");
     assert_eq!(app.reasons(), Some(5));
 }
 
@@ -490,7 +523,7 @@ fn settings_are_asked_about_again_every_few_seconds_only_while_they_are_wrong() 
             .backend()
             .buffer(),
     );
-    assert!(row_of(&shown).starts_with("f fix"), "{shown}");
+    assert!(row_of(&shown).starts_with("f Fix"), "{shown}");
     assert!(!asks_at(&mut app, 60));
     assert!(!asks_at(&mut app, 120));
 
@@ -530,15 +563,52 @@ fn what_the_core_knows_and_does_not_name_is_not_offered() {
     assert!(actions.all(|it| it.kind != ActionKind::Change));
     let mut app = details_of_way(way);
     screen(&mut app, LARGE);
-    assert!(listed(&app).contains(&"C".to_owned()));
+    assert!(app.hits.button(KeyCode::Char('C')).is_some());
+}
+
+/// The details of a task with a log that is longer than the screen, once it was looked at.
+fn with_a_long_log(actions: Vec<Helps>) -> App {
+    let (overview, mut results) = failed(1);
+    with_needs(&overview, &mut results.details);
+    results.details.task.needs_you.as_mut().unwrap().actions = actions;
+    let mut app = app(Scheme::Dark, vec![overview]);
+    let lines = "a line of the log\n".repeat(200);
+    open(&mut app, results, &|_| [lines.clone(), String::new()]);
+    app
 }
 
 #[test]
-fn a_task_that_went_on_has_no_way_on_until_it_was_read_again() {
+fn the_lower_edge_has_no_then_without_what_comes_after_it() {
+    for (first, whole) in [
+        (helps(ActionKind::Fix, true), "f fix"),
+        (elsewhere("frees the disk", None), "frees the disk"),
+    ] {
+        let mut ends = Vec::new();
+        for width in 80..150 {
+            let mut app = with_a_long_log(vec![first.clone()]);
+            screen(&mut app, (width, 34));
+            let shown = screen(&mut app, (width, 34));
+            let line = shown.lines().find(|line| line.contains("╰─ all looked at"));
+            let line = line.unwrap_or_else(|| panic!("{width}:\n{shown}"));
+            let (_, edge) = line.split_once("╰─ all looked at ").unwrap();
+            let has_then = edge.contains("then");
+            let is_whole = edge.starts_with(&format!(" then  {whole} ─"));
+            assert_eq!(has_then, is_whole, "{width}:\n{shown}");
+            // Without it, the line of the frame goes on at once.
+            assert!(has_then || edge.starts_with('─'), "{width}:\n{shown}");
+            ends.push(has_then);
+        }
+        // The text is narrower where the list is beside it.
+        assert!(ends.contains(&true) && ends.contains(&false), "{whole}");
+    }
+}
+
+#[test]
+fn a_task_that_went_on_has_nothing_behind_then_until_it_was_read_again() {
     let (overview, results) = failed(1);
     let mut app = details_of(Scheme::Dark, overview.clone(), results);
     let shown = screen(&mut app, SIZE);
-    assert!(row_of(&shown).starts_with("f fix"), "{shown}");
+    assert!(row_of(&shown).starts_with("f Fix"), "{shown}");
 
     // Somebody else had it fixed, and it runs again.
     let runs = Task {
@@ -548,6 +618,7 @@ fn a_task_that_went_on_has_no_way_on_until_it_was_read_again() {
     };
     put(&mut app, runs);
     let shown = screen(&mut app, SIZE);
+    assert!(!shown.contains("  then  "), "{shown}");
     assert_eq!(app.hits.button(KeyCode::Char('f')), None, "{shown}");
     press(&mut app, KeyCode::Char('f'));
     assert_eq!(opened(&app), None);
@@ -558,12 +629,13 @@ fn a_task_that_went_on_has_no_way_on_until_it_was_read_again() {
         ..at_limit(1, LimitKind::FiveHours, std::time::Duration::from_hours(1))
     };
     put(&mut app, stopped.clone());
-    assert_eq!(filled(&mut app, ['t'; 3]), [false; 3]);
+    let shown = screen(&mut app, SIZE);
+    assert!(!shown.contains("  then  "), "{shown}");
     let mut results = crate::fixtures::results(&stopped);
     results.details.runs = 2;
     give_results(&mut app, results);
     let shown = screen(&mut app, SIZE);
-    assert!(row_of(&shown).starts_with("t resume"), "{shown}");
+    assert!(row_of(&shown).starts_with("t Resume"), "{shown}");
 }
 
 #[test]
@@ -592,9 +664,53 @@ fn what_only_a_person_can_do_stays_apart_and_a_key_says_the_same_thing_once() {
 }
 
 #[test]
+fn what_the_core_does_not_name_says_below_what_it_does() {
+    let asks = Task {
+        interactive: false,
+        ..waits_for_the_user(1)
+    };
+    // An update failed, and the pull request has what passed before.
+    let approved = with_review(github(), "mika", ReviewVerdict::Approved, false);
+    let not_updated = Task {
+        push_failed: Some(PushFailed {
+            commit: "c0de".to_owned(),
+            detail: "git merge failed".to_owned(),
+            in_update: true,
+        }),
+        ..with_status(1, approved, 60)
+    };
+    for (overview, key, does) in [
+        (asks, 's', "stops the agent"),
+        (not_updated, 'm', "merges the pull request on GitHub"),
+    ] {
+        let results = results(&overview);
+        let mut app = details_of(Scheme::Dark, overview, results);
+        screen(&mut app, LARGE);
+        let at = button(&app, key);
+        mouse(&mut app, MouseEventKind::Moved, (at.x, at.y));
+        let shown = screen(&mut app, LARGE);
+        assert_eq!(below(&shown), does, "{shown}");
+    }
+}
+
+/// The first width with room for one more button has room for nothing else.
+#[test]
+fn what_comes_instead_is_there_as_soon_as_it_fits() {
+    let spare = |width| {
+        let shown = screen(&mut six_reasons(Scheme::Dark), (width, 30));
+        let (_, row) = shown.split_once("  then  ")?;
+        let (_, instead) = row.split('┃').next()?.split_once("  or   ")?;
+        Some(columns(instead) - columns(instead.trim_end()))
+    };
+    let first = (60..110).find_map(spare);
+    assert_eq!(first, Some(2));
+}
+
+#[test]
 fn a_window_without_room_for_more_says_how_the_task_is() {
     let shown = screen(&mut six_reasons(Scheme::Dark), (80, 6));
-    assert!(shown.contains("undecided"), "{shown}");
+    let mut inside = shown.lines().filter(|line| line.contains('┃'));
+    assert!(inside.next_back().unwrap().contains("undecided"), "{shown}");
 }
 
 /// The last row of the board, and the list of keys behind `space`.
@@ -811,6 +927,26 @@ fn what_goes_on_without_a_key_is_said_without_one() {
     let next = then.next();
     assert!(!next.starts_with(' '), "{next:?}");
     assert!(next.ends_with("opens the pull request"), "{next:?}");
+}
+
+#[test]
+fn a_sentence_has_all_of_the_row_only_if_nothing_comes_after_it() {
+    let overview = task(1, TaskState::Error, "no remote", 60);
+    let sentence = (By::Hand, "add a remote with git");
+    let width = columns("then") + 2 + columns(sentence.1);
+    let alone = made_of(&overview, &[sentence]);
+    assert!(alone.fits(width));
+    assert!(!alone.fits(width - 1));
+    assert!(!made_of(&overview, &[sentence, (By::Page, "opens it")]).fits(width));
+}
+
+#[test]
+fn a_key_after_then_needs_the_room_of_its_letter_and_its_name() {
+    let overview = task(1, TaskState::NeedsReview, "high risk", 60);
+    let page = made_of(&overview, &[(By::Page, "opens it")]);
+    let width = columns("then  O GitHub");
+    assert!(page.fits(width));
+    assert!(!page.fits(width - 1));
 }
 
 /// Two tasks in the list, of which task 2 is above, chosen, and was just drawn.

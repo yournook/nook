@@ -1,68 +1,73 @@
- app                                                 1 need you  1 of 4 running
- ⠋  Parse the new config                                    task 2 · 4m   ?   ✕
- ⠋ agent ─ · gates ─ · you ─ · PR                               next: the gates
- ⠋ working  the agent works
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│   setup                                                                      │
-│   agent                                                                      │
-│ Depends on                                                                   │
-│   ✓ task 1  Read the old config                                       merged │
-│ Needed by                                                                    │
-│   · task 3  Move the settings                                        waiting │
-│ ▸ · task 4  Write the manual                                         waiting │
-╰─────────────────────────────────────────────────────────────────── ↑ 5 more ─╯
-╭─ task 4 ─────────────────────────────────────────────────────────────────────╮
-│ Write the manual                                                             │
-│                                                                              │
-│ waiting: waits for task 2 (running)                                          │
-│                                                                              │
-│ enter opens task 4.                                                          │
-│                                                                              │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-
-  space more   q close   s stop   tab next       j k move  ctrl+d ctrl+u scroll
+ app  ? help                                         1 need you  1 of 4 running
+ ┏━ ⠋  Parse the new config ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 2 · 4m ━ ? ━ ✕ ━┓
+ ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
+ ┃ ⠋ working  the agent works                                  tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│   setup                                                                  │┃
+ ┃│   agent                                                                  │┃
+ ┃│ Depends on                                                               │┃
+ ┃│   ✓ task 1  Read the old config                                   merged │┃
+ ┃│ Needed by                                                                │┃
+ ┃│   · task 3  Move the settings                                    waiting │┃
+ ┃│ ▸ · task 4  Write the manual                                     waiting │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↑ 5 more ─╯┃
+ ┃╭─ task 4 ─────────────────────────────────────────────────────────────────╮┃
+ ┃│ Write the manual                                                         │┃
+ ┃│                                                                          │┃
+ ┃│ waiting: waits for task 2 (running)                                      │┃
+ ┃│                                                                          │┃
+ ┃│ enter opens task 4.                                                      │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space more   q close   tab next   s stop   o task                j k move ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   i talk…   s stop   n new
 --- looks
-mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmgmggmgmgggggggm
-.b..bbbbb.bbb.bbb.bbbbbb....................................eeee.e.e.ee..oro.opo
-.b.bbbbb.l.e.eeeee.l.e.eee.l.e.ee...............................eeeee.eee.eeeee.
-mcmcccccccmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-aa.bbbb.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-a..............................................................................a
-a..............................................................................a
-a.bbbbbbb.bb...................................................................a
-a...j...................................................................eeeeee.a
-a.bbbbbb.bb....................................................................a
-a...f..................................................................eeeeeee.a
-aodoioppppopoopppppopppoppppppooooooooooooooooooooooooooooooooooooooooohhhhhhhoa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.e.e.eeee.aa
-ll.bbbb.b.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-l..............................................................................l
-l..............................................................................l
-l..............................................................................l
-l..............................................................................l
-l..............................................................................l
-l..............................................................................l
-l..............................................................................l
-llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-................................................................................
-morrrrroooooomorooooooomoroooooomorrroooooommmmmmgmgmggggmmggggggmggggggmggggggm
+qbbbqrdrccccrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsasaaaasaaasqoqooqoqoooooooq
+.ee.f..fffff.fff.fff.ffffff.eeeeeeeeeeeeeeeeeeeeeeeeeeee.iiii.i.i.ii.euwueuvuee.
+.e.f.fffff.p.i.iiiii.p.i.iii.p.i.ii...........................iiiii.iii.iiiii.e.
+.etgtgggggggttttttttttttttttttttttttttttttttttttttttttttttttttuwwwuuuuuuuuuuute.
+reee.ffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeer
+.ee..........................................................................ee.
+.ee..........................................................................ee.
+.ee.fffffff.ff...............................................................ee.
+.ee...n...............................................................iiiiii.ee.
+.ee.ffffff.ff................................................................ee.
+.ee...j..............................................................iiiiiii.ee.
+.eeuhumuvvvvuvuuvvvvvuvvvuvvvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuullllllluee.
+.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.i.i.iiii.eee.
+.epp.ffff.f.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppe.
+.ep..........................................................................pe.
+.ep..........................................................................pe.
+.ep..........................................................................pe.
+.ep..........................................................................pe.
+.ep..........................................................................pe.
+.eppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppe.
+.e............................................................................e.
+.etuwwwwwuuuuuutuwuuuuuuutuwwwuuuuuutuwuuuuuutuwuuuuuutttttttttttttttktktkkkkte.
+.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+qrdddddrccccrqrdddddrccccrqrdrcccccrqrdrccccrqrdrcccrqqqqqqqqqqqqqqqqqqqqqqqqqqq
 
-a blue
-b blue bold
-c blue on panel bold
-d blue on surface
-e dim
-f dim bold
-g dim on panel
-h dim on surface
-i dim on surface bold
-j green bold
-k ink on yellow bold
-l line
-m on panel
-n on panel bold
-o on surface
-p on surface bold
-q on yellow
-r yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue
+f blue bold
+g blue on panel bold
+h blue on surface
+i dim
+j dim bold
+k dim on panel
+l dim on surface
+m dim on surface bold
+n green bold
+o hover on #1c1c2b
+p line
+q on #1c1c2b
+r on #252536
+s on #6b635b
+t on panel
+u on surface
+v on surface bold
+w yellow on surface bold

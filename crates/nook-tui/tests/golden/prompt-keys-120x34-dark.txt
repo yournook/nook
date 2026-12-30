@@ -1,11 +1,11 @@
- app                                                                                  nothing needs you  0 of 4 running
+ app  ? help                                                                          nothing needs you  0 of 4 running
                      │
-  Projects           │ Queued         1   Working              0   Needs you                  0   Ready              0
-                     │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │┏ ✗ 1        20s ┓
+  Projects           │ Queued         1   Working         0   Needs you               0   Ready                      0
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │┏━ ✗ 1 ━━━━ 20s ━┓
 ▌   ·1               │┃ Sort the sear… ┃
-                     │┗ retry in 40s   ┛
-                     │
+                     │┃ retry in 40s   ┃
+                     │┗━━━━━━━━━━━━━━━━┛
                      │
                      │
                      │
@@ -33,14 +33,14 @@
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllffffffflffffflfffllflfflflfffffffl
+lmmmlnvnnnnnnlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllffffffflffffflfffllflfflflfffffffl
 .....................j..................................................................................................
-..kkkkkkkk...........j.eeeeee.........e...bbbbbbb..............b...sssss.sss..................s...iiiii..............i..
-.....................j.dddddddddddddddd...aaaaaaaaaaaaaaaaaaaaaa...rrrrrrrrrrrrrrrrrrrrrrrrrrrr...hhhhhhhhhhhhhhhhhhhh..
-gngnooonnnnnnnnnnnnnnjpnqngnnnnnnnngggnp................................................................................
+..kkkkkkkk...........j.eeeeee.........e...bbbbbbb.........b...sssss.sss...............s...iiiii......................i..
+.....................j.dddddddddddddddd...aaaaaaaaaaaaaaaaa...rrrrrrrrrrrrrrrrrrrrrrrrr...hhhhhhhhhhhhhhhhhhhhhhhhhhhh..
+gngnooonnnnnnnnnnnnnnjppnqngnppppngggnpp................................................................................
 gnnnggnnnnnnnnnnnnnnnjpnoooonooonooooonp................................................................................
 .....................jpngggggnggngggnnnp................................................................................
-.....................j..................................................................................................
+.....................jpppppppppppppppppp................................................................................
 .....................j..................................................................................................
 .....................j..................................................................................................
 .....................j..................................................................................................

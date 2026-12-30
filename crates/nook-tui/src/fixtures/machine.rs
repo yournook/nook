@@ -145,9 +145,8 @@ fn the_first_row_names_the_machine_at_every_size_and_behind_every_dialog() {
             let screen = text(&render(&mut on("build", app), size.0, size.1));
             let shows = screen.starts_with(" on build · ");
             assert!(shows, "{name} {size:?}: {screen}");
-            // Its lower edge is still there.
-            let has_edge = name == "closed" || screen.contains(['╰', '┗']);
-            assert!(has_edge, "{name} {size:?}: {screen}");
+            // Its last row is still there.
+            assert!(screen.contains(['╰', '┗']), "{name} {size:?}: {screen}");
         }
     }
 }
@@ -160,16 +159,20 @@ fn the_numbers_of_the_first_row_leave_twelve_columns_to_the_project() {
         let screen = text(&render(&mut app, width, 24));
         screen.lines().next().unwrap().to_owned()
     };
-    // " on build · " and the last cell take 13 columns, and "  6 need you" takes 12.
+    // " on build · " and the last cell take 13 columns, and "  6 need you" takes 12, and the
+    // help takes 9. Two more are for the name if nothing is before the number.
     let row = first_row("price-importer-app", 39);
     assert_eq!(row, " on build · price-importe…  6 need you");
     let row = first_row("price-importer-app", 38);
+    assert_eq!(row, " on build · price-importer-…  ? help");
+    // Without room for it beside twelve columns of the name, there is no help.
+    let row = first_row("price-importer-app", 37);
     assert_eq!(row, " on build · price-importer-app");
     // A short name needs no more than its own columns.
     let row = first_row("app", 30);
     assert_eq!(row, " on build · app    6 need you");
     let row = first_row("app", 29);
-    assert_eq!(row, " on build · app");
+    assert_eq!(row, " on build · app  ? help");
 }
 
 #[test]

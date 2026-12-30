@@ -9,6 +9,7 @@ use nook_protocol::task::{Task, TaskState};
 use super::*;
 use crate::app::App;
 use crate::fixtures::answers::Asked;
+use crate::fixtures::operations::go_down_to;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
@@ -99,6 +100,8 @@ pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
         press_keys(&mut app, keys);
         app
     };
+    let mut said = details("");
+    go_down_to(&mut said, "last message");
     let (mut issue, results) = board();
     open(&mut issue, results.clone(), &text_like_the_design);
     issue.event(Event::Key(KeyCode::Char('I').into()));
@@ -108,8 +111,7 @@ pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
     vec![
         ("board-note", card),
         ("details-note", details("")),
-        // Below the note is the gate.
-        ("details-last-message", details("jj")),
+        ("details-last-message", said),
         ("approve-note", details("a")),
         ("issue-note", issue),
     ]

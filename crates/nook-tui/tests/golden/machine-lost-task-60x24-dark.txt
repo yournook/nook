@@ -1,75 +1,79 @@
- on build ! · app                6 need you  4 of 4 running
+ on build ! · app  ? help        6 need you  4 of 4 running
  No connection to build, trying again: ssh: connect to host…
- 1 of 6  Add rate limiting to…  task 18 · #52 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR
- ? undecided  5 reasons, 4 not looked at
-╭─ task ───────────────────────────────────────────────────╮
-│ asked  from GitHub                                       │
-│   #52 Login has no rate limit                     claude │
-│ look at  ━━────────  1 of 5                              │
-│ ▸ protected file changed  Specs are approved by humans   │
-│   docs/spec/auth.md:20                                   │
-│ ● protected file changed  Tests are not deleted          │
-│   tests/legacy_login.rs                                  │
-╰────────────────────────────────────────────── ↓ 24 more ─╯
-╭─ docs/spec/auth.md ──────────────────────────────────────╮
-│ protected file changed: Specs are approved by humans     │
-│▸+After 10 failed attempts in a minute, further attempts  │
-│ are refused for a minute.                                │
-│                                                          │
-│  The answer never says whether the email address exists. │
-│                                                          │
-╰─ next ● protected file changed  …y_login.rs ─ 6-9 of 11 ─╯
-
-  space more   q close   a approve all 5, 4 not looked at
+ ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
+ ┃ ? undecided  5 reasons, 4 not looked at                ┃
+ ┃╭─ task ───────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                   │┃
+ ┃│   #52 Login has no rate limit                 claude │┃
+ ┃│ look at  ━━────────  1 of 5                          │┃
+ ┃│ ▸ protected file changed  Specs are approved by hum… │┃
+ ┃│   docs/spec/auth.md:20                               │┃
+ ┃│ ● protected file changed  Tests are not deleted      │┃
+ ┃╰────────────────────────────────────────── ↓ 25 more ─╯┃
+ ┃╭─ docs/spec/auth.md ──────────────────────────────────╮┃
+ ┃│ protected file changed: Specs are approved by humans │┃
+ ┃│▸+After 10 failed attempts in a minute, further attem │┃
+ ┃│ pts are refused for a minute.                        │┃
+ ┃│                                                      │┃
+ ┃│  The answer never says whether the email address exi │┃
+ ┃╰─ next ● protected file changed  …gin.rs ─ 6-8 of 11 ─╯┃
+ ┃                                                        ┃
+ ┃  then  a approve  r reject   space more   q close      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   r reject   i talk…
 --- looks
-mddmsssssmsmdmnnnmmmmmmmmmmmmmmmqiqiiiiqiiiqmdmddmdmdddddddm
-.rr.rrrrrrrrrr.rr.rrrrrr.rrrrrr.rrrrrr.rrrr.rrrrrrr.rr.rrrrr
-.u.uu.u..uuu.uuuu.uuuuuuuu.uuu..cccc.cc.c.ccc.c.ccc..oyo.opo
-.f.fffff.j.r.rrrrr.j.u.uuu.j.c.cc...........................
-mwmwwwwwwwwwmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-tt.uuuu.tttttttttttttttttttttttttttttttttttttttttttttttttttt
-t.aaaaa..aaaa.aaaaaa.......................................t
-t...................................................cccccc.t
-t.uuuu.uu..ttjjjjjjjj..c.cc.c..............................t
-toxoyyyyyyyyyoyyyyoyyyyyyyooeeeeeoeeeoeeeeeeeeoeeoeeeeeeooot
-toooooooooooooooooooooooooooooooooooooooooooooooooooooooooot
-t.t.uuuuuuuuu.uuuu.uuuuuuu..ccccc.ccc.ccc.ccccccc..........t
-t..........................................................t
-ttttttttttttttttttttttttttttttttttttttttttttttt.c.cc.cccc.tt
-jj.aaaaaaaaaaaaaaaaa.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-jlvvvvvvvvvlvvvvlvvvvvvvvlvvvvvlvvvlvvvvvvvvlvvlvvvvvvlllllj
-juggggggkggkggggggkggggggggkggkgkgggggggkgggggggkggggggggk.j
-j.gggkgggggggkgggkgkgggggggkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.j
-j..........................................................j
-j..........................................................j
-j..........................................................j
-jj.cccc.t.bbbbbbbbb.bbbb.bbbbbbb..............j.ccc.cc.cc.jj
-............................................................
-moyyyyyoooooomoyooooooomoyohhhhhhhohhhohhohohhhohhhhhhohhomm
+nllndddddndnlnbbbnoeocccconnnnnnpapaaaapaaapnlnllnlnllllllln
+.ww.wwwwwwwwww.ww.wwwwww.wwwwww.wwwwww.wwww.wwwwwww.ww.wwwww
+.xx.y.yy.y..yyy.yyyy.yyyyyyyy.y.xx.hhhh.hh.h.hhh.xuCuxuvuxx.
+ox.j.jjjjj.m.w.wwwww.m.y.yyy.m.h.hh.......................xo
+.xsAsAAAAAAAAAssssssssssssssssssssssssssssssssssssssssssssx.
+.xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+.xx.fffff..ffff.ffffff...................................xx.
+.xx...............................................hhhhhh.xx.
+.xx.yyyy.yy..xxmmmmmmmm..h.hh.h..........................xx.
+.xxuBuCCCCCCCCCuCCCCuCCCCCCCuuiiiiiuiiiuiiiiiiiiuiiuiiiiuxx.
+.xxuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuxx.
+.xx.x.yyyyyyyyy.yyyy.yyyyyyy..hhhhh.hhh.hhh.hhhhhhh......xx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.h.hh.hhhh.xxx.
+.xmm.fffffffffffffffff.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmx.
+.xmrzzzzzzzzzrzzzzrzzzzzzzzrzzzzzrzzzrzzzzzzzzrzzrzzzzzzrmx.
+.xmykkkkkkqkkqkkkkkkqkkkkkkkkqkkqkqkkkkkkkqkkkkkkkqkkkkk.mx.
+.xm.kkkqkkkqkkkkkkkqkkkqkqkkkkkkkqqqqqqqqqqqqqqqqqqqqqqq.mx.
+.xm......................................................mx.
+.xm......................................................mx.
+.xmm.hhhh.x.ggggggggg.gggg.ggggggg..........m.hhh.hh.hh.mmx.
+.x........................................................x.
+.xssttttssAssssssssssAsssssssssuCCCCCuuuuuusuCuuuuuuusssssx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+noeeeeeocccconoeeeeeocccconoeoccccccconoeocccccconoeocccccon
 
-a blue bold
-b bold
-c dim
-d dim on panel
-e dim on surface
-f green
-g green on added
-h green on surface bold
-i ink on yellow bold
-j line
-k on added
-l on note
-m on panel
-n on panel bold
-o on surface
-p on surface bold
-q on yellow
-r red bold
-s red on panel bold
-t yellow
-u yellow bold
-v yellow on note bold
-w yellow on panel bold
-x yellow on surface
-y yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #694459 on #1c1c2b bold
+e #6b635b on #252536 bold
+f blue bold
+g bold
+h dim
+i dim on surface
+j green
+k green on added
+l hover on #1c1c2b
+m line
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on added
+r on note
+s on panel
+t on panel bold
+u on surface
+v on surface bold
+w red bold
+x yellow
+y yellow bold
+z yellow on note bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

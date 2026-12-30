@@ -1,68 +1,74 @@
- app                                                 5 need you  4 of 4 running
- ✓  Delete accounts never confirmed                  task 12 · #47 · 2h   ?   ✕
- ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                                   m merges it
- ✓ ready  PR #40 ✓ ready to merge
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked  from GitHub                                                           │
-│ ╭─ Close pull request #40 ───────────────────────────────────────────── ✕ ─╮ │
-│ │ Delete accounts never confirmed                                          │ │
-│ │                                                                          │ │
-│ │ It is closed on GitHub and not merged.                                   │ │
-│ │ The task, its worktree, and its branches stay.                           │ │
-│ │                                                                          │ │
-╰─│ Why, if you want a comment there that says so                            │─╯
-╭─│                                                                          │─╮
-│ │                                                                          │ │
-│ │                                                                          │ │
-│ │  enter close it   esc cancel                                             │ │
-│ ╰──────────────────────────────────────────────────────────────────────────╯ │
-│ checks on GitHub  none                                                       │
-│ review            approved by mika                                           │
-│                                                                              │
-╰─────────────────────────────────────────────────────────────────── 1-7 of 9 ─╯
-
-  space more   q close   m merge   i talk   O GitHub   tab next        j k move
+ app  ? help                                         5 need you  4 of 4 running
+ ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                               m merges it ┃
+ ┃ ✓ ready  PR #40 ✓ ready to merge                            tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                                       │┃
+ ┃╭─ Close pull request #40 ───────────────────────────────────────────── ✕ ─╮┃
+ ┃│ Delete accounts never confirmed                                          │┃
+ ┃│                                                                          │┃
+ ┃│ It is closed on GitHub and not merged.                                   │┃
+ ┃│ The task, its worktree, and its branches stay.                           │┃
+ ┃│                                                                          │┃
+ ┃│ Why, if you want a comment there that says so                            │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter close it   esc cancel                                             │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃│ checks on GitHub  none                                                   │┃
+ ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
+ ┃                                                                            ┃
+ ┃  space more   q close   tab next   m merge   i talk   X close PR  j k move ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   m merge   i talk…   n new
 --- looks
-jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjohohhhhohhhojcjccjcjcccccccj
-.e..eeeeee.eeeeeeee.eeeee.eeeeeeeee..................bbbb.bb.b.bbb.b.bb..mrm.mnm
-.d.ddddd.i.d.ddddd.i.b.bbb.i.d.dd...................................b.bbbbbb.bb.
-jfjfffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-dd.eeee.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-d.aaaaa..aaaa.aaaaaa...........................................................d
-d.ppjqqqqqjqqqqjqqqqqqqjqqqjpppppppppppppppppppppppppppppppppppppppppppppmnmpp.d
-d.pjkkkkkkjkkkkkkkkjkkkkkjkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.d
-dmpjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpmd
-d.pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.d
-d.pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.d
-d.pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.d
-ddpjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpdd
-iipjmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmjpii
-i.pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.i
-i.pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.i
-i.pjlggggglggggglggljmrrrmmmmmmmmjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.i
-i.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.bbb.bb.b.ii
-................................................................................
-jmrrrrrmmmmmmjmrmmmmmmmjmrmmmmmmmjmrmmmmmmjmrmmmmmmmmjmrrrmmmmmmjjjjjjjcjcjccccj
+nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnknkknknkkkkkkkn
+.hh.i..iiiiii.iiiiiiii.iiiii.iiiiiiiii.hhhhhhhhhhhhhhhh.ffff.ff.f.ff.htxthtuthh.
+.h.h.hhhhh.m.h.hhhhh.m.f.fff.m.h.hh...............................f.ffffff.ff.h.
+.hqjqjjjjjqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqtxxxtttttttttttqh.
+.hhh.iiii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+.hh.eeeee..eeee.eeeeee.......................................................hh.
+.hvvqwwwwwqwwwwqwwwwwwwqwwwqvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvtutvvh.
+.hvqrrrrrrqrrrrrrrrqrrrrrqrrrrrrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqvh.
+.hvqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqvh.
+.hvqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqvh.
+.hvqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqvh.
+.hvqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqvh.
+.hvqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqvh.
+.hvqttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttqvh.
+.hvqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqvh.
+ohvqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqvho
+.hvqslllllslllllsllsqtxxxttttttttqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqvh.
+.hvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvh.
+.hm..........................................................................mh.
+.hmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.fff.ff.f.mmh.
+.h............................................................................h.
+.hqtxxxxxttttttqtxtttttttqtxxxttttttqtxtttttttqtxttttttqtxttttttttttqgqgqggggqh.
+.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+nodddddocccconodddddocccconodoccccconodoccccconodoccconnnnnnnnnnnnnnnnnnnnnnnnnn
 
-a blue bold
-b dim
-c dim on panel
-d green
-e green bold
-f green on panel bold
-g ink on red bold
-h ink on yellow bold
-i line
-j on panel
-k on panel bold
-l on red
-m on surface
-n on surface bold
-o on yellow
-p red on panel
-q red on panel bold
-r yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f dim
+g dim on panel
+h green
+i green bold
+j green on panel bold
+k hover on #1c1c2b
+l ink on red bold
+m line
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on panel
+r on panel bold
+s on red
+t on surface
+u on surface bold
+v red on panel
+w red on panel bold
+x yellow on surface bold

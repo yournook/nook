@@ -3,10 +3,11 @@
 use nook_protocol::board::{Board, Group};
 
 use crate::app::{App, Link};
-use crate::parts::columns;
+use crate::parts::{Button, columns};
 use crate::project_group::Card;
 use crate::theme::Hue;
 use crate::ui::{Area as _, Does, Ui};
+use crate::ui_settings::KeyAction;
 
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -84,6 +85,7 @@ pub(super) fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
     let label = &app.board_name();
     if app.spaces.is_empty() {
         ui.put_next(&mut rest, "nook", theme.bold(Hue::Text));
+        rest.take_left(1);
     }
     let mut project_keeps = 2;
     if let Some(machine) = app.machine.name_in(usize::from(row.width / 3)) {
@@ -117,14 +119,23 @@ pub(super) fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
         ui.hits.extend(count.does.map(|does| (place, does)));
     }
 
-    let mut name = ui.put_next(&mut rest, label, theme.bold(Hue::Text));
+    let help = Button::of(&app.keys(), KeyAction::Help, "help");
+    let help_width = help.width() + 1;
+    let has_help = rest.width >= help_width + 2 + project_keeps;
+    let mut room = rest;
+    room.take_right(if has_help { help_width } else { 0 });
+    let mut name = ui.put_next(&mut room, label, theme.bold(Hue::Text));
     if let Some(group) = app.spaces.shown_group() {
         let of = format!(" group of {}", group.members.len());
-        if columns(&of) <= rest.width {
-            name.width += ui.put(rest, &of, theme.fg(Hue::Dim)).width;
+        if columns(&of) <= room.width {
+            name.width += ui.put(room, &of, theme.fg(Hue::Dim)).width;
         }
     }
     if !app.spaces.is_empty() && !app.list_has_keys() {
         ui.hits.push((name, Does::OpenProjects));
+    }
+    if has_help {
+        rest.take_left(name.width + u16::from(name.width > 0));
+        ui.buttons(rest, &[help]);
     }
 }

@@ -92,7 +92,7 @@ fn enter_in_the_text_goes_through_the_reasons_and_then_says_what_comes_next() {
     is(progress(&mut app), "━━━━──  2 of 3", next("enter ", 3));
     press(&mut app, KeyCode::Enter);
     read(&mut app);
-    let all = "all looked at";
+    let all = "all looked at  then  a approve  r reject";
     is(progress(&mut app), "━━━━━━  3 of 3", all.to_owned());
 
     // Then it has nowhere to go, and does nothing.
@@ -506,8 +506,11 @@ fn long_wide_and_control_characters_stay_in_their_place() {
                 let screen = screen(&mut app, size);
                 let is_plain = |line: &str| !line.chars().any(controls);
                 assert!(screen.lines().all(is_plain), "{screen}");
-                let rows = { screen.lines() }.filter(|line| line.ends_with(['│', '╯']));
-                let ends: Vec<_> = rows.map(crate::text::width).collect();
+                let rows =
+                    { screen.lines() }.filter(|line| line.contains("│┃") || line.contains("╯┃"));
+                let ends: Vec<_> = rows
+                    .map(|row| crate::text::width(row.rsplit_once('┃').unwrap().0))
+                    .collect();
                 assert!(ends.len() > 5, "{screen}");
                 assert!(ends.iter().all(|end| *end == ends[0]), "{screen}");
                 press(&mut app, KeyCode::Enter);

@@ -1,75 +1,76 @@
- app                                                 6 need you  4 of 4 running
- 1 of 6  Add rate limiting to the login endpoint    task 18 · #52 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR               approve goes on, talk goes back
- ? undecided  5 reasons, 4 not looked at
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ ╭─ Reject task 18 ───────────────────────────────────────────────────── ✕ ─╮ │
-│ │ Add rate limiting to the login endpoint                                  │ │
-│ │                                                                          │ │
-│ │ What is wrong? You can run the task again afterwards.                    │ │
-│ │  Too slow                                                                │ │
-│ │                                                                          │ │
-│ │                                                                          │ │
-╰─│                                                                          │─╯
-╭─│ the task was changed by another client while this dialog was open, so no │─╮
-│ │ thing was done; close it with esc, look at the task again in its details │ │
-│ │ , and then decide whether you still want to do this, because the answer  │ │
-│ │ may be another one                                                       │ │
-│ │  enter reject   esc cancel   ctrl+j new line                             │ │
-│ ╰──────────────────────────────────────────────────────────────────────────╯ │
-│ +the new line                                                                │
-│                                                                              │
-╰─ next ● protected file changed  tests/legacy_login.rs ───────────────────────╯
-
-  space more   q close   a approve all 5, 4 not looked at   r reject   i talk
+ app  ? help                                         6 need you  4 of 4 running
+ ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
+ ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃╭─ Reject task 18 ───────────────────────────────────────────────────── ✕ ─╮┃
+ ┃│ Add rate limiting to the login endpoint                                  │┃
+ ┃│                                                                          │┃
+ ┃│ What is wrong? You can run the task again afterwards.                    │┃
+ ┃│  Too slow                                                                │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│ the task was changed by another client while this dialog was open, so no │┃
+ ┃│ thing was done; close it with esc, look at the task again in its details │┃
+ ┃│ , and then decide whether you still want to do this, because the answer  │┃
+ ┃│ may be another one                                                       │┃
+ ┃│  enter reject   esc cancel   ctrl+j new line                             │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╰─ next ● protected file changed  tests/legacy_login.rs ──────── 1-4 of 5 ─╯┃
+ ┃                                                                            ┃
+ ┃  then  a approve  r reject   space more   q close   tab next   i talk      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllqhqhhhhqhhhqlclcclclcccccccl
-.w.ww.w..www.wwww.wwwwwwww.ww.www.wwwww.wwwwwwww....bbbb.bb.b.bbb.b.bbb..oyo.opo
-.d.ddddd.i.r.rrrrr.i.w.www.i.b.bb...............bbbbbbb.bbbb.bbb.bbbb.bbbb.bbbb.
-lxlxxxxxxxxxllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-vv.wwww.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-v.sslttttttlttttlttlsssssssssssssssssssssssssssssssssssssssssssssssssssssoposs.v
-v.slmmmlmmmmlmmmmmmmmlmmlmmmlmmmmmlmmmmmmmmlllllllllllllllllllllllllllllllllls.v
-v.slllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllls.v
-vosllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllsov
-vosloooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooolsov
-v.slooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooools.v
-v.slooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooools.v
-vvsllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllsvv
-iisltttlttttltttltttttttlttltttttttlttttttltttttlttttlttttttltttltttttlttlttlsii
-iksltttttltttltttttltttttlttlttttlttttlttttlttltttlttttltttttlttltttltttttttlski
-i.sltltttlttttlttttttltttttttltttltttttlttttlttlttltttttltttttttltttlttttttlls.i
-i.sltttlttltttttttltttllllllllllllllllllllllllllllllllllllllllllllllllllllllls.i
-i.slngggggnggggggnloyyyoooooooollcccccclccclccccllllllllllllllllllllllllllllls.i
-i.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.i
-i.eeeejeeejeeeejjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.i
-i..............................................................................i
-ii.bbbb.v.aaaaaaaaa.aaaa.aaaaaaa........................iiiiiiiiiiiiiiiiiiiiiiii
-................................................................................
-loyyyyyooooooloyoooooooloyofffffffofffoffofofffoffffffoffoloyouuuuuuoloyooooooll
+lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanliliililiiiiiiil
+.ww.x.xx.x..xxx.xxxx.xxxxxxxx.xx.xxx.xxxxx.xxxxxxxx.ww.ffff.ff.f.fff.wrzrwrsrww.
+mw.h.hhhhh.k.t.ttttt.k.x.xxx.k.f.ff...........fffffff.ffff.fff.ffff.ffff.ffff.wm
+.woyoyyyyyyyyyoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooow.
+.www.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+.wuuovvvvvvovvvvovvouuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuursruuw.
+.wuopppoppppoppppppppoppopppopppppoppppppppoooooooooooooooooooooooooooooooooouw.
+.wuoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooouw.
+.wuoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooouw.
+.wuorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrouw.
+.wuorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrouw.
+.wuorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrouw.
+.wuoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooouw.
+.wuovvvovvvvovvvovvvvvvvovvovvvvvvvovvvvvvovvvvvovvvvovvvvvvovvvovvvvvovvovvouw.
+.wuovvvvvovvvovvvvvovvvvvovvovvvvovvvvovvvvovvovvvovvvvovvvvvovvovvvovvvvvvvouw.
+.wuovovvvovvvvovvvvvvovvvvvvvovvvovvvvvovvvvovvovvovvvvvovvvvvvvovvvovvvvvvoouw.
+.wuovvvovvovvvvvvvovvvooooooooooooooooooooooooooooooooooooooooooooooooooooooouw.
+.wuoqjjjjjqjjjjjjqorzzzrrrrrrrrooggggggogggoggggooooooooooooooooooooooooooooouw.
+.wuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuw.
+.wkk.ffff.w.eeeeeeeee.eeee.eeeeeee........................kkkkkkkk.fff.ff.f.kkw.
+.w............................................................................w.
+.wooppppooyooooooooooyooooooooorzzzzzrrrrrrorzrrrrrrrorzzzrrrrrrorzrrrrrrooooow.
+.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+lmdddddmccccmlmdddddmccccmlmdmcccccccmlmdmccccccmlmdmcccccmlmdmcccmlllllllllllll
 
-a bold
-b dim
-c dim on panel
-d green
-e green on added
-f green on surface bold
-g ink on red bold
-h ink on yellow bold
-i line
-j on added
-k on note
-l on panel
-m on panel bold
-n on red
-o on surface
-p on surface bold
-q on yellow
-r red bold
-s red on panel
-t red on panel bold
-u red on surface bold
-v yellow
-w yellow bold
-x yellow on panel bold
-y yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e bold
+f dim
+g dim on panel
+h green
+i hover on #1c1c2b
+j ink on red bold
+k line
+l on #1c1c2b
+m on #252536
+n on #6b635b
+o on panel
+p on panel bold
+q on red
+r on surface
+s on surface bold
+t red bold
+u red on panel
+v red on panel bold
+w yellow
+x yellow bold
+y yellow on panel bold
+z yellow on surface bold

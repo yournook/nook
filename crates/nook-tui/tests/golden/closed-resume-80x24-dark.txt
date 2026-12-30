@@ -1,63 +1,67 @@
  a╭─ Resume task 9? ───────────────────────────────────────────────────── ✕ ─╮g
- c│ Try another HTML sanitizer                                               │✕
- T│                                                                          │
-  │ What the agent changed is kept on the branch nook/9.                     │
- ▌│ The conversation goes on: the agent remembers it.                        │d
-  │ It is told how the task stands, and what you write.                      │d
-  │ An empty field lets it go on from where it stopped.                      │d
-  │ esc, then T, starts a new conversation instead.                          │
-  │                                                                          │
-  │                                                                          │
-  │                                                                          │
-  │                                                                          │
-  │                                                                          │
-  │                                                                          │
-  │                                                                          │
-  │                                                                          │
-  │                                                                          │
-  │                                                                          │
-  │ agent   claude  has the conversation                                     │
-  │                                                                          │
-  │                                                                          │
-  │  enter resume   esc cancel   ctrl+j new line                             │
-  ╰──────────────────────────────────────────────────────────────────────────╯
-  space more   q close   enter open   t resume   T retry       j k move  / find
+ ┏│ Try another HTML sanitizer                                               │┓
+ ┃│                                                                          │┃
+ ┃│ What the agent changed is kept on the branch nook/9.                     │┃
+ ┃│ The conversation goes on: the agent remembers it.                        │┃
+ ┃│ It is told how the task stands, and what you write.                      │┃
+ ┃│ An empty field lets it go on from where it stopped.                      │┃
+ ┃│ esc, then T, starts a new conversation instead.                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│ agent   claude  has the conversation                                     │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter resume   esc cancel   ctrl+j new line                             │┃
+ ┗╰──────────────────────────────────────────────────────────────────────────╯┛
+  space more   enter open   i talk…   n new
 --- looks
-ijbbiccccccicccciccibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbklkbbei
-.abijjjijjjjjjjijjjjijjjjjjjjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiblk
-.dbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-kfbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibfk
-..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibd.
-..bieeieeeeeieeeeeieeeeieeieeieeieeeeieeeeeieeieeeeeeeeiiiiiiiiiiiiiiiiiiiiiibd.
-..bieeeeieeeeieeieeeeeeieieeeieeeeeeeeeeeeieeeeeeeeiiiiiiiiiiiiiiiiiiiiiiiiiib..
-..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-..bikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkib..
-..bikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkib..
-..bikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkib..
-..bikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkib..
-..bikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkib..
-..bikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkib..
-..bikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkib..
-..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-..bieeeeeiiiiiiiiiiieeeieeeieeeeeeeeeeeeiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-..bihggggghgggggghikmmmkkkkkkkkiieeeeeeieeeieeeeiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
-ikmmmmmkkkkkkikmkkkkkkkikmmmmmkkkkkkikmkkkkkkkkikmkkkkkkkiiiiiieieieeeeiieieeeei
+jaeemffffffmffffmffmeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeopoeehj
+.demnnnmnnnnnnnmnnnnmnnnnnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
+kdemmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmedk
+.demmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
+.demmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
+.demmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
+.demggmgggggmgggggmggggmggmggmggmggggmgggggmggmggggggggmmmmmmmmmmmmmmmmmmmmmmed.
+.demggggmggggmggmggggggmgmgggmggggggggggggmggggggggmmmmmmmmmmmmmmmmmmmmmmmmmmed.
+.demmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
+.demmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
+.demoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomed.
+.demoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomed.
+.demoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomed.
+.demoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomed.
+.demoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomed.
+.demoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomed.
+.demoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomed.
+.demmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
+.demgggggmmmmmmmmmmmgggmgggmggggggggggggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
+.demmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
+.demmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
+.demliiiiiliiiiiilmoqqqoooooooommggggggmgggmggggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
+.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed.
+jkccccckbbbbkjkccccckbbbbkjkckbbbbbkjkckbbbkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 
-a blue bold
-b blue on panel
-c blue on panel bold
-d dim
-e dim on panel
-f dim on surface
-g ink on blue bold
-h on blue
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m yellow on surface bold
+a #5b5e73 on #1c1c2b bold
+b #5b5e73 on #252536
+c #6b635b on #252536 bold
+d blue
+e blue on panel
+f blue on panel bold
+g dim on panel
+h hover on #1c1c2b
+i ink on blue bold
+j on #1c1c2b
+k on #252536
+l on blue
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q yellow on surface bold

@@ -1,66 +1,68 @@
  a╭─ Retry task 21? ───────────────────────────────────────────────────── ✕ ─╮g
- 1│ Task number 21                                                           │✕
- ✓│                                                                          │
- ✗│ What the agent changed so far is kept.                                   │
-╭─│ A new conversation starts, so it remembers nothing.                      │─╮
-│ │ It gets what you asked before, then what you write.                      │ │
-│ │ An empty field gives it the first prompt, or what no agent got yet.      │ │
-│ │  Try again                                                               │ │
-│ │                                                                          │ │
-│ │                                                                          │ │
-│ │                                                                          │ │
-│ │                                                                          │ │
-╰─│                                                                          │─╯
-╭─│                                                                          │─╮
-│ │                                                                          │ │
-│ │ agent    claude   codex   tests                                          │ │
-│ │                                                                          │ │
-│ │ the task was changed by another client while this dialog was open, so no │ │
-│ │ thing was done; close it with esc, look at the task again in its details │ │
-│ │ , and then decide whether you still want to do this, because the answer  │ │
-│ │ may be another one                                                       │ │
-╰─│  enter retry   esc cancel   ctrl+j new line  tab next                    │─╯
-  ╰──────────────────────────────────────────────────────────────────────────╯
-  space more   q close   f fix   i talk   t resume   T retry   e stderr
+ ┏│ Task number 21                                                           │┓
+ ┃│                                                                          │┃
+ ┃│ What the agent changed so far is kept.                                   │┃
+ ┃│ A new conversation starts, so it remembers nothing.                      │┃
+ ┃│ It gets what you asked before, then what you write.                      │┃
+ ┃│ An empty field gives it the first prompt, or what no agent got yet.      │┃
+ ┃│  Try again                                                               │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│ agent    claude   codex   tests                                          │┃
+ ┃│                                                                          │┃
+ ┃│ the task was changed by another client while this dialog was open, so no │┃
+ ┃│ thing was done; close it with esc, look at the task again in its details │┃
+ ┃│ , and then decide whether you still want to do this, because the answer  │┃
+ ┃│ may be another one                                                       │┃
+ ┃│  enter retry   esc cancel   ctrl+j new line  tab next                    │┃
+ ┗╰──────────────────────────────────────────────────────────────────────────╯┛
+  space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
-ijaaibbbbbibbbbibbbiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaklkaaci
-.naijjjjijjjjjjijjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiialk
-.daiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-ioaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiaii
-mmaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiamm
-m.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.m
-m.aiccicccccicccccicccccicciccciccccciccccccciccicccciccicccccicccicccciiiiiia.m
-m.aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia.m
-mkaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiakm
-mkaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiakm
-m.aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia.m
-m.aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia.m
-mmaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiamm
-ffaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiaff
-fhaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiahf
-f.aiiiiiiiiigeeeeeegikkkkkkkikkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
-f.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
-f.aioooiooooioooioooooooiooioooooooiooooooioooooiooooiooooooioooioooooiooiooia.f
-f.aioooooioooioooooioooooiooiooooiooooiooooiooioooiooooioooooiooioooioooooooia.f
-f.aioioooiooooiooooooioooooooioooioooooiooooiooiooioooooioooooooioooiooooooiia.f
-f.aioooiooioooooooioooiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
-ffaigeeeeegeeeeegikpppkkkkkkkkiiccccccicccicccciicccicccciiiiiiiiiiiiiiiiiiiiaff
-..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..
-ikpppppkkkkkkikpkkkkkkkigegeeegikpkkkkkkikpkkkkkkkkikpkkkkkkkikpkkkkkkkkiiiiiiii
+iaddleeeeeleeeeleeeldddddddddddddddddddddddddddddddddddddddddddddddddddddnonddgi
+.pdlmmmmlmmmmmmlmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldp.
+jpdlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldpj
+.pdlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldp.
+.pdlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldp.
+.pdlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldp.
+.pdlfflffffflffffflffffflfflffflffffflffffffflfflfffflfflffffflffflfffflllllldp.
+.pdlnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnldp.
+.pdlnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnldp.
+.pdlnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnldp.
+.pdlnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnldp.
+.pdlnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnldp.
+.pdlnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnldp.
+.pdlnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnldp.
+.pdlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldp.
+.pdlllllllllkhhhhhhklnnnnnnnlnnnnnnnllllllllllllllllllllllllllllllllllllllllldp.
+.pdlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldp.
+.pdlqqqlqqqqlqqqlqqqqqqqlqqlqqqqqqqlqqqqqqlqqqqqlqqqqlqqqqqqlqqqlqqqqqlqqlqqldp.
+.pdlqqqqqlqqqlqqqqqlqqqqqlqqlqqqqlqqqqlqqqqlqqlqqqlqqqqlqqqqqlqqlqqqlqqqqqqqldp.
+.pdlqlqqqlqqqqlqqqqqqlqqqqqqqlqqqlqqqqqlqqqqlqqlqqlqqqqqlqqqqqqqlqqqlqqqqqqlldp.
+.pdlqqqlqqlqqqqqqqlqqqllllllllllllllllllllllllllllllllllllllllllllllllllllllldp.
+.pdlkhhhhhkhhhhhklnrrrnnnnnnnnllfffffflffflffffllffflfffflllllllllllllllllllldp.
+.pddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddp.
+ijcccccjbbbbjijcccccjbbbbjijcjbbbjijcjbbbbbjijcjbbbbbbjijcjbbbbbjijcjbbbjiiiiiii
 
-a blue on panel
-b blue on panel bold
-c dim on panel
-d green
-e ink on blue bold
-f line
-g on blue
-h on note
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m red
-n red bold
-o red on panel bold
-p yellow on surface bold
+a #5b5e73 on #1c1c2b bold
+b #5b5e73 on #252536
+c #6b635b on #252536 bold
+d blue on panel
+e blue on panel bold
+f dim on panel
+g hover on #1c1c2b
+h ink on blue bold
+i on #1c1c2b
+j on #252536
+k on blue
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p red
+q red on panel bold
+r yellow on surface bold

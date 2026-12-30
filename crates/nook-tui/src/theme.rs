@@ -137,8 +137,11 @@ const LIGHT: Palette = [
     0x00f3_e5c3,
 ];
 
-/// How much of a color stays on the board while the list of projects has the keys, in percent.
-/// The rest of the way it goes to the ground.
+/// How much of a color stays behind an open task, in percent. The rest of the way
+/// it goes to the ground.
+pub(crate) const BEHIND_A_TASK: u32 = 35;
+
+/// The same for the board while the list of projects has the keys.
 pub(crate) const BESIDE_THE_LIST: u32 = 50;
 
 /// The styles that everything is drawn with.
@@ -240,7 +243,7 @@ impl Theme {
     }
 
     /// Moves the colors of a cell towards the ground, so that `kept` percent of
-    /// them stay, as beside the list of projects.
+    /// them stay, as behind an open task.
     pub(crate) fn fade(self, cell: &mut Cell, kept: u32) {
         let Some(palette) = self.palette else {
             cell.modifier = Modifier::DIM;

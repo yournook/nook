@@ -1,11 +1,11 @@
- app                                                                                  nothing needs you  1 of 4 running
+ app  ? help                                                                          nothing needs you  1 of 4 running
                      │
-  Projects           │ Queued 0   Working              1   Needs you                          0   Ready              0
-                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │           ┏ ⠋ 19              2m ┓
+  Projects           │ Queued 0   Working              1   Needs you                0   Ready                        0
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+▌ 1 app              │           ┏━ ⠋ 19 ━━━━━━━━━━ 2m ━┓
 ▌   ▸1               │           ┃ Replace the hand-wr… ┃
-                     │           ┗ gate 3 of 4: test    ┛
-                     │
+                     │           ┃ gate 3 of 4: test    ┃
+                     │           ┗━━━━━━━━━━━━━━━━━━━━━━┛
                      │
                      │
                      │
@@ -33,14 +33,14 @@
   + add a project    │
   space more   enter open   i talk…   s stop   n new
 --- looks
-nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhhhhhhhnhhhhhnhhhnnhnhhnhnhhhhhhhn
+nooonptppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhhhhhhhnhhhhhnhhhnnhnhhnhnhhhhhhhn
 .....................l..................................................................................................
-..mmmmmmmm...........l.gggggg.g...bbbbbbb..............b...sssss.sss..........................s...kkkkk..............k..
-.....................l.ffffffff...aaaaaaaaaaaaaaaaaaaaaa...rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr...jjjjjjjjjjjjjjjjjjjj..
-ipipqqqppppppppppppppl...........dpepiippppppppppppppiipd...............................................................
+..mmmmmmmm...........l.gggggg.g...bbbbbbb..............b...sssss.sss................s...kkkkk........................k..
+.....................l.ffffffff...aaaaaaaaaaaaaaaaaaaaaa...rrrrrrrrrrrrrrrrrrrrrrrrrr...jjjjjjjjjjjjjjjjjjjjjjjjjjjjjj..
+ipipqqqppppppppppppppl...........ddpepiipddddddddddpiipdd...............................................................
 ipppccpppppppppppppppl...........dpqqqqqqqpqqqpqqqqqqqqpd...............................................................
 .....................l...........dpiiiipipiipiipiiiippppd...............................................................
-.....................l..................................................................................................
+.....................l...........dddddddddddddddddddddddd...............................................................
 .....................l..................................................................................................
 .....................l..................................................................................................
 .....................l..................................................................................................

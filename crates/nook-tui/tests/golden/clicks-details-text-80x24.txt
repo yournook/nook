@@ -1,27 +1,27 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-.........................................................................bbb.aaa
-................................................................................
-................................................................................
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-................................................................................
-.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
-.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
-.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
-.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
-.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
-.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
-..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..................
-.............................................................iiiiiiiiiiiiiiiiii.
-.jjjjjjjjjjjj.kkkkkkkk.llllllllllllllllllllllllllllllllll.mmmmmmmmmm.nnnnnnnn...
+a.....................................................................bbb.aaa..a
+a..............................................................................a
+a..............................................................................a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec.a
+a.ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a..............................................................................a
+a..ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..a
+a..gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..a
+a..gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..a
+a..gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..a
+a..gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..a
+a...hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.................a
+a..............................................................................a
+a.........iiiiiiiii..jjjjjjjj..kkkkkkkkkkkk.llllllll.mmmmmmmmmm.nnnnnnnn.......a
+a..............................................................................a
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaooooooooooooooooooa
 
 a click: no details
   wheel: 
@@ -39,15 +39,17 @@ g click: selects Some(Text)
   wheel: 
 h click: item Some(2); text from None
   wheel: 
-i click: usage true; asks for ["RefreshUsage"]
+i click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-j click: menu Some(0)
+j click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-k click: pane List
+k click: menu Some(0)
   wheel: 
-l click: form Some(Act(Approve, TaskId(18)))
+l click: pane List
   wheel: 
-m click: form Some(Act(Reject, TaskId(18)))
+m click: chosen Some(TaskId(16)); details of 16; pane List; item None; text from None
   wheel: 
 n click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+  wheel: 
+o click: usage true; asks for ["RefreshUsage"]
   wheel: 

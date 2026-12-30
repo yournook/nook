@@ -1,64 +1,64 @@
  a╭─ Task 18 cannot be resumed ────────────────────── ✕ ─╮g
- 1│ Add rate limiting to the login endpoint              │✕
- ✓│                                                      │
- ?│ What the agent changed so far is kept.               │
-╭─│ Task 18 cannot be resumed: the record of its last    │─╮
-│ │ conversation is gone:                                │ │
-│ │ /Users/mika/.claude/projects/-Users-mika-shop/0a2185 │ │
-│ │ 08-f669-482b-ad25-ea58910aeb76.jsonl: No such file   │ │
-│ │ or directory (os error 2); to run its agent in a new │ │
-│ │ conversation, reject it and then use `nook task      │ │
-│ │ retry 18`                                            │ │
-│ │  Keep the old name                                   │ │
-╰─│                                                      │─╯
-╭─│                                                      │─╮
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-╰─│                                                      │─╯
-  │  esc close   ctrl+j new line                         │
+ ┏│ Add rate limiting to the login endpoint              │┓
+ ┃│                                                      │┃
+ ┃│ What the agent changed so far is kept.               │┃
+ ┃│ Task 18 cannot be resumed: the record of its last    │┃
+ ┃│ conversation is gone:                                │┃
+ ┃│ /Users/mika/.claude/projects/-Users-mika-shop/0a2185 │┃
+ ┃│ 08-f669-482b-ad25-ea58910aeb76.jsonl: No such file   │┃
+ ┃│ or directory (os error 2); to run its agent in a new │┃
+ ┃│ conversation, reject it and then use `nook task      │┃
+ ┃│ retry 18`                                            │┃
+ ┃│  Keep the old name                                   │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┗│  esc close   ctrl+j new line                         │┛
   ╰──────────────────────────────────────────────────────╯
 --- looks
-ghaagbbbbgbbgbbbbbbgbbgbbbbbbbgaaaaaaaaaaaaaaaaaaaaaaijiaacg
-.laghhhghhhhghhhhhhhhghhghhhghhhhhghhhhhhhhggggggggggggggaji
-.dagggggggggggggggggggggggggggggggggggggggggggggggggggggga..
-gmaggggggggggggggggggggggggggggggggggggggggggggggggggggggagg
-kkagmmmmgmmgmmmmmmgmmgmmmmmmmmgmmmgmmmmmmgmmgmmmgmmmmggggakk
-k.agmmmmmmmmmmmmgmmgmmmmmgggggggggggggggggggggggggggggggga.k
-k.agmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmga.k
-k.agmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgmmgmmmmgmmmmggga.k
-kiagmmgmmmmmmmmmgmmmgmmmmmgmmmgmmgmmmgmmmgmmmmmgmmgmgmmmgaik
-kiagmmmmmmmmmmmmmgmmmmmmgmmgmmmgmmmmgmmmgmmmmmgmmmmggggggaik
-k.agmmmmmgmmmgggggggggggggggggggggggggggggggggggggggggggga.k
-k.agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga.k
-kkagiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiigakk
-eeagiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiigaee
-efagiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiigafe
-e.agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga.e
-e.agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga.e
-e.agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga.e
-e.agggggggggggggggggggggggggggggggggggggggggggggggggggggga.e
-e.agggggggggggggggggggggggggggggggggggggggggggggggggggggga.e
-e.agggggggggggggggggggggggggggggggggggggggggggggggggggggga.e
-eeaggggggggggggggggggggggggggggggggggggggggggggggggggggggaee
-..aginnniiiiiiiggccccccgcccgccccggggggggggggggggggggggggga..
-giaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaagg
+fabbhcccchcchcccccchcchccccccchbbbbbbbbbbbbbbbbbbbbbbjkjbbef
+.lbhiiihiiiihiiiiiiiihiihiiihiiiiihiiiiiiiihhhhhhhhhhhhhhbl.
+glbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhblg
+.lbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhbl.
+.lbhmmmmhmmhmmmmmmhmmhmmmmmmmmhmmmhmmmmmmhmmhmmmhmmmmhhhhbl.
+.lbhmmmmmmmmmmmmhmmhmmmmmhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhbl.
+.lbhmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmhbl.
+.lbhmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmhmmhmmmmhmmmmhhhbl.
+.lbhmmhmmmmmmmmmhmmmhmmmmmhmmmhmmhmmmhmmmhmmmmmhmmhmhmmmhbl.
+.lbhmmmmmmmmmmmmmhmmmmmmhmmhmmmhmmmmhmmmhmmmmmhmmmmhhhhhhbl.
+.lbhmmmmmhmmmhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhbl.
+.lbhjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhbl.
+.lbhjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhbl.
+.lbhjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhbl.
+.lbhjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhbl.
+.lbhjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhbl.
+.lbhjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhbl.
+.lbhjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhbl.
+.lbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhbl.
+.lbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhbl.
+.lbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhbl.
+.lbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhbl.
+.lbhjnnnjjjjjjjhhddddddhdddhddddhhhhhhhhhhhhhhhhhhhhhhhhhbl.
+fgbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbgf
 
-a blue on panel
-b blue on panel bold
-c dim on panel
-d green
-e line
-f on note
-g on panel
-h on panel bold
-i on surface
-j on surface bold
-k yellow
-l yellow bold
+a #5b5e73 on #1c1c2b bold
+b blue on panel
+c blue on panel bold
+d dim on panel
+e hover on #1c1c2b
+f on #1c1c2b
+g on #252536
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l yellow
 m yellow on panel bold
 n yellow on surface bold

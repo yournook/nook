@@ -12,7 +12,7 @@ usage = []                             # or none
 add_project = "+"
 ```
 
-A change applies at once, also while a dialog or the list of keys is open, and the terminal UI says what it took. Every place that names a key has the one in use: the row of keys, the list after `space`, the help, and messages such as "Press q again to leave nook." With several keys, they name the first. `nook ui` prints every action with its keys and where they come from.
+A change applies at once, also while a dialog or the list of keys is open, and the terminal UI says what it took. Every place that names a key has the one in use: the row of keys, the list after `space`, the help, `then`, and messages such as "Press q again to leave nook." With several keys, they name the first. `nook ui` prints every action with its keys and where they come from.
 
 ## Where they count
 

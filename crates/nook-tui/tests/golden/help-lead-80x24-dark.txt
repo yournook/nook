@@ -1,9 +1,9 @@
- app                                                 6 need you  4 of 4 running
+ app  ? help                                         6 need you  4 of 4 running
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ ◆ lead      An agent that belongs to no task.   │m
   │ The projects           │ i           In the list: talks to it.           │m
   │ Groups of projects     │ i p         On the board: the same.             │h
-  │ The steps of a task    │                                                 │h
+  │ The line on a card     │                                                 │h
   │ Gates                  │ ctrl+g      Stops typing to the lead.           │m
   │ Approve, reject, drop  │ c           Clears the conversation.            │h
  W│ Talking to the agent   │ q           Only leaves. The lead goes on.      │
@@ -23,7 +23,7 @@
 
   space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-pqqqpppppppppppppppppppppppppppppppppppppppppppppppptltlllltllltphphhphphhhhhhhp
+pqqqprxrrrrrrppppppppppppppppppppppppppppppppppppppptltlllltllltphphhphphhhhhhhp
 .ubbpccccpbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbrsrbb..
 rwbppppppppppppppppppppppppmpnpnnnnppppppppppppppppppppppppppppppppppppppppppbir
 ..bppppppppppppppppppppppppmpvpppppppppppppppppppppppppppppppppppppppppppppppbf.

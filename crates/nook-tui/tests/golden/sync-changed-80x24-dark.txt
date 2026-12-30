@@ -1,4 +1,4 @@
- app                                                 6 need you  4 of 4 running
+ app  ? help                                         6 need you  4 of 4 running
  ?╭─ issue #53 ────────────────────────────────────────────────────────── ✕ ─╮
  N│ mallory wrote it, and is no member of the repository.                    │
  ▌│ An agent would do what this text says, on your computer.                 │m
@@ -23,7 +23,7 @@
 
   space more   enter open   i talk…   n new
 --- looks
-pqqqppppppppppppppppppppppppppppppppppppppppppppppppulullllulllupepeepepeeeeeeep
+pqqqpszsssssspppppppppppppppppppppppppppppppppppppppulullllulllupepeepepeeeeeeep
 .wiipjjjjjpjjjpiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiistsiis.
 .wipmmmmmmmpmmmmmpmmmpmmmpmmpmmpmmmmmmpmmpmmmpmmmmmmmmmmmppppppppppppppppppppi..
 syipxxpxxxxxpxxxxxpxxpxxxxpxxxxpxxxxpxxxxxpxxpxxxxpxxxxxxxxxpppppppppppppppppifs

@@ -1,74 +1,79 @@
- app                                                 4 need you  3 of 4 running
- 2 of 4  Task number 21                                   task 21 · 50m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR
- ✗ failed  checks failed: "mutants" did not finish in 45m
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Task number 21                                                      claude │
-│ look at  ━━  1 of 1                                                          │
-│ ▸ a gate ran out of time  checks failed: "mutants" did not finish in 45m     │
-│   log of mutants                                                             │
-│ gates                                                                        │
-│   ✓ lint                                                                2.3s │
-╰─────────────────────────────────────────────────────────────────── ↓ 7 more ─╯
-╭─ log of mutants, standard output ────────────────────────────────────────────╮
-│ a gate ran out of time: checks failed: "mutants" did not finish in 45m       │
-│ the output in /logs/check-2.stdout                                           │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰─ all looked at ──────────────────────────────────────────────────────────────╯
-
-  space more   q close   f fix   i talk   t resume   T retry   tab next
+ app  ? help                                         4 need you  3 of 4 running
+ ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
+ ┃ ✗ failed  checks failed: "mutants" did not finish in 45m    tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Task number 21                                                  claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ a gate ran out of time  checks failed: "mutants" did not finish in 45m │┃
+ ┃│   log of mutants                                                         │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✓ lint                                                            2.3s │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃
+ ┃╭─ log of mutants, standard output ────────────────────────────────────────╮┃
+ ┃│ a gate ran out of time: checks failed: "mutants" did not finish in 45m   │┃
+ ┃│ the output in /logs/check-2.stdout                                       │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰─ all looked at  then  f fix ─────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  then  f fix   space more   q close   tab next   i talk   t resume         ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhplclcclclcccccccl
-.r.rr.r..rrrr.rrrrrr.rr...................................bbbb.bb.b.bbb..nxn.non
-.e.eeeee.i.r.rrrrr.i.u.uuu.i.b.bb...............................................
-lslsssssslllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
-q.aaaaa........................................................................q
-q.......................................................................bbbbbb.q
-q.uuuu.uu..tt..b.bb.b..........................................................q
-qnwnxnxxxxnxxxnxxxnxxnxxxxnnddddddndddddddndddddddddndddndddnddddddnddndddnnnnnq
-qnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq
-q.aaaaa........................................................................q
-q...f.....................................................................bbbb.q
-qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.b.b.bbbb.qq
-ii.aaa.aa.aaaaaaaa.aaaaaaaa.aaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-ikvkvvvvkvvvkvvvkvvkvvvvvkvvvvvvkvvvvvvvkvvvvvvvvvkvvvkvvvkvvvvvvkvvkvvvkkkkkkki
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-ii.bbb.bbbbbb.bb.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-................................................................................
-lnxxxxxnnnnnnlnxnnnnnnnljgjgggjlnxnnnnnnlnxnnnnnnnnlnxnnnnnnnlnxxxnnnnnnllllllll
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+.uu.v.vv.v..vvvv.vvvvvv.vv.uuuuuuuuuuuuuuuuuuuuuuuuuuu.gggg.gg.g.ggg.usCsustsuu.
+.u.i.iiiii.l.v.vvvvv.l.y.yyy.l.g.gg...........................................u.
+nuqwqwwwwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsCCCsssssssssssqun
+.uuu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+.uu.eeeee....................................................................uu.
+.uu...................................................................gggggg.uu.
+.uu.yyyy.yy..xx..g.gg.g......................................................uu.
+.uusBsCsCCCCsCCCsCCCsCCsCCCCsshhhhhhshhhhhhhshhhhhhhhhshhhshhhshhhhhhshhshhhsuu.
+.uussssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuu.
+.uu.eeeee....................................................................uu.
+.uu...j.................................................................gggg.uu.
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.g.g.gggg.uuu.
+.ull.eee.ee.eeeeeeee.eeeeeeee.eeeeee.lllllllllllllllllllllllllllllllllllllllllu.
+.ulpzpzzzzpzzzpzzzpzzpzzzzzpzzzzzzpzzzzzzzpzzzzzzzzzpzzzpzzzpzzzzzzpzzpzzzppplu.
+.ul..........................................................................lu.
+.ul..........................................................................lu.
+.ul..........................................................................lu.
+.ul..........................................................................lu.
+.ull.ggg.gggggg.gg..ffff..y.....llllllllllllllllllllllllllllllllllllllllllllllu.
+.u............................................................................u.
+.uqqrrrrqqAqqqqqqsCCCCCssssssqsCsssssssqsCCCssssssqsCssssssqsCssssssssqqqqqqqqu.
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+mndddddnccccnmndddddnccccnmndncccnmndncccccnmndnccccccnmndncccccnmndncccnmmmmmmm
 
-a blue bold
-b dim
-c dim on panel
-d dim on surface
-e green
-f green bold
-g ink on blue bold
-h ink on yellow bold
-i line
-j on blue
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red
-r red bold
-s red on panel bold
-t yellow
-u yellow bold
-v yellow on note bold
-w yellow on surface
-x yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on surface
+i green
+j green bold
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on note
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u red
+v red bold
+w red on panel bold
+x yellow
+y yellow bold
+z yellow on note bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

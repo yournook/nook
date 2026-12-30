@@ -1,9 +1,9 @@
- app                                  6 need you  ●+2 elsewhere  4 of 4 running
+ app  ? help                          6 need you  ●+2 elsewhere  4 of 4 running
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ ? ▸ · ✓     Need you, at work, waiting, ready.  │m
   │ The projects           │ ●           Needs you, and you have not looked. │m
   │ Groups of projects     │ +2          Tasks that need you elsewhere.      │h
-  │ The steps of a task    │ !           No connection. The numbers are old. │h
+  │ The line on a card     │ !           No connection. The numbers are old. │h
   │ Gates                  │ ■           Stopped. s starts it again.         │m
   │ Approve, reject, drop  │                                                 │h
  W│ Talking to the agent   │ ctrl+p b    Goes to the list or back, hides it. │
@@ -23,7 +23,7 @@
 
   space more   enter open   i talk…   n new
 --- looks
-opppoooooooooooooooooooooooooooooooooslsllllslllsovvvovvvvvvvvvoohohhohohhhhhhho
+opppoqxqqqqqqooooooooooooooooooooooooslsllllslllsovvvovvvvvvvvvoohohhohohhhhhhho
 .ubboccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb..
 qwboooooooooooooooooooooooomovovovovooooooooooooooooooooooooooooooooooooooooobiq
 ..bqeeeqeeeeeeeeqqqqqqqqqqomovooooooooooooooooooooooooooooooooooooooooooooooobf.

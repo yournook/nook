@@ -1,4 +1,4 @@
- app                                                 1 need you  1 of 4 running
+ app  ? help                                         1 need you  1 of 4 running
  Needs you 1
   ✗ 6   Sort the export                   checks failed · 1 waits for this   5m
  Working 1
@@ -8,7 +8,7 @@
   · 5   Drop the old settings             after task 3                    after
   · 4   Write the manual                  after task 2 · low                40s
   · 7   Send the export                   task 6 failed                     40s
-  · 8   Translate the menu                after #9                          40s
+  · 8 ─ #52 Translate the menu            after #9                          40s
 
 
 
@@ -23,17 +23,17 @@
 
   space more   enter open   i talk…   n new
 --- looks
-ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimhmhhhhmhhhmieieeieieeeeeeei
-.ppppp.ppp.c....................................................................
-..o.c...bbbb.bbb.bbbbbb...................nnnnnn.nnnnnn.n.n.nnnnn.nnn.nnnn...cc.
+jkkkjlrlllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjejeejejeeeeeeej
+.qqqqq.qqq.c....................................................................
+..p.c...bbbb.bbb.bbbbbb...................oooooo.oooooo.o.o.ooooo.ooo.oooo...cc.
 .aaaaaaa.c......................................................................
 ..a.c.....................................ccc.ccccc.ccccc.c.c.cccc.......aaaaaa.
 .dddddd.c.......................................................................
-kfgkfkkkllllklllkllllllllkkkkkkkkkkkkkkkkkfffffkffffkfkfkffffffkfkfkfffffkkkfffk
+lfglflllmmmmlmmmlmmmmmmmmlllllllllllllllllffffflfffflflflfffffflflflffffflllfffl
 ..d.c.....................................ccccc.cccc.c....................aaaaa.
 ..d.c.....................................ccccc.cccc.c.c.ccc................ccc.
 ..d.c.....................................cccc.c.cccccc.....................ccc.
-..d.c.....................................ccccc.cc..........................ccc.
+..d.c.i.ccc...............................ccccc.cc..........................ccc.
 ................................................................................
 ................................................................................
 ................................................................................
@@ -46,7 +46,7 @@ kfgkfkkkllllklllkllllllllkkkkkkkkkkkkkkkkkfffffkffffkfkfkffffffkfkfkfffffkkkfffk
 ................................................................................
 ................................................................................
 ................................................................................
-ikqqqqqkkkkkkikqqqqqkkkkkkikqkkkkkkkikqkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+jlrrrrrlllllljlrrrrrlllllljlrllllllljlrllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 
 a blue bold
 b bold
@@ -56,12 +56,13 @@ e dim on panel
 f dim on surface
 g dim on surface bold
 h ink on yellow bold
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m on yellow
-n red
-o red bold
-p yellow bold
-q yellow on surface bold
+i line
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q yellow bold
+r yellow on surface bold

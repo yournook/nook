@@ -1,72 +1,79 @@
- app                                                 1 need you  0 of 4 running
- 1 of 1  Task number 15                                    task 15 · 1m   ?   ✕
- ! agent ─ · gates ─ ? you ─ · PR
- ! stopped  usage limit
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Task number 15                                                      claude │
-│ look at  ━━  1 of 1                                                          │
-│ ▸ the agent reached a limit of its plan  usage limit                         │
-│   log of agent                                                               │
-│ more                                                                         │
-│   logs                                                                       │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭─ log of agent, standard output ──────────────────────────────────────────────╮
-│ the agent reached a limit of its plan: usage limit                           │
-│ the output in /logs/agent.stdout                                             │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰─ all looked at ──────────────────────────────────────────────────────────────╯
-                                                    claude  ! limit until 10:00
-  space more   q close   t resume   i talk   T retry   e stderr      j k reason
+ app  ? help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Task number 15 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 15 · 1m ━ ? ━ ✕ ━┓
+ ┃ ! agent ─ · gates ─ ? you ─ · PR                                           ┃
+ ┃ ! stopped  usage limit                                                     ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Task number 15                                                  claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ the agent reached a limit of its plan  usage limit                     │┃
+ ┃│   log of agent                                                           │┃
+ ┃│ more                                                                     │┃
+ ┃│   logs                                                                   │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╭─ log of agent, standard output ──────────────────────────────────────────╮┃
+ ┃│ the agent reached a limit of its plan: usage limit                       │┃
+ ┃│ the output in /logs/agent.stdout                                         │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰─ all looked at  then  t resume ──────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  then  t resume   space more   q close   i talk   T retry   c recheck      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   t resume   i talk…      claude  ! limit until 10:00
 --- looks
-jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnfnffffnfffnjcjccjcjcccccccj
-.p.pp.p..pppp.pppppp.pp....................................bbbb.bb.b.bb..lvl.lml
-.p.ppppp.g.b.bbbbb.g.s.sss.g.b.bb...............................................
-jqjqqqqqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-oo.pppp.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-o.aaaaa........................................................................o
-o.......................................................................bbbbbb.o
-o.ssss.ss..rr..b.bb.b..........................................................o
-olulvvvlvvvvvlvvvvvvvlvlvvvvvlvvlvvvlvvvvlldddddldddddlllllllllllllllllllllllllo
-ollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllo
-o.aaaa.........................................................................o
-o..............................................................................o
-oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-gg.aaa.aa.aaaaaa.aaaaaaaa.aaaaaa.ggggggggggggggggggggggggggggggggggggggggggggggg
-gitttitttttitttttttititttttittitttitttttitttttitttttiiiiiiiiiiiiiiiiiiiiiiiiiiig
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-gg.bbb.bbbbbb.bb.ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
-....................................................bbbbbb..s.sssss.sssss.sssss.
-jlvvvvvlllllljlvllllllljheheeeeeehjlvlllllljlvllllllljlvlllllllljjjjjcjcjccccccj
+lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
+.tt.u.uu.u..uuuu.uuuuuu.uu.tttttttttttttttttttttttttttt.gggg.gg.g.gg.trCrtrsrtt.
+mt.u.uuuuu.k.g.ggggg.k.x.xxx.k.g.gg...........................................tm
+.tpvpvvvvvvvppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppt.
+.ttt.uuuu.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
+.tt.eeeee....................................................................tt.
+.tt...................................................................gggggg.tt.
+.tt.xxxx.xx..ww..g.gg.g......................................................tt.
+.ttrBrCCCrCCCCCrCCCCCCCrCrCCCCCrCCrCCCrCCCCrriiiiiriiiiirrrrrrrrrrrrrrrrrrrrrtt.
+.ttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtt.
+.tt.eeee.....................................................................tt.
+.tt..........................................................................tt.
+.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
+.tkk.eee.ee.eeeeee.eeeeeeee.eeeeee.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
+.tkozzzozzzzzozzzzzzzozozzzzzozzozzzozzzzzozzzzzozzzzzoooooooooooooooooooooookt.
+.tk..........................................................................kt.
+.tk..........................................................................kt.
+.tk..........................................................................kt.
+.tk..........................................................................kt.
+.tkk.ggg.gggggg.gg..ffff..x........kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
+.t............................................................................t.
+.tppqqqqppAppppppppprCCCCCrrrrrrprCrrrrrrrprCrrrrrrprCrrrrrrrprCrrrrrrrrrpppppt.
+.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
+lmdddddmccccmlmdddddmccccmlmdmccccccmlmdmcccccmlllllhhhhhhllylyyyyylyyyyylyyyyyl
 
-a blue bold
-b dim
-c dim on panel
-d dim on surface
-e ink on blue bold
-f ink on yellow bold
-g line
-h on blue
-i on note
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o red
-p red bold
-q red on panel bold
-r yellow
-s yellow bold
-t yellow on note bold
-u yellow on surface
-v yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on #1c1c2b
+i dim on surface
+j hover on #1c1c2b
+k line
+l on #1c1c2b
+m on #252536
+n on #6b635b
+o on note
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t red
+u red bold
+v red on panel bold
+w yellow
+x yellow bold
+y yellow on #1c1c2b bold
+z yellow on note bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

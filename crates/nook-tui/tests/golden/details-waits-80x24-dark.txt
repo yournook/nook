@@ -1,67 +1,71 @@
- app                                                 4 need you  4 of 4 running
- 1 of 4  Task number 21                                   task 21 · 10m   ?   ✕
- ? agent ─ · gates ─ · you ─ · PR  i shows the agent, so that you can answer it
- ? waits for you  quiet 4m
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Task number 21                                                      claude │
-│ look at  ━━  1 of 1                                                          │
-│ ▸ the agent waits for your answer                                            │
-│ more                                                                         │
-│   logs                                                                       │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭─ the agent waits for your answer ────────────────────────────────────────────╮
-│ the agent waits for your answer                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰─ all looked at ──────────────────────────────────────────────────────────────╯
-
-  space more   q close   i go on talking   s stop   tab next         j k reason
+ app  ? help                                         4 need you  4 of 4 running
+ ┏━ 1 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 10m ━ ? ━ ✕ ━┓
+ ┃ ? agent ─ · gates ─ · you ─ · PR                                           ┃
+ ┃ ? waits for you  quiet 4m                                   tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Task number 21                                                  claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ the agent waits for your answer                                        │┃
+ ┃│ more                                                                     │┃
+ ┃│   logs                                                                   │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╭─ the agent waits for your answer ────────────────────────────────────────╮┃
+ ┃│ the agent waits for your answer                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰─ all looked at  then  i go on talking ───────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  then  i go on talking   space more   q close   tab next   s stop          ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   i talk…   s stop   n new
 --- looks
-hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhleleeeeleeelhchcchchccccccch
-.n.nn.n..nnnn.nnnnnn.nn...................................bbbb.bb.b.bbb..jqj.jkj
-.n.nnnnn.f.b.bbbbb.f.b.bbb.f.b.bb..b.bbbbb.bbb.bbbbbb.bb.bbbb.bbb.bbb.bbbbbb.bb.
-hohooooohooohooohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-mm.nnnn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-m.aaaaa........................................................................m
-m.......................................................................bbbbbb.m
-m.nnnn.nn..mm..b.bb.b..........................................................m
-mjpjqqqjqqqqqjqqqqqjqqqjqqqqjqqqqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjm
-m.aaaa.........................................................................m
-m..............................................................................m
-m..............................................................................m
-mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-ff.aaa.aaaaa.aaaaa.aaa.aaaa.aaaaaa.fffffffffffffffffffffffffffffffffffffffffffff
-f..............................................................................f
-f..............................................................................f
-f..............................................................................f
-f..............................................................................f
-f..............................................................................f
-f..............................................................................f
-f..............................................................................f
-ff.bbb.bbbbbb.bb.fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-................................................................................
-hjqqqqqjjjjjjhjqjjjjjjjhgdgddgddgdddddddghjqjjjjjjhjqqqjjjjjjhhhhhhhhchchcccccch
+jbbbjkdkcccckjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
+.qq.r.rr.r..rrrr.rrrrrr.rr.qqqqqqqqqqqqqqqqqqqqqqqqqqq.gggg.gg.g.ggg.qouoqopoqq.
+kq.r.rrrrr.i.g.ggggg.i.g.ggg.i.g.gg...........................................qk
+.qmsmsssssmsssmsssmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmouuuooooooooooomq.
+.qqq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
+.qq.eeeee....................................................................qq.
+.qq...................................................................gggggg.qq.
+.qq.rrrr.rr..qq..g.gg.g......................................................qq.
+.qqotouuuouuuuuouuuuuouuuouuuuouuuuuuooooooooooooooooooooooooooooooooooooooooqq.
+.qq.eeee.....................................................................qq.
+.qq..........................................................................qq.
+.qq..........................................................................qq.
+.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
+.qii.eee.eeeee.eeeee.eee.eeee.eeeeee.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiq.
+.qi..........................................................................iq.
+.qi..........................................................................iq.
+.qi..........................................................................iq.
+.qi..........................................................................iq.
+.qi..........................................................................iq.
+.qii.ggg.gggggg.gg..ffff..r...............iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiq.
+.q............................................................................q.
+.qmmnnnnmmsmmmmmmmmmmmmmmmmouuuuuoooooomouooooooomouuuoooooomouoooooommmmmmmmmq.
+.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
+jkdddddkcccckjkdddddkcccckjkdkccccckjkdkcccckjkdkccckjjjjjjjjjjjjjjjjjjjjjjjjjjj
 
-a blue bold
-b dim
-c dim on panel
-d ink on mauve bold
-e ink on yellow bold
-f line
-g on mauve
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l on yellow
-m yellow
-n yellow bold
-o yellow on panel bold
-p yellow on surface
-q yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h hover on #1c1c2b
+i line
+j on #1c1c2b
+k on #252536
+l on #6b635b
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q yellow
+r yellow bold
+s yellow on panel bold
+t yellow on surface
+u yellow on surface bold

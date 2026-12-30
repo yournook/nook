@@ -1,6 +1,6 @@
- app                             6 need you  4 of 4 running
+ app  ? help                     6 need you  4 of 4 running
                      │
-  Projects           │ing to t… Specs are approved … +4 12m
+  Projects           │limiting… Specs are approved … +4 12m
   ╭─ Add a project ────────────────────────────────── ✕ ─╮m
 ▌ │ A Git repository on this computer. Find it, or writ… │h
 ▌ │                                                      │h
@@ -23,9 +23,9 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop
 --- looks
-ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmififfififffffffi
+ijjjikokkkkkkiiiiiiiiiiiiiiiiiiimgmggggmgggmififfififffffffi
 iiiiiiiiiiiiiiiiiiiiin......................................
-iihhhhhhhhiiiiiiiiiiinbbb.bb.bb.ccccc.ccc.cccccccc.c.cc.aaa.
+iihhhhhhhhiiiiiiiiiiinbbbbbbbbb.ccccc.ccc.cccccccc.c.cc.aaa.
 iiddieeeieieeeeeeeiddddddddddddddddddddddddddddddddddklkdda.
 okdiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiida.
 okdiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiida.

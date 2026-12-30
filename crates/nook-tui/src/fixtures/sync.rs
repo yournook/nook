@@ -217,14 +217,26 @@ fn group_with(all: [Option<u64>; 3]) -> App {
 #[test]
 fn the_board_of_a_group_says_first_in_which_project_an_issue_waits() {
     for (all, api_fails, says) in [
-        ([Some(0), Some(0), Some(1)], true, "? 1 issue waits in web"),
-        ([Some(1), Some(0), Some(1)], true, "? 1 issue waits in app"),
+        (
+            [Some(0), Some(0), Some(1)],
+            true,
+            "? 1 issue waits for you in web",
+        ),
+        (
+            [Some(1), Some(0), Some(1)],
+            true,
+            "? 1 issue waits for you in app",
+        ),
         (
             [Some(0), Some(0), None],
             true,
             "! issues in api last read 40s ago: no gh",
         ),
-        ([None, None, Some(3)], false, "? 3 issues wait in web"),
+        (
+            [None, None, Some(3)],
+            false,
+            "? 3 issues wait for you in web",
+        ),
     ] {
         let mut app = group_with(all);
         if api_fails {
@@ -309,12 +321,16 @@ fn the_board_says_how_many_issues_wait_and_what_is_wrong_and_otherwise_nothing()
             "! issues last read 40s ago: no gh",
             "S",
         ),
-        (sync(one(), &[]), "? 1 issue waits", "A"),
-        (sync(vec![], &["#1 needs #1"]), "? 1 issue waits", "A"),
-        (sync_of_three(), "? 3 issues wait", "A"),
+        (sync(one(), &[]), "? 1 issue waits for you", "A"),
+        (
+            sync(vec![], &["#1 needs #1"]),
+            "? 1 issue waits for you",
+            "A",
+        ),
+        (sync_of_three(), "? 3 issues wait for you", "A"),
         (
             also("no gh"),
-            "? 1 issue waits  ! issues last read 40s ago: no gh",
+            "? 1 issue waits for you  ! issues last read 40s ago: no gh",
             "A",
         ),
     ] {
@@ -336,10 +352,10 @@ fn the_board_says_how_many_issues_wait_and_what_is_wrong_and_otherwise_nothing()
 
 #[test]
 fn the_key_goes_before_what_waits_is_cut() {
-    // The text has 15 columns, the key 8, and one cell is between them and at each side.
+    // The text has 23 columns, the key 8, and one cell is between them and at each side.
     let at = |width| second_row(sync_of_three(), width);
-    assert_eq!(at(26), "? 3 issues wait  A look");
-    assert_eq!(at(25), "? 3 issues wait");
+    assert_eq!(at(34), "? 3 issues wait for you  A look");
+    assert_eq!(at(33), "? 3 issues wait for you");
 }
 
 #[test]
@@ -352,17 +368,17 @@ fn nothing_is_said_while_the_setting_is_off_and_a_lost_connection_matters_more()
         assert_eq!(screen(&mut app, size), before);
         tell_sync(&mut app, Some(sync_of_three()));
         let with_line = screen(&mut app, size);
-        assert!(with_line.contains("3 issues wait"), "{with_line}");
+        assert!(with_line.contains("3 issues wait for you"), "{with_line}");
         // The list begins below the line, and nothing of it is covered.
         assert!(with_line.contains("Needs you"), "{with_line}");
         from_daemon(&mut app, Update::Lost("gone".to_owned()));
         let lost = screen(&mut app, size);
         assert!(lost.contains("Connection lost"), "{lost}");
-        assert!(!lost.contains("issues wait"), "{lost}");
+        assert!(!lost.contains("wait for you"), "{lost}");
 
         let mut app = synced(Scheme::Plain, size);
         tell_sync(&mut app, None);
-        assert!(!screen(&mut app, size).contains("issues wait"));
+        assert!(!screen(&mut app, size).contains("wait for you"));
         for key in ["A", "S"] {
             type_keys(&mut app, key);
             let said = screen(&mut app, size);
@@ -374,20 +390,18 @@ fn nothing_is_said_while_the_setting_is_off_and_a_lost_connection_matters_more()
 
 #[test]
 fn the_line_has_keys_only_where_they_work() {
-    for (keys, has_keys) in [("", true), ("\u{10}", false), ("/", false)] {
+    for (keys, has_keys) in [
+        ("", true),
+        ("\n", false),
+        ("v", false),
+        ("\u{10}", false),
+        ("/", false),
+    ] {
         let mut app = synced(Scheme::Plain, WIDE);
         type_keys(&mut app, keys);
         let shown = screen(&mut app, WIDE);
-        assert!(shown.contains("3 issues wait"), "{keys}: {shown}");
+        assert!(shown.contains("3 issues wait for you"), "{keys}: {shown}");
         assert_eq!(shown.contains("A look"), has_keys, "{keys}: {shown}");
-    }
-    // What is open in place of the board is not about them, and has the row.
-    for keys in ["\n", "v"] {
-        let mut app = synced(Scheme::Plain, NARROW);
-        type_keys(&mut app, keys);
-        let shown = screen(&mut app, NARROW);
-        assert!(!shown.contains("3 issues wait"), "{keys}: {shown}");
-        assert!(app.hits.window().0.y == 1, "{keys}: {shown}");
     }
 }
 
@@ -969,14 +983,12 @@ fn a_click_opens_an_issue_and_the_page_of_the_text() {
 }
 
 #[test]
-fn a_card_says_what_changed_on_github_and_the_details_that_nook_made_the_task() {
-    for size in [WIDE, NARROW] {
+fn a_card_says_that_nook_made_its_task_and_what_changed_on_github() {
+    for (size, label) in [(WIDE, "12 ─ sync #47 ─"), (NARROW, "18 ─ sync #52 Add")] {
         let mut app = synced(Scheme::Plain, size);
         let shown = screen(&mut app, size);
+        assert!(shown.contains(label), "{shown}");
         assert!(shown.contains("issue: closed"), "{shown}");
-        press(&mut app, KeyCode::Enter);
-        let shown = screen(&mut app, size);
-        assert!(shown.contains(" task 18 · sync #52 · "), "{shown}");
     }
     let change = |change: IssueChange| {
         let task = Task {

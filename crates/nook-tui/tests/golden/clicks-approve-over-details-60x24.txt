@@ -12,22 +12,20 @@ aa........................................................aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
-ab........................................................ba
-ac........................................................ca
-ac........................................................ca
-ac........................................................ca
-ac..ddddddddddddddd.cccccccccccc..........................ca
-ac........................................................ca
-acccccccccccccccccccccccccccccccccccccccccccccccccccccccccca
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa..bbbbbbbbbbbbbbb.cccccccccccc..........................aa
+aa........................................................aa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: form None
   wheel: 
-b click: form None; selects Some(Note)
+b click: asks for ["Do"]
   wheel: 
 c click: form None; selects Some(Text)
-  wheel: 
-d click: asks for ["Do"]
   wheel: 

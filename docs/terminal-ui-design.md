@@ -9,7 +9,7 @@ If the text of an issue is newer than this page, change this page with it.
 - What needs a person is the loudest thing on the screen. It is yellow, or red if something did not pass. Everything else is calm.
 - A color has one meaning on every screen.
 - Nothing is said by color alone. A mark, a word, bold text, or a thicker line says the same.
-- One thing at a time: an open task has the whole screen, and nothing of the board is around it.
+- A task opens over the board, and the board stays visible around it.
 - Every action that is possible now is on the screen with its key, and can be clicked.
 
 ## Colors
@@ -83,8 +83,8 @@ The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `�
 
 Both have the background `panel`.
 
-- The first row has the name of the project in bold, with `on` and the machine before it if that is another one. At the right are `6 need you` in bold on the background `yellow`, or `nothing needs you` in `dim`, and `4 of 4 running` in `dim`. While the list of projects is hidden, `●+2 elsewhere` in bold `yellow` follows: the tasks that need you in the other projects, with `●` if one of them has it in the list.
-- The last row has the buttons of what can be done now. On the board, they are `space more`, `enter open`, what fits the chosen task, such as `a approve   r reject   i talk…`, and `n new`. What is done less often, such as `D drop`, is only in the menu. In the details, in the closed tasks, and in a conversation, the keys that only move are at the right, in `dim`, and go first if there is no room. On the board, `space` and `?` have those keys, and the usage of the agents is there instead. In the other three, the usage is in the empty row above, at the right, by the same rules.
+- The first row has the name of the project in bold, with `on` and the machine before it if that is another one, and then the button `? help`. At the right are `6 need you` in bold on the background `yellow`, or `nothing needs you` in `dim`, and `4 of 4 running` in `dim`. While the list of projects is hidden, `●+2 elsewhere` in bold `yellow` follows: the tasks that need you in the other projects, with `●` if one of them has it in the list.
+- The last row has the buttons of what can be done now. On the board, they are `space more`, `enter open`, what fits the chosen task, such as `a approve   r reject   i talk…`, and `n new`. What is done less often, such as `D drop`, is only in the menu. In the details, in the closed tasks, and in a conversation, the keys that only move are at the right, in `dim`, and go first if there is no room. On the board, `space` and `?` have those keys, and the usage of the agents is there instead. It is not faded while something is open over the board.
 - The usage is at the right end of the last row of the board, in `dim`: `claude  5% 3h41m   49% 1d8h`. The 5 hours are first and the week second, without their names. A limit from 80% on has `!` in front and is bold `yellow`. Below 100 columns, only the active limit is there. Without numbers it is `claude  -`, and nothing for Codex. It has no bars. Numbers from before a failure look like any others, and after 30 minutes they go.
 - With two kinds of agents, Claude Code is first, three empty cells are between them, and the buttons up to `r reject` keep their place. If there is no room for that, each has one limit, then only the share, and then only one kind is there: one at a limit, one from 80% on, or the first.
 - At a limit that stops every agent, words take the place of the numbers, in bold `yellow`: `! limit reached, no agent can work until 16:40`. If that would leave no room for the buttons up to `r reject`, or if another kind is used, it is `! limit until 16:40`, and then `! limit 1d8h`. The card of a task that Nook resumes after its limit says `usage limit · resumes at 16:41`. With less room it is `resumes at 16:41`, `resumes 16:41`, and then the time alone.
@@ -112,15 +112,15 @@ A word that is wider than a row fills it and goes on in the next one. So does a 
 ### Buttons
 
 - A button is one row: a space, the key in bold `yellow`, a space, the name in `text`, and a space, on `surface`. One cell separates two buttons. Under the pointer, the background is `hover` and the name is bold.
-- The main button of a dialog, and the first thing that helps an open task, are filled with a color, with key and name in bold `ink`. What else takes the task on has its name in bold in that color: `green` to approve, push, or open or merge a pull request, `red` to reject, stop, drop, remove, or close a pull request, `mauve` to talk, `blue` for everything else.
-- The button to merge stays if a merge is not possible now, because the user looks for it there. Its key and its name are then `dim` on `surface`, it does not change under the pointer, and its name says so in words: `merge, not yet`, or `merge, not here` if the branch has commits that Nook did not push. Pressing it says why.
+- The main button of a dialog and the actions of an open task are filled with a color, with key and name in bold `ink`: `green` to approve, push, or open or merge a pull request, `red` to reject, stop, drop, remove, or close a pull request, `mauve` to talk, `blue` for everything else.
+- The button to merge stays if a merge is not possible now, because the user looks for it there. Its key and its name are then `dim` on `surface`, it does not change under the pointer, and its name says so in words: `Merge, not yet`, or `Merge, not here` if the branch has commits that Nook did not push, or `no merge` in the last row. Pressing it says why.
 
 ### Frames
 
 | | Lines | Color |
 |---|---|---|
-| A box, a dialog | `╭ ─ ╮ │ ╰ ╯` | `line`, or what the part says |
-| The chosen card, the terminal that gets the keys | `┏ ━ ┓ ┃ ┗ ┛` | The color of the state, or `mauve` for the terminal |
+| A card, a box, a dialog | `╭ ─ ╮ │ ╰ ╯` | `line`, or what the part says |
+| The chosen card, an open task, the terminal that gets the keys | `┏ ━ ┓ ┃ ┗ ┛` | The color of the state, or `mauve` for the terminal |
 
 A title is in the top line from the third cell on, in bold, with a space on each side. `↓ 9 more` or `1-4 of 10` is at the right end of the bottom line, in `dim`.
 
@@ -130,32 +130,59 @@ A chosen row of a list has the background `surface` over its whole width. In the
 
 ### Fading
 
+- Behind an open task, every color goes 65% of the way to `ground`.
 - While the list of projects has the keys, the board goes 50% of the way.
 - Behind a dialog, nothing fades.
 
 ## The board
 
 - **Columns.** From 100 columns on, there are four. They take 20%, 26%, 32%, and 22% of the width. If nothing is queued, that column folds to 11 cells, and the others take 29%, 45%, and 26% of the rest.
+- **The room of Ready.** The user looks at Ready to see which pull requests can be merged, so it is at least 33 cells wide where the others can give it the room. Its cards then show the steps with a number of three digits, `✓PR #213`. The cells that its share lacks come from Needs you first, which keeps 28 so that its cards still show their steps. Then they come from Working, which keeps 20 so that `the agent works` still fits. In 120 columns with a queue, that leaves 31 cells for Ready, and its cards say `PR #214 ▸ waits for GitHub`. What a rule of GitHub still asks for is then cut, `PR #215 ✓ checks passed, …`, and the step `·PR` in `yellow` says that it cannot be merged yet. That a branch has commits that Nook did not push comes before the checks, so that it is not cut, `PR #217 has other commits…`.
 - **Columns do not jump.** The widths depend on the width of the terminal and on whether a task is queued, and on nothing else. An empty Needs you keeps its room, because a task that begins to need the user must not move the other columns.
 - **Headings.** Name and number are in bold in the color of the column: Queued `dim`, Working `blue`, Needs you `yellow`, Ready `green`. The rule below has the same color, and is `━` for Needs you and `─` for the others. One empty row is above the headings.
-- **Cards.** A card has three rows, and one empty row follows it. First the mark in its color, the number in bold, and the age at the right in `dim`. Then the title, bold if the task needs you or is chosen. Then the reason: `yellow` or `red` if the task needs you, and `dim` otherwise. The steps, the issue, the run, and the pull request are in the details only.
-- **The chosen card.** It alone has a frame, thick and in the color of its state, on the background `surface`: `┏`, `┃`, and `┗` at the left of the three rows and `┓`, `┃`, and `┛` at the right. The text of the other cards begins at the same cell, so nothing moves when another card is chosen.
-- **What is only sometimes so.** `urgent`, `1 waits for this`, and `issue: closed` are in the row of the reason: before it for a task in the queue, and after it otherwise. The words get shorter, `1 waits`, and are left out if the reason would keep fewer than 10 cells. `before` and `after` take the place of the age, because in a queue of 15 cells they would push out the reason.
+- **Cards.** A card has four rows, and one empty row follows it. Top line: the mark in its color, the number, the issue, `run 2` if it ran more than once, and at the right the age, all in `dim`. The line of the border separates them. Then the title, bold if the task needs you or is chosen. Then the reason: `yellow` or `red` if the task needs you, and `dim` otherwise. Bottom line: the steps, if the card is at least 27 cells wide.
 - **Quiet.** After a minute without output or an operation, ` · quiet 4m` follows the reason of a card in Working, in the same `dim`, because it is no warning. If there is no room, the text before it is cut: `the agen… · quiet 4m`.
-- **Waits for you.** A conversation in which the agent waits is a card of Needs you: the mark `?` and the reason `waits for you`, all in `yellow`.
-- **The issues in the second row.** The row is there only while an issue waits for you or something is wrong. The background is `ground`. `? 3 issues wait` is bold `yellow`. If the issues could not be read, or none gets a task, that is `red` after `!`, with the reason. At the right end is one button while the board has the keys, `A look`, or `S read now` if no issue waits. It goes first if there is no room. A lost connection and a stopped project take the row in its place:
+- **Waits for you.** A conversation in which the agent waits is a card of Needs you: the mark `?`, the step `?agent`, and the reason `waits for you`, all in `yellow`.
+- **The issue on a card.** It is `issue #176`, or `#176` where there is no room for the word. If there is still not enough room, the age goes first, and the number of the issue last. `#176` alone is always an issue, because a pull request is always written `PR #191`. The numbers are not separated by `·`, which is the mark of a step that has not run yet:
 
   ```
-   ? 3 issues wait                                                       A look
+  ╭─ ⠹ 4 ─ issue #176 ──── 3m ─╮
+  ╭─ ⠹ 4 ─ #176 ──── 3m ─╮
+  ```
+
+- **A task from the sync.** The word is `sync` in place of `issue`, and the row of the list has it too if there is room. What is different on GitHub since the task started is after the reason, or in the bottom line, like the priority: `issue: closed, new text`, or only the first of them where there is less room.
+- **The issues in the second row.** The row is there only while an issue waits for you or something is wrong. The background is `ground`. `? 3 issues wait for you` is bold `yellow`. If the issues could not be read, or none gets a task, that is `red` after `!`, with the reason. At the right end is one button while the board has the keys, `A look`, or `S read now` if no issue waits. It goes first if there is no room. A lost connection and a stopped project take the row in its place:
+
+  ```
+   ? 3 issues wait for you                                               A look
    ! issues last read 4m ago: gh: could not resolve host             S read now
   ```
 
+- **The run on a card.** `run 2` follows the issue, or the number of the task if there is no issue. A card of a task that ran once does not say so. If there is not enough room, the word `issue` goes first, then the run, then the age, and the number of the issue last. A card without room for the run is that of a task that ran once, so the word `issue` is there again if it fits. With numbers as short as these, the run needs 30 cells beside an issue and 23 without one. The rows of the list do not have it:
+
+  ```
+  ╭─ ⠹ 4 ─ issue #176 ─ run 2 ──── 3m ─╮
+  ╭─ ⠹ 4 ─ #176 ─ run 2 ── 3m ─╮
+  ╭─ ⠹ 4 ─ issue #176 ── 3m ─╮
+  ```
+
+- **The step `PR`.** `✓PR` in `green` if the pull request can be merged now or was merged, `▸PR` in `blue` while a check runs or GitHub has not decided, `?PR` in bold `yellow` if it needs the user, `·PR` in `yellow` if a rule of GitHub or a commit that Nook did not push stops the merge, and `·PR` in `dim` if there is none with the last commit, also while the task works again. Where the mark is the same, the reason says the difference in words: `PR #40 draft`, `PR #40 lacks the last commit`.
+- **The number of the pull request.** It follows the step, `✓PR #213`, if the card is at least 27 cells wide plus the width of ` #213`. Then the reason leaves it out: `✓ ready to merge`, `▸ checks run`, `PR conflicts with main`. On a narrower card, the step is `✓PR`, and the reason has the number: `PR #213 ✓ ready to merge`. The number is on a card once:
+
+  ```
+  ╭─ ✓ 8 ─ issue #199 ─────── 3m ─╮
+  │ Show the issue of a task on … │
+  │ ✓ ready to merge              │
+  ╰ ✓agent ✓gates ✓you ✓PR #213 ──╯
+  ```
+
+- **Border of a card.** `line`, or `red` for Failed and Error. The chosen card has a thick border in the color of its state and the background `surface`.
 - **More tasks than fit.** `↓ 3 more` is below the last card and `↑2` in the heading, in `dim`.
 - **No task.** One bold line in the middle says so, with the button `n new task` below it.
 
 Below 100 columns the board is one list, with Needs you first, then Working, Queued, and Ready.
 
-A row has the mark, the number, the title, the reason, and the age.
+A row has the mark, the number, the issue, the title, the reason, and the age. The issue is `#176` without the word, with a `─` in `line` before it: `⠹ 4 ─ #176 Fix the crash`. It takes its room from the title of its own row, and is left out if fewer than 8 cells would remain for the title.
 
 ### Projects
 
@@ -163,7 +190,7 @@ A row has the mark, the number, the title, the reason, and the age.
 
 - Each project has two rows and one empty row after them: its number and name, and then the numbers of its tasks, each in the color of its mark. `?` and its number are bold on the background `yellow`, or reversed without color. A bold `yellow` `●` is in front of the number of a project in which a task began to need you since its board was last open.
 - After the name, a bold `yellow` `■` marks a stopped project.
-- The rule is `yellow` while the list has the keys, and `line` otherwise. The chosen card then has no frame and no background.
+- The rule is `yellow` while the list has the keys, and `line` otherwise. The chosen card then has a thin border and no background.
 
 ### Groups
 
@@ -172,14 +199,14 @@ A group is a heading in the list, and its projects are indented under it by thre
 In 80 columns, with the group folded:
 
 ```text
- shop group of 2                                     8 need you  5 of 8 running
+ shop group of 2  ? help                             8 need you  5 of 8 running
                      │
-  Projects           │ limiting to the l… Specs are approved by humans +4   12m
+  Projects           │ rate limiting to … Specs are approved by humans +4   12m
                      │te the API client … lint: passed before, exit code 1… 50m
-▌ 1  shop ▸          │crash when the con… the task changed nothing           1h
-▌    ?8  ▸5  ·1  ✓3  │ccounts never conf… high risk: deletes data            2h
+▌ 1  shop ▸          │ the crash when th… the task changed nothing           1h
+▌    ?8  ▸5  ·1  ✓3  │ete accounts never… high risk: deletes data            2h
                      │ber 1               the task changed nothing          10m
-  2  website         │he customer list a… test: exit code 101               25m
+  2  website         │ort the customer l… test: exit code 101               25m
      ✓1              │ber 2               test: exit code 101                5m
                      │ge uploads to a ba… agent: exit code 1                 1h
 ```
@@ -192,10 +219,9 @@ In 80 columns, with the group folded:
 
 ## An open task
 
-- **Place.** It takes the place of the board and has no frame of its own. The first row of the screen stays. The one below it has the place among the tasks that need you (`1 of 6`) and the title in the color of the state, and at the right the number, the issue, the age, `?`, and `✕`. The issue is `#52`, or `sync #52` if Nook made the task because of its label.
-- **Steps.** The next row has the steps with ` ─ ` between them, and at the right, in `dim`, what comes next: `approve goes on, talk goes back`.
-- **The step `PR`.** `✓ PR` in `green` if the pull request can be merged now or was merged, `▸ PR` in `blue` while a check runs or GitHub has not decided, `? PR` in bold `yellow` if it needs the user, `· PR` in `yellow` if a rule of GitHub or a commit that Nook did not push stops the merge, and `· PR` in `dim` if there is none with the last commit, also while the task works again.
-- **Status.** The row after it has the background `panel`. It says in bold where the task stands, in the color of the state, and then why. In a conversation, the button that comes next is at the right.
+- **Place.** It leaves four columns and two rows of the board free on each side, or one column and one row below 100 columns. The thick border has the color of the state. The top line has the place among the tasks that need you (`1 of 6`) and the title, and at the right the number, the age, `?`, and `✕`.
+- **Steps.** The first row has the steps with ` ─ ` between them, and at the right, in `dim`, what comes next: `approve goes on, talk goes back`.
+- **Status.** The second row has the background `panel`. It says in bold where the task stands, in the color of the state, and then why. At the right are the buttons that come next, unless the row of actions below has them.
 - **List.** It is 46 cells wide. Its border has the color of the state while it has the keys, and `line` otherwise. Headings are bold `blue`, and bold `yellow` above the signals. A signal has `●` in `yellow` or `○` in `dim`, its kind in bold `yellow`, and why in `dim`, and what it is about in the next row. A gate that did not pass is `red`. How long a gate took is at the right end of its row in `dim`, and for the one that runs, how long it has been running. For one that did not run, `did not run` is there.
 - **More.** What is seldom needed is behind the last item of the list, which names it: `what the agent said, logs`. What decides about the task is never there: the reasons to look at, conflicts, what was not pushed, gates that did not pass, and commits made by hand.
 - **Text.** The border is `blue` while it has the keys. The title is bold `blue`. The reason is in the first row, in bold `yellow` on `note`, and `▸` points at the line that it is about.
@@ -206,7 +232,7 @@ In 80 columns, with the group folded:
   - **80x24.** Only five rows of the text are in view, and the start of the last prompt is one of them, unless the task is from an issue. So a text before the prompt of the last run that does not fit into one row is cut: `Nook added before the prompt, see the whole text: You work in the repos…`. The item of the list has the rest. The row `Nook wrote this prompt to fix: conflict with main` is cut there too, and takes the place of the empty row. In an earlier run nothing is cut.
   - **Scrolling.** Nothing is folded, so the keys that scroll and `/` reach every run.
 - **Log.** Text in `text`, and lines that report a failure in `red`. What was found with `/` is `ink` on `yellow`.
-- **Actions.** All are in the last row: `space more`, `q close`, then what helps, the best first, such as `approve all 6, 4 not looked at`, `reject`, `talk`, and `GitHub`, and then `tab next`. At the right are the keys that only move, as far as there is room. What is done less often is only in the list that `space` opens.
+- **Actions.** From 26 rows inside the frame on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Fix`, `Resume`, `Retry`, `Open a pull request`, `Merge`, or `Stop`. With fewer rows, they are small buttons in the last row.
 
 A failed task looks the same in `red`.
 
@@ -218,7 +244,7 @@ Below 100 columns, the list is above the text and has nine rows.
 
 - The terminal of the agent takes 52% of the width, and the changes take the rest. Below 100 columns only one of them is shown, and `d` switches.
 - **Status.** The row below the steps says where the conversation stands: `⠹ working` in `mauve`, `? undecided` in `yellow`, or `✓ decided` in `green`, and the number of changed files. At its right is the button for the next step: `it is decided`, and then `end talk, run gates`. While the keys go to the agent, its key is `ctrl+g a` or `ctrl+g f`.
-- **After the end.** The title has the color of the state, and the status row says what that of the details says. What the agent printed last stays.
+- **After the end.** The frame has the color of the state, and the status row says what that of the details says. What the agent printed last stays.
 - While the keys go to the agent, its border is thick and `mauve`, and the last row shows only how to stop typing and how to end the conversation: `type /exit end talk, run gates`. At its right is `other keys go to the agent`, or `keys go to the agent` below 100 columns. Otherwise its border is thin and `line`, and that of the changes is `blue`.
 - What the agent draws keeps its own colors.
 
@@ -297,7 +323,7 @@ Every mark and every key of the list above has a place in a topic, and all of a 
 
 ## Closed tasks
 
-`v` opens the list of merged and dropped tasks in place of the board, like an open task. Its title is `blue`.
+`v` opens the list of merged and dropped tasks in a frame like that of an open task, in `blue`.
 
 ## A screen that is not here
 

@@ -1,73 +1,78 @@
- app                                                 1 need you  0 of 4 running
- 1 of 1  Task number 21                                   task 21 · 25m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR
- ✗ failed  test: exit code 101
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Fix it                                                              claude │
-│ look at  ━━  1 of 1                                                          │
-│ ▸ a gate did not pass  test: exit code 101                                   │
-│   log of test                                                                │
-│ gates                                                                        │
-│   ✗ test  exit code 101                                                 2.3s │
-╰─────────────────────────────────────────────────────────────────── ↓ 6 more ─╯
-╭─ log of test, standard output ───────────────────────────────────────────────╮
-│ a gate did not pass: test: exit code 101                                     │
-│ the output in /logs/check-1.stdout                                           │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰─ all looked at ──────────────────────────────────────────────────────────────╯
-
-  space more   q close   f fix   i talk   t resume   T retry   e stderr
+ app  ? help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
+ ┃ ✗ failed  test: exit code 101                                              ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Fix it                                                          claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ a gate did not pass  test: exit code 101                               │┃
+ ┃│   log of test                                                            │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✗ test  exit code 101                                             2.3s │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 6 more ─╯┃
+ ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
+ ┃│ a gate did not pass: test: exit code 101                                 │┃
+ ┃│ the output in /logs/check-1.stdout                                       │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰─ all looked at  then  f fix ─────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  then  f fix   space more   q close   i talk   t resume   T retry          ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkogoggggogggokckcckckccccccck
-.q.qq.q..qqqq.qqqqqq.qq...................................bbbb.bb.b.bbb..mwm.mnm
-.e.eeeee.h.q.qqqqq.h.t.ttt.h.b.bb...............................................
-krkrrrrrrkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-pp.qqqq.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
-p.aaaaa........................................................................p
-p.......................................................................bbbbbb.p
-p.tttt.tt..ss..b.bb.b..........................................................p
-pmvmwmwwwwmwwwmwwwmwwwwmmdddddmddddmddddmdddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
-pmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
-p.aaaaa........................................................................p
-p...q.pppp..pppp.pppp.ppp.................................................bbbb.p
-pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.b.b.bbbb.pp
-hh.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-hjujuuuujuuujuuujuuuuujuuuuujuuuujuuuujuuujjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjh
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-hh.bbb.bbbbbb.bb.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-................................................................................
-kmwwwwwmmmmmmkmwmmmmmmmkififffikmwmmmmmmkmwmmmmmmmmkmwmmmmmmmkmwmmmmmmmmkkkkkkkk
+lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
+.tt.u.uu.u..uuuu.uuuuuu.uu.ttttttttttttttttttttttttttt.gggg.gg.g.ggg.trBrtrsrtt.
+mt.i.iiiii.k.u.uuuuu.k.x.xxx.k.g.gg...........................................tm
+.tpvpvvvvvvpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppt.
+.ttt.uuuu.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
+.tt.eeeee....................................................................tt.
+.tt...................................................................gggggg.tt.
+.tt.xxxx.xx..ww..g.gg.g......................................................tt.
+.ttrArBrBBBBrBBBrBBBrBBBBrrhhhhhrhhhhrhhhhrhhhrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtt.
+.ttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtt.
+.tt.eeeee....................................................................tt.
+.tt...u.tttt..tttt.tttt.ttt.............................................gggg.tt.
+.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.g.g.gggg.ttt.
+.tkk.eee.ee.eeeee.eeeeeeee.eeeeee.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
+.tkoyoyyyyoyyyoyyyoyyyyyoyyyyyoyyyyoyyyyoyyyoooooooooooooooooooooooooooooooookt.
+.tk..........................................................................kt.
+.tk..........................................................................kt.
+.tk..........................................................................kt.
+.tk..........................................................................kt.
+.tkk.ggg.gggggg.gg..ffff..x.....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
+.t............................................................................t.
+.tppqqqqppzpppppprBBBBBrrrrrrprBrrrrrrrprBrrrrrrprBrrrrrrrrprBrrrrrrrpppppppppt.
+.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
+lmdddddmccccmlmdddddmccccmlmdmcccmlmdmcccccmlmdmccccccmlmdmcccccmlmdmcccmlllllll
 
-a blue bold
-b dim
-c dim on panel
-d dim on surface
-e green
-f ink on blue bold
-g ink on yellow bold
-h line
-i on blue
-j on note
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r red on panel bold
-s yellow
-t yellow bold
-u yellow on note bold
-v yellow on surface
-w yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on surface
+i green
+j hover on #1c1c2b
+k line
+l on #1c1c2b
+m on #252536
+n on #6b635b
+o on note
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t red
+u red bold
+v red on panel bold
+w yellow
+x yellow bold
+y yellow on note bold
+z yellow on panel bold
+A yellow on surface
+B yellow on surface bold

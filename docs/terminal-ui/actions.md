@@ -49,19 +49,22 @@ A click outside closes a dialog too, but not one in which you wrote something.
 
 ## What helps first
 
-In the details of a task that needs you, the last row has what helps, the best first, in the same order as [`nook status <task-id>`](../status-json/needs-you.md).
+In the details of a task that needs you, the row of buttons begins with `then`. It has what helps, the best first, in the same order as [`nook status <task-id>`](../status-json/needs-you.md).
 
 ```text
-space more   q close   a approve all 5, 4 not looked at   r reject   i talk   O GitHub   tab next
+then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
+      4 not looked at yet
 ```
 
-- **What goes on comes first,** in bold and in its color, and then what else you can do. Only the first button is filled.
-- **What would be refused, or does not help,** is not there, and also not in the list that `space` opens. Its key still works, or says why it does not.
-- **`4 not looked at`** counts [the reasons that you have not seen](details.md#why-a-task-needs-you). The button to approve is not filled until you have seen all, but it always works. In a terminal below 59 columns, only the row at the top says it.
+- **What goes on is in front,** and what else you can do is behind `or`. Only the first button is filled.
+- **What would be refused, or does not help,** is not there, and also not in the list behind `space`. Its key still works, or says why it does not.
+- **With the mouse on a button,** the line below says what it does.
+- **`4 not looked at yet`** counts [the reasons that you have not seen](details.md#why-a-task-needs-you). The button to approve is not filled until you have seen all, but it always works.
 - **What you do outside of Nook,** or with another command, is a sentence and has no key, such as `nook task clean 12`. The list has the whole sentence under `to do yourself`, because the row can be too short for it.
-- **If Nook does not know what helps,** it says so. What the state of the task allows comes after that.
-- **What does not fit** is left out from the end. `space` lists everything that has a key, also what is done less often, such as `c`, `C`, `E`, `X`, and `D`.
-- **On the board,** the last row has the main actions that the task allows now, in the same order, as far as there is room. It leaves out those that could be refused until the daemon has answered what helps. If the daemon cannot say it, they are what the state of the task allows.
+- **If Nook does not know what helps,** it says so. What the state of the task allows is behind `or`.
+- **With less than 26 rows,** there is no row of buttons. The last row then begins with `then` and the keys of what goes on.
+- **What does not fit** is left out from the end. `space` lists everything that has a key.
+- **On the board,** the last row has the main actions that the task allows now, in the same order, as far as there is room. What is done less often, such as `c`, `C`, `E`, `X`, and `D`, is in the list that `space` opens. It leaves out those that could be refused until the daemon has answered what helps. If the daemon cannot say it, they are what the state of the task allows.
 
 ## When a task starts
 

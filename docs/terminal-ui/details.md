@@ -1,6 +1,6 @@
 # The details of a task
 
-The details open in place of the board. The list has everything there is to look at, and the text beside or below it shows what is chosen. The most important thing is chosen first: if the task needs you, the first reason [to look at](#why-a-task-needs-you), and otherwise the pull request or the log that is being written.
+The details open over the board. The list has everything there is to look at, and the text beside or below it shows what is chosen. The most important thing is chosen first: if the task needs you, the first reason [to look at](#why-a-task-needs-you), and otherwise the pull request or the log that is being written.
 
 | Key | What it does |
 |---|---|
@@ -22,7 +22,7 @@ The details open in place of the board. The list has everything there is to look
 | `space`, `?`, `:` | As on the board |
 | `q`, `esc` | Goes one step back: from the text to the list, and from the list to the task that you came from, or else to the board or the closed tasks |
 
-A click on an item chooses it, and also opens it if it is another task, an issue, or `more`. A click on the text gives it the keys, and a click on `✕` closes the details. The wheel moves what is under the pointer.
+A click on an item chooses it, and also opens it if it is another task, an issue, or `more`. A click on the text gives it the keys, and a click on `✕` or outside closes the details. The wheel moves what is under the pointer.
 
 A drag over the text or over the reason above it [copies it](copying.md).
 
@@ -36,27 +36,9 @@ A drag over the text or over the reason above it [copies it](copying.md).
 - `2 commits by you` lists [the commits that you added](by-hand.md) and that the gates have not seen. `in the worktree` says what is not committed, and what else is in the way.
 - `history  stopped 2 times` has [every stop and start](history.md) of the task. It is missing if the task has never stopped.
 
-## How far a task is
-
-The top line has the number of the task, [its issue](issues.md), and how long it has been in its state: `task 18 · #52 · 12m`. If Nook made the task because of [the label of the issue](issues.md#tasks-from-a-label), it is `sync #52`. The heading of the gates says which run it is, if there was more than one. Each retry, each fix, each recheck, and each [conversation about a task that has stopped](talking.md#a-conversation-about-a-task-that-has-stopped) is a run.
-
-The row below has the steps, such as `✓ agent ─ ✓ gates ─ ? you ─ · PR`:
-
-| Mark | The step |
-|---|---|
-| `·` | Not yet |
-| `⠹`, which turns | Runs now |
-| `?` | Waits for you |
-| `✓` | Done |
-| `✗` | Did not pass, also after you approved it, or you rejected it |
-| `!` | Stopped with an error |
-| `-` | Not needed: no one had to decide, or there is no gate |
-
-`PR` is `✓` once the [pull request](pull-requests.md) can be merged now, and after it was merged. It is a dim `·` if there is none with the last commit, and a yellow one if a rule of GitHub, such as a required approval, or [a push by somebody else](pull-requests.md#after-the-pull-request-is-open) stops the merge. `▸` is for checks that run, and `?` for a pull request that needs you.
-
 ## Why a task needs you
 
-If a task needs you, `look at` lists the reasons, and [the last row](actions.md#what-helps-first) says what helps. Both are the same as in [`nook status <task-id>`](../status-json/needs-you.md).
+If a task needs you, `look at` lists the reasons, and [`then`](actions.md#what-helps-first) in the rows below says what helps. Both are the same as in [`nook status <task-id>`](../status-json/needs-you.md).
 
 ```text
 │ look at  ━━────────  1 of 5                │ │  A login needs an email address and a password. │
@@ -68,7 +50,7 @@ If a task needs you, `look at` lists the reasons, and [the last row](actions.md#
 ```
 
 - **What you have seen.** The bar has one part for each reason, thick for one that you have looked at and thin for one that you have not. If there are too many for the room, only the numbers are there. In the list, `●` marks a reason that you have not looked at and `○` one that you have. You have looked at a reason once the text has shown it.
-- **The next one** is in the lower line of the text. While the text has the keys, `enter` goes there. A click on it goes there too. Once you have seen all, the line says `all looked at`.
+- **The next one** is in the lower line of the text. While the text has the keys, `enter` goes there. A click on it goes there too. Once you have seen all, the line says `all looked at`, and what you can do then if there is room for it.
 - **For how long.** Nook remembers what you have seen until you leave `nook`. After a new commit, a recheck, a retry, or a conversation, you have to look again, and also if something else was recorded about the reason, a check on GitHub failed again, or somebody asked for changes in another review.
 - **What the text shows:** the log of the gate that failed, the change that a signal is about, the message of the agent, or the state of the pull request. What Nook cannot show here, such as a file or a worktree, is named with its path, and with the machine if the task is on another one. A click on the page of a check on GitHub in the list, or `enter` there, opens it in the browser.
 - **A long reason** is cut off above a log or a pull request. `the whole reason` below it in the list has all of it.

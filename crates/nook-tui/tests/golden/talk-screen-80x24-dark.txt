@@ -1,72 +1,77 @@
- app                                          nothing needs you  1 of 4 running
- ⠋  Task number 3                                           task 3 · 8m   ?   ✕
- ⠋ agent ─ · gates ─ · you ─ · PR                               next: the gates
- ? undecided  your turn                                 ctrl+g a it is decided
-┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃red bright orange exact                                                       ┃
-┃bold dim italic under reversed                                                ┃
-┃    検索結果, 한국어 and ｶﾞ                                                   ┃
-┃|👨‍👩‍👧|                                                                      ┃
-┃                                                                              ┃
-┃  done                                                                        ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┃                                                                              ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-
-  ctrl+g stop typing   type /exit end talk, run gates      keys go to the agent
+ app  ? help                                  nothing needs you  1 of 4 running
+ ┏━ ⠋  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ? ━ ✕ ━┓
+ ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
+ ┃ ? undecided  your turn                             ctrl+g a it is decided  ┃
+ ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
+ ┃┃red bright orange exact                                                   ┃┃
+ ┃┃bold dim italic under reversed                                            ┃┃
+ ┃┃    検索結果, 한국어 and ｶﾞ                                               ┃┃
+ ┃┃|👨‍👩‍👧|                                                                  ┃┃
+ ┃┃                                                                          ┃┃
+ ┃┃  done                                                                    ┃┃
+ ┃┃                                                                          ┃┃
+ ┃┃                                                                          ┃┃
+ ┃┃                                                                          ┃┃
+ ┃┃                                                                          ┃┃
+ ┃┃                                                                          ┃┃
+ ┃┃                                                                          ┃┃
+ ┃┃                                                                          ┃┃
+ ┃┃                                                                          ┃┃
+ ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┃
+ ┃                                                                            ┃
+ ┃  ctrl+g stop typing   type /exit end talk, run gates  keys go to the agent ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   i talk…   s stop   n new
 --- looks
-nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhhhhhhhnhhhhhnhhhnnhnhhnhnhhhhhhhn
-.l..llll.llllll.l...........................................gggg.g.g.gg..qvq.qrq
-.e.eeeee.j.g.ggggg.j.g.ggg.j.g.gg...............................ggggg.ggg.ggggg.
-nunuuuuuuuuunnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnqvvvvvvqvqqqqqqqqqqqqqqqn
-kk.lll.llllllll.ll.lll.lllll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-kbbb.cccccc.dddddd.aaaaa.......................................................k
-kffff.ggg.iiiiii.ttttt.ssssssss.mm.............................................k
-k.....p.p.p.p...p.p.p..........................................................k
-k..p.p.p.......................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-................................................................................
-nqvvvvvvqqqqqqqqqqqqqnqvvvvqvvvvvqqqqqqqqqqqqqqqqqqqqqnnnnnhhhhnhhnhhnhhhnhhhhhn
+qbbbqrdrccccrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqlllllllqlllllqlllqqlqllqlqlllllllq
+.oo.p..pppp.pppppp.p.ooooooooooooooooooooooooooooooooooo.jjjj.j.j.jj.ovAvovwvoo.
+ro.h.hhhhh.n.j.jjjjj.n.j.jjj.n.j.jj...........................jjjjj.jjj.jjjjj.or
+.otztzzzzzzzzztttttttttttttttttttttttttttttttttttttttvAAAAAAvAvvvvvvvvvvvvvvvto.
+.ooo.ppp.pppppppp.pp.ppp.ppppp.oooooooooooooooooooooooooooooooooooooooooooooooo.
+.ooeee.ffffff.gggggg.aaaaa...................................................oo.
+.ooiiii.jjj.mmmmmm.yyyyy.xxxxxxxx.ss.........................................oo.
+.oo.....u.u.u.u...u.u.u......................................................oo.
+.oo..u.u.u...................................................................oo.
+.oo..........................................................................oo.
+.oo..........................................................................oo.
+.oo..........................................................................oo.
+.oo..........................................................................oo.
+.oo..........................................................................oo.
+.oo..........................................................................oo.
+.oo..........................................................................oo.
+.oo..........................................................................oo.
+.oo..........................................................................oo.
+.oo..........................................................................oo.
+.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.
+.o............................................................................o.
+.otvAAAAAAvvvvvvvvvvvvvtvAAAAvAAAAAvvvvvvvvvvvvvvvvvvvvvtkkkktkktkktkkktkkkkkto.
+.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.
+qrdddddrccccrqrdddddrccccrqrdrcccccrqrdrccccrqrdrcccrqqqqqqqqqqqqqqqqqqqqqqqqqqq
 
 a #010203 on #faf0e6
-b 1
-c 12
-d 208
-e blue bold
-f bold
-g dim
-h dim on panel
-i italic
-j line
-k mauve
-l mauve bold
-m on 4
-n on panel
-o on panel bold
-p on reset
-q on surface
-r on surface bold
-s reversed
-t underlined
-u yellow on panel bold
-v yellow on surface bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e 1
+f 12
+g 208
+h blue bold
+i bold
+j dim
+k dim on panel
+l hover on #1c1c2b
+m italic
+n line
+o mauve
+p mauve bold
+q on #1c1c2b
+r on #252536
+s on 4
+t on panel
+u on reset
+v on surface
+w on surface bold
+x reversed
+y underlined
+z yellow on panel bold
+A yellow on surface bold

@@ -7,6 +7,7 @@ use nook_protocol::task::Task;
 
 use super::*;
 use crate::app::App;
+use crate::fixtures::operations::go_down_to;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
@@ -49,18 +50,17 @@ fn with_processes_left() -> (Task, Results) {
 /// The screens of [`with_processes_left`], by the name of the picture: what the teardown may have
 /// left, what the gate left, and what the setup left.
 fn left_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
-    let details = |keys| {
+    let details = |step| {
         let (overview, results) = with_processes_left();
         let mut app = beside_the_design(scheme, size, overview);
         open(&mut app, results, &text_like_the_design);
-        press_keys(&mut app, keys);
+        go_down_to(&mut app, &format!("what {step} left running"));
         app
     };
-    // Below what was asked is the teardown.
     vec![
-        ("details-left-unproven", details("jj")),
-        ("details-left-running", details("jjj")),
-        ("details-left-not-found", details("jjjj")),
+        ("details-left-unproven", details("teardown")),
+        ("details-left-running", details("test")),
+        ("details-left-not-found", details("setup")),
     ]
 }
 

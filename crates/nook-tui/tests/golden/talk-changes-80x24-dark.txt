@@ -1,69 +1,74 @@
- app                                                 5 need you  5 of 4 running
- ⠋  Add rate limiting to the login endpoint  task 18 · #52 · run 2 · 4s   ?   ✕
- ⠋ agent ─ · gates ─ · you ─ · PR                               next: the gates
- ? undecided  your turn, 3 files changed                       a it is decided
-╭─ changes so far  3 files ────────────────────────────────────────────────────╮
-│ M docs/spec/auth.md  +2 -0                                                   │
-│ @@ -41,3 +41,5 @@                                                            │
-│  ## Failed logins                                                            │
-│                                                                              │
-│ +After 5 failed attempts within a minute, the address is refused             │
-│ +for 15 minutes.                                                             │
-│  The answer does not say whether the account exists.                         │
-│                                                                              │
-│ M src/rate_limit.rs  +1 -1                                                   │
-│ @@ -12,7 +12,7 @@ impl RateLimit {                                           │
-│      /// How often one address can try to log in.                            │
-│      pub fn attempts(&self) -> u32 {                                         │
-│ -        10                                                                  │
-│ +        5                                                                   │
-│      }                                                                       │
-│                                                                              │
-╰───────────────────────────────────────────────────────────────── 1-16 of 31 ─╯
-
-  space more   i type   f end talk, run gates   q back   d terminal   s stop
+ app  ? help                                         5 need you  5 of 4 running
+ ┏━ ⠋  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
+ ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
+ ┃ ? undecided  your turn, 3 files changed                   a it is decided  ┃
+ ┃╭─ changes so far  3 files ────────────────────────────────────────────────╮┃
+ ┃│ M docs/spec/auth.md  +2 -0                                               │┃
+ ┃│ @@ -41,3 +41,5 @@                                                        │┃
+ ┃│  ## Failed logins                                                        │┃
+ ┃│                                                                          │┃
+ ┃│ +After 5 failed attempts within a minute, the address is refused         │┃
+ ┃│ +for 15 minutes.                                                         │┃
+ ┃│  The answer does not say whether the account exists.                     │┃
+ ┃│                                                                          │┃
+ ┃│ M src/rate_limit.rs  +1 -1                                               │┃
+ ┃│ @@ -12,7 +12,7 @@ impl RateLimit {                                       │┃
+ ┃│      /// How often one address can try to log in.                        │┃
+ ┃│      pub fn attempts(&self) -> u32 {                                     │┃
+ ┃│ -        10                                                              │┃
+ ┃│ +        5                                                               │┃
+ ┃╰───────────────────────────────────────────────────────────── 1-14 of 31 ─╯┃
+ ┃                                                                            ┃
+ ┃  space more   i type   f end talk, run gates   q back   d terminal         ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   i talk…   s stop   n new
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkpgpggggpgggpkekeekekeeeeeeek
-.i..iii.iiii.iiiiiiii.ii.iii.iiiii.iiiiiiii..dddd.dd.d.ddd.d.ddd.d.d.dd..nsn.non
-.b.bbbbb.h.d.ddddd.h.d.ddd.h.d.dd...............................ddddd.ddd.ddddd.
-krkrrrrrrrrrkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkknsnnnnnnnnnnnnnnnk
-aa.bbbbbbb.bb.bbb..b.bbbbb.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-a.b.bbbbbbbbbbbbbbbbb..bb.bb...................................................a
-a.cc.ccccc.ccccc.cc............................................................a
-a..............................................................................a
-a..............................................................................a
-a.ffffffjfjffffffjffffffffjffffffjfjfffffffjfffjfffffffjffjfffffffjjjjjjjjjjjj.a
-a.ffffjffjffffffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.a
-a..............................................................................a
-a..............................................................................a
-a.b.bbbbbbbbbbbbbbbbb..bb.bb...................................................a
-a.cc.ccccc.ccccc.cc.cccc.ccccccccc.c...........................................a
-a..............................................................................a
-a..............................................................................a
-a.qmmmmmmmmqqmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.a
-a.fjjjjjjjjfjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.a
-a..............................................................................a
-a..............................................................................a
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.dddd.dd.dd.aa
-................................................................................
-knsssssnnnnnnknsnnnnnnknsnnnnnnnnnnnnnnnnnnnnnknsnnnnnnknsnnnnnnnnnnknsnnnnnnkkk
+nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnjnjjnjnjjjjjjjn
+.ll.m..mmm.mmmm.mmmmmmmm.mm.mmm.mmmmm.mmmmmm.ll.hhhh.hh.h.hhh.h.h.hh.ltxtltutll.
+.l.f.fffff.k.h.hhhhh.k.h.hhh.k.h.hh...........................hhhhh.hhh.hhhhh.l.
+.lrwrwwwwwwwwwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtxtttttttttttttttrl.
+.lee.fffffff.ff.fff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeel.
+.le.f.fffffffffffffffff..ff.ff...............................................el.
+.le.gg.ggggg.ggggg.gg........................................................el.
+.le..........................................................................el.
+.le..........................................................................el.
+.le.iiiiiiqiqiiiiiiqiiiiiiiiqiiiiiiqiqiiiiiiiqiiiqiiiiiiiqiiqiiiiiiiqqqqqqqq.el.
+.le.iiiiqiiqiiiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.el.
+.le..........................................................................el.
+ole..........................................................................elo
+.le.f.fffffffffffffffff..ff.ff...............................................el.
+.le.gg.ggggg.ggggg.gg.gggg.ggggggggg.g.......................................el.
+.le..........................................................................el.
+.le..........................................................................el.
+.le.vssssssssvvsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.el.
+.le.iqqqqqqqqiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.el.
+.leeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.hhhh.hh.hh.eel.
+.l............................................................................l.
+.lrtxxxxxttttttrtxttttttrtxtttttttttttttttttttttrtxttttttrtxttttttttttrrrrrrrrl.
+.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.
+nodddddocccconodddddocccconodoccccconodocccconodoccconnnnnnnnnnnnnnnnnnnnnnnnnnn
 
-a blue
-b blue bold
-c cyan
-d dim
-e dim on panel
-f green on added
-g ink on yellow bold
-h line
-i mauve bold
-j on added
-k on panel
-l on panel bold
-m on removed
-n on surface
-o on surface bold
-p on yellow
-q red on removed
-r yellow on panel bold
-s yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue
+f blue bold
+g cyan
+h dim
+i green on added
+j hover on #1c1c2b
+k line
+l mauve
+m mauve bold
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on added
+r on panel
+s on removed
+t on surface
+u on surface bold
+v red on removed
+w yellow on panel bold
+x yellow on surface bold

@@ -1,66 +1,73 @@
- app                                  6 need you  ●+2 elsewhere  4 of 4 running
- ◆  the lead of app                                                       ?   ✕
-                                                               the lead goes on
-> make it a task
-
-● I ran `nook run`, and task 24 is in the queue. Tell me if it
-  should be another.
-
-────────────────────────────────────────────────────────────
->
-
-
-╭─ what you can do here ───────────────────────────────────────────────────╮
-│ the lead                            go                                   │
-│  i         type to the lead          q         back, and the lead goes…  │
-│  c         clear the conversation    ctrl+g    send ctrl+g, and type     │
-│ move                                 ?         what it all means         │
-│  j k       scroll the terminal       ctrl+c x2 leave nook                │
-│  gg G      to its start, its end                                         │
-│  ctrl+d/u  by half of its height                                         │
-│                                                                          │
-│  press a key, or ↑ ↓ and enter    esc  close                             │
-╰──────────────────────────────────────────────────────────────────────────╯
-  space more   i type   c clear   q back                             j k scroll
+ app  ? help                          6 need you  ●+2 elsewhere  4 of 4 running
+ ┏━ ◆  the lead of app ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ ┃                                                           the lead goes on ┃
+ ┃> make it a task                                                            ┃
+ ┃                                                                            ┃
+ ┃● I ran `nook run`, and task 24 is in the queue. Tell me if it              ┃
+ ┃  should be another.                                                        ┃
+ ┃                                                                            ┃
+ ┃────────────────────────────────────────────────────────────                ┃
+ ┃>                                                                           ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+╭─ what you can do here ───────────────────────────────────────────────────╮  ┃
+│ the lead                            go                                   │  ┃
+│  i         type to the lead          q         back, and the lead goes…  │  ┃
+│  c         clear the conversation    ctrl+g    send ctrl+g, and type     │  ┃
+│ move                                 ?         what it all means         │  ┃
+│  j k       scroll the terminal       ctrl+c x2 leave nook                │  ┃
+│  gg G      to its start, its end                                         │  ┃
+│  ctrl+d/u  by half of its height                                         │  ┃
+│                                                                          │  ┃
+│  press a key, or ↑ ↓ and enter    esc  close                             │l ┃
+╰──────────────────────────────────────────────────────────────────────────╯━━┛
+  space more   enter open   i talk…   n new
 --- looks
-ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmioooioooooooooiififfififffffffi
-.h..hhh.hhhh.hh.hhh......................................................kpk.klk
-...............................................................eee.eeee.eeee.ee.
-a.eeee.ee.e.eeee................................................................
-................................................................................
-a...............................................................................
-................................................................................
-................................................................................
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc....................
-b...............................................................................
-................................................................................
-................................................................................
-nniooooioooioooiooiooooinnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn....
-nidddiddddiiiiiiiiiiiiiiiiiiiiiiiiiiiiddiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin....
-nikpkkkkkkkkkllllkllklllkllllkkkkkkkkiioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin....
-niioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiooooooiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin....
-niddddiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin....
-niioioiiiiiiiffffffifffiffffffffiiiiiiiooooooiooiiiiiiiiiiiiiiiiiiiiiiiiiiin....
-niiooioiiiiiiffifffiffffffifffifffiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin....
-niiooooooooiiffiffffiffifffiffffffiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin....
-niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin....
-niifffffififfffiffifififffifffffiiiifffiifffffiiiiiiiiiiiiiiiiiiiiiiiiiiiiin....
-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn....
-ikpppppkkkkkkikpkkkkkkikpkkkkkkkikpkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiifififfffffi
+obbbopepccccpooooooooooooooooooooooooqaqaaaaqaaaqodddodddddddddoolollololllllllo
+.mm.n..nnn.nnnn.nn.nnn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmswsmstsmm.
+pm...........................................................jjj.jjjj.jjjj.jj.mp
+.mf.jjjj.jj.j.jjjj............................................................m.
+.m............................................................................m.
+.mf...........................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+.mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh................m.
+.mg...........................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+uurvvvvrvvvrvvvrvvrvvvvruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu..m.
+uriiiriiiirrrrrrrrrrrrrrrrrrrrrrrrrrrriirrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru..m.
+urswsssssssssttttsttstttsttttssssssssrrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru..m.
+urrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvvvvvvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru..m.
+uriiiirrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru..m.
+urrvrvrrrrrrrkkkkkkrkkkrkkkkkkkkrrrrrrrvvvvvvrvvrrrrrrrrrrrrrrrrrrrrrrrrrrru..m.
+urrvvrvrrrrrrkkrkkkrkkkkkkrkkkrkkkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru..m.
+urrvvvvvvvvrrkkrkkkkrkkrkkkrkkkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru..m.
+urrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru..m.
+urrkkkkkrkrkkkkrkkrkrkrkkkrkkkkkrrrrkkkrrkkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrukrm.
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuummm.
+opeeeeepccccpopeeeeepccccpopepcccccpopepcccpoooooooooooooooooooooooooooooooooooo
 
-a 5
-b 5 bold
-c 8
-d blue on panel bold
-e dim
-f dim on panel
-g ink on yellow bold
-h mauve bold
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m on yellow
-n yellow on panel
-o yellow on panel bold
-p yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #1c1c2b bold
+e #6b635b on #252536 bold
+f 5
+g 5 bold
+h 8
+i blue on panel bold
+j dim
+k dim on panel
+l hover on #1c1c2b
+m mauve
+n mauve bold
+o on #1c1c2b
+p on #252536
+q on #6b635b
+r on panel
+s on surface
+t on surface bold
+u yellow on panel
+v yellow on panel bold
+w yellow on surface bold

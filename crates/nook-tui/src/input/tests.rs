@@ -370,14 +370,16 @@ fn tab_says_so_when_no_task_needs_the_user() {
 }
 
 #[test]
-fn find_looks_in_the_number_the_prompt_the_reason_and_the_branch_whatever_the_case() {
+fn find_looks_in_the_number_the_issue_the_prompt_the_reason_and_the_branch_whatever_the_case() {
     let mut tasks = board();
     tasks[0].prompt = Some("Update the CHANGELOG".to_owned());
     tasks[2].branch = "feature/Login".to_owned();
+    tasks[1].issue = Some(issue(52));
     let mut app = app(Scheme::Dark, tasks);
     render(&mut app, 132, 40);
 
     for (text, found) in [
+        ("#52", 2),
         ("changelog", 1),
         ("LOGIN", 3),
         ("exit code 1", 4),
@@ -795,12 +797,15 @@ fn a_click_on_a_button_does_the_same_as_its_key() {
         [
             "Char(' ')",
             "Char('?')",
+            "Char('D')",
             "Char('O')",
             "Char('T')",
+            "Char('c')",
             "Char('e')",
             "Char('f')",
             "Char('i')",
             "Char('n')",
+            "Char('o')",
             "Char('q')",
             "Char('t')",
             "Enter",

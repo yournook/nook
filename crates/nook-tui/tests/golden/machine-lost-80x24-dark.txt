@@ -1,11 +1,11 @@
- on build ! · app                     6 need you  ●+2 elsewhere  4 of 4 running
+ on build ! · app  ? help             6 need you  ●+2 elsewhere  4 of 4 running
  No connection to build, trying again: ssh: connect to host build port 22: Oper…
  Needs you 6
- ▌? 18  Add rate limiting to the login e… Specs are approved by humans +4   12m
+ ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
-  ? 14  Fix the crash when the config fi… the task changed nothing           1h
-  ? 12  Delete accounts never confirmed   high risk: deletes data            2h
-  ✗ 17  Export the customer list as CSV   test: exit code 101               25m
+  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
+  ? 12 ─ #47 Delete accounts never confi… high risk: deletes data            2h
+  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
   ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
  Working 4
   ⠋ 22  Show unread messages in the side… setup                              0s
@@ -23,15 +23,15 @@
 
   space more   enter open   i talk…   n new
 --- looks
-jffjqqqqqjqjfjkkkjjjjjjjjjjjjjjjjjjjjniniiiiniiinjtttjtttttttttjjfjffjfjfffffffj
-.pp.pppppppppp.pp.pppppp.pppppp.pppppp.pppp.ppppppp.pp.pppp.ppppp.pppp.ppp.ppppp
-.sssss.sss.d....................................................................
-luvlggllmmmlmmmmlmmmmmmmmlmmlmmmlmmmmmlmmluuuuuluuuluuuuuuuuluuluuuuuuluulllgggl
-..s.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.rrrrr.rrrrrr.rrrrrrr.rrrr.rrrr.rr.ddd.
-..s.dd..bbb.bbb.bbbbb.bbbb.bbb.bbbbbb.bbb.rrr.rrrr.rrrrrrr.rrrrrrr...........dd.
-..s.dd..bbbbbb.bbbbbbbb.bbbbb.bbbbbbbbb...rrrr.rrrrr.rrrrrrr.rrrr............dd.
-..p.dd..bbbbbb.bbb.bbbbbbbb.bbbb.bb.bbb...ooooo.oooo.oooo.ooo...............ddd.
-..p.dd..bbbb.bbbbb.bbbbbbb.bb.b.bbbbbbbbb.oooooo.oooo.oooo.o.................dd.
+lfflssssslslflmmmlnxnnnnnnlllllllllllpipiiiipiiiplvvvlvvvvvvvvvllflfflflfffffffl
+.rr.rrrrrrrrrr.rr.rrrrrr.rrrrrr.rrrrrr.rrrr.rrrrrrr.rr.rrrr.rrrrr.rrrr.rrr.rrrrr
+.uuuuu.uuu.d....................................................................
+nwxnggnkngggnooonoooonoooooooonoonooonooonwwwwwnwwwnwwwwwwwwnwwnwwwwwwnwwnnngggn
+..u.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.ttttt.tttttt.ttttttt.tttt.tttt.tt.ddd.
+..u.dd.j.ddd.bbb.bbb.bbbbb.bbbb.bbb.bbbbb.ttt.tttt.ttttttt.ttttttt...........dd.
+..u.dd.j.ddd.bbbbbb.bbbbbbbb.bbbbb.bbbbbb.tttt.ttttt.ttttttt.tttt............dd.
+..r.dd.j.ddd.bbbbbb.bbb.bbbbbbbb.bbbb.bbb.qqqqq.qqqq.qqqq.qqq...............ddd.
+..r.dd..bbbb.bbbbb.bbbbbbb.bb.b.bbbbbbbbb.qqqqqq.qqqq.qqqq.q.................dd.
 .aaaaaaa.d......................................................................
 ..a.dd....................................ddddd..............................dd.
 ..a.dd....................................ddd.ddddd.ddddd...................ddd.
@@ -46,7 +46,7 @@ luvlggllmmmlmmmmlmmmmmmmmlmmlmmmlmmmmmlmmluuuuuluuuluuuuuuuuluuluuuuuuluulllgggl
 ................................................................................
 ................................................................................
 ................................................................................
-jlvvvvvlllllljlvvvvvlllllljlvllllllljlvllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+lnxxxxxnnnnnnlnxxxxxnnnnnnlnxnnnnnnnlnxnnnnnllllllllllllllllllllllllllllllllllll
 
 a blue bold
 b bold
@@ -57,16 +57,18 @@ f dim on panel
 g dim on surface
 h green bold
 i ink on yellow bold
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o red
-p red bold
-q red on panel bold
-r yellow
-s yellow bold
-t yellow on panel bold
-u yellow on surface
-v yellow on surface bold
+j line
+k line on surface
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r red bold
+s red on panel bold
+t yellow
+u yellow bold
+v yellow on panel bold
+w yellow on surface
+x yellow on surface bold

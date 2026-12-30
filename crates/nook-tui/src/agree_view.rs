@@ -44,8 +44,8 @@ pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
     let place = { app.names(space) }.map_or_default(|name| format!(" in {}", one_line(&name)));
     let count = match waiting(sync).len() {
         0 => String::new(),
-        1 => format!("? 1 issue waits{place}"),
-        count => format!("? {count} issues wait{place}"),
+        1 => format!("? 1 issue waits for you{place}"),
+        count => format!("? {count} issues wait for you{place}"),
     };
     let ago = { sync.last_read }.map(|read| format!("read {} ago", age(read, app.clock)));
     // The list of those that get no task is as old as the last reading, so a newer problem goes
@@ -68,8 +68,10 @@ pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
         Button::of(keys, KeyAction::WaitingIssues, "look")
     };
     // The keys do something else there.
-    let is_behind =
-        app.list_has_keys() || matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_));
+    let is_behind = app.details.is_some()
+        || app.closed.is_some()
+        || app.list_has_keys()
+        || matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_));
     if !is_behind && columns(&count) + 1 + button.width() <= row.width {
         let at = row.take_right(button.width());
         ui.buttons(at, &[button]);

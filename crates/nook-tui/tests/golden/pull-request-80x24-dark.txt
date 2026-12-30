@@ -1,4 +1,4 @@
- app                                                 6 need you  4 of 4 running
+ app  ? help                                         6 need you  4 of 4 running
  N╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮
   │ push      nook/11 to yournook/app, 2 commits                             │m
   │ into      main                                                           │m
@@ -23,7 +23,7 @@
   ╰──────────────────────────────────────────────────────────────────────────╯
   space more   enter open   p pull request   i talk…   n new
 --- looks
-mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmdmddmdmdddddddm
+mnnnmosoooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmdmddmdmdddddddm
 .rggmhhhhmhmhhhhmhhhhhhhmhhhmhhhhmhhhmgggggggggggggggggggggggggggggggggggopogg..
 ..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
 ..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.

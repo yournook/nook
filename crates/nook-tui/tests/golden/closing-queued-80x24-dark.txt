@@ -1,65 +1,70 @@
- app                                                 1 need you  0 of 4 running
- 1 of 1  Delete accounts never confirmed             task 12 · #47 · 1m   ?   ✕
- · agent ─ · gates ─ ? you ─ · PR             reopen the pull request on GitHub
- ? stuck  its pull request was closed, so you decide
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked  from GitHub                                                           │
-│   #47 Delete accounts that were never confirmed                       claude │
-│ look at  ━━  1 of 1                                                          │
-│ ▸ the pull request was closed without a merge                                │
-│ to do yourself                                                               │
-│   reopen the pull request on GitHub                                          │
-│ pull request  closed                                                         │
-╰─────────────────────────────────────────────────────────────────── ↓ 3 more ─╯
-╭─ the pull request was closed without a merge ────────────────────────────────╮
-│ the pull request was closed without a merge                                  │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰─ all looked at ──────────────────────────────────────────────────────────────╯
-
-  space more   q close   reopen the pull request on…   O GitHub      j k reason
+ app  ? help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓
+ ┃ · agent ─ · gates ─ ? you ─ · PR         reopen the pull request on GitHub ┃
+ ┃ ? stuck  its pull request was closed, so you decide                        ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                                       │┃
+ ┃│   #47 Delete accounts that were never confirmed                   claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ the pull request was closed without a merge                            │┃
+ ┃│ to do yourself                                                           │┃
+ ┃│   reopen the pull request on GitHub                                      │┃
+ ┃│ pull request  closed                                                     │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 3 more ─╯┃
+ ┃╭─ the pull request was closed without a merge ────────────────────────────╮┃
+ ┃│ the pull request was closed without a merge                              │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰─ all looked at ──────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  then  reopen the pull request on GitHub   space more   q close            ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   i talk…   n new
 --- looks
-fgggffffffffffffffffffffffffffffffffffffffffffffffffjdjddddjdddjfcfccfcfcccccccf
-.l.ll.l..llllll.llllllll.lllll.lllllllll.............bbbb.bb.b.bbb.b.bb..hoh.hih
-.b.bbbbb.e.b.bbbbb.e.l.lll.e.b.bb.............bbbbbb.bbb.bbbb.bbbbbbb.bb.bbbbbb.
-fmfmmmmmffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-kk.llll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-k.aaaaa..aaaa.aaaaaa...........................................................k
-k.......................................................................bbbbbb.k
-k.llll.ll..kk..b.bb.b..........................................................k
-khnhooohoooohooooooohooohoooooohooooooohohooooohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhk
-k.ll.ll.llllllll...............................................................k
-k..............................................................................k
-k.aaaa.aaaaaaa..aaaaaa.........................................................k
-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.b.b.bbbb.kk
-ee.aaa.aaaa.aaaaaaa.aaa.aaaaaa.aaaaaaa.a.aaaaa.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-e..............................................................................e
-e..............................................................................e
-e..............................................................................e
-e..............................................................................e
-e..............................................................................e
-e..............................................................................e
-e..............................................................................e
-ee.bbb.bbbbbb.bb.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-................................................................................
-fhooooohhhhhhfhohhhhhhhfffffffffffffffffffffffffffffffhohhhhhhhhfffffcfcfccccccf
+ibbbijdjccccjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiikakaaaakaaakigiggigigggggggi
+.pp.q.qq.q..qqqqqq.qqqqqqqq.qqqqq.qqqqqqqqq.ppppppppppp.ffff.ff.f.ff.pntnpnonpp.
+jp.f.fffff.h.f.fffff.h.q.qqq.h.f.ff.........ffffff.fff.ffff.fffffff.ff.ffffff.pj
+.plrlrrrrrllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllp.
+.ppp.qqqq.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.
+.pp.eeeee..eeee.eeeeee.......................................................pp.
+.pp...................................................................ffffff.pp.
+.pp.qqqq.qq..pp..f.ff.f......................................................pp.
+.ppnsntttnttttntttttttntttnttttttntttttttntntttttnnnnnnnnnnnnnnnnnnnnnnnnnnnnpp.
+.pp.qq.qq.qqqqqqqq...........................................................pp.
+.pp..........................................................................pp.
+.pp.eeee.eeeeeee..eeeeee.....................................................pp.
+.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.f.f.ffff.ppp.
+.phh.eee.eeee.eeeeeee.eee.eeeeee.eeeeeee.e.eeeee.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhp.
+.ph..........................................................................hp.
+.ph..........................................................................hp.
+.ph..........................................................................hp.
+.ph..........................................................................hp.
+.ph..........................................................................hp.
+.phh.fff.ffffff.ff.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhp.
+.p............................................................................p.
+.pllmmmmlllllllllllllllllllllllllllllllllllllntttttnnnnnnlntnnnnnnnlllllllllllp.
+.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.
+ijdddddjccccjijdddddjccccjijdjcccccjijdjcccjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 
-a blue bold
-b dim
-c dim on panel
-d ink on yellow bold
-e line
-f on panel
-g on panel bold
-h on surface
-i on surface bold
-j on yellow
-k yellow
-l yellow bold
-m yellow on panel bold
-n yellow on surface
-o yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f dim
+g hover on #1c1c2b
+h line
+i on #1c1c2b
+j on #252536
+k on #6b635b
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p yellow
+q yellow bold
+r yellow on panel bold
+s yellow on surface
+t yellow on surface bold

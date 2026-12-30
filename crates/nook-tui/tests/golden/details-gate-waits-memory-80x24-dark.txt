@@ -1,66 +1,71 @@
- app                                          nothing needs you  1 of 4 running
- ·  Sort the results by date                               task 21 · 2m   ?   ✕
- ✓ agent ─ · gates ─ · you ─ · PR               next: you, if anything is found
- · the gates wait  mutants waits for memory
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Sort the results by date                                            claude │
-│ gates                                                                        │
-│   ✓ format                                                              2.3s │
-│   ✓ lint                                                                2.3s │
-│   ✓ test                                                                2.3s │
-│ ▸ · mutants waits for memory                                                 │
-╰─────────────────────────────────────────────────────────────────── ↓ 6 more ─╯
-╭─ mutants waits for memory ───────────────────────────────────────────────────╮
-│ mutants waits for memory                                                     │
-│                                                                              │
-│ Memory is short. The gate starts when there is enough again,                 │
-│ or when nothing else of Nook works.                                          │
-│ Its time limit counts from its start.                                        │
-│                                                                              │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-
-  space more   q close   s stop          j k move  ctrl+d ctrl+u scroll  / find
+ app  ? help                                  nothing needs you  1 of 4 running
+ ┏━ ·  Sort the results by date ━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 2m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ · gates ─ · you ─ · PR           next: you, if anything is found ┃
+ ┃ · the gates wait  mutants waits for memory                                 ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Sort the results by date                                        claude │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✓ format                                                          2.3s │┃
+ ┃│   ✓ lint                                                            2.3s │┃
+ ┃│   ✓ test                                                            2.3s │┃
+ ┃│ ▸ · mutants waits for memory                                             │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 6 more ─╯┃
+ ┃╭─ mutants waits for memory ───────────────────────────────────────────────╮┃
+ ┃│ mutants waits for memory                                                 │┃
+ ┃│                                                                          │┃
+ ┃│ Memory is short. The gate starts when there is enough again,             │┃
+ ┃│ or when nothing else of Nook works.                                      │┃
+ ┃│ Its time limit counts from its start.                                    │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space more   q close   s stop   o task     j k move  ctrl+d ctrl+u scroll ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   i talk…   s stop   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllggggggglggggglgggllglgglglgggggggl
-.d..dddd.ddd.ddddddd.dd.dddd...............................ffff.ff.f.ff..npn.non
-.i.iiiii.k.f.fffff.k.f.fff.k.f.ff...............fffff.ffff.ff.ffffffff.ff.fffff.
-leleeeleeeeeleeeelllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-cc.dddd.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-c.aaaaa........................................................................c
-c.......................................................................ffffff.c
-c.aaaaa........................................................................c
-c...j.....................................................................ffff.c
-c...j.....................................................................ffff.c
-c...j.....................................................................ffff.c
-cnbnhnooooooonooooonooonoooooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.f.f.ffff.cc
-kk.aaaaaaa.aaaaa.aaa.aaaaaa.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-k..............................................................................k
-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-................................................................................
-lnpppppnnnnnnlnpnnnnnnnlnpnnnnnnlllllllllglglggggllgggggglgggggglggggggllglggggl
+paaapqcqbbbbqpppppppppppppppppppppppppppppppppnnnnnnnpnnnnnpnnnppnpnnpnpnnnnnnnp
+.ff.g..gggg.ggg.ggggggg.gg.gggg.fffffffffffffffffffffff.iiii.ii.i.ii.fsusfstsff.
+qf.l.lllll.o.i.iiiii.o.i.iii.o.i.ii...........iiiii.iiii.ii.iiiiiiii.ii.iiiii.fq
+.frhrhhhrhhhhhrhhhhrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrf.
+.fff.gggg.fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
+.ff.ddddd....................................................................ff.
+.ff...................................................................iiiiii.ff.
+.ff.ddddd....................................................................ff.
+.ff...m.................................................................iiii.ff.
+.ff...m.................................................................iiii.ff.
+.ff...m.................................................................iiii.ff.
+.ffseskstttttttstttttstttsttttttsssssssssssssssssssssssssssssssssssssssssssssff.
+.fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.i.i.iiii.fff.
+.foo.ddddddd.ddddd.ddd.dddddd.oooooooooooooooooooooooooooooooooooooooooooooooof.
+.fo..........................................................................of.
+.fo..........................................................................of.
+.fo..........................................................................of.
+.fo..........................................................................of.
+.fo..........................................................................of.
+.foooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooof.
+.f............................................................................f.
+.frsuuuuussssssrsusssssssrsussssssrsussssssrrrrjrjrjjjjrrjjjjjjrjjjjjjrjjjjjjrf.
+.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
+pqcccccqbbbbqpqcccccqbbbbqpqcqbbbbbqpqcqbbbbqpqcqbbbqppppppppppppppppppppppppppp
 
-a blue bold
-b blue on surface
-c cyan
-d cyan bold
-e cyan on panel bold
-f dim
-g dim on panel
-h dim on surface bold
-i green
-j green bold
-k line
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p yellow on surface bold
+a #5b5e73 on #1c1c2b bold
+b #5b5e73 on #252536
+c #6b635b on #252536 bold
+d blue bold
+e blue on surface
+f cyan
+g cyan bold
+h cyan on panel bold
+i dim
+j dim on panel
+k dim on surface bold
+l green
+m green bold
+n hover on #1c1c2b
+o line
+p on #1c1c2b
+q on #252536
+r on panel
+s on surface
+t on surface bold
+u yellow on surface bold

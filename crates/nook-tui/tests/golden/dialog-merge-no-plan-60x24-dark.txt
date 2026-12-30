@@ -1,68 +1,73 @@
- app                             5 need you  4 of 4 running
- ✓  Delete accounts never conf…  task 12 · #47 · 2h   ?   ✕
- ✓ agent ─ ✓ gates ─ - you ─ ✓ PR               m merges it
- ✓ ready  PR #40 ✓ ready to merge
-╭─ task ───────────────────────────────────────────────────╮
-│ asked  from GitHub                                       │
-│ ╭─ Merge the pull request of task 12? ───────────── ✕ ─╮ │
-│ │ The branch nook/11 cannot be pushed, because the     │ │
-│ │ repository has no remote that git may push to; add   │ │
-│ │ one with `git remote add origin <url>`, or choose    │ │
-│ │ one with `git config remote.pushDefault <name>`, log │ │
-│ │ in with `gh auth login` if it is on GitHub, and then │ │
-╰─│ open this dialog again                               │─╯
-╭─│ Nothing was merged.                                  │─╮
-│ │                                                      │ │
-│ │                                                      │ │
-│ │  enter try again   esc cancel                        │ │
-│ ╰──────────────────────────────────────────────────────╯ │
-│ checks on GitHub  none                                   │
-│ review            approved by mika                       │
-│                                                          │
-╰─────────────────────────────────────────────── 1-7 of 9 ─╯
-
-  space more   q close   m merge   i talk   O GitHub
+ app  ? help                     5 need you  4 of 4 running
+ ┏━ ✓  Delete accounts never co… ━━ task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR           m merges it ┃
+ ┃ ✓ ready  PR #40 ✓ ready to merge        tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                   │┃
+ ┃╭─ Merge the pull request of task 12? ───────────── ✕ ─╮┃
+ ┃│ The branch nook/11 cannot be pushed, because the     │┃
+ ┃│ repository has no remote that git may push to; add   │┃
+ ┃│ one with `git remote add origin <url>`, or choose    │┃
+ ┃│ one with `git config remote.pushDefault <name>`, log │┃
+ ┃│ in with `gh auth login` if it is on GitHub, and then │┃
+ ┃│ open this dialog again                               │┃
+ ┃│ Nothing was merged.                                  │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│  enter try again   esc cancel                        │┃
+ ┃╰──────────────────────────────────────────────────────╯┃
+ ┃│ checks on GitHub  none                               │┃
+ ┃╰─────────────────────────────────────────── 1-5 of 9 ─╯┃
+ ┃                                                        ┃
+ ┃  space more   q close   tab next   m merge   i talk    ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   m merge   i talk…   n new
 --- looks
-lmmmllllllllllllllllllllllllllllpipiiiipiiiplclcclclcccccccl
-.e..eeeeee.eeeeeeee.eeeee.eeeee..bbbb.bb.b.bbb.b.bb..nrn.non
-.d.ddddd.j.d.ddddd.j.b.bbb.j.d.dd...............b.bbbbbb.bb.
-lglgggggllllllllllllllllllllllllllllllllllllllllllllllllllll
-dd.eeee.dddddddddddddddddddddddddddddddddddddddddddddddddddd
-d.aaaaa..aaaa.aaaaaa.......................................d
-d.fflggggglggglgggglggggggglgglgggglggglfffffffffffffnonff.d
-d.flqqqlqqqqqqlqqqqqqqlqqqqqqlqqlqqqqqqqlqqqqqqqlqqqlllllf.d
-dnflqqqqqqqqqqlqqqlqqlqqqqqqlqqqqlqqqlqqqlqqqqlqqqlqqqlllfnd
-d.flqqqlqqqqlqqqqlqqqqqqlqqqlqqqqqqlqqqqqqqlqqlqqqqqqllllf.d
-d.flqqqlqqqqlqqqqlqqqqqqlqqqqqqqqqqqqqqqqqqlqqqqqqqqlqqqlf.d
-d.flqqlqqqqlqqqlqqqqlqqqqqqlqqlqqlqqlqqlqqqqqqqlqqqlqqqqlf.d
-ddflqqqqlqqqqlqqqqqqlqqqqqlllllllllllllllllllllllllllllllfdd
-jjflccccccclccclcccccccllllllllllllllllllllllllllllllllllfjj
-j.fllllllllllllllllllllllllllllllllllllllllllllllllllllllf.j
-j.fllllllllllllllllllllllllllllllllllllllllllllllllllllllf.j
-j.flkhhhhhkhhhkhhhhhklnrrrnnnnnnnnlllllllllllllllllllllllf.j
-j.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.j
-j..........................................................j
-j..........................................................j
-j..........................................................j
-jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.bbb.bb.b.jj
-............................................................
-lnrrrrrnnnnnnlnrnnnnnnnlnrnnnnnnnlnrnnnnnnlnrnnnnnnnnlllllll
+obbbopdpccccpoooooooooooooooooooqaqaaaaqaaaqolollololllllllo
+.hh.i..iiiiii.iiiiiiii.iiiii.iii.hh.ffff.ff.f.ff.htwthtuthh.
+.h.h.hhhhh.n.h.hhhhh.n.f.fff.n.h.hh...........f.ffffff.ff.h.
+.hskskkkkksssssssssssssssssssssssssssssssstwwwtttttttttttsh.
+.hhh.iiii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+.hh.eeeee..eeee.eeeeee...................................hh.
+.hjjskkkkkskkkskkkkskkkkkkkskkskkkkskkksjjjjjjjjjjjjjtutjjh.
+.hjsvvvsvvvvvvsvvvvvvvsvvvvvvsvvsvvvvvvvsvvvvvvvsvvvsssssjh.
+.hjsvvvvvvvvvvsvvvsvvsvvvvvvsvvvvsvvvsvvvsvvvvsvvvsvvvsssjh.
+.hjsvvvsvvvvsvvvvsvvvvvvsvvvsvvvvvvsvvvvvvvsvvsvvvvvvssssjh.
+.hjsvvvsvvvvsvvvvsvvvvvvsvvvvvvvvvvvvvvvvvvsvvvvvvvvsvvvsjh.
+.hjsvvsvvvvsvvvsvvvvsvvvvvvsvvsvvsvvsvvsvvvvvvvsvvvsvvvvsjh.
+.hjsvvvvsvvvvsvvvvvvsvvvvvsssssssssssssssssssssssssssssssjh.
+.hjsgggggggsgggsgggggggssssssssssssssssssssssssssssssssssjh.
+.hjssssssssssssssssssssssssssssssssssssssssssssssssssssssjh.
+phjssssssssssssssssssssssssssssssssssssssssssssssssssssssjhp
+.hjsrmmmmmrmmmrmmmmmrstwwwttttttttsssssssssssssssssssssssjh.
+.hjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjh.
+.hn......................................................nh.
+.hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.fff.ff.f.nnh.
+.h........................................................h.
+.hstwwwwwttttttstwtttttttstwwwttttttstwtttttttstwttttttsssh.
+.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+opdddddpccccpopdddddpccccpopdpcccccpopdpcccccpopdpcccpoooooo
 
-a blue bold
-b dim
-c dim on panel
-d green
-e green bold
-f green on panel
-g green on panel bold
-h ink on green bold
-i ink on yellow bold
-j line
-k on green
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red on panel bold
-r yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f dim
+g dim on panel
+h green
+i green bold
+j green on panel
+k green on panel bold
+l hover on #1c1c2b
+m ink on green bold
+n line
+o on #1c1c2b
+p on #252536
+q on #6b635b
+r on green
+s on panel
+t on surface
+u on surface bold
+v red on panel bold
+w yellow on surface bold

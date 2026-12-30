@@ -1,71 +1,71 @@
- app                             6 need you  4 of 4 running
- 1╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮✕
- ✓│ Add rate limiting to the login endpoint              │
- ?│                                                      │
-╭─│ ○ protected file changed  docs/spec/auth.md:20       │─╮
-│ │ ● protected file changed  tests/legacy_login.rs      │ │
-│ │ ● high risk               Cargo.lock                 │ │
-│ │ ● gate not passed         mutation                   │ │
-│ │ ● result changed          test                       │ │
-│ │ You have not looked at 4 of 5 (●).                   │ │
-│ │ Nothing is merged. Merging stays with you.           │ │
-│ │                                                      │ │
-╰─│ Note, if you want to keep one                        │─╯
-╭─│                                                      │─╮
-│ │                                                      │ │
-│ │ the task was changed by another client while this di │ │
-│ │ alog was open, so nothing was done; close it with es │ │
-│ │ c, look at the task again in its details, and then d │ │
-│ │ ecide whether you still want to do this, because the │ │
-│ │  answer may be another one                           │ │
-│ │  enter approve   esc cancel                          │ │
-╰─╰──────────────────────────────────────────────────────╯─╯
-
-  space more   q close   a approve all 5, 4 not looked at
+ app  ? help                     6 need you  4 of 4 running
+ ┏╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮┓
+ ┃│ Add rate limiting to the login endpoint              │┃
+ ┃│                                                      │┃
+ ┃│ ○ protected file changed  docs/spec/auth.md:20       │┃
+ ┃│ ● protected file changed  tests/legacy_login.rs      │┃
+ ┃│ ● high risk               Cargo.lock                 │┃
+ ┃│ ● gate not passed         mutation                   │┃
+ ┃│ ● result changed          test                       │┃
+ ┃│ You have not looked at 4 of 5 (●).                   │┃
+ ┃│ Nothing is merged. Merging stays with you.           │┃
+ ┃│                                                      │┃
+ ┃│ Note, if you want to keep one                        │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│ the task was changed by another client while this di │┃
+ ┃│ alog was open, so nothing was done; close it with es │┃
+ ┃│ c, look at the task again in its details, and then d │┃
+ ┃│ ecide whether you still want to do this, because the │┃
+ ┃│  answer may be another one                           │┃
+ ┃│  enter approve   esc cancel                          │┃
+ ┃╰──────────────────────────────────────────────────────╯┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   r reject   i talk…
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkogoggggogggokakaakakaaaaaaak
-.rcckdddddddkddddkddkddddkdddkdkddddddddkccccccccccccmnmccnm
-.bcklllkllllkllllllllkllklllklllllkllllllllkkkkkkkkkkkkkkc..
-ktckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkckk
-qqckakaaaaaaaaakaaaakaaaaaaakkaaaaaaaaaaaaaaaaaaaakkkkkkkcqq
-q.cksksssssssssksssskssssssskkssssssssssssssssssssskkkkkkc.q
-q.ckskssssksssskkkkkkkkkkkkkkksssssssssskkkkkkkkkkkkkkkkkc.q
-q.ckskssssksssksssssskkkkkkkkksssssssskkkkkkkkkkkkkkkkkkkc.q
-qmcksksssssskssssssskkkkkkkkkksssskkkkkkkkkkkkkkkkkkkkkkkcmq
-qmcklllkllllklllkllllllkllklkllklkllllkkkkkkkkkkkkkkkkkkkcmq
-q.ckaaaaaaakaakaaaaaaakaaaaaaakaaaaakaaaakaaaakkkkkkkkkkkc.q
-q.ckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkc.q
-qqckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkcqq
-hhckmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkchh
-hjckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkcjh
-h.ckpppkppppkpppkpppppppkppkpppppppkppppppkpppppkppppkppkc.h
-h.ckppppkpppkpppppkppkpppppppkpppkpppppkpppppkppkppppkppkc.h
-h.ckppkppppkppkpppkppppkpppppkppkpppkppppppppkpppkppppkpkc.h
-h.ckpppppkpppppppkpppkpppppkppppkppkppkpppppkpppppppkpppkc.h
-h.ckkppppppkpppkppkpppppppkpppkkkkkkkkkkkkkkkkkkkkkkkkkkkc.h
-h.ckifffffifffffffikmuuummmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkc.h
-hhcccccccccccccccccccccccccccccccccccccccccccccccccccccccchh
-............................................................
-kmuuuuummmmmmkmummmmmmmkmumeeeeeeemeeemeememeeemeeeeeemeemkk
+jbbbjkdkcccckjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
+.sffngggggggnggggnggnggggngggngnggggggggnffffffffffffpqpffs.
+ksfnooonoooonoooooooonoonooonooooonoooooooonnnnnnnnnnnnnnfsk
+.sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sfneneeeeeeeeeneeeeneeeeeeenneeeeeeeeeeeeeeeeeeeennnnnnnfs.
+.sfntntttttttttnttttntttttttnntttttttttttttttttttttnnnnnnfs.
+.sfntnttttnttttnnnnnnnnnnnnnnnttttttttttnnnnnnnnnnnnnnnnnfs.
+.sfntnttttntttnttttttnnnnnnnnnttttttttnnnnnnnnnnnnnnnnnnnfs.
+.sfntnttttttntttttttnnnnnnnnnnttttnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sfnooonoooonooonoooooonoononoononoooonnnnnnnnnnnnnnnnnnnfs.
+.sfneeeeeeeneeneeeeeeeneeeeeeeneeeeeneeeeneeeennnnnnnnnnnfs.
+.sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sfnppppppppppppppppppppppppppppppppppppppppppppppppppppnfs.
+.sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sfnrrrnrrrrnrrrnrrrrrrrnrrnrrrrrrrnrrrrrrnrrrrrnrrrrnrrnfs.
+.sfnrrrrnrrrnrrrrrnrrnrrrrrrrnrrrnrrrrrnrrrrrnrrnrrrrnrrnfs.
+.sfnrrnrrrrnrrnrrrnrrrrnrrrrrnrrnrrrnrrrrrrrrnrrrnrrrrnrnfs.
+.sfnrrrrrnrrrrrrrnrrrnrrrrrnrrrrnrrnrrnrrrrrnrrrrrrrnrrrnfs.
+.sfnnrrrrrrnrrrnrrnrrrrrrrnrrrnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sfnmiiiiimiiiiiiimnpuuuppppppppnnnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sffffffffffffffffffffffffffffffffffffffffffffffffffffffffs.
+.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+jkdddddkcccckjkdddddkcccckjkdkccccccckjkdkcccccckjkdkccccckj
 
-a dim on panel
-b green
-c green on panel
-d green on panel bold
-e green on surface bold
-f ink on green bold
-g ink on yellow bold
-h line
-i on green
-j on note
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red on panel bold
-q yellow
-r yellow bold
-s yellow on panel
-t yellow on panel bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e dim on panel
+f green on panel
+g green on panel bold
+h hover on #1c1c2b
+i ink on green bold
+j on #1c1c2b
+k on #252536
+l on #6b635b
+m on green
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r red on panel bold
+s yellow
+t yellow on panel
 u yellow on surface bold

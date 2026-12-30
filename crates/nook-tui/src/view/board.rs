@@ -24,6 +24,16 @@ const SHARES: [u16; 3] = [20, 26, 32];
 /// The same for the columns beside the folded one.
 const SHARES_BESIDE_FOLDED: [u16; 2] = [29, 45];
 
+/// How wide Ready is at least, if the others can give it the room: then its cards show
+/// the steps with a pull request of three digits, and above them whether it can be merged.
+const READY_WIDTH: u16 = 33;
+
+/// What Needs you keeps when it gives room to Ready: its cards still show their steps.
+const NEEDS_YOU_KEEPS: u16 = 28;
+
+/// What Working keeps, which gives room only after Needs you: `the agent works` still fits.
+const WORKING_KEEPS: u16 = 20;
+
 /// The widths of the four columns. An empty column of queued tasks folds. Nothing else
 /// that is in the columns counts, so that they do not jump when a task moves.
 pub(super) fn column_widths(total: u16, folded: bool) -> [u16; 4] {
@@ -31,14 +41,23 @@ pub(super) fn column_widths(total: u16, folded: bool) -> [u16; 4] {
         let share = u32::from(of) * u32::from(percent) / 100;
         u16::try_from(share).unwrap_or(of)
     };
-    let [queued, working, needs_you] = if folded {
+    let [queued, mut working, mut needs_you] = if folded {
         let rest = total.saturating_sub(FOLDED_WIDTH);
         let [working, needs_you] = SHARES_BESIDE_FOLDED.map(|percent| share(rest, percent));
         [FOLDED_WIDTH, working, needs_you]
     } else {
         SHARES.map(|percent| share(total, percent))
     };
-    let ready = total.saturating_sub(queued + working + needs_you);
+    let mut ready = total.saturating_sub(queued + working + needs_you);
+    for (column, keeps) in [
+        (&mut needs_you, NEEDS_YOU_KEEPS),
+        (&mut working, WORKING_KEEPS),
+    ] {
+        let missing = READY_WIDTH.saturating_sub(ready);
+        let given = missing.min(column.saturating_sub(keeps));
+        *column -= given;
+        ready += given;
+    }
     [queued, working, needs_you, ready]
 }
 

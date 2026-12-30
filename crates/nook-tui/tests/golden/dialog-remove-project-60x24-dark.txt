@@ -1,9 +1,9 @@
- app                             6 need you  4 of 4 running
+ app  ? help                     6 need you  4 of 4 running
                      │
-  Projects           │ing to t… Specs are approved … +4 12m
+  Projects           │limiting… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
-▌ 1 app              │when the… the task changed nothi…  1h
-▌   ?6  ▸4  ·1  ✓2   │s never … high risk: deletes data  2h
+▌ 1 app              │rash whe… the task changed nothi…  1h
+▌   ?6  ▸4  ·1  ✓2   │counts n… high risk: deletes data  2h
   ╭─ Remove app from nook ─────────────────────────── ✕ ─╮m
  ●│ /code/app                                            │h
   │ Nook no longer shows it and runs no tasks in it.     │
@@ -23,12 +23,12 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop
 --- looks
-lmmmllllllllllllllllllllllllllllqjqjjjjqjjjqlflfflflfffffffl
+lmmmlouoooooolllllllllllllllllllqjqjjjjqjjjqlflfflflfffffffl
 lllllllllllllllllllllt......................................
-llkkkkkkkkllllllllllltccc.cc.cc.ddddd.ddd.dddddddd.d.dd.aaa.
+llkkkkkkkkllllllllllltccccccccc.ddddd.ddd.dddddddd.d.dd.aaa.
 lllllllllllllllllllllt.ccc.cccc.ddddd.dddddd.ddddddd.dd.aaa.
 uogopppooooooooooooootcccc.cccc.ddd.dddd.ddddddd.dddddd..aa.
-uooqjjqoeeooggoohhoootc.ccccc.c.dddd.ddddd.ddddddd.dddd..aa.
+uooqjjqoeeooggoohhoootcccccc.cc.dddd.ddddd.ddddddd.dddd..aa.
 llrrlsssssslssslsssslsssslrrrrrrrrrrrrrrrrrrrrrrrrrrroporra.
 ltrlmmmmmmmmmllllllllllllllllllllllllllllllllllllllllllllra.
 llrllllllllllllllllllllllllllllllllllllllllllllllllllllllr..

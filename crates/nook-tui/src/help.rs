@@ -191,8 +191,8 @@ const GROUPS: Page = Page {
 };
 
 const CARD: Page = Page {
-    title: "The steps of a task",
-    address: "terminal-ui/details.md#how-far-a-task-is",
+    title: "The line on a card",
+    address: "terminal-ui/board.md#the-marks-on-a-card",
     groups: &[
         &[
             says("agent", "It works on a branch of its own."),

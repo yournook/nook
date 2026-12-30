@@ -93,6 +93,6 @@ fn the_terminal_gets_every_cluster_that_is_drawn_and_the_borders_in_their_place(
             seen.screen().cell(row, column).unwrap().contents()
         };
         let corner = (0..width).find(|&column| cell(at - 2, column) == "┓");
-        assert_eq!(cell(at, corner.unwrap()), "┛", "{language}: {}", rows[at]);
+        assert_eq!(cell(at, corner.unwrap()), "┃", "{language}: {}", rows[at]);
     }
 }

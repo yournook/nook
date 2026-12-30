@@ -1,71 +1,77 @@
- app                             1 need you  0 of 4 running
- 1 of 1  Use the new logger in the m…  task 11 · 5h   ?   ✕
- ✓ agent ─ ✓ gates ─ ? you ─ · PR
- ? undecided  1 reason, all looked at
-╭─ task ───────────────────────────────────────────────────╮
-│ asked                                                    │
-│ ╭─ Open an issue from the note of task 11? ──────── ✕ ─╮ │
-│ │ The branch nook/11 cannot be pushed, because the     │ │
-│ │ repository has no remote that git may push to; add   │ │
-│ │ one with `git remote add origin <url>`, or choose    │ │
-│ │ one with `git config remote.pushDefault <name>`, log │ │
-│ │ in with `gh auth login` if it is on GitHub, and then │ │
-╰─│ open this dialog again                               │─╯
-╭─│ Nothing was sent to GitHub.                          │─╮
-│ │                                                      │ │
-│ │                                                      │ │
-│ │  enter try again   esc cancel                        │ │
-│ ╰──────────────────────────────────────────────────────╯ │
-│ the loop in src/mailer.rs never ends. I did not change   │
-│ it, because the task is about the logger. It needs an    │
-│ issue of its own.                                        │
-╰─ all looked at ──────────────────────────────────────────╯
-
-  space more   q close   a approve   i talk   r reject
+ app  ? help                     1 need you  0 of 4 running
+ ┏━ 1 of 1  Use the new logger … ━━ task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                       ┃
+ ┃ ? undecided  1 reason, all looked at                   ┃
+ ┃╭─ task ───────────────────────────────────────────────╮┃
+ ┃│ asked                                                │┃
+ ┃╭─ Open an issue from the note of task 11? ──────── ✕ ─╮┃
+ ┃│ The branch nook/11 cannot be pushed, because the     │┃
+ ┃│ repository has no remote that git may push to; add   │┃
+ ┃│ one with `git remote add origin <url>`, or choose    │┃
+ ┃│ one with `git config remote.pushDefault <name>`, log │┃
+ ┃│ in with `gh auth login` if it is on GitHub, and then │┃
+ ┃│ open this dialog again                               │┃
+ ┃│ Nothing was sent to GitHub.                          │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│  enter try again   esc cancel                        │┃
+ ┃╰──────────────────────────────────────────────────────╯┃
+ ┃│ waits, the loop in src/mailer.rs never ends. I did   │┃
+ ┃╰─ all looked at  then  a approve ─────────────────────╯┃
+ ┃                                                        ┃
+ ┃  then  a approve   space more   q close   i talk       ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   i talk…   r reject
 --- looks
-lmmmllllllllllllllllllllllllllllphphhhhphhhplclcclclcccccccl
-.s.ss.s..sss.sss.sss.ssssss.ss.sss.ss..bbbb.bb.b.bb..nun.non
-.d.ddddd.i.d.ddddd.i.s.sss.i.b.bb...........................
-ltltttttttttllllllllllllllllllllllllllllllllllllllllllllllll
-rr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
-r.aaaaa....................................................r
-r.eelfffflfflffffflfffflffflfffflfflfffflfffleeeeeeeenonee.r
-r.elqqqlqqqqqqlqqqqqqqlqqqqqqlqqlqqqqqqqlqqqqqqqlqqqllllle.r
-rnelqqqqqqqqqqlqqqlqqlqqqqqqlqqqqlqqqlqqqlqqqqlqqqlqqqlllenr
-rnelqqqlqqqqlqqqqlqqqqqqlqqqlqqqqqqlqqqqqqqlqqlqqqqqqllllenr
-r.elqqqlqqqqlqqqqlqqqqqqlqqqqqqqqqqqqqqqqqqlqqqqqqqqlqqqle.r
-r.elqqlqqqqlqqqlqqqqlqqqqqqlqqlqqlqqlqqlqqqqqqqlqqqlqqqqle.r
-rrelqqqqlqqqqlqqqqqqlqqqqqlllllllllllllllllllllllllllllllerr
-iielccccccclccclcccclcclccccccclllllllllllllllllllllllllleii
-ikelllllllllllllllllllllllllllllllllllllllllllllllllllllleki
-i.elllllllllllllllllllllllllllllllllllllllllllllllllllllle.i
-i.eljgggggjgggjgggggjlnuuunnnnnnnnllllllllllllllllllllllle.i
-i.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.i
-i..........................................................i
-i..........................................................i
-i..........................................................i
-ii.bbb.bbbbbb.bb.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-............................................................
-lnuuuuunnnnnnlnunnnnnnnljgjgggggggjlnunnnnnnlnunnnnnnnnlllll
+obbbopdpccccpoooooooooooooooooooqaqaaaaqaaaqolollololllllllo
+.xx.y.yy.y..yyy.yyy.yyy.yyyyyy.y.xx.gggg.gg.g.gg.xuAuxuvuxx.
+px.i.iiiii.n.i.iiiii.n.y.yyy.n.g.gg.......................xp
+.xszszzzzzzzzzssssssssssssssssssssssssssssssssssssssssssssx.
+.xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+.xx.eeeee................................................xx.
+.xjjskkkkskkskkkkkskkkkskkkskkkkskkskkkkskkksjjjjjjjjuvujjx.
+.xjswwwswwwwwwswwwwwwwswwwwwwswwswwwwwwwswwwwwwwswwwsssssjx.
+.xjswwwwwwwwwwswwwswwswwwwwwswwwwswwwswwwswwwwswwwswwwsssjx.
+.xjswwwswwwwswwwwswwwwwwswwwswwwwwwswwwwwwwswwswwwwwwssssjx.
+.xjswwwswwwwswwwwswwwwwwswwwwwwwwwwwwwwwwwwswwwwwwwwswwwsjx.
+.xjswwswwwwswwwswwwwswwwwwwswwswwswwswwswwwwwwwswwwswwwwsjx.
+.xjswwwwswwwwswwwwwwswwwwwsssssssssssssssssssssssssssssssjx.
+.xjshhhhhhhshhhshhhhshhshhhhhhhssssssssssssssssssssssssssjx.
+.xjssssssssssssssssssssssssssssssssssssssssssssssssssssssjx.
+.xjssssssssssssssssssssssssssssssssssssssssssssssssssssssjx.
+.xjsrmmmmmrmmmrmmmmmrsuAAAuuuuuuuusssssssssssssssssssssssjx.
+.xjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjx.
+.xn......................................................nx.
+.xnn.ggg.gggggg.gg..ffff..y.........nnnnnnnnnnnnnnnnnnnnnnx.
+.x........................................................x.
+.xssttttsszssssssssssuAAAAAuuuuuusuAuuuuuuusuAuuuuuussssssx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+opdddddpccccpopdddddpccccpopdpcccccccpopdpcccccpopdpccccccpo
 
-a blue bold
-b dim
-c dim on panel
-d green
-e green on panel
-f green on panel bold
-g ink on green bold
-h ink on yellow bold
-i line
-j on green
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red on panel bold
-r yellow
-s yellow bold
-t yellow on panel bold
-u yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on panel
+i green
+j green on panel
+k green on panel bold
+l hover on #1c1c2b
+m ink on green bold
+n line
+o on #1c1c2b
+p on #252536
+q on #6b635b
+r on green
+s on panel
+t on panel bold
+u on surface
+v on surface bold
+w red on panel bold
+x yellow
+y yellow bold
+z yellow on panel bold
+A yellow on surface bold

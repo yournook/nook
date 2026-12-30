@@ -1,77 +1,78 @@
- app                             6 need you  4 of 4 running
- 1 of 6  Add rate limiting to…  task 18 · #52 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR
- ? undecided  5 reasons, 4 not looked at
-╭─ task ───────────────────────────────────────────────────╮
-│ ╭─ Check task 18 again? ─────────────────────────── ✕ ─╮ │
-│ │ Add rate limiting to the login endpoint              │ │
-│ │                                                      │ │
-│ │ The gates run again on the same commit.              │ │
-│ │ The agent does not run.                              │ │
-│ │                                                      │ │
-│ │ the task was changed by another client while this di │ │
-╰─│ alog was open, so nothing was done; close it with es │─╯
-╭─│ c, look at the task again in its details, and then d │─╮
-│ │ ecide whether you still want to do this, because the │ │
-│ │  answer may be another one                           │ │
-│ │  enter recheck   esc cancel                          │ │
-│ ╰──────────────────────────────────────────────────────╯ │
-│ -the old line                                            │
-│ +the new line                                            │
-│                                                          │
-╰─ next ● protected file changed  tests/legacy_login.rs ───╯
-
-  space more   q close   a approve all 5, 4 not looked at
+ app  ? help                     6 need you  4 of 4 running
+ ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
+ ┃ ? undecided  5 reasons, 4 not looked at                ┃
+ ┃╭─ task ───────────────────────────────────────────────╮┃
+ ┃╭─ Check task 18 again? ─────────────────────────── ✕ ─╮┃
+ ┃│ Add rate limiting to the login endpoint              │┃
+ ┃│                                                      │┃
+ ┃│ The gates run again on the same commit.              │┃
+ ┃│ The agent does not run.                              │┃
+ ┃│                                                      │┃
+ ┃│ the task was changed by another client while this di │┃
+ ┃│ alog was open, so nothing was done; close it with es │┃
+ ┃│ c, look at the task again in its details, and then d │┃
+ ┃│ ecide whether you still want to do this, because the │┃
+ ┃│  answer may be another one                           │┃
+ ┃│  enter recheck   esc cancel                          │┃
+ ┃╰──────────────────────────────────────────────────────╯┃
+ ┃│ -the old line                                        │┃
+ ┃╰─ next ● protected file changed  …ogin.rs ─ 1-4 of 5 ─╯┃
+ ┃                                                        ┃
+ ┃  then  a approve  r reject   space more   q close      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   r reject   i talk…
 --- looks
-opppooooooooooooooooooooooooooootjtjjjjtjjjtoeoeeoeoeeeeeeeo
-.y.yy.y..yyy.yyyy.yyyyyyyy.yyy..dddd.dd.d.ddd.d.ddd..rAr.rsr
-.f.fffff.k.u.uuuuu.k.y.yyy.k.d.dd...........................
-ozozzzzzzzzzoooooooooooooooooooooooooooooooooooooooooooooooo
-xx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-x.aaobbbbbobbbbobbobbbbbboaaaaaaaaaaaaaaaaaaaaaaaaaaarsraa.x
-x.aopppoppppoppppppppoppopppopppppoppppppppooooooooooooooa.x
-x.aooooooooooooooooooooooooooooooooooooooooooooooooooooooa.x
-xraooooooooooooooooooooooooooooooooooooooooooooooooooooooarx
-xraooooooooooooooooooooooooooooooooooooooooooooooooooooooarx
-x.aooooooooooooooooooooooooooooooooooooooooooooooooooooooa.x
-x.aovvvovvvvovvvovvvvvvvovvovvvvvvvovvvvvvovvvvvovvvvovvoa.x
-xxaovvvvovvvovvvvvovvovvvvvvvovvvovvvvvovvvvvovvovvvvovvoaxx
-kkaovvovvvvovvovvvovvvvovvvvvovvovvvovvvvvvvvovvvovvvvovoakk
-knaovvvvvovvvvvvvovvvovvvvvovvvvovvovvovvvvvovvvvvvvovvvoank
-k.aoovvvvvvovvvovvovvvvvvvovvvoooooooooooooooooooooooooooa.k
-k.aomiiiiimiiiiiiimorAAArrrrrrrroooooooooooooooooooooooooa.k
-k.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.k
-k.wwwwqwwwqwwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.k
-k.gggglggglgggglllllllllllllllllllllllllllllllllllllllllll.k
-k..........................................................k
-kk.dddd.x.ccccccccc.cccc.ccccccc........................kkkk
-............................................................
-orAAAAArrrrrrorArrrrrrrorArhhhhhhhrhhhrhhrhrhhhrhhhhhhrhhroo
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
+.yy.z.zz.z..zzz.zzzz.zzzzzzzz.z.yy.hhhh.hh.h.hhh.ytBtytutyy.
+ny.i.iiiii.l.v.vvvvv.l.z.zzz.l.h.hh.......................yn
+.yqAqAAAAAAAAAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqy.
+.yyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
+.yeeqfffffqffffqffqffffffqeeeeeeeeeeeeeeeeeeeeeeeeeeetuteey.
+.yeqrrrqrrrrqrrrrrrrrqrrqrrrqrrrrrqrrrrrrrrqqqqqqqqqqqqqqey.
+.yeqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqey.
+.yeqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqey.
+.yeqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqey.
+.yeqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqey.
+.yeqwwwqwwwwqwwwqwwwwwwwqwwqwwwwwwwqwwwwwwqwwwwwqwwwwqwwqey.
+.yeqwwwwqwwwqwwwwwqwwqwwwwwwwqwwwqwwwwwqwwwwwqwwqwwwwqwwqey.
+.yeqwwqwwwwqwwqwwwqwwwwqwwwwwqwwqwwwqwwwwwwwwqwwwqwwwwqwqey.
+.yeqwwwwwqwwwwwwwqwwwqwwwwwqwwwwqwwqwwqwwwwwqwwwwwwwqwwwqey.
+.yeqqwwwwwwqwwwqwwqwwwwwwwqwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqey.
+.yeqpkkkkkpkkkkkkkpqtBBBttttttttqqqqqqqqqqqqqqqqqqqqqqqqqey.
+.yeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeey.
+.yl.xxxxsxxxsxxxxsssssssssssssssssssssssssssssssssssssss.ly.
+.yll.hhhh.y.ggggggggg.gggg.ggggggg...........l.hhh.hh.h.lly.
+.y........................................................y.
+.yqqrrrrqqAqqqqqqqqqqAqqqqqqqqqtBBBBBttttttqtBtttttttqqqqqy.
+.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
+mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnm
 
-a blue on panel
-b blue on panel bold
-c bold
-d dim
-e dim on panel
-f green
-g green on added
-h green on surface bold
-i ink on blue bold
-j ink on yellow bold
-k line
-l on added
-m on blue
-n on note
-o on panel
-p on panel bold
-q on removed
-r on surface
-s on surface bold
-t on yellow
-u red bold
-v red on panel bold
-w red on removed
-x yellow
-y yellow bold
-z yellow on panel bold
-A yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue on panel
+f blue on panel bold
+g bold
+h dim
+i green
+j hover on #1c1c2b
+k ink on blue bold
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on blue
+q on panel
+r on panel bold
+s on removed
+t on surface
+u on surface bold
+v red bold
+w red on panel bold
+x red on removed
+y yellow
+z yellow bold
+A yellow on panel bold
+B yellow on surface bold

@@ -1,72 +1,76 @@
- app                                                 6 need you  4 of 4 running
- 4 of 6  Delete accounts never confirmed             task 12 · #47 · 2h   ?   ✕
- ✓ agent ─ ✓ gates ─ - you ─ ? PR        f lets the agent merge the base branch
- ? undecided  PR #40 conflicts with main
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked  from GitHub                                                           │
-│   #47 Delete accounts that were never confirmed                       claude │
-│ look at  ━━  1 of 1                                                          │
-│ ▸ the pull request conflicts with its base branch  main                      │
-│   pull request #40                                                           │
-│ gates                                                                        │
-│   ✓ test                                                                2.3s │
-╰─────────────────────────────────────────────────────────────────── ↓ 8 more ─╯
-╭─ pull request #40 ───────────────────────────────────────────────────────────╮
-│ the pull request conflicts with its base branch: main                        │
-│ Delete accounts never confirmed                                              │
-│ conflict, nook/12 into main, 1 commit                                        │
-│ closes issue #47                                                             │
-│                                                                              │
-│ checks on GitHub  ✓ build  ✓ test                                            │
-│ review            none yet                                                   │
-╰─ all looked at ────────────────────────────────────────────────── 1-6 of 12 ─╯
-
-  space more   q close   f fix   i talk   m merge, not yet   O GitHub
+ app  ? help                                         6 need you  4 of 4 running
+ ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR    f lets the agent merge the base branch ┃
+ ┃ ? undecided  PR #40 conflicts with main                     tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                                       │┃
+ ┃│   #47 Delete accounts that were never confirmed                   claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ the pull request conflicts with its base branch  main                  │┃
+ ┃│   pull request #40                                                       │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✓ test                                                            2.3s │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 8 more ─╯┃
+ ┃╭─ pull request #40 ───────────────────────────────────────────────────────╮┃
+ ┃│ the pull request conflicts with its base branch: main                    │┃
+ ┃│ Delete accounts never confirmed                                          │┃
+ ┃│ conflict, nook/12 into main, 1 commit                                    │┃
+ ┃│ closes issue #47                                                         │┃
+ ┃│                                                                          │┃
+ ┃╰─ all looked at  then  f fix ───────────────────────────────── 1-4 of 12 ─╯┃
+ ┃                                                                            ┃
+ ┃  then  f fix   space more   q close   tab next   i talk   t resume         ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   f fix   i talk…   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhplclcclclcccccccl
-.r.rr.r..rrrrrr.rrrrrrrr.rrrrr.rrrrrrrrr.............bbbb.bb.b.bbb.b.bb..nvn.non
-.e.eeeee.i.e.eeeee.i.b.bbb.i.r.rr........b.bbbb.bbb.bbbbb.bbbbb.bbb.bbbb.bbbbbb.
-ltltttttttttllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
-q.aaaaa..aaaa.aaaaaa...........................................................q
-q.......................................................................bbbbbb.q
-q.rrrr.rr..qq..b.bb.b..........................................................q
-qnunvvvnvvvvnvvvvvvvnvvvvvvvvvnvvvvnvvvnvvvvnvvvvvvnnddddnnnnnnnnnnnnnnnnnnnnnnq
-qnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq
-q.aaaaa........................................................................q
-q...f.....................................................................bbbb.q
-qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.b.b.bbbb.qq
-ii.aaaa.aaaaaaa.aaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-ikssskssssksssssssksssssssssksssskssskssssksssssssksssskkkkkkkkkkkkkkkkkkkkkkkki
-i..............................................................................i
-i.qqqqqqqqq.qqqqqqq.qqqq.qqqqq.q.qqqqqq........................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-ii.bbb.bbbbbb.bb.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.bbb.bb.bb.ii
-................................................................................
-lnvvvvvnnnnnnlnvnnnnnnnljgjgggjlnvnnnnnnlndnddddddndddndddnlnvnnnnnnnnllllllllll
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+.uu.v.vv.v..vvvvvv.vvvvvvvv.vvvvv.vvvvvvvvv.uuuuuuuuuuu.gggg.gg.g.gg.uszsustsuu.
+.u.i.iiiii.l.i.iiiii.l.g.ggg.l.v.vv....g.gggg.ggg.ggggg.ggggg.ggg.gggg.gggggg.u.
+.uqxqxxxxxxxxxqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqszzzsssssssssssqu.
+.uuu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+nuu.eeeee..eeee.eeeeee.......................................................uun
+.uu...................................................................gggggg.uu.
+.uu.vvvv.vv..uu..g.gg.g......................................................uu.
+.uusyszzzszzzzszzzzzzzszzzzzzzzzszzzzszzzszzzzszzzzzzsshhhhssssssssssssssssssuu.
+.uussssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuu.
+.uu.eeeee....................................................................uu.
+.uu...j.................................................................gggg.uu.
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.g.g.gggg.uuu.
+.ull.eeee.eeeeeee.eee.llllllllllllllllllllllllllllllllllllllllllllllllllllllllu.
+.ulpwwwpwwwwpwwwwwwwpwwwwwwwwwpwwwwpwwwpwwwwpwwwwwwwpwwwwpppppppppppppppppppplu.
+.ul..........................................................................lu.
+.ul.uuuuuuuuu.uuuuuuu.uuuu.uuuuu.u.uuuuuu....................................lu.
+.ul..........................................................................lu.
+.ul..........................................................................lu.
+.ull.ggg.gggggg.gg..ffff..v.....lllllllllllllllllllllllllllllllll.ggg.gg.gg.llu.
+.u............................................................................u.
+.uqqrrrrqqxqqqqqqszzzzzssssssqszsssssssqszzzssssssqszssssssqszssssssssqqqqqqqqu.
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+mndddddnccccnmndddddnccccnmndncccnmndncccccnmndncccnmmmmmmmmmmmmmmmmmmmmmmmmmmmm
 
-a blue bold
-b dim
-c dim on panel
-d dim on surface
-e green
-f green bold
-g ink on blue bold
-h ink on yellow bold
-i line
-j on blue
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q yellow
-r yellow bold
-s yellow on note bold
-t yellow on panel bold
-u yellow on surface
-v yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on surface
+i green
+j green bold
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on note
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u yellow
+v yellow bold
+w yellow on note bold
+x yellow on panel bold
+y yellow on surface
+z yellow on surface bold

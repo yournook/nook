@@ -1,7 +1,7 @@
- on build · app                  6 need you  4 of 4 running
- ? 3 issues wait                                    A look
+ on build · app  ? help          6 need you  4 of 4 running
+ ? 3 issues wait for you                            A look
  Needs you 6
- ▌? 18  Add rate limiting to t… Specs are approved … +4 12m
+ ▌? 18 ─ sync #52 Add rate lim… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
   ╭─ issue #53 ────────────────────────────────────── ✕ ─╮h
   │ mallory wrote it, and is no member of the            │h
@@ -23,30 +23,30 @@
 
   space more   enter open   i talk…   n new
 --- looks
-pggpbbbbbpgpqqqppppppppppppppppptmtmmmmtmmmtpgpggpgpgggggggp
-.v.v.vvvvvv.vvvv...................................ryrrrrrr.
-.vvvvv.vvv.e................................................
-rxyrhhrrsssrssssrssssssssrssrssrxxxxxrxxxrxxxxxxxxrxrxxrhhhr
-..v.ee..dddddddddd.ddd.ddd.dddd.uuuuu.uuuuuu.uuuuuuu.uu.eee.
-..jjpkkkkkpkkkpjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrsrjje.
-..jpnnnnnnnpnnnnnpnnnpnnnpnnpnnpnnnnnnpnnpnnnppppppppppppje.
-..jpnnnnnnnnnnnppppppppppppppppppppppppppppppppppppppppppje.
-..jpwwpwwwwwpwwwwwpwwpwwwwpwwwwpwwwwpwwwwwpwwpwwwwwwpppppje.
-.ajppppppppppppppppppppppppppppppppppppppppppppppppppppppj..
-..jppppppppppppppppppppppppppppppppppppppppppppppppppppppje.
-..jppppppppppppppppppppppppppppppppppppppppppppppppppppppje.
-..jppppppppppppppppppppppppppppppppppppppppppppppppppppppje.
-..jppppppppppppppppppppppppppppppppppppppppppppppppppppppje.
-.fjpcccccccccccccccccccccccccccccccccccccccccppppppppppppj..
-..jppppppppppppppppppppppppppppppppppppppppppppppppppppppje.
-.ijppppppppppppppppppppppppppppppppppppppppppppppppppppppj..
-..jpololllllopryrrrrrrrrrrrpryyyrrrrrrrrrrrrrrpppppppppppje.
+qggqbbbbbqgqrrrqszssssssqqqqqqqqumummmmummmuqgqggqgqgggggggq
+.w.w.wwwwww.wwww.www.www...........................szssssss.
+.wwwww.www.e................................................
+syzshhsnshhhhshhhstttsttttsttttsyyyyysyyysyyyyyyyysysyyshhhs
+..w.ee..dddddddddd.ddd.ddd.dddd.vvvvv.vvvvvv.vvvvvvv.vv.eee.
+..jjqkkkkkqkkkqjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjstsjje.
+..jqoooooooqoooooqoooqoooqooqooqooooooqooqoooqqqqqqqqqqqqje.
+..jqoooooooooooqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqje.
+..jqxxqxxxxxqxxxxxqxxqxxxxqxxxxqxxxxqxxxxxqxxqxxxxxxqqqqqje.
+.ajqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj..
+..jqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqje.
+..jqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqje.
+..jqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqje.
+..jqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqje.
+.fjqcccccccccccccccccccccccccccccccccccccccccqqqqqqqqqqqqj..
+..jqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqje.
+.ijqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj..
+..jqplplllllpqszsssssssssssqszzzssssssssssssssqqqqqqqqqqqje.
 ..jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjje.
 ............................................................
 ............................................................
 ............................................................
 ............................................................
-pryyyyyrrrrrrpryyyyyrrrrrrpryrrrrrrrpryrrrrrpppppppppppppppp
+qszzzzzssssssqszzzzzssssssqszsssssssqszsssssqqqqqqqqqqqqqqqq
 
 a blue bold
 b blue on panel bold
@@ -61,15 +61,16 @@ j green on panel
 k green on panel bold
 l ink on green bold
 m ink on yellow bold
-n mauve on panel
-o on green
-p on panel
-q on panel bold
-r on surface
-s on surface bold
-t on yellow
-u yellow
-v yellow bold
-w yellow on panel
-x yellow on surface
-y yellow on surface bold
+n line on surface
+o mauve on panel
+p on green
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u on yellow
+v yellow
+w yellow bold
+x yellow on panel
+y yellow on surface
+z yellow on surface bold

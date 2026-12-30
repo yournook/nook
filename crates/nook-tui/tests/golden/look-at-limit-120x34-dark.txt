@@ -1,92 +1,106 @@
- app                                                                                         1 need you  0 of 4 running
- 1 of 1  Task number 15                                                                            task 15 · 1m   ?   ✕
- ! agent ─ · gates ─ ? you ─ · PR                    t once the limit is over, lets the agent go on in its conversation
- ! stopped  usage limit
-╭─ task ─────────────────────────────────────╮ ╭─ log of agent, standard output ───────────────────────────────────────╮
-│ asked                                      │ │ the agent reached a limit of its plan: usage limit                    │
-│   Task number 15                    claude │ │ the output in /logs/agent.stdout                                      │
-│ look at  ━━  1 of 1                        │ │                                                                       │
-│ ▸ the agent reached a limit of its plan  … │ │                                                                       │
-│   log of agent                             │ │                                                                       │
-│ more                                       │ │                                                                       │
-│   logs                                     │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-╰────────────────────────────────────────────╯ ╰─ all looked at ───────────────────────────────────────────────────────╯
-                                                                 claude  ! limit reached, no agent can work until 10:00
-  space more   q close   t resume   i talk   T retry   e stderr                j k reason  ctrl+d ctrl+u scroll  / find
+ app  ? help                                                                                 1 need you  0 of 4 running
+                     │
+  Pr┏━ 1 of 1  Task number 15 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 15 · 1m ━ ? ━ ✕ ━┓ 0
+    ┃ ! agent ─ · gates ─ ? you ─ · PR          t once the limit is over, lets the agent go on in its conversation ┃──
+▌ 1 ┃ ! stopped  usage limit                                                                                       ┃
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of agent, standard output ─────────────────────────────╮┃
+    ┃│ asked                                      │ │ the agent reached a limit of its plan: usage limit          │┃
+    ┃│   Task number 15                    claude │ │ the output in /logs/agent.stdout                            │┃
+    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ the agent reached a limit of its plan  … │ │                                                             │┃
+    ┃│   log of agent                             │ │                                                             │┃
+    ┃│ more                                       │ │                                                             │┃
+    ┃│   logs                                     │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃
+    ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃  space more   q close   c recheck   e stderr   o task   D drop      j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   t resume   i talk…   T retry         claude  ! limit reached, no agent can work until 10:00
 --- looks
-jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnfnffffnfffnjcjccjcjcccccccj
-.p.pp.p..pppp.pppppp.pp............................................................................bbbb.bb.b.bb..lvl.lml
-.p.ppppp.g.b.bbbbb.g.s.sss.g.b.bb....................b.bbbb.bbb.bbbbb.bb.bbbbb.bbbb.bbb.bbbbb.bb.bb.bb.bbb.bbbbbbbbbbbb.
-jqjqqqqqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-oo.pppp.oooooooooooooooooooooooooooooooooooooo.gg.aaa.aa.aaaaaa.aaaaaaaa.aaaaaa.gggggggggggggggggggggggggggggggggggggggg
-o.aaaaa......................................o.gitttitttttitttttttititttttittitttitttttitttttitttttiiiiiiiiiiiiiiiiiiiig
-o.....................................bbbbbb.o.g.......................................................................g
-o.ssss.ss..rr..b.bb.b........................o.g.......................................................................g
-olulvvvlvvvvvlvvvvvvvlvlvvvvvlvvlvvvlvvvvlldlo.g.......................................................................g
-ollllllllllllllllllllllllllllllllllllllllllllo.g.......................................................................g
-o.aaaa.......................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-o............................................o.g.......................................................................g
-oooooooooooooooooooooooooooooooooooooooooooooo.gg.bbb.bbbbbb.bb.gggggggggggggggggggggggggggggggggggggggggggggggggggggggg
-.................................................................bbbbbb..s.sssss.ssssssss.ss.sssss.sss.ssss.sssss.sssss.
-jlvvvvvlllllljlvllllllljheheeeeeehjlvlllllljlvllllllljlvlllllllljjjjjjjjjjjjjjjcjcjccccccjjccccccjccccccjccccccjjcjccccj
+tffftuhuggggutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
+.....................b..................................................................................................
+..eeBB.C.CC.C..CCCC.CCCCCC.CC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.kkkk.kk.k.kk.BzJzBzAzBB.d..
+....B.C.CCCCC.s.k.kkkkk.s.F.FFF.s.k.kk..........k.kkkk.kkk.kkkkk.kk.kkkkk.kkkk.kkk.kkkkk.kk.kk.kk.kkk.kkkkkkkkkkkk.Bcc..
+ququByDyDDDDDDDyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyB....
+quuvBBB.CCCC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.ss.iii.ii.iiiiii.iiiiiiii.iiiiii.ssssssssssssssssssssssssssssssB....
+....BB.iiiii......................................B.sxHHHxHHHHHxHHHHHHHxHxHHHHHxHHxHHHxHHHHHxHHHHHxHHHHHxxxxxxxxxxsB....
+....BB.....................................kkkkkk.B.s.............................................................sB....
+....BB.FFFF.FF..EE..k.kk.k........................B.s.............................................................sB....
+....BBzIzJJJzJJJJJzJJJJJJJzJzJJJJJzJJzJJJzJJJJzznzB.s.............................................................sB....
+....BBzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzB.s.............................................................sB....
+....BB.iiii.......................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.ss.kkk.kkkkkk.kk..jjjj..F........ssssssssssssssssssssssssssssssB....
+....B..jjjj.wrwrrrrrrw..kk..zJzzzzzzzzzzzzzzzzzzz..zJzzzzzzz.......................................................B....
+....B..............................................................................................................B....
+....B..............................................................................................................B....
+....ByzJJJJJzzzzzzyzJzzzzzzzyzJzzzzzzzzzyzJzzzzzzzzyzJzzzzzzyzJzzzzzzyyyyymymymmmmmmyymmmmmmymmmmmmymmmmmmyymymmmmyB....
+....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....
+..o.ooo.o.ooooooo....b..................................................................................................
+tuhhhhhuggggutuhhhhhuggggutuhuggggggutuhugggggutuhuggggguttttttttllllllttGtGGGGGtGGGGGGGGtGGtGGGGGtGGGtGGGGtGGGGGtGGGGGt
 
-a blue bold
-b dim
-c dim on panel
-d dim on surface
-e ink on blue bold
-f ink on yellow bold
-g line
-h on blue
-i on note
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o red
-p red bold
-q red on panel bold
-r yellow
-s yellow bold
-t yellow on note bold
-u yellow on surface
-v yellow on surface bold
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #6b635b on #252536 bold
+i blue bold
+j bold
+k dim
+l dim on #1c1c2b
+m dim on panel
+n dim on surface
+o hover
+p hover on #1c1c2b
+q hover on #252536
+r ink on blue bold
+s line
+t on #1c1c2b
+u on #252536
+v on #6b635b
+w on blue
+x on note
+y on panel
+z on surface
+A on surface bold
+B red
+C red bold
+D red on panel bold
+E yellow
+F yellow bold
+G yellow on #1c1c2b bold
+H yellow on note bold
+I yellow on surface
+J yellow on surface bold

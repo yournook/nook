@@ -1,7 +1,7 @@
- app                                                 6 need you  4 of 4 running
- ? 3 issues wait                                                        A look
+ app  ? help                                         6 need you  4 of 4 running
+ ? 3 issues wait for you                                                A look
  Needs you 6
- ▌? 18  Add rate limiting to the login e… Specs are app… +4 · issue: closed 12m
+ ▌? 18 ─ sync #52 Add rate limiting to t… Specs are app… +4 · issue: closed 12m
   ╭─ issue #53 ────────────────────────────────────────────────────────── ✕ ─╮m
   │ mallory wrote it, and is no member of the repository.                    │h
   │ An agent would do what this text says, on your computer.                 │h
@@ -23,30 +23,30 @@
 
   space more   enter open   i talk…   n new
 --- looks
-nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrkrkkkkrkkkrneneeneneeeeeeen
-.s.s.ssssss.ssss.......................................................pvpppppp.
-.sssss.sss.c....................................................................
-puvpffppqqqpqqqqpqqqqqqqqpqqpqqqpqqqqqpqqpuuuuupuuupuuuupuupupuuuuuupuuuuuupfffp
-..hhniiiiiniiinhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhpqphhc.
-..hnlllllllnlllllnlllnlllnllnllnllllllnllnlllnlllllllllllnnnnnnnnnnnnnnnnnnnnhc.
-..hnttntttttntttttnttnttttnttttnttttntttttnttnttttntttttttttnnnnnnnnnnnnnnnnnhc.
-..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
-..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
-.ahnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnh..
-..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
-..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
-..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
-..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
-.dhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnh..
-..hnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
-.ghnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnh..
-..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
-..hnmjmjjjjjmnpvpppppppppppnpvvvppppppppppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+opppoqwqqqqqqoooooooooooooooooooooooooooooooooooooooskskkkkskkksoeoeeoeoeeeeeeeo
+.t.t.tttttt.tttt.ttt.ttt...............................................qwqqqqqq.
+.ttttt.ttt.c....................................................................
+qvwqffqlqffffqfffqrrrqrrrrqrrrrrrrrqrrqrrqvvvvvqvvvqvvvvqvvqvqvvvvvvqvvvvvvqfffq
+..hhoiiiiioiiiohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhqrqhhc.
+..hommmmmmmommmmmommmommmommommommmmmmommommmommmmmmmmmmmoooooooooooooooooooohc.
+..houuouuuuuouuuuuouuouuuuouuuuouuuuouuuuuouuouuuuouuuuuuuuuooooooooooooooooohc.
+..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
+..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
+.ahooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooh..
+..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
+..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
+..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
+..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
+.dhooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooh..
+..hobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbboooooooooooooooooooooooooooooooohc.
+.ghooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooh..
+..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
+..honjnjjjjjnoqwqqqqqqqqqqqoqwwwqqqqqqqqqqqqqqooooooooooooooooooooooooooooooohc.
 ..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..
 ................................................................................
 ................................................................................
 ................................................................................
-npvvvvvppppppnpvvvvvppppppnpvpppppppnpvpppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+oqwwwwwqqqqqqoqwwwwwqqqqqqoqwqqqqqqqoqwqqqqqoooooooooooooooooooooooooooooooooooo
 
 a blue bold
 b blue on panel underlined
@@ -59,14 +59,15 @@ h green on panel
 i green on panel bold
 j ink on green bold
 k ink on yellow bold
-l mauve on panel
-m on green
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r on yellow
-s yellow bold
-t yellow on panel
-u yellow on surface
-v yellow on surface bold
+l line on surface
+m mauve on panel
+n on green
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s on yellow
+t yellow bold
+u yellow on panel
+v yellow on surface
+w yellow on surface bold

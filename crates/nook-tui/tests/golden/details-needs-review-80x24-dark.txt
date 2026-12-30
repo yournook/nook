@@ -1,78 +1,79 @@
- app                                                 4 need you  3 of 4 running
- 1 of 4  Task number 18                                   task 18 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR               approve goes on, talk goes back
- ? undecided  4 reasons, 3 not looked at
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Task number 18                                                      claude │
-│ look at  ━━──────  1 of 4                                                    │
-│ ▸ protected file changed  The tests are protected                            │
-│   tests/login.rs                                                             │
-│ ● high risk  Signing in                                                      │
-│   crates/server/src/authentication/session/login.rs                          │
-╰────────────────────────────────────────────────────────────────── ↓ 18 more ─╯
-╭─ tests/login.rs ─────────────────────────────────────────────────────────────╮
-│ protected file changed: The tests are protected                              │
-│ file tests/login.rs                                                          │
-│ @@ -1,3 +1,3 @@ fn a                                                         │
-│  a line                                                                      │
-│ -the old line                                                                │
-│ +the new line                                                                │
-│                                                                              │
-╰─ next ● high risk  crates/server/src/authentication/session/login.rs ────────╯
-
-  space more   q close   a approve all 4, 3 not looked at   r reject   i talk
+ app  ? help                                         4 need you  3 of 4 running
+ ┏━ 1 of 4  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
+ ┃ ? undecided  4 reasons, 3 not looked at                                    ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Task number 18                                                  claude │┃
+ ┃│ look at  ━━──────  1 of 4                                                │┃
+ ┃│ ▸ protected file changed  The tests are protected                        │┃
+ ┃│   tests/login.rs                                                         │┃
+ ┃│ ● high risk  Signing in                                                  │┃
+ ┃│   crates/server/src/authentication/session/login.rs                      │┃
+ ┃╰────────────────────────────────────────────────────────────── ↓ 18 more ─╯┃
+ ┃╭─ tests/login.rs ─────────────────────────────────────────────────────────╮┃
+ ┃│ protected file changed: The tests are protected                          │┃
+ ┃│ file tests/login.rs                                                      │┃
+ ┃│ @@ -1,3 +1,3 @@ fn a                                                     │┃
+ ┃│  a line                                                                  │┃
+ ┃│ -the old line                                                            │┃
+ ┃╰─ next ● high risk  …rver/src/authentication/session/login.rs ─ 1-4 of 5 ─╯┃
+ ┃                                                                            ┃
+ ┃  then  a approve  r reject   space more   q close   tab next   i talk      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnsjsjjjjsjjjsneneeneneeeeeeen
-.x.xx.x..xxxx.xxxxxx.xx...................................dddd.dd.d.ddd..qBq.qrq
-.g.ggggg.k.t.ttttt.k.x.xxx.k.d.dd...............ddddddd.dddd.ddd.dddd.dddd.dddd.
-nznzzzzzzzzznnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-ww.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
-w.aaaaa........................................................................w
-w.......................................................................dddddd.w
-w.xxxx.xx..wwkkkkkk..d.dd.d....................................................w
-wqAqBBBBBBBBBqBBBBqBBBBBBBqqfffqfffffqfffqfffffffffqqqqqqqqqqqqqqqqqqqqqqqqqqqqw
-wqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqw
-w.w.xxxx.xxxx..ddddddd.dd......................................................w
-w..............................................................................w
-wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.d.dd.dddd.ww
-kk.aaaaaaaaaaaaaa.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-kmyyyyyyyyymyyyymyyyyyyyymyyymyyyyymyyymyyyyyyyyymmmmmmmmmmmmmmmmmmmmmmmmmmmmmmk
-k.aaaa.aaaaaaaaaaaaaa..........................................................k
-k.cc.cccc.cccc.cc.cc.c.........................................................k
-k..............................................................................k
-k.uuuupuuupuuuuppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.k
-k.hhhhlhhhlhhhhlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.k
-k..............................................................................k
-kk.dddd.w.bbbb.bbbb....................................................kkkkkkkkk
-................................................................................
-nqBBBBBqqqqqqnqBqqqqqqqnqBqiiiiiiiqiiiqiiqiqiiiqiiiiiiqiiqnqBqvvvvvvqnqBqqqqqqnn
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+.xx.y.yy.y..yyyy.yyyyyy.yy.xxxxxxxxxxxxxxxxxxxxxxxxxxx.hhhh.hh.h.hhh.xtCtxtutxx.
+nx.j.jjjjj.l.v.vvvvv.l.y.yyy.l.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.xn
+.xqAqAAAAAAAAAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqx.
+.xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+.xx.eeeee....................................................................xx.
+.xx...................................................................hhhhhh.xx.
+.xx.yyyy.yy..xxllllll..h.hh.h................................................xx.
+.xxtBtCCCCCCCCCtCCCCtCCCCCCCttiiitiiiiitiiitiiiiiiiiittttttttttttttttttttttttxx.
+.xxttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttxx.
+.xx.x.yyyy.yyyy..hhhhhhh.hh..................................................xx.
+.xx..........................................................................xx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.h.hh.hhhh.xxx.
+.xll.eeeeeeeeeeeeee.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllx.
+.xlpzzzzzzzzzpzzzzpzzzzzzzzpzzzpzzzzzpzzzpzzzzzzzzzpppppppppppppppppppppppppplx.
+.xl.eeee.eeeeeeeeeeeeee......................................................lx.
+.xl.gg.gggg.gggg.gg.gg.g.....................................................lx.
+.xl..........................................................................lx.
+.xl.wwwwswwwswwwwsssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.lx.
+.xll.hhhh.x.ffff.ffff............................................l.hhh.hh.h.llx.
+.x............................................................................x.
+.xqqrrrrqqAqqqqqqqqqqAqqqqqqqqqtCCCCCttttttqtCtttttttqtCCCttttttqtCttttttqqqqqx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndncccnmmmmmmmmmmmmm
 
-a blue bold
-b bold
-c cyan
-d dim
-e dim on panel
-f dim on surface
-g green
-h green on added
-i green on surface bold
-j ink on yellow bold
-k line
-l on added
-m on note
-n on panel
-o on panel bold
-p on removed
-q on surface
-r on surface bold
-s on yellow
-t red bold
-u red on removed
-v red on surface bold
-w yellow
-x yellow bold
-y yellow on note bold
-z yellow on panel bold
-A yellow on surface
-B yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g cyan
+h dim
+i dim on surface
+j green
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on note
+q on panel
+r on panel bold
+s on removed
+t on surface
+u on surface bold
+v red bold
+w red on removed
+x yellow
+y yellow bold
+z yellow on note bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

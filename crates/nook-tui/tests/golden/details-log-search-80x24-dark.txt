@@ -1,74 +1,79 @@
- app                                                 1 need you  0 of 4 running
- 1 of 1  Task number 17                                   task 17 · 25m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR
- ✗ failed  test: exit code 101
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Task number 17                                                      claude │
-│ look at  ━━  1 of 1                                                          │
-│ ▸ a gate did not pass  test: exit code 101                                   │
-│   log of test                                                                │
-│ gates                                                                        │
-│   ✗ test  exit code 101                                                 2.3s │
-╰─────────────────────────────────────────────────────────────────── ↓ 2 more ─╯
-╭─ log of test, standard output ───────────────────────────────────────────────╮
-│ a gate did not pass: test: exit code 101                                     │
-│ running 3 tests                                                              │
-│▸test login_is_limited ... ok                                                 │
-│ test export_has_a_header ... FAILED                                          │
-│ test login_works ... ok                                                      │
-│                                                                              │
-│ error: test failed, to rerun pass `--lib`                                    │
-╰─ all looked at ──────────────────────────────────────────────────────────────╯
-
-  space more   q close   n next match   f fix   i talk   t resume   T retry
+ app  ? help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Task number 17 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 25m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
+ ┃ ✗ failed  test: exit code 101                                              ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Task number 17                                                  claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ a gate did not pass  test: exit code 101                               │┃
+ ┃│   log of test                                                            │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✗ test  exit code 101                                             2.3s │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 2 more ─╯┃
+ ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
+ ┃│ a gate did not pass: test: exit code 101                                 │┃
+ ┃│ test export_has_a_header ... FAILED                                      │┃
+ ┃│▸test login_works ... ok                                                  │┃
+ ┃│                                                                          │┃
+ ┃│ error: test failed, to rerun pass `--lib`                                │┃
+ ┃╰─ all looked at  then  f fix ────────────────────────────────── 3-6 of 6 ─╯┃
+ ┃                                                                            ┃
+ ┃  then  f fix   space more   q close   n next match   i talk   t resume     ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhplclcclclcccccccl
-.r.rr.r..rrrr.rrrrrr.rr...................................bbbb.bb.b.bbb..nxn.non
-.e.eeeee.i.r.rrrrr.i.u.uuu.i.b.bb...............................................
-lslsssssslllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
-q.aaaaa........................................................................q
-q.......................................................................bbbbbb.q
-q.uuuu.uu..tt..b.bb.b..........................................................q
-qnwnxnxxxxnxxxnxxxnxxxxnndddddnddddnddddndddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq
-qnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq
-q.aaaaa........................................................................q
-q...r.qqqq..qqqq.qqqq.qqq.................................................bbbb.q
-qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.b.b.bbbb.qq
-ii.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-ikvkvvvvkvvvkvvvkvvvvvkvvvvvkvvvvkvvvvkvvvkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkki
-i..............................................................................i
-iu.....ggggg...................................................................i
-i.qqqq.qqqqqqqqqqqqqqqqqqq.qqq.qqqqqq..........................................i
-i......ggggg...................................................................i
-i..............................................................................i
-i.qqqqqq.qqqq.qqqqqqq.qq.qqqqq.qqqq.qqqqqqq....................................i
-ii.bbb.bbbbbb.bb.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-................................................................................
-lnxxxxxnnnnnnlnxnnnnnnnlnxnnnnnnnnnnnnljfjfffjlnxnnnnnnlnxnnnnnnnnlnxnnnnnnnllll
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
+.uu.v.vv.v..vvvv.vvvvvv.vv.uuuuuuuuuuuuuuuuuuuuuuuuuuu.gggg.gg.g.ggg.usCsustsuu.
+nu.i.iiiii.l.v.vvvvv.l.y.yyy.l.g.gg...........................................un
+.uqwqwwwwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqu.
+.uuu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+.uu.eeeee....................................................................uu.
+.uu...................................................................gggggg.uu.
+.uu.yyyy.yy..xx..g.gg.g......................................................uu.
+.uusBsCsCCCCsCCCsCCCsCCCCsshhhhhshhhhshhhhshhhsssssssssssssssssssssssssssssssuu.
+.uussssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuu.
+.uu.eeeee....................................................................uu.
+.uu...v.uuuu..uuuu.uuuu.uuu.............................................gggg.uu.
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.g.g.gggg.uuu.
+.ull.eee.ee.eeeee.eeeeeeee.eeeeee.llllllllllllllllllllllllllllllllllllllllllllu.
+.ulpzpzzzzpzzzpzzzpzzzzzpzzzzzpzzzzpzzzzpzzzppppppppppppppppppppppppppppppppplu.
+.ul.uuuu.uuuuuuuuuuuuuuuuuuu.uuu.uuuuuu......................................lu.
+.uly.....kkkkk...............................................................lu.
+.ul..........................................................................lu.
+.ul.uuuuuu.uuuu.uuuuuuu.uu.uuuuu.uuuu.uuuuuuu................................lu.
+.ull.ggg.gggggg.gg..ffff..y.....llllllllllllllllllllllllllllllllll.ggg.gg.g.llu.
+.u............................................................................u.
+.uqqrrrrqqAqqqqqqsCCCCCssssssqsCsssssssqsCssssssssssssqsCssssssqsCssssssssqqqqu.
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+mndddddnccccnmndddddnccccnmndncccnmndncccccnmndnccccccnmndncccccnmndncccnmmmmmmm
 
-a blue bold
-b dim
-c dim on panel
-d dim on surface
-e green
-f ink on blue bold
-g ink on yellow
-h ink on yellow bold
-i line
-j on blue
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red
-r red bold
-s red on panel bold
-t yellow
-u yellow bold
-v yellow on note bold
-w yellow on surface
-x yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on surface
+i green
+j hover on #1c1c2b
+k ink on yellow
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on note
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u red
+v red bold
+w red on panel bold
+x yellow
+y yellow bold
+z yellow on note bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

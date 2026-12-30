@@ -1,10 +1,10 @@
- app                                                 6 need you  4 of 4 running
+ app  ? help                                         6 need you  4 of 4 running
                      │
-  Projects           │ing to the login e… Specs are approved by humans +4   12m
+  Projects           │limiting to the lo… Specs are approved by humans +4   12m
                      │ API client from t… lint: passed before, exit code 1… 50m
-▌ 1 app              │when the config fi… the task changed nothing           1h
-▌   ?6  ▸4  ·1  ✓2   │s never confirmed   high risk: deletes data            2h
-                     │tomer list as CSV   test: exit code 101               25m
+▌ 1 app              │rash when the conf… the task changed nothing           1h
+▌   ?6  ▸4  ·1  ✓2   │counts never confi… high risk: deletes data            2h
+                     │e customer list as… test: exit code 101               25m
  ●2 api ╭─ Project app ──────────────────────────────────────────── ✕ ─╮     1h
     ?2  │ name     app                                                 │
         │ folder   /code/app                                           │     0s
@@ -23,13 +23,13 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop   D remove   esc back
 --- looks
-qrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqiqiiqiqiiiiiiiq
+qrrrqswssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqiqiiqiqiiiiiiiq
 qqqqqqqqqqqqqqqqqqqqqv..........................................................
-qqooooooooqqqqqqqqqqqvccc.cc.ccc.ccccc.cc.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
+qqooooooooqqqqqqqqqqqvcccccccc.cc.ccc.ccc.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
 qqqqqqqqqqqqqqqqqqqqqv.ccc.cccccc.cccc.cc.eeeee.eeeeee.eeeeeee.eeee.eeee.ee.aaa.
-wsjstttssssssssssssssvcccc.ccc.cccccc.ccc.eee.eeee.eeeeeee.eeeeeee...........aa.
-wssunnushhssjjssllsssvc.ccccc.ccccccccc...eeee.eeeee.eeeeeee.eeee............aa.
-qqqqqqqqqqqqqqqqqqqqqvccccc.cccc.cc.ccc...ddddd.dddd.dddd.ddd...............aaa.
+wsjstttssssssssssssssvcccc.cccc.ccc.ccccc.eee.eeee.eeeeeee.eeeeeee...........aa.
+wssunnushhssjjssllsssvcccccc.ccccc.cccccc.eeee.eeeee.eeeeeee.eeee............aa.
+qqqqqqqqqqqqqqqqqqqqqvc.cccccccc.cccc.ccc.ddddd.dddd.dddd.ddd...............aaa.
 qviqqqqqffqgggggggqgggqffffffffffffffffffffffffffffffffffffffffffffstsff.....aa.
 qqqunnuqfqqqqqqqqqssssssssssssssssssssssssssssssssssssssssssssssssssssqf........
 qqqqqqqqfqiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqf.....aa.

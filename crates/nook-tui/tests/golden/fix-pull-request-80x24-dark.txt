@@ -1,72 +1,75 @@
- app                                                 6 need you  4 of 4 running
- 4 of 6  Delete accounts never confirmed             task 12 · #47 · 2h   ?   ✕
- ✓ agent ─ ✓ gates ─ - you ─ ? PR        f lets the agent merge the base branch
- ? undecided  PR #40 conflicts with main
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ ╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮ │
-│ │ Conflict with main                                                       │ │
-│ │   src/mailer.rs                                                          │ │
-│ │ CI failed: test                                                          │ │
-│ │   test login_locks_after_5_attempts ... FAILED                           │ │
-│ │                                                                          │ │
-│ │ The agent gets the files in conflict and the log of test and fixes all   │ │
-╰─│ of it in one run.                                                        │─╯
-╭─│ Then all gates run.                                                      │─╮
-│ │                                                                          │ │
-│ │                                                                          │ │
-│ │  enter fix   e edit   i talk   esc cancel                                │ │
-│ ╰──────────────────────────────────────────────────────────────────────────╯ │
-│                                                                              │
-│ checks on GitHub  ✓ build  ✗ test  ▸ lint                                    │
-│   log of test  /logs/pull-request/test.log                                   │
-╰─ next ● CI failed  pull request #40 ───────────────────────────── 1-6 of 12 ─╯
-
-  space more   q close   f fix   i talk   m merge, not yet   O GitHub
+ app  ? help                                         6 need you  4 of 4 running
+ ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR    f lets the agent merge the base branch ┃
+ ┃ ? undecided  PR #40 conflicts with main                     tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮┃
+ ┃│ Conflict with main                                                       │┃
+ ┃│   src/mailer.rs                                                          │┃
+ ┃│ CI failed: test                                                          │┃
+ ┃│   test login_locks_after_5_attempts ... FAILED                           │┃
+ ┃│                                                                          │┃
+ ┃│ The agent gets the files in conflict and the log of test and fixes all   │┃
+ ┃│ of it in one run.                                                        │┃
+ ┃│ Then all gates run.                                                      │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter fix   e edit   i talk   esc cancel                                │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃│                                                                          │┃
+ ┃╰─ next ● CI failed  pull request #40 ───────────────────────── 1-4 of 12 ─╯┃
+ ┃                                                                            ┃
+ ┃  then  f fix   space more   q close   tab next   i talk   t resume         ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   f fix   i talk…   n new
 --- looks
-mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqiqiiiiqiiiqmemeememeeeeeeem
-.t.tt.t..tttttt.tttttttt.ttttt.ttttttttt.............dddd.dd.d.ddd.d.dd..ovo.opo
-.g.ggggg.j.g.ggggg.j.d.ddd.j.t.tt........d.dddd.ddd.ddddd.ddddd.ddd.dddd.dddddd.
-mumuuuuuuuuummmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-ss.tttt.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
-s.aambbbmbbmbbbbmaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaopoaa.s
-s.amnnnnnnnnmnnnnmnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.s
-s.ammmeeeeeeeeeeeeemmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.s
-soamnnmnnnnnnnmnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmaos
-soammmeeeemeeeeeeeeeeeeeeeeeeeeeeeeeeeemeeemeeeeeemmmmmmmmmmmmmmmmmmmmmmmmmmmaos
-s.ammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.s
-s.ammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.s
-ssammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmass
-jjammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmajj
-jlammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmalj
-j.ammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.j
-j.amkhhhhhkhhhkmovoooooomovoooooomovvvoooooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmma.j
-j.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.j
-j..............................................................................j
-j.rrrrrr.rr.rrrrrr..r.rrrrr..r.rrrr..r.rrrr....................................j
-j...ddd.dd.dddd..ddddddddddddddddddddddddddd...................................j
-jj.dddd.s.cc.cccccc...................jjjjjjjjjjjjjjjjjjjjjjjjjjjjj.ddd.dd.dd.jj
-................................................................................
-movvvvvoooooomovooooooomkhkhhhkmovoooooomofoffffffofffofffomovoooooooommmmmmmmmm
+nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnknkknknkkkkkkkn
+.vv.w.ww.w..wwwwww.wwwwwwww.wwwww.wwwwwwwww.vvvvvvvvvvv.hhhh.hh.h.hh.vtytvtutvv.
+.v.j.jjjjj.m.j.jjjjj.m.h.hhh.m.w.ww....h.hhhh.hhh.hhhhh.hhhhh.hhh.hhhh.hhhhhh.v.
+.vrxrxxxxxxxxxrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtyyytttttttttttrv.
+.vvv.wwww.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
+oveerfffrffrffffreeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeetuteevo
+.verssssssssrssssrssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
+.verrriiiiiiiiiiiiirrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
+.verssrsssssssrssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
+.verrriiiiriiiiiiiiiiiiiiiiiiiiiiiiiiiiriiiriiiiiirrrrrrrrrrrrrrrrrrrrrrrrrrrev.
+.verrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
+.verrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
+.verrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
+.verrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
+.verrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
+.verrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
+.verqlllllqlllqrtyttttttrtyttttttrtyyyttttttttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
+.veeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeev.
+.vm..........................................................................mv.
+.vmm.hhhh.v.gg.gggggg...................mmmmmmmmmmmmmmmmmmmmmmmmm.hhh.hh.hh.mmv.
+.v............................................................................v.
+.vrrssssrrxrrrrrrtyyyyyttttttrtytttttttrtyyyttttttrtyttttttrtyttttttttrrrrrrrrv.
+.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
+nodddddocccconodddddocccconodoccconodoccccconodoccconnnnnnnnnnnnnnnnnnnnnnnnnnnn
 
-a blue on panel
-b blue on panel bold
-c bold
-d dim
-e dim on panel
-f dim on surface
-g green
-h ink on blue bold
-i ink on yellow bold
-j line
-k on blue
-l on note
-m on panel
-n on panel bold
-o on surface
-p on surface bold
-q on yellow
-r red
-s yellow
-t yellow bold
-u yellow on panel bold
-v yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue on panel
+f blue on panel bold
+g bold
+h dim
+i dim on panel
+j green
+k hover on #1c1c2b
+l ink on blue bold
+m line
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on blue
+r on panel
+s on panel bold
+t on surface
+u on surface bold
+v yellow
+w yellow bold
+x yellow on panel bold
+y yellow on surface bold

@@ -1,85 +1,103 @@
- app                                                                                         5 need you  4 of 4 running
- ✓  Delete accounts never confirmed                                                          task 12 · #47 · 2h   ?   ✕
- ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                                                                           m merges it
- ✓ ready  PR #40 ✓ ready to merge
-╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ────────────────────────────────────────────────────╮
-│ asked  from GitHub                         │ │ Delete accounts never confirmed                                       │
-│   #47 Delete accounts that were n…  claude │ │ ✓ ready to merge, nook/12 into main, 1 commit                         │
-│ pull request                               │ │ closes issue #47                                                      │
-│ ▸ #40 Delete accounts never confirmed      │ │                                                                       │
-│ gates                                      │ │ checks on GitHub  none                                                │
-│   ✓ test                              2.3s │ │ review            approved by mika                                    │
-│   ✓ mutation                          2.3s │ │                                                                       │
-│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                               │
-│   ccccccc Delete accounts never confirmed  │ │ pushed  c0de                                                          │
-│ changes  2 files                           │ │                                                                       │
-│   src/export.ts                      +4 -1 │ │                                                                       │
-│   src/main.ts                        +1 -0 │ │                                                                       │
-│ more                                       │ │                                                                       │
-│   logs                                     │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-╰────────────────────────────────────────────╯ ╰───────────────────────────────────────────────────────────────────────╯
-
-  space more   q close   m merge   i talk   O GitHub   tab next                  j k move  ctrl+d ctrl+u scroll  / find
+ app  ? help                                                                                 5 need you  4 of 4 running
+                     │
+  Pr┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 3
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                                                                 m merges it ┃──
+▌ 1 ┃ ✓ ready  PR #40 ✓ ready to merge                                                              tab next task  ┃ ━┓
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… ┃
+    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  ┃
+    ┃│   #47 Delete accounts that were n…  claude │ │ ✓ ready to merge, nook/12 into main, 1 commit               │┃━━┛
+    ┃│ pull request                               │ │ closes issue #47                                            │┃
+    ┃│ ▸ #40 Delete accounts never confirmed      │ │                                                             │┃ ─╮
+    ┃│ gates                                      │ │ checks on GitHub  none                                      │┃… │
+    ┃│   ✓ test                              2.3s │ │ review            approved by mika                          │┃  │
+    ┃│   ✓ mutation                          2.3s │ │                                                             │┃──╯
+    ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃
+    ┃│   ccccccc Delete accounts never confirmed  │ │ pushed  c0de                                                │┃ ─╮
+    ┃│ changes  2 files                           │ │                                                             │┃… │
+    ┃│   src/export.ts                      +4 -1 │ │                                                             │┃  │
+    ┃│   src/main.ts                        +1 -0 │ │                                                             │┃──╯
+    ┃│ more                                       │ │                                                             │┃
+    ┃│   logs                                     │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
+    ┃  m Merge    i Talk to the agent                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃  space more   q close   tab next   X close PR   t resume   O GitHub   o task   D drop               j k move ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   m merge   i talk…   n new
 --- looks
-jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjdjddjdjdddddddj
-.f..ffffff.ffffffff.fffff.fffffffff..........................................................cccc.cc.c.ccc.c.cc..lol.lml
-.e.eeeee.i.e.eeeee.i.c.ccc.i.e.ee...........................................................................c.cccccc.cc.
-jgjgggggjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-ee.ffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.ii.aaaa.aaaaaaa.aaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-e.aaaaa..aaaa.aaaaaa.........................e.i.......................................................................i
-e.....................................cccccc.e.i.......................................................................i
-e.aaaa.aaaaaaa...............................e.i.......................................................................i
-elblmmmlmmmmmmlmmmmmmmmlmmmmmlmmmmmmmmmlllllle.i.......................................................................i
-e.aaaaa......................................e.i.......................................................................i
-e...f...................................cccc.e.i.......................................................................i
-e...f...................................cccc.e.i.......................................................................i
-e.aaaaaaa..a.................................e.i.ccccccccccccccccccccccccccccccccccccccc...............................i
-e............................................e.i.cccccc..cccc..........................................................i
-e.aaaaaaa..a.aaaaa...........................e.i.......................................................................i
-e......................................cc.cc.e.i.......................................................................i
-e......................................cc.cc.e.i.......................................................................i
-e.aaaa.......................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-e............................................e.i.......................................................................i
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-........................................................................................................................
-jlooooolllllljlollllllljlollllllljlolllllljlolllllllljlooolllllljjjjjjjjjjjjjjjjjdjdjddddjjddddddjddddddjddddddjjdjddddj
+yhhhyzkziiiizyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAytyttytyttttttty
+.....................b..................................................................................................
+..ffpp.q..qqqqqq.qqqqqqqq.qqqqq.qqqqqqqqq.pppppppppppppppppppppppppppppppppppppppppppppppppp.nnnn.nn.n.nn.pEGEpEFEpp.d..
+....p.p.ppppp.x.p.ppppp.x.n.nnn.x.p.pp.................................................................n.nnnnnn.nn.pcc..
+uzuzpDrDrrrrrDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDEGGGEEEEEEEEEEEDpzee.
+uzzAppp.qqqq.pppppppppppppppppppppppppppppppppppppp.xx.llll.lllllll.lll.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpjze.
+....pp.lllll..llll.llllll.........................p.x.............................................................xpzze.
+....pp.....................................nnnnnn.p.x.............................................................xpeee.
+....pp.llll.lllllll...............................p.x.............................................................xp....
+....ppEmEFFFEFFFFFFEFFFFFFFFEFFFFFEFFFFFFFFFEEEEEEp.x.............................................................xp.bb.
+....pp.lllll......................................p.x.............................................................xpg.b.
+....pp...q...................................nnnn.p.x.............................................................xp..b.
+....pp...q...................................nnnn.p.x.............................................................xpbbb.
+....pp.lllllll..l.................................p.x.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.....................xp....
+....pp............................................p.x.nnnnnn..nnnn................................................xp.bb.
+....pp.lllllll..l.lllll...........................p.x.............................................................xpg.b.
+....pp......................................nn.nn.p.x.............................................................xp..b.
+....pp......................................nn.nn.p.x.............................................................xpbbb.
+....pp.llll.......................................p.x.............................................................xp....
+....pp............................................p.x.............................................................xp....
+....pp............................................p.x.............................................................xp....
+....pp............................................p.x.............................................................xp....
+....pp............................................p.x.............................................................xp....
+....pp............................................p.x.............................................................xp....
+....pp............................................p.x.............................................................xp....
+....pp............................................p.x.............................................................xp....
+....pp............................................p.x.............................................................xp....
+....ppppppppppppppppppppppppppppppppppppppppppppppp.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxp....
+....p.BvBvvvvvB..CwCwwwwCwwCwwwCwwwwwC.............................................................................p....
+....p..............................................................................................................p....
+....pDEGGGGGEEEEEEDEGEEEEEEEDEGGGEEEEEEDEGEEEEEEEEEEDEGEEEEEEEEDEGEEEEEEEEDEGEEEEEEDEGEEEEEEDDDDDDDDDDDDDDoDoDooooDp....
+....pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp....
+..s.sss.s.sssssss....b..................................................................................................
+yzkkkkkziiiizyzkkkkkziiiizyzkziiiiizyzkziiiiizyzkziiizyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 
-a blue bold
-b blue on surface
-c dim
-d dim on panel
-e green
-f green bold
-g green on panel bold
-h ink on yellow bold
-i line
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o yellow on surface bold
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #4e6356 on #252536
+f #5b4e74 bold
+g #5b5e73
+h #5b5e73 on #1c1c2b bold
+i #5b5e73 on #252536
+j #5b5e73 on #252536 bold
+k #6b635b on #252536 bold
+l blue bold
+m blue on surface
+n dim
+o dim on panel
+p green
+q green bold
+r green on panel bold
+s hover
+t hover on #1c1c2b
+u hover on #252536
+v ink on green bold
+w ink on mauve bold
+x line
+y on #1c1c2b
+z on #252536
+A on #6b635b
+B on green
+C on mauve
+D on panel
+E on surface
+F on surface bold
+G yellow on surface bold

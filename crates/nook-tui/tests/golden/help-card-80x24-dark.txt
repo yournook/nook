@@ -1,9 +1,9 @@
- app                                                 6 need you  4 of 4 running
+ app  ? help                                         6 need you  4 of 4 running
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ agent       It works on a branch of its own.    │m
   │ The projects           │ gates       Your commands judge the change.     │m
   │ Groups of projects     │ you         You decide, if something was found. │h
-  │ The steps of a task    │ PR          ✓ once it can be merged now.        │h
+  │ The line on a card     │ PR          ✓ once it can be merged now.        │h
   │ Gates                  │                                                 │m
   │ Approve, reject, drop  │ ⠹ ▸         runs now; it turns if nook runs it  │h
  W│ Talking to the agent   │ ?           waits for you                       │
@@ -16,19 +16,19 @@
  R│                        │ ↑ ↓ …       There is more than fits.            │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
-  │                        │ /terminal-ui/details.md#how-far-a-task-is       │
+  │                        │ /terminal-ui/board.md#the-marks-on-a-card       │
   │                        │                                                 │
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
   space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-qrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqhqhhqhqhhhhhhhq
+qrrrqszssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqhqhhqhqhhhhhhhq
 .wbbqccccqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbstsbb..
 sybqqqqqqqqqqqqqqqqqqqqqqqqoqxxxxxqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbjs
 ..bqqqqqqqqqqqqqqqqqqqqqqqqoqxxxxxqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
 ..bqqqqqqqqqqqqqqqqqqqqqqqqoqxxxqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-..bseeeseeeeeseeseseeeesssqoqxxqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+..bseeeseeeeseeseseeeessssqoqxxqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
 ..bqqqqqqqqqqqqqqqqqqqqqqqqoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
 ..bqqqqqqqqqqqqqqqqqqqqqqqqoqcqcqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
 .abqqqqqqqqqqqqqqqqqqqqqqqqoqxqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..

@@ -1,70 +1,76 @@
- app                                                 6 need you  4 of 4 running
- 4 of 6  Delete accounts never confirmed             task 12 · #47 · 2h   ?   ✕
- ✓ agent ─ ✓ gates ─ - you ─ ? PR            f lets the agent do it another way
- ? undecided  PR #40 was closed without a merge
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked  from GitHub                                                           │
-│   #47 Delete accounts that were never confirmed                       claude │
-│ ╭─ PR #40 was closed. Do task 12 again? ─────────────────────────────── ✕ ─╮ │
-│ │ The pull request was closed without a merge                              │ │
-│ │   mika: The limit has to stay configurable.                              │ │
-│ │                                                                          │ │
-│ │ The agent gets the comments and does the task again in another way.      │ │
-╰─│ Then all gates run. The result needs a new pull request.                 │─╯
-╭─│                                                                          │─╮
-│ │                                                                          │ │
-│ │  enter do it again   e edit   i talk   D drop   esc cancel               │ │
-│ ╰──────────────────────────────────────────────────────────────────────────╯ │
-│ closes issue #47                                                             │
-│                                                                              │
-│ checks on GitHub  none                                                       │
-│ review            none yet                                                   │
-╰─ all looked at ─────────────────────────────────────────────────── 1-6 of 9 ─╯
-
-  space more   q close   f fix   i talk   p pull request   O GitHub   tab next
+ app  ? help                                         6 need you  4 of 4 running
+ ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR        f lets the agent do it another way ┃
+ ┃ ? undecided  PR #40 was closed without a merge              tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                                       │┃
+ ┃│   #47 Delete accounts that were never confirmed                   claude │┃
+ ┃╭─ PR #40 was closed. Do task 12 again? ─────────────────────────────── ✕ ─╮┃
+ ┃│ The pull request was closed without a merge                              │┃
+ ┃│   mika: The limit has to stay configurable.                              │┃
+ ┃│                                                                          │┃
+ ┃│ The agent gets the comments and does the task again in another way.      │┃
+ ┃│ Then all gates run. The result needs a new pull request.                 │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter do it again   e edit   i talk   D drop   esc cancel               │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃│ closes issue #47                                                         │┃
+ ┃│                                                                          │┃
+ ┃╰─ all looked at  then  f fix ────────────────────────────────── 1-4 of 9 ─╯┃
+ ┃                                                                            ┃
+ ┃  then  f fix   space more   q close   tab next   i talk   p pull request   ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   f fix   i talk…   p pull request   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhpleleeleleeeeeeel
-.r.rr.r..rrrrrr.rrrrrrrr.rrrrr.rrrrrrrrr.............dddd.dd.d.ddd.d.dd..ntn.non
-.f.fffff.i.f.fffff.i.d.ddd.i.r.rr............d.dddd.ddd.ddddd.dd.dd.ddddddd.ddd.
-lslsssssssssllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
-q.aaaaa..aaaa.aaaaaa...........................................................q
-q.......................................................................dddddd.q
-q.bblcclccclccclccccccclcclcccclcclcccccclbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnonbb.q
-qnblmmmlmmmmlmmmmmmmlmmmlmmmmmmlmmmmmmmlmlmmmmmllllllllllllllllllllllllllllllbnq
-qnbllleeeeeleeeleeeeeleeeleeleeeeleeeeeeeeeeeeellllllllllllllllllllllllllllllbnq
-q.bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb.q
-q.bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb.q
-qqbllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbqq
-iibllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbii
-ikbllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbki
-i.bljgggggjggjggjgggggjlntnnnnnnlntnnnnnnlntnnnnnnlntttnnnnnnnnllllllllllllllb.i
-i.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-ii.ddd.dddddd.dd.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.ddd.dd.d.ii
-................................................................................
-lntttttnnnnnnlntnnnnnnnljgjgggjlntnnnnnnlntnnnnnnnnnnnnnnlntnnnnnnnnlntttnnnnnnl
+obbbopdpccccpoooooooooooooooooooooooooooooooooooooooqaqaaaaqaaaqolollololllllllo
+.ww.x.xx.x..xxxxxx.xxxxxxxx.xxxxx.xxxxxxxxx.wwwwwwwwwww.iiii.ii.i.ii.wuzuwuvuww.
+.w.k.kkkkk.n.k.kkkkk.n.i.iii.n.x.xx........i.iiii.iii.iiiii.ii.ii.iiiiiii.iii.w.
+.wsysyyyyyyyyyssssssssssssssssssssssssssssssssssssssssssssssssuzzzuuuuuuuuuuusw.
+.www.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+pww.eeeee..eeee.eeeeee.......................................................wwp
+.ww...................................................................iiiiii.ww.
+.wffsggsgggsgggsgggggggsggsggggsggsggggggsfffffffffffffffffffffffffffffffuvuffw.
+.wfstttsttttstttttttstttsttttttstttttttststttttssssssssssssssssssssssssssssssfw.
+.wfsssjjjjjsjjjsjjjjjsjjjsjjsjjjjsjjjjjjjjjjjjjssssssssssssssssssssssssssssssfw.
+.wfssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssfw.
+.wfssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssfw.
+.wfssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssfw.
+.wfssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssfw.
+.wfssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssfw.
+.wfsrmmmmmrmmrmmrmmmmmrsuzuuuuuusuzuuuuuusuzuuuuuusuzzzuuuuuuuussssssssssssssfw.
+.wffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffw.
+.wn..........................................................................nw.
+.wn..........................................................................nw.
+.wnn.iii.iiiiii.ii..hhhh..x.....nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.iii.ii.i.nnw.
+.w............................................................................w.
+.wssttttssyssssssuzzzzzuuuuuusuzuuuuuuusuzzzuuuuuusuzuuuuuusuzuuuuuuuuuuuuuussw.
+.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+opdddddpccccpopdddddpccccpopdpcccpopdpcccccpopdpccccpcccccccpopdpcccpooooooooooo
 
-a blue bold
-b blue on panel
-c blue on panel bold
-d dim
-e dim on panel
-f green
-g ink on blue bold
-h ink on yellow bold
-i line
-j on blue
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q yellow
-r yellow bold
-s yellow on panel bold
-t yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on panel
+g blue on panel bold
+h bold
+i dim
+j dim on panel
+k green
+l hover on #1c1c2b
+m ink on blue bold
+n line
+o on #1c1c2b
+p on #252536
+q on #6b635b
+r on blue
+s on panel
+t on panel bold
+u on surface
+v on surface bold
+w yellow
+x yellow bold
+y yellow on panel bold
+z yellow on surface bold

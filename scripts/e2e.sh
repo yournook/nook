@@ -1535,7 +1535,7 @@ EOF
 
     # The terminal UI.
     open_screen nook --host there
-    wait_for shows "nook on there"
+    wait_for shows "on there · app"
     wait_for shows "Add a file"
     printf a >&8
     # Nobody can approve before the reasons are there.

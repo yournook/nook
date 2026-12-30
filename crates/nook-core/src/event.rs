@@ -40,7 +40,6 @@ pub use crate::issue::event::*;
 pub use crate::judgment::NOTHING_CHECKED;
 pub use crate::judgment::event::*;
 pub use crate::judgment::risk::event::*;
-pub use crate::lead::event::*;
 pub use crate::left::event::*;
 pub use crate::limit_wait::event::*;
 pub use crate::next_start::event::*;
@@ -111,8 +110,6 @@ pub enum Event {
     ChecksNotRunAgain(ChecksNotRunAgain),
     AccountTaken(AccountTaken),
     Replanned(Box<Replanned>),
-    ReposGiven(crate::reach::ReposGiven),
-    ReposCompared(crate::reach::ReposCompared),
     ConversationLeft(ConversationLeft),
     PromptChanged(PromptChanged),
     PromptAdded(PromptAdded),
@@ -123,7 +120,6 @@ pub enum Event {
     CommitsFound(CommitsFound),
     /// The run that begins takes these commits over.
     CommitsTaken(Box<ByHand>),
-    LeadActed(Box<LeadActed>),
 }
 
 /// An event as stored.

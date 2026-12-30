@@ -96,7 +96,6 @@ fn by_the_user(
         reason: "the user resumed the task".to_owned(),
         runs: Runs::Agent(retry, triggers, goes_on),
         rule: None,
-        by_lead: None,
     }))
 }
 

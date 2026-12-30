@@ -21,12 +21,9 @@ fn start(args: &[&str], conversation: Conversation<'_>) -> Result<Start, String>
         of_user: None,
         temporary: None,
         worktree: "/w".as_ref(),
-        reads: &[],
         files: "/n/files".as_ref(),
         nook: "/nook".as_ref(),
         conversation,
-        before_end: None,
-        is_lead: false,
     })
 }
 

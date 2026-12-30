@@ -10,7 +10,6 @@ use Cwd qw(getcwd);
 use Digest::SHA qw(sha256_hex);
 use File::Glob qw(bsd_glob);
 use File::Path qw(make_path);
-use IPC::Open2;
 use JSON::PP;
 use POSIX qw(strftime);
 
@@ -18,10 +17,6 @@ my ($dir, @args) = @ARGV;
 # The board asks it for the usage while it also runs for a task. It knows none, and must not
 # make the calls of the task a second time.
 exit 1 if @args && $args[0] eq 'app-server';
-if (@args == 1 && $args[0] eq '--version') {
-    print "codex-cli 0.180.0\n";
-    exit;
-}
 my $json = JSON::PP->new->utf8->canonical->allow_nonref;
 my $home = $ENV{CODEX_HOME} || "$ENV{HOME}/.codex";
 my $file = "$home/config.toml";
@@ -31,9 +26,6 @@ my %names = (
     SessionStart => 'session_start',
     PreToolUse => 'pre_tool_use',
     PostToolUse => 'post_tool_use',
-    UserPromptSubmit => 'user_prompt_submit',
-    Interrupt => 'interrupt',
-    Stop => 'stop',
 );
 
 sub slurp {
@@ -267,60 +259,6 @@ sub run_hooks {
 
 run_hooks('SessionStart', source => defined $resumed ? 'resume' : 'startup');
 
-# Asks the MCP server in its arguments for a task. The server gets only a few variables, and those
-# that the arguments name.
-sub add_task {
-    my ($title) = @_;
-    my ($name) = keys %{ $given->{mcp_servers} };
-    my $server = $given->{mcp_servers}{$name};
-    my $approval = $server->{tools}{add_task}{approval_mode} // '';
-    return "it would ask the person\n" if $approval ne 'approve';
-    my %input = (title => $title, prompt => 'Do it.');
-    my $refusal = run_hooks('PreToolUse',
-        tool_name => "mcp__${name}__add_task", tool_input => \%input, tool_use_id => 'call-1');
-    return $refusal if defined $refusal;
-    my @names = (qw(HOME PATH SHELL USER), @{ $server->{env_vars} // [] });
-    local %ENV = map { $_ => $ENV{$_} } grep { defined $ENV{$_} } @names;
-    my $pid = open2(my $from, my $to, $server->{command}, @{ $server->{args} });
-    my $answer;
-    for ([initialize => { protocolVersion => '2025-06-18' }],
-        ['tools/call' => { name => 'add_task', arguments => \%input }]) {
-        my ($method, $params) = @$_;
-        my %asks = (jsonrpc => '2.0', id => 1, method => $method, params => $params);
-        print $to $json->encode(\%asks), "\n";
-        $answer = $json->decode(scalar <$from>)->{result};
-    }
-    close $to;
-    waitpid $pid, 0;
-    return "$answer->{content}[0]{text}\n";
-}
-
-# A person talks with it. For each line, it says which commit Nook has told it, does what follows
-# `run `, asks for a task with the title after `task `, and answers.
-if (-e "$dir/talks") {
-    local $| = 1;
-    binmode STDOUT, ':utf8';
-    print defined $resumed ? "goes on\n" : "is new\n";
-    while (my $line = <STDIN>) {
-        chomp $line;
-        unlink "$dir/stdout";
-        run_hooks('UserPromptSubmit', prompt => $line);
-        my $told = -s "$dir/stdout" ? $json->decode(slurp("$dir/stdout")) : {};
-        my $more = $told->{hookSpecificOutput}{additionalContext} // '';
-        print "reads $1\n" while $more =~ /at the commit ([0-9a-f]{12})/g;
-        record($json->encode({ type => 'user', message => $line }) . "\n");
-        if ($line =~ /^run (.*)/) {
-            my $command = $1;
-            my $refusal = run_hooks('PreToolUse', tool_name => 'Bash',
-                tool_input => { command => $command }, tool_use_id => 'call-1');
-            print defined $refusal ? "$refusal\n" : `$command`;
-        }
-        print add_task($1) if $line =~ /^task (.*)/;
-        run_hooks('Stop', stop_hook_active => JSON::PP::false, last_assistant_message => 'done');
-        print "answer to <$line>\n";
-    }
-    exit;
-}
 record($json->encode({ type => 'user', message => $said }) . "\n") if defined $said;
 my @lines = map { eval { $json->decode($_) } // () } split /\n/, slurp($transcript);
 my @said = map { $_->{message} } grep { ref $_ eq 'HASH' && $_->{type} eq 'user' } @lines;

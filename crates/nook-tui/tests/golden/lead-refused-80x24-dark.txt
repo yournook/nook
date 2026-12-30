@@ -1,69 +1,74 @@
  nook app  ? help    6 need you  ●+2 elsewhere  4/4 running  1 queued  3 closed
- ┏━ ◆  the lead of the project website ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
- ┃                         changes nothing itself · makes a task when you ask ┃
- ┃                                                              did not start ┃
- ┃ The lead did not start.                                                    ┃
- ┃ No agent of the project can be the lead: it has to be Claude Code or       ┃
- ┃ Codex, with `interactive_args` in nook.toml                                ┃
- ┃ i tries again.                                                             ┃
- ┃                                                                            ┃
- ┃ The lead is given a copy of each project to read, without what is not      ┃
- ┃ committed and without other branches. What it changes there is taken away, ┃
- ┃ kept, and shown here.                                                      ┃
- ┃                                                                            ┃
- ┃ In the directory of the project, `nook lead list` lists its conversations. ┃
- ┃                                                                            ┃
- ┃                                                                            ┃
- ┃                                                                            ┃
- ┃                                                                            ┃
- ┃                                                                            ┃
- ┃                                                                            ┃
- ┃                                                                            ┃
- ┃  space keys   i try again   d terminal   c clear   q back       j k scroll ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+ Needs you 6
+ ▌? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
+  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
+  ? 12 ─ #47 Delete accounts never confi… every check passed, but high ris…  2h
+  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
+  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
+ Working 4
+  ⠋ 22  Show unread messages in the side… setup                              0s
+  ⠋ 21  Rework the settings page          the agent works                   21m
+  ⠋ 20  Sort the search results by newes… the agent works                    8m
+  ⠋ 19  Replace the hand-written date pa… gate 2 of 4: lint                  1m
+ Queued 1
+  · 23  Update the changelog for 0.4.0    waits for a slot                   1m
+ Ready 2
+  ✓ 11  Use the new logger in the mailer  every check passed                 5h
+  ✓ 10  Remove the unused feature flags   every check passed                 1d
+
+
+
+
+ The lead of website did not start: no agent in nook.toml has `interactive_arg…
   space keys   enter open   i talk…   n new   o task
 --- looks
-lbbbblccclmfmddddmllnanaaaanaaanleeeleeeeeeeeelliiiliiiiiiilliliiiiiilliliiiiiil
-.jj.k..kkk.kkkk.kk.kkk.kkkkkkk.kkkkkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpspjpqpjj.
-mj.........................ggggggg.ggggggg.gggggg.g.ggggg.g.gggg.gggg.ggg.ggg.jm
-.j..............................................................rrr.rrr.rrrrr.j.
-.j.rrr.rrrr.rrr.rrr.rrrrrr....................................................j.
-.j.rr.rrrrr.rr.rrr.rrrrrrr.rrr.rr.rrr.rrrrr.rr.rrr.rr.rr.rrrrrr.rrrr.rr.......j.
-.j.rrrrrr.rrrr.rrrrrrrrrrrrrrrrrr.rr.rrrrrrrrr................................j.
-.j............................................................................j.
-.j............................................................................j.
-.j.ggg.gggg.gg.ggggg.g.gggg.gg.gggg.ggggggg.gg.ggggg.ggggggg.gggg.gg.ggg......j.
-.j.ggggggggg.ggg.ggggggg.ggggg.ggggggggg.gggg.gg.ggggggg.ggggg.gg.ggggg.ggggg.j.
-.j.ggggg.ggg.ggggg.ggggg......................................................j.
-.j............................................................................j.
-.j.gg.ggg.ggggggggg.gg.ggg.gggggggg.ggggg.gggg.ggggg.ggggg.ggg.gggggggggggggg.j.
-.j............................................................................j.
-.j............................................................................j.
-.j............................................................................j.
-.j............................................................................j.
-.j............................................................................j.
-.j............................................................................j.
-.j............................................................................j.
-.jopsssssppppppopspppppppppppopsppppppppppopspppppppopsppppppoooooohohohhhhhhoj.
-.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
-lmfffffmddddmlmfffffmddddmlmfmdddddmlmfmdddmlmfmddddmlllllllllllllllllllllllllll
+mllllmnnnmoxoooooommqiqiiiiqiiiqmvvvmvvvvvvvvvmmfffmfffffffmmfmffffffmmfmffffffm
+.uuuuu.uuu.d....................................................................
+owxoggokogggopppoppppoppppppppoppopppopppowwwwwowwwwwowwwwwwwowwwowwwwwowwwogggo
+..u.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.ttttt.ttttt.ttttttt.ttt.ttttt.ttt.ddd.
+..u.dd.j.ddd.bbb.bbb.bbbbb.bbbb.bbb.bbbbb.ttt.tttt.ttttttt.ttttttt...........dd.
+..u.dd.j.ddd.bbbbbb.bbbbbbbb.bbbbb.bbbbbb.ttttt.ttttt.ttttttt.ttt.tttt.tttt..dd.
+..s.dd.j.ddd.bbbbbb.bbb.bbbbbbbb.bbbb.bbb.rrrrr.rrrr.rrrr.rrr...............ddd.
+..s.dd..bbbb.bbbbb.bbbbbbb.bb.b.bbbbbbbbb.rrrrrr.rrrr.rrrr.r.................dd.
+.aaaaaaa.d......................................................................
+..a.dd....................................ddddd..............................dd.
+..a.dd....................................ddd.ddddd.ddddd...................ddd.
+..a.dd....................................ddd.ddddd.ddddd....................dd.
+..c.dd....................................dddd.d.dd.dd.dddd..................dd.
+.eeeeee.d.......................................................................
+..e.dd....................................ddddd.ddd.d.dddd...................dd.
+.hhhhh.d........................................................................
+..h.dd....................................ddddd.ddddd.dddddd.................dd.
+..h.dd....................................ddddd.ddddd.dddddd.................dd.
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+.sss.ssss.ss.sssssss.sss.sss.ssssss.ss.sssss.ss.sssssssss.sss.sssssssssssssssss.
+moxxxxxoooooomoxxxxxoooooomoxooooooomoxooooomoxoooooommmmmmmmmmmmmmmmmmmmmmmmmmm
 
-a #191927 on #6b635b bold
-b #5b4e74 on #1c1c2b bold
-c #5b5e73 on #1c1c2b bold
-d #5b5e73 on #252536
-e #6b635b on #1c1c2b bold
-f #6b635b on #252536 bold
-g dim
-h dim on panel
-i hover on #1c1c2b
-j mauve
-k mauve bold
-l on #1c1c2b
-m on #252536
-n on #6b635b
-o on panel
-p on surface
-q on surface bold
+a blue bold
+b bold
+c cyan bold
+d dim
+e dim bold
+f dim on panel
+g dim on surface
+h green bold
+i ink on yellow bold
+j line
+k line on surface
+l mauve on panel bold
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
 r red
-s yellow on surface bold
+s red bold
+t yellow
+u yellow bold
+v yellow on panel bold
+w yellow on surface
+x yellow on surface bold

@@ -1,11 +1,10 @@
 use std::collections::BTreeMap;
 
-use nook_core::protocol::LeadKey;
+use nook_core::project::ProjectName;
 use nook_core::task::TaskState;
 use nook_core::ui_settings::{KeyAction, Look};
 use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
 
-use super::share;
 use crate::app::{App, Bottom};
 use crate::fixtures::*;
 use crate::input::LETTER_HINT;
@@ -25,24 +24,8 @@ fn asks(app: &App) -> bool {
     matches!(app.bottom, Bottom::Waits(_))
 }
 
-fn lead(app: &App) -> Option<&LeadKey> {
+fn lead(app: &App) -> Option<&ProjectName> {
     app.lead.as_ref().map(|lead| &lead.of)
-}
-
-#[test]
-fn the_shorter_of_two_names_leaves_its_room_to_the_other() {
-    for (first, second, room, expected) in [
-        (3, 4, 20, (3, 4)),
-        (30, 4, 20, (16, 4)),
-        (4, 30, 20, (4, 16)),
-        (30, 30, 20, (10, 10)),
-        (30, 0, 20, (20, 0)),
-        (0, 30, 20, (0, 20)),
-        (30, 30, 21, (10, 11)),
-        (5, 5, 0, (0, 0)),
-    ] {
-        assert_eq!(share(first, second, room), expected, "{first} {second}");
-    }
 }
 
 #[test]
@@ -68,12 +51,12 @@ fn the_last_row_names_who_each_key_talks_to_and_leaves_out_what_is_not_there() {
     check(
         "a project in a group",
         in_app,
-        " talk to  t task 18   p lead of app   g lead of shop   esc cancel",
+        " talk to  t task 18   p lead of app   esc cancel",
     );
     check(
         "a group, where p is the project of the card",
         of_api,
-        " talk to  t task 3   p lead of api   g lead of shop   esc cancel",
+        " talk to  t task 3   p lead of api   esc cancel",
     );
     check(
         "a project without a group",
@@ -88,7 +71,7 @@ fn the_last_row_names_who_each_key_talks_to_and_leaves_out_what_is_not_there() {
     check(
         "a group without a task",
         empty_group,
-        " talk to  g lead of shop   esc cancel",
+        " talk to  esc cancel",
     );
 }
 
@@ -97,11 +80,7 @@ fn each_key_talks_to_the_one_that_the_row_names() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.choose(card_in(&app, "api", 2));
     type_keys(&mut app, "ip");
-    assert_eq!(lead(&app), Some(&of_project("api")));
-
-    let mut app = shop_board(Scheme::Plain, SIZE);
-    type_keys(&mut app, "ig");
-    assert_eq!(lead(&app), Some(&of_group("shop")));
+    assert_eq!(lead(&app), Some(&name("api")));
 
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.choose(card_in(&app, "api", 2));
@@ -120,7 +99,7 @@ fn each_key_talks_to_the_one_that_the_row_names() {
 fn a_full_width_letter_is_the_same_key() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     type_keys(&mut app, "iｐ");
-    assert_eq!(lead(&app), Some(&of_project("app")));
+    assert_eq!(lead(&app), Some(&name("app")));
 }
 
 #[test]
@@ -150,13 +129,11 @@ fn a_key_that_names_nobody_only_takes_the_question_back() {
     type_keys(&mut app, "iш");
     assert_eq!(app.bottom, Bottom::Wrong(LETTER_HINT.to_owned()));
 
-    // There is no group, and no task.
-    for keys in ["ig", "it"] {
-        let mut app = grouped(Scheme::Plain);
-        app.show(&name("docs"));
-        type_keys(&mut app, keys);
-        assert_eq!((app.lead.is_none(), &app.bottom), (true, &Bottom::Keys));
-    }
+    // There is no task.
+    let mut app = grouped(Scheme::Plain);
+    app.show(&name("docs"));
+    type_keys(&mut app, "it");
+    assert_eq!((app.lead.is_none(), &app.bottom), (true, &Bottom::Keys));
     // No project of the group is chosen.
     let mut app = all_in_shop(&[("app", vec![]), ("api", vec![])]);
     type_keys(&mut app, "ip");
@@ -172,9 +149,9 @@ fn a_click_on_a_name_is_its_key_and_any_other_click_takes_the_question_back() {
         app
     };
     let mut app = asked();
-    let at = app.hits.button(KeyCode::Char('g')).unwrap();
+    let at = app.hits.button(KeyCode::Char('p')).unwrap();
     click(&mut app, (at.x, at.y));
-    assert_eq!(lead(&app), Some(&of_group("shop")));
+    assert_eq!(lead(&app), Some(&name("app")));
 
     let mut app = asked();
     let chosen = app.spaces.selected();
@@ -207,7 +184,7 @@ fn another_size_and_what_happens_meanwhile_leave_the_question_there() {
     // The keys stay with those that the row names, also if another card is chosen now.
     app.spaces.select(card_in(&app, "api", 2));
     press(&mut app, KeyCode::Char('p'));
-    assert_eq!(lead(&app), Some(&of_project("app")));
+    assert_eq!(lead(&app), Some(&name("app")));
 
     let mut app = shop_board(Scheme::Plain, SIZE);
     press(&mut app, KeyCode::Char('i'));
@@ -233,7 +210,7 @@ fn over_another_board_or_the_list_of_projects_nobody_answers_the_question() {
         assert!(clicked.lead.is_none() && !asks(&clicked));
         // The next key is still the answer to it, and not for what is there now.
         assert_eq!(last_row(&mut app, SIZE).trim(), "talk to  esc cancel");
-        for key in ['t', 'p', 'g'] {
+        for key in ['t', 'p'] {
             let mut app = app.clone();
             press(&mut app, KeyCode::Char(key));
             assert!(app.lead.is_none() && app.talk.is_none(), "{key}");
@@ -256,13 +233,6 @@ fn who_is_gone_meanwhile_is_said_to_be_gone() {
     assert!(asks(&app));
     press(&mut app, KeyCode::Char('t'));
     assert_eq!(said(&app), "Task 1 is gone.");
-
-    let mut app = shop_board(Scheme::Plain, SIZE);
-    app.show(&name("app"));
-    press(&mut app, KeyCode::Char('i'));
-    app.spaces.take_groups(&[]);
-    press(&mut app, KeyCode::Char('g'));
-    assert_eq!(said(&app), "The group shop is not in nook anymore.");
 }
 
 /// Tells the app what the daemon says about `project`.
@@ -276,18 +246,16 @@ fn long_names_are_cut_so_that_every_key_and_esc_stay_there() {
     let task = task(12345, TaskState::Running, "", 1);
     let long = "検索結果の並べ替えと\u{1b}絞り込みとその他のたくさんの仕事";
     let mut app = projects_app(Scheme::Plain, &[("app", long, vec![task])]);
-    let group = "A group with a name that is much too long for a row";
-    tell_groups(&mut app, &[("shop", group, &["app"])]);
     app.spaces.shown_mut().label = long.to_owned();
     app.show(&name("app"));
     for size in [(80, 24), SIZE] {
         render(&mut app, size.0, size.1);
         press(&mut app, KeyCode::Char('i'));
         let row = last_row(&mut app, size);
-        for wanted in ["t task 12345", "p lead of 検", "g lead of A", "esc cancel"] {
+        for wanted in ["t task 12345", "p lead of 検", "esc cancel"] {
             assert!(row.contains(wanted), "{wanted}: {row}");
         }
-        for key in ['t', 'p', 'g'] {
+        for key in ['t', 'p'] {
             assert!(app.hits.button(KeyCode::Char(key)).is_some(), "{row}");
         }
         press(&mut app, KeyCode::Esc);
@@ -311,12 +279,16 @@ fn i_in_the_list_talks_to_the_lead_of_what_is_chosen_there() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.give_the_list_the_keys();
     press(&mut app, KeyCode::Char('i'));
-    assert_eq!(lead(&app), Some(&of_group("shop")));
+    assert!(app.lead.is_none());
+    assert_eq!(
+        said(&app),
+        "A group has no lead. Choose one of its projects."
+    );
 
     let mut app = grouped(Scheme::Plain);
     app.give_the_list_the_keys();
     type_keys(&mut app, "ji");
-    assert_eq!(lead(&app), Some(&of_project("api")));
+    assert_eq!(lead(&app), Some(&name("api")));
 
     let mut app = no_project(Scheme::Plain);
     press(&mut app, KeyCode::Char('i'));

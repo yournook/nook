@@ -9,11 +9,11 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::thread;
 use std::time::Instant;
 
-use anyhow::{Context, anyhow};
+use anyhow::anyhow;
 use nook_client::{Connection, unexpected};
 use nook_core::init::{Draft, Preset};
 use nook_core::project::{DisplayName, ProjectName};
-use nook_core::protocol::{GroupId, GroupKey, GroupName, LeadKey, Request, Response, ToGroup};
+use nook_core::protocol::{GroupId, GroupKey, GroupName, Request, Response, ToGroup};
 use nook_core::task::TaskId;
 
 use crate::Message;
@@ -21,7 +21,6 @@ use crate::agree::AboutSync;
 use crate::daemon::Access;
 use crate::form::Purpose;
 use crate::lead_talk::AboutLead;
-use crate::may_form::MayChange;
 use crate::project_form::{Change, Changed};
 
 /// What the UI wants, and what it does with the answer.
@@ -69,15 +68,13 @@ pub(crate) enum Then {
     },
     /// What became of the projects that the dialog changed.
     Project { form: u64, change: Change },
-    /// What the lead may do, for the dialog of its project or group.
-    LeadMay { form: u64 },
     /// Whether a conversation about `task` has begun.
     Started { project: ProjectName, task: TaskId },
     /// Whether the session of a conversation ends.
     Finished { talk: u64 },
     /// What the agent of a conversation has changed.
     Changes { talk: u64 },
-    /// Something about the lead of a project or a group.
+    /// Something about the lead of a project.
     Lead(AboutLead),
     /// Something about the sync with the issues of GitHub.
     Sync(AboutSync),
@@ -106,12 +103,6 @@ pub(crate) enum Work {
     /// step.
     Arrange(ProjectName, Option<DisplayName>, Option<ToGroup>),
     RenameGroup(GroupId, GroupName),
-    /// Say what a lead may do without being asked, and then do the rest that was asked for with it.
-    LetLead {
-        lead: LeadKey,
-        may: MayChange,
-        then: Option<Box<Work>>,
-    },
     /// Remove a group, and none of its projects.
     RemoveGroup(GroupId),
     /// Make nook forget a project, if the daemon allows it.
@@ -153,10 +144,6 @@ impl Work {
             Self::Add(..) => Change::Add,
             Self::Arrange(project, ..) => Change::Rename(project.clone()),
             Self::RenameGroup(group, _) => Change::RenameGroup(group.clone()),
-            Self::LetLead { lead, .. } => match lead {
-                LeadKey::Project(project) => Change::Rename(project.clone()),
-                LeadKey::Group(group) => Change::RenameGroup(group.clone()),
-            },
             Self::RemoveGroup(group) => Change::RemoveGroup(group.clone()),
             Self::Remove(project) => Change::Remove(project.clone()),
             Self::Stop(project, _) => Change::Stop(project.clone()),
@@ -250,39 +237,11 @@ fn said(error: anyhow::Error) -> String {
 /// is the answer and nothing is done.
 fn change_projects(access: &Access, work: Work) -> anyhow::Result<Got> {
     let mut daemon = access.connect()?;
-    let Work::LetLead { lead, may, then } = work else {
-        return do_work(&mut daemon, work);
-    };
-    // It is first, because asking for it again changes nothing if the rest is refused.
-    let request = Request::LetLead {
-        lead,
-        issues: may.issues,
-        small_things: may.small_things,
-    };
-    let now = match send(&mut daemon, &request)? {
-        Response::LeadMay(now) => now,
-        other => return Err(unexpected(other)),
-    };
-    let rest = match then {
-        Some(work) => do_work(&mut daemon, *work),
-        None => read_projects(&mut daemon, Changed::default()),
-    };
-    match rest.context("What the lead may do is saved. After that")? {
-        Got::Projects(changed) => Ok(Got::Projects(Changed {
-            lead_may: Some(now),
-            ..changed
-        })),
-        other => Err(anyhow!(other.unexpected())),
-    }
-}
-
-fn do_work(daemon: &mut Connection, work: Work) -> anyhow::Result<Got> {
     let request = match work {
-        Work::LetLead { .. } => return Err(anyhow!("this is not asked for after something else")),
         Work::Add(dir, file) => {
             let nook_toml = match file {
                 File::Show(presets) => {
-                    if let Some(offer) = offer(daemon, &dir, presets.as_deref())? {
+                    if let Some(offer) = offer(&mut daemon, &dir, presets.as_deref())? {
                         return Ok(Got::Offer(offer));
                     }
                     None
@@ -313,7 +272,7 @@ fn do_work(daemon: &mut Connection, work: Work) -> anyhow::Result<Got> {
         Work::Start(project) => Request::StartProject { project },
     };
     let mut changed = Changed::default();
-    match (&request, send(daemon, &request)?) {
+    match (&request, send(&mut daemon, &request)?) {
         (Request::AddProject { .. }, Response::ProjectAdded(added)) => changed.added = Some(added),
         (Request::ArrangeProject { name, group, .. }, Response::ProjectArranged(arranged)) => {
             changed.is_renamed = name.is_some();
@@ -323,17 +282,11 @@ fn do_work(daemon: &mut Connection, work: Work) -> anyhow::Result<Got> {
         (Request::RemoveProject { .. }, Response::ProjectRemoved { removed_group }) => {
             changed.removed_group = removed_group;
         }
-        (Request::RenameGroup { .. }, Response::GroupChanged(_)) => changed.is_renamed = true,
-        (Request::RemoveGroup { .. }, Response::GroupChanged(_))
+        (Request::RenameGroup { .. } | Request::RemoveGroup { .. }, Response::GroupChanged(_))
         | (Request::StopProject { .. }, Response::ProjectStop { stop: Some(_) })
         | (Request::StartProject { .. }, Response::ProjectStop { stop: None }) => {}
         (_, other) => return Err(unexpected(other)),
     }
-    read_projects(daemon, changed)
-}
-
-/// `changed` with the projects as they are now.
-fn read_projects(daemon: &mut Connection, mut changed: Changed) -> anyhow::Result<Got> {
     let list = daemon.projects(None).map_err(|error| {
         anyhow!("It is done, but the list of projects could not be read: {error:#}")
     })?;

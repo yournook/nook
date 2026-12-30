@@ -17,7 +17,7 @@ Either the board or the list has the keys. The other one steps back: the board f
 | `ctrl+1` to `ctrl+9` | The same, also from the board, [if your terminal reports these keys](../terminal-ui.md#what-depends-on-the-terminal) |
 | `ctrl+j`, `ctrl+k` | The same as `j` and `k`, also from the board |
 | `esc`, `ctrl+p`, `h`, `left` | Goes back to the project from before |
-| `i` | Talks with [the lead](lead.md) of the project or the group on the screen. The mark at the end of its name, `◇`, `●`, or `▸`, says [what the lead does](lead.md#the-marks-in-the-list) |
+| `i` | Talks with [the lead](lead.md) of the project on the screen |
 | `n` | Adds a project |
 | `e` | Changes the name and the [group](groups.md) of the project on the screen |
 | `z` | Hides the projects of a group, or lists them again |
@@ -38,18 +38,7 @@ A click on a project opens its board. A click on the name of the project in the 
 
 Nook reads `nook.toml` only from the default branch and does not commit it, because you have to review it first. The dialog ends with the command that commits it.
 
-**What the lead may do.** The dialog of a project and that of a group end with what [the lead](../lead.md#what-it-may-do-without-being-asked) may do without being asked:
-
-```text
-the lead may, without being asked
-issues        ‹ off ›  suggest tasks   add tasks
-needs you     ‹ off ›  deal with small things
-              never merges, approves, or drops
-```
-
-`tab` goes to each of the two rows, and `←` and `→` choose there, as a click does. `enter` saves them together with the name and the group. A row that you do not change stays as it is saved, also if somebody has changed it elsewhere meanwhile. Until the daemon has said what is saved, or if it cannot say it, nothing can be chosen. [Small things](../lead.md#small-things) says what `needs you` stands for.
-
-**Removing.** Nook no longer shows the project and runs no tasks in it. The repository, its branches, its worktrees, and the tasks stay, and when you add the repository again, its tasks are back. The conversation with [its lead](../lead.md) ends, and a later one is new. Nook keeps [what was said and changed in it](../lead.md#earlier-conversations), and deletes only the copy that the lead read. A project with a task that waits, is queued, runs, or is being pushed is not removed, and the dialog says which task it is. Neither is one whose lead works or asks you something. The lead of its group does not keep it: [that conversation ends](../lead.md#the-lead-of-a-group).
+**Removing.** Nook no longer shows the project and runs no tasks in it. The repository, its branches, its worktrees, and the tasks stay, and when you add the repository again, its tasks are back. The conversation with [its lead](../lead.md) ends, and a later one is new. A project with a task that waits, is queued, runs, or is being pushed is not removed, and the dialog says which task it is. Neither is one whose lead works or asks you something.
 
 **A database that cannot be read.** Nook refuses a `nook.db` that is damaged, from another program, or from an older version of Nook, and never changes or deletes it. It cannot convert one from an older version. The error names the directory of the project in `~/.nook/projects` to move away or delete, after `nook daemon stop`. The directory also holds the logs of the tasks. Nook then starts again with task 1: it knows none of the old tasks and does not follow their pull requests, but their branches, worktrees, and pull requests stay. A new task ends in an error while an old branch such as `nook/1` has its name, so rename or delete the old ones, or name another one with `nook run --branch`. Other projects are not affected.
 
@@ -67,7 +56,7 @@ In a stopped project, no agent and no gate starts until you start it again. Othe
 | Stop it and interrupt what runs | | `nook project stop --now` |
 | Start it again | `s` | `nook project start` |
 
-- **What runs goes on to the end of its step.** Then the task waits before its agent or its next gate, and stays Preparing or Verifying. A conversation stays Running if Nook was still getting its agent ready, such as with a look at [the other projects that it reads](reach.md), and so does a task whose agent starts in a new conversation because the last one is gone. What you change in the repository while the project is stopped does not count as a change by the agent. If you stop the daemon while it waits, it ends in an Error like every other task that runs. If the daemon stops unexpectedly, a task whose gates wait [goes on waiting](../resume.md#after-the-daemon-stopped-unexpectedly). With `--now`, each task that runs ends in an Error at once, as with `nook task stop`, and [stays so](../resume.md#after-the-daemon-stopped-unexpectedly) if the daemon is killed meanwhile.
+- **What runs goes on to the end of its step.** Then the task waits before its agent or its next gate, and stays Preparing or Verifying. A conversation stays Running if Nook was still getting its agent ready, and so does a task whose agent starts in a new conversation because the last one is gone. What you change in the repository while the project is stopped does not count as a change by the agent. If you stop the daemon while it waits, it ends in an Error like every other task that runs. If the daemon stops unexpectedly, a task whose gates wait [goes on waiting](../resume.md#after-the-daemon-stopped-unexpectedly). With `--now`, each task that runs ends in an Error at once, as with `nook task stop`, and [stays so](../resume.md#after-the-daemon-stopped-unexpectedly) if the daemon is killed meanwhile.
 - **The queue stays as it is.** A new task, a retry, and a fix are queued. After the start, everything goes on in [the usual order](../task-model.md#which-task-is-next). A recheck, an update, and a conversation never wait in the queue, so they are refused.
 - **The gates are not tried either.** `nook init --try` is refused. A trial that runs already goes on to its end, unless you stop it.
 - **You can still decide.** You can read, approve, reject, drop, and change tasks as before.

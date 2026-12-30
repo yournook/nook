@@ -36,6 +36,14 @@ pub struct GivenFile {
     pub seen: Option<Vec<Step>>,
 }
 
+impl GivenFile {
+    /// Whether the user agreed to a difference that drops tasks.
+    pub(crate) fn drops(&self) -> bool {
+        let mut steps = self.seen.iter().flatten();
+        steps.any(|step| step.what == What::Drop)
+    }
+}
+
 /// Where a task comes from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FromFile {

@@ -1,6 +1,6 @@
 # JSON output of `nook status` and `nook task pr`
 
-`nook status --json` prints the tasks of the current project as one JSON object. `nook status <task-id> --json` prints one task with its results. `nook task pr <task-id> --json` prints [the pull request](#the-pull-request-of-nook-task-pr) that has the commits of the task. `nook run --file <path> --json` prints [the tasks that it created](task-files.md#json), `nook task history <task-id> --json` [when and why a task stopped](status-json/history.md), `nook project history --json` [when and why a project was stopped](status-json/project-history.md), `nook lead status --json` [how the leads stand](status-json/lead.md), and `nook account list --json` [the accounts of the agents](status-json/accounts.md). The tests in `status.rs` and `pull_request.rs` in `crates/nook-cli/tests` compare the examples on this page with the real output.
+`nook status --json` prints the tasks of the current project as one JSON object. `nook status <task-id> --json` prints one task with its results. `nook task pr <task-id> --json` prints [the pull request](#the-pull-request-of-nook-task-pr) that has the commits of the task. `nook run --file <path> --json` prints [the tasks that it created](task-files.md#json), `nook task history <task-id> --json` [when and why a task stopped](status-json/history.md), `nook project history --json` [when and why a project was stopped](status-json/project-history.md), and `nook account list --json` [the accounts of the agents](status-json/accounts.md). The tests in `status.rs` and `pull_request.rs` in `crates/nook-cli/tests` compare the examples on this page with the real output.
 
 ## Version
 
@@ -379,8 +379,6 @@ If the command fails, for example because the task does not exist, it prints not
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": "/pstack:poteto-mode Fix the login",
     "agent_runs": [
       {
@@ -388,8 +386,6 @@ If the command fails, for example because the task does not exist, it prints not
         "agent": "pstack",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": "Fix the login",
         "agent_prompt": "/pstack:poteto-mode Fix the login",
@@ -625,9 +621,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `issue` | object or null | The issue on GitHub that the task was made from, or null if there is none. |
 | `issue_change` | object | What has changed on GitHub since the task got the `issue`. Nook looks only while it [reads the issues with the label](terminal-ui/issues.md#tasks-from-a-label), and not after the task is closed. |
 | `scope` | array | The patterns of `nook run --scope` for the files that the user expects the task to change, as written. Empty if the user gave none. |
-| [`reach`](status-json/reach.md) | object or null | The projects that the agents of the task can read, or null if that is only its own, as for nearly every task. |
-| [`by_lead`](status-json/lead.md#the-task-of-a-lead) | object or null | The [lead](lead.md#making-a-task) that made the task, or null if none did. |
-| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`, then what Nook tells it about [the other projects](terminal-ui/reach.md) that it reads, if there are any, and then what Nook tells an agent that works alone [about notes](terminal-ui/notes.md). For a retry with a text, `{task}` stands for the first prompt, what the user added in earlier retries, and that text, each under a heading. For a conversation about a task that has stopped, what Nook told the agent about the task. For a resumed task, what happened since the agent stopped and what the user wrote, without `{task}` and its `prompt`. For an automatic retry, what Nook told the agent about the failure. Null before the agent starts, and for an interactive agent without a prompt. |
+| `agent_prompt` | string or null | The whole text that the agent got in its last run: the `prompt` of the agent with what the user wrote in place of `{task}`, and then what Nook tells an agent that works alone [about notes](terminal-ui/notes.md). For a retry with a text, `{task}` stands for the first prompt, what the user added in earlier retries, and that text, each under a heading. For a conversation about a task that has stopped, what Nook told the agent about the task. For a resumed task, what happened since the agent stopped and what the user wrote, without `{task}` and its `prompt`. For an automatic retry, what Nook told the agent about the failure. Null before the agent starts, and for an interactive agent without a prompt. |
 | [`agent_runs`](status-json/agent-runs.md) | array | Every run of the agent, in order. A run that is a recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
 | [`asked`](status-json/asked.md) | array | Each part of what a person asked for, in the order in which it was added, with who wrote it and for which run. |
 | `start` | object or null | Where the branch of the task started, or null before Nook has created it. |

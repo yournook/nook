@@ -364,8 +364,6 @@ fn following_a_log_over_the_limit_prints_what_the_file_holds_in_the_end() {
             blocked_by: Vec::new(),
             priority: Priority::Normal,
             from_file: None,
-            reach: None,
-            by_lead: None,
         })
         .expect("the task should be created");
     let path = fixture.log("agent.stdout");

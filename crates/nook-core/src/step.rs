@@ -25,6 +25,7 @@ use crate::environment::{CheckVariables, Environment, TaskVariables};
 use crate::event::{AgentStarted, ProcessGroupStarted, ProcessesLeft};
 use crate::launch::{Launch, Launched, Output, never_ran};
 use crate::left::{Trace, group};
+use crate::peer::Role;
 use crate::project::ProjectName;
 use crate::recovery::boot_id;
 use crate::recovery::event::Leader;
@@ -59,7 +60,7 @@ pub(crate) struct StepCommand<'h> {
     /// Only a step on a terminal has one.
     screen: Option<Screen<'h>>,
     /// Whether it is the agent, which may not decide about tasks.
-    pub(crate) is_agent: bool,
+    pub(crate) agent: Option<Role>,
     /// The account of the agent, which nobody can remove until the step is over.
     pub(crate) account: Option<InUse>,
     /// Gets the ID of the process group once it is recorded, for whoever lets other processes join
@@ -76,7 +77,7 @@ impl StepCommand<'static> {
             output: Output::To(output),
             trimmer: None,
             screen: None,
-            is_agent: false,
+            agent: None,
             started: None,
             account: None,
         }
@@ -149,7 +150,7 @@ impl Surroundings<'_> {
             output,
             trimmer: Some(trimmer),
             screen,
-            is_agent: false,
+            agent: None,
             account: None,
             started: None,
         })
@@ -210,14 +211,14 @@ pub(crate) async fn run(
         output,
         trimmer,
         mut screen,
-        is_agent,
+        agent,
         account: _in_use,
         started: tell,
     } = command;
     // Read before the process starts, so that a failure leaves no process.
     let boot_id =
         boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
-    let (mut spawned, launch) = supervisor.launch(&command, output, is_agent)?;
+    let (mut spawned, launch) = supervisor.launch(&command, output, agent)?;
     let (pgid, trace) = (spawned.pgid, spawned.trace.take());
     let leader = Leader {
         pgid,
@@ -235,7 +236,7 @@ pub(crate) async fn run(
                 tracing::info!(task = %id, pgid, "started a step");
                 // Without the event, the agent counts as one that never got its text, and the next
                 // one is told it once more. That is no reason to stop this one.
-                if is_agent
+                if agent.is_some()
                     && let Err(error) = store.record_agent_started(id, AgentStarted { pgid })
                 {
                     tracing::error!(task = %id, %error, "could not record that the agent runs");

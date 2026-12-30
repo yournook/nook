@@ -83,7 +83,7 @@ x click: form Some(Act(Approve, TaskId(18)))
   wheel: 
 y click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-z click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(18) }), shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")), group: None }), leaves: false })
+z click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(18) }), shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")) }), leaves: false })
   wheel: 
 A click: form Some(Act(Resume, TaskId(18))); asks for ["Task"]
   wheel: 

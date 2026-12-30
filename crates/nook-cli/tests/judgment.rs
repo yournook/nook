@@ -442,12 +442,8 @@ fn a_task_with_every_signal_it_can_have_lists_them_all_and_passes_once_approved(
     }
     found.sort();
     let mut every = every_kind();
-    // One needs a second task, one a second project, and one a base branch that moves.
-    let elsewhere = [
-        SignalKind::EarlierTaskChanged,
-        SignalKind::OtherRepositoryChanged,
-        SignalKind::BaseConflict,
-    ];
+    // One needs a second task, and one a base branch that moves.
+    let elsewhere = [SignalKind::EarlierTaskChanged, SignalKind::BaseConflict];
     every.retain(|kind| elsewhere.iter().all(|other| kind != other.as_str()));
     every.sort();
     assert_eq!(found, every, "a kind is in neither task, or in both");
@@ -574,9 +570,6 @@ fn each_kind_of_signal_is_raised_by_one_example_and_not_by_a_similar_one() {
     // It needs a base branch that moves, so `scheduler/follow/tests/take_in.rs` of nook-core
     // has its example.
     covered.push(SignalKind::BaseConflict.as_str());
-    // It needs a second project, which no command gives to an agent yet, so
-    // `tests/reach_compared.rs` of nook-core has its example.
-    covered.push(SignalKind::OtherRepositoryChanged.as_str());
     assert_eq!(covered, every_kind(), "each kind needs one row");
 
     let check = |kind: SignalKind, (config, runs): &Example, expected: &[&str]| {

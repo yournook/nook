@@ -6,7 +6,6 @@
 
 use std::ffi::OsString;
 use std::io;
-use std::ops::ControlFlow;
 use std::os::fd::OwnedFd;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -14,7 +13,7 @@ use std::path::{Path, PathBuf};
 use rustix::fs::{AtFlags, Dir, Mode, open, openat, statat};
 use rustix::io::Errno;
 
-use super::walk::{Seen, walk};
+use super::walk::is_below;
 use crate::Error;
 use crate::delete::NO_LINK;
 use crate::git::STATUS;
@@ -189,16 +188,7 @@ fn look_up(worktree: &Path, dir: &Path) -> Result<Option<LookedUp>, Errno> {
 /// worktree or a submodule. Git says nothing about a repository in a directory that it ignores,
 /// and its commits may be nowhere else. No link is followed.
 fn has_repository(dir: &OwnedFd) -> Result<bool, Errno> {
-    let mut found = Ok(false);
-    let _ = walk(dir, (), &mut |(), seen| {
-        found = match seen {
-            Seen::Entry { name, .. } if name == c".git" => Ok(true),
-            Seen::Entry { .. } => return ControlFlow::Continue(Some(())),
-            Seen::Failed(error) => Err(error),
-        };
-        ControlFlow::Break(())
-    });
-    found
+    is_below(dir, c".git")
 }
 
 #[cfg(test)]

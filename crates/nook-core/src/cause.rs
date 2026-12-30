@@ -14,7 +14,6 @@
 
 mod action;
 mod place;
-pub(crate) mod small;
 
 use std::time::SystemTime;
 
@@ -23,9 +22,8 @@ use serde::{Deserialize, Serialize};
 pub(crate) use self::action::{Accepted, InTheWay};
 pub use self::action::{Action, ActionKind};
 pub use self::place::Place;
-pub use self::small::SmallStep;
 use crate::dependency::describe_stuck;
-use crate::event::{CheckOutcome, LeadActed, Signal, SignalKind, unix_millis};
+use crate::event::{CheckOutcome, Signal, SignalKind, unix_millis};
 use crate::fix;
 use crate::pull_request::{Problem, cut_off};
 use crate::status::TaskDetails;
@@ -337,14 +335,6 @@ pub(crate) fn needs_you(
         cause.look_at = place::of(kind, details, &accepted.runs);
     }
     let kinds: Vec<_> = causes.iter().map(|cause| cause.kind).collect();
-    // What a lead found out about other causes says nothing about these.
-    let described: Vec<_> = causes.iter().map(Cause::describe).collect();
-    let is_same = |left: &&LeadActed| left.causes == described;
-    let found = accepted.left_by_lead.as_ref().filter(is_same);
-    if let (Some(left), Some(first)) = (found, causes.first_mut()) {
-        // First, because a client can show only a few places.
-        first.look_at.insert(0, left.place());
-    }
     (!causes.is_empty()).then(|| NeedsYou {
         actions: action::for_causes(&kinds, task, accepted, details),
         causes,
@@ -372,10 +362,6 @@ pub(crate) mod samples {
             files: vec![file.into()],
         };
         let look_at = vec![
-            Place::FromLead {
-                label: "app".to_owned(),
-                text: "the network was away".to_owned(),
-            },
             log(Some(2), "/n/projects/app/logs/7/run-2/check-1.stdout"),
             log(None, "/n/projects/app/logs/7/pull-request/2.log"),
             Place::File {

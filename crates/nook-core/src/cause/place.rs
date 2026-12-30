@@ -49,13 +49,6 @@ pub enum Place {
         /// The directory.
         path: PathBuf,
     },
-    /// What a lead found out about the task before it left it to the person. An agent wrote it.
-    FromLead {
-        /// What people call the project or the group of the lead.
-        label: String,
-        /// Its words. They can have any characters in them.
-        text: String,
-    },
 }
 
 /// Which run a cause is from. Only the [history](History) knows it, because the last run can be one
@@ -164,7 +157,7 @@ fn of_signal(signal: &Signal, details: &TaskDetails, runs: &Runs) -> Vec<Place> 
         Some(Subject::Agent { run }) => last_words(details, *run, runs).into_iter().collect(),
         Some(Subject::Check { name }) => logs_of(name, signal.kind, details),
         // These are not in the diff, and the detail of the signal names them.
-        Some(Subject::Ref { .. } | Subject::Refs { .. } | Subject::Repository(_)) => Vec::new(),
+        Some(Subject::Ref { .. } | Subject::Refs { .. }) => Vec::new(),
         Some(Subject::MovedTests { .. }) => vec![Place::Diff],
         None => match signal.kind {
             SignalKind::NothingChanged => {
@@ -185,8 +178,7 @@ fn of_signal(signal: &Signal, details: &TaskDetails, runs: &Runs) -> Vec<Place> 
             | SignalKind::TestWeakened
             | SignalKind::TestFocused
             | SignalKind::TestsNotCompared
-            | SignalKind::NoteLeft
-            | SignalKind::OtherRepositoryChanged => vec![Place::Diff],
+            | SignalKind::NoteLeft => vec![Place::Diff],
         },
     }
 }

@@ -21,7 +21,7 @@
   ✓ 10 · app  Remove the unused feature … every check passed                 1d
   ✓  4 · api  Task number 4               all checks passed                  1h
 
- talk to  t task 18   p lead of app   g lead of shop   esc cancel
+ talk to  t task 18   p lead of app   esc cancel
 --- looks
 mllllmnnnnmfffffmffmfmowoooooommmmmqiqiiiiqiiiqmfffmfffffffmmfmffffffmmfmffffffm
 .uuuuu.uuu.d....................................................................
@@ -46,7 +46,7 @@ ovwoggogogggokogggopppoppppoppppppppoppopovvvvvovvvvvovvvvvvvovvvovvvvvovvvogggo
 ..h.dd.d.ddd..............................ddddd.ddddd.dddddd.................dd.
 ..h..d.d.ddd..............................ddd.dddddd.dddddd..................dd.
 ................................................................................
-mffffmffmowooooooooomowooooooooooooomowoooooooooooooomowwwoooooooommmmmmmmmmmmmm
+mffffmffmowooooooooomowooooooooooooomowwwoooooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
 
 a blue bold
 b bold

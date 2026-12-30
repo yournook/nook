@@ -337,38 +337,6 @@ fn each_account_is_asked_if_its_kind_can_tell_and_a_kind_without_a_list_once() {
     assert_eq!(to_ask(&list), expected);
 }
 
-/// Whether a lead waits for the plan does not depend on an account that no new agent uses.
-#[test]
-fn a_watcher_knows_only_the_accounts_that_new_agents_use_and_says_which_did_not_answer() {
-    let id = Some(AccountId::try_from("0000000a".to_owned()).unwrap());
-    let (default, work) = (AccountKey::from(kind()), AccountKey { kind: kind(), id });
-    let meter = Arc::new(Meter::new([default, work]));
-    meter.answer(default, Finding::NotUsed);
-    let mut watcher = meter.watch(&no_accounts());
-    let account = |key, is_chosen| AccountReport {
-        key,
-        name: "a name".to_owned(),
-        is_chosen,
-        running: 0,
-        is_left_over: false,
-    };
-    let list = AccountList {
-        accounts: vec![account(default, false), account(work, true)],
-        ..AccountList::default()
-    };
-    watcher.accounts = tokio::sync::watch::channel(list).1;
-    let of_kind = |watcher: &Watcher| {
-        let mut chosen = watcher.chosen();
-        chosen.retain(|usage| usage.key().kind == kind());
-        chosen
-    };
-    assert_eq!(of_kind(&watcher), [Usage::unknown(work)]);
-    meter.answer(work, Finding::Reported(report(true)));
-    let known = meter.usages.borrow()[1].clone();
-    assert!(known.last_told().is_some());
-    assert_eq!(of_kind(&watcher), [known]);
-}
-
 fn report(credits: bool) -> Report {
     Report {
         limits: Vec::new(),

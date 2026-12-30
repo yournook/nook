@@ -2,66 +2,71 @@
                      │
   Projects           │limiting… every check passed, bu… 12m
                      │ API cli… every check passed, bu… 50m
-▌ ╭─ Project app ──────────────────────────────────── ✕ ─╮h
-▌ │ name     app                                         │h
-  │ folder   /code/app                                   │m
- ●│                                                      │h
-  │ group    no group                                    │
-  │ A project is in one group at most. Its board shows   │s
-  │ the tasks of its projects together.                  │m
+▌ 1 app              │rash whe… the task changed nothi…  1h
+▌   ?6  ▸4  ·1  ✓2   │counts n… every check passed, bu…  2h
+                     │e custom… test: exit code 101     25m
+ ●╭─ Project app ──────────────────────────────────── ✕ ─╮h
+  │ name     app                                         │
+  │ folder   /code/app                                   │s
   │                                                      │m
-  │ the lead may, without being asked                    │m
-  │ issues        …                                      │
-  │ needs you     …                                      │m
-  │               never merges, approves, or drops       │
-  │                                                      │h
-  │  enter save   esc cancel   tab  group                │d
-  ╰──────────────────────────────────────────────────────╯
+  │ group    no group                                    │m
+  │ A project is in one group at most. Its board shows   │m
+  │ the tasks of its projects together.                  │
+  │                                                      │m
+  │  enter save   esc cancel   tab  group                │
+  ╰──────────────────────────────────────────────────────╯h
+                     │sed feat… every check passed       1d
+                     │
                      │
                      │
                      │
   + add a project    │
   enter board   i lead   n add   e edit   s stop
 --- looks
-kiiiiklllkkkkkkohohhhhohhhokfffkfffffffkkfkffffffkkfkffffffk
-kkkkkkkkkkkkkkkkkkkkkp......................................
-kkiiiiiiiikkkkkkkkkkkpbbbbbbbbb.ccccc.ccccc.ccccccc.ccc.aaa.
-kkkkkkkkkkkkkkkkkkkkkp.bbb.bbbb.ccccc.ccccc.ccccccc.ccc.aaa.
-qmddkeeeeeeekeeekddddddddddddddddddddddddddddddddddddmnmdda.
-qmdkkkkkkkkkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkda.
-kkdkffffffkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
-kpdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
-kkdkkkkkkkkkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkd..
-kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
-kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
-kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
-kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
-kkdkkkkkkkkkkkkkkkfkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd..
-kkdkkkkkkkkkkkkkkkfkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
-kkdkkkkkkkkkkkkkkkfffffkfffffffkfffffffffkffkfffffkkkkkkkd..
-kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
-kkdkjgggggjggggjkmqqqmmmmmmmmkkfffkkfffffkkkkkkkkkkkkkkkkda.
-kkdddddddddddddddddddddddddddddddddddddddddddddddddddddddd..
-kkkkkkkkkkkkkkkkkkkkkp......................................
-kkkkkkkkkkkkkkkkkkkkkp......................................
-kkkkkkkkkkkkkkkkkkkkkp......................................
-kkfkfffkfkfffffffkkkkp......................................
-kmqqqqqmmmmmmmkmqmmmmmmkmqmmmmmkmqmmmmmmkmqmmmmmmkkkkkkkkkkk
+pnnnnpqqqpppppptmtmmmmtmmmtpiiipiiiiiiippipiiiiiippipiiiiiip
+pppppppppppppppppppppu......................................
+ppnnnnnnnnpppppppppppuccccccccc.eeeee.eeeee.eeeeeee.eee.aaa.
+pppppppppppppppppppppu.ccc.cccc.eeeee.eeeee.eeeeeee.eee.aaa.
+vrjrsssrrrrrrrrrrrrrrucccc.cccc.eee.eeee.eeeeeee.eeeeee..aa.
+vrrtmmtrhhrrjjrrkkrrrucccccc.cc.eeeee.eeeee.eeeeeee.eee..aa.
+pppppppppppppppppppppuc.ccccccc.ddddd.dddd.dddd.ddd.....aaa.
+puffpgggggggpgggpffffffffffffffffffffffffffffffffffffrsrffa.
+ppfppppppppprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpf..
+ppfpiiiiiipppppppppppppppppppppppppppppppppppppppppppppppfa.
+ppfppppppppppppppppppppppppppppppppppppppppppppppppppppppfa.
+ppfppppppppprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpfa.
+ppfppppppppppppppppppppppppppppppppppppppppppppppppppppppfa.
+ppfppppppppppppppppppppppppppppppppppppppppppppppppppppppf..
+ppfppppppppppppppppppppppppppppppppppppppppppppppppppppppfa.
+ppfpolllllolllloprvvvrrrrrrrrppiiippiiiiippppppppppppppppf..
+ppffffffffffffffffffffffffffffffffffffffffffffffffffffffffa.
+pppppppppppppppppppppubbb.bbbbb.aaaaa.aaaaa.aaaaaa.......aa.
+pppppppppppppppppppppu......................................
+pppppppppppppppppppppu......................................
+pppppppppppppppppppppu......................................
+pppppppppppppppppppppu......................................
+ppipiiipipiiiiiiippppu......................................
+prvvvvvrrrrrrrprvrrrrrrprvrrrrrprvrrrrrrprvrrrrrrppppppppppp
 
 a #56586d
-b #767a91 bold
-c #8c806f
-d blue on panel
-e blue on panel bold
-f dim on panel
-g ink on blue bold
-h ink on yellow bold
-i mauve on panel bold
-j on blue
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p yellow on panel bold
-q yellow on surface bold
+b #767a91
+c #767a91 bold
+d #89556b
+e #8c806f
+f blue on panel
+g blue on panel bold
+h blue on surface
+i dim on panel
+j dim on surface
+k green on surface
+l ink on blue bold
+m ink on yellow bold
+n mauve on panel bold
+o on blue
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t on yellow
+u yellow on panel bold
+v yellow on surface bold

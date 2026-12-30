@@ -87,7 +87,7 @@ async fn a_file_opens_the_store_before_it_locks_what_all_projects_share() {
     let app = App::new(DO_NOTHING);
     app.opens_the_store_before_it_locks(|scheduler| {
         let tasks = TaskFile::parse(PLAN).tasks;
-        let created = scheduler.request_all_now(&app.project, &tasks, false, None, None, false);
+        let created = scheduler.request_all_now(&app.project, &tasks, false, None);
         assert_eq!(numbers(created.unwrap()), [1, 2]);
     });
 }

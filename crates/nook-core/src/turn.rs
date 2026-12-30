@@ -22,7 +22,7 @@ const QUIET: Duration = Duration::from_secs(2);
 const ECHO: Duration = Duration::from_millis(500);
 
 /// How long an agent is quiet before its task says that it waits for the user.
-pub(crate) const WAITS_AFTER: Duration = Duration::from_secs(10);
+const WAITS_AFTER: Duration = Duration::from_secs(10);
 
 /// How long the screen of an agent has to move on its own to show that it works.
 const WORKS_AFTER: Duration = Duration::from_secs(2);
@@ -124,11 +124,6 @@ impl Waiting {
     pub(crate) fn broken_off(&mut self, now: SystemTime) {
         self.turn.stirred(now);
         self.has_work = false;
-    }
-
-    /// Lets what the screen does from now on count as a new movement.
-    pub(crate) fn moves_anew(&mut self) {
-        self.moves_since = None;
     }
 
     /// Takes in that the agent printed something. Returns whether its screen moves for long enough to

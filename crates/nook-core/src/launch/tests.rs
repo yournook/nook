@@ -66,7 +66,7 @@ fn command(program: &str, args: &[&str], dir: &Path) -> Command {
 }
 
 fn launch(command: &Command, output: Output) -> (Spawned, Launch) {
-    let launched = Supervisor::new().launch(command, output, false);
+    let launched = Supervisor::new().launch(command, output, None);
     launched.unwrap()
 }
 
@@ -157,7 +157,7 @@ async fn environments(home: &TempHome, nook: PathBuf, variables: &[(&str, &str)]
         let process = if waits {
             let output = Output::To([file(), Stdio::null()]);
             let supervisor = Supervisor::with_program(nook.clone());
-            let (process, launch) = supervisor.launch(&env, output, false).unwrap();
+            let (process, launch) = supervisor.launch(&env, output, None).unwrap();
             assert!(matches!(launch.let_go().await.unwrap(), Launched::Runs));
             process
         } else {
@@ -275,7 +275,7 @@ async fn a_command_that_cannot_start_has_the_error_that_it_has_without_the_wait(
             command
         };
         let direct = Supervisor::new().spawn(command(), None).unwrap_err();
-        let waited = match Supervisor::new().launch(&command(), null(), false) {
+        let waited = match Supervisor::new().launch(&command(), null(), None) {
             Ok((process, launch)) => {
                 let error = launch.let_go().await.unwrap_err();
                 assert_eq!(process.wait().await.unwrap().code(), Some(1));
@@ -298,7 +298,7 @@ async fn a_command_does_not_start_without_the_program_that_waits() {
     let home = TempHome::new();
     let supervisor = Supervisor::with_program(home.path().join("nook"));
     let command = command("true", &[], home.path());
-    let error = supervisor.launch(&command, null(), false).unwrap_err();
+    let error = supervisor.launch(&command, null(), None).unwrap_err();
     assert_eq!(
         describe(&error),
         "could not start \"true\": could not find the nook executable, which starts it"
@@ -320,7 +320,7 @@ async fn a_program_that_does_not_wait_does_not_pass_for_the_command() {
         ("kill -TERM $$", "was killed by signal 15", ""),
     ] {
         write_executable(&nook, &format!("#!/bin/sh\n{script}\n"));
-        let (process, launch) = supervisor.launch(&command, null(), false).unwrap();
+        let (process, launch) = supervisor.launch(&command, null(), None).unwrap();
         let Launched::Ended { program } = launch.let_go().await.unwrap() else {
             panic!("{script}");
         };

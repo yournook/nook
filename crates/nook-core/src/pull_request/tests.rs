@@ -263,8 +263,6 @@ fn described(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> T
         issue,
         issue_change: crate::event::IssueChange::default(),
         scope: Vec::new(),
-        reach: None,
-        by_lead: None,
         agent_prompt: None,
         agent_runs,
         asked: Vec::new(),

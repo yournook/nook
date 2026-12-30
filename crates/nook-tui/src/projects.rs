@@ -10,7 +10,6 @@ use crate::keys::fill;
 use crate::last::Last;
 use crate::project_form::Change;
 use crate::project_group::{Digits, Entry};
-use crate::talk_to::lead_of;
 use crate::terminal::Keyboard;
 
 /// How wide the list is, with its rule at the right edge.
@@ -318,7 +317,13 @@ impl App {
                 let said = "Without a project, there is no lead. <add_project> adds a project.";
                 self.bottom = Bottom::Message(fill(&self.keys(), said));
             }
-            KeyAction::Talk => self.open_lead(lead_of(self.spaces.shown_entry())),
+            KeyAction::Talk => match self.spaces.shown_entry() {
+                Entry::Project(project) => self.open_lead(project),
+                Entry::Group(_) => {
+                    let said = "A group has no lead. Choose one of its projects.";
+                    self.bottom = Bottom::Message(said.to_owned());
+                }
+            },
             KeyAction::AddProject => self.open_project_form(Change::Add),
             // Without a project, no dialog opens about one.
             KeyAction::EditProject => {

@@ -2,10 +2,9 @@
 //! it.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::Adapter;
 use crate::text::{cut, shell_word};
@@ -13,43 +12,9 @@ use crate::text::{cut, shell_word};
 /// The most characters that Nook keeps of a text of an operation.
 const MOST_KEPT: usize = 4096;
 
-/// The most characters of a message that Nook gets. The numbers of a list need far fewer.
-const MOST_OF_PROMPT: usize = 200;
-
 /// How the name of an [`Operation::Other`] starts if it is a tool of an MCP server. Nobody knows
 /// what such a tool does, so it could also change a branch.
 pub const MCP: &str = "mcp__";
-
-/// The command of `nook` that is an MCP server for a lead. It proves which lead asks as the hook does.
-pub const LEAD_TOOLS: &str = "lead-tools";
-
-/// The tool of that server that makes a task.
-pub const ADD_TASK: &str = "add_task";
-
-/// The one that drafts a plan of several tasks. None of them is made before the person agrees.
-pub const DRAFT_PLAN: &str = "draft_plan";
-
-/// The one that gives a lead the issues from which it can suggest tasks.
-pub const READ_ISSUES: &str = "read_issues";
-
-/// The one that suggests tasks from them. None of them is made before the person chooses it.
-pub const SUGGEST_TASKS: &str = "suggest_tasks";
-
-/// The one that gives a lead the tasks that stopped, if the person has turned that on.
-pub const READ_STOPPED: &str = "read_stopped_tasks";
-
-/// The one with which a lead takes a small step for such a task, or leaves it to the person.
-pub const TAKE_STEP: &str = "take_small_step";
-
-/// All tools of that server. Nook decides about each call, so a lead is allowed all of them.
-pub(crate) const TOOLS_OF_LEAD: [&str; 6] = [
-    ADD_TASK,
-    DRAFT_PLAN,
-    READ_ISSUES,
-    SUGGEST_TASKS,
-    READ_STOPPED,
-    TAKE_STEP,
-];
 
 /// The variable with the secret of the run.
 pub const SECRET: &str = "NOOK_HOOK_SECRET";
@@ -57,17 +22,6 @@ pub const SECRET: &str = "NOOK_HOOK_SECRET";
 /// The variable with the data directory of the daemon to ask. The `[env]` of a project can
 /// change `HOME`, so `nook hook` must not look there.
 pub const DIR: &str = "NOOK_HOOK_DIR";
-
-/// How many seconds longer an agent waits than a `nook hook` that has a limit of its own.
-pub(crate) const MARGIN: u64 = 5;
-
-/// How long Nook takes at most to answer a lead that got a message. It can bring the copy up to
-/// date meanwhile.
-pub(crate) const PROMPT_LIMIT: Duration = Duration::from_secs(60);
-
-/// What a lead gets with a message if there was no answer.
-const NOT_TOLD: &str = "Nook did not answer, so the copy of the repository that you read may be \
-                        old. Tell the person.";
 
 /// What an agent tells Nook through its hook.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,42 +31,16 @@ pub struct Message {
     /// The file in which the agent keeps that conversation, if its adapter can read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transcript: Option<PathBuf>,
-    /// With [`Said::Prompted`], the beginning of what the agent got. `None` if the agent does not say it.
-    /// A command of the agent can start the hook with any text, so this alone proves nothing.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub text: Option<String>,
     #[serde(flatten)]
     pub said: Said,
 }
 
-/// The beginning of `prompt`, the field of an agent for the message that it got, for
-/// [`Message::text`].
-pub(crate) fn beginning_of(prompt: &Value) -> Option<String> {
-    prompt.as_str().map(beginning)
-}
-
-/// What [`Message::text`] is for a message with this `prompt`.
-#[must_use]
-pub fn beginning(prompt: &str) -> String {
-    let mut text = prompt.to_owned();
-    cut(&mut text, MOST_OF_PROMPT);
-    text
-}
-
-/// What a [`Message`] says. Only [`Said::Asks`] and [`Said::Ends`] wait for an [`Answer`], and
-/// [`Said::Prompted`] waits for a text.
+/// What a [`Message`] says. Only [`Said::Asks`] waits for an [`Answer`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "said", rename_all = "snake_case")]
 pub enum Said {
     /// The agent has started.
     Started,
-    /// A person has sent it a message, which it reads next. Only a lead says this.
-    Prompted,
-    /// It notifies the person. Only a lead says this.
-    Notifies {
-        /// Whether it needs their answer to go on, such as for a permission.
-        needs_answer: bool,
-    },
     /// It is about to do this.
     Asks {
         /// The ID that the agent gives the operation, if it says one.
@@ -125,11 +53,6 @@ pub enum Said {
         call: String,
         end: OperationEnd,
     },
-    /// Somebody has ended what it did, with a key or by saying no to a question. It can go on with a
-    /// message that was waiting, and says nothing of that. Only a lead says this.
-    Interrupted,
-    /// Its turn is about to end. Only a lead says this.
-    Ends,
 }
 
 /// How an operation ended, as the agent says.
@@ -187,13 +110,6 @@ impl Operation {
         kept
     }
 
-    /// Whether the agent asks its user something with it and waits for the answer. Only the tool of
-    /// Claude Code for that is known.
-    #[must_use]
-    pub fn asks_user(&self) -> bool {
-        matches!(self, Self::Other { name, .. } if name == "AskUserQuestion")
-    }
-
     /// What kind of operation it is, and what it is about in the words of the agent.
     #[must_use]
     pub fn describe(&self) -> (&'static str, String) {
@@ -244,10 +160,6 @@ pub struct Hook {
     /// Whether an agent that works can still never run it, for a usual reason such as something
     /// that the user has to do first. [`Start::if_unheard`](crate::Start::if_unheard) says which.
     pub is_often_silent: bool,
-    /// How the agent is told a text next to a message that a person has sent it. `None` if it
-    /// cannot be told, or if nobody knows how. If there is one, [`Adapter::start`] makes a
-    /// [lead](crate::StartContext::is_lead) ask for the text.
-    pub tell_more: Option<fn(&str) -> Told>,
 }
 
 /// How `nook hook` ends.
@@ -263,28 +175,6 @@ pub struct Told {
 pub(crate) fn hook_command(nook: &Path, adapter: &dyn Adapter) -> Result<String, String> {
     let nook = nook.to_str().ok_or("the path of nook is not UTF-8")?;
     Ok(format!("{} hook {}", shell_word(nook), adapter.name()))
-}
-
-/// The same for an agent that is about to end, to which Nook answers within `limit`. Nothing that
-/// goes wrong may keep it from ending. An agent can take code 2 for that, and a `nook` that does
-/// not know these options ends with it, so every failure has code 1.
-pub(crate) fn end_hook_command(
-    nook: &Path,
-    adapter: &dyn Adapter,
-    limit: Duration,
-) -> Result<String, String> {
-    let (hook, limit) = (hook_command(nook, adapter)?, limit.as_millis());
-    Ok(format!("{hook} --at-end --limit-ms {limit} || exit 1"))
-}
-
-/// The same for a message of a person, to which Nook adds a text within [`PROMPT_LIMIT`]. No failure
-/// may keep the message from the agent, which is then told that there was no answer.
-pub(crate) fn prompt_hook_command(nook: &Path, adapter: &dyn Adapter) -> Result<String, String> {
-    let (hook, limit) = (hook_command(nook, adapter)?, PROMPT_LIMIT.as_millis());
-    let otherwise = shell_word(NOT_TOLD);
-    Ok(format!(
-        "{hook} --at-prompt --limit-ms {limit} || echo {otherwise}"
-    ))
 }
 
 /// The text `field` of the `input` that the agent of `adapter` gave its `tool`.
@@ -318,15 +208,6 @@ pub(crate) fn path_in(cwd: &str, path: &str) -> String {
         path.to_owned()
     } else {
         Path::new(cwd).join(path).display().to_string()
-    }
-}
-
-/// The agent reads `text` together with the message of the person.
-pub(crate) fn tell_with_message(text: &str) -> Told {
-    let more = json!({ "hookEventName": "UserPromptSubmit", "additionalContext": text });
-    Told {
-        stdout: json!({ "hookSpecificOutput": more }).to_string(),
-        ..Told::default()
     }
 }
 

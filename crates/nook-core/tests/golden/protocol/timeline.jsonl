@@ -11,14 +11,6 @@
     {
       "at_ms": 1700000000000,
       "run": 1,
-      "what": "added",
-      "by": "lead",
-      "reason": "by the lead, from #52: Nothing blocks it.",
-      "told": null
-    },
-    {
-      "at_ms": 1700000000000,
-      "run": 1,
       "what": "stopped",
       "by": null,
       "reason": "test: exit code 101",
@@ -44,8 +36,8 @@
       "at_ms": 1700000180000,
       "run": 3,
       "what": "updated",
-      "by": "lead",
-      "reason": "by the lead, 1 of 2: task 6 changed",
+      "by": "user",
+      "reason": "by you: task 6 changed",
       "told": null
     }
   ]

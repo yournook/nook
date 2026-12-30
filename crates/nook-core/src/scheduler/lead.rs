@@ -1,254 +1,508 @@
-//! Talking with the lead of a project or a group, see [`crate::lead`].
+//! Starting, showing, and ending the [lead](crate::lead) of a project.
 //!
-//! `lead/run.rs` runs the program, `lead/hear.rs` answers what its hook tells, `lead/copies.rs` looks
-//! after its copies, `lead/kept.rs` lists, clears and reads conversations, and `lead/left.rs` looks
-//! after the leads of an earlier daemon, and after those whose project or group is another one or gone.
-//! `lead/add_task.rs` makes a task for a lead, `lead/plan.rs` keeps the plans that one drafts and adds
-//! them, `lead/issues.rs` does that for what one suggests from issues, `lead/small.rs` takes the small
-//! steps of a lead for tasks that stopped, `lead/wake.rs` wakes one if a person wants that, and
-//! `lead/marks.rs` tells the clients that follow the projects how the leads stand. Whoever changes the record, a copy, or the plans
-//! of a lead holds its [`Seat::alone`]. Nothing here waits for that while it holds `running`.
+//! The process group is recorded before the program is let go. So a daemon that is killed at any point
+//! leaves what the next one needs to stop it, see [`crate::recovery::lead`].
 
-mod add_task;
-mod by_itself;
-mod copies;
-#[cfg(test)]
-mod fixture;
-mod hear;
-mod issues;
-mod kept;
-mod left;
-mod marks;
-mod plan;
-mod run;
-mod small;
-mod wake;
-
-pub(super) use by_itself::ensure_may_add;
-pub(super) use issues::{NOT_OPEN, is_task_already};
-pub(super) use marks::Marks;
-
-use self::plan::To;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
+use nook_agent::{Arg, LeadContext, LeadStart};
+use tokio::process::Command;
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 
 use super::Scheduler;
-use crate::Error;
+use crate::account::{InUse, Wanted};
+use crate::config::{self, PROMPT, load_project};
+use crate::environment::Environment;
 use crate::error::describe;
-use crate::lead::copy::changes;
-use crate::lead::key::LeadKey;
-use crate::lead::program::Program;
-use crate::lead::protocol::{Lead, LeadChange, LeadCopy};
-use crate::lead::record::{Copied, Known, Record};
-use crate::lead::seat::{Alone, Seat};
-use crate::project::Registry;
-use crate::recovery;
-use crate::terminal::{Attachment, TerminalSize};
+use crate::launch::{Launched, Output, never_ran};
+use crate::lead::{ABOUT, ASKS_BEFORE, Alone, Program, Record, Seat};
+use crate::left::{Trace, group};
+use crate::note::read_end;
+use crate::peer::Role;
+use crate::project::{ProjectName, Registry};
+use crate::recovery::event::Leader;
+use crate::recovery::{self, boot_id};
+use crate::resume::Conversation;
+use crate::step::TERM;
+use crate::supervisor::Spawned;
+use crate::task_log::{self, Trimmer};
+use crate::terminal::{self, Attachment, Host, Screen, Terminal, TerminalSize};
+use crate::worktree::main_worktree;
+use crate::{Error, event::ProcessGroupStarted, operation};
 
-/// What a person is told whose lead got a message and says nothing of that through its hook.
-const SILENT: &str = "Nook hears nothing from the lead of your messages, perhaps because its settings \
-                      or its `interactive_args` turn off all hooks, or because you have not trusted \
-                      the hooks of Nook in Codex. So it can make no tasks, its copy of the repository \
-                      is not brought up to date before a message, and what it changes can be found \
-                      only when its program has ended.";
+/// How much of the end of what the program printed Nook reads.
+const PRINTED_LIMIT: usize = 1 << 14;
 
-/// The same if that was so with the last program, and this one can still say something.
-const WAS_SILENT: &str = "Nook heard nothing from an earlier program of the lead of your messages, \
-                          perhaps because it ended at a question at its start, because its settings \
-                          or its `interactive_args` turn off all hooks, or because you have not \
-                          trusted the hooks of Nook in Codex. If that is still so, the lead can make \
-                          no tasks, its copy of the repository is not brought up to date before a \
-                          message, and what it changes can be found only when its program has ended.";
+/// A program that runs, and what belongs to it.
+struct Running<'h> {
+    program: Arc<Program>,
+    process: Spawned,
+    /// Only what the program has started keeps the other end.
+    _trace: Option<Trace>,
+    screen: Screen<'h>,
+    trimmer: Trimmer,
+    record: Record,
+    /// The conversation in which it was to go on.
+    resumed: Option<Conversation>,
+    /// Nobody can remove the account until this is dropped.
+    _account: Option<InUse>,
+}
+
+/// What a start has found out.
+struct Plan {
+    dir: PathBuf,
+    agent: config::Agent,
+    environment: Environment,
+    /// The conversation in which the agent goes on, or `None` for a new one.
+    conversation: Option<Conversation>,
+}
 
 impl Scheduler {
-    /// Starts `lead` unless its program runs, and returns it once a client can attach. It goes on in
-    /// its last conversation if it can. If the program is about to end, this waits for that.
+    /// Starts the lead of `project` unless its program runs. A client can attach then. It goes on in
+    /// its last conversation if Nook knows how. Of two that come at once, the second one finds the
+    /// program of the first.
     ///
     /// # Errors
     ///
-    /// Fails if there is no such project or group, and if the program does not run and cannot start:
-    /// the project is stopped, no agent can be the lead, no copy of a repository can be made, or the
+    /// Fails if there is no such project, and if the program does not run and cannot start: the project
+    /// is stopped, no agent can run interactively, what an earlier daemon has left still runs, or the
     /// daemon ends.
-    pub async fn start_lead(&self, lead: LeadKey) -> Result<Lead, Error> {
-        self.find_registered(&lead).await?;
-        let seat = self.0.leads.seat(&lead);
-        loop {
-            let (alone, program) = settled(&seat).await;
-            let Some(program) = program else {
-                let (tell, told) = oneshot::channel();
-                let runs = self.clone().run_lead(lead, seat, alone, tell, None);
-                self.0.leads.run(runs)?;
-                // Without an answer, the daemon has ended it.
-                return told.await.unwrap_or_else(|_| Err(Error::daemon_stopping()));
-            };
-            // It can have come to its end right now.
-            if program.stays() {
-                return self.show(lead, alone, Some(program)).await;
+    pub async fn start_lead(&self, project: ProjectName) -> Result<(), Error> {
+        let seat = self.seat_of(&project).await?;
+        let alone = seat.alone().await;
+        if let Some(program) = seat.program() {
+            if !program.is_ending() {
+                return Ok(());
             }
+            program.until_over().await;
         }
+        let (tell, told) = oneshot::channel();
+        let runs = self.clone().run_lead(project, seat, alone, tell);
+        self.0.leads.run(runs)?;
+        // Without an answer, the daemon has ended it.
+        told.await.unwrap_or_else(|_| Err(Error::daemon_stopping()))
     }
 
-    /// `lead` as it is now, or as it was when its program ended. If that is just ending, this waits
-    /// until everything about it is known.
+    /// Attaches a client to the lead of `project`, as [`attach`](Self::attach) does for a task.
     ///
     /// # Errors
     ///
-    /// Fails if there is no such project or group, if nobody has talked with its lead yet, and if what
-    /// is known of it cannot be read.
-    pub async fn show_lead(&self, lead: LeadKey) -> Result<Lead, Error> {
-        self.find_registered(&lead).await?;
-        let (alone, program) = settled(&self.0.leads.seat(&lead)).await;
-        self.show(lead, alone, program).await
-    }
-
-    /// Attaches a client to the terminal of `lead`, as [`attach`](Self::attach) does for a task.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or group, and if the program of its lead does not run.
+    /// Fails if there is no such project, and if the program of its lead does not run.
     pub async fn attach_lead(
         &self,
-        lead: LeadKey,
+        project: ProjectName,
         size: TerminalSize,
     ) -> Result<Attachment, Error> {
-        self.find_registered(&lead).await?;
-        let seat = self.0.leads.seat(&lead);
-        let not_there = Error::other(format!(
-            "the lead of this {} does not run; `{}` starts it again",
-            lead.kind(),
-            lead.command()
-        ));
-        let attached = seat.program().and_then(|program| {
-            let attachment = program.attach(size)?;
-            // Somebody has seen its answer now, and what there was to say.
-            self.note_soon(lead, seat, program);
-            Some(attachment)
-        });
-        attached.ok_or(not_there)
+        let program = self.seat_of(&project).await?.program();
+        let attached = program.and_then(|program| program.attach(size));
+        attached.ok_or_else(|| {
+            Error::other("the lead of this project does not run; `nook lead` starts it")
+        })
     }
 
-    async fn find_registered(&self, lead: &LeadKey) -> Result<(), Error> {
-        let lead = lead.clone();
-        self.blocking(move |this| lead.owner(&Registry::load(&this.0.nook)?).map(drop))
-            .await
-    }
-
-    async fn show(
-        &self,
-        lead: LeadKey,
-        alone: Alone,
-        program: Option<Arc<Program>>,
-    ) -> Result<Lead, Error> {
-        self.blocking(move |this| {
-            let _alone = alone;
-            let mut record = Record::read(&this.0.nook.lead_record(&lead))?;
-            // A start that failed can still be there, such as after the disk was full.
-            record.take_back();
-            this.lead_of(&lead, &record, program.as_deref())
+    /// Ends the conversation with the lead of `project` for good, so that the next talk begins a new
+    /// one. Its program ends, whatever it does. Returns whether there was something to end.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such project, and if something of the program can still run.
+    pub async fn clear_lead(&self, project: ProjectName) -> Result<bool, Error> {
+        let seat = self.seat_of(&project).await?;
+        self.lead_goes_on(async move |this| {
+            let _alone = seat.alone().await;
+            this.end_lead(&project, &seat).await
         })
         .await
     }
 
-    /// What a client gets of `lead` with this `record`. `program` is the one that runs.
-    fn lead_of(
+    /// Does `work` to its end, also if the client is gone.
+    pub(super) async fn lead_goes_on<T: Send + 'static, F>(
         &self,
-        lead: &LeadKey,
-        record: &Record,
-        program: Option<&Program>,
-    ) -> Result<Lead, Error> {
-        let talk = { record.talk.as_ref() }.filter(|_| !record.is_removed);
-        let talk = talk.ok_or_else(|| kept::no_talk(lead, record))?;
-        let copies: Vec<_> = { talk.projects.iter() }
-            .map(|known| copy_of(known, record.copies.get(&known.name)))
-            .collect();
-        let mut said = program.map_or_else(Vec::new, |program| program.said.clone());
-        // The record of one that is about to start still has them.
-        let news: Vec<_> = { record.said.iter() }
-            .filter(|it| !said.contains(it))
-            .cloned()
-            .collect();
-        said.extend(news);
-        said.extend(self.0.leads.wakes().troubles(lead));
-        said.extend({ program.and_then(Program::doubt) }.map(str::to_owned));
-        said.extend(copies.iter().filter_map(|copy| match (&copy.why, lead) {
-            (Some(why), LeadKey::Project(_)) => Some(why.clone()),
-            (Some(why), LeadKey::Group(_)) => Some(format!("{}: {why}", copy.label)),
-            (None, _) => None,
-        }));
-        let silence = if program.is_some_and(Program::is_silent) {
-            Some(SILENT)
-        } else if record.is_silent && !program.is_some_and(Program::hears_messages) {
-            Some(WAS_SILENT)
-        } else {
-            None
-        };
-        said.extend(silence.map(str::to_owned));
-        // The person can talk without knowing them.
-        let changes = changes(&self.0.nook, lead, talk.number).unwrap_or_else(|error| {
-            said.push(format!(
-                "Nook cannot tell now what the lead has changed: {}.",
-                describe(&error)
-            ));
-            Vec::new()
-        });
-        let tasks = self.tasks_of_lead(lead, talk.number, &talk.projects, &mut said);
-        said.extend(self.suggestions_that_wait(lead, talk.number, To::Person));
-        let did = self.all_done_by(lead, record, (talk.number, &talk.projects), &mut said);
-        // Asked each time, because it can end by itself or by the hand of the person.
-        let ran = talk.process.as_ref().filter(|_| program.is_none());
-        let still_runs = ran.and_then(|ran| {
-            let looks = recovery::lead::look_left(&self.0.nook, lead, ran);
-            Handle::current().block_on(looks)
-        });
-        let changes = changes.into_iter();
-        Ok(Lead {
-            may: Registry::load(&self.0.nook)?.lead_may(lead),
-            did,
-            conversation: talk.number,
-            still_runs,
-            agent: talk.agent.clone(),
-            copies,
-            is_running: program.is_some(),
-            said,
-            plans: self.plans_that_wait(lead, record),
-            can_make_tasks: silence.is_none() && !program.is_some_and(Program::may_miss),
-            changes: { changes.map(|it| LeadChange::new(it, &talk.projects)) }.collect(),
-            tasks,
-        })
+        work: impl FnOnce(Self) -> F + Send + 'static,
+    ) -> Result<T, Error>
+    where
+        F: Future<Output = Result<T, Error>> + Send + 'static,
+    {
+        let (tell, told) = oneshot::channel();
+        let does = work(self.clone());
+        self.0.leads.run(async move {
+            let _ = tell.send(does.await);
+        })?;
+        told.await.unwrap_or_else(|_| Err(Error::daemon_stopping()))
     }
-}
 
-/// What a client gets of the copy of a project, of which this is recorded.
-fn copy_of(known: &Known, copied: Option<&Copied>) -> LeadCopy {
-    let missing = copied.and_then(|it| it.missing.as_ref());
-    LeadCopy {
-        project: known.name.clone(),
-        label: known.label.clone(),
-        branch: copied.map_or_else(String::new, |it| it.branch.clone()),
-        commit: copied.and_then(Copied::commit).map(str::to_owned),
-        why: missing.map_or_else(
-            || copied.and_then(|it| it.behind.clone()),
-            |why| Some(format!("The lead cannot read it now: {why}.")),
-        ),
+    /// Ends the program of the lead of `project` and deletes what Nook knows of its conversation.
+    /// Returns whether there was something. The caller holds the seat.
+    pub(super) async fn end_lead(&self, project: &ProjectName, seat: &Seat) -> Result<bool, Error> {
+        if let Some(program) = seat.program() {
+            program.stop();
+            program.until_over().await;
+        }
+        self.stop_left(project).await?;
+        let dir = self.0.nook.lead(project);
+        self.blocking(move |_| task_log::delete(&dir)).await
     }
-}
 
-/// Waits until nobody else has something to do with the lead of `seat` and no program of it is about
-/// to end, and returns the one that runs.
-async fn settled(seat: &Seat) -> (Alone, Option<Arc<Program>>) {
-    loop {
-        let alone = seat.alone().await;
-        match seat.program() {
-            Some(program) if program.is_ending() => {
-                // Whoever ends it needs this.
-                drop(alone);
-                program.until_over().await;
+    pub(super) async fn seat_of(&self, project: &ProjectName) -> Result<Arc<Seat>, Error> {
+        let name = project.clone();
+        self.blocking(move |this| Registry::load(&this.0.nook)?.find_by_name(&name).map(drop))
+            .await?;
+        Ok(self.0.leads.seat(project))
+    }
+
+    /// Runs the lead of `project` from its start until its end is recorded. `tell` hears once it runs,
+    /// or why it does not.
+    async fn run_lead(
+        self,
+        project: ProjectName,
+        seat: Arc<Seat>,
+        alone: Alone,
+        tell: oneshot::Sender<Result<(), Error>>,
+    ) {
+        // Dropped last, because the session is over for the clients then.
+        let (mut host, terminal) = terminal::channel();
+        // The futures of a start and of a run are large.
+        let started = Box::pin(self.start_program(&project, &seat, (&mut host, terminal))).await;
+        let running = match started {
+            Ok(running) => running,
+            Err(error) => {
+                let _ = tell.send(Err(Error::other(format!(
+                    "the lead cannot start: {}",
+                    describe(&error)
+                ))));
+                return;
             }
-            program => return (alone, program),
+        };
+        // The program goes on if the client is gone.
+        let _ = tell.send(Ok(()));
+        drop(alone);
+        let program = Arc::clone(&running.program);
+        Box::pin(self.run_to_its_end(&project, running)).await;
+        seat.set_program(None);
+        program.set_over();
+    }
+
+    /// Starts the program on the terminal. If this fails, none runs.
+    async fn start_program<'h>(
+        &self,
+        project: &ProjectName,
+        seat: &Seat,
+        (host, terminal): (&'h mut Host, Terminal),
+    ) -> Result<Running<'h>, Error> {
+        self.stop_left(project).await?;
+        let name = project.clone();
+        let plan = self.blocking(move |this| this.plan_lead(&name)).await?;
+        let Plan {
+            dir,
+            agent,
+            environment,
+            conversation,
+        } = plan;
+        let supervisor = &self.0.supervisor;
+        let wanted = conversation.as_ref().map_or(Wanted::Chosen, Wanted::Of);
+        let account = self.account_of(&agent, wanted, &environment).await?;
+        let environment = match &account {
+            Some(account) => environment.with_overrides(&account.variables),
+            None => environment,
+        };
+        let logs = self.0.nook.lead(project);
+        let start = lead_start(&agent, conversation.as_ref(), &dir, &logs)?;
+        let mut record = Record {
+            agent: agent.name.clone(),
+            kind: agent.kind,
+            account: account.as_ref().and_then(|account| account.used.clone()),
+            session: start.session,
+            process: None,
+        };
+        let files = start.files;
+        let of_logs = logs.clone();
+        let created = self.blocking(move |_| {
+            task_log::write_agent_files(&of_logs, &files)?;
+            task_log::create(&of_logs, "agent")
+        });
+        let ([log, _], trimmer) = created.await?;
+        let command = command_of(&agent, start.args, &environment, project, &dir);
+        let boot_id =
+            boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
+        let (pts, screen) = host.open(&logs, log)?;
+        let role = Role::Lead { asks: start.asks };
+        let (mut process, launch) =
+            supervisor.launch(&command, Output::Terminal(pts), Some(role))?;
+        let (pgid, trace) = (process.pgid, process.trace.take());
+        let leader = Leader {
+            pgid,
+            // It still waits, so it is there to be asked about.
+            started: group::started(pgid).await,
+            mark: trace.as_ref().and_then(Trace::mark),
+        };
+        record.process = Some(ProcessGroupStarted::new(leader, boot_id));
+        let program = Program::new(terminal);
+        let launched = match self.write_lead(project, &record).await {
+            Ok(()) => {
+                program.terminal.watch.begin_session(false);
+                seat.set_program(Some(Arc::clone(&program)));
+                launch.let_go().await
+            }
+            Err(error) => {
+                // The process ends without having run the command.
+                drop(launch);
+                Err(error)
+            }
+        };
+        let error = match launched {
+            Ok(Launched::Runs) => {
+                tracing::info!(%project, pgid, "started a lead");
+                return Ok(Running {
+                    program,
+                    process,
+                    _trace: trace,
+                    screen,
+                    trimmer,
+                    record,
+                    resumed: conversation,
+                    _account: account,
+                });
+            }
+            Ok(Launched::Ended { program }) => {
+                // Nobody reads the output, so the process could not finish its exit.
+                drop(screen);
+                match process.wait().await {
+                    // The shutdown signals what waits too.
+                    _ if supervisor.is_stopping() => Error::daemon_stopping(),
+                    Ok(status) => never_ran(&program, status),
+                    Err(error) => error,
+                }
+            }
+            Err(error) => {
+                drop(screen);
+                error
+            }
+        };
+        seat.set_program(None);
+        program.set_ending();
+        program.set_over();
+        // The next start stops it otherwise.
+        if supervisor.stop(pgid).await.is_ok() {
+            record.process = None;
+        }
+        if conversation.is_none() {
+            record.session = None;
+        }
+        let _ = self.write_lead(project, &record).await;
+        Err(error)
+    }
+
+    /// The account with which `agent` starts, if its kind has accounts.
+    async fn account_of(
+        &self,
+        agent: &config::Agent,
+        wanted: Wanted<'_>,
+        environment: &Environment,
+    ) -> Result<Option<InUse>, Error> {
+        let Some(kind) = agent.kind else {
+            return Ok(None);
+        };
+        tokio::select! {
+            biased;
+            account = self.0.accounts.begin(kind, wanted, environment) => {
+                account.map(Some).map_err(|error| cannot_go_on(&error))
+            }
+            () = self.0.supervisor.stopping() => Err(Error::daemon_stopping()),
         }
     }
+
+    /// Finds out where the lead of `project` runs, with which agent, and in which conversation.
+    fn plan_lead(&self, name: &ProjectName) -> Result<Plan, Error> {
+        let nook = &self.0.nook;
+        let (project, loaded) = load_project(nook, name)?;
+        if let Some(stop) = self.open_store(name)?.stop()? {
+            return Err(Error::ProjectStopped { stop });
+        }
+        let agents = &loaded.config.agents;
+        let can = |agent: &&config::Agent| agent.check_interactive(false).is_ok();
+        let agent = match (agents.iter().find(can), agents.first()) {
+            (Some(agent), _) => agent.clone(),
+            (None, Some(first)) => {
+                return Err(first.check_interactive(false).unwrap_err());
+            }
+            (None, None) => {
+                return Err(Error::other(
+                    "there is no [[agent]] in nook.toml or ~/.nook/nook.toml",
+                ));
+            }
+        };
+        let conversation = Record::read(&nook.lead_record(name))?
+            .and_then(|record| record.conversation())
+            .filter(|it| it.agent == agent.name && it.kind == agent.kind)
+            .filter(|it| {
+                let resume = agent.kind.and_then(|kind| kind.resume());
+                let args = agent.interactive_args.as_deref().unwrap_or_default();
+                resume.is_some_and(|resume| (resume.check)(args, None, &it.session).is_ok())
+            });
+        Ok(Plan {
+            dir: main_worktree(&nook.project_lock(name), &project.git_dir)?,
+            agent,
+            environment: self.0.environment.with_overrides(&loaded.config.env),
+            conversation,
+        })
+    }
+
+    /// Waits until the program ends, by itself or because somebody wants that, and records it. Nothing
+    /// of it runs then, unless it left its process group and its session.
+    async fn run_to_its_end(&self, project: &ProjectName, running: Running<'_>) {
+        let Running {
+            program,
+            process,
+            _trace,
+            mut screen,
+            trimmer,
+            mut record,
+            resumed,
+            _account,
+        } = running;
+        let supervisor = &self.0.supervisor;
+        let pgid = process.pgid;
+        let has_failed = tokio::select! {
+            biased;
+            exit = process.wait() => !exit.is_ok_and(|status| status.success()),
+            end = screen.until_over(Duration::MAX) => {
+                if let Err(error) = end {
+                    tracing::error!(%project, %error, "ending a lead");
+                }
+                false
+            }
+        };
+        program.set_ending();
+        let was_told = program.terminal.watch.end_session();
+        // The program cannot finish its exit while nobody reads its output.
+        let stopped = tokio::select! {
+            stopped = supervisor.stop(pgid) => stopped,
+            never = screen.forever() => match never {},
+        };
+        let groups = [pgid];
+        tokio::select! {
+            () = supervisor.left_to_shutdown(&groups) => {}
+            never = screen.forever() => match never {},
+        }
+        if let Err(error) = screen.finish() {
+            tracing::error!(%project, %error, "could not record the end of a session");
+        }
+        trimmer.finish().await;
+        match stopped {
+            Ok(()) => record.process = None,
+            // The next start stops it or is refused.
+            Err(error) => tracing::error!(%project, %error, "the program of a lead may still run"),
+        }
+        let is_known = match resumed {
+            Some(conversation) => {
+                let logs = self.0.nook.lead(project);
+                let says = self.blocking(move |_| says_it_is_lost(&conversation, &logs));
+                !(has_failed && says.await)
+            }
+            // An agent keeps nothing of a conversation without a message.
+            None => was_told,
+        };
+        if !is_known {
+            record.session = None;
+        }
+        if let Err(error) = self.write_lead(project, &record).await {
+            let error = describe(&error);
+            tracing::error!(%project, error, "could not record the end of a lead");
+        }
+    }
+
+    async fn write_lead(&self, project: &ProjectName, record: &Record) -> Result<(), Error> {
+        let (file, record) = (self.0.nook.lead_record(project), record.clone());
+        self.blocking(move |_| record.write(&file)).await
+    }
+
+    /// Stops what an earlier program of the lead of `project` has left as far as Nook knows. The caller
+    /// holds the seat, and no program runs that this daemon has started for it.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it can still run, because two would be in one conversation.
+    async fn stop_left(&self, project: &ProjectName) -> Result<(), Error> {
+        let project = project.clone();
+        let stopping = self.blocking(move |this| {
+            let nook = &this.0.nook;
+            let record = Record::read(&nook.lead_record(&project))?;
+            let ran = record.and_then(|record| record.process);
+            Ok::<_, Error>(ran.and_then(|ran| {
+                Handle::current().block_on(recovery::lead::stop_left(nook, &project, &ran))
+            }))
+        });
+        match stopping.await? {
+            None => Ok(()),
+            Some(why) => Err(Error::other(format!(
+                "its program of an earlier talk is not over, because {why}; Nook could not prove \
+                 that this is the program, or could not stop it; end it yourself and try again"
+            ))),
+        }
+    }
+}
+
+fn cannot_go_on(error: &Error) -> Error {
+    let error = describe(error);
+    Error::other(format!(
+        "{error}; `nook lead clear` gives up its conversation, so that a new one can begin"
+    ))
+}
+
+/// Whether the agent, which was to go on in `conversation`, says in its log that it does not know it.
+fn says_it_is_lost(conversation: &Conversation, logs: &Path) -> bool {
+    let resume = conversation.kind.and_then(|kind| kind.resume());
+    let printed = read_end(&task_log::agent_stdout(logs), PRINTED_LIMIT);
+    let said = resume.zip(printed.ok());
+    said.is_some_and(|(resume, (printed, _))| (resume.is_lost)(&conversation.session, &printed))
+}
+
+/// How `agent` starts as a lead in `dir`.
+fn lead_start(
+    agent: &config::Agent,
+    conversation: Option<&Conversation>,
+    dir: &Path,
+    logs: &Path,
+) -> Result<LeadStart, Error> {
+    let args = agent.interactive_args()?;
+    let Some(kind) = agent.kind else {
+        return Ok(LeadStart::unchanged(args));
+    };
+    let new = operation::new_uuid()
+        .map_err(|error| Error::failed("could not make an ID for the conversation", error))?;
+    let start = kind.lead(&LeadContext {
+        args,
+        dir,
+        files: &task_log::agent_files(logs),
+        conversation: match conversation {
+            Some(conversation) => nook_agent::Conversation::Resumed(&conversation.session),
+            None => nook_agent::Conversation::New(&new),
+        },
+        about: ABOUT,
+        asks_before: &ASKS_BEFORE.map(str::to_owned),
+    });
+    start.map_err(Error::other)
+}
+
+/// The program of `agent` with `args` in `dir`. There is no prompt, so what stands for one is left out.
+fn command_of(
+    agent: &config::Agent,
+    args: Vec<Arg>,
+    environment: &Environment,
+    project: &ProjectName,
+    dir: &Path,
+) -> Command {
+    let mut command = std::process::Command::new(&agent.command);
+    let args = args.into_iter().filter_map(|arg| match arg {
+        Arg::Nook(arg) => Some(arg),
+        Arg::User(arg) => (!arg.contains(PROMPT)).then_some(arg),
+    });
+    environment.apply_outside_tasks(&mut command, project);
+    command.args(args).env("TERM", TERM).current_dir(dir);
+    command.into()
 }
 
 #[cfg(test)]

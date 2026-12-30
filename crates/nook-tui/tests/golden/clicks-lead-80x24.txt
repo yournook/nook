@@ -1,7 +1,7 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 a.....................................................................bbb.aaa..a
 a..............................................................................a
-a..............................................................................a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
@@ -23,13 +23,13 @@ a..dddddddddddddddddddd.eeeeeeeeeeee...........................................a
 a..............................................................................a
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
-a click: bottom Message("The lead of shop is still there. i goes back to it."); tells the session 1; no lead
+a click: bottom Message("The lead of app is still there. i goes back to it."); tells the session 1; no lead
   wheel: 
 b click: help Some(Lead)
   wheel: 
 c click: selects Some(Agent)
   wheel: 
-d click: lead Beside, notes false from Some(0), scrolled 0
+d click: lead Beside, scrolled 0
   wheel: 
 e click: tells the session 1
   wheel: 

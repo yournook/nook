@@ -33,8 +33,7 @@ A drag over the text or over the reason above it [copies it](copying.md).
 - Of a patch over 64 MiB, only the beginning is shown.
 - `pulled while it ran` lists the branches that moved forward to what GitHub has, such as a `main` that you pulled, each with its old and new commit. They are [no reason to look at the task](../security-model.md#what-nook-protects).
 - `2 commits by you` lists [the commits that you added](by-hand.md) and that the gates have not seen. `in the worktree` says what is not committed, and what else is in the way.
-- `history  stopped 2 times` has [every stop and start](history.md) of the task. It is missing if the task has never stopped, unless [the lead](lead.md) added the task by itself.
-- If the first row begins with `reads`, the lead of a group made the task, and its agents [read other projects too](reach.md).
+- `history  stopped 2 times` has [every stop and start](history.md) of the task. It is missing if the task has never stopped.
 
 ## Why a task needs you
 

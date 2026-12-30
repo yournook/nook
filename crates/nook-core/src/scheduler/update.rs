@@ -99,7 +99,6 @@ impl Scheduler {
                 reason: reason.to_owned(),
                 runs: Runs::Update(update.clone()),
                 rule: None,
-                by_lead: None,
             };
             as_asked(task, history, again)
         })

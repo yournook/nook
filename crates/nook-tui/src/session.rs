@@ -10,7 +10,7 @@ use nook_client::{Connection, SessionWriter, Subscription, unexpected};
 use nook_core::account::AccountName;
 use nook_core::config::Kind;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{LeadKey, Response};
+use nook_core::protocol::Response;
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 
@@ -33,11 +33,11 @@ pub(crate) enum Command {
         task: TaskId,
         size: TerminalSize,
     },
-    /// Attach to the lead of a project or a group, whose program runs, in place of an earlier
+    /// Attach to the lead of a project, whose program runs, in place of an earlier
     /// session.
     OpenLead {
         number: u64,
-        lead: LeadKey,
+        project: ProjectName,
         size: TerminalSize,
     },
     /// Let the user sign in to a new account.
@@ -111,8 +111,15 @@ impl Sessions {
             ) => {
                 self.open(number, move |daemon| daemon.attach(project, task, size));
             }
-            (Command::OpenLead { number, lead, size }, _) => {
-                self.open(number, move |daemon| daemon.attach_lead(lead, size));
+            (
+                Command::OpenLead {
+                    number,
+                    project,
+                    size,
+                },
+                _,
+            ) => {
+                self.open(number, move |daemon| daemon.attach_lead(project, size));
             }
             (
                 Command::SignIn {

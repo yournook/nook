@@ -5,7 +5,6 @@
 
 mod hook;
 mod lead;
-mod reads;
 mod resume;
 mod sandbox;
 mod transcript;
@@ -16,7 +15,7 @@ use serde_json::Value;
 use crate::text::short_line;
 use crate::usage::{NEAR, whole_percent};
 use crate::{
-    Adapter, AsLead, CheckRead, Hook, Limit, LimitKind, Login, ReachedLimit, Report, Resume,
+    Adapter, Hook, LeadContext, LeadStart, Limit, LimitKind, Login, ReachedLimit, Report, Resume,
     Sandbox, Start, StartContext, UsageQuery,
 };
 
@@ -123,10 +122,6 @@ impl Adapter for ClaudeCode {
         true
     }
 
-    fn reads_others(&self) -> Option<CheckRead> {
-        Some(reads::check)
-    }
-
     fn usage(&self) -> Option<UsageQuery> {
         Some(UsageQuery {
             args: &USAGE_ARGS,
@@ -145,8 +140,8 @@ impl Adapter for ClaudeCode {
         Some(resume::RESUME)
     }
 
-    fn lead(&self) -> Option<AsLead> {
-        Some(lead::LEAD)
+    fn lead(&self, context: &LeadContext<'_>) -> Result<LeadStart, String> {
+        lead::start(context)
     }
 
     fn reached_limit(&self, transcript: &[u8]) -> Option<ReachedLimit> {

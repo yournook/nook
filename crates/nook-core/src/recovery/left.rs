@@ -16,9 +16,8 @@
 //! never came to its agent [is tried again](crate::limit_wait::start). A Verifying
 //! task becomes an Error if its checks cannot run again as they were, and nothing is committed here.
 
-use std::cell::{Cell, LazyCell};
+use std::cell::LazyCell;
 use std::path::Path;
-use std::time::{Duration, Instant};
 
 use super::REASON;
 use super::kept::{Kept, StopOf};
@@ -32,7 +31,6 @@ use crate::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::pull_request::BaseBranch;
-use crate::reach::compare::{self, CloneRead, MAY_STILL_RUN};
 use crate::recheck;
 use crate::refs::{self, Snapshot, why_not_compared};
 use crate::store::EventStore;
@@ -46,10 +44,6 @@ use crate::worktree::has_worktree;
 /// daemon, for example because they need all of the memory.
 const MAX_RESTARTS: u32 = 3;
 
-/// Why a clone was not compared if other tasks took all of the time for that.
-const NO_TIME: &str = "Nook was started again, and the clones that other tasks could read took all \
-                       of the time for that";
-
 /// A task that an earlier daemon left active, after its process group was stopped.
 pub(super) struct Left<'a> {
     pub(super) nook: &'a NookDir,
@@ -59,17 +53,12 @@ pub(super) struct Left<'a> {
     pub(super) task: &'a Task,
     /// That a process of it may still run, if so. No other run may start then.
     pub(super) still_runs: Option<String>,
-    /// Whether that may be so of its agent. It can still change the clones of other projects then, and
-    /// where the remote is. To find that out can take seconds, and hardly any task needs it, so nobody asks
+    /// Whether that may be so of its agent. It can still change where the remote is then. To find that out can take seconds, and hardly any task needs it, so nobody asks
     /// before the answer matters. What the agent can change is trusted only as it is after the answer.
     pub(super) agent_may_run: LazyCell<bool, Box<dyn FnOnce() -> bool + 'a>>,
     /// Whether the caller settles it again after an error of the store, which can be over soon.
     /// Otherwise such an error counts as one of the comparison, so that the task ends.
     pub(super) is_repeated: bool,
-    /// How long the clones of other projects may still be looked at. All tasks of one start of the
-    /// daemon share it, because somebody waits for that, and one disk that does not answer can hold
-    /// up each of them.
-    pub(super) patience: &'a Cell<Duration>,
     /// The environment with which the remote is asked whether a branch that moved was only pulled.
     /// `None` if a daemon starts, which would wait for the answer.
     pub(super) asks_with: Option<&'a Environment>,
@@ -108,9 +97,7 @@ impl Left<'_> {
                     ended,
                     stopped,
                     stopped_too: _,
-                    others,
                 } = kept;
-                self.compare_others(store, &others)?;
                 // Its checks would run again and again otherwise, if the stop could not be kept.
                 let stopped = store.stopped_here(self.task.id).or(stopped);
                 (Ok(read), ended, stopped)
@@ -172,47 +159,6 @@ impl Left<'_> {
     fn reopen(&self) -> Result<TaskGit, Error> {
         let index = self.nook.task_index(self.project, self.task.id);
         TaskGit::reopen_as_it_is(self.task.id, self.git_dir, &self.task.worktree, index)
-    }
-
-    /// Records which clones of other projects are not as they were when the agent started that could
-    /// read them, unless that was done after it had ended. While the agent [may
-    /// run](Self::agent_may_run), nobody looks at them, and they count as not known. So do those that
-    /// are not compared here, once the task ends, see
-    /// [`uncompared`](crate::task::history::History::uncompared).
-    ///
-    /// # Errors
-    ///
-    /// Fails with an error of the store if the caller [repeats](Self::is_repeated) this.
-    fn compare_others(&self, store: &mut EventStore, others: &[CloneRead]) -> Result<(), Error> {
-        let mut compare = || {
-            if !others.is_empty() && !store.history(self.task.id)?.uncompared.is_empty() {
-                // Not in the time for the clones, because it says nothing about their disks.
-                let may_run = *self.agent_may_run;
-                let (left, start) = (self.patience.get(), Instant::now());
-                let changed = if may_run {
-                    compare::not_compared(others.to_vec(), MAY_STILL_RUN)
-                } else if left.is_zero() {
-                    compare::not_compared(others.to_vec(), NO_TIME)
-                } else {
-                    compare::compare(self.nook, others.to_vec(), left)
-                };
-                self.patience.set(left.saturating_sub(start.elapsed()));
-                store.record_repos_compared(self.task.id, changed)?;
-            }
-            Ok(())
-        };
-        match compare() {
-            Err(error) if !self.is_repeated => {
-                tracing::error!(
-                    project = self.project.as_str(),
-                    task = %self.task.id,
-                    error = describe(&error),
-                    "could not record what changed in the clones of other projects"
-                );
-                Ok(())
-            }
-            compared => compared,
-        }
     }
 
     /// Records the refs and the settings that changed since the last run of the task `read` them,

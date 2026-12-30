@@ -1,10 +1,9 @@
-//! Going through everything below a directory that a task can change at any time.
+//! Looking for a name below a directory that a task can change at any time.
 //!
 //! Each directory is opened from the one that has it, without following a link. How deep they are
 //! costs neither open files nor the stack of the thread, see [`Descent`].
 
 use std::ffi::{CStr, CString};
-use std::ops::ControlFlow;
 use std::os::fd::OwnedFd;
 
 use rustix::fs::{Dir, FileType, Mode, openat};
@@ -13,61 +12,39 @@ use rustix::io::Errno;
 use crate::delete::NO_LINK;
 use crate::descent::Descent;
 
-/// What is met on the way.
-pub(crate) enum Seen<'a> {
-    /// The entry `name` of the directory `parent`.
-    Entry { parent: &'a OwnedFd, name: &'a CStr },
-    /// Something in the directory cannot be read, or it is not there any more, so that nobody knows
-    /// what became of what it has.
-    Failed(Errno),
-}
-
 /// A directory that was met and not read yet, or something that can be one.
-struct Unread<T> {
-    name: CString,
-    kind: FileType,
-    /// What `look` has returned for it.
-    of: T,
-}
+type Unread = (CString, FileType);
 
-/// Goes through everything below `dir`. `look` gets what is met, with what it has returned for the
-/// directory that has it, or `of` for `dir` itself. A directory for which it returns `None` is left
-/// out. If it breaks, this ends.
-pub(crate) fn walk<T: Copy>(
-    dir: &OwnedFd,
-    of: T,
-    look: &mut impl FnMut(T, Seen<'_>) -> ControlFlow<(), Option<T>>,
-) -> ControlFlow<()> {
+/// Whether anything below `dir` has this `name`.
+///
+/// # Errors
+///
+/// Fails if something there cannot be read, or is not there any more.
+pub(crate) fn is_below(dir: &OwnedFd, name: &CStr) -> Result<bool, Errno> {
     let mut way = Descent::new(dir);
+    let Some(first) = read(dir, name)? else {
+        return Ok(true);
+    };
     // Those of each directory on the way, from `dir` on.
-    let mut unread = vec![read(dir, of, look)?];
+    let mut unread = vec![first];
     while let Some(here) = unread.last_mut() {
-        let Some(Unread { name, kind, of }) = here.pop() else {
+        let Some((next, kind)) = here.pop() else {
             unread.pop();
             way.leave();
             continue;
         };
-        let opened = way.here().map_err(|error| (error, false)).and_then(|here| {
-            openat(here, &name, NO_LINK, Mode::empty())
-                .map_err(|error| (error, is_no_directory(kind, error)))
-        });
-        match opened {
-            Ok(inside) => {
-                let inner = read(&inside, of, look)?;
-                match way.enter(&name, inside) {
-                    Ok(()) => unread.push(inner),
-                    Err(error) => {
-                        look(of, Seen::Failed(error))?;
-                    }
-                }
-            }
-            Err((_, true)) => {}
-            Err((error, false)) => {
-                look(of, Seen::Failed(error))?;
-            }
-        }
+        let inside = match openat(way.here()?, &next, NO_LINK, Mode::empty()) {
+            Ok(inside) => inside,
+            Err(error) if is_no_directory(kind, error) => continue,
+            Err(error) => return Err(error),
+        };
+        let Some(inner) = read(&inside, name)? else {
+            return Ok(true);
+        };
+        way.enter(&next, inside)?;
+        unread.push(inner);
     }
-    ControlFlow::Continue(())
+    Ok(false)
 }
 
 /// Whether the `error` of opening something as a directory only says that it is none. Not every
@@ -76,43 +53,22 @@ fn is_no_directory(kind: FileType, error: Errno) -> bool {
     kind == FileType::Unknown && [Errno::NOTDIR, Errno::LOOP].contains(&error)
 }
 
-/// Shows `look` what is in `dir`, and returns what can be a directory of that.
-fn read<T: Copy>(
-    dir: &OwnedFd,
-    of: T,
-    look: &mut impl FnMut(T, Seen<'_>) -> ControlFlow<(), Option<T>>,
-) -> ControlFlow<(), Vec<Unread<T>>> {
+/// What in `dir` can be a directory, or `None` if something in it has the name `wanted`.
+fn read(dir: &OwnedFd, wanted: &CStr) -> Result<Option<Vec<Unread>>, Errno> {
     let mut inner = Vec::new();
-    let entries = match Dir::read_from(dir) {
-        Ok(entries) => entries,
-        Err(error) => {
-            look(of, Seen::Failed(error))?;
-            return ControlFlow::Continue(inner);
-        }
-    };
-    for entry in entries {
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(error) => {
-                look(of, Seen::Failed(error))?;
-                break;
-            }
-        };
+    for entry in Dir::read_from(dir)? {
+        let entry = entry?;
         let name = entry.file_name();
-        if [c".", c".."].contains(&name) {
-            continue;
+        if name == wanted {
+            return Ok(None);
         }
-        let below = look(of, Seen::Entry { parent: dir, name })?;
         let kind = entry.file_type();
-        if matches!(kind, FileType::Directory | FileType::Unknown) {
-            inner.extend(below.map(|of| Unread {
-                name: name.to_owned(),
-                kind,
-                of,
-            }));
+        if ![c".", c".."].contains(&name) && matches!(kind, FileType::Directory | FileType::Unknown)
+        {
+            inner.push((name.to_owned(), kind));
         }
     }
-    ControlFlow::Continue(inner)
+    Ok(Some(inner))
 }
 
 #[cfg(test)]

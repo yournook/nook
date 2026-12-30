@@ -36,7 +36,7 @@ pub use answers::{Allow, Change, FixedGh, assert_malformed_answers_refused};
 pub use cli::{Cli, FakeCli};
 pub use copied::Original;
 pub use git::{git, isolate_git, worktree_paths};
-pub use github::{CountedIssue, FakeGitHub, FakeJob, LabeledIssue, Merge, SaidLater};
+pub use github::{FakeGitHub, FakeJob, LabeledIssue, Merge, SaidLater};
 pub use golden::assert_golden;
 pub use home::TempHome;
 #[cfg(not(target_os = "linux"))]

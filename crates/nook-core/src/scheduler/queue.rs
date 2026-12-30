@@ -36,7 +36,7 @@ impl Scheduler {
             let mut store = this.open_store(&project)?;
             if let Some(name) = &change.agent {
                 let history = store.history(id)?;
-                this.ensure_can_have(&project, &store.task(id)?, &history, name)?;
+                this.ensure_can_have(&project, &history, name)?;
                 if let Some(conversation) = history.goes_on_in()
                     && conversation.agent != *name
                 {
@@ -55,18 +55,16 @@ impl Scheduler {
         .await
     }
 
-    /// Fails unless the run for which `task` waits, whose history that is, can have the agent
+    /// Fails unless the run for which a task of `project` waits, whose history that is, can have the agent
     /// `name`. Whether it knows the conversation in which the run is to go on is not looked at.
     pub(super) fn ensure_can_have(
         &self,
         project: &ProjectName,
-        task: &Task,
         history: &History,
         name: &str,
     ) -> Result<(), Error> {
         let (_, loaded) = load_project(&self.0.nook, project)?;
         let agent = loaded.config.agent(Some(name))?;
-        task.check_reach(project, agent)?;
         if history.talks() {
             agent.check_interactive(history.prompt().is_some())
         } else {

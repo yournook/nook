@@ -39,17 +39,12 @@ pub(crate) fn all() -> Samples {
         call: text("toolu_1"),
         end,
     });
-    let said = [Said::Started, Said::Interrupted]
-        .into_iter()
-        .chain(asks)
-        .chain(ends);
-    let said = said.chain([Said::Ends]);
+    let said = [Said::Started].into_iter().chain(asks).chain(ends);
     let requests = said.map(|said| Request::HearAgent {
         secret: text("5ec7e7"),
         message: Message {
             session: Some(text("caca5620")),
             transcript: Some("/u/caca5620.jsonl".into()),
-            text: None,
             said,
         },
     });

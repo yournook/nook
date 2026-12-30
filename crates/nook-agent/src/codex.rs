@@ -3,15 +3,13 @@
 
 mod args;
 mod hook;
-mod lead;
 mod message;
 mod resume;
 mod sandbox;
 mod usage;
 
 use crate::{
-    Adapter, Arg, AsLead, CheckRead, Hook, Login, ReachedLimit, Resume, Sandbox, Start,
-    StartContext, UsageQuery,
+    Adapter, Arg, Hook, Login, ReachedLimit, Resume, Sandbox, Start, StartContext, UsageQuery,
 };
 
 const TEMPLATE: &str = include_str!("codex/template.toml");
@@ -73,9 +71,6 @@ impl Adapter for Codex {
         if let Some(wanted) = context.sandbox {
             added.extend(sandbox::turn_on(&mut user, wanted, context)?);
         }
-        if context.is_lead {
-            added.extend(lead::settings(context)?);
-        }
         let resumed = resume::split(&mut user, context)?;
         let mut args = args::put_in(user, added);
         let session = resumed.map(|(session, rest)| {
@@ -88,7 +83,6 @@ impl Adapter for Codex {
             args,
             files: vec![file],
             if_unheard: Some(if_unheard),
-            doubt: hook::not_trusted(context)?,
             session,
             printed: resume::printed(context),
             ..Start::default()
@@ -103,22 +97,12 @@ impl Adapter for Codex {
         Some(resume::RESUME)
     }
 
-    fn lead(&self) -> Option<AsLead> {
-        Some(lead::LEAD)
-    }
-
     fn hook(&self) -> Option<Hook> {
         Some(hook::HOOK)
     }
 
     fn has_sandbox(&self) -> bool {
         true
-    }
-
-    /// Its sandbox lets commands read every file and write only to what is open, so nothing is
-    /// added for a directory, and one that is open is refused. `--add-dir` would open it.
-    fn reads_others(&self) -> Option<CheckRead> {
-        Some(sandbox::check_read)
     }
 
     fn usage(&self) -> Option<UsageQuery> {

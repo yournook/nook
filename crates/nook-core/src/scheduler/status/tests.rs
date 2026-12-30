@@ -3,14 +3,10 @@
 
 use std::fs;
 
-use nook_agent::Kind;
-
 use crate::cause::ActionKind::{CorrectSettings, Drop, Fix, Recheck, Retry, Wait};
 use crate::cause::{Action, CauseKind};
-use crate::check::event::samples::sample_result;
 use crate::error::describe;
 use crate::event::{StateChanged, TaskCreated};
-use crate::reach::event::samples::sample_reach;
 use crate::scheduler::fixture::App;
 use crate::store::fixture::{created, update_events};
 use crate::task::TaskState;
@@ -83,49 +79,6 @@ async fn an_agent_that_the_settings_do_not_have_anymore_is_named() {
     assert!(told[0].does.starts_with(says), "{}", told[0].does);
 }
 
-/// The agent is in the settings, but it cannot be kept from changing the other projects that the
-/// task reads.
-#[tokio::test]
-async fn an_agent_that_cannot_read_the_other_projects_of_the_task_is_named() {
-    let app = App::new(FAILS);
-    let mut store = app.open_store();
-    let task = store.create_task(|_| TaskCreated {
-        prompt: Some("a prompt".to_owned()),
-        reach: Some(sample_reach()),
-        ..created("nook/1")
-    });
-    let id = task.unwrap().id;
-    for (from, trigger) in [
-        (TaskState::Preparing, Trigger::PreparationSucceeded),
-        (TaskState::Running, Trigger::AgentSucceeded),
-        (TaskState::Verifying, Trigger::CheckFailed),
-    ] {
-        if trigger == Trigger::CheckFailed {
-            store.record_check(id, sample_result()).unwrap();
-        }
-        let change = StateChanged::new(from, trigger, "test".to_owned()).unwrap();
-        store.change_state(id, change).unwrap();
-    }
-
-    let tasks = app.scheduler.tasks(&app.project).await.unwrap();
-    let told = &tasks[0].needs_you.as_ref().unwrap().actions;
-
-    let kinds: Vec<_> = told.iter().map(|it| it.kind).collect();
-    // It has no commit that the gates could check again.
-    assert_eq!(kinds, [CorrectSettings, Drop]);
-    // In the words with which Nook refuses both.
-    let (scheduler, project) = (&app.scheduler, || app.project.clone());
-    let retry = scheduler.retry(project(), id, None, None).await;
-    let plan = scheduler.plan_fix(project(), id, 0).await.unwrap();
-    let (faults, prompt) = (plan.faults(), "fix it".to_owned());
-    let fix = scheduler.fix(project(), id, faults, prompt, plan.as_of, None);
-    for refused in [retry, fix.await] {
-        let why = describe(&refused.unwrap_err());
-        assert!(why.contains("cannot be given the repositories"), "{why}");
-        assert_eq!(told[0].does, format!("correct the settings of Nook: {why}"));
-    }
-}
-
 /// Such a task has a retry only with the `interactive_args` of its agent.
 #[tokio::test]
 async fn an_agent_that_cannot_talk_anymore_is_named_for_a_task_that_was_created_to_talk() {
@@ -149,14 +102,6 @@ async fn an_agent_that_cannot_talk_anymore_is_named_for_a_task_that_was_created_
     assert!(why.contains("interactive_args"), "{why}");
     let says = format!("correct the settings of Nook: {why}");
     assert_eq!(told[0].does, says);
-}
-
-/// So a resume that is possible is never refused because of what the task reads. A kind for which
-/// this is not so needs a look at that in [`InTheWay`](crate::cause::InTheWay).
-#[test]
-fn every_kind_of_agent_that_can_be_resumed_can_read_other_projects() {
-    let mut resumed = Kind::all().filter(|kind| kind.resume().is_some());
-    assert!(resumed.all(|kind| kind.reads_others().is_some()));
 }
 
 #[tokio::test]

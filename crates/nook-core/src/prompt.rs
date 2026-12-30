@@ -29,9 +29,6 @@ use crate::task::{Task, TaskId, TaskState};
 /// settings of the agent put around it.
 pub const LONGEST_TEXT: usize = 120 * 1024;
 
-/// How many bytes one argument of a program can have on Linux, with the zero at its end.
-const ARGUMENT: usize = 128 * 1024;
-
 /// How many texts the user can write before the headings that they get count too. So many
 /// headings are in the rest.
 const FREE_HEADINGS: usize = 16;
@@ -240,11 +237,6 @@ impl History {
         }
         Ok(())
     }
-}
-
-/// Whether a program can start with `args` once `text` is in each place of the prompt.
-pub(crate) fn fits_in(args: &[String], text: &str) -> bool {
-    { args.iter() }.all(|arg| arg.replace(PROMPT, text).len() < ARGUMENT)
 }
 
 /// Refuses `new` if an agent cannot get it after the `earlier` texts.

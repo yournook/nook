@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
-use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -14,15 +13,6 @@ use crate::{
 const NEW: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
 
 fn started(args: &[&str], worktree: &Path) -> Result<Start, String> {
-    started_and_asked(args, worktree, None)
-}
-
-/// Like [`started`], for an agent that asks before it ends if there is a limit for that.
-fn started_and_asked(
-    args: &[&str],
-    worktree: &Path,
-    before_end: Option<Duration>,
-) -> Result<Start, String> {
     let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
     start(&StartContext {
         args: &args,
@@ -31,30 +21,10 @@ fn started_and_asked(
         of_user: None,
         temporary: None,
         worktree,
-        reads: &[],
         files: Path::new("/n/files"),
         nook: Path::new("/it's/nook"),
         conversation: Conversation::New(NEW),
-        before_end,
-        is_lead: false,
     })
-}
-
-#[test]
-fn it_asks_before_it_ends_only_if_nook_wants_that_and_no_failure_keeps_it() {
-    let own = r#"{"hooks":{"Stop":[1]}}"#;
-    let hooks_at_end = |limit| {
-        let start = started_and_asked(&["--settings", own], Path::new("/w"), limit).unwrap();
-        let mut settings: Value = serde_json::from_str(&start.files[0].1).unwrap();
-        settings["hooks"]["Stop"].take()
-    };
-    assert_eq!(hooks_at_end(None), json!([1]));
-    let command = r"'/it'\''s/nook' hook claude-code --at-end --limit-ms 330000 || exit 1";
-    let hook = json!({ "type": "command", "command": command, "timeout": 335 });
-    assert_eq!(
-        hooks_at_end(Some(Duration::from_secs(330))),
-        json!([1, { "hooks": [hook] }])
-    );
 }
 
 /// The arguments of the user that are left, and the settings that Claude Code gets.
@@ -189,24 +159,19 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
     };
     for (event, said) in [
         ("SessionStart", Said::Started),
-        ("UserPromptSubmit", Said::Prompted),
         ("PreToolUse", asks),
         ("PostToolUse", ended(OperationEnd::Succeeded)),
         ("PostToolUseFailure", ended(OperationEnd::Failed)),
-        ("Stop", Said::Ends),
-        ("StopFailure", Said::Ends),
-        ("Interrupt", Said::Interrupted),
     ] {
         let input = json!({
             "session_id": "s", "transcript_path": "/t/s.jsonl", "cwd": "/w",
             "hook_event_name": event, "tool_name": "Read",
             "tool_input": { "file_path": "/w/a" }, "tool_use_id": "t1",
-            "tool_response": "the content", "prompt": "1 3",
+            "tool_response": "the content",
         });
         let message = Message {
             session: Some("s".to_owned()),
             transcript: Some("/t/s.jsonl".into()),
-            text: (said == Said::Prompted).then(|| "1 3".to_owned()),
             said,
         };
         assert_eq!(
@@ -214,70 +179,6 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
             Ok(message),
             "{event}"
         );
-    }
-}
-
-/// The daemon needs only what a person can choose with. A text that was cut off is never only numbers.
-#[test]
-fn a_message_goes_to_nook_only_with_its_beginning_and_also_without_a_text() {
-    let long = "1".repeat(201);
-    for (prompt, text) in [
-        (json!("1".repeat(200)), Some("1".repeat(200))),
-        (json!(long), Some("1".repeat(200) + "…")),
-        (json!(1), None),
-        (Value::Null, None),
-    ] {
-        let input = json!({ "hook_event_name": "UserPromptSubmit", "prompt": prompt });
-        let message = (HOOK.read)(input.to_string().as_bytes()).unwrap();
-        assert_eq!((message.text, message.said), (text, Said::Prompted));
-    }
-    let message = (HOOK.read)(br#"{"hook_event_name":"UserPromptSubmit"}"#).unwrap();
-    assert_eq!((message.text, message.said), (None, Said::Prompted));
-}
-
-#[test]
-fn only_the_question_with_answers_to_choose_from_asks_the_user() {
-    for (tool, asks) in [
-        ("AskUserQuestion", true),
-        ("Monitor", false),
-        ("Bash", false),
-    ] {
-        let operation = read(tool, &json!({ "command": "ls" }));
-        let question = read(tool, &json!({ "questions": [] }));
-        assert!(!operation.unwrap().asks_user(), "{tool}: it is a command");
-        assert_eq!(question.is_ok_and(|it| it.asks_user()), asks, "{tool}");
-    }
-}
-
-/// Otherwise Nook could end a lead that waits for its other subagents.
-#[test]
-fn a_subagent_that_failed_does_not_end_the_turn_of_the_agent() {
-    let input = json!({
-        "session_id": "s", "hook_event_name": "StopFailure", "error": "rate_limit",
-        "agent_id": "a09dbda1601451ebc", "agent_type": "general-purpose",
-    });
-    let said = (HOOK.read)(input.to_string().as_bytes()).unwrap().said;
-    let needs_answer = false;
-    assert_eq!(said, Said::Notifies { needs_answer });
-}
-
-#[test]
-fn only_a_notification_for_a_permission_says_that_an_answer_is_needed() {
-    for (kind, needs_answer) in [
-        (json!("permission_prompt"), true),
-        (json!("idle_prompt"), false),
-        (json!(null), false),
-        (json!(["permission_prompt"]), false),
-    ] {
-        let mut input = json!({
-            "session_id": "s", "hook_event_name": "Notification",
-            "message": "Claude needs your permission", "notification_type": kind,
-        });
-        let said = |input: &Value| (HOOK.read)(input.to_string().as_bytes()).unwrap().said;
-        assert_eq!(said(&input), Said::Notifies { needs_answer }, "{kind}");
-        input.as_object_mut().unwrap().remove("notification_type");
-        let needs_answer = false;
-        assert_eq!(said(&input), Said::Notifies { needs_answer });
     }
 }
 

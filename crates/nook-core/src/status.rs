@@ -25,7 +25,6 @@ use crate::event::{
 use crate::file_plan::PlaceInFile;
 use crate::fix::Fault;
 use crate::issue::Issue;
-use crate::lead::event::ByLead;
 use crate::limit::{self, GateLimit};
 use crate::next_start::StartReport;
 use crate::note::{self, LastMessage};
@@ -36,7 +35,6 @@ use crate::pull_request::{
     RuleReport,
 };
 use crate::queue::{Priority, Turn};
-use crate::reach::{Reach, RepoChanged, ReposGiven};
 use crate::requests::AskedPart;
 pub use crate::resume::IfResumed;
 use crate::store::EventStore;
@@ -134,11 +132,6 @@ pub struct TaskDetails {
     /// The files that the user expects the task to change, or empty if the user
     /// gave no scope.
     pub scope: Vec<PathPattern>,
-    /// The projects that its agents can read, or `None` if that is only its own.
-    pub reach: Option<Reach>,
-    /// The lead that made the task, or `None` if no lead did.
-    #[serde(default)]
-    pub by_lead: Option<Box<ByLead>>,
     /// The whole text that the agent got in its last run, once it was started with
     /// one.
     pub agent_prompt: Option<String>,
@@ -398,12 +391,6 @@ pub struct AgentReport {
     /// Whether the agent has started, and is of a kind that can have several accounts. Without an
     /// `account`, it works with the one that it finds by itself then.
     pub has_account: bool,
-    /// The repositories of the other projects of the [reach](TaskDetails::reach) as Nook found
-    /// them for the agent. `None` for a task that reads only its own project, and until then.
-    pub repositories: Option<ReposGiven>,
-    /// Those of the `repositories` that were not as before when the agent had ended, or of which
-    /// Nook does not know that. `None` until it has compared them.
-    pub repositories_changed: Option<Vec<RepoChanged>>,
     /// Whether the task was resumed with this run, by the user, by an automatic retry, or by Nook
     /// after a usage limit, so that the agent was to go on in the conversation that it had.
     pub resumed: bool,
@@ -505,8 +492,6 @@ impl AgentReport {
             agent,
             account: None,
             has_account: false,
-            repositories: None,
-            repositories_changed: None,
             resumed: false,
             prompt,
             agent_prompt: None,
@@ -727,8 +712,6 @@ pub(crate) fn outline(task: Task, logs: &Path, history: History) -> TaskDetails 
         settled_in_run: (found.run != runs).then_some(found.run),
         cannot_resume: None,
         if_resumed: None,
-        reach: task.reach.clone(),
-        by_lead: task.by_lead.clone(),
         task: task.into(),
         agent,
         interactive,

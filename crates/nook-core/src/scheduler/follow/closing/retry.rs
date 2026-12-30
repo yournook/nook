@@ -97,6 +97,5 @@ fn by_the_comment(
         reason: done_again(rule),
         runs: Runs::Agent(retry, (Trigger::Fix, Trigger::FixAtLimit), GoesOn::No),
         rule: Some(Box::new(rule.clone())),
-        by_lead: None,
     })
 }

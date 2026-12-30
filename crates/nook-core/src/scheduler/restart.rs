@@ -10,10 +10,6 @@ use super::{Running, Scheduler};
 /// How often a daemon that is to start again looks whether something is still active.
 const LOOK_AGAIN: Duration = Duration::from_millis(200);
 
-/// What a person is told whose lead waited for them then.
-const END_OF_LEADS: &str = "Nook ended the program of the lead, because its daemon started again \
-                            after an update.";
-
 impl Running {
     /// Whether a stop would interrupt nothing: no task, no clean or drop, and no push.
     fn is_idle(&mut self) -> bool {
@@ -32,9 +28,8 @@ impl Scheduler {
 
     /// Waits until a restart is planned and nothing is active, and closes the scheduler in
     /// that moment, so that no task starts after it. Queued tasks start until then, and the
-    /// next daemon goes on with the others. A lead in the middle of a turn counts as active,
-    /// also if it asks the person something, but not [for ever](crate::lead::decide::InTurn::Unclear).
-    /// One that is done ends.
+    /// next daemon goes on with the others. A lead whose screen shows that it works counts as
+    /// active, and the others end.
     pub(crate) async fn closed_to_restart(&self) {
         self.0.restart.notified().await;
         while !self.close_if_idle() {
@@ -44,9 +39,9 @@ impl Scheduler {
 
     fn close_if_idle(&self) -> bool {
         let mut running = self.running();
-        // The leads come last, because those that are done end with that.
-        let is_idle = running.as_mut().is_none_or(Running::is_idle)
-            && self.0.leads.close_unless_busy(END_OF_LEADS);
+        // The leads come last, because those that are quiet end with that.
+        let is_idle =
+            running.as_mut().is_none_or(Running::is_idle) && self.0.leads.close_unless_busy();
         if is_idle {
             running.take();
         }

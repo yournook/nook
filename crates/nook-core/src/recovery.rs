@@ -20,10 +20,9 @@ mod left;
 mod teardown;
 pub(crate) mod unsaid;
 
-use std::cell::{Cell, LazyCell};
+use std::cell::LazyCell;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use tokio::runtime::Handle;
 
@@ -34,7 +33,6 @@ use crate::event::ProcessGroupStarted;
 use crate::git_step;
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
-use crate::reach::compare::LIMIT_IF_STOPPED;
 use crate::start_time::StartTime;
 use crate::store::EventStore;
 use crate::task::history::History;
@@ -170,7 +168,8 @@ async fn recover_with(
     let mut orphans = Vec::new();
     let mut trials = Vec::new();
     let mut projects = Vec::new();
-    for project in Registry::load(nook)?.projects() {
+    let registry = Registry::load(nook)?;
+    for project in registry.projects() {
         let trial = nook.trial(&project.name);
         match find_orphans(&trial, &project, |_| Whose::Trial, boot) {
             Ok(found) => trials.push(found),
@@ -193,14 +192,11 @@ async fn recover_with(
             ),
         }
     }
-    let mut leads = lead::find(nook, boot);
+    let mut leads = lead::find(nook, &registry, boot);
     let found = trials.iter_mut().chain(&mut orphans);
     let found = found.flat_map(|found| &mut found.groups);
-    let found = found.chain(leads.iter_mut().filter_map(|lead| lead.group.as_mut()));
+    let found = found.chain(&mut leads);
     stop(found.collect()).await;
-    for lead in leads {
-        lead.note(nook);
-    }
     // Before the trial is removed, which looks there for what still needs its temporary files.
     for mut trial in trials {
         for group in trial.groups {
@@ -213,7 +209,6 @@ async fn recover_with(
         discard_trial(nook, &project);
     }
     let mut to_check = Vec::new();
-    let patience = Cell::new(LIMIT_IF_STOPPED);
     for Orphans {
         project,
         git_dir,
@@ -250,7 +245,7 @@ async fn recover_with(
         }
         for found in settling {
             let id = found.task.id;
-            match settle(nook, &found, &mut store, &patience, None) {
+            match settle(nook, &found, &mut store, None) {
                 Ok(now) if now.state == TaskState::Verifying => {
                     to_check.push((project.clone(), id));
                 }
@@ -268,7 +263,7 @@ async fn recover_with(
 }
 
 /// Records in `store` what becomes of the active task that was `found`, after what may still run of it
-/// is recorded, and returns it as it is then. For `patience`, see [`Left::patience`].
+/// is recorded, and returns it as it is then.
 ///
 /// A daemon that starts has no time to ask the remote, and does not try again after an error of the store.
 /// A later caller does both, and gives the environment that it `asks_with`.
@@ -280,7 +275,6 @@ fn settle(
     nook: &NookDir,
     found: &OpenTask,
     store: &mut EventStore,
-    patience: &Cell<Duration>,
     asks_with: Option<&Environment>,
 ) -> Result<Task, Error> {
     let OpenTask {
@@ -300,7 +294,6 @@ fn settle(
         agent_may_run: LazyCell::new(Box::new(move || may_run)),
         still_runs,
         is_repeated: asks_with.is_some(),
-        patience,
         asks_with,
     };
     let now = left.settle(store)?;
@@ -374,7 +367,6 @@ pub(crate) fn record_kept_end(
         still_runs: None,
         agent_may_run: LazyCell::new(Box::new(|| ensure_over(task, started).is_err())),
         is_repeated: true,
-        patience: &Cell::new(LIMIT_IF_STOPPED),
         asks_with: Some(environment),
     };
     left.settle(store)?;

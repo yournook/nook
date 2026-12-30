@@ -187,11 +187,6 @@
         "over_at_ms": 1700010000123,
         "look_at": [
           {
-            "type": "from_lead",
-            "label": "app",
-            "text": "the network was away"
-          },
-          {
             "type": "log",
             "name": "test",
             "run": 2,
@@ -333,29 +328,6 @@
         "name": "api",
         "prompt": "Use the table"
       }
-    },
-    "reach": {
-      "group": "shop",
-      "projects": [
-        {
-          "name": "app",
-          "label": "app"
-        },
-        {
-          "name": "api-k3x9",
-          "label": "api"
-        },
-        {
-          "name": "web-m2p4",
-          "label": "web"
-        }
-      ]
-    },
-    "by_lead": {
-      "project": "app-k3x9",
-      "label": "app",
-      "conversation": 2,
-      "call": "toolu_01A"
     }
   }
 }

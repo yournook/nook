@@ -130,8 +130,8 @@ impl Engine {
                 task,
                 size,
             } => return Ok(Reply::Session(s.attach(project, task, size).await?)),
-            Request::AttachLead { lead, size } => {
-                return Ok(Reply::Session(s.attach_lead(lead, size).await?));
+            Request::AttachLead { project, size } => {
+                return Ok(Reply::Session(s.attach_lead(project, size).await?));
             }
             Request::WatchUsage => {
                 // The client says also elsewhere than in the dialog which login new agents use.
@@ -404,66 +404,17 @@ impl Engine {
                 s.start_project(project).await?;
                 Response::ProjectStop { stop: None }
             }
-            Request::StartLead { lead } => Response::Lead(s.start_lead(lead).await?),
-            Request::ShowLead { lead } => Response::Lead(s.show_lead(lead).await?),
-            Request::ListLeadTasks { lead, conversation } => {
-                let (tasks, unread) = s.lead_tasks(lead, conversation).await?;
-                Response::LeadTasks { tasks, unread }
+            Request::StartLead { project } => {
+                s.start_lead(project).await?;
+                Response::LeadStarted
             }
-            Request::ListLeads => Response::Leads {
-                leads: s.leads().await?,
+            Request::ClearLead { project } => Response::LeadCleared {
+                was_there: s.clear_lead(project).await?,
             },
-            Request::ClearLead { lead } => Response::LeadCleared(s.clear_lead(lead).await?),
-            Request::ReadLeadLog { lead, conversation } => {
-                return Ok(Reply::Text(s.read_lead_log(lead, conversation).await?));
+            Request::HearAgent { secret, message } => {
+                let answer = s.blocking(move |s| s.hooks().hear(&secret, message));
+                Response::OperationAnswered(answer.await?)
             }
-            Request::HearAgent { secret, message } => s.hear(secret, message).await?,
-            Request::AddLeadTask { secret, task } => {
-                Response::LeadTaskAdded(s.add_lead_task(&secret, task).await?)
-            }
-            Request::DraftLeadPlan { secret, plan } => {
-                Response::LeadPlan(s.draft_lead_plan(&secret, plan).await?)
-            }
-            Request::ReadLeadIssues { secret, issues } => Response::LeadAnswered {
-                text: s.read_lead_issues(&secret, issues).await?,
-            },
-            Request::SuggestLeadTasks { secret, list } => Response::LeadAnswered {
-                text: s.suggest_lead_tasks(&secret, list).await?,
-            },
-            Request::ReadStoppedTasks { secret, stopped } => Response::LeadAnswered {
-                text: s.read_stopped_tasks(&secret, stopped).await?,
-            },
-            Request::TakeSmallStep { secret, step } => Response::LeadAnswered {
-                text: s.take_small_step(&secret, step).await?,
-            },
-            Request::ShowLeadSuggestions { lead } => Response::LeadAnswered {
-                text: s.lead_suggestions(lead).await?,
-            },
-            Request::ShowLeadPlan {
-                lead,
-                conversation,
-                number,
-            } => Response::LeadPlan(s.lead_plan(lead, conversation, number).await?),
-            Request::LetLead {
-                lead,
-                issues,
-                small_things,
-            } => Response::LeadMay(s.let_lead(lead, issues, small_things).await?),
-            Request::AddLeadPlan {
-                lead,
-                conversation,
-                number,
-                read,
-                only_check,
-            } => {
-                s.add_lead_plan(lead, conversation, number, read, only_check)
-                    .await?
-            }
-            Request::TurnDownLeadPlan {
-                lead,
-                conversation,
-                number,
-            } => Response::LeadPlan(s.turn_down_lead_plan(lead, conversation, number).await?),
             Request::RestartDaemon => Response::RestartPlanned {
                 active_tasks: s.plan_restart(),
             },

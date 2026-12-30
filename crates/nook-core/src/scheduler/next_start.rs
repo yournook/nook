@@ -280,7 +280,6 @@ fn auto_retry(
         reason: "nook retried the task by itself".to_owned(),
         runs: Runs::Agent(retry, triggers, goes_on),
         rule: None,
-        by_lead: None,
     })
 }
 
@@ -312,7 +311,6 @@ fn after_limit(
         reason,
         runs: Runs::Agent(retry, triggers, goes_on),
         rule: None,
-        by_lead: None,
     })
 }
 

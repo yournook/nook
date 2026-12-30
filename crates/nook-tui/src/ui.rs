@@ -16,7 +16,6 @@ use crate::details::Pane;
 use crate::form::Row;
 use crate::help::Topic;
 use crate::keys::Press;
-use crate::may_form::Part;
 use crate::parts::{self, Button, Look, columns, cross};
 use crate::project_group::{Card, Entry};
 use crate::select::Place;
@@ -72,8 +71,6 @@ pub(crate) enum Does {
     Row(Row),
     /// Gives the group of a project the keys in its dialog, or else its name.
     GroupRow(bool),
-    /// Chooses what is at this place among what a lead may do.
-    LeadMay(Part, usize),
     /// Chooses the project of a new task by the number of its space.
     InProject(u64),
     /// Chooses an agent in a dialog.

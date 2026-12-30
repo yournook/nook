@@ -10,13 +10,11 @@ use crate::dependency::Blocker;
 use crate::event::{Decision, Retry};
 use crate::file_plan::FromFile;
 use crate::issue::Issue;
-use crate::lead::event::ByLead;
 use crate::limit::GateLimit;
 use crate::limit_wait::LimitStep;
 use crate::pattern::PathPattern;
 use crate::pull_request::AppliedRule;
 use crate::queue::Priority;
-use crate::reach::Reach;
 use crate::task::{StoppedBy, TaskId, TaskState, TaskTitle};
 
 /// The data of [`Event::TaskCreated`]. The task was created. Always the first event of a
@@ -69,12 +67,6 @@ pub struct TaskCreated {
     /// in the repository.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_file: Option<Box<FromFile>>,
-    /// The projects that its agent can read, if it is not only its own.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reach: Option<Reach>,
-    /// The lead that made the task, if no person did.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub by_lead: Option<Box<ByLead>>,
 }
 
 /// The data of [`Event::StateChanged`]. The task moved to another state.
@@ -298,14 +290,12 @@ pub(crate) mod samples {
     use crate::event::{Decider, Decision, Event, Retry, Verdict};
     use crate::file_plan::event::samples::sample_from_file;
     use crate::issue::event::samples::sample_blockers;
-    use crate::lead::event::samples::sample_by_lead;
     use crate::limit::GateLimit;
     use crate::protocol::Response;
     use crate::protocol::samples::fix::sample_faults;
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::sample_recorded;
     use crate::queue::Priority;
-    use crate::reach::event::samples::sample_reach;
     use crate::store::fixture::change;
     use crate::task::{TaskId, TaskState};
 
@@ -362,8 +352,6 @@ pub(crate) mod samples {
                     blocked_by: sample_blockers(),
                     priority: Priority::Low,
                     from_file: Some(sample_from_file()),
-                    reach: Some(sample_reach()),
-                    by_lead: Some(Box::new(sample_by_lead())),
                 }),
             ),
             sample_recorded(

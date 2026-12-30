@@ -69,7 +69,6 @@ mod prompt;
 mod pull_request;
 mod pulled;
 mod queue;
-mod reach;
 mod relations;
 mod rerun_ci;
 mod resume;
@@ -143,7 +142,6 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         interactive: false,
         talks: false,
         scope: Vec::new(),
-        reach: None,
         after: Vec::new(),
         held_back_by: Vec::new(),
         blocked_by: Vec::new(),
@@ -180,7 +178,6 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         rule_retries: Box::default(),
         issue: None,
         by_label: false,
-        by_lead: None,
         issue_change: IssueChange::default(),
         given_title: None,
         from_file: None,
@@ -387,8 +384,6 @@ pub(crate) fn results(overview: &Task) -> Results {
         agent: "claude".to_owned(),
         account: None,
         has_account: false,
-        repositories: None,
-        repositories_changed: None,
         resumed: false,
         prompt: overview.prompt.clone(),
         agent_prompt: overview.prompt.clone(),
@@ -407,8 +402,6 @@ pub(crate) fn results(overview: &Task) -> Results {
         interactive: false,
         prompt: overview.prompt.clone(),
         scope: Vec::new(),
-        reach: overview.reach.clone(),
-        by_lead: overview.by_lead.clone(),
         agent_prompt: overview.prompt.clone(),
         agent_runs: vec![run],
         asked: { overview.prompt.iter() }

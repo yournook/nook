@@ -9,7 +9,6 @@ use crate::Error;
 #[cfg(doc)]
 use crate::config::{OnFail, Protect, RiskLevel, RiskRule};
 use crate::event::{Event, RefChange};
-use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::task::TaskId;
 
@@ -83,8 +82,6 @@ pub enum Subject {
         /// The run, counted from 1.
         run: u32,
     },
-    /// The clone of another project that an agent could read.
-    Repository(ChangedRepository),
 }
 
 impl fmt::Display for Subject {
@@ -101,42 +98,7 @@ impl fmt::Display for Subject {
             Self::Refs { refs } => write!(f, "changed branches and tags ({})", refs.len()),
             Self::Note { run } => write!(f, "note of run {run}"),
             Self::Agent { run } => write!(f, "agent of run {run}"),
-            Self::Repository(repo) => f.write_str(&repo.naming(&repo.changed)),
         }
-    }
-}
-
-/// What a [`RepoChanged`](crate::reach::RepoChanged) says in the fewest words.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct ChangedRepository {
-    /// The run of the agent, counted from 1.
-    pub run: u32,
-    pub project: ProjectName,
-    /// What people called the project then.
-    pub label: String,
-    /// What is not as it was: first the settings and refs, then the files. At most 20.
-    pub changed: Vec<String>,
-    /// How many others there are.
-    pub more: usize,
-    /// Whether that is everything. Otherwise Nook could not compare the whole clone.
-    pub is_complete: bool,
-}
-
-impl ChangedRepository {
-    /// What it says with only the first of `changed`, which are written as `names`.
-    #[must_use]
-    pub fn naming(&self, names: &[String]) -> String {
-        let more = match self.changed.len().saturating_sub(names.len()) + self.more {
-            0 => String::new(),
-            more => format!(" and {more} more"),
-        };
-        let changed = names.join(", ") + &more;
-        let says = match (self.is_complete, changed.is_empty()) {
-            (true, _) => changed,
-            (false, false) => format!("{changed}, rest unknown"),
-            (false, true) => "not known what changed".to_owned(),
-        };
-        format!("{}: {says}", self.label)
     }
 }
 
@@ -240,9 +202,6 @@ pub enum SignalKind {
     EarlierTaskChanged,
     /// The base branch conflicts with the task, so the gates ran without its last changes.
     BaseConflict,
-    /// The clone of another project that an agent could read is not as it was before, or Nook does
-    /// not know that, and nobody has decided about the task since.
-    OtherRepositoryChanged,
 }
 
 impl SignalKind {
@@ -266,7 +225,7 @@ impl EventStore {
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use super::{ChangedRepository, MovedTest, Place, Signal, SignalKind, SignalsFound, Subject};
+    use super::{MovedTest, Place, Signal, SignalKind, SignalsFound, Subject};
     use crate::event::{Event, RefChange};
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
@@ -315,14 +274,6 @@ pub(crate) mod samples {
             }),
             Some(Subject::Note { run: 2 }),
             Some(Subject::Agent { run: 2 }),
-            Some(Subject::Repository(ChangedRepository {
-                run: 2,
-                project: "api-k3x9".parse().unwrap(),
-                label: "api".to_owned(),
-                changed: vec!["branch main".to_owned(), "notes.txt".to_owned()],
-                more: 2,
-                is_complete: true,
-            })),
         ];
         subjects
             .map(|subject| Signal {

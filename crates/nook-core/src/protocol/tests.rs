@@ -3,6 +3,7 @@ use std::path::Path;
 
 use nook_test_support::assert_golden;
 
+use super::Allowed;
 use super::samples::features;
 use super::{
     ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, Session, SessionInput, VERSION,
@@ -100,16 +101,16 @@ fn every_request_type_is_known() {
 /// "An agent cannot decide about tasks by mistake."
 #[test]
 fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
-    let mut for_agents = BTreeSet::new();
-    let mut for_people = BTreeSet::new();
+    let (mut for_agents, mut for_leads) = (BTreeSet::new(), BTreeSet::new());
+    let mut with_yes = BTreeSet::new();
     for request in sample_requests() {
         let json = serde_json::to_value(&request).unwrap();
-        let types = if request.is_for_agents() {
-            &mut for_agents
-        } else {
-            &mut for_people
-        };
-        types.insert(json["type"].as_str().unwrap().to_owned());
+        let name = json["type"].as_str().unwrap().to_owned();
+        match request.allowed() {
+            Allowed::ToAgents => drop(for_agents.insert(name)),
+            Allowed::ToLeads => drop(for_leads.insert(name)),
+            Allowed::WithYes(command) => drop(with_yes.insert((name, command))),
+        }
     }
 
     let expected = [
@@ -136,67 +137,26 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "refresh_usage",
         "list_accounts",
         "hear_agent",
-        // Only with the secret of a lead, which decides about them.
-        "add_lead_task",
-        "draft_lead_plan",
-        "read_lead_issues",
-        "suggest_lead_tasks",
-        "read_stopped_tasks",
-        "take_small_step",
     ];
     assert_eq!(for_agents, expected.map(str::to_owned).into());
-    for name in [
-        "run",
-        "decide_task",
-        "update_task",
-        "merge_pull_request",
-        "attach",
-        "plan_agreement",
+    let named: BTreeSet<_> = with_yes.iter().map(|(name, _)| name.as_str()).collect();
+    let expected = [
         "agree_to_issue",
-        "find_repositories",
-        "propose_project",
-        "add_project",
-        "rename_project",
-        "arrange_project",
-        "add_group",
-        "rename_group",
-        "remove_group",
-        "restart_daemon",
-        "add_account",
-        "use_account",
-        "rename_account",
-        "remove_account",
-        "start_lead",
-        "show_lead",
-        "attach_lead",
-        "list_leads",
-        "clear_lead",
-        "read_lead_log",
-        "show_lead_plan",
-        "add_lead_plan",
-        "turn_down_lead_plan",
-        "let_lead",
-    ] {
-        assert!(for_people.contains(name), "{name}: {for_people:?}");
+        "close_pull_request",
+        "decide_task",
+        "drop_task",
+        "merge_pull_request",
+        "run_all",
+    ];
+    assert_eq!(named, expected.into(), "{with_yes:?}");
+    // The others have only one way, which is the first or the second one.
+    for (name, commands) in [("decide_task", 2), ("run_all", 1)] {
+        let of_name: BTreeSet<_> = with_yes.iter().filter(|it| it.0 == name).collect();
+        assert!(of_name.len() >= commands, "{name}: {with_yes:?}");
     }
-}
-
-/// Protects `docs/lead.md#small-things`. A lead that asks the daemon directly has no word for these.
-#[test]
-fn a_lead_has_no_way_to_ask_for_what_only_a_person_does() {
-    let line = |step: &str| {
-        let line = serde_json::json!({
-            "type": "take_small_step", "secret": "5ec7e7", "call": "toolu_01", "task": 1,
-            "step": step, "reason": "a log says so",
-        });
-        line.to_string()
-    };
-    assert!(parse_request(line("retry").as_bytes()).is_ok());
-    for step in [
-        "approve", "reject", "merge", "drop", "stop", "answer", "allow", "recheck", "resume",
-    ] {
-        let refused = handle(&mut Session::Ready, &line(step));
-        assert_eq!(error_code(&refused), &ErrorCode::InvalidRequest, "{step}");
+    // Otherwise they only plan or add something.
+    for name in ["run_all", "run", "attach", "add_project"] {
+        assert!(for_leads.contains(name), "{name}: {for_leads:?}");
     }
 }
 

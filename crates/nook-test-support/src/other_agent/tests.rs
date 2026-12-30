@@ -17,7 +17,6 @@ fn its_hook_reads_and_answers_the_common_form() {
     let asks = Message {
         session: None,
         transcript: None,
-        text: None,
         said: Said::Asks {
             call: None,
             operation: Operation::Command { command },

@@ -109,10 +109,9 @@ impl Task {
         self.retries.next(self.state_since).or(resume)
     }
 
-    /// Whether Nook began the last run of the task by itself, or whether a lead began the one that
-    /// has not ended yet.
+    /// Whether Nook began the last run of the task by itself.
     pub(crate) fn is_begun_by_nook(&self) -> bool {
-        self.retries.began_last() || self.limit_wait.began_last() || self.retries.by_lead()
+        self.retries.began_last() || self.limit_wait.began_last()
     }
 
     /// Why Nook let the task wait for its start, if it did so by itself and the task still waits.

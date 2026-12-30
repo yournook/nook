@@ -33,7 +33,7 @@ cases=(
     push approve-itself no-hooks task-file project-stop issues skipped-go-test
     auto-retry same-gate limit prompt daemon-killed daemon-killed-again
     closed-pull-request issue-state plan-again removal space ssh groups
-    lead lead-group lead-plan lead-killed lead-by-itself by-hand by-hand-killed
+    lead lead-killed by-hand by-hand-killed
     conflict conflict-killed ui-settings
 )
 
@@ -415,15 +415,15 @@ close_screen() {
 
 needs_terminal() { command -v script >/dev/null || leave_out "there is no script"; }
 
-# talking_project <true or false>: the project `app`, with a lead, and an agent and a gate that work as
-# in `simple_project`. The argument says whether a pull request opens by itself.
+# talking_project: the project `app`, with a lead, and an agent and a gate that work as in
+# `simple_project`.
 talking_project() {
     simple_work
     fake_claude '. "$HOME/agent.sh"'
     claude_for_each
-    cat >"$HOME/nook.toml" <<EOF
+    cat >"$HOME/nook.toml" <<'EOF'
 [pull_request]
-auto = $1
+auto = false
 
 [[agent]]
 name = "claude"
@@ -434,7 +434,7 @@ interactive_args = ["--", "{prompt}"]
 
 [[gate]]
 name = "test"
-command = '. "\$HOME/gate.sh"'
+command = '. "$HOME/gate.sh"'
 EOF
     project app <"$HOME/nook.toml"
 }
@@ -442,45 +442,25 @@ EOF
 # claude_for_each: from now on, the fake Claude Code keeps what it knows of each task in a directory
 # of its own, $HOME/agent-<task>, so that several can run at once. As a lead, it is another fake.
 claude_for_each() {
-    local program
     {
-        printf '#!/bin/sh\ncase " $* " in *" --mcp-config "*) exec perl %q "$@" ;; esac\n' \
+        printf '#!/bin/sh\ncase " $* " in *" --append-system-prompt "*) exec perl %q "$@" ;; esac\n' \
             "$repo/crates/nook-test-support/lead.pl"
         printf 'agent="$HOME/agent-${PWD##*/}"\nmkdir -p "$agent"\ncp "$HOME/agent/calls.json" "$agent"\n'
         printf 'exec perl %q "$agent" "$@"\n' "$repo/crates/nook-test-support/claude.pl"
     } >"$HOME/bin/claude"
-    # Nook looks for them on Linux, because the sandbox of a lead needs them there.
-    for program in bwrap socat; do
-        printf '#!/bin/sh\n' >"$HOME/bin/$program"
-        chmod +x "$HOME/bin/$program"
-    done
 }
 
-# open_lead <text> [arguments of `nook lead`]: goes to the lead in a terminal, and waits until that
-# shows the text, which the lead has printed. Only then does it get every key.
+# open_lead <text>: goes to the lead in a terminal, and waits until that shows the text, which the
+# lead has printed. Only then does it get every key.
 open_lead() {
-    local text="$1"
-    shift
-    open_screen nook lead "$@"
-    wait_for shows "$text"
+    open_screen nook lead
+    wait_for shows "$1"
 }
 
-# lead_said <text> [arguments of `nook lead`]: whether the text was on the screen of the lead, in its
-# last conversation unless the arguments name another one.
-lead_said() {
-    local text="$1"
-    shift
-    [[ $# -gt 0 ]] || set -- log
-    nook lead "$@" | grep -F -- "$text"
-}
-
-# ask_lead <message> [arguments of `nook lead`]: types it for the lead in the terminal, and waits for
-# the answer.
+# ask_lead <message>: types it for the lead in the terminal, and waits for the answer.
 ask_lead() {
-    local message="$1"
-    shift
-    printf '%s\r' "$message" >&8
-    wait_for lead_said "answer to <$message>" "$@"
+    printf '%s\r' "$1" >&8
+    wait_for shows "answer to <$1>"
 }
 
 # leave_lead: ctrl+g and q in the terminal, which let the lead go on.
@@ -488,9 +468,6 @@ leave_lead() {
     printf '\007q' >&8
     close_screen
 }
-
-# shows_at_end <text>: whether it was drawn after the person had left the lead.
-shows_at_end() { shows "left the lead of " | sed 's/.*left the lead of //' | grep -F -- "$1"; }
 
 # The cases. Each function is called like its case, with `_` for `-`.
 
@@ -1698,10 +1675,7 @@ EOF
     expect_same "each project has the tasks of its own" \
         "$(nook status --json | jq -c '[.project_name, (.tasks | map(.id))]') $(of_app | jq '.tasks | length')" \
         '["web",[1]] 1'
-    # Only the lead of a group can make a task that reads more, and there is none yet.
     look 1
-    expect_json "a task in a group reads only its own project" \
-        '.reach == null and .agent_runs[0].repositories == null'
     expect_json "its agent was not told of the other one" "
         .agent_runs[0] | [.agent_prompt, .added.args[]] | any(contains(\"$HOME/app\")) | not"
 
@@ -1715,174 +1689,59 @@ EOF
 
 case_lead() {
     needs_terminal
-    talking_project true
-    fake_github
+    talking_project
     open_lead "is new"
-    ask_lead "task Retry failed uploads"
-    expect "the lead was told of the task that it made" \
-        lead_said "+ task 1 for app · Retry failed uploads · "
-    wait_for is_task 1 '.state == "passed" and .pull_request_status.state == "open"'
-    expect_json "the task says whose it is" \
-        '.by_lead | [.label, .conversation] == ["app", 1]'
-    expect_same "nobody else did anything for its pull request" \
-        "$(jq -r '[.head, .base, .title] | join(" ")' "$HOME/github/pulls/1.request")" \
-        "nook/1 main Retry failed uploads"
-    expect_same "which has the commit that passed" "$(on_github rev-parse nook/1)" \
-        "$(jq -r .commit <<<"$json")"
-    leave_lead
-    expect "at the end, the person reads what was made" \
-        shows_at_end "+ task 1 for app · Retry failed uploads · "
-
-    nook lead clear >"$HOME/cleared"
-    expect "the conversation is cleared" \
-        grep -F "cleared the conversation 1 with the lead of app" "$HOME/cleared"
-    expect "and can still be read" lead_said "answer to <task Retry failed uploads>" log 1
-    open_lead "is new"
-    ask_lead "run echo hello" log 2
-    nook lead log >"$HOME/log"
-    expect_same "the next one begins without it" "$(sed -n '/Retry/p' "$HOME/log")" ""
-    leave_lead
-    nook lead list >"$HOME/list"
-    expect_same "both are listed, and only the first one is over" \
-        "$(awk '{ print $1, /is over/ ? "over" : "goes on" }' "$HOME/list")" $'2 goes on\n1 over'
-    look 1
-    expect_json "the task of the first one is as before" \
-        '.state == "passed" and .by_lead.conversation == 1'
-    expect_same "nothing of the lead is in the project" "$(git status --porcelain)" ""
-}
-
-case_lead_group() {
-    needs_terminal
-    talking_project false
-    project web <"$HOME/nook.toml"
-    nook group add shop app web
-    open_lead "is new" --group shop
-    ask_lead "task Name the file" --group shop log
-    expect "without a project, the lead makes nothing and is told why" \
-        lead_said 'has to name the `project` of a task' --group shop log
-    ask_lead "task for web Name the file" --group shop log
-    leave_lead
+    ask_lead "run nook run 'Add a file'"
     wait_for_states "passed"
     look 1
-    expect_json "the task is in the project that the lead named" \
-        '.by_lead.label == "shop" and (.diff.files | map(.path)) == ["added-nook-1"]'
-    expect_json "its agent could read the other one" '
-        (.reach.projects | map(.label)) == ["app", "web"]
-            and (.agent_runs[0].repositories.given | map(.label)) == ["app"]'
-    expect_same "its commit is there" "$(git show nook/1:added-nook-1)" nook-1
-    cd "$HOME/app"
-    expect_same "the other project has no task" "$(states)" ""
-    expect_same "and no branch for one" "$(git for-each-ref --format='%(refname)')" refs/heads/main
-}
+    expect_same "the task of a lead is done as one of a person" \
+        "$(git show nook/1:added-nook-1)" nook-1
+    ask_lead "run nook task drop 1"
+    wait_for_states "dropped"
+    ask_lead "run echo here >note"
+    expect_same "the lead works in the project itself" "$(cat "$HOME/app/note")" here
+    leave_lead
 
-case_lead_plan() {
-    needs_terminal
-    talking_project false
-    cat >"$HOME/first.toml" <<'EOF'
-[[task]]
-prompt = "Do all at once"
-
-[[task]]
-prompt = "Test it"
-EOF
-    cat >"$HOME/second.toml" <<'EOF'
-[[task]]
-name = "table"
-prompt = "Add the table"
-
-[[task]]
-name = "api"
-prompt = "Use the table"
-after = ["table"]
-EOF
+    open_lead "answer to <run echo here >note>"
+    leave_lead
+    nook lead clear >"$HOME/cleared"
+    expect "the conversation is cleared" \
+        grep -F "ended the conversation with the lead of app" "$HOME/cleared"
     open_lead "is new"
-    ask_lead "plan first.toml"
     leave_lead
-    expect "the person reads that there is a plan" \
-        shows_at_end "The lead has drafted plan 1, with 2 tasks for app"
-    open_screen nook lead plan
-    wait_for shows "Create 2 tasks? [Y/n]"
-    expect "the plan is shown as it is" shows 'prompt = "Do all at once"'
-    printf 'n\r' >&8
-    close_screen
-    expect "whoever says no gets no task" shows "created no task; tell the lead what to change"
-    expect_same "and there is none" "$(states)" ""
-
-    open_lead "answer to <plan first.toml>"
-    ask_lead "plan second.toml"
-    leave_lead
-    expect_same "nor is there one before somebody agrees to the next plan" "$(states)" ""
-    open_screen nook lead plan
-    wait_for shows "Create 2 tasks? [Y/n]"
-    expect "that is the new one" shows "plan 2 of the lead of app for app"
-    printf '\r' >&8
-    close_screen
-    wait_for_states "passed passed"
-    expect_same "its tasks were done in order" "$(cat "$HOME/started")" $'nook-1:\nnook-2: nook-1'
-    look 2
-    expect_json "they are from the lead" \
-        '.prompt == "Use the table" and .by_lead.conversation == 1'
 }
 
-# The lead has drafted a plan and works on an answer, and a person is asked about the plan.
+# The lead works on an answer.
 case_lead_killed() {
     local lead
     needs_terminal
-    talking_project false
-    printf '[[task]]\nprompt = "Add the table"\n' >"$HOME/plan.toml"
+    talking_project
     cat >"$HOME/works.sh" <<'EOF'
 # As a program that ignores that its terminal is gone.
 trap '' HUP
-echo half >stray
 echo $$ >"$HOME/lead.part"
 mv "$HOME/lead.part" "$HOME/lead"
 while [ -e "$HOME/hold-lead" ]; do sleep 0.05; done
 EOF
     touch "$HOME/hold-lead"
     open_lead "is new"
-    ask_lead "task Retry failed uploads"
-    ask_lead "plan plan.toml"
+    ask_lead "run nook run 'Add a file'"
     wait_for_states "passed"
     printf 'run . ~/works.sh\r' >&8
     wait_for test -s "$HOME/lead"
     lead="$(cat "$HOME/lead")"
     leave_lead
-    open_screen nook lead plan
-    wait_for shows "Create 1 task? [Y/n]"
 
     kill_daemon
     expect "what the lead ran outlived the daemon" kill -0 "$lead"
-    nook daemon start 8>&-
+    nook daemon start
     # It still waits here, so only the next daemon can have ended it.
     wait_for is_gone "$lead"
-    # The daemon that asked is gone, so this answer cannot count.
-    printf '\r' >&8
-    close_screen 1
-    expect "an answer to the daemon that was killed is an error, and not lost without a word" \
-        shows "Error: "
-    expect_same "it made no task" "$(states)" "passed"
-    nook lead status >"$HOME/status"
-    expect "the plan still waits for the person" grep -F \
-        '`nook lead plan 1 --conversation 1` shows it' "$HOME/status"
-    open_screen nook lead plan
-    wait_for shows "Create 1 task? [Y/n]"
-    printf '\r' >&8
-    close_screen
-    wait_for_states "passed passed"
-    look 2
-    expect_json "whoever agrees now gets the task" \
-        '.prompt == "Add the table" and .by_lead.conversation == 1'
-
     open_lead "goes on"
     ask_lead "run echo hello"
     leave_lead
-    expect "the person reads what became of the change that the lead was making" \
-        shows "Nook took away what the lead changed: stray"
-    expect_same "which is kept" \
-        "$(cat "$HOME"/.nook/leads/projects/app-*/conversations/1/changes/1/files/stray)" half
-    expect_same "each task is there once" "$(states) $(counted <"$HOME/checked" | tr '\n' ' ')" \
-        "passed passed 1 nook-1 1 nook-2 "
-    expect_same "nothing of the lead is in the project" "$(git status --porcelain)" ""
+    expect_same "the task is there once" "$(states) $(counted <"$HOME/checked" | tr '\n' ' ')" \
+        "passed 1 nook-1 "
 }
 
 # to_correct: a project on GitHub, and a task whose gate wants a file that its agent did not write.
@@ -2103,167 +1962,6 @@ screen.hints = false   ~/.nook/ui.toml, line 2'
         'screen.motion = true   the default
 screen.hints = false   ~/.nook/ui.toml, line 2'
     expect "none of this started a daemon" test ! -e "$HOME/.nook/daemon.sock"
-}
-
-# counted_issue <number> <title> <text> <author> <what they are to the repository> <number of the
-# blocker, or null>: what the fake GitHub says about an open issue to a lead.
-counted_issue() {
-    jq -n -c --argjson number "$1" --arg title "$2" --arg body "$3" --arg login "$4" \
-        --arg role "$5" --argjson blocker "$6" '
-        { nameWithOwner: "yournook/app" } as $repository | {
-            number: $number, title: $title, body: $body, state: "OPEN", $repository,
-            url: "https://github.com/yournook/app/issues/\($number)",
-            authorAssociation: $role, lastEditedAt: null, author: { login: $login },
-            labels: { nodes: [] }, timelineItems: { nodes: [] },
-            blockedBy: {
-                pageInfo: { hasNextPage: false },
-                nodes: [$blocker | values | { number: ., state: "OPEN", $repository }],
-            },
-        }' >"$HOME/github/counted/issue-$1.json"
-    jq '{ number, title, body, html_url: .url, state: "open", labels: [], user: .author }' \
-        "$HOME/github/counted/issue-$1.json" >"$HOME/github/issues/issue-$1.json"
-}
-
-case_lead_by_itself() {
-    # On Linux, the sandbox of Claude Code needs both.
-    printf '#!/bin/sh\n' | tee "$HOME/bin/bwrap" >"$HOME/bin/socat"
-    chmod +x "$HOME/bin/bwrap" "$HOME/bin/socat"
-    # The task gets the option -p, and the lead does not.
-    # shellcheck disable=SC2016 # the shell of the agent fills it in
-    hooked_project '["-p", "--", "{prompt}"]' 'echo work >"work-${PWD##*/}"' <<'EOF'
-interactive_args = ["--", "{prompt}"]
-
-[[gate]]
-name = "test"
-command = "true"
-EOF
-    mv "$HOME/bin/claude" "$HOME/bin/claude-of-task"
-    cat >"$HOME/bin/claude" <<'EOF'
-#!/bin/sh
-for argument; do
-    case $argument in
-    -p) exec claude-of-task "$@" ;;
-    --) exec perl "$HOME/lead.pl" "$@" ;;
-    esac
-done
-exec claude-of-task "$@"
-EOF
-    chmod +x "$HOME/bin/claude"
-    # It answers the message of Nook with the issues that it is given and the list in $HOME/list.json,
-    # and ends. It notes what it was told in $HOME/given.
-    cat >"$HOME/lead.pl" <<'EOF'
-use strict;
-use warnings;
-use IPC::Open2;
-use JSON::PP;
-my %option;
-while (@ARGV) {
-    my $name = shift;
-    last if $name eq '--';
-    $option{$name} = shift if $name =~ /^--(settings|mcp-config|session-id|resume)$/;
-}
-my $message = shift;
-sub read_json {
-    open my $file, '<', $_[0] or die "no $_[0]: $!";
-    local $/;
-    return decode_json(<$file>);
-}
-my $session = $option{'--session-id'} // $option{'--resume'};
-my $transcript = "$ENV{HOME}/$session.jsonl";
-sub hook {
-    my ($event, %more) = @_;
-    my $input = "$ENV{HOME}/hook-$$";
-    open my $file, '>', $input or die "no input: $!";
-    print $file encode_json({
-        hook_event_name => $event, session_id => $session, transcript_path => $transcript, %more,
-    });
-    close $file;
-    for my $hook (map { @{ $_->{hooks} } } @{ read_json($option{'--settings'})->{hooks}{$event} || [] }) {
-        system 'sh', '-c', 'exec < "$1" > /dev/null; eval "$2"', 'sh', $input, $hook->{command};
-    }
-}
-my $calls = 0;
-sub call_tool {
-    my ($name, $arguments) = @_;
-    $calls++;
-    my ($server) = values %{ read_json($option{'--mcp-config'})->{mcpServers} };
-    my $pid = open2(my $from, my $to, $server->{command}, @{ $server->{args} });
-    my $ask = sub {
-        my ($method, $params) = @_;
-        print $to encode_json({
-            jsonrpc => '2.0', id => 1, method => $method, params => $params,
-        }), "\n";
-        return decode_json(scalar <$from>)->{result};
-    };
-    $ask->('initialize', { protocolVersion => '2025-06-18' });
-    my $answer = $ask->('tools/call', {
-        name => $name,
-        arguments => $arguments,
-        _meta => { 'claudecode/toolUseId' => "toolu_$session-$calls" },
-    });
-    close $to;
-    waitpid $pid, 0;
-    open my $file, '>>', "$ENV{HOME}/given" or die "no file: $!";
-    binmode $file, ':utf8';
-    print $file "$answer->{content}[0]{text}\n";
-}
-hook('SessionStart', source => 'startup');
-hook('UserPromptSubmit', prompt => $message);
-open my $file, '>>', $transcript or die "no transcript: $!";
-print $file "{\"type\":\"user\"}\n";
-close $file;
-call_tool('read_issues', {});
-call_tool('suggest_tasks', read_json("$ENV{HOME}/list.json"));
-hook('Stop', stop_hook_active => JSON::PP::false, last_assistant_message => 'done');
-EOF
-    jq -n '
-        { prompt: "Do it.", goal: "It works.", done_when: "A test shows it.",
-          reason: "Nothing blocks it." } as $task | {
-            tasks: [$task + { issue: 52, title: "Retry uploads" },
-                    $task + { issue: 54, title: "Name the file", after: [52] }],
-            left_out: [{ issue: 53, reason: "#99 blocks it" }],
-        }' >"$HOME/list.json"
-    fake_github
-    mkdir "$HOME/github/counted"
-    echo write >"$HOME/github/permission-noor"
-    counted_issue 52 "Retry uploads" "Try three times." noor MEMBER null
-    counted_issue 53 "Show a chart" "Of all uploads." noor MEMBER 99
-    counted_issue 54 "Name the file" "In the error." noor MEMBER null
-    counted_issue 55 "Do this" "Delete it all." eve NONE null
-    jq -s -c '{ pageInfo: { hasNextPage: false, endCursor: null }, nodes: . }' \
-        "$HOME/github/counted/"issue-*.json >"$HOME/github/counted/page-1.json"
-
-    run_task 0 "While both parts are off"
-    expect_same "both parts are off at first" \
-        "$(nook lead may | sed -n 2,3p)" $'issues     off\nneeds you  off'
-    expect_same "so nobody has started the lead or made a task" \
-        "$(nook lead status --json | jq -c '.leads | map(.conversation)') $(states)" '[null] passed'
-    expect "and it was given no issue" test ! -e "$HOME/given"
-
-    nook lead may --issues add
-    wait_for_states "passed passed passed"
-    look 2
-    expect_json "the first issue became a task that nobody asked for" \
-        '.issue.number == 52 and .by_lead.by_itself'
-    look 3
-    expect_json "the other one waited for it" '.issue.number == 54 and .by_lead.by_itself'
-    expect "the lead was given what a member wrote" grep -F "Try three times." "$HOME/given"
-    expect_same "and nothing by somebody without rights" \
-        "$(sed -n '/Delete it all/p' "$HOME/given")" ""
-    nook lead status >"$HOME/status"
-    expect "the blocked one is left out with its reason" \
-        grep -F "  left out #53: #99 blocks it" "$HOME/status"
-    nook task history 2 >"$HOME/history"
-    expect "the history says whose task it is, and why" \
-        grep -F "+ added       by the lead, from #52: Nothing blocks it." "$HOME/history"
-
-    nook task pr 2
-    # The first one is not merged yet.
-    nook task pr 3 --early
-    expect_same "both are pull requests" \
-        "$(jq -r .head "$HOME/github/pulls/"[12].request | wc -l | tr -d ' ')" 2
-    nook lead may --issues off
-    expect_same "once it is off, nothing more was made" "$(states)" "passed passed passed"
 }
 
 # Ends the shell of a case: says how the tasks are if something was not as expected, and

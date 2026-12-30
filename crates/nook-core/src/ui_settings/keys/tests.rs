@@ -366,39 +366,32 @@ fn a_beginning_takes_the_default_of_another_action_and_that_is_said() {
 /// `docs/terminal-ui/keys.md#who-to-talk-to`
 #[test]
 fn who_to_talk_to_follows_the_key_of_talk_unless_it_has_a_line() {
-    let of_three = |file: &str| {
+    let of_both = |file: &str| {
         let used = keys(file);
-        [
-            KeyAction::TalkToTask,
-            KeyAction::TalkToProject,
-            KeyAction::TalkToGroup,
-        ]
-        .map(|action| of(&used, Window::Board, action).join(", "))
+        [KeyAction::TalkToTask, KeyAction::TalkToProject]
+            .map(|action| of(&used, Window::Board, action).join(", "))
     };
-    assert_eq!(of_three(""), ["i t", "i p", "i g"]);
+    assert_eq!(of_both(""), ["i t", "i p"]);
     for (lines, expected) in [
-        ("talk = \"w\"", ["w t", "w p", "w g"]),
+        ("talk = \"w\"", ["w t", "w p"]),
+        ("talk = [\"i\", \"w\"]", ["i t, w t", "i p, w p"]),
+        ("talk = []", ["", ""]),
+        // One key for one of them, and another one after `talk` for the other.
         (
-            "talk = [\"i\", \"w\"]",
-            ["i t, w t", "i p, w p", "i g, w g"],
-        ),
-        ("talk = []", ["", "", ""]),
-        // One key for one of them, and another one after `talk` for the next.
-        (
-            "talk_to_project = \"L\"\ntalk_to_group = \"i r\"",
-            ["i t", "L", "i r"],
+            "talk_to_task = \"i r\"\ntalk_to_project = \"L\"",
+            ["i r", "L"],
         ),
         // On the board, `talk` only waits, so that others can follow it too.
-        ("waiting_issues = \"i w\"", ["i t", "i p", "i g"]),
+        ("waiting_issues = \"i w\"", ["i t", "i p"]),
     ] {
         let file = format!("[keys.board]\n{lines}\n");
         assert_eq!(problems(&file), [""; 0], "{lines}");
-        assert_eq!(of_three(&file), expected, "{lines}");
+        assert_eq!(of_both(&file), expected, "{lines}");
     }
     // The one of another window is not that of the board.
     let file = "[keys.details]\ntalk = \"w x\"\n";
     assert_eq!(problems(file), [""; 0]);
-    assert_eq!(of_three(file), ["i t", "i p", "i g"]);
+    assert_eq!(of_both(file), ["i t", "i p"]);
 
     let file = "[keys.board]\ntalk = \"w x\"\n";
     let why = "it needs a single key here, because on the board another one follows it";
@@ -407,24 +400,24 @@ fn who_to_talk_to_follows_the_key_of_talk_unless_it_has_a_line() {
         [format!("2: keys.board.talk: `w x`: {why}")]
     );
     // One that has the key of another.
-    let file = "[keys.board]\ntalk_to_group = \"i t\"\n";
+    let file = "[keys.board]\ntalk_to_project = \"i t\"\n";
     let lost = "it has i t now, so keys.board.talk_to_task has no key";
     assert_eq!(
         problems(file),
-        [format!("2: keys.board.talk_to_group: {lost}")]
+        [format!("2: keys.board.talk_to_project: {lost}")]
     );
-    // In other windows, `talk` does something by itself, so it cannot keep `i`. The three can.
+    // In other windows, `talk` does something by itself, so it cannot keep `i`. The two can.
     let file = "[keys.board]\napprove = \"i a\"\n";
     let lost = "it has i a now, so keys.board.talk has no key";
     assert_eq!(problems(file), [format!("2: keys.board.approve: {lost}")]);
-    assert_eq!(of_three(file), ["i t", "i p", "i g"]);
+    assert_eq!(of_both(file), ["i t", "i p"]);
     // Nothing can follow `i` if that alone does something else, and each loss is said.
     let file = "[keys.board]\napprove = \"i\"\n";
-    let lost = ["talk", "talk_to_group", "talk_to_project", "talk_to_task"].map(|name| {
+    let lost = ["talk", "talk_to_project", "talk_to_task"].map(|name| {
         format!("2: keys.board.approve: it has i now, so keys.board.{name} has no key")
     });
     assert_eq!(problems(file), lost);
-    assert_eq!(of_three(file), ["", "", ""]);
+    assert_eq!(of_both(file), ["", ""]);
     // Not one of them, but the same key as `talk` itself.
     let file = "[keys.board]\ntalk = \"w\"\ntalk_to_task = \"w\"\n";
     let why = "w is the key of keys.board.talk in line 2";

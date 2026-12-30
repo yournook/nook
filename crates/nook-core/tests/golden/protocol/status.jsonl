@@ -138,11 +138,6 @@
             "over_at_ms": 1700010000123,
             "look_at": [
               {
-                "type": "from_lead",
-                "label": "app",
-                "text": "the network was away"
-              },
-              {
                 "type": "log",
                 "name": "test",
                 "run": 2,
@@ -358,11 +353,6 @@
         "over_at_ms": 1700010000123,
         "look_at": [
           {
-            "type": "from_lead",
-            "label": "app",
-            "text": "the network was away"
-          },
-          {
             "type": "log",
             "name": "test",
             "run": 2,
@@ -451,29 +441,6 @@
   "scope": [
     "src/**"
   ],
-  "reach": {
-    "group": "shop",
-    "projects": [
-      {
-        "name": "app",
-        "label": "app"
-      },
-      {
-        "name": "api-k3x9",
-        "label": "api"
-      },
-      {
-        "name": "web-m2p4",
-        "label": "web"
-      }
-    ]
-  },
-  "by_lead": {
-    "project": "app-k3x9",
-    "label": "app",
-    "conversation": 2,
-    "call": "toolu_01A"
-  },
   "agent_prompt": "/skill fix it",
   "agent_runs": [
     {
@@ -484,53 +451,6 @@
         "name": "work"
       },
       "has_account": true,
-      "repositories": {
-        "given": [
-          {
-            "name": "api-k3x9",
-            "label": "api",
-            "dir": "/src/api",
-            "commit": "c0ffee",
-            "branch": "main",
-            "is_changed": true
-          }
-        ],
-        "missing": [
-          {
-            "name": "web-m2p4",
-            "label": "web",
-            "reason": "it was removed from Nook"
-          }
-        ]
-      },
-      "repositories_changed": [
-        {
-          "name": "api-k3x9",
-          "label": "api",
-          "dir": "/src/api",
-          "refs": [
-            {
-              "name": "refs/heads/main",
-              "old": "c0ffee",
-              "new": "ba5e"
-            }
-          ],
-          "files": [
-            "notes.txt"
-          ],
-          "more_files": 2,
-          "not_compared": null
-        },
-        {
-          "name": "api-k3x9",
-          "label": "api",
-          "dir": "/src/api",
-          "refs": [],
-          "files": [],
-          "more_files": 0,
-          "not_compared": "it took longer than 60s to look at it"
-        }
-      ],
       "resumed": true,
       "prompt": "fix it",
       "agent_prompt": "/skill fix it",
@@ -845,22 +765,6 @@
       "subject": {
         "type": "agent",
         "run": 2
-      },
-      "detail": "nothing changed compared to the base commit ba5e"
-    },
-    {
-      "kind": "nothing_changed",
-      "subject": {
-        "type": "repository",
-        "run": 2,
-        "project": "api-k3x9",
-        "label": "api",
-        "changed": [
-          "branch main",
-          "notes.txt"
-        ],
-        "more": 2,
-        "is_complete": true
       },
       "detail": "nothing changed compared to the base commit ba5e"
     }

@@ -1,13 +1,13 @@
-mod others;
 mod pulled;
 
 use std::cell::{Cell, LazyCell};
 use std::fs;
 use std::os::unix::fs::symlink;
+use std::os::unix::process::CommandExt as _;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::process::{Child, Command};
 
-use nook_test_support::{TempHome, TestRepo, git, system_path};
+use nook_test_support::{TempHome, TestRepo, git, run_until_stopped, system_path};
 
 use super::{Left, MAX_RESTARTS};
 use crate::Error;
@@ -16,13 +16,14 @@ use crate::event::{
     AgentStarted, BuiltOn, CommitRecorded, DiffSummary, Event, HeardOfRefs, ProcessGroupStarted,
     RefChange, RefsChanged, StateChanged, TaskCreated, Update,
 };
+use crate::left::group;
 use crate::limit_wait::{LimitStep, NoResume};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
-use crate::reach::LIMIT;
 use crate::recovery::kept::StopOf;
-use crate::recovery::{record_kept_end, recover};
+use crate::recovery::{boot_id, record_kept_end, recover};
 use crate::refs::{Snapshot, note};
+use crate::spawn;
 use crate::store::EventStore;
 use crate::task::event::samples::sample_limit;
 use crate::task::{Task, TaskId, TaskState};
@@ -41,8 +42,6 @@ struct Fixture {
     /// The commit at which its branch is.
     head: String,
     repo: TestRepo,
-    /// How long this start may still look at the clones of other projects.
-    patience: Cell<Duration>,
     // The last one, because it removes the files of all others.
     home: TempHome,
 }
@@ -82,7 +81,6 @@ impl Fixture {
             worktree,
             head,
             repo,
-            patience: Cell::new(LIMIT),
             home,
         }
     }
@@ -194,7 +192,6 @@ impl Fixture {
             still_runs: still_runs.map(str::to_owned),
             agent_may_run: LazyCell::new(Box::new(agent_may_run)),
             is_repeated: false,
-            patience: &self.patience,
             asks_with: None,
         };
         let settled = left.settle(&mut self.store).unwrap();
@@ -205,6 +202,21 @@ impl Fixture {
             _ => None,
         });
         changes.next().unwrap()
+    }
+
+    /// Starts a process as the agent, and records that with what proves it.
+    async fn record_running_agent(&mut self) -> Child {
+        let mut agent = Command::new("sh");
+        agent.args(["-c", &format!("exec {}", run_until_stopped())]);
+        let agent = spawn::spawn_blocking(agent.process_group(0)).unwrap();
+        let started = ProcessGroupStarted {
+            pgid: agent.id(),
+            boot_id: boot_id().unwrap(),
+            leader_started: group::started(agent.id()).await,
+            mark: None,
+        };
+        self.store.record_process_group(self.id, started).unwrap();
+        agent
     }
 
     /// The daemon in which the end could not be recorded tries that again.

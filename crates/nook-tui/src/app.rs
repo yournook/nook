@@ -10,7 +10,7 @@ use nook_core::account::AccountList;
 use nook_core::config::Kind;
 use nook_core::event::Event;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{LeadMark, Response, TaskActivity};
+use nook_core::protocol::{Response, TaskActivity};
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{NotClosed, Task, TaskId, TaskState};
 use nook_core::ui_settings::{InUse, KeyAction, Keys, Said, Setting, Window};
@@ -325,8 +325,6 @@ pub(crate) struct App {
     /// When the lead that the user typed to was gone, or when they typed last to one that is not
     /// there.
     pub(crate) unheard: Option<SystemTime>,
-    /// What each lead does that an agent can be, as the daemon told it last.
-    pub(crate) leads: Vec<LeadMark>,
     /// What has to be done to the terminal of the agent or the lead, until it is done.
     pub(crate) to_session: Vec<Command>,
     /// The dialog that asks before something is done, over everything else.
@@ -436,7 +434,6 @@ impl App {
             talk: None,
             lead: None,
             unheard: None,
-            leads: Vec::new(),
             to_session: Vec::new(),
             form: None,
             project_form: None,
@@ -974,19 +971,19 @@ impl App {
     /// text that [`fold`] makes the same match.
     pub(crate) fn find(&mut self, text: &str, forward: bool) {
         let needle = fold(text);
-        if self.closed.is_some() {
-            if !self.find_closed(&needle, forward) {
-                self.bottom = Bottom::Wrong(format!("Nothing in this list has \"{text}\" in it."));
+        let (order, from) = match &self.closed {
+            Some(closed) => {
+                let tasks = self.spaces.closed().into_iter();
+                (tasks.map(|(card, _)| card).collect(), closed.selected)
             }
-            return;
-        }
-        let order = self.board().in_list_order();
-        let mut order = around(order, self.spaces.selected(), forward).into_iter();
-        let found = order.find(|&card| {
+            None => (self.board().in_list_order(), self.spaces.selected()),
+        };
+        let found = around(order, from, forward).into_iter().find(|&card| {
             let found = self.spaces.find(card);
             found.is_some_and(|(_, overview)| contains(overview, &needle, self.now()))
         });
         match found {
+            Some(card) if self.closed.is_some() => self.select_closed(card),
             Some(card) => self.choose(card),
             None => {
                 self.bottom = Bottom::Wrong(format!("No task has \"{text}\" in it."));
@@ -1015,7 +1012,7 @@ pub(crate) fn waits_for_you(task: TaskId, keys: &Keys) -> String {
 /// Whether the number, the prompt, the reason (as it is shown on the card and below the
 /// board, and as it was recorded), or the branch of the task has `needle`, which is folded,
 /// in it.
-pub(crate) fn contains(overview: &Task, needle: &str, now: Now<'_>) -> bool {
+fn contains(overview: &Task, needle: &str, now: Now<'_>) -> bool {
     let has = |text: &str| fold(text).contains(needle);
     has(&overview.id.to_string())
         || has(&fit_reason(overview, now, usize::MAX, true))

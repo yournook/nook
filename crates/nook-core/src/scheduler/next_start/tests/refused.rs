@@ -6,16 +6,13 @@ use std::thread;
 use super::*;
 use crate::project::ProjectName;
 use crate::prompt::LONGEST_TEXT;
-use crate::reach::event::samples::sample_reach;
 use crate::worktree::event::WorktreeCreated;
 
 const ACCOUNT: &str = "[[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
 
-/// The agent `other` can work, but Nook does not know how it would read other projects.
 const SETTINGS: &str = "[pull_request]\nauto = false\n\
      [[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"true\"\n\
-     args = [\"{prompt}\"]\ninteractive_args = [\"{prompt}\"]\n\
-     [[agent]]\nname = \"other\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n";
+     args = [\"{prompt}\"]\ninteractive_args = [\"{prompt}\"]\n";
 
 /// The text that each task was created with.
 const FIRST: &str = "a prompt";
@@ -149,7 +146,7 @@ impl App {
         self.home.path().join(format!("record-{id}.jsonl"))
     }
 
-    /// A task whose agent failed in a conversation, and which reads other projects.
+    /// A task whose agent failed in a conversation.
     fn record_ended(&self) -> TaskId {
         let mut store = self.open_store();
         let task = store.create_task(|id| TaskCreated {
@@ -158,7 +155,6 @@ impl App {
                 .worktrees(&self.project)
                 .join(format!("nook-{id}")),
             prompt: Some(FIRST.to_owned()),
-            reach: Some(sample_reach()),
             ..created(&format!("nook/{id}"))
         });
         let task = task.unwrap();
@@ -245,10 +241,8 @@ fn refusals() -> Vec<Refusal> {
     };
     let kind = "kind = \"claude-code\"\n";
     let nothing = || (None, None);
-    let cannot_read = "cannot be given the repositories of other projects";
     vec![
         (Nothing, &[Retry], (None, Some("nobody")), "nobody"),
-        (Nothing, &[Retry], (None, Some("other")), cannot_read),
         (
             Nothing,
             ALL,
@@ -266,12 +260,6 @@ fn refusals() -> Vec<Refusal> {
             ALL,
             nothing(),
             "fake",
-        ),
-        (
-            Settings(kind, ""),
-            &[Retry, ResumeOrRetry],
-            nothing(),
-            cannot_read,
         ),
         (Settings(kind, ""), &[Resume], nothing(), "has no `kind`"),
         (

@@ -87,22 +87,7 @@ impl Patience {
             | Request::RemoveProject { .. }
             | Request::StopProject { now: false, .. }
             | Request::StartProject { .. }
-            // These wait until nobody else looks at the copy of the repository, which can be large.
             | Request::StartLead { .. }
-            | Request::ShowLead { .. }
-            | Request::ListLeads
-            | Request::ListLeadTasks { .. }
-            | Request::AddLeadTask { .. }
-            | Request::DraftLeadPlan { .. }
-            | Request::ReadLeadIssues { .. }
-            | Request::SuggestLeadTasks { .. }
-            | Request::ReadStoppedTasks { .. }
-            | Request::TakeSmallStep { .. }
-            | Request::ShowLeadSuggestions { .. }
-            | Request::ShowLeadPlan { .. }
-            | Request::LetLead { .. }
-            | Request::AddLeadPlan { .. }
-            | Request::TurnDownLeadPlan { .. }
             | Request::ClearLead { .. } => Some(LONG),
             Request::Hello { .. }
             | Request::Ping
@@ -111,7 +96,6 @@ impl Patience {
             | Request::ListTasks { .. }
             | Request::ShowTask { .. }
             | Request::ReadText { .. }
-            | Request::ReadLeadLog { .. }
             | Request::CountOperations { .. }
             | Request::ListCommits { .. }
             | Request::ShowHistory { .. }

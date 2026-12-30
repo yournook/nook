@@ -31,7 +31,7 @@ ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeefffffffffffffffffff
 ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffggggggggggggggggggggggggggggggg
 ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffggggggggggggggggggggggggggggggg
 BBBBBBBBBBBBBBBBBBBBBcaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaCCCCCCCCaDDDDDDDaEEEEEEEEaFFFFFFFFaGGGGGGGGGGaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaCCCCCCCCaDDDDDDDaEEEEEEEEaFFFFFFFFaEEEEEEEEEEaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: projects have keys: false
   wheel: 
@@ -89,13 +89,11 @@ A click: board of shop, in api; chosen Some(TaskId(1)); projects have keys: fals
   wheel: chosen Some(TaskId(16))
 B click: project form true; asks for ["Repositories"]
   wheel: board app
-C click: asks for ["Lead"]
+C click: bottom Message("A group has no lead. Choose one of its projects.")
   wheel: 
 D click: project form true; asks for ["Repositories"]
   wheel: 
-E click: project form true; asks for ["LeadMay"]
+E click: project form true
   wheel: 
 F click: folded [GroupId(ProjectName("shop"))]
-  wheel: 
-G click: project form true
   wheel: 

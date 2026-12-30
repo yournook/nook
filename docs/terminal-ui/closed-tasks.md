@@ -8,6 +8,7 @@
 | `enter` | Opens the details with the results and the logs. `q` comes back to the list |
 | `t`, `T` | [Resumes or retries](resume.md) a dropped task |
 | `/` | Finds a closed task, as on the board |
+| `/` | Finds a closed task, as on the board |
 | `q`, `v`, `esc` | Goes back to the board |
 
 A click on the chosen task opens it, and one outside closes the list. A merged or cleaned task cannot run again.

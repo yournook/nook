@@ -239,12 +239,11 @@ impl App {
         }
         let searches = self.searches();
         let does = |screen| self.settings.keys().action(screen, key, searches);
-        let action = match screen {
+        match screen {
             // While an agent works, one about the result says why nothing can be decided yet.
             Screen::Talk => does(screen).or_else(|| does(Screen::Ended)),
             _ => does(screen),
-        }?;
-        Some(action)
+        }
     }
 
     /// What can follow the key `first` on `screen`, each with what it does then.
@@ -340,7 +339,7 @@ impl App {
             KeyAction::Talk if self.top() == Top::Board => self.ask_who_to_talk_to(),
             KeyAction::Talk | KeyAction::Fix if self.talk_takes(action) => {}
             KeyAction::Talk => self.talk_to_current(),
-            KeyAction::TalkToTask | KeyAction::TalkToProject | KeyAction::TalkToGroup => {
+            KeyAction::TalkToTask | KeyAction::TalkToProject => {
                 self.talk_to(self.who_is_there(), action);
             }
             KeyAction::Asked => self.show_asked(),

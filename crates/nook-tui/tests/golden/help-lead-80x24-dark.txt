@@ -2,18 +2,18 @@
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ ◆ lead      An agent that belongs to no task.   │m
   │ The projects           │ i           In the list: talks to it.           │m
-  │ Groups of projects     │ i p, i g    On the board: project, group.       │h
+  │ Groups of projects     │ i p         On the board: the same.             │h
   │ The line on a card     │                                                 │h
   │ Gates                  │ ctrl+g      Stops typing to the lead.           │m
-  │ Approve, reject, drop  │ d           Shows the notes, or goes back.      │h
- W│ Talking to the agent   │ c           Clears the conversation.            │
-  │ Talking to the lead    │ q           Only leaves. The lead goes on.      │s
-  │ GitHub                 │                                                 │m
-  │ Issues                 │ ▸           It works.                           │m
-  │ Agents                 │ ●           It answered, or asks you.           │m
- Q│ Keys                   │ ◇           It waits, with nothing new.         │
-  │                        │ a task      Ask for one, and it is queued. The  │m
- R│                        │             lead changes nothing itself.        │
+  │ Approve, reject, drop  │ c           Clears the conversation.            │h
+ W│ Talking to the agent   │ q           Only leaves. The lead goes on.      │
+  │ Talking to the lead    │                                                 │s
+  │ GitHub                 │ its rights  It may do what you may, in the      │m
+  │ Issues                 │             project itself.                     │m
+  │ Agents                 │ a task      Ask for one: it runs nook, as you   │m
+ Q│ Keys                   │             do.                                 │
+  │                        │                                                 │m
+ R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/lead.md                            │
@@ -23,30 +23,30 @@
 
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
-qooooqrrrqsyssssssqqqqqqqqqqqqqqqqqumummmmummmuqhhhqhhhhhhhqqhqhhhhhhqqhqhhhhhhq
-.vbbqccccqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbstsbb..
-sxbqqqqqqqqqqqqqqqqqqqqqqqqnqoqooooqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbjs
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqwqwwqwqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqwwwwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-.abqqqqqqqqqqqqqqqqqqqqqqqqnqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
-..bseeeeeeeseeseeeseeeesssqnqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqcqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-.gbqqqqqqqqqqqqqqqqqqqqqqqqnqiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqwqwwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-.kbqqqqqqqqqqqqqqqqqqqqqqqqnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqdddddddddddddddddddddddddddddddddddddddddddddddqbf.
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqddddddddddddddddddddqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
-..bqplllllpllllpllllpqsyyysssssssqqhqhqqhhhhhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
+pnnnnpqqqprxrrrrrrppppppppppppppppptltlllltllltphhhphhhhhhhpphphhhhhhpphphhhhhhp
+.ubbpccccpbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbrsrbb..
+rwbppppppppppppppppppppppppmpnpnnnnppppppppppppppppppppppppppppppppppppppppppbir
+..bppppppppppppppppppppppppmpvpppppppppppppppppppppppppppppppppppppppppppppppbf.
+..bppppppppppppppppppppppppmpvpvpppppppppppppppppppppppppppppppppppppppppppppbf.
+..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppppppppppppppppppppppbf.
+..bppppppppppppppppppppppppmpvvvvvvppppppppppppppppppppppppppppppppppppppppppbf.
+..bppppppppppppppppppppppppmpvpppppppppppppppppppppppppppppppppppppppppppppppbf.
+.abppppppppppppppppppppppppmpvpppppppppppppppppppppppppppppppppppppppppppppppb..
+..breeeeeeereereeereeeerrrpmpppppppppppppppppppppppppppppppppppppppppppppppppbf.
+..bppppppppppppppppppppppppmpvvvpvvvvvvppppppppppppppppppppppppppppppppppppppbf.
+..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppppppppppppppppppppppbf.
+..bppppppppppppppppppppppppmpvpvvvvppppppppppppppppppppppppppppppppppppppppppbf.
+.gbppppppppppppppppppppppppmpppppppppppppppppppppppppppppppppppppppppppppppppb..
+..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppppppppppppppppppppppbf.
+.jbppppppppppppppppppppppppmpppppppppppppppppppppppppppppppppppppppppppppppppb..
+..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppppppppppppppppppppppbf.
+..bppppppppppppppppppppppppmpdddddddddddddddddddddddddddddddddddddddddddddddpbf.
+..bppppppppppppppppppppppppmpddddddddddddddddddddppppppppppppppppppppppppppppb..
+..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppppppppppppppppppppppb..
+..bpokkkkkokkkkokkkkoprxxxrrrrrrrpphphpphhhhhppppppppppppppppppppppppppppppppb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ................................................................................
-qsyyyyyssssssqsyyyyyssssssqsysssssssssqsyssssssssqsysssssssqsyssssssssqqqqqqqqqq
+prxxxxxrrrrrrprxxxxxrrrrrrprxrrrrrrrrrprxrrrrrrrrprxrrrrrrrprxrrrrrrrrpppppppppp
 
 a blue bold
 b blue on panel
@@ -56,20 +56,19 @@ e blue on surface bold
 f dim
 g dim bold
 h dim on panel
-i dim on panel bold
-j dim on surface
-k green bold
-l ink on blue bold
-m ink on yellow bold
-n line on panel
-o mauve on panel bold
-p on blue
-q on panel
-r on panel bold
-s on surface
-t on surface bold
-u on yellow
-v yellow bold
-w yellow on panel bold
-x yellow on surface
-y yellow on surface bold
+i dim on surface
+j green bold
+k ink on blue bold
+l ink on yellow bold
+m line on panel
+n mauve on panel bold
+o on blue
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t on yellow
+u yellow bold
+v yellow on panel bold
+w yellow on surface
+x yellow on surface bold

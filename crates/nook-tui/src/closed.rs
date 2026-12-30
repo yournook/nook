@@ -7,7 +7,7 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
 use crate::action::Action;
-use crate::app::{App, Bottom, around, contains};
+use crate::app::{App, Bottom};
 use crate::card::{Standing, age, reason, title};
 use crate::dialog::frame_in;
 use crate::keys;
@@ -24,7 +24,7 @@ pub(crate) struct Closed {
     pub(crate) selected: Option<Card>,
     /// Where the selected task was, to choose the one that takes its place if it
     /// runs again.
-    pub(crate) at: usize,
+    at: usize,
     /// The first task that is shown.
     scroll: usize,
     /// How many tasks there is room for.
@@ -53,43 +53,24 @@ impl App {
         }
     }
 
-    /// Makes the choice in the list fit what is in it.
+    /// Makes the choice in the list fit the tasks.
     pub(crate) fn keep_a_closed_selection(&mut self) {
         let Some(closed) = &mut self.closed else {
             return;
         };
-        let rows = self.spaces.closed();
-        let found = { rows.iter() }.position(|(card, _)| Some(*card) == closed.selected);
-        closed.at = found.unwrap_or(closed.at.min(rows.len().saturating_sub(1)));
-        closed.selected = rows.get(closed.at).map(|(card, _)| *card);
+        let tasks = self.spaces.closed();
+        let found = tasks
+            .iter()
+            .position(|(card, _)| Some(*card) == closed.selected);
+        closed.at = found.unwrap_or(closed.at.min(tasks.len().saturating_sub(1)));
+        closed.selected = tasks.get(closed.at).map(|(card, _)| *card);
     }
 
-    pub(crate) fn select_closed(&mut self, chosen: Card) {
+    pub(crate) fn select_closed(&mut self, card: Card) {
         if let Some(closed) = &mut self.closed {
-            closed.selected = Some(chosen);
+            closed.selected = Some(card);
         }
         self.keep_a_closed_selection();
-    }
-
-    /// Chooses the next row that has `needle`, which is folded, in it, as on the board. Returns
-    /// whether there is one.
-    pub(crate) fn find_closed(&mut self, needle: &str, forward: bool) -> bool {
-        let Some(closed) = &self.closed else {
-            return false;
-        };
-        let rows = self.spaces.closed();
-        let has = |overview| contains(overview, needle, self.now());
-        let order = rows.iter().map(|(card, _)| *card).collect();
-        let mut order = around(order, closed.selected, forward).into_iter();
-        let found = order.find(|it| {
-            rows.iter()
-                .any(|(card, overview)| card == it && has(overview))
-        });
-        let is_there = found.is_some();
-        if let Some(found) = found {
-            self.select_closed(found);
-        }
-        is_there
     }
 
     /// Moves the choice by `steps` tasks. It stops at the ends.
@@ -144,47 +125,43 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let (closed, space) = (app.closed.as_mut()?, app.spaces.shown());
     let frame = frame_in(screen, app.layout, &space.link)?;
     let theme = ui.theme();
-    let rows = app.spaces.closed();
-    let tasks = rows.iter().map(|(_, overview)| *overview);
-    let count = rows.len();
-    let plural = if count == 1 { "" } else { "s" };
-    let heading = format!("closed  {count} task{plural}");
+    let tasks = app.spaces.closed();
+    let plural = if tasks.len() == 1 { "" } else { "s" };
+    let heading = format!("closed  {} task{plural}", tasks.len());
     let mut inner = ui.window(screen, frame, (&heading, Hue::Blue));
     // Above the last row is an empty one for a message, and one is below the note.
     let last = inner.row(inner.height.saturating_sub(1));
     inner.take_bottom(ui.last_rows());
     let note = inner.take_top(2).row(0).inset();
     let keys = &app.settings.keys().on(Window::Closed);
-    let said = match closed.selected {
-        None => "No task is closed yet.",
-        Some(_) => "Their worktrees are gone. A dropped task can run again from its branch.",
-    };
-    let moves = if rows.is_empty() {
-        String::new()
+    let (said, moves) = if tasks.is_empty() {
+        ("No task is closed yet.", String::new())
     } else {
         let steps = [KeyAction::Down, KeyAction::Up];
-        keys::with_find(keys, &[keys::moving(keys, steps, "move")])
+        let moves = keys::with_find(keys, &[keys::moving(keys, steps, "move")]);
+        let said = "Their worktrees are gone. A dropped task can run again from its branch.";
+        (said, moves)
     };
     ui.put(note, said, theme.fg(Hue::Dim));
 
     closed.room = usize::from(inner.height);
     let kept = Some(closed.at..=closed.at);
-    let first = scrolled(closed.scroll, kept, closed.room, rows.len());
+    let first = scrolled(closed.scroll, kept, closed.room, tasks.len());
     closed.scroll = first;
-    let widths = widths(tasks, app.clock);
+    let widths = widths(tasks.iter().map(|&(_, overview)| overview), app.clock);
     let name_width = project_width(&app.spaces, inner.width);
     let now = Now {
         at: app.clock,
         zone: &app.zone,
     };
-    for ((card, overview), row) in rows.iter().skip(first).zip(inner.rows()) {
-        let is_chosen = closed.selected == Some(*card);
-        ui.hits.push((row, Does::Task(*card)));
-        let project = app.spaces.find(*card).map_or("", |(space, _)| &space.label);
+    for (&(card, overview), row) in tasks.iter().skip(first).zip(inner.rows()) {
+        ui.hits.push((row, Does::Task(card)));
+        let is_chosen = closed.selected == Some(card);
+        let project = app.spaces.find(card).map_or("", |(space, _)| &space.label);
         let project = (project, name_width);
         closed_row(ui, row, (overview, project), is_chosen, widths, now);
     }
-    ui.hint(frame, &out_of_view(first, closed.room, rows.len()));
+    ui.hint(frame, &out_of_view(first, closed.room, tasks.len()));
 
     if !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let mut all = vec![

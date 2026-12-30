@@ -1,11 +1,10 @@
  nook app  ? help    6 need you  ●+2 elsewhere  4/4 running  1 queued  3 closed
- ┏━ ◆  the lead of the group shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
- ┃ reads app, api          changes nothing itself · makes a task when you ask ┃
- ┃                                                            ◇ waits for you ┃
+ ┏━ ◆  the lead of app ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ ┃                                                             you type to it ┃
  ┃> make it a task                                                            ┃
  ┃                                                                            ┃
- ┃● I made it a task. It is for app: the change is there. Tell                ┃
- ┃  me if it should be another.                                               ┃
+ ┃● I ran `nook run`, and task 24 is in the queue. Tell me if it              ┃
+ ┃  should be another.                                                        ┃
  ┃                                                                            ┃
  ┃────────────────────────────────────────────────────────────                ┃
  ┃>                                                                           ┃
@@ -18,35 +17,36 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃ + task 24 for app · Check the coupon only once, in api · queued            ┃
- ┃  ctrl+g stop typing   enter send         “make it a task” and it is queued ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃  ctrl+g stop typing   enter send                 other keys go to the lead ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk…   n new   o task
 --- looks
-pbbbbpcccpqfqddddqppraraaaaraaarpeeepeeeeeeeeeppmmmpmmmmmmmppmpmmmmmmppmpmmmmmmp
-.nn.o..ooo.oooo.oo.ooo.ooooo.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnntvtntutnn.
-qn.........................jjjjjjj.jjjjjjj.jjjjjj.j.jjjjj.j.jjjj.jjjj.jjj.jjj.nq
-.n............................................................j.jjjjj.jjj.jjj.n.
-.ng.jjjj.jj.j.jjjj............................................................n.
-.n............................................................................n.
-.ng...........................................................................n.
-.n............................................................................n.
-.n............................................................................n.
-.niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii................n.
-.nh...........................................................................n.
-.n............................................................................n.
-.n............................................................................n.
-.n............................................................................n.
-.n............................................................................n.
-.n............................................................................n.
-.n............................................................................n.
-.n............................................................................n.
-.n............................................................................n.
-.n............................................................................n.
-.n.l.llll.ll.lll.lll.l.lllll.lll.llllll.llll.lllll.ll.lll.l.llllll............n.
-.nstvvvvvvtttttttttttttstvvvvvttttttsssssssskkkkkskkskskkkkkskkkskkskkskkkkkksn.
-.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.
-pqfffffqddddqpqfffffqddddqpqfqdddddqpqfqdddqpqfqddddqppppppppppppppppppppppppppp
+obbbbocccopfpddddpooqaqaaaaqaaaqoeeeoeeeeeeeeeoolllollllllloololllllloolollllllo
+.mm.n..nnn.nnnn.nn.nnn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsusmstsmm.
+pm.............................................................mmm.mmmm.mm.mm.mp
+.mg.jjjj.jj.j.jjjj............................................................m.
+.m............................................................................m.
+.mg...........................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+.miiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii................m.
+.mh...........................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+.m............................................................................m.
+.mrsuuuuuusssssssssssssrsuuuuussssssrrrrrrrrrrrrrrrrkkkkkrkkkkrkkrkkrkkkrkkkkrm.
+.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.
+opfffffpddddpopfffffpddddpopfpdddddpopfpdddpopfpddddpooooooooooooooooooooooooooo
 
 a #191927 on #6b635b bold
 b #5b4e74 on #1c1c2b bold
@@ -59,14 +59,13 @@ h 5 bold
 i 8
 j dim
 k dim on panel
-l green
-m hover on #1c1c2b
-n mauve
-o mauve bold
-p on #1c1c2b
-q on #252536
-r on #6b635b
-s on panel
-t on surface
-u on surface bold
-v yellow on surface bold
+l hover on #1c1c2b
+m mauve
+n mauve bold
+o on #1c1c2b
+p on #252536
+q on #6b635b
+r on panel
+s on surface
+t on surface bold
+u yellow on surface bold

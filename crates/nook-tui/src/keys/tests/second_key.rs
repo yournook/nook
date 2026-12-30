@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use nook_core::protocol::LeadKey;
+use nook_core::project::ProjectName;
 use ratatui::crossterm::event::MouseEventKind;
 
 use super::*;
@@ -19,7 +19,7 @@ fn waits(app: &App) -> bool {
     matches!(app.bottom, Bottom::Waits(_))
 }
 
-fn lead(app: &App) -> Option<&LeadKey> {
+fn lead(app: &App) -> Option<&ProjectName> {
     app.lead.as_ref().map(|lead| &lead.of)
 }
 
@@ -76,7 +76,7 @@ fn it_waits_in_every_window() {
         (Window::Details, KeyAction::Asked),
         (Window::Closed, KeyAction::Open),
         (Window::Talk, KeyAction::Finish),
-        (Window::Lead, KeyAction::OtherPart),
+        (Window::Lead, KeyAction::Clear),
         (Window::Projects, KeyAction::AddProject),
     ] {
         let mut app = in_window(window);
@@ -230,7 +230,7 @@ fn a_click_elsewhere_and_pasted_text_end_it_and_do_nothing_else() {
 fn a_click_into_a_terminal_ends_it_and_the_next_one_types_there() {
     for (window, action) in [
         (Window::Talk, KeyAction::Finish),
-        (Window::Lead, KeyAction::OtherPart),
+        (Window::Lead, KeyAction::Clear),
     ] {
         let mut app = in_window(window);
         let (name, verb) = (window.name(), action.verb());
@@ -307,8 +307,8 @@ fn a_key_that_is_held_answers_nothing() {
         let mut app = shop_board(Scheme::Plain, SIZE);
         type_keys(&mut app, &"i".repeat(times + 1));
         assert!(waits(&app), "{times}");
-        type_keys(&mut app, "g");
-        assert_eq!(lead(&app), Some(&of_group("shop")), "{times}");
+        type_keys(&mut app, "p");
+        assert_eq!(lead(&app), Some(&crate::fixtures::name("app")), "{times}");
     }
     // Another beginning is another key.
     let mut app = board();
@@ -402,11 +402,11 @@ fn who_to_talk_to_can_have_a_key_of_its_own() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     set(
         &mut app,
-        "talk = \"w\"\ntalk_to_project = \"L\"\ntalk_to_group = \"w r\"\nwaiting_issues = \"w o\"",
+        "talk = \"w\"\ntalk_to_task = \"w r\"\ntalk_to_project = \"L\"\nwaiting_issues = \"w o\"",
     );
     let mut direct = app.clone();
     type_keys(&mut direct, "L");
-    assert_eq!(lead(&direct), Some(&of_project("app")));
+    assert_eq!(lead(&direct), Some(&crate::fixtures::name("app")));
     let before = seen(&app);
     type_keys(&mut app, "i");
     assert!(!waits(&app));
@@ -415,33 +415,33 @@ fn who_to_talk_to_can_have_a_key_of_its_own() {
     // Who has another key than one after `talk` can still be clicked.
     type_keys(&mut app, "w");
     let row = last_row(&mut app);
-    let expected =
-        " talk to  t task 18   lead of app   r lead of shop   o waiting issues   esc cancel";
+    let expected = " talk to  r task 18   lead of app   o waiting issues   esc cancel";
     assert_eq!(row, expected);
     let mut clicked = app.clone();
     let place = app.hits.place(&Does::Action(KeyAction::TalkToProject));
     let place = place.unwrap();
     click(&mut clicked, (place.x, place.y));
-    assert_eq!(lead(&clicked), Some(&of_project("app")));
+    assert_eq!(lead(&clicked), Some(&crate::fixtures::name("app")));
     let mut wrong = app.clone();
     type_keys(&mut wrong, "p");
     assert!(wrong.lead.is_none() && !waits(&wrong));
+    app.asks.clear();
     type_keys(&mut app, "r");
-    assert_eq!(lead(&app), Some(&of_group("shop")));
+    assert!(app.lead.is_none() && !app.asks.is_empty() && !waits(&app));
 
     // Those who can be talked to and `esc` come before what else follows.
     let mut app = shop_board(Scheme::Plain, SIZE);
     set(&mut app, "waiting_issues = \"i w\"\nread_issues = \"i r\"");
     type_keys(&mut app, "i");
-    let talks = " talk to  t task 18   p lead of app   g lead of shop";
+    let talks = " talk to  t task 18   p lead of app";
     for (width, others) in [
-        (101, "   w waiting issues   r read issues"),
-        (100, "   w waiting issues"),
-        (85, "   w waiting issues"),
+        (84, "   w waiting issues   r read issues"),
+        (83, "   w waiting issues"),
+        (68, "   w waiting issues"),
         // The shorter one still fits.
-        (84, "   r read issues"),
-        (81, ""),
-        (66, ""),
+        (67, "   r read issues"),
+        (64, ""),
+        (49, ""),
     ] {
         let shown = screen(&mut app, (width, 24));
         let row = shown.lines().last().unwrap().trim_end();
@@ -450,9 +450,9 @@ fn who_to_talk_to_can_have_a_key_of_its_own() {
 
     // Another beginning than `talk` names only who follows it.
     let mut app = shop_board(Scheme::Plain, SIZE);
-    set(&mut app, "talk_to_group = \"x r\"");
+    set(&mut app, "talk_to_project = \"x r\"");
     type_keys(&mut app, "x");
-    assert_eq!(last_row(&mut app), " x  r lead of shop   esc cancel");
+    assert_eq!(last_row(&mut app), " x  r lead of app   esc cancel");
 }
 
 #[test]
@@ -461,13 +461,13 @@ fn a_talk_without_a_key_asks_after_a_click_and_its_entries_are_in_the_list() {
     set(&mut app, "talk = []");
     app.press(Press::Do(KeyAction::Talk));
     let row = last_row(&mut app);
-    let expected = " talk to  task 18   lead of app   lead of shop   esc cancel";
+    let expected = " talk to  task 18   lead of app   esc cancel";
     assert_eq!(row, expected);
-    let place = app.hits.place(&Does::Action(KeyAction::TalkToGroup));
+    let place = app.hits.place(&Does::Action(KeyAction::TalkToProject));
     let place = place.unwrap();
     let mut clicked = app.clone();
     click(&mut clicked, (place.x, place.y));
-    assert_eq!(lead(&clicked), Some(&of_group("shop")));
+    assert_eq!(lead(&clicked), Some(&crate::fixtures::name("app")));
     // No key is one of them, also not one that does something alone.
     type_keys(&mut app, "t");
     assert_eq!(app.bottom, Bottom::Keys);
@@ -479,12 +479,7 @@ fn a_talk_without_a_key_asks_after_a_click_and_its_entries_are_in_the_list() {
     };
     let entry = |key: &str, name: &str| (key.to_owned(), format!("talk to {name}"));
     let anybody = |key| entry(key, "an agent or a lead");
-    let expected = [
-        "an agent or a lead",
-        "task 18",
-        "the lead of app",
-        "the lead of shop",
-    ];
+    let expected = ["an agent or a lead", "task 18", "the lead of app"];
     assert_eq!(talks(&app), expected.map(|it| entry("", it)));
     // Those that follow `talk` are behind its entry.
     set(&mut app, "");
@@ -500,13 +495,12 @@ fn a_talk_without_a_key_asks_after_a_click_and_its_entries_are_in_the_list() {
 
 #[test]
 fn a_key_for_nobody_says_why() {
-    let lines = "talk_to_task = \"f1\"\ntalk_to_project = \"f2\"\ntalk_to_group = \"f3\"";
+    let lines = "talk_to_task = \"f1\"\ntalk_to_project = \"f2\"";
     let mut empty = grouped(Scheme::Plain);
     empty.show(&crate::fixtures::name("docs"));
     let group = all_in_shop(&[("app", vec![]), ("api", vec![])]);
     for (app, key, says) in [
         (&empty, 1, "There is no task here."),
-        (&empty, 3, "This project is in no group."),
         (&group, 2, "No project is chosen here."),
     ] {
         let mut app = app.clone();
@@ -520,7 +514,7 @@ fn a_key_for_nobody_says_why() {
 #[test]
 fn a_message_with_two_keys_goes_when_they_change() {
     let text = "The agent of task 5 waits for you. On the board, i t opens the conversation.";
-    for (lines, stays) in [("talk = \"w\"", false), ("talk_to_group = \"w\"", true)] {
+    for (lines, stays) in [("talk = \"w\"", false), ("talk_to_project = \"w\"", true)] {
         let mut app = board();
         let said = Bottom::Message(text.to_owned());
         app.bottom = said.clone();

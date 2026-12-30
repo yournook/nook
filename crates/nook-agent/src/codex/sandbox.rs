@@ -5,33 +5,27 @@
 //! Codex has two ways to choose a sandbox: a mode, and a profile, which can open hosts one by
 //! one. Nobody has tried what it does with both, so whatever else chooses one is an error.
 
-use std::ffi::OsStr;
-use std::path::Path;
-
 use super::args::{self, SANDBOX, config, overridden};
 use super::hook::quoted;
+use crate::StartContext;
 use crate::options::take;
-use crate::sandbox::{Sandbox, check_programs, real};
-use crate::{Reader, StartContext};
+use crate::sandbox::{Sandbox, check_programs};
 
 /// The program that the sandbox needs on Linux, and its package. Without it, Codex uses one of
 /// its own, which may not start, and nobody knows what then happens to a command.
 const PROGRAMS: [(&str, &str); 1] = [("bwrap", "bubblewrap")];
 
 const WRITES: &str = "workspace-write";
-pub(super) const READS: &str = "read-only";
-
-/// The mode without a sandbox.
-const NONE: &str = "danger-full-access";
+const READS: &str = "read-only";
 
 /// The feature that limits the hosts. Without it, a profile with a network opens all of them.
-pub(super) const PROXY: &str = "network_proxy";
+const PROXY: &str = "network_proxy";
 
 /// The key with the directories that commands may write to, only for [`WRITES`].
 const ROOTS: &str = "sandbox_workspace_write.writable_roots";
 
 /// The option that opens one more such directory.
-pub(super) const ADD_DIR: &str = "--add-dir";
+const ADD_DIR: &str = "--add-dir";
 
 /// The keys that decide about the sandbox, each with everything below it.
 const DECIDING: [&str; 6] = [
@@ -50,12 +44,7 @@ pub(super) fn turn_on(
     sandbox: &Sandbox,
     context: &StartContext<'_>,
 ) -> Result<Vec<String>, String> {
-    check_programs(
-        std::env::consts::OS,
-        context.environment,
-        &PROGRAMS,
-        context.is_lead,
-    )?;
+    check_programs(std::env::consts::OS, context.environment, &PROGRAMS)?;
     check_args(user)?;
     let mode = take(user, &SANDBOX)?.pop().ok_or_else(|| {
         format!(
@@ -130,35 +119,6 @@ fn with_hosts(mode: &str, hosts: &[String]) -> Result<Vec<String>, String> {
     Ok(added)
 }
 
-/// Fails if the sandbox of `reader` lets commands write in `dir`, which the agent is only to read.
-/// Without a sandbox they can write everywhere, so no directory is worse than another one then.
-///
-/// The settings of the user can choose the mode too. So if the arguments do not, it counts as the
-/// one that writes.
-pub(super) fn check_read(dir: &str, reader: &Reader<'_>) -> Result<(), String> {
-    let mode = take(&mut reader.args.to_vec(), &SANDBOX)?.pop();
-    let is_known = mode.is_some_and(|mode| [READS, NONE].contains(&mode.as_str()));
-    if is_known || options(reader.args).any(|arg| turns_off(arg)) {
-        return Ok(());
-    }
-    let variable = reader.environment.get(OsStr::new("TMPDIR"));
-    let variable = variable.filter(|dir| !dir.is_empty()).map(Path::new);
-    let named = { reader.sandbox }.map_or(Ok(Vec::new()), |it| it.writable(reader.environment))?;
-    // The user is told of the first one, so those that a setting can change come first.
-    let open = { named.iter().map(Path::new) }.chain(reader.temporary.or(variable));
-    let mut open = open.chain([Path::new("/tmp")]).map(real);
-    let dir = Path::new(dir);
-    match open.find(|open| dir.starts_with(open) || open.starts_with(dir)) {
-        None => Ok(()),
-        Some(open) => Err(format!(
-            "the sandbox of Codex lets commands write in {}, so nothing would keep them from \
-             changing files in {}",
-            open.display(),
-            dir.display()
-        )),
-    }
-}
-
 /// What of the arguments `args` can be an option.
 fn options(args: &[String]) -> impl Iterator<Item = &String> + Clone {
     args.iter().take_while(|&arg| arg != "--")
@@ -203,8 +163,7 @@ fn check_args(user: &[String]) -> Result<(), String> {
     }
 }
 
-/// Fails if a configuration of Codex has `key`, which chooses a sandbox in the other way. For a lead,
-/// each profile in it counts too, whichever one the user has chosen.
+/// Fails if a configuration of Codex has `key`, which chooses a sandbox in the other way.
 fn check_files(context: &StartContext<'_>, key: &str) -> Result<(), String> {
     let home =
         args::absolute_home(context).ok_or("there is no HOME, so its settings cannot be found")?;
@@ -214,18 +173,11 @@ fn check_files(context: &StartContext<'_>, key: &str) -> Result<(), String> {
         let Some(settings) = args::read_settings(&path)? else {
             continue;
         };
-        let profiles = settings.get("profiles").and_then(toml::Value::as_table);
-        let mut profiles = profiles.into_iter().flat_map(toml::Table::values);
-        let in_profile = context.is_lead && profiles.any(|it| it.get(key).is_some());
-        if settings.contains_key(key) || in_profile {
-            let without = if context.is_lead {
-                ""
-            } else {
-                ", or set sandbox = false in its [[agent]]"
-            };
+        if settings.contains_key(key) {
             return Err(format!(
                 "`{key}` in {shown} chooses a sandbox in another way than Nook does here, and \
-                 nobody has tried which one counts: take it out{without}"
+                 nobody has tried which one counts: take it out, or set sandbox = false in its \
+                 [[agent]]"
             ));
         }
     }

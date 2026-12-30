@@ -16,20 +16,18 @@ fn on_linux_the_missing_packages_are_named_with_how_to_install_them() {
     }
     // A directory of that name is no program.
     fs::create_dir_all(bwrap.join("socat")).unwrap();
-    let with_path = |os, dirs: &[&PathBuf], is_lead| {
+    let check = |os, dirs: &[&PathBuf]| {
         let path = std::env::join_paths(dirs).unwrap();
         let environment = BTreeMap::from([("PATH".into(), path)]);
-        check_programs(os, &environment, &programs, is_lead)
+        check_programs(os, &environment, &programs)
     };
-    let check = |os, dirs: &[&PathBuf]| with_path(os, dirs, false);
-    let missing = |named: &str, packages: &str, without: &str| {
+    let error = |named: &str, packages: &str| {
         Err(format!(
             "its sandbox needs packages that are missing: {named}. Run `sudo apt-get install \
-             {packages}` on Debian and Ubuntu, or `sudo dnf install {packages}` on Fedora{without}"
+             {packages}` on Debian and Ubuntu, or `sudo dnf install {packages}` on Fedora, or \
+             set sandbox = false in its [[agent]]"
         ))
     };
-    let without = ", or set sandbox = false in its [[agent]]";
-    let error = |named: &str, packages: &str| missing(named, packages, without);
     let both = error("bubblewrap, socat", "bubblewrap socat");
     let none = BTreeMap::new();
 
@@ -37,11 +35,8 @@ fn on_linux_the_missing_packages_are_named_with_how_to_install_them() {
     assert_eq!(check("linux", &[&bwrap]), error("socat", "socat"));
     assert_eq!(check("linux", &[&socat]), error("bubblewrap", "bubblewrap"));
     assert_eq!(check("linux", &[&root]), both);
-    assert_eq!(check_programs("linux", &none, &programs, false), both);
+    assert_eq!(check_programs("linux", &none, &programs), both);
     assert_eq!(check("macos", &[&root]), Ok(()));
-    // The sandbox of a lead is on whatever its `[[agent]]` says.
-    let of_lead = with_path("linux", &[&bwrap], true);
-    assert_eq!(of_lead, missing("socat", "socat", ""));
     fs::remove_dir_all(&root).unwrap();
 }
 

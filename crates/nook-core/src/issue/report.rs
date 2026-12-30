@@ -210,10 +210,6 @@ fn needs_look(signal: SignalKind) -> &'static str {
         SignalKind::AgentUnheard => "the agent did not tell what it did",
         SignalKind::EarlierTaskChanged => "an earlier task that it is built on changed",
         SignalKind::BaseConflict => "it conflicts with the base branch",
-        SignalKind::OtherRepositoryChanged => {
-            "the repository of another project changed meanwhile, or Nook does not know whether it \
-             did"
-        }
     }
 }
 

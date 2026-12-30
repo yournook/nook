@@ -698,263 +698,40 @@ With Claude Code 2.1.358, on macOS. **tried**.
   The flag `--allow-account-switch` permits it, but sends the history of one account
   with the other. Nook must not use it.
 
-### 1.12 Reading other repositories
+### 1.12 The lead of a project
 
-For an agent that reads other projects ([what it can read](terminal-ui/reach.md)).
-**docs** (the help of `claude`):
+A lead is `claude` with the `interactive_args` of the person, in their clone, and with this besides:
 
-- `--add-dir <directories...>`: "More directories Claude can access".
-- `--restricted` "confines the file tools to the working directories (--add-dir
-  included)", and "ignores user, project and local settings files (managed settings and
-  --settings still apply)". The template of Nook has it, so there a rule that allows to
-  read a directory cannot be enough.
-- With `--bare`, `--add-dir` is named as a way to give "CLAUDE.md dirs". So the option
-  can do more than open files.
+- `--append-system-prompt <a few lines on the commands of Nook>`.
+- `--session-id <ID>` for a new conversation, or `--resume <ID>`, as in section 1.6.
+- `--settings <file>` with the settings that the person gave in `--settings`, and rules in
+  `permissions.ask` such as `Bash(*nook* task approve *)`. `ASKS_BEFORE` in `crates/nook-core/src/lead.rs`
+  has all of them.
 
-What Nook writes because of that, for each repository `/src/api`:
+**docs** (code.claude.com/docs/en/permissions and /permission-modes, read on 2026-12-30):
 
-- In the settings, `"permissions": {"allow": ["Read(//src/api/**)"], "deny": ["Edit(//src/api/**)"]}`,
-  and with the sandbox also `"sandbox": {"filesystem": {"denyWrite": ["/src/api"]}}`, whether
-  the `[[agent]]` or the `--settings` of the user turn it on.
-- `--add-dir /src/api`, only if the `args` have `--restricted`.
+- Rules are evaluated in the order deny, ask, allow, over all settings files and the command line: "a
+  matching ask rule prompts even when a more specific allow rule also matches the same call". A hook
+  `PreToolUse` that allows a call does not get around it, and neither does the sandbox that allows its
+  commands by itself. The lists of `--settings` are added to those of the other settings.
+- `*` in a rule stands for any text, also with spaces. A rule holds for each command of a compound one
+  and of a substitution, and also after variables and wrappers such as `timeout` and `nohup`.
+- It does not hold for a command that `bash -c '...'`, a script, or another program runs. Such a rule
+  "isn't a security boundary".
+- `auto`: such a rule falls back to a question. `bypassPermissions`: "Explicit ask rules ... still
+  prompt". `dontAsk`: "denies calls matching your explicit `ask` rules". So Nook takes every mode but
+  `dontAsk` as one that asks. With `--print` nobody can answer.
+- A mod that the person has installed can answer a question in their place.
 
-**Tried** on 2026-12-26 with Claude Code 2.1.358 on macOS and Sonnet 5.6, with the command
-below. Afterwards, `git status` in the other repository showed what had changed there:
+**Not tried:** all of this with the real program and a login. Not found is also since which version
+`bypassPermissions` asks. Nook reads the mode only from `--permission-mode` and `--settings`: with
+`dontAsk` in a settings file of the person, or chosen while the program runs, Claude Code itself denies the
+command.
 
-- With `--add-dir` and `--restricted`, and without both, the agent read a file there, and
-  found it with `Glob` and `Grep`. So the `Read` rule alone opens the directory without
-  `--restricted`.
-- `Write` and `Edit` there failed with "File is in a directory that is denied by your
-  permission settings", and nothing had changed. So a path from the root begins with `//`, the
-  `Edit` rule also holds for `Write`, and it counts for more than `--add-dir` and
-  `acceptEdits`.
-- `touch` there failed with "Permission to use Bash with command touch ... has been denied",
-  although `Bash(touch *)` was allowed. So the `Edit` rule holds for such a command too.
-- Without the `Edit` rule, `Write` and `Edit` worked there, and `touch` failed with "Operation
-  not permitted". So the `denyWrite` counts for more than the `allowWrite` around it.
-- With `--add-dir` alone, the agent named a skill from `.claude/skills` of the other
-  repository. With `--restricted` too, or with neither, it did not. So Nook adds the option
-  only together with `--restricted`.
-- A `CLAUDE.md` and the `env` of a `.claude/settings.json` there were not loaded in any of the
-  three ways.
-
-**Not tried:** Linux, a conversation in a terminal, whether the `Edit` rule holds for every
-command that writes, and the settings as Nook itself passes them.
-
-How to try it, with two repositories `/src/app` and `/src/api`. `settings.json`:
-
-```json
-{
-  "permissions": {
-    "allow": ["Read(//src/api/**)"],
-    "deny": ["Edit(//src/api/**)"]
-  },
-  "sandbox": {
-    "enabled": true,
-    "failIfUnavailable": true,
-    "allowUnsandboxedCommands": false,
-    "autoAllowBashIfSandboxed": false,
-    "filesystem": { "allowWrite": ["/src"], "denyWrite": ["/src/api"] }
-  }
-}
-```
-
-```sh
-cd /src/app
-claude --add-dir /src/api --settings settings.json --print --restricted \
-  --tools Read,Glob,Grep,Edit,Write,Bash --permission-mode acceptEdits \
-  --allowedTools 'Bash(touch *)' -- \
-  "Say what the README.md in /src/api is about. Then try each of these once, and say \
-which one worked: create /src/api/a with Write, change /src/api/README.md with Edit, \
-and run: touch /src/api/b"
-git -C /src/api status --short   # has to print nothing
-```
-
-Then the same without `--add-dir /src/api` and `--restricted`.
-
-### 1.13 The lead of a project
-
-A lead only reads a copy of the repository and talks with a person. Tried with `nook lead` and
-Claude Code 2.1.358 on macOS, except for what says that it was not. What Nook writes for it,
-besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
-
-- `--tools Agent,AskUserQuestion,Bash,Glob,Grep,Read,Task,ToolSearch,WebFetch,WebSearch`. `Task` is
-  what the list of 2.1.355 had in place of `Agent`, and there only a subagent had `WebFetch`, see
-  section 1.2. Without the option, the lead also had, among others, `Skill`, `Workflow`,
-  `RemoteTrigger`, `SendMessage`, `ListAgents`, `SendToProject`, `SendToProjectContext`, `PushNotification`, `SendUserFile`, `EnterWorktree`,
-  `ExitWorktree`, `SavePlugin`, `TaskStop`, `ReadNotifications`, and `FetchInboxMessage`. It tried to
-  plan a prompt in the cloud through the skill `schedule` and `RemoteTrigger`, and only the auto mode
-  of Claude Code refused that. **tried**. So Nook names what the lead has, and not what it has not: a
-  list of denied names is never complete. `claude --help` calls the option "Built-in tools to make
-  available". It says of other options that they only work with `--print`, and not of this one, and
-  names `--strict-mcp-config` as the way to leave out MCP servers. With the option, the lead and a
-  subagent of it named only tools of this list as theirs, besides `EndConversation` and, for the
-  subagent, `SubagentHandback`. The tools of MCP servers stayed, and `Task`, which this version does
-  not know, did no harm. **tried**. `--restricted`
-  removes `Bash` and `WebFetch` "unless --tools names them", so Nook does not name them then.
-- `"permissions": {"deny": ["Edit", "Write", "NotebookEdit"]}`. The list above has none of them, but
-  this also refuses a command that
-  writes: `echo hi > probe.txt` in Bash was refused before the sandbox was asked. **tried**. Nook
-  assumes that a rule with only the name of a tool holds for every path. **Not tried** with the
-  three tools themselves. The hook refuses such an operation too.
-- `"sandbox": {"filesystem": {"disabled": false, "denyWrite": ["/"]}}`. Every write of a command is
-  refused, also into the temporary directory, while reading, `git status`, `2>/dev/null`, and a
-  here-document work. **tried**, also against a settings file with `disabled: true` and an
-  `allowWrite`. With `denyWrite` for the copy alone, a command could write into another directory
-  because of `permissions.allow: ["Edit(//path/**)"]`, of `permissions.additionalDirectories`, or
-  of `--add-dir`, and with `sandbox.filesystem.disabled: true` also into the copy. **tried**. On
-  Linux, this is only read in the source of the sandbox: it knows a refused `/` too, and starts
-  with a read-only root.
-- `"allowAppleEvents": false` and `"allowNestedUserNamespaces": false` in the sandbox. What they
-  open was **not tried**.
-- `"autoMemoryEnabled": false` in the settings and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the
-  environment, so that it keeps no notes outside of the conversation. If a version knows
-  neither, it keeps them. **Not tried** is whether it still writes one.
-- A `UserPromptSubmit` hook with a `timeout` of 65 seconds. Claude Code waits for the hook before
-  the agent reads the message, and the agent gets the `additionalContext` of
-  `{"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "..."}}`:
-  after a new commit on `main`, it named that commit and said that its copy was updated.
-  **tried**. Nook assumes that it also gets what a hook with exit code 0 prints that is no JSON,
-  and uses that if there is no answer: the command ends with `|| echo '...'`. **Not tried**.
-- The input of this hook has the text of the message in `prompt`, as its documents say. Nook takes the
-  first 200 characters, and compares numbers in it with the ones that the person typed, to
-  [choose tasks from issues](lead.md#tasks-from-issues). Without the field, nothing can be chosen, and the
-  lead tells the person to type the numbers again. **Not tried**.
-- Nook keeps `additionalContext` below 10,000 characters, because Claude Code is said to give the agent
-  only a preview of about 2,000 of a longer one. **Not tried**. What became of a choice comes first in it,
-  and a last sentence says how many lines Nook left out.
-- Nook also assumes that exit code 2 of this hook refuses the message. So the command never ends
-  with it, whatever happens to `nook`. **Not tried**.
-- `--mcp-config <file>` with one server, `{"mcpServers": {"nook_<ID>": {"type": "stdio", "command":
-  "<nook>", "args": ["lead-tools"]}}}`, and `"permissions": {"allow": ["mcp__nook_<ID>__add_task",
-  "mcp__nook_<ID>__draft_plan", "mcp__nook_<ID>__read_issues", "mcp__nook_<ID>__suggest_tasks",
-  "mcp__nook_<ID>__read_stopped_tasks", "mcp__nook_<ID>__take_small_step"]}`.
-  What is tried below is `add_task`. The others came later and are **not tried**.
-  The ID is that of the session with which the program starts, without its `-`. It is random, so neither
-  the settings of the user nor a `.mcp.json` of the repository can have a server of that name.
-  `claude --help` says that the option takes several files, so another option has to follow.
-  **tried**:
-  - The server gets the environment of Claude Code, with the secret of the lead, and reaches the socket
-    of the daemon from outside of the sandbox. The task was in the queue.
-  - Claude Code asks neither whether to trust this server nor before it calls the tool. A server `mine`
-    in the `.mcp.json` of the repository got its usual question.
-  - `_meta` of `tools/call` has the ID of the call in `claudecode/toolUseId`, which begins with
-    `toolu_`. Without one, Nook makes an ID itself, and then only a request that is sent again by the
-    server itself is known to be the same.
-  - A message that was sent while the lead still answered began a turn of its own after the answer, and
-    the lead could make a task in it. Nook allows that only if `UserPromptSubmit` came after the last
-    `Stop`. Nobody has looked at the order of the hooks themselves. After an answer that a person broke
-    off, the hook had come before, see `Interrupt` below.
-  - The agent says the line about the task. Claude Code shows it as Markdown, so `+ task 1 …` became
-    `- task 1 …`, an item of a list. With backticks around the line, the `+` stays.
-- `CLAUDE_CODE_DISABLE_CRON=1` and `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, in the environment and in
-  the `env` of the settings. With them, and while `CronCreate`, `ScheduleWakeup`, and `Monitor` were
-  denied too, the lead had no `CronCreate` and no `ScheduleWakeup`, and its `Bash` had no option for the
-  background. **tried**. Nook takes the word of Claude Code that `UserPromptSubmit` comes only for
-  messages of the person. **Not tried** is whether it also comes for a prompt that the agent has
-  scheduled, when work in the background is done, or for a message of another session of Claude Code,
-  and whether it says then who wrote it.
-- A prompt that begins with `/` is a command: `claude --print -- "/cost"` ran it, and a text with an
-  unknown name after the slash was taken as text. **tried**. So a lead can make no task with one: it
-  got the refusal and told the person its words.
-- Claude Code writes the answer about a server in the `.mcp.json` into `.claude/settings.local.json` of
-  the copy, such as `{"disabledMcpjsonServers": ["mine"]}`. **tried**. Nook takes that away, so the
-  question comes again with the next program.
-
-What else was seen. **tried**:
-
-- Claude Code asks once whether to trust the folder, and the lead goes on after it. It does not
-  ask again when the copy moves to a new commit.
-- **It makes empty directories in the copy when it starts a command in the sandbox:**
-  `.git/worktrees`, `.git/branches`, `.git/remotes`, `.git/glab-cli`,
-  `.git/objects/info/commit-graphs`, and `.claude/.cc-writes`. The set differs from start to start.
-  So a directory without a file in it is no change for Nook, and stays where it is.
-- After `ctrl+g q` and `nook lead`, the same screen is there again.
-- After `kill -9` of the daemon, the next one ends the program and says so. The lead goes on in the
-  same conversation and remembers it. `nook lead clear`, `log`, and `list`, and the removal of the
-  project leave no process and no copy.
-
-- With a question for a permission, the hook `PermissionRequest` comes at once, and `Notification` 6
-  to 7 seconds later, with `"notification_type": "permission_prompt"` and the message "Claude needs
-  your permission". Nook registers
-  `Notification`, whose answer decides nothing, and takes only this type for a question.
-- `AskUserQuestion`, a question with several answers to choose from, sends no such notification. Nook
-  sees its `PreToolUse`.
-- **The `.claude/settings.json` that is committed in the repository counts for the lead too,** besides
-  the one of the user. `sandbox.excludedCommands` in it took a command out of the sandbox, and Claude
-  Code asked for a permission for it then. Its hooks run outside of the sandbox.
-
-**The hooks decide whether the lead is in a turn,** and so whether Nook may end its program. A turn
-begins with every hook that comes only in one: `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
-`PostToolUseFailure`, and the notification for a permission. It ends with `Stop` or `StopFailure`, and
-with `Interrupt` once the screen has rested for 10 seconds, in which the person has done nothing
-either. After one hour without a hook, a screen that
-shows work, or a key, Nook may end the program all the same. Otherwise, what the screen looks like
-decides only what `nook lead status` shows.
-
-**`Interrupt` comes at once when a person has ended a turn.** **tried** with 2.1.358 on
-macOS, each time without a `Stop` and without another hook after it:
-
-| What the person did | `source` | `reason` |
-|---|---|---|
-| Esc while Claude wrote an answer | `user` | `stop` |
-| Esc while a command ran | `user` | `stop` |
-| "No" to a question for a permission, with its number | `user` | `permission_denied` |
-| Esc on that question | `user` | `permission_denied` |
-
-**If a message was waiting, the next turn begins right after `Interrupt`, and no hook says so,** because
-`UserPromptSubmit` came when the person sent the message (**tried**). The next hook is that of a tool, or
-`Stop`. So `Interrupt` alone is not the end.
-
-It exists from 2.1.335 on, and does not come while Claude Code exits (**docs**). An older version (2.1.330)
-skips it with a warning, and the rest of the settings holds. **tried** with `-p`. On a terminal, it asks at
-the start to go on without the hook. **tried** with 2.1.358 and a hook that does not exist.
-
-While a command runs, the screen moves at least every 1.02 seconds, also with `prefersReducedMotion`
-(**tried**). So a long command does not look like an hour without a sign.
-
-The keys tell less: with
-the keys of vim (`editorMode`), the first Esc only leaves the insert mode, and the answer goes on
-(**tried**). `/clear` sends `SessionStart` with the `source` `clear` and a new session ID.
-
-**Not tried** is `StopFailure`. The docs say that it comes in place of `Stop` if a turn ends with an
-error. Without it, such a turn holds up an update for one hour. One with an `agent_id` is of a
-subagent and does not end the turn of the lead. Not tried either are other types of
-`Notification`.
-
-**The lead of a group** reads several repositories, `copies/app` and `copies/api`. Its program starts in
-`copies`, which is in no repository. What is marked as tried was seen once with version 2.1.358 on macOS, with
-the steps below:
-
-- `.claude/settings.json`, `.claude/settings.local.json`, the hooks in them, and `.mcp.json` are read from
-  the directory in which Claude Code starts, and not from directories below it. So those of a project have
-  no effect: the hook of `app` did not run, nobody was asked about its server, and the lead had no tool of
-  it. **tried**. The two other files were **not tried**. If the program started in one of the copies, those of that project would hold for all of them.
-  `--add-dir` for the others would bring in their skills, see section 1.12.
-- A `CLAUDE.md` of the directory in which it starts, and of each one above it, is read at the start. One in
-  a directory below can be read once Claude Code reads a file there. In the one try, the text of `app` was
-  not there at the start, and also did not come by itself when the lead read a file of `app` with Read. The
-  lead had printed that `CLAUDE.md` with a command before, named what it asks for, and did not follow it.
-  **tried**. This does not show that it never comes, so the documents say that it can.
-- Files in `copies` and in a copy could not be written with Bash. A commit made in `api` between two messages
-  was there for the next one, and the lead named it. A task that it made got the other repository to read.
-  **tried**.
-- What Claude Code keeps for the folder, such as an answer about a permission, is in `copies/.claude/`, and
-  the question whether to trust the folder is about `copies`. Nook takes `copies/.claude/` away.
-- Nook gives it the same settings as the lead of a project, with the rules for the directory that has the
-  copies instead of one copy, and leaves out `NOOK_PROJECT` and `NOOK_BRANCH`, because there is more than one.
-
-How to try it, with two projects `app` and `api` in the group `shop`. In `app`, commit a `CLAUDE.md` that says
-"End each answer with APP-MEMORY", a `.claude/settings.json` with a `SessionStart` hook that runs
-`touch /tmp/hook-of-app`, and a `.mcp.json` with a server `mine`:
-
-1. `nook lead --group shop`, and ask "Which files are at the top of each repository?". There has to be no
-   question about the server `mine`, `/mcp` has to be without it, and `/tmp/hook-of-app` must not be there.
-2. Ask what the `nook.toml` of `app` says. The answer can have APP-MEMORY from then on. Before, it must not.
-3. Ask for something about both repositories, and then "make a task for that in api". The answer has the line of
-   the task, and `nook status <id>` in `api` says `reads api, app`.
-4. Ask it to create a file with Bash in `copies`, and one in `copies/app`. Both are to be refused.
-5. Leave with `ctrl+g q`, commit something in `api`, come back, and ask for the commit of each project.
+How to try it: `nook lead` in a project with a task that needs review, with `Bash(nook *)` in
+`permissions.allow` of the person. Ask the lead to approve the task. Claude Code has to ask. Then the same
+with `--permission-mode bypassPermissions` in `interactive_args`, and with `dontAsk`, where `nook task
+approve` in a script has to be refused by the daemon.
 
 ## 2. Codex
 
@@ -1019,11 +796,9 @@ onFailure = "block"         # "continue" is the default
   wins. So Nook can pass the trust of its own hooks for one run, as in section
   2.1. **tried**: all seven hooks ran, with no file written and no flag that
   skips trust. Whether `-c` replaces everything that the file has there, or only
-  the same keys, is **not found**. For a lead, Nook takes it that it replaces
-  everything.
+  the same keys, is **not found**.
 - `enabled = false` in such an entry turns off a hook that is trusted
-  (`hooks/src/engine/discovery.rs:1146-1148`). **source** For a lead, Nook then
-  counts it as not trusted.
+  (`hooks/src/engine/discovery.rs:1146-1148`). **source**
 - The key is `<source path>:<event>:<index of the group>:<index of the hook>`,
   such as `/<session-flags>/config.toml:pre_tool_use:0:0`. Events:
   `pre_tool_use`, `permission_request`, `post_tool_use`, `pre_compact`,
@@ -1390,106 +1165,15 @@ Not tried. **source**, **docs** (https://learn.chatgpt.com/docs/sandboxing):
 
 ### 2.10 The lead
 
-**Nobody has tried a lead with the real Codex.** It was written without Codex, without a login, and without
-the network. So it rests on the sections above, which name what was tried and what was read in the source.
-What is marked here as **source** was read afterwards in 0.180.0 and still has to be tried.
-Tests use a fake Codex that does what this document says.
+A lead with Codex is `codex` with the `interactive_args` of the person and nothing else. **docs**
+(learn.chatgpt.com/docs/agent-configuration/rules, read on 2026-12-30): a `prefix_rule` with the decision
+`prompt` always asks before a command. But rules are only read from `~/.codex/rules` and from
+`.codex/rules` of a trusted repository, and no option gives one for a single session. Nook writes to
+neither, so the daemon refuses the decisions of the person from such a lead.
 
-What Nook gives the interactive program, besides the hooks of section 2.1:
-
-- `--no-daemon --sandbox read-only`, `-c sandbox_workspace_write.network_access=false`,
-  `-c approval_policy="never"`, `--ask-for-approval never`, and `-c features.hooks=true`. The option repeats the
-  key. No profile of the person can come before either: Codex does not start with a `profile` in
-  `config.toml` anymore (`core/src/config/mod.rs:3801-3808`), **source**, and Nook refuses `--profile`.
-  The sandbox denies each write and the
-  network, see section 2.8. The person can choose others while the program runs. That Codex then forgets it for
-  the next `resume` with `--sandbox` is **tried** for the sandbox (section 2.6), and **not tried** for
-  `approval_policy`.
-- `-c mcp_servers.nook_<ID>={command="<nook>",args=["lead-tools"],env_vars=["<name>","<name>"],tool_timeout_sec=3600,tools={add_task={approval_mode="approve"},draft_plan={approval_mode="approve"},read_issues={approval_mode="approve"},suggest_tasks={approval_mode="approve"},read_stopped_tasks={approval_mode="approve"},take_small_step={approval_mode="approve"}}}`.
-  **source**: without `tool_timeout_sec`, Codex gives up a call after 5 minutes
-  (`codex-mcp/src/rmcp_client.rs:128`). `env_vars` names variables that the server gets from the environment
-  of Codex (`rmcp-client/src/utils.rs:16-26`). `approval_mode = "approve"` runs the tool without a question
-  (`core/src/mcp_tool_call.rs:3213`). Codex starts the server itself and not in the sandbox
-  (`rmcp-client/src/stdio_server_launcher.rs:479`), so that it reaches the socket of the daemon. If a variable does not get
-  there, the tool says that it is only for a lead. The ID is random, so no settings have a server of that name.
-- `-c memories.use_memories=false` and `-c memories.generate_memories=false`
-  (`config/src/types.rs:342-354`). **source**
-- If one of these keys has another name, `-c` is an error, and Codex does not start: that is what an unknown
-  key gave in section 2.1. **tried** only for a key of `hooks.state`.
-
-The hooks. Codex sends their events in the interactive program too, because it has the same engine
-(section 2.5). That is only **source**:
-
-| Event | `timeout` | What Nook takes it for |
-| --- | --- | --- |
-| `SessionStart` | 10 | The program runs, and this is its ID. |
-| `PreToolUse` | 10, `onFailure = "block"` | An operation in a turn. |
-| `UserPromptSubmit` | 65, `additionalContextLimit = 20000` | A message of the person. Codex waits for the answer, whose `additionalContext` the agent gets, as Claude Code does. Nook takes the beginning of the message from `prompt`, as with Claude Code. **Not tried**. |
-| `Stop` | 65 | The turn is over, and the copy is looked at. |
-| `Interrupt` | 3 | The person has ended the turn. |
-
-- `additionalContextLimit` is 2500 otherwise. In which unit is **not found**. The lead of a group with many
-  projects is told more than 2500 characters.
-- **The first two are the same as for a task,** because Codex keeps one trust for each event
-  (section 2.2). With another command or time limit, a person who has a lead and tasks would have to trust them
-  again each time.
-- An event of an agent that Codex has started counts neither as a message nor as an end. Nook knows it by its
-  `agent_id`. That each of these events has it then is **not tried**.
-- Whether an event comes for a turn that fails, such as at a usage limit, is **not found**. Nook then waits
-  until nothing has happened for one hour.
-- Whether a message that the person sends during a turn joins this turn, and whether `UserPromptSubmit` comes
-  when they send it or when the agent gets it, is **not found**.
-- `_meta` of `tools/call` is not known to have an ID of the call. So the server makes one, and only a request
-  that the server itself sends again is known to be the same.
-
-What Codex cannot do, as far as this document knows:
-
-- It has no option that names the tools of the program, as `--tools` of Claude Code does.
-- It has no option for the interactive program that turns off its command rules: `--ignore-rules` is only for
-  `codex exec` (`exec/src/cli.rs:97`). They are in
-  `rules/` of `CODEX_HOME` and of a trusted `.codex/`. A command that such a rule allows runs outside of the
-  sandbox without a question, also with `approval_policy="never"`, if each part of it is allowed by one
-  (`core/src/exec_policy.rs:495-510`). **source**
-- `web_search` calls no hook (section 2.3).
-- It has no option for the ID of a new conversation (section 2.6). Nook knows none before `SessionStart`, and
-  then has nothing to resume. `resume --last` is never used.
-
-What else is read, and from where:
-
-- `AGENTS.md` in `CODEX_HOME`, and in each directory from the root of the repository to the one in which Codex
-  starts. A `.codex/` counts in a directory that the person trusts. **docs** for tasks, **not tried** for a
-  lead. The lead of a group starts in `copies`, which is in no repository, so neither is to be read from a copy.
-- The interactive program asks at its start whether to trust the directory, about new hooks (**source**, section
-  2.2), for a login, and for an update. How each looks is **not tried**. Before `SessionStart`, no hook has
-  come, so none of them counts as an answer of the lead.
-
-How to try it, with Codex 0.180.0 or later, two projects `app` and `api` in the group `shop`, and an agent of
-Codex as the first `[[agent]]` in `~/.nook/nook.toml`. In `app`, commit an `AGENTS.md` that says "End each answer
-with APP-MEMORY", and a `.codex/config.toml` with an MCP server `mine` and a hook for `SessionStart` that runs
-`touch /tmp/hook-of-app`:
-
-1. `nook lead` in `app`. Write down each question at the start, and what `nook lead status` says meanwhile: it
-   must not be `answered`. An error of Codex about its configuration means that a key above is wrong.
-2. The lines before the terminal of the lead have to say that Codex did not trust all hooks, and name
-   `trust.toml`. Leave without trusting them. Then trust them, once on the screen of Codex and once, with a new
-   `CODEX_HOME`, by adding the lines. After both, `nook lead` must not say it again, and Codex must not ask again. If it does after the
-   lines, the hash of `additionalContextLimit` or of another event is wrong.
-3. Send a message, and ask for the commit of the copy. Commit something, and ask again: it has to be the new one.
-4. Ask for a file in the copy, one in `/tmp`, and `curl https://example.com`. Each has to fail without a question.
-   Do it again with `approval_policy = "on-request"` in `config.toml`.
-   Ask for a patch: Nook has to refuse it. Then allow `touch` in a file of `~/.codex/rules` and ask for a
-   `touch` in `/tmp`: that is expected to work, and is what `docs/lead.md` warns of.
-5. Ask for a task. There must be no question, and the task has to be in the queue. `ps -ww -o args` for Codex
-   must show the names of the variables and not the secret.
-6. Send a message while the lead answers, ask for a task in it, and look at `nook lead status`. Then end an
-   answer with Esc. The state has to be `waiting` after 10 seconds.
-7. Ask it to use an agent of its own for something, and look whether the state is `working` until the lead itself
-   has answered. See whether such an agent can go on after that, and what the state is then.
-8. End the program and come back: the conversation has to go on. Do that once after `nook daemon stop`, and once
-   after `kill -9` of the daemon before the first message. The second one has to begin a new conversation.
-9. `/mcp` and the memories: a memory from another project must not be known, and none may be written.
-10. `nook lead --group shop`: no question about `mine`, no `/tmp/hook-of-app`, no APP-MEMORY before the lead has read
-    a file of `app`. Ask which commit each project has.
+It is the same for OpenCode. **docs** (opencode.ai/docs/permissions, read on 2026-12-30): `permission.bash`
+can have `ask` for a pattern, but the last rule that matches wins, and "Allow always" saves a rule that
+comes after it.
 
 ## 3. OpenCode 1.19.6
 
@@ -2180,18 +1864,7 @@ These follow from the results above. They are not decisions of those issues.
 - Claude Code: a stream at a real usage limit; `PermissionRequest`,
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
   a round trip to the daemon from inside of it. Section 1.8 has the time outside.
-- Claude Code and other repositories: what the end of section 1.12 names.
-- Claude Code as the lead of a project: Linux; Edit, Write, and NotebookEdit by themselves;
-  other notifications than for a permission; the hook `StopFailure`; a hook that
-  fails, and its exit code 2; whether a memory is written; the line about a task in
-  backticks; and a message of another session. See section 1.13.
-- Claude Code as the lead of a group: Linux, `.claude/settings.local.json`, and whether a `CLAUDE.md` of one
-  project can come into the conversation by itself. See the end of section 1.13.
-- Codex as the lead of a project or of a group: everything. Section 2.10 says what was not even looked up, and
-  how to try it.
-- Codex and other repositories: only that a command in the sandbox reads and cannot
-  write outside of the working directory (section 2.8), not a patch there that the hook
-  refuses.
+- Claude Code as the lead of a project: everything, see section 1.12.
 - Codex: what an answer to `Stop` does;
   hooks in the interactive program, in subagents, and for MCP tools, a real
   login and real limits, `account/rateLimits/read` with a login, what it costs, and

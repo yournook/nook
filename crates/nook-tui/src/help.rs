@@ -333,25 +333,19 @@ const LEAD: Page = Page {
         &[
             colored("◆ lead", "An agent that belongs to no task.", Hue::Mauve),
             says("<projects.talk>", "In the list: talks to it."),
-            says(
-                "<talk_to_project>, <talk_to_group>",
-                "On the board: project, group.",
-            ),
+            says("<talk_to_project>", "On the board: the same."),
         ],
         &[
             says("ctrl+g", "Stops typing to the lead."),
-            says("<lead.other_part>", "Shows the notes, or goes back."),
             says("<clear>", "Clears the conversation."),
             says("<lead.back>", "Only leaves. The lead goes on."),
         ],
         &[
-            colored("▸", "It works.", Hue::Blue),
-            colored("●", "It answered, or asks you.", Hue::Mauve),
-            colored("◇", "It waits, with nothing new.", Hue::Dim),
             says(
-                "a task",
-                "Ask for one, and it is queued. The lead changes nothing itself.",
+                "its rights",
+                "It may do what you may, in the project itself.",
             ),
+            says("a task", "Ask for one: it runs nook, as you do."),
         ],
     ],
 };

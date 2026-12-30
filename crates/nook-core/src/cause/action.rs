@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::CauseKind;
 use super::place::Runs;
 use crate::dependency::{Holder, issue_of};
-use crate::event::{LeadActed, SignalKind};
+use crate::event::SignalKind;
 use crate::queue::Reschedule;
 use crate::status::{TaskDetails, did_not_finish};
 use crate::task::history::History;
@@ -83,8 +83,6 @@ pub(crate) struct Accepted {
     recheck: bool,
     more_time: bool,
     pub(super) runs: Runs,
-    /// What a lead found out about the task, which it left to the person.
-    pub(super) left_by_lead: Option<LeadActed>,
     in_the_way: InTheWay,
 }
 
@@ -162,7 +160,6 @@ impl Accepted {
             recheck: is_checkable(&[]),
             more_time: !slow.is_empty() && is_checkable(&slow),
             runs: Runs::of(history),
-            left_by_lead: history.left_by_lead.clone(),
             in_the_way,
         }
     }

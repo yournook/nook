@@ -19,7 +19,6 @@ use crate::form::Known;
 use crate::keys::{Press, after_typing, goes_on, moving};
 use crate::motion::Mark;
 use crate::parts::{Button, control};
-use crate::reach;
 use crate::select::{Place, Selection};
 use crate::talk::{self, END, Part, Phase, Talk, buttons_with, is_talking};
 use crate::text::width;
@@ -45,12 +44,9 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
     let overview = space.live.task(talk.task)?;
     let frame = frame_in(screen, app.layout, &space.link)?;
     let Standing { mark, hue, .. } = Standing::of(overview);
-    let (run, missing) = match app.known(talk.task) {
-        Known::Results(results) => (
-            Some(results.details.runs).filter(|&runs| runs > 1),
-            reach::missing(&results.details),
-        ),
-        Known::Reading | Known::Failed(_) => (None, None),
+    let run = match app.known(talk.task) {
+        Known::Results(results) => Some(results.details.runs).filter(|&runs| runs > 1),
+        Known::Reading | Known::Failed(_) => None,
     };
     let (status, status_hue, next) = status(app, overview, app.now());
     let head = Head {
@@ -58,7 +54,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
         project: app.names(space),
         place: ui.look.motion.symbol(mark).to_owned(),
         run,
-        missing,
         hue: match talk.phase {
             Phase::Ended => hue,
             _ => Hue::Mauve,

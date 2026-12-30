@@ -28,8 +28,6 @@ use crate::event::{
 };
 use crate::note::FORM;
 use crate::operation::{Hooks, RefWatch, log};
-use crate::reach::Reach;
-use crate::reach::event::samples::sample_reach;
 use crate::recovery::kept::StopOf;
 use crate::resume::Conversation;
 use crate::step::{End, Ended};
@@ -72,7 +70,7 @@ async fn work(
                 ready(unchanged),
             );
             if let Some(host) = host.take() {
-                let (cancel, left) = (cancel.as_mut(), |_| ready(left));
+                let (cancel, left) = (cancel.as_mut(), || ready(left));
                 let ended = converse(supervisor, store, to_start, host, cancel, left, unchanged);
                 return ended.await.map(|talked| talked.task);
             }
@@ -104,18 +102,6 @@ async fn talks(
     left: Left,
     unchanged: Option<Trigger>,
 ) -> (Task, Vec<String>) {
-    talks_with(None, kind, interactive_args, prompt, left, unchanged).await
-}
-
-/// The same about a task with this `reach`.
-async fn talks_with(
-    reach: Option<Reach>,
-    kind: Option<Kind>,
-    interactive_args: &[&str],
-    prompt: Option<&str>,
-    left: Left,
-    unchanged: Option<Trigger>,
-) -> (Task, Vec<String>) {
     let (fixture, home) = (Fixture::new(), TempHome::new());
     let mut store = fixture.open();
     let repo = TestRepo::init(home.path().join("repo"));
@@ -123,7 +109,6 @@ async fn talks_with(
         worktree: repo.path().to_owned(),
         interactive: true,
         prompt: prompt.map(str::to_owned),
-        reach,
         ..created("nook/1")
     };
     let task = store.create_task(|_| created).unwrap();
@@ -191,21 +176,6 @@ async fn an_agent_that_would_not_get_its_prompt_does_not_start_and_the_prompt_st
     );
 }
 
-/// The checks run for another reason, so no Error says that nobody got the prompt.
-#[tokio::test]
-async fn the_prompt_of_an_agent_that_did_not_start_stays_also_if_the_checks_run() {
-    for (args, undelivered) in [(["{prompt}"], &[][..]), (["chat"], &["a"])] {
-        let to_check = Left::ToCheck {
-            nothing_happened: false,
-        };
-        let (task, left) = talks(None, &args, Some("a"), to_check, None).await;
-        assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
-        assert_eq!(left, undelivered, "{}", task.reason);
-        let says = task.reason.contains("does not get a prompt");
-        assert_eq!(says, !undelivered.is_empty(), "{}", task.reason);
-    }
-}
-
 #[tokio::test]
 async fn a_task_that_cannot_go_back_also_says_why_its_agent_did_not_start() {
     for (args, starts) in [(["{prompt}"], true), (["chat"], false)] {
@@ -219,17 +189,14 @@ async fn a_task_that_cannot_go_back_also_says_why_its_agent_did_not_start() {
 }
 
 #[tokio::test]
-async fn a_conversation_goes_back_if_nook_could_not_look_at_the_other_projects() {
+async fn a_conversation_whose_agent_did_not_start_goes_back() {
     let passed = StateChanged::new(
         TaskState::Verifying,
         Trigger::ChecksPassed,
         "every check passed".to_owned(),
     );
     let back = Left::Back(Box::new(passed));
-    // An agent without a kind cannot be given one, which is seen while the task is Running.
-    let reach = Some(sample_reach());
-    let ends = talks_with(reach, None, &["{prompt}"], Some("a"), back, None);
-    let (task, _) = ends.await;
+    let (task, _) = talks(None, &["chat"], Some("a"), back, None).await;
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
     let says = "every check passed; in the last run, its agent did not start: ";
     assert!(task.reason.starts_with(says), "{}", task.reason);
@@ -749,18 +716,16 @@ const SAID: &str = "{\"type\":\"user\"}\n";
 /// these `steps` instead, without a word to Nook. They run in the directory of the record,
 /// which has the text `before` if there is one. The user talks to the agent if `talks`.
 async fn goes_on(steps: &[Step], before: Option<&str>, talks: bool) -> (TaskState, String) {
-    let (task, _) = goes_on_or(None, steps, before, talks, None).await;
+    let (task, _) = goes_on_or(None, steps, before, talks).await;
     (task.state, task.reason)
 }
 
-/// Like [`goes_on`], with a text for the agent `if_gone`, and with the `reach` of the task.
-/// Returns the task and the texts that its agent got.
+/// Like [`goes_on`], with a text for the agent `if_gone`. Returns the task and the texts that its agent got.
 async fn goes_on_or(
     if_gone: Option<&str>,
     steps: &[Step],
     before: Option<&str>,
     talks: bool,
-    reach: Option<Reach>,
 ) -> (Task, Vec<String>) {
     let (fixture, home) = (Fixture::new(), TempHome::new());
     let mut store = fixture.open();
@@ -772,7 +737,6 @@ async fn goes_on_or(
     let created = TaskCreated {
         worktree: repo.path().to_owned(),
         interactive: talks,
-        reach,
         ..created("nook/1")
     };
     let task = store.create_task(|_| created).unwrap();
@@ -851,7 +815,7 @@ async fn an_agent_with_another_text_starts_a_new_conversation_if_the_last_one_is
             "the agent exited with code 0",
         ),
     ] {
-        let goes = goes_on_or(Some("anew"), steps, before, false, None);
+        let goes = goes_on_or(Some("anew"), steps, before, false);
         let (task, prompts) = goes.await;
 
         assert_eq!(task.reason, reason, "{steps:?}");
@@ -863,32 +827,6 @@ async fn an_agent_with_another_text_starts_a_new_conversation_if_the_last_one_is
         assert_eq!(task.state, state, "{steps:?}");
         let got = texts.iter().map(|text| format!("{text}\n\n{FORM}"));
         assert_eq!(prompts, got.collect::<Vec<_>>(), "{steps:?}");
-    }
-}
-
-#[tokio::test]
-async fn an_agent_is_told_about_other_repositories_in_every_conversation() {
-    let unknown = format!("No conversation found with session ID: {SESSION}\n");
-    let fails = [Step::Stderr(unknown), Step::Exit(1)];
-    // Nook does not know these projects, so nothing has to be there for the agent.
-    let reach = sample_reach();
-    let told = "\n\nThese projects could not be opened for you. If you need one of them, say \
-                so at the end.\n\n- api: it was removed from Nook\n- web: it was removed from \
-                Nook";
-    for (talks, texts) in [
-        (
-            false,
-            vec![
-                format!("go on{told}\n\n{FORM}"),
-                format!("anew{told}\n\n{FORM}"),
-            ],
-        ),
-        // The user answers it there, so it leaves no note.
-        (true, vec![format!("go on{told}")]),
-    ] {
-        let goes = goes_on_or(Some("anew"), &fails, Some(SAID), talks, Some(reach.clone()));
-        let (task, prompts) = goes.await;
-        assert_eq!(prompts, texts, "{}", task.reason);
     }
 }
 
@@ -931,7 +869,7 @@ async fn a_start_can_be_stopped_while_nook_looks_at_what_the_agent_must_not_chan
             look: LOOK,
         };
         let limit = Duration::from_millis(50);
-        let late = guard(Rules::default(), &run, false, None, Vec::new(), limit);
+        let late = guard(Rules::default(), &run, false, None, limit);
         let late = timeout(DEADLINE, late).await.expect("it has a limit");
         let late = late.unwrap_err().to_string();
         assert!(late.starts_with("it took longer than 50ms"), "{late}");

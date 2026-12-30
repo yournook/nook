@@ -4,9 +4,6 @@ use crate::check::event::samples::sample_result;
 use crate::config::{Failure, OnFail};
 use crate::event::{CheckOutcome, CheckResult, Event, RefsRead, StateChanged};
 use crate::limit_wait::LimitStep;
-use crate::paths::NookDir;
-use crate::reach::compare;
-use crate::reach::event::samples::sample_repos;
 use crate::recovery::kept::{Kept, StopOf};
 use crate::store::fixture::{Fixture, change, created, note};
 use crate::store::{EventStore, Stores};
@@ -66,10 +63,6 @@ fn who_stopped_a_run_first_is_kept_whatever_else_becomes_known() {
     store.keep_stop(StopOf::User, |id| id == one);
     assert_eq!(store.kept(other).unwrap(), Kept::default());
     store.keep_stop(StopOf::Daemon, |_| true);
-    // The project is not there, so this cannot be read, which is as good.
-    let given = sample_repos().given;
-    let others = compare::read(&NookDir::new("/nowhere"), given, Duration::from_secs(60));
-    store.keep_others(one, &others).unwrap();
     store.keep_refs_read(one, &read("a")).unwrap();
     let end = change(Preparing, Error, "the end");
     store.keep_end(one, &end);
@@ -79,18 +72,13 @@ fn who_stopped_a_run_first_is_kept_whatever_else_becomes_known() {
         ended: Some(end),
         stopped: Some(StopOf::User),
         stopped_too: Some(StopOf::Daemon),
-        others,
     };
-    assert_eq!(expected.others.len(), 1);
     assert_eq!(store.kept(one).unwrap(), expected);
-    let of_other = store.kept(other).unwrap();
-    assert_eq!(of_other.stopped, Some(StopOf::Daemon));
-    assert_eq!(of_other.others, []);
+    assert_eq!(store.kept(other).unwrap().stopped, Some(StopOf::Daemon));
 
     store.forget_refs_read(one).unwrap();
     let expected = Kept {
         read: None,
-        others: Vec::new(),
         // That of an earlier step says nothing about what starts now.
         ended: None,
         ..expected
@@ -332,7 +320,7 @@ fn that_the_daemon_stops_a_run_is_there_once_the_stop_of_the_user_is_forgotten()
 fn who_stopped_a_run_is_read_also_if_only_one_could_be_kept() {
     let mut store = Fixture::new().open();
     let [one, _] = two_tasks(&mut store);
-    let kept = r#"{"read":null,"ended":null,"stopped":"user","others":[]}"#;
+    let kept = r#"{"read":null,"ended":null,"stopped":"user"}"#;
     let insert = "INSERT INTO refs_read (task_id, data) VALUES (?1, ?2)";
     let params = rusqlite::params![one, kept];
     store.conn().execute(insert, params).unwrap();

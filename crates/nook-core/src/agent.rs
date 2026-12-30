@@ -16,11 +16,10 @@
 
 mod at_limit;
 pub(crate) mod event;
-mod others;
 
 pub use at_limit::LOOK;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::pin::{Pin, pin};
 use std::time::Duration;
 
@@ -43,12 +42,9 @@ use crate::event::{
 };
 use crate::interruption::lasting;
 use crate::note;
-use crate::operation::{self, Asking, FileId, Guard, Hooks, RefWatch};
-use crate::paths::NookDir;
+use crate::operation::{self, Asking, Guard, Hooks, RefWatch};
+use crate::peer::Role;
 use crate::project::ProjectName;
-use crate::prompt;
-use crate::reach::compare::CloneRead;
-use crate::reach::{self, LIMIT, Looked, ReposGiven, Starting};
 use crate::refs;
 use crate::resume::in_the_way::stopped_by_account;
 use crate::resume::undelivered::is_in_doubt;
@@ -140,23 +136,16 @@ impl<'a> AgentRun<'a> {
         true
     }
 
-    /// The whole text for the agent, if it gets one, with what it is told about `repos`, as far as
-    /// one of the `args` has room for that. `complete` adds what Nook tells the agent whatever the
-    /// task is.
-    fn text(
-        &self,
-        repos: &ReposGiven,
-        args: &[String],
-        complete: fn(&str) -> String,
-    ) -> Option<String> {
+    /// The whole text for the agent, if it gets one. `complete` adds what Nook tells the agent whatever
+    /// the task is.
+    fn text(&self, complete: fn(&str) -> String) -> Option<String> {
         let prompt = self.prompt?;
         let is_whole = self.task.state == TaskState::Running || self.conversation.is_some();
-        let fits = |text: &str| prompt::fits_in(args, &complete(text));
-        Some(complete(&if is_whole {
-            repos.add_to(prompt, fits)
+        Some(if is_whole {
+            complete(prompt)
         } else {
-            repos.add_to(&self.agent.prompt_for(prompt), fits)
-        }))
+            complete(&self.agent.prompt_for(prompt))
+        })
     }
 }
 
@@ -167,10 +156,6 @@ pub struct Given<'a> {
     args: &'a [String],
     /// The whole text, if it gets one.
     prompt: Option<String>,
-    /// The repositories of other projects.
-    repos: ReposGiven,
-    /// How those were right before.
-    others: Vec<CloneRead>,
     /// The account that it uses, if its kind has some.
     account: Option<InUse>,
     /// Decides about its operations, if its kind asks.
@@ -233,8 +218,7 @@ struct ToStart<'h, 'a> {
 /// the agent was told counts as not delivered, so that the next one gets it.
 ///
 /// If the agent never told Nook that it had started, although its kind does, that is
-/// recorded however the agent ended. So is what is different in the clones of other projects that
-/// it could read. A person has to look at either.
+/// recorded however the agent ended. A person has to look at it.
 ///
 /// If the agent was to go on in a conversation that is gone, the task is Failed instead, and
 /// the reason asks whether to retry it. Nook looks for the record before the start, and
@@ -280,10 +264,9 @@ pub async fn run(
     let mut unchanged = pin!(unchanged);
     let Ready { run, given } = ready;
     let (id, timeout) = (run.task.id, run.agent.timeout);
-    let mut others = Vec::new();
     let solves = store.history(id)?.solves();
     let to_start = match given {
-        Ok(given) => to_start(store, &run, given, None, &mut others).await,
+        Ok(given) => to_start(store, &run, given, None).await,
         Err(error) => Err(error),
     };
     // The limit at which the agent stopped without an end of its process.
@@ -316,7 +299,6 @@ pub async fn run(
     let lost = lost(&run, asking.as_ref(), &ended, false).await;
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let limit = left_at.or(reached_limit(&run, asking.as_ref(), &ended).await);
-    let (of_task, may_run) = ((NookDir::new(run.hooks.dir()), id), others::may_run(&ended));
     // Nobody listens to the agent anymore.
     drop(asking);
     if let Some(reason) = lost {
@@ -327,7 +309,6 @@ pub async fn run(
         let ends = end(gone, reason.clone(), cause)?;
         // Otherwise the task does not end, because another agent starts in it.
         keep_and_record(store, id, run.if_gone.is_none().then_some(&ends), left).await;
-        others::compare(supervisor, store, of_task, others, may_run, cancel.as_mut()).await?;
         let gone = (gone, reason, cause);
         return leave(store, &run, gone, changed_refs, cancel).await;
     }
@@ -346,9 +327,7 @@ pub async fn run(
         return Err(error);
     }
     keep_and_record(store, id, Some(&ends), left).await;
-    let others = others::compare(supervisor, store, of_task, others, may_run, cancel.as_mut());
-    let others = others.await?;
-    let needs_a_look = has_note || is_unheard || !others.is_empty();
+    let needs_a_look = has_note || is_unheard;
     let mut is_compared = false;
     let did_fail = matches!(trigger, Trigger::AgentFailed | Trigger::AgentTimedOut);
     // The gates were about to run before it began, and they still can if nothing of it is half done.
@@ -365,7 +344,6 @@ pub async fn run(
         is_compared = compare_refs(store, run.task, changed_refs, cancel, end).await?;
     }
     let mut unused = did_nothing(&run, trigger).filter(|_| is_over && !has_note);
-    // A change in another repository says nothing here: it can be of a person.
     if unused.is_some() && changed.await {
         unused = None;
     }
@@ -536,11 +514,6 @@ async fn note_refs(
 /// agent ended. That an agent was not heard is recorded as in [`run`], and a task that would be
 /// Passed again because of `unchanged` then goes on to Verifying, however the agent ended.
 ///
-/// `untouched` gets whether the clones of other projects are as they were, because the task must not
-/// go back to where nobody would see that they are not. If it says so, the task goes on to Verifying
-/// too, also after an agent that failed or was stopped. A changed clone is no sign that the agent did
-/// anything: a person can have worked there.
-///
 /// The `timeout` of the agent counts only the time without input and output. All
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
 /// clients after the task has left Running.
@@ -558,7 +531,7 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     ready: Ready<'_>,
     mut host: Host,
     cancel: impl Future<Output = ()>,
-    untouched: impl FnOnce(bool) -> L,
+    untouched: impl FnOnce() -> L,
     unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Talked, Error> {
     let mut cancel = pin!(cancel);
@@ -566,9 +539,8 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     let Ready { run, given } = ready;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     host.watch.begin_session(run.prompt.is_some());
-    let mut others = Vec::new();
     let to_start = match given {
-        Ok(given) => to_start(store, &run, given, Some(&mut host), &mut others).await,
+        Ok(given) => to_start(store, &run, given, Some(&mut host)).await,
         Err(error) => Err(error),
     };
     let (ended, asking) = match to_start {
@@ -589,15 +561,11 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     // Nobody listens to the agent anymore.
     drop(asking);
     let has_message = host.watch.end_session();
-    let (of_task, may_run) = ((NookDir::new(run.hooks.dir()), id), others::may_run(&ended));
-    let others = others::compare(supervisor, store, of_task, others, may_run, cancel).await?;
     if let Some(reason) = lost {
         let (gone, cause) = (Trigger::ConversationGone, Cause::default());
         return finish(store, id, gone, reason, cause, None).map(Talked::over);
     }
     let is_unheard = unheard.is_some();
-    // Without a usual reason for that, it probably never began.
-    let is_deaf = { unheard.as_ref() }.is_some_and(|unheard| unheard.advice.is_none());
     if let Some(unheard) = unheard {
         store.record_agent_unheard(id, unheard)?;
     }
@@ -606,21 +574,10 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     let waited = format!("{timeout:?} without input or output");
     let (mut trigger, mut reason) = outcome(ended, None, &waited);
     let mut unused = None;
-    let mut is_checked_anyway = false;
     if is_over && !has_message {
-        let left = untouched(others.is_empty()).await;
+        let left = untouched().await;
         if !matches!(left, Left::Changes) {
             unused = did_nothing(&run, trigger);
-        }
-        if let Left::ToCheck { nothing_happened } = left {
-            is_checked_anyway = true;
-            // A task that is an Error or goes back says it by that. This one does not, and the next
-            // agent has to get the text all the same.
-            if not_started {
-                unused = Some(Unused::NotStarted);
-            } else if is_deaf || (nothing_happened && run.conversation.is_none()) {
-                unused = Some(Unused::DidNothing);
-            }
         }
         if let Left::Back(stop) = left {
             tracing::info!(task = %id, reason, "nothing happened in the conversation");
@@ -639,24 +596,15 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
             return task.map(Talked::over);
         }
     }
-    if is_over
-        && !is_checked_anyway
-        && let Some(instead) = unchanged.await
-    {
+    let mut is_checked_anyway = false;
+    if is_over && let Some(instead) = unchanged.await {
         // A task that is Passed again would hide it.
-        is_checked_anyway =
-            instead == Trigger::NothingChanged && (is_unheard || !others.is_empty());
+        is_checked_anyway = instead == Trigger::NothingChanged && is_unheard;
         reason = format!("nothing changed in the conversation: {reason}");
         trigger = instead;
     }
     if is_checked_anyway {
         trigger = Trigger::AgentSucceeded;
-        if !others.is_empty() {
-            reason = format!(
-                "another repository may have changed during the conversation, so the gates run: \
-                 {reason}"
-            );
-        }
     }
     let task = finish(store, id, trigger, reason, Cause::default(), unused)?;
     Ok(Talked {
@@ -693,12 +641,6 @@ pub(crate) enum Left {
     Changes,
     /// Nothing that Nook knows of, but the task does not go back to where it was.
     NothingKnown,
-    /// The same, and the checks have to run at once, because another repository may not be as it was
-    /// and nobody would see that where the task was.
-    ToCheck {
-        /// Whether it is certain that nothing happened, so that the task would go back otherwise.
-        nothing_happened: bool,
-    },
     /// Nothing, and this change had ended the task before, to which it goes back. An error if
     /// that failed.
     Back(Box<Result<StateChanged, Error>>),
@@ -708,9 +650,6 @@ pub(crate) enum Left {
 struct Found<'a> {
     args: &'a [String],
     prompt: Option<String>,
-    repos: ReposGiven,
-    /// How those are, if the agent can start.
-    others: Vec<CloneRead>,
     /// The account that it uses or needs, if that is known.
     taken: Option<AccountTaken>,
     /// Its account and its guard, or why it cannot have them.
@@ -719,8 +658,7 @@ struct Found<'a> {
 
 /// Finds and records what the agent of `run` gets, and moves its task to Running, unless it already
 /// is. `talks` says whether the user talks to the agent. Everything that can take long is done
-/// here, such as the wait for the start of a stopped project, for the disk of another project, and
-/// for an account. So [`run`] and [`converse`] start the agent at once.
+/// here, such as the wait for the start of a stopped project and for an account. So [`run`] and [`converse`] start the agent at once.
 ///
 /// `look` comes after that: it takes the snapshots of the worktree and the repository with which
 /// the caller compares what the agent leaves. A person may change them while this waits, and the
@@ -759,7 +697,7 @@ pub async fn get_ready<'a, T, L: Future<Output = Result<T, Error>>>(
                     return Ok(None);
                 }
                 // In a box, because each of those around it would hold a copy.
-                Box::pin(find(supervisor, store, run, talks, cancel.as_mut(), &look)).await
+                Box::pin(find(supervisor, store, run, talks, cancel.as_mut())).await
             }
         };
         let seen = match look().await {
@@ -820,23 +758,18 @@ fn begin(store: &mut EventStore, id: TaskId) -> Result<bool, Error> {
     }
 }
 
-/// Finds what the agent of `run` gets: the repositories that it can read besides its own, as they
-/// are now, the whole text, if it gets one, its account, and what it must not do. Those repositories
-/// are read last, because a person may change them during any wait. `look` can wait too, for as long
-/// as somebody has the lock of the project. So it is called once before that for nothing but its
-/// wait, and the caller calls it again.
+/// Finds what the agent of `run` gets: the whole text, if it gets one, its account, and what it must
+/// not do.
 ///
 /// # Errors
 ///
-/// Fails as [`reach::look`], `look`, and the `store` do, if the agent does not take its prompt, and
-/// if `cancel` completes or the daemon stops while Nook looks at the repositories.
-async fn find<'a, T, L: Future<Output = Result<T, Error>>>(
+/// Fails as the `store` does, and if the agent does not take its prompt.
+async fn find<'a>(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: &AgentRun<'a>,
     talks: bool,
     mut cancel: Pin<&mut impl Future<Output = ()>>,
-    look: &impl Fn() -> L,
 ) -> Result<Found<'a>, Error> {
     let (task, agent) = (run.task, run.agent);
     let (args, complete): (&[String], fn(&str) -> String) = if talks {
@@ -846,20 +779,6 @@ async fn find<'a, T, L: Future<Output = Result<T, Error>>>(
     } else {
         (&agent.args, note::with_form)
     };
-    let mut looked = Looked::default();
-    if let Some(reach) = &task.reach {
-        let nook = NookDir::new(run.hooks.dir());
-        let starting = Starting {
-            project: run.project,
-            worktree: &task.worktree,
-            agent,
-            args,
-            environment: run.environment,
-        };
-        let look = reach::look(&nook, reach, starting, LIMIT);
-        looked = unless_stopped(supervisor, cancel.as_mut(), look).await?;
-    }
-    let Looked { repos, clones } = looked;
     let rules = store.history(task.id)?.forbidden();
     let (taken, account) = take_account(supervisor, run, cancel.as_mut()).await;
     let opened = async {
@@ -873,24 +792,16 @@ async fn find<'a, T, L: Future<Output = Result<T, Error>>>(
             return Ok((account, None));
         }
         let home = account.as_ref().and_then(|account| account.home.clone());
-        let made = guard(rules, run, talks, home, clones, LIMIT);
+        let made = guard(rules, run, talks, home, LOOK_LIMIT);
         let guard = unless_stopped(supervisor, cancel.as_mut(), made).await?;
         Ok((account, Some(guard)))
     };
     let opened = opened.await;
-    let mut others = Vec::new();
-    if opened.is_ok() && !repos.given.is_empty() {
-        drop(look().await?);
-        let read = others::read(store, run, &repos);
-        others = unless_stopped(supervisor, cancel, read).await?;
-    }
     Ok(Found {
         args,
-        prompt: run.text(&repos, args, complete),
+        prompt: run.text(complete),
         taken,
         opened,
-        repos,
-        others,
     })
 }
 
@@ -908,15 +819,10 @@ fn record<'a>(
     let Found {
         args,
         prompt,
-        repos,
-        others,
         taken,
         opened,
     } = found;
     let id = run.task.id;
-    if run.task.reach.is_some() {
-        store.record_repos(id, repos.clone())?;
-    }
     if let Some(prompt) = prompt.clone() {
         let prompted = AgentPrompted {
             agent: run.agent.name.clone(),
@@ -930,8 +836,6 @@ fn record<'a>(
     Ok(Given {
         args,
         prompt,
-        repos,
-        others,
         account,
         guard,
     })
@@ -1182,25 +1086,19 @@ async fn take_account(
 }
 
 /// The agent with the arguments of `given`, in which its text replaces `{prompt}`, and with what the
-/// adapter of its kind adds, such as to read the repositories of `given`. That is recorded. An
+/// adapter of its kind adds. That is recorded. An
 /// agent without a kind gets nothing else.
 ///
 /// An agent whose kind says what it does can do so as long as the caller keeps the [`Asking`].
-///
-/// `others` gets how the repositories of `given` were, unless this fails, because no agent can have
-/// changed them then.
 async fn to_start<'h, 'a>(
     store: &mut EventStore,
     run: &AgentRun<'a>,
     given: Given<'_>,
     host: Option<&'h mut Host>,
-    others: &mut Vec<CloneRead>,
 ) -> Result<ToStart<'h, 'a>, Error> {
     let Given {
         args,
         prompt,
-        repos,
-        others: read,
         account,
         guard,
     } = given;
@@ -1214,8 +1112,6 @@ async fn to_start<'h, 'a>(
         Some(conversation) => nook_agent::Conversation::Resumed(&conversation.session),
         None => nook_agent::Conversation::New(&new),
     };
-    // Their paths are UTF-8, or they would be missing.
-    let reads: Vec<_> = repos.dirs().filter_map(Path::to_str).collect();
     let mut start = match run.agent.kind {
         Some(kind) => {
             kind.start(&StartContext {
@@ -1228,12 +1124,9 @@ async fn to_start<'h, 'a>(
                     mark: task_dir::MARK,
                 }),
                 worktree: &run.task.worktree,
-                reads: &reads,
                 files: &task_log::agent_files(run.logs),
                 nook: run.hooks.program()?,
                 conversation,
-                before_end: None,
-                is_lead: false,
             })
         }
         .map_err(|reason| Error::other(format!("the agent cannot start: {reason}")))?,
@@ -1286,9 +1179,8 @@ async fn to_start<'h, 'a>(
     let mut command = run
         .surroundings(&environment)
         .apply(command, "agent", host)?;
-    command.is_agent = true;
+    command.agent = Some(Role::Task);
     command.account = account;
-    *others = read;
     Ok(ToStart {
         command,
         asking,
@@ -1296,8 +1188,12 @@ async fn to_start<'h, 'a>(
     })
 }
 
+/// How long an agent waits for the look at the settings of Git and at what it must not change. A network
+/// disk that is gone may never answer.
+const LOOK_LIMIT: Duration = Duration::from_secs(60);
+
 /// What the agent of `run` must not do, by `rules`. `talks` says whether the user talks to it, and
-/// `home` is that of its account. It only reads the `clones`.
+/// `home` is that of its account.
 ///
 /// # Errors
 ///
@@ -1308,7 +1204,6 @@ async fn guard(
     run: &AgentRun<'_>,
     talks: bool,
     home: Option<Home>,
-    clones: Vec<(PathBuf, FileId)>,
     limit: Duration,
 ) -> Result<Guard, Error> {
     let nook = run.hooks.dir().to_owned();
@@ -1318,7 +1213,6 @@ async fn guard(
         if let Some(home) = home {
             guard.open(&home);
         }
-        guard.close(clones);
         Ok(guard)
     });
     match timeout(limit, made).await {

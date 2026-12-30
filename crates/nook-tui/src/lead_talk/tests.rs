@@ -1,13 +1,13 @@
 use std::time::Duration;
 
-use nook_core::protocol::{ClearedLead, Lead, LeadState, LeadStatus, Request, Response};
+use nook_core::protocol::{Request, Response};
 use nook_core::terminal::TerminalSize;
 use nook_core::ui_settings::{KeyAction, Look};
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
 };
 
-use super::{Asked, Over, Phase};
+use super::{AGAIN_AFTER, Asked, Phase};
 use crate::app::{App, Bottom, Link};
 use crate::clipboard::Clipboard;
 use crate::fixtures::*;
@@ -25,11 +25,10 @@ fn shown(app: &mut App) -> String {
     screen(app, SIZE)
 }
 
-/// The group `shop` with `app` and `api`, in a conversation with its lead.
+/// The group `shop` with `app` and `api`, in a conversation with the lead of `app`.
 fn talking() -> App {
     let mut app = shop_board(Scheme::Plain, SIZE);
-    let lead = lead_of_projects(&["app", "api"]);
-    talk_to_lead(&mut app, of_group("shop"), SIZE, (lead, "ready"));
+    talk_to_lead(&mut app, name("app"), SIZE, "ready");
     app
 }
 
@@ -79,7 +78,7 @@ fn terminal(rows: u16, cols: u16) -> TerminalSize {
 
 #[test]
 fn to_look_at_the_board_and_the_list_starts_nothing_and_asks_nothing() {
-    let mut app = with_marks(Scheme::Plain);
+    let mut app = grouped(Scheme::Plain);
     app.asks.clear();
     for keys in ["", "\u{10}", "jjj", "k"] {
         press_keys(&mut app, keys);
@@ -95,24 +94,32 @@ fn to_look_at_the_board_and_the_list_starts_nothing_and_asks_nothing() {
 fn to_open_a_conversation_starts_the_program_and_then_follows_its_terminal() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.asks.clear();
-    app.open_lead(of_group("shop"));
+    app.open_lead(name("app"));
 
     let screen = shown(&mut app);
-    assert!(screen.contains("◆  the lead of the group shop"), "{screen}");
+    assert!(screen.contains("◆  the lead of app"), "{screen}");
     assert!(screen.contains("the lead starts…"), "{screen}");
     // Before the program runs, there is nothing to attach to.
     assert_eq!(app.to_session, []);
     let asked: Vec<Request> = app.asks.iter().map(request).collect();
-    let lead = of_group("shop");
-    assert_eq!(asked, [Request::StartLead { lead: lead.clone() }]);
+    let project = name("app");
+    assert_eq!(
+        asked,
+        [Request::StartLead {
+            project: project.clone()
+        }]
+    );
 
-    let now = lead_of_projects(&["app", "api"]);
-    answer_lead(&mut app, Asked::Start, Ok(Response::Lead(now)));
+    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
     shown(&mut app);
     let area = app.hits.text(Place::Agent).unwrap();
     let size = terminal(area.height, area.width);
     let number = open_lead(&app).number;
-    let opens = Command::OpenLead { number, lead, size };
+    let opens = Command::OpenLead {
+        number,
+        project,
+        size,
+    };
     assert_eq!(app.to_session, [opens]);
     app.to_session.clear();
     app.settle_lead();
@@ -134,50 +141,11 @@ fn request(ask: &crate::asker::Ask) -> Request {
 }
 
 #[test]
-fn a_lead_that_cannot_start_says_all_of_why_and_i_tries_again() {
-    let why = "no agent of docs can be the lead; add `interactive_args` to an agent of kind \
-               claude or codex in nook.toml, and trust that file, so that this long sentence ends";
-    let mut app = grouped(Scheme::Plain);
-    app.show(&name("docs"));
-    render(&mut app, 80, 24);
-    type_keys(&mut app, "ip");
-    answer_lead(&mut app, Asked::Start, Err(why));
-
-    let screen = in_one_line(&screen(&mut app, (80, 24)));
-    for word in [
-        "did not start",
-        "No agent of docs",
-        "this long sentence ends",
-        "i tries again",
-    ] {
-        assert!(screen.contains(word), "{word}: {screen}");
-    }
-    assert_eq!(app.to_session, []);
-    // It is not asked for by itself, but the user can.
-    later(&mut app);
-    assert!(app.asks.is_empty());
-    press(&mut app, KeyCode::Char('i'));
-    assert_eq!(phase(&app), &Phase::Starting);
-    let now = lead_of_projects(&["docs"]);
-    answer_lead(&mut app, Asked::Start, Ok(Response::Lead(now)));
-    assert_eq!(phase(&app), &Phase::Attaching);
-}
-
-#[test]
-fn an_answer_of_another_kind_is_said_and_starts_nothing() {
-    let mut app = shop_board(Scheme::Plain, SIZE);
-    app.asks.clear();
-    app.open_lead(of_group("shop"));
-    answer_lead(&mut app, Asked::Start, Ok(Response::FinishRequested));
-    assert!(matches!(phase(&app), Phase::Over(Over::Refused(_))));
-}
-
-#[test]
 fn with_a_daemon_of_another_version_no_conversation_opens() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.asks.clear();
     app.spaces.shown_mut().link = Link::OtherVersion;
-    app.open_lead(of_group("shop"));
+    app.open_lead(name("app"));
     assert!(app.lead.is_none() && app.asks.is_empty());
     assert!(said(&app).contains("another version"), "{}", said(&app));
 }
@@ -186,7 +154,7 @@ fn with_a_daemon_of_another_version_no_conversation_opens() {
 fn who_left_before_the_start_was_refused_is_told_why() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.asks.clear();
-    app.open_lead(of_project("app"));
+    app.open_lead(name("app"));
     press(&mut app, KeyCode::Esc);
     assert!(app.lead.is_none());
     answer_lead(&mut app, Asked::Start, Err("the disk is full"));
@@ -195,10 +163,9 @@ fn who_left_before_the_start_was_refused_is_told_why() {
         "The lead of app did not start: the disk is full"
     );
 
-    app.open_lead(of_project("app"));
+    app.open_lead(name("app"));
     press(&mut app, KeyCode::Esc);
-    let now = lead_of_projects(&["app"]);
-    answer_lead(&mut app, Asked::Start, Ok(Response::Lead(now)));
+    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
     assert!(app.lead.is_none(), "nobody is there anymore");
     assert_eq!(app.to_session.last(), Some(&Command::Close));
 }
@@ -326,60 +293,7 @@ fn a_click_in_the_terminal_types_again_and_the_wheel_scrolls_it() {
 }
 
 #[test]
-fn the_keys_scroll_the_terminal_or_the_notes_whichever_is_shown() {
-    let mut app = beside();
-    let lines = numbered("printed", 99).replace('\n', "\r\n");
-    print_lead(&mut app, lines.trim_end());
-    shown(&mut app);
-    let back = |app: &App| open_lead(app).parser.screen().scrollback();
-    press(&mut app, KeyCode::Char('k'));
-    press(&mut app, KeyCode::Char('k'));
-    press(&mut app, KeyCode::Char('j'));
-    assert_eq!(back(&app), 1);
-    press(&mut app, control('u'));
-    let rows = open_lead(&app).size.unwrap().rows.get();
-    assert_eq!(back(&app) - 1, usize::from(rows / 2));
-    press(&mut app, control('d'));
-    assert_eq!(back(&app), 1);
-    press(&mut app, KeyCode::Char('g'));
-    assert!(shown(&mut app).contains("printed 1 "));
-    press(&mut app, KeyCode::Char('G'));
-    assert_eq!(back(&app), 0);
-
-    let said = (1..99).map(|it| format!("note {it}."));
-    let now = Lead {
-        said: said.collect(),
-        ..lead_of_projects(&["app", "api"])
-    };
-    later(&mut app);
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now)));
-    press(&mut app, KeyCode::Char('d'));
-    let screen = shown(&mut app);
-    assert!(
-        screen.contains("note 1.") && !screen.contains("printed"),
-        "{screen}"
-    );
-    assert_eq!(app.to_session, [], "the lead keeps its size");
-    press(&mut app, KeyCode::Char('j'));
-    assert!(!shown(&mut app).contains("note 1."));
-    press(&mut app, KeyCode::Char('G'));
-    assert!(shown(&mut app).contains("lists its conversations"));
-    press(&mut app, KeyCode::Char('g'));
-    assert!(shown(&mut app).contains("note 1."));
-    let area = app.hits.place(&Does::Changes).unwrap();
-    mouse(
-        &mut app,
-        MouseEventKind::ScrollDown,
-        (area.x + 2, area.y + 2),
-    );
-    assert!(!shown(&mut app).contains("note 3."));
-    assert_eq!(back(&app), 0, "the terminal stays");
-    press(&mut app, KeyCode::Char('i'));
-    assert!(shown(&mut app).contains("printed 99"));
-}
-
-#[test]
-fn the_text_of_the_terminal_and_of_the_notes_can_be_selected() {
+fn the_text_of_the_terminal_can_be_selected() {
     let mut app = beside();
     app.clipboard.copies = true;
     shown(&mut app);
@@ -396,13 +310,6 @@ fn the_text_of_the_terminal_and_of_the_notes_can_be_selected() {
     let place = drag(&mut app, (area.x, area.y), (area.x + 4, area.y));
     assert_eq!(place, Some(Place::Agent));
     assert!(said(&app).starts_with("Sent 1 line"));
-
-    press(&mut app, control('g'));
-    press(&mut app, KeyCode::Char('d'));
-    shown(&mut app);
-    let area = app.hits.text(Place::Changes).unwrap();
-    let place = drag(&mut app, (area.x, area.y), (area.x + 4, area.y));
-    assert_eq!(place, Some(Place::Changes));
 
     // What is behind the selection stays where it was scrolled to.
     let mut app = beside();
@@ -440,8 +347,7 @@ fn leaving_lets_the_program_run_on_and_goes_back_to_where_i_was_pressed() {
         if from_the_list {
             app.give_the_list_the_keys();
         }
-        let lead = lead_of_projects(&["app"]);
-        talk_to_lead(&mut app, of_group("shop"), SIZE, (lead.clone(), "ready"));
+        talk_to_lead(&mut app, name("app"), SIZE, "ready");
         assert_eq!(app.top(), Top::Lead);
         press(&mut app, control('g'));
         press(&mut app, KeyCode::Char('q'));
@@ -450,11 +356,11 @@ fn leaving_lets_the_program_run_on_and_goes_back_to_where_i_was_pressed() {
         assert_eq!(app.list_has_keys(), from_the_list);
         assert_eq!(app.to_session, [Command::Close]);
         assert!(lead_asks(&mut app).is_empty(), "nothing ends the program");
-        let expected = "The lead of shop is still there. i goes back to it.";
+        let expected = "The lead of app is still there. i goes back to it.";
         assert_eq!(said(&app), expected);
         // The program goes on with what is on its screen.
         app.to_session.clear();
-        talk_to_lead(&mut app, of_group("shop"), SIZE, (lead, "still ready"));
+        talk_to_lead(&mut app, name("app"), SIZE, "still ready");
         assert!(shown(&mut app).contains("still ready"));
     }
 }
@@ -505,327 +411,6 @@ fn another_client_with_another_size_changes_only_what_is_inside_the_frame() {
 }
 
 #[test]
-fn a_program_that_ends_leaves_its_screen_there_and_why_it_ended_is_asked_at_once() {
-    let mut app = talking();
-    print_lead(&mut app, "\r\nthe last words");
-    tell_lead(&mut app, ended());
-    app.settle_lead();
-    let now = Lead {
-        is_running: false,
-        said: vec!["The program ended with exit code 1.".to_owned()],
-        ..lead_of_projects(&["app", "api"])
-    };
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now.clone())));
-
-    let screen = shown(&mut app);
-    for word in [
-        "the last words",
-        "its program has ended",
-        "exit code 1",
-        "i start again",
-    ] {
-        assert!(screen.contains(word), "{word}: {screen}");
-    }
-    // The keys are not for a program that is gone.
-    press(&mut app, KeyCode::Char('x'));
-    assert_eq!(typed(&mut app), b"");
-
-    pauses(&mut app);
-    press(&mut app, KeyCode::Char('i'));
-    let mut asks = lead_asks(&mut app);
-    let (then, request) = asks.pop().unwrap();
-    assert_eq!(
-        request,
-        Request::StartLead {
-            lead: of_group("shop")
-        }
-    );
-    let got = Ok(crate::asker::Got::Response(Response::Lead(now)));
-    app.answered(crate::asker::Answer { then, got });
-    shown(&mut app);
-    assert!(attached(&mut app).is_some());
-}
-
-#[test]
-fn a_way_that_is_lost_is_tried_again_once_the_daemon_is_back() {
-    let mut app = talking();
-    tell_lead(&mut app, lost());
-    assert_eq!(said(&app), "No way to the lead: the daemon stopped");
-    assert!(shown(&mut app).contains("no way to the lead, trying again"));
-    // What is typed does not get lost without a word.
-    press(&mut app, KeyCode::Char('x'));
-    assert_eq!(typed(&mut app), b"");
-    assert!(said(&app).contains("did not get this"), "{}", said(&app));
-    // It is not asked at once, or a terminal that refuses would be asked for without an end.
-    app.asks.clear();
-    app.settle_lead();
-    assert!(app.asks.is_empty());
-
-    // Nothing can be asked before the daemon is back.
-    let numbers: Vec<u64> = app.spaces.iter().map(|space| space.number).collect();
-    for &number in &numbers {
-        app.spaces.by_number_mut(number).unwrap().link = Link::Lost("gone".to_owned());
-    }
-    later(&mut app);
-    assert!(app.asks.is_empty());
-    app.spaces.by_project_mut(&name("api")).unwrap().link = Link::Live;
-    later(&mut app);
-    let now = lead_of_projects(&["app", "api"]);
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now.clone())));
-    app.settle_lead();
-    assert!(attached(&mut app).is_some());
-    // An answer while it is on its way does not open another one.
-    later(&mut app);
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now)));
-    app.settle_lead();
-    assert_eq!(attached(&mut app), None);
-
-    tell_lead(&mut app, resized(20, 80));
-    print_lead(&mut app, "all of it again");
-    assert_eq!(said(&app), "The lead is back.");
-    let screen = shown(&mut app);
-    assert!(screen.contains("all of it again"), "{screen}");
-    assert!(!screen.contains("ready"), "it was printed again: {screen}");
-}
-
-#[test]
-fn after_a_restart_of_the_daemon_that_ended_the_program_i_goes_on() {
-    let mut app = talking();
-    tell_lead(&mut app, lost());
-    later(&mut app);
-    let now = Lead {
-        is_running: false,
-        ..lead_of_projects(&["app", "api"])
-    };
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now)));
-    assert_eq!(phase(&app), &Phase::Over(Over::Ended));
-    app.settle_lead();
-    assert_eq!(attached(&mut app), None);
-}
-
-#[test]
-fn a_daemon_that_cannot_say_how_the_lead_stands_does_not_close_the_conversation() {
-    let mut app = talking();
-    later(&mut app);
-    answer_lead(&mut app, Asked::Show, Err("the settings cannot be read"));
-    assert_eq!(phase(&app), &Phase::Typing);
-    let screen = shown(&mut app);
-    assert!(screen.contains("the settings cannot be read"), "{screen}");
-    assert!(screen.contains("ready"), "{screen}");
-    // It is asked again, and then nothing is wrong anymore.
-    later(&mut app);
-    let now = lead_of_projects(&["app", "api"]);
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now)));
-    assert!(!shown(&mut app).contains("cannot be read"));
-}
-
-#[test]
-fn how_the_lead_stands_is_asked_every_few_seconds_and_once_at_a_time() {
-    let mut app = talking();
-    app.settle_lead();
-    assert!(app.asks.is_empty(), "it was just asked");
-    later(&mut app);
-    assert_eq!(app.asks.len(), 1);
-    let first = app.asks.clone();
-    app.clock += Duration::from_mins(1);
-    app.settle_lead();
-    assert_eq!(app.asks.len(), first.len(), "nobody answered yet");
-}
-
-#[test]
-fn a_conversation_that_was_cleared_somewhere_else_says_so() {
-    // Another one has begun already.
-    let mut app = talking();
-    later(&mut app);
-    let now = Lead {
-        conversation: 2,
-        ..lead_of_projects(&["app"])
-    };
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now.clone())));
-    assert_eq!(phase(&app), &Phase::Over(Over::Replaced));
-    assert_eq!(app.to_session, [Command::Close]);
-    let screen = shown(&mut app);
-    for word in [
-        "Conversation 1 is over, for example because somebody cleared it",
-        "On the board of shop, v lists it and enter opens it.",
-        "i goes to the next one, and begins it if nobody has",
-    ] {
-        assert!(screen.contains(word), "{word}: {screen}");
-    }
-    app.asks.clear();
-    pauses(&mut app);
-    press(&mut app, KeyCode::Char('i'));
-    answer_lead(&mut app, Asked::Start, Ok(Response::Lead(now)));
-    assert_eq!(phase(&app), &Phase::Attaching);
-
-    // None has begun: the program ends, and the daemon says why it knows of none.
-    let mut app = talking();
-    tell_lead(&mut app, ended());
-    app.settle_lead();
-    let why = "the conversation with the lead was cleared";
-    answer_lead(&mut app, Asked::Show, Err(why));
-    let screen = shown(&mut app);
-    assert!(screen.contains(why), "{screen}");
-    assert!(screen.contains("nook lead --group shop log 1"), "{screen}");
-    // The user can go to the last screen, and stays there.
-    pauses(&mut app);
-    press(&mut app, KeyCode::Char('d'));
-    answer_lead(&mut app, Asked::List, Err("no answer"));
-    later(&mut app);
-    answer_lead(&mut app, Asked::Show, Err(why));
-    assert!(shown(&mut app).contains("ready"));
-}
-
-/// What the daemon lists of the lead of the group, whose conversations `cleared` are over.
-fn listed(cleared: &[u32]) -> Response {
-    let status = |of, cleared: &[u32]| LeadStatus {
-        of,
-        label: "shop".to_owned(),
-        reads: Vec::new(),
-        state: Some(LeadState::Waiting),
-        lead: None,
-        plans: Vec::new(),
-        cleared: cleared.to_vec(),
-        ends: Vec::new(),
-        error: None,
-    };
-    let leads = vec![
-        status(of_project("app"), &[1]),
-        status(of_group("shop"), cleared),
-    ];
-    Response::Leads { leads }
-}
-
-#[test]
-fn a_conversation_that_is_over_is_known_also_without_a_way_to_the_lead() {
-    for at in [ended, lost] {
-        let mut app = talking();
-        tell_lead(&mut app, at());
-        let at = at();
-        let before = phase(&app).clone();
-        later(&mut app);
-        answer_lead(&mut app, Asked::Show, Err("there is no conversation"));
-        // That of another lead is over, and not this one.
-        answer_lead(&mut app, Asked::List, Ok(listed(&[2])));
-        assert_eq!(phase(&app), &before, "{at:?}");
-
-        // It is asked again until it is known.
-        later(&mut app);
-        answer_lead(&mut app, Asked::Show, Err("there is no conversation"));
-        answer_lead(&mut app, Asked::List, Ok(listed(&[1])));
-        assert_eq!(phase(&app), &Phase::Over(Over::Replaced), "{at:?}");
-        assert!(!open_lead(&app).is_lost());
-        let screen = in_one_line(&shown(&mut app));
-        assert!(screen.contains("a project left the group"), "{screen}");
-        assert!(!screen.contains("there is no conversation"), "{screen}");
-    }
-}
-
-#[test]
-fn a_program_that_runs_is_not_looked_for_among_the_conversations_that_are_over() {
-    let mut app = talking();
-    later(&mut app);
-    answer_lead(&mut app, Asked::Show, Err("no answer"));
-    assert!(lead_asks(&mut app).is_empty());
-
-    // The way is back before the list comes.
-    tell_lead(&mut app, lost());
-    app.lead.as_mut().unwrap().is_asking = false;
-    later(&mut app);
-    answer_lead(&mut app, Asked::Show, Err("no answer"));
-    tell_lead(&mut app, resized(20, 80));
-    answer_lead(&mut app, Asked::List, Ok(listed(&[1])));
-    assert_eq!(phase(&app), &Phase::Typing);
-}
-
-#[test]
-fn what_the_lead_did_until_it_was_cleared_elsewhere_is_told() {
-    let over = || {
-        let mut app = talking();
-        later(&mut app);
-        let now = Lead {
-            conversation: 2,
-            ..lead_of_projects(&["app"])
-        };
-        answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now)));
-        app
-    };
-    let mut app = over();
-    let asks = app.asks.clone();
-    let asked: Vec<Request> = asks.iter().map(request).collect();
-    let lead = of_group("shop");
-    let conversation = 1;
-    assert_eq!(asked, [Request::ListLeadTasks { lead, conversation }]);
-    let tasks = vec![made(24, "app", "The last one")];
-    let unread = vec!["api: it is\nbroken".to_owned()];
-    let got = Response::LeadTasks { tasks, unread };
-    answer_lead(&mut app, Asked::Tasks, Ok(got));
-    let screen = in_one_line(&shown(&mut app));
-    for word in [
-        "task 24 for app · The last one",
-        "which tasks the lead has made for api: it is broken",
-    ] {
-        assert!(screen.contains(word), "{word}: {screen}");
-    }
-
-    let mut app = over();
-    answer_lead(&mut app, Asked::Tasks, Err("the disk is full"));
-    let screen = in_one_line(&shown(&mut app));
-    let word = "which tasks the lead has made since: the disk is full";
-    assert!(screen.contains(word), "{screen}");
-}
-
-#[test]
-fn a_way_that_stays_lost_is_said_once() {
-    let mut app = talking();
-    tell_lead(&mut app, lost());
-    later(&mut app);
-    let now = lead_of_projects(&["app", "api"]);
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now)));
-    assert!(open_lead(&app).is_lost());
-    app.settle_lead();
-    assert!(attached(&mut app).is_some());
-    app.bottom = Bottom::Keys;
-    tell_lead(&mut app, lost());
-    assert_eq!(said(&app), "");
-    assert!(shown(&mut app).contains("no way to the lead"));
-
-    // The same before it was there for the first time.
-    let mut app = shop_board(Scheme::Plain, SIZE);
-    app.asks.clear();
-    app.open_lead(of_group("shop"));
-    let now = lead_of_projects(&["app", "api"]);
-    answer_lead(&mut app, Asked::Start, Ok(Response::Lead(now.clone())));
-    app.settle_lead();
-    assert!(!open_lead(&app).is_lost());
-    tell_lead(&mut app, lost());
-    assert_eq!(said(&app), "No way to the lead: the daemon stopped");
-    app.bottom = Bottom::Keys;
-    later(&mut app);
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now)));
-    app.settle_lead();
-    tell_lead(&mut app, lost());
-    assert_eq!(said(&app), "");
-}
-
-#[test]
-fn notes_that_were_opened_before_there_was_a_way_stay_and_get_no_keys() {
-    let mut app = shop_board(Scheme::Plain, SIZE);
-    app.asks.clear();
-    app.open_lead(of_group("shop"));
-    let now = lead_of_projects(&["app", "api"]);
-    answer_lead(&mut app, Asked::Start, Ok(Response::Lead(now)));
-    tell_lead(&mut app, lost());
-    press(&mut app, KeyCode::Char('d'));
-    tell_lead(&mut app, resized(20, 80));
-    assert_eq!(phase(&app), &Phase::Beside);
-    assert!(open_lead(&app).shows_notes);
-    press(&mut app, KeyCode::Char('i'));
-    assert_eq!(phase(&app), &Phase::Typing);
-    assert!(!open_lead(&app).shows_notes);
-}
-
-#[test]
 fn what_is_clicked_while_the_user_types_is_not_typed() {
     let mut app = talking();
     shown(&mut app);
@@ -835,160 +420,9 @@ fn what_is_clicked_while_the_user_types_is_not_typed() {
     assert!(app.help.is_some());
 
     let mut app = talking();
-    app.press(Press::Do(KeyAction::OtherPart));
+    app.press(Press::Do(KeyAction::Clear));
     assert_eq!(typed(&mut app), b"");
-    assert_eq!(phase(&app), &Phase::Beside);
-    assert!(open_lead(&app).shows_notes);
-}
-
-#[test]
-fn what_an_ended_conversation_has_left_to_say_stays_without_its_project() {
-    let gone = |app: &mut App| tell_groups(app, &[]);
-    // The answer to the clearing comes after the group is gone.
-    let mut app = beside();
-    app.asks.clear();
-    press(&mut app, KeyCode::Char('c'));
-    let asks = app.asks.clone();
-    gone(&mut app);
-    app.asks = asks;
-    answer_lead(
-        &mut app,
-        Asked::Clear,
-        Ok(Response::LeadCleared(cleared(1))),
-    );
-    assert!(shown(&mut app).contains("Conversation 1 is cleared."));
-    gone(&mut app);
-    assert!(app.lead.is_some());
-
-    let mut app = talking();
-    later(&mut app);
-    let now = Lead {
-        conversation: 2,
-        ..lead_of_projects(&["app"])
-    };
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now)));
-    gone(&mut app);
-    assert!(app.lead.is_some());
-
-    // The program has ended, and nothing else is to be said.
-    let mut app = talking();
-    tell_lead(&mut app, ended());
-    gone(&mut app);
-    assert!(app.lead.is_none());
-}
-
-#[test]
-fn c_clears_the_conversation_and_what_the_daemon_says_then_stays_readable() {
-    let mut app = beside();
-    app.asks.clear();
-    press(&mut app, KeyCode::Char('c'));
-    let asked: Vec<Request> = app.asks.iter().map(request).collect();
-    assert_eq!(
-        asked,
-        [Request::ClearLead {
-            lead: of_group("shop")
-        }]
-    );
-    // Until the answer, there is no other one, and nobody leaves without having read it.
-    press(&mut app, KeyCode::Char('c'));
-    press(&mut app, KeyCode::Char('i'));
-    app.clock += Duration::from_mins(1);
-    app.settle_lead();
-    assert_eq!(app.asks.len(), 1);
-    press(&mut app, KeyCode::Char('q'));
-    assert!(app.lead.is_some());
-    assert_eq!(said(&app), "Wait until the conversation is cleared.");
-    assert!(shown(&mut app).contains("clearing the conversation…"));
-    // The program ends before the answer comes.
-    tell_lead(&mut app, ended());
-
-    let gone = ClearedLead {
-        said: vec!["A process stayed there.".to_owned()],
-        changes: vec![taken_away(1, "app", "src/lib.rs")],
-        tasks: vec![
-            made(24, "app", "Check the coupon"),
-            made(25, "api", "Test it"),
-        ],
-        ..cleared(1)
-    };
-    answer_lead(&mut app, Asked::Clear, Ok(Response::LeadCleared(gone)));
-    let screen = shown(&mut app);
-    for word in [
-        "Conversation 1 is cleared.",
-        "On the board of shop, v lists it and enter opens it.",
-        "i begins a new one",
-        "A process stayed there.",
-        "src/lib.rs",
-        "+ task 24 for app",
-        "+ task 25 for api",
-    ] {
-        assert!(screen.contains(word), "{word}: {screen}");
-    }
-    assert_eq!(app.to_session.last(), Some(&Command::Close));
-    // What comes late does not bring it back.
-    tell_lead(&mut app, lost());
-    later(&mut app);
-    assert!(app.asks.is_empty());
-    assert!(matches!(phase(&app), Phase::Over(Over::Cleared(_))));
-    press(&mut app, KeyCode::Char('c'));
-    assert_eq!(said(&app), "There is nothing to clear.");
-    press(&mut app, KeyCode::Char('q'));
-    assert!(app.lead.is_none());
-    assert_eq!(said(&app), "", "no lead is still there");
-}
-
-#[test]
-fn what_could_not_be_cleared_goes_on() {
-    let mut app = beside();
-    app.asks.clear();
-    press(&mut app, KeyCode::Char('c'));
-    let why = "the conversation was not cleared: its program of an earlier talk is not over, \
-               because nobody may end it; end it yourself and try again";
-    answer_lead(&mut app, Asked::Clear, Err(why));
-    assert_eq!(phase(&app), &Phase::Beside);
-    let all = in_one_line(&screen(&mut app, (80, 24)));
-    let expected = "did not clear the conversation, or did not say so. The conversation was not";
-    assert!(all.contains(expected), "{all}");
-    assert!(all.contains("end it yourself and try again"), "{all}");
-    press(&mut app, KeyCode::Char('i'));
-    assert_eq!(phase(&app), &Phase::Typing);
-    let row = shown(&mut app);
-    assert!(row.contains("1 note  the conversation was not"), "{row}");
-
-    // The next try decides anew.
-    press(&mut app, control('g'));
-    press(&mut app, KeyCode::Char('c'));
-    assert_eq!(open_lead(&app).not_cleared, None);
-
-    // The project or the group went while it was asked.
-    let asks = app.asks.clone();
-    tell_groups(&mut app, &[]);
-    assert!(app.lead.is_some());
-    app.asks = asks;
-    answer_lead(&mut app, Asked::Clear, Err("no answer"));
-    assert!(app.lead.is_none());
-}
-
-/// Only without its conversation can it start again.
-#[test]
-fn a_lead_that_is_refused_can_be_cleared() {
-    let mut app = shop_board(Scheme::Plain, SIZE);
-    app.asks.clear();
-    app.open_lead(of_group("shop"));
-    let why = "api is gone; clear the conversation to begin a new one without it";
-    answer_lead(&mut app, Asked::Start, Err(why));
-    let screen = shown(&mut app);
-    assert!(screen.contains("i try again"), "{screen}");
-    assert!(screen.contains("c clear"), "{screen}");
-    press(&mut app, KeyCode::Char('c'));
-    answer_lead(
-        &mut app,
-        Asked::Clear,
-        Ok(Response::LeadCleared(cleared(1))),
-    );
-    assert!(shown(&mut app).contains("Conversation 1 is cleared."));
-    press(&mut app, KeyCode::Char('c'));
-    assert_eq!(said(&app), "There is nothing to clear.");
+    assert!(open_lead(&app).is_clearing);
 }
 
 /// A person can give what clears a conversation a key that the program of the lead knows too.
@@ -1020,7 +454,7 @@ fn the_first_of_two_keys_that_was_meant_for_the_lead_waits_for_no_second_one() {
     let file = Look::Text(two.to_owned());
     let key = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::CONTROL);
     let mut starts = shop_board(Scheme::Plain, SIZE);
-    starts.open_lead(of_group("shop"));
+    starts.open_lead(name("app"));
     let mut ends = talking();
     tell_lead(&mut ends, ended());
     for (mut app, why) in [
@@ -1042,7 +476,7 @@ fn the_first_of_two_keys_that_was_meant_for_the_lead_waits_for_no_second_one() {
 #[test]
 fn a_click_on_enter_sends_what_was_typed_also_if_two_keys_begin_with_it() {
     let mut app = talking();
-    let file = Look::Text("[keys.lead]\nother_part = \"enter x\"\n".to_owned());
+    let file = Look::Text("[keys.lead]\nclear = \"enter x\"\n".to_owned());
     app.settings_changed(&file, Ok([].into()));
     type_keys(&mut app, "check");
     typed(&mut app);
@@ -1063,17 +497,9 @@ fn a_click_on_enter_sends_what_was_typed_also_if_two_keys_begin_with_it() {
 #[test]
 fn what_is_typed_on_after_the_lead_is_gone_does_nothing() {
     let gone = "The lead is gone, so it did not get this.";
-    let ends: [fn(&mut App); 3] = [
+    let ends: [fn(&mut App); 2] = [
         |app| tell_lead(app, ended()),
-        |app| tell_groups(app, &[]),
-        |app| {
-            later(app);
-            let now = Lead {
-                conversation: 2,
-                ..lead_of_projects(&["app"])
-            };
-            answer_lead(app, Asked::Show, Ok(Response::Lead(now)));
-        },
+        |app| tell_projects(app, &["api", "website", "docs"], &[]),
     ];
     for ends in ends {
         let mut app = talking();
@@ -1108,30 +534,8 @@ fn what_is_typed_on_after_the_lead_is_gone_does_nothing() {
     // Who does not type means the UI at once.
     let mut app = beside();
     tell_lead(&mut app, ended());
-    press(&mut app, KeyCode::Char('d'));
-    assert!(open_lead(&app).shows_notes);
-    let mut app = talking();
-    press(&mut app, control('g'));
-    press(&mut app, KeyCode::Char('d'));
-    assert!(open_lead(&app).shows_notes);
-}
-
-#[test]
-fn a_lead_that_was_started_again_elsewhere_is_there_again() {
-    let mut app = beside();
-    tell_lead(&mut app, ended());
-    later(&mut app);
-    let now = lead_of_projects(&["app", "api"]);
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now)));
-    assert_eq!(phase(&app), &Phase::Beside);
-    app.settle_lead();
-    assert!(attached(&mut app).is_some());
-    tell_lead(&mut app, resized(20, 80));
-    print_lead(&mut app, "all of it again");
-    let screen = shown(&mut app);
-    assert!(screen.contains("all of it again"), "{screen}");
-    assert!(!screen.contains("ready"), "{screen}");
-    assert_eq!(phase(&app), &Phase::Beside);
+    press(&mut app, KeyCode::Char('c'));
+    assert!(open_lead(&app).is_clearing);
 }
 
 /// The names that `space` lists for `i` and `q`.
@@ -1147,18 +551,9 @@ fn listed_ways(app: &App) -> [Option<String>; 2] {
 #[test]
 fn space_lists_what_is_true_of_the_conversation() {
     let goes_on = "back, and the lead goes on";
-    let refused = Over::Refused("no".to_owned());
-    let is_cleared = Over::Cleared(Box::new(cleared(1)));
     let cases = [
         (Phase::Beside, "type to the lead", goes_on),
-        (Phase::Over(Over::Ended), "start the lead again", "back"),
-        (
-            Phase::Over(Over::Replaced),
-            "go to the next conversation",
-            "back",
-        ),
-        (Phase::Over(refused), "try again", "back"),
-        (Phase::Over(is_cleared), "begin a new conversation", "back"),
+        (Phase::Ended, "start the lead again", "back"),
     ];
     let mut app = beside();
     for (stands, i, q) in cases {
@@ -1179,67 +574,18 @@ fn an_ended_conversation_can_be_cleared_and_one_that_starts_cannot() {
 
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.asks.clear();
-    app.open_lead(of_group("shop"));
-    let now = lead_of_projects(&["app", "api"]);
-    answer_lead(&mut app, Asked::Start, Ok(Response::Lead(now)));
+    app.open_lead(name("app"));
+    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
     tell_lead(&mut app, lost());
     press(&mut app, KeyCode::Char('c'));
     assert_eq!(said(&app), "The lead has not started yet.");
     assert!(!open_lead(&app).is_clearing);
 }
 
-/// Who types on right after `i` means the lead, and `c` or `q` in that text is no key.
-#[test]
-fn what_is_typed_before_the_lead_is_there_does_nothing() {
-    let opens = || {
-        let mut app = shop_board(Scheme::Plain, SIZE);
-        app.asks.clear();
-        app.open_lead(of_group("shop"));
-        type_keys(&mut app, "do check");
-        let expected = "The lead is not there yet, so it did not get this. esc goes back.";
-        assert_eq!(said(&app), expected);
-        app.event(Event::Paste("q".to_owned()));
-        assert!(!open_lead(&app).shows_notes);
-        let screen = shown(&mut app);
-        assert!(screen.contains("esc back"), "{screen}");
-        assert!(!screen.contains("q back"), "{screen}");
-        app
-    };
-    let now = || Ok(Response::Lead(lead_of_projects(&["app", "api"])));
-
-    // It is refused in the middle of the text.
-    let mut app = opens();
-    answer_lead(&mut app, Asked::Start, Err("the project is stopped"));
-    type_keys(&mut app, "coupon q");
-    assert!(app.asks.is_empty());
-    assert!(!open_lead(&app).is_clearing);
-    pauses(&mut app);
-    press(&mut app, KeyCode::Char('c'));
-    assert!(open_lead(&app).is_clearing);
-
-    // It is there in the middle of the text, and gets the rest of it.
-    let mut app = opens();
-    answer_lead(&mut app, Asked::Start, now());
-    type_keys(&mut app, "cq");
-    tell_lead(&mut app, resized(20, 80));
-    assert_eq!(typed(&mut app), b"");
-    type_keys(&mut app, "cq");
-    assert_eq!(typed(&mut app), b"cq");
-
-    // The keys that are no text work at once, and so do those of the help.
-    let mut app = opens();
-    app.open_help();
-    press(&mut app, KeyCode::Char('q'));
-    assert!(app.help.is_some() && app.lead.is_some());
-    let mut app = opens();
-    press(&mut app, KeyCode::Esc);
-    assert!(app.lead.is_none());
-}
-
 #[test]
 fn what_is_pasted_before_the_lead_is_there_is_not_lost_in_silence() {
     let mut app = shop_board(Scheme::Plain, SIZE);
-    app.open_lead(of_group("shop"));
+    app.open_lead(name("app"));
     app.event(Event::Paste("check the coupon".to_owned()));
     let expected = "The lead is not there yet, so it did not get this. esc goes back.";
     assert_eq!(said(&app), expected);
@@ -1248,7 +594,7 @@ fn what_is_pasted_before_the_lead_is_there_is_not_lost_in_silence() {
 #[test]
 fn the_help_over_a_lead_that_starts_has_its_keys() {
     let mut app = shop_board(Scheme::Plain, SIZE);
-    app.open_lead(of_group("shop"));
+    app.open_lead(name("app"));
     app.open_help();
     press(&mut app, KeyCode::Char('q'));
     assert!(app.help.is_none() && app.lead.is_some());
@@ -1275,7 +621,7 @@ fn a_lead_that_is_gone_has_neither_the_mouse_nor_ctrl_g() {
     pauses(&mut app);
     app.asks.clear();
     press(&mut app, control('g'));
-    assert_eq!(phase(&app), &Phase::Over(Over::Ended));
+    assert_eq!(phase(&app), &Phase::Ended);
     assert!(app.asks.is_empty());
 }
 
@@ -1302,25 +648,6 @@ fn a_key_that_is_released_types_nothing() {
 }
 
 #[test]
-fn how_the_lead_stood_before_it_is_cleared_does_not_count() {
-    let mut app = beside();
-    later(&mut app);
-    let asked = std::mem::take(&mut app.asks);
-    press(&mut app, KeyCode::Char('c'));
-    assert!(open_lead(&app).is_clearing);
-    let screen = shown(&mut app);
-    assert!(!screen.contains("i type"), "{screen}");
-    assert_eq!(listed_ways(&app)[0], None);
-    let now = Lead {
-        conversation: 2,
-        ..lead_of_projects(&["app"])
-    };
-    app.asks = asked;
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now)));
-    assert_eq!(phase(&app), &Phase::Beside);
-}
-
-#[test]
 fn a_list_of_the_keys_closes_once_it_has_other_keys() {
     let mut app = beside();
     press(&mut app, KeyCode::Char(' '));
@@ -1331,7 +658,7 @@ fn a_list_of_the_keys_closes_once_it_has_other_keys() {
 
     let mut app = beside();
     press(&mut app, KeyCode::Char(' '));
-    tell_groups(&mut app, &[]);
+    tell_projects(&mut app, &["api", "website", "docs"], &[]);
     assert_eq!(app.menu, None);
 }
 
@@ -1346,52 +673,10 @@ fn a_click_types_nothing_to_a_lead_that_is_being_cleared() {
 }
 
 #[test]
-fn a_project_that_leaves_the_group_keeps_its_lead_and_one_that_leaves_nook_does_not() {
-    let projects = ["app", "api", "website", "docs"];
-    // The group has one project less. Its lead and that of the project are still there.
-    for of in [of_group("shop"), of_project("api")] {
-        let mut app = shop_board(Scheme::Plain, SIZE);
-        let lead = lead_of_projects(&["api"]);
-        talk_to_lead(&mut app, of.clone(), SIZE, (lead, "ready"));
-        tell_projects(&mut app, &projects, &[("shop", "The shop", &["app"])]);
-        assert_eq!(open_lead(&app).of, of);
-        let title = match &of {
-            nook_core::protocol::LeadKey::Group(_) => "the lead of the group The shop",
-            nook_core::protocol::LeadKey::Project(_) => "the lead of the project api",
-        };
-        let screen = shown(&mut app);
-        assert!(
-            screen.contains(title) && screen.contains("ready"),
-            "{screen}"
-        );
-    }
-
-    let mut app = shop_board(Scheme::Plain, SIZE);
-    let lead = lead_of_projects(&["api"]);
-    talk_to_lead(&mut app, of_project("api"), SIZE, (lead, "ready"));
-    tell_projects(&mut app, &["app", "website", "docs"], &[]);
-    assert!(app.lead.is_none());
-    assert!(app.to_session.contains(&Command::Close));
-}
-
-#[test]
-fn the_lead_of_a_group_that_is_gone_is_closed_with_a_word() {
-    let mut app = grouped(Scheme::Plain);
-    let lead = lead_of_projects(&["app", "api"]);
-    talk_to_lead(&mut app, of_group("shop"), SIZE, (lead, "ready"));
-    tell_groups(&mut app, &[]);
-    assert!(app.lead.is_none());
-    let expected = "The group shop is gone, and so the conversation with its lead is closed.";
-    assert_eq!(said(&app), expected);
-    assert_eq!(app.to_session, [Command::Close]);
-}
-
-#[test]
 fn another_project_that_leaves_nook_does_not_close_the_conversation() {
     let mut app = grouped(Scheme::Plain);
     app.show(&name("website"));
-    let lead = lead_of_projects(&["app", "api"]);
-    talk_to_lead(&mut app, of_group("shop"), SIZE, (lead, "ready"));
+    talk_to_lead(&mut app, name("app"), SIZE, "ready");
     let groups: &[(&str, &str, &[&str])] = &[("shop", "shop", &["app", "api"])];
     tell_projects(&mut app, &["app", "api", "docs"], groups);
     assert!(app.lead.is_some());
@@ -1399,130 +684,9 @@ fn another_project_that_leaves_nook_does_not_close_the_conversation() {
 }
 
 #[test]
-fn a_task_that_the_lead_makes_while_nobody_looks_is_there_afterwards() {
-    let mut app = beside();
-    // The user reads the notes.
-    press(&mut app, KeyCode::Char('d'));
-    later(&mut app);
-    let now = Lead {
-        tasks: vec![made(24, "app", "Check the coupon only once")],
-        ..lead_of_projects(&["app", "api"])
-    };
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now.clone())));
-    let line = "+ task 24 for app · Check the coupon only once · queued";
-    assert!(shown(&mut app).contains(line));
-    // It stays after more was said, also after the whole screen was drawn again.
-    press(&mut app, KeyCode::Char('i'));
-    print_lead(&mut app, "\x1b[2J\x1b[1;1Hsomething else");
-    let screen = shown(&mut app);
-    assert!(
-        screen.contains(line) && screen.contains("something else"),
-        "{screen}"
-    );
-
-    // The user was on the board then.
-    let mut app = shop_board(Scheme::Plain, SIZE);
-    talk_to_lead(&mut app, of_group("shop"), SIZE, (now, "something else"));
-    assert!(shown(&mut app).contains(line));
-}
-
-#[test]
-fn what_the_daemon_says_only_once_stays_as_long_as_the_conversation_is_open() {
-    let mut app = shop_board(Scheme::Plain, SIZE);
-    let first = "The last conversation was too old, so this is a new one.";
-    let lead = Lead {
-        said: vec![first.to_owned()],
-        ..lead_of_projects(&["app", "api"])
-    };
-    talk_to_lead(&mut app, of_group("shop"), SIZE, (lead.clone(), "ready"));
-    later(&mut app);
-    let second = "A hook is not trusted.";
-    let now = Lead {
-        said: vec![second.to_owned()],
-        ..lead.clone()
-    };
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now.clone())));
-    later(&mut app);
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(now)));
-    assert_eq!(open_lead(&app).said, [first, second]);
-
-    // They are about that conversation, and not about the next one.
-    press(&mut app, control('g'));
-    app.asks.clear();
-    press(&mut app, KeyCode::Char('c'));
-    let gone = Response::LeadCleared(cleared(1));
-    answer_lead(&mut app, Asked::Clear, Ok(gone));
-    press(&mut app, KeyCode::Char('i'));
-    let next = Lead {
-        conversation: 2,
-        ..lead_of_projects(&["app", "api"])
-    };
-    answer_lead(&mut app, Asked::Start, Ok(Response::Lead(next)));
-    assert_eq!(open_lead(&app).said, Vec::<String>::new());
-}
-
-/// The person decides about it in another terminal.
-#[test]
-fn a_plan_is_named_only_as_long_as_it_waits() {
-    let mut app = beside();
-    let names = |app: &mut App, plans: &[&str]| {
-        later(app);
-        let now = Lead {
-            said: vec!["A hook is not trusted.".to_owned()],
-            plans: plans.iter().map(|it| (*it).to_owned()).collect(),
-            ..lead_of_projects(&["app", "api"])
-        };
-        answer_lead(app, Asked::Show, Ok(Response::Lead(now)));
-        in_one_line(&shown(app))
-    };
-    // First in the row beside the terminal, and then in the notes.
-    for _ in 0..2 {
-        let screen = names(&mut app, &["Plan 1 waits."]);
-        assert!(screen.contains("Plan 1 waits."), "{screen}");
-        let screen = names(&mut app, &["Plan 2 waits."]);
-        assert!(screen.contains("Plan 2 waits."), "{screen}");
-        assert!(!screen.contains("Plan 1"), "{screen}");
-        let screen = names(&mut app, &[]);
-        assert!(!screen.contains("Plan"), "{screen}");
-        assert!(screen.contains("A hook is not trusted."), "{screen}");
-        press(&mut app, KeyCode::Char('d'));
-    }
-}
-
-/// Its project can be stopped, and the person can still decide about the plan.
-#[test]
-fn a_plan_is_settled_also_while_the_lead_cannot_start_again() {
-    let mut app = beside();
-    let stands = |plans: &[&str]| Lead {
-        is_running: false,
-        plans: plans.iter().map(|it| (*it).to_owned()).collect(),
-        ..lead_of_projects(&["app", "api"])
-    };
-    tell_lead(&mut app, ended());
-    app.asks.clear();
-    app.settle_lead();
-    let waits = Response::Lead(stands(&["Plan 1 waits."]));
-    answer_lead(&mut app, Asked::Show, Ok(waits));
-    press(&mut app, KeyCode::Char('i'));
-    answer_lead(&mut app, Asked::Start, Err("shop is stopped"));
-    let screen = in_one_line(&shown(&mut app));
-    assert!(screen.contains("Plan 1 waits."), "{screen}");
-
-    later(&mut app);
-    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(stands(&[]))));
-
-    let screen = in_one_line(&shown(&mut app));
-    assert!(!screen.contains("Plan 1"), "{screen}");
-    assert!(screen.contains("Shop is stopped"), "{screen}");
-    assert!(matches!(phase(&app), Phase::Over(Over::Refused(_))));
-}
-
-#[test]
 fn what_comes_from_an_earlier_start_does_not_count() {
     let mut app = talking();
     let before = open_lead(&app).number;
-    later(&mut app);
-    let (then, _) = lead_asks(&mut app).pop().unwrap();
     tell_lead(&mut app, ended());
     pauses(&mut app);
     press(&mut app, KeyCode::Char('i'));
@@ -1530,28 +694,9 @@ fn what_comes_from_an_earlier_start_does_not_count() {
         number: before,
         what: lost(),
     });
-    let got = Err("too late".to_owned());
-    app.answered(crate::asker::Answer { then, got });
     assert_eq!(phase(&app), &Phase::Starting);
     let screen = shown(&mut app);
-    assert!(
-        !screen.contains("too late") && !screen.contains("no way"),
-        "{screen}"
-    );
-}
-
-#[test]
-fn a_mark_is_known_only_while_a_daemon_tells_it() {
-    let mut app = with_marks(Scheme::Plain);
-    let state = |app: &App, of| app.state_of_lead(&of);
-    assert_eq!(state(&app, of_group("shop")), Some(LeadState::Answered));
-    assert_eq!(state(&app, of_project("app")), Some(LeadState::Waiting));
-    assert_eq!(state(&app, of_project("docs")), None);
-    app.spaces.by_project_mut(&name("app")).unwrap().link = Link::Lost("gone".to_owned());
-    assert_eq!(state(&app, of_project("app")), None);
-    assert_eq!(state(&app, of_group("shop")), Some(LeadState::Answered));
-    app.spaces.by_project_mut(&name("api")).unwrap().link = Link::Lost("gone".to_owned());
-    assert_eq!(state(&app, of_group("shop")), None);
+    assert!(!screen.contains("no way"), "{screen}");
 }
 
 #[test]
@@ -1565,4 +710,266 @@ fn the_help_opens_at_the_lead_and_space_lists_the_keys() {
     press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Char('ш'));
     assert_eq!(said(&app), LETTER_HINT);
+}
+
+#[test]
+fn a_lead_that_cannot_start_says_why_and_closes() {
+    for (got, says) in [
+        (Err("no agent can talk"), "no agent can talk"),
+        (Ok(Response::FinishRequested), "answer"),
+    ] {
+        let mut app = shop_board(Scheme::Plain, SIZE);
+        app.asks.clear();
+        app.open_lead(name("app"));
+        type_keys(&mut app, "do check");
+        answer_lead(&mut app, Asked::Start, got);
+        let told = said(&app).to_owned();
+        let begins = "The lead of app did not start: ";
+        assert!(told.starts_with(begins) && told.contains(says), "{told}");
+        assert!(app.lead.is_none() && attached(&mut app).is_none());
+        // The rest of what the user types does nothing to a task.
+        type_keys(&mut app, "coupon q");
+        assert!(app.asks.is_empty() && app.form.is_none());
+        assert_eq!(said(&app), told);
+    }
+}
+
+#[test]
+fn a_program_that_ends_leaves_its_screen_there_and_i_starts_it_again() {
+    let mut app = talking();
+    print_lead(&mut app, "\r\nthe last words");
+    tell_lead(&mut app, ended());
+    app.asks.clear();
+    let screen = shown(&mut app);
+    for word in ["the last words", "its program has ended", "i start again"] {
+        assert!(screen.contains(word), "{word}: {screen}");
+    }
+    // The keys are not for a program that is gone.
+    press(&mut app, KeyCode::Char('x'));
+    assert_eq!(typed(&mut app), b"");
+
+    pauses(&mut app);
+    press(&mut app, KeyCode::Char('i'));
+    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
+    shown(&mut app);
+    app.settle_lead();
+    assert!(attached(&mut app).is_some());
+}
+
+/// Tells the app that no daemon answers for `project`, or that it does again.
+fn has_daemon(app: &mut App, project: &str, link: Link) {
+    app.spaces.by_project_mut(&name(project)).unwrap().link = link;
+}
+
+#[test]
+fn a_way_that_is_lost_is_tried_again_once_the_daemon_is_back_and_said_once() {
+    let mut app = talking();
+    tell_lead(&mut app, lost());
+    assert_eq!(said(&app), "No way to the lead: the daemon stopped");
+    assert!(shown(&mut app).contains("no way to the lead, trying again"));
+    // What is typed does not get lost without a word.
+    press(&mut app, KeyCode::Char('x'));
+    assert_eq!(typed(&mut app), b"");
+    assert!(said(&app).contains("did not get this"), "{}", said(&app));
+    // It is not tried at once, or one that refuses would be tried without an end.
+    app.settle_lead();
+    assert!(attached(&mut app).is_none());
+
+    // Nothing can be tried before the daemon is back.
+    has_daemon(&mut app, "app", Link::Lost("gone".to_owned()));
+    app.clock += AGAIN_AFTER;
+    app.settle_lead();
+    assert!(attached(&mut app).is_none());
+    has_daemon(&mut app, "app", Link::Live);
+    app.settle_lead();
+    assert!(attached(&mut app).is_some());
+    app.settle_lead();
+    assert!(attached(&mut app).is_none(), "it is on its way");
+
+    // It is lost again, which is no news.
+    app.bottom = Bottom::Keys;
+    tell_lead(&mut app, lost());
+    assert_eq!(said(&app), "");
+    app.clock += AGAIN_AFTER;
+    app.settle_lead();
+    assert!(attached(&mut app).is_some());
+
+    tell_lead(&mut app, resized(20, 80));
+    print_lead(&mut app, "all of it again");
+    assert_eq!(said(&app), "The lead is back.");
+    let screen = shown(&mut app);
+    assert!(screen.contains("all of it again"), "{screen}");
+    assert!(!screen.contains("ready"), "it was printed again: {screen}");
+}
+
+#[test]
+fn a_lead_that_ended_with_the_daemon_is_not_attached_to_again() {
+    let mut app = talking();
+    tell_lead(&mut app, lost());
+    app.clock += AGAIN_AFTER;
+    app.settle_lead();
+    assert!(attached(&mut app).is_some());
+    let refusal = Response::Error {
+        code: nook_core::protocol::ErrorCode::RequestFailed,
+        message: "the lead of app does not run".to_owned(),
+    };
+    tell_lead(&mut app, What::Message(refusal));
+    assert_eq!(phase(&app), &Phase::Ended);
+    assert!(said(&app).contains("does not run"), "{}", said(&app));
+    app.clock += AGAIN_AFTER;
+    app.settle_lead();
+    assert!(attached(&mut app).is_none());
+}
+
+#[test]
+fn c_clears_the_conversation_and_what_could_not_be_cleared_goes_on() {
+    let mut app = beside();
+    app.asks.clear();
+    press(&mut app, KeyCode::Char('c'));
+    assert!(shown(&mut app).contains("clearing the conversation"));
+    // What the answer says is said only once.
+    press(&mut app, KeyCode::Char('q'));
+    assert!(app.lead.is_some());
+    answer_lead(&mut app, Asked::Clear, Err("its program does not end"));
+    assert_eq!(phase(&app), &Phase::Beside);
+    assert_eq!(said(&app), "It is not cleared: its program does not end");
+
+    press(&mut app, KeyCode::Char('c'));
+    let mut gone = app.clone();
+    let cleared = Response::LeadCleared { was_there: true };
+    answer_lead(&mut app, Asked::Clear, Ok(cleared));
+    assert!(app.lead.is_none());
+    assert_eq!(app.to_session.last(), Some(&Command::Close));
+    let expected = "The conversation with the lead of app is cleared.";
+    assert!(said(&app).contains(expected), "{}", said(&app));
+
+    // The project went while it was asked.
+    let asks = gone.asks.clone();
+    tell_projects(&mut gone, &["api", "website", "docs"], &[]);
+    assert!(gone.lead.is_some());
+    gone.asks = asks;
+    answer_lead(&mut gone, Asked::Clear, Err("no answer"));
+    assert!(gone.lead.is_none());
+}
+
+/// Who types on right after `i` means the lead, and `c` or `q` in that text is no key.
+#[test]
+fn what_is_typed_before_the_lead_is_there_does_nothing() {
+    let opens = || {
+        let mut app = shop_board(Scheme::Plain, SIZE);
+        app.asks.clear();
+        app.open_lead(name("app"));
+        type_keys(&mut app, "do check");
+        let expected = "The lead is not there yet, so it did not get this. esc goes back.";
+        assert_eq!(said(&app), expected);
+        app.event(Event::Paste("q".to_owned()));
+        let screen = shown(&mut app);
+        assert!(screen.contains("esc back"), "{screen}");
+        assert!(!screen.contains("q back"), "{screen}");
+        app
+    };
+    // It is there in the middle of the text, and gets the rest of it.
+    let mut app = opens();
+    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
+    type_keys(&mut app, "cq");
+    tell_lead(&mut app, resized(20, 80));
+    assert_eq!(typed(&mut app), b"");
+    type_keys(&mut app, "cq");
+    assert_eq!(typed(&mut app), b"cq");
+
+    // The keys that are no text work at once, and so do those of the help.
+    let mut app = opens();
+    app.open_help();
+    press(&mut app, KeyCode::Char('q'));
+    assert!(app.help.is_some() && app.lead.is_some());
+    let mut app = opens();
+    press(&mut app, KeyCode::Esc);
+    assert!(app.lead.is_none());
+}
+
+#[test]
+fn the_keys_scroll_the_terminal() {
+    let mut app = beside();
+    let lines = numbered("printed", 99).replace('\n', "\r\n");
+    print_lead(&mut app, lines.trim_end());
+    shown(&mut app);
+    let back = |app: &App| open_lead(app).parser.screen().scrollback();
+    press(&mut app, KeyCode::Char('k'));
+    press(&mut app, KeyCode::Char('k'));
+    press(&mut app, KeyCode::Char('j'));
+    assert_eq!(back(&app), 1);
+    press(&mut app, control('u'));
+    let rows = open_lead(&app).size.unwrap().rows.get();
+    assert_eq!(back(&app) - 1, usize::from(rows / 2));
+    press(&mut app, control('d'));
+    assert_eq!(back(&app), 1);
+    press(&mut app, KeyCode::Char('g'));
+    assert!(shown(&mut app).contains("printed 1 "));
+    press(&mut app, KeyCode::Char('G'));
+    assert_eq!(back(&app), 0);
+}
+
+#[test]
+fn only_the_project_that_leaves_nook_closes_the_conversation_with_its_lead() {
+    let mut app = shop_board(Scheme::Plain, SIZE);
+    talk_to_lead(&mut app, name("api"), SIZE, "ready");
+    let projects = ["app", "api", "website", "docs"];
+    tell_projects(&mut app, &projects, &[("shop", "The shop", &["app"])]);
+    let screen = shown(&mut app);
+    let title = "the lead of api";
+    assert!(
+        screen.contains(title) && screen.contains("ready"),
+        "{screen}"
+    );
+    app.to_session.clear();
+    tell_projects(
+        &mut app,
+        &["app", "website", "docs"],
+        &[("shop", "The shop", &["app"])],
+    );
+    assert!(app.lead.is_none());
+    assert_eq!(app.to_session, [Command::Close]);
+    let expected = "The project api is gone, and so the conversation with its lead is closed.";
+    assert_eq!(said(&app), expected);
+}
+
+#[test]
+fn the_cursor_is_where_the_lead_has_it_while_the_user_types() {
+    let cursor = |app: &mut App| {
+        let mut terminal = render_at(app, now(), SIZE);
+        terminal.get_cursor_position().unwrap()
+    };
+    let mut app = grouped(Scheme::Plain);
+    talk_to_lead(&mut app, name("app"), SIZE, "one\r\nready");
+    let area = app.hits.text(Place::Agent).unwrap();
+    let at = cursor(&mut app);
+    assert_eq!((at.x, at.y), (area.x + 5, area.y + 1));
+    let elsewhere = |app: &mut App| {
+        let at = cursor(app);
+        assert_ne!((at.x, at.y), (area.x + 5, area.y + 1));
+    };
+    print_lead(&mut app, "\x1b[?25l");
+    elsewhere(&mut app);
+    print_lead(&mut app, "\x1b[?25h");
+    press(&mut app, control('g'));
+    elsewhere(&mut app);
+}
+
+#[test]
+fn a_long_name_leaves_the_buttons_in_view() {
+    let size = (80, 24);
+    let mut app = grouped(Scheme::Plain);
+    talk_to_lead(&mut app, name("app"), size, "ready");
+    let label = "検索結果\u{1b}と a project with a name that is much too long for a frame of 80";
+    app.lead.as_mut().unwrap().label = label.to_owned();
+    let screen = screen(&mut app, size);
+    for wanted in [
+        "◆  the lead of 検索結果",
+        " ✕ ",
+        " ? ",
+        "ctrl+g stop typing",
+    ] {
+        assert!(screen.contains(wanted), "{wanted}: {screen}");
+    }
+    assert!(!screen.contains('\u{1b}'));
 }

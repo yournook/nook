@@ -16,7 +16,7 @@ use tokio::time::{advance, pause, resume, timeout};
 use super::Engine;
 use crate::launch::Output;
 use crate::paths::NookDir;
-use crate::peer::Peer;
+use crate::peer::{Peer, Role};
 use crate::project::ProjectName;
 use crate::protocol::{Reply, Request, Response};
 use crate::scheduler::Scheduler;
@@ -178,7 +178,9 @@ async fn an_agent_may_only_read_while_it_runs_and_a_person_may_do_everything() {
     let mut command = Command::new("sh");
     command.args(["-c", &format!("exec {}", run_until_stopped())]);
     let output = Output::To([Stdio::null(), Stdio::null()]);
-    let (spawned, _waits) = supervisor.launch(&command, output, true).unwrap();
+    let (spawned, _waits) = supervisor
+        .launch(&command, output, Some(Role::Task))
+        .unwrap();
     let id = spawned.pgid;
     let agent = Peer::with_id(id);
 

@@ -13,8 +13,8 @@ use std::time::{Duration, UNIX_EPOCH};
 use common::StopDaemon;
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
-    AgentPrompted, ChangedRepository, CheckOutcome, CheckResult, CheckStarted, CheckWaiting,
-    ChecksPlanned, CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
+    AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
+    CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
     MatchedRiskRule, MovedTest, OtherTask, Place, PlannedCheck, ProcessesLeft, PullRequest,
     RefChange, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
     WaitsFor, WorktreeCreated,
@@ -27,7 +27,6 @@ use nook_core::pull_request::{
     PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
 };
 use nook_core::queue::Priority;
-use nook_core::reach::{Reach, Reached, RepoGiven, RepoMissing, ReposGiven};
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_core::transition::Trigger;
@@ -129,14 +128,11 @@ impl Fixture {
                     blocked_by: Vec::new(),
                     priority: Priority::Normal,
                     from_file: None,
-                    reach: task.reads.as_ref().map(|(reach, _)| reach.clone()),
-                    by_lead: None,
                 }
             })
             .expect("the task should be created")
             .id;
         go_on(&mut store, id, task.state, task.then);
-        record_reads(&mut store, id, task.reads);
         if let Some((agent, _)) = task.request
             && let Some(whole) = task.agent_prompt
         {
@@ -298,7 +294,6 @@ impl Fixture {
                 after: &[5, 8, 11],
                 ..Recorded::new(TaskState::Waiting, "a task that it needs is not done")
             },
-            reads_others(),
         ];
         tasks.into_iter().map(|task| self.record(task)).collect()
     }
@@ -353,13 +348,6 @@ fn record_checks(
     }
 }
 
-/// Records which other projects the agent could read, if any.
-fn record_reads(store: &mut EventStore, id: TaskId, reads: Option<(Reach, ReposGiven)>) {
-    if let Some((_, repos)) = reads {
-        store.record_repos(id, repos).expect("recorded");
-    }
-}
-
 /// What is recorded about a task.
 struct Recorded {
     branch: Option<&'static str>,
@@ -392,8 +380,6 @@ struct Recorded {
     steps: &'static [&'static str],
     /// The tasks that it needs.
     after: &'static [u64],
-    /// The projects that its agent can read, and what was there.
-    reads: Option<(Reach, ReposGiven)>,
 }
 
 impl Recorded {
@@ -418,37 +404,7 @@ impl Recorded {
             on_github: None,
             steps: &[],
             after: &[],
-            reads: None,
         }
-    }
-}
-
-/// A task from the lead of a group, whose agent could read one other project and not a second.
-fn reads_others() -> Recorded {
-    let reached = |label: &str| Reached {
-        name: label.parse().expect("the name is valid"),
-        label: label.to_owned(),
-    };
-    let reach = Reach {
-        group: Some("shop".parse().expect("the name is valid")),
-        projects: ["app", "api", "web"].map(reached).to_vec(),
-    };
-    let repos = ReposGiven {
-        given: vec![RepoGiven {
-            project: reached("api"),
-            dir: "/home/dev/api".into(),
-            commit: Some("c0ffee".to_owned()),
-            branch: Some("main".to_owned()),
-            is_changed: true,
-        }],
-        missing: vec![RepoMissing {
-            project: reached("web"),
-            reason: "it was removed from Nook".to_owned(),
-        }],
-    };
-    Recorded {
-        reads: Some((reach, repos)),
-        ..Recorded::new(TaskState::Running, "the worktree is ready")
     }
 }
 
@@ -835,17 +791,6 @@ fn signals() -> Vec<Signal> {
             }),
             "about two refs",
         ),
-        signal(
-            Some(Subject::Repository(ChangedRepository {
-                run: 1,
-                project: "api".parse().expect("the name is valid"),
-                label: "api".to_owned(),
-                changed: vec!["branch main".to_owned()],
-                more: 2,
-                is_complete: true,
-            })),
-            "about another repository",
-        ),
     ]
 }
 
@@ -967,7 +912,6 @@ const JSON_DOCUMENT: &str = concat!(
     include_str!("../../../docs/status-json/needs-you.md"),
     include_str!("../../../docs/status-json/next-start.md"),
     include_str!("../../../docs/status-json/pull-request.md"),
-    include_str!("../../../docs/status-json/reach.md"),
     include_str!("../../../docs/status-json/turn.md"),
 );
 

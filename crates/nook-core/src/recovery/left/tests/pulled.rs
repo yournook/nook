@@ -94,7 +94,6 @@ impl Cloned {
             nook,
             project,
             repo,
-            patience,
             store,
             ..
         } = &mut self.fixture;
@@ -106,7 +105,6 @@ impl Cloned {
             still_runs: still_runs.map(str::to_owned),
             agent_may_run: LazyCell::new(Box::new(agent_may_run)),
             is_repeated: true,
-            patience,
             asks_with: Some(&self.environment),
         };
         in_runtime(|| left.settle(store))
@@ -332,13 +330,13 @@ fn the_remote_is_not_asked_while_nothing_can_be_recorded() {
 }
 
 /// The daemon in which the end could not be recorded serves its clients too. The remote is not trusted
-/// while the agent still runs, also if it could read no other project.
+/// while the agent still runs.
 #[test]
 fn a_pull_before_a_kept_end_is_recorded_needs_nobody_once_the_agent_has_ended() {
     for still_runs in [false, true] {
         let mut cloned = Cloned::new(false);
         let mut agent = in_runtime(|| {
-            let recorded = cloned.fixture.record_running_agent(true);
+            let recorded = cloned.fixture.record_running_agent();
             tokio::runtime::Handle::current().block_on(recorded)
         });
         if !still_runs {

@@ -4,7 +4,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::event::{RefsRead, StateChanged};
-use crate::reach::compare::CloneRead;
 
 /// What is known of a run beyond its events. Each part is kept as soon as it is known, so any of
 /// them can be missing.
@@ -23,9 +22,6 @@ pub(crate) struct Kept {
     /// Who else asked for that after `stopped`. It counts once that is forgotten.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) stopped_too: Option<StopOf>,
-    /// The clones of other projects as they were before the agent started that can read them.
-    #[serde(default)]
-    pub(crate) others: Vec<CloneRead>,
 }
 
 impl Kept {

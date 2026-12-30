@@ -50,12 +50,11 @@ pub enum ProjectCommand {
     /// The repository, its branches, the worktrees, and the tasks stay. Run
     /// `nook init` in the repository to get the project back with its tasks.
     ///
-    /// The conversation with its lead ends, and a later one is new. What it said
-    /// and changed is kept, and only the copy that it read is deleted.
+    /// The conversation with its lead ends, and a later one is new.
     ///
     /// It is refused while a task of the project is waiting, queued, active, or
-    /// being pushed, and while its lead is in the middle of an answer, which
-    /// `nook lead clear` ends.
+    /// being pushed, and while its lead does something, which `nook lead clear`
+    /// ends.
     Remove {
         /// The name that is shown for the project, or its internal name if
         /// several have the same [default: the project of the current directory].

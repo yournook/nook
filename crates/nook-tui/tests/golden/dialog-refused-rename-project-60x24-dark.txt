@@ -1,66 +1,69 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
                      │
-  ╭─ Project app ──────────────────────────────────── ✕ ─╮m
+  Projects           │limiting… every check passed, bu… 12m
+                     │ API cli… every check passed, bu… 50m
+▌ 1 app              │rash whe… the task changed nothi…  1h
+▌ ╭─ Project app ──────────────────────────────────── ✕ ─╮h
   │ name     app 2                                       │m
-▌ │ folder   /code/app                                   │h
-▌ │                                                      │h
-  │ group    no group                                    │m
- ●│ A project is in one group at most. Its board shows   │h
-  │ the tasks of its projects together.                  │
-  │                                                      │s
-  │ the lead may, without being asked                    │m
-  │ issues        …                                      │m
-  │ needs you     …                                      │m
-  │               never merges, approves, or drops       │
+ ●│ folder   /code/app                                   │h
+  │                                                      │
+  │ group    no group                                    │s
+  │ A project is in one group at most. Its board shows   │m
+  │ the tasks of its projects together.                  │m
   │ The task was changed by another client while this    │m
   │ dialog was open, so nothing was done; close it with  │
-  │ esc, look at the task again in its details, and then │h
-  │ decide whether you still want to do this, because    │d
-  │ the answer may be another one                        │
-  │  enter save   esc cancel   tab  group                │
+  │ esc, look at the task again in its details, and then │m
+  │ decide whether you still want to do this, because    │
+  │ the answer may be another one                        │h
+  │  enter save   esc cancel   tab  group                │d
   ╰──────────────────────────────────────────────────────╯
+                     │
+                     │
                      │
   + add a project    │
   enter board   i lead   n add   e edit   s stop
 --- looks
-iggggijjjiiiiiimfmffffmfffmidddidddddddiididdddddiididdddddi
-iiiiiiiiiiiiiiiiiiiiio......................................
-iibbicccccccicccibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbklkbba.
-iibiiiiiiiiikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiba.
-pkbiddddddiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
-pkbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
-iibiiiiiiiiikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiba.
-iobiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
-iibiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-iibiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
-iibiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
-iibiiiiiiiiiiiiiiidiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
-iibiiiiiiiiiiiiiiidiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
-iibiiiiiiiiiiiiiiidddddidddddddidddddddddiddidddddiiiiiiib..
-iibinnninnnninnninnnnnnninninnnnnnninnnnnninnnnninnnniiiiba.
-iibinnnnnninnninnnnninninnnnnnninnninnnnninnnnninninnnniib..
-iibinnnninnnninninnninnnninnnnninninnninnnnnnnninnninnnniba.
-iibinnnnnninnnnnnninnninnnnninnnninninninnnnninnnnnnniiiiba.
-iibinnninnnnnninnninninnnnnnninnniiiiiiiiiiiiiiiiiiiiiiiib..
-iibiheeeeeheeeehikpppkkkkkkkkiidddiidddddiiiiiiiiiiiiiiiib..
-iibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
-iiiiiiiiiiiiiiiiiiiiio......................................
-iididddididddddddiiiio......................................
-ikpppppkkkkkkkikpkkkkkkikpkkkkkikpkkkkkkikpkkkkkkiiiiiiiiiii
+ljjjjlmmmllllllpipiiiipiiiplffflfffffffllflffffffllflffffffl
+lllllllllllllllllllllr......................................
+lljjjjjjjjlllllllllllrbbbbbbbbb.ccccc.ccccc.ccccccc.ccc.aaa.
+lllllllllllllllllllllr.bbb.bbbb.ccccc.ccccc.ccccccc.ccc.aaa.
+sngnooonnnnnnnnnnnnnnrbbbb.bbbb.ccc.cccc.ccccccc.cccccc..aa.
+snddleeeeeeeleeelddddddddddddddddddddddddddddddddddddnondda.
+lldlllllllllnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlda.
+lrdlfffffflllllllllllllllllllllllllllllllllllllllllllllllda.
+lldlllllllllllllllllllllllllllllllllllllllllllllllllllllld..
+lldlllllllllnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlda.
+lldllllllllllllllllllllllllllllllllllllllllllllllllllllllda.
+lldllllllllllllllllllllllllllllllllllllllllllllllllllllllda.
+lldlqqqlqqqqlqqqlqqqqqqqlqqlqqqqqqqlqqqqqqlqqqqqlqqqqllllda.
+lldlqqqqqqlqqqlqqqqqlqqlqqqqqqqlqqqlqqqqqlqqqqqlqqlqqqqlld..
+lldlqqqqlqqqqlqqlqqqlqqqqlqqqqqlqqlqqqlqqqqqqqqlqqqlqqqqlda.
+lldlqqqqqqlqqqqqqqlqqqlqqqqqlqqqqlqqlqqlqqqqqlqqqqqqqlllld..
+lldlqqqlqqqqqqlqqqlqqlqqqqqqqlqqqllllllllllllllllllllllllda.
+lldlkhhhhhkhhhhklnsssnnnnnnnnllfffllfffffllllllllllllllllda.
+lldddddddddddddddddddddddddddddddddddddddddddddddddddddddd..
+lllllllllllllllllllllr......................................
+lllllllllllllllllllllr......................................
+lllllllllllllllllllllr......................................
+llflffflflfffffffllllr......................................
+lnsssssnnnnnnnlnsnnnnnnlnsnnnnnlnsnnnnnnlnsnnnnnnlllllllllll
 
 a #56586d
-b blue on panel
-c blue on panel bold
-d dim on panel
-e ink on blue bold
-f ink on yellow bold
-g mauve on panel bold
-h on blue
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m on yellow
-n red on panel bold
-o yellow on panel bold
-p yellow on surface bold
+b #767a91 bold
+c #8c806f
+d blue on panel
+e blue on panel bold
+f dim on panel
+g dim on surface
+h ink on blue bold
+i ink on yellow bold
+j mauve on panel bold
+k on blue
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red on panel bold
+r yellow on panel bold
+s yellow on surface bold

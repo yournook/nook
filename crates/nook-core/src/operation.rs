@@ -35,8 +35,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use nook_agent::Printed;
 pub use nook_agent::{
-    ADD_TASK, Answer, DIR, DRAFT_PLAN, Hook, LEAD_TOOLS, Message, Operation, OperationEnd,
-    READ_ISSUES, READ_STOPPED, Refusal, SECRET, SUGGEST_TASKS, Said, TAKE_STEP, Told,
+    Answer, DIR, Hook, Message, Operation, OperationEnd, Refusal, SECRET, Said, Told,
 };
 
 use crate::Error;
@@ -48,7 +47,7 @@ use crate::project::ProjectName;
 use crate::resume::record::Mark;
 use crate::store::{EventStore, Stores};
 use crate::task::{Task, TaskId};
-pub(crate) use guard::{FileId, Guard, add_rules, file_id};
+pub(crate) use guard::Guard;
 use log::{Line, LoggedOperation, OperationLog};
 
 /// The longest ID of a conversation. Those of the agents have about 30 bytes.
@@ -204,14 +203,7 @@ impl Hooks {
             return Err(unknown_secret());
         }
         let (line, answer) = match message.said {
-            // Only a lead tells of messages and notifications of a person, and it has no run here.
-            Said::Started
-            | Said::Prompted
-            | Said::Notifies { .. }
-            | Said::Interrupted
-            | Said::Ends => {
-                return Ok(Answer::Allow);
-            }
+            Said::Started => return Ok(Answer::Allow),
             Said::Ended { call, end } => {
                 let ended = Line::Ended {
                     run: number,
@@ -374,8 +366,7 @@ impl Drop for Asking<'_> {
 }
 
 /// Whether `session` looks like the ID of a conversation. It is what an agent says, and Nook
-/// records and shows it. Each adapter is stricter before it makes an argument of one. The ID of a call
-/// of a lead looks the same.
+/// records and shows it. Each adapter is stricter before it makes an argument of one.
 #[must_use]
 pub fn is_id(session: &str) -> bool {
     let is_part = |byte: u8| byte.is_ascii_alphanumeric() || b"-_".contains(&byte);

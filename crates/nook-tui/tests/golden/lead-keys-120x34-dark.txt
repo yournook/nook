@@ -1,15 +1,15 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
-  Pr┏━ ◆  the lead of the group shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 2
-    ┃ reads app, api                                            changes nothing itself · makes a task when you ask ┃──
-  1 ┃  d 2 notes  Nook took away what the lead changed in app: src/lib.rs; it is kept in /home/d…  ◇ waits for you ┃ ─╮
-    ┃> make it a task                                                                                              ┃… │
+  Pr┏━ ◆  the lead of app ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 2
+    ┃                                                                                             the lead goes on ┃──
+  1 ┃> make it a task                                                                                              ┃ ─╮
+    ┃                                                                                                              ┃… │
+    ┃● I ran `nook run`, and task 24 is in the queue. Tell me if it                                                ┃  │
+▌   ┃  should be another.                                                                                          ┃──╯
+▌   ┃                                                                                                              ┃
+    ┃────────────────────────────────────────────────────────────                                                  ┃ ─╮
+   ●┃>                                                                                                             ┃… │
     ┃                                                                                                              ┃  │
-▌   ┃● I made it a task. It is for app: the change is there. Tell                                                  ┃──╯
-▌   ┃  me if it should be another.                                                                                 ┃
-    ┃                                                                                                              ┃ ─╮
-   ●┃────────────────────────────────────────────────────────────                                                  ┃… │
-    ┃>                                                                                                             ┃  │
     ┃                                                                                                              ┃──╯
   2 ┃                                                                                                              ┃
     ┃                                                                                                              ┃
@@ -26,7 +26,7 @@
 │ the lead                            move                                go                                     │ ┃
 │  i         type to the lead          j k       scroll the terminal       q         back, and the lead goes…    │ ┃
 │  c         clear the conversation    gg G      to its start, its end     ctrl+g    send ctrl+g, and type       │ ┃
-│  d         show the notes            ctrl+d/u  by half of its height     ?         what it all means           │ ┃
+│                                      ctrl+d/u  by half of its height     ?         what it all means           │ ┃
 │                                                                          ctrl+c x2 leave nook                  │ ┃
 │                                                                                                                │ ┃
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛
@@ -35,16 +35,16 @@
 --- looks
 wffffwhhhwxkxiiiixwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaaaayaaaywssswssssssswwswsssssswwswssssssw
 .....................b..................................................................................................
-..eeuu.v..vvv.vvvv.vv.vvv.vvvvv.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuAFAuABAuu.d..
-....u...........................................................ppppppp.ppppppp.pppppp.p.ppppp.p.pppp.pppp.ppp.ppp.ucc..
-..r.u.AFAAAAAAAAA.CCCC.CCCC.CCCC.CCCC.CCC.CCCC.CCCCCCC.CC.CCCC.CCCCCCCCCCC.CC.CC.CCCC.CC.CCCCCCCC..p.ppppp.ppp.ppp.u.bb.
-....ul.pppp.pp.p.pppp..............................................................................................ug.b.
-....u..............................................................................................................u..b.
-txxxul.............................................................................................................ubbb.
+..eeuu.v..vvv.vvvv.vv.vvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuAEAuABAuu.d..
+....u.............................................................................................ppp.pppp.pppp.pp.ucc..
+..r.ul.pppp.pp.p.pppp..............................................................................................u.bb.
+....u..............................................................................................................ug.b.
+....ul.............................................................................................................u..b.
+txxxu..............................................................................................................ubbb.
 txxxu..............................................................................................................u....
-....u..............................................................................................................u.bb.
-...junnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn..................................................ug.b.
-....um.............................................................................................................u..b.
+....unnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn..................................................u.bb.
+...jum.............................................................................................................ug.b.
+....u..............................................................................................................u..b.
 ....u..............................................................................................................ubbb.
 ..r.u..............................................................................................................u....
 ....u..............................................................................................................u....
@@ -57,15 +57,15 @@ txxxu...........................................................................
 ....u..............................................................................................................u....
 ....u..............................................................................................................u....
 ....u..............................................................................................................u....
-DDzEEEEzEEEzEEEzEEzEEEEzDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.u....
-DzooozoooozzzzzzzzzzzzzzzzzzzzzzzzzzzzoooozzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzoozzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzD.u....
-DzAFAAAAAAAAABBBBABBABBBABBBBAAAAAAAAzzEzEzzzzzzzqqqqqqzqqqzqqqqqqqqzzzzzzzEzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzD.u....
-DzzEzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzEEzEzzzzzzqqzqqqzqqqqqqzqqqzqqqzzzzzEEEEEEzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzD.u....
-DzzEzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzEEEEEEEEzzqqzqqqqzqqzqqqzqqqqqqzzzzzEzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzD.u....
-DzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzEEEEEEzEEzzzzzzzzzzzzzzzzzzzzzzzzzzzzzD.u....
-DzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzDzu....
-DzzqqqqqzqzqqqqzqqzqzqzqqqzqqqqqzzzzqqqzzqqqqqzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzDuu....
-DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD......
+CCzDDDDzDDDzDDDzDDzDDDDzCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.u....
+CzooozoooozzzzzzzzzzzzzzzzzzzzzzzzzzzzoooozzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzoozzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzC.u....
+CzAEAAAAAAAAABBBBABBABBBABBBBAAAAAAAAzzDzDzzzzzzzqqqqqqzqqqzqqqqqqqqzzzzzzzDzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzC.u....
+CzzDzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzDDzDzzzzzzqqzqqqzqqqqqqzqqqzqqqzzzzzDDDDDDzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzC.u....
+CzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzDDDDDDDDzzqqzqqqqzqqzqqqzqqqqqqzzzzzDzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzC.u....
+CzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzDDDDDDzDDzzzzzzzzzzzzzzzzzzzzzzzzzzzzzC.u....
+CzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzCzu....
+CzzqqqqqzqzqqqqzqqzqzqzqqqzqqqqqzzzzqqqzzqqqqqzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzCuu....
+CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC......
 wxkkkkkxiiiixwxkkkkkxiiiixwxkxiiiiixwxkxiiixwxkxiiiixwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 
 a #191927 on #6b635b bold
@@ -96,7 +96,6 @@ y on #6b635b
 z on panel
 A on surface
 B on surface bold
-C yellow
-D yellow on panel
-E yellow on panel bold
-F yellow on surface bold
+C yellow on panel
+D yellow on panel bold
+E yellow on surface bold

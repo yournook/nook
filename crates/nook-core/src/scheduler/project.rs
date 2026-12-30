@@ -1,32 +1,38 @@
 //! Removing a project.
 
+use std::sync::Arc;
+
 use super::Scheduler;
 use crate::Error;
-use crate::lead::program::Program;
+use crate::error::describe;
+use crate::lead::Seat;
 use crate::project::group::GroupName;
 use crate::project::{self, ProjectName, Registry};
-
-/// What a person is told if the project stays after all, because the registry cannot be written.
-const END_OF_LEAD: &str = "Nook ended the program of the lead, because its project was to be \
-                           removed.";
 
 impl Scheduler {
     /// Removes `project` from nook, as [`project::unregister`] does, unless one
     /// of its tasks is waiting, queued, or active, or is being pushed, or its gates are being
-    /// tried, or its lead works. A lead that waits for the person ends, and its copy of the
-    /// repository goes. The conversation with the lead of its group ends, also if that works. Returns
+    /// tried, or its lead works. The conversation with a lead that waits for the person ends. Returns
     /// the name of the group if that is gone too.
     ///
     /// # Errors
     ///
     /// Fails once the scheduler is closed, if there is no such project, if a task has not
-    /// ended or is being pushed, while a trial runs or the lead works, and if the event store or the
-    /// record of the lead cannot be read or the registry not be written. Also fails if only what the
-    /// lead has left could not be removed.
+    /// ended or is being pushed, while a trial runs or the lead works, and if the event store
+    /// cannot be read or the registry not be written.
     pub async fn remove_project(&self, project: ProjectName) -> Result<Option<GroupName>, Error> {
-        let name = project.clone();
-        self.remove_with_lead(project, move |this, lead| {
-            this.remove_project_now(&name, lead)
+        let seat = self.seat_of(&project).await?;
+        self.lead_goes_on(async move |this| {
+            let _alone = seat.alone().await;
+            let (name, of_seat) = (project.clone(), Arc::clone(&seat));
+            let group = this.blocking(move |this| this.remove_project_now(&name, &of_seat));
+            let group = group.await?;
+            // The project is gone, and a lead that cannot be stopped keeps nothing of it.
+            if let Err(error) = this.end_lead(&project, &seat).await {
+                let error = describe(&error);
+                tracing::warn!(%project, error, "something of a lead is left");
+            }
+            Ok(group)
         })
         .await
     }
@@ -34,7 +40,7 @@ impl Scheduler {
     fn remove_project_now(
         &self,
         project: &ProjectName,
-        lead: Option<&Program>,
+        seat: &Seat,
     ) -> Result<Option<GroupName>, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Held to the end, so that no task is created meanwhile.
@@ -76,19 +82,15 @@ impl Scheduler {
                 busy.join(", ")
             )));
         }
-        // Last, because it ends the program.
-        if lead.is_some_and(|lead| !lead.end(END_OF_LEAD)) {
+        if seat.works() {
             return Err(Error::other(
-                "the project was not removed, because, as far as Nook can tell, its lead is in the \
-                 middle of an answer; go to it with `nook lead`, or end its conversation with \
+                "the project was not removed, because, as far as Nook can tell, its lead does \
+                 something; go to it with `nook lead`, or end its conversation with \
                  `nook lead clear`",
             ));
         }
-        let before = Registry::load(&self.0.nook)?;
         let (_, group) = project::unregister(&self.0.nook, project)?;
-        self.note_gone(&before);
         self.projects_changed();
-        self.look_after_groups();
         Ok(group)
     }
 }

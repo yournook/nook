@@ -140,13 +140,6 @@ fn each_place_is_something_to_open_or_to_type() {
             },
             "/w/1",
         ),
-        (
-            Place::FromLead {
-                label: "a\u{1b}".to_owned(),
-                text: "the test\nis old\u{1b}".to_owned(),
-            },
-            r"what the lead of a\u{1b} found out: the test is old\u{1b}",
-        ),
     ] {
         assert_eq!(shown(place), format!("{expected}\n"));
     }

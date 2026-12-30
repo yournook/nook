@@ -4,10 +4,7 @@ use std::os::fd::OwnedFd;
 
 use nook_core::account::AccountName;
 use nook_core::config::Kind;
-use nook_core::protocol::{
-    AskedIssues, AskedPlan, AskedStep, AskedStepKind, AskedStopped, AskedSuggestion, AskedTask,
-    LeadKey,
-};
+use nook_core::project::ProjectName;
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 
@@ -73,100 +70,18 @@ fn a_sign_in_has_no_limit_and_a_sign_out_a_longer_one_than_a_choice() {
 
 #[test]
 fn a_talk_with_a_lead_has_no_limit_and_its_start_a_long_one() {
-    let lead = || LeadKey::Project("app".parse().unwrap());
+    let project: ProjectName = "app".parse().unwrap();
     let limit = |request| Patience::for_answer(&request).0;
     let attach = Request::AttachLead {
-        lead: lead(),
+        project: project.clone(),
         size: TerminalSize::DEFAULT,
     };
     assert_eq!(limit(attach), None);
-    let add = Request::AddLeadTask {
-        secret: "5ec7e7".to_owned(),
-        task: AskedTask {
-            call: "1".to_owned(),
-            project_name: None,
-            title: "Fix it".to_owned(),
-            prompt: "Fix it.".to_owned(),
-        },
+    let start = Request::StartLead {
+        project: project.clone(),
     };
-    let draft = Request::DraftLeadPlan {
-        secret: "5ec7e7".to_owned(),
-        plan: AskedPlan {
-            call: "1".to_owned(),
-            project_name: None,
-            toml: String::new(),
-        },
-    };
-    let read = Request::ReadLeadIssues {
-        secret: "5ec7e7".to_owned(),
-        issues: AskedIssues {
-            project_name: None,
-            after: None,
-        },
-    };
-    let suggest = Request::SuggestLeadTasks {
-        secret: "5ec7e7".to_owned(),
-        list: AskedSuggestion {
-            call: "1".to_owned(),
-            project_name: None,
-            tasks: Vec::new(),
-            left_out: Vec::new(),
-        },
-    };
-    let stopped = Request::ReadStoppedTasks {
-        secret: "5ec7e7".to_owned(),
-        stopped: AskedStopped {
-            project_name: None,
-            task: None,
-        },
-    };
-    let step = Request::TakeSmallStep {
-        secret: "5ec7e7".to_owned(),
-        step: AskedStep {
-            call: "1".to_owned(),
-            project_name: None,
-            task: TaskId::new(1).unwrap(),
-            step: AskedStepKind::Leave,
-            reason: "Why".to_owned(),
-            text: None,
-        },
-    };
-    for request in [
-        add,
-        draft,
-        read,
-        suggest,
-        stopped,
-        step,
-        Request::ShowLeadSuggestions { lead: lead() },
-        Request::ShowLeadPlan {
-            lead: lead(),
-            conversation: None,
-            number: None,
-        },
-        Request::AddLeadPlan {
-            lead: lead(),
-            conversation: 1,
-            number: 1,
-            read: Vec::new(),
-            only_check: false,
-        },
-        Request::TurnDownLeadPlan {
-            lead: lead(),
-            conversation: 1,
-            number: 1,
-        },
-        Request::StartLead { lead: lead() },
-        Request::ShowLead { lead: lead() },
-        Request::ClearLead { lead: lead() },
-        Request::ListLeads,
-        Request::ListLeadTasks {
-            lead: lead(),
-            conversation: 1,
-        },
-    ] {
-        assert_eq!(limit(request), Some(LONG));
-    }
+    assert_eq!(limit(start), Some(LONG));
+    assert_eq!(limit(Request::ClearLead { project }), Some(LONG));
 }
 
 #[test]

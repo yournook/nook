@@ -35,7 +35,6 @@ use tokio::time::sleep;
 
 pub(super) use self::answers::Questions;
 use self::answers::{Answer, Question};
-pub(super) use self::blockers::was_given_up;
 use self::closing::{ToFollow, Waiting};
 use self::issues::Reading;
 pub(crate) use self::not_closed::Unclosed;

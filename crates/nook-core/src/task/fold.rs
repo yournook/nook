@@ -87,7 +87,6 @@ impl Task {
             interactive: created.interactive,
             talks: created.interactive,
             scope: created.scope,
-            reach: created.reach,
             after: created.after,
             blocked_by: created.blocked_by,
             held_back_by: Vec::new(),
@@ -120,7 +119,6 @@ impl Task {
             rule_retries: Box::default(),
             issue: created.issue,
             by_label: created.by_label,
-            by_lead: created.by_lead,
             issue_change: IssueChange::default(),
             given_title: created.title,
             from_file: created.from_file,
@@ -208,7 +206,6 @@ impl Task {
             Event::BranchLeft(_) => self.by_hand = None,
             Event::CommitsFound(found) => self.find_commits(found),
             Event::CommitsTaken(_) => self.retries.note_commits_taken(),
-            Event::LeadActed(acted) if acted.step.is_some() => self.retries.note_lead(),
             Event::TaskCreated(_)
             | Event::DiffSummaryRecorded(_)
             | Event::ProcessGroupStarted(_)
@@ -226,12 +223,9 @@ impl Task {
             | Event::OperationRefused(_)
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
-            | Event::ReposGiven(_)
-            | Event::ReposCompared(_)
             | Event::ConversationLeft(_)
             | Event::UpdatePrepared(_)
-            | Event::PromptAdded(_)
-            | Event::LeadActed(_) => {}
+            | Event::PromptAdded(_) => {}
         }
     }
 
@@ -360,8 +354,7 @@ impl Task {
         self.start_failed = None;
         self.by_hand = None;
         self.retries.change_state(change);
-        let by_lead = self.retries.by_lead();
-        self.limit_wait.change_state(change, by_lead, at);
+        self.limit_wait.change_state(change, at);
         // Only the end of an agent says something about the limit, unless nothing happened.
         let did_nothing = change.back_from.is_some() || change.conversation_gone;
         if change.from == TaskState::Running && !did_nothing {

@@ -1,371 +1,278 @@
 use std::fs;
-use std::future::ready;
-use std::pin::pin;
-use std::time::Duration;
+use std::path::PathBuf;
 
-use nook_test_support::TestRepo;
-use tokio::join;
+use nook_test_support::{TempHome, keep_printing, test_is_there, write_executable};
 use tokio::time::timeout;
 
-use super::super::fixture::{DEADLINE, listed, until};
-use super::fixture::{TOML, Talks, app, project};
 use super::*;
-use crate::protocol::Response;
-use crate::task::TaskState;
+use crate::activity::Session;
+use crate::scheduler::fixture::{App, DEADLINE, HOLD, until};
+use crate::scheduler::request::Work;
+use crate::scheduler::restarted_checks_tests::{kill, restart};
 
-mod codex;
-mod group;
+/// The agents of the project `app`. The script notes in `run-<n>/` how it was started, and does each
+/// line that is typed as a command.
+struct Talks {
+    app: App,
+}
 
-/// Waits until a client that has just attached sees `text` on the screen.
-async fn sees(attachment: &mut Attachment, text: &str) {
-    let mut got = Vec::new();
-    let mut screen = String::new();
-    while !screen.contains(text) {
-        let part = timeout(DEADLINE, attachment.next()).await;
-        let part = part.expect("the screen has it").unwrap();
-        got.extend(part.expect("the session goes on"));
-        // The last line can have come in part.
-        let lines = got.split(|&byte| byte == b'\n');
-        let messages = lines.filter_map(|line| serde_json::from_slice(line).ok());
-        let printed = messages.filter_map(|message| match message {
-            Response::SessionOutput(output) => Some(output.bytes),
-            _ => None,
-        });
-        screen = String::from_utf8_lossy(&printed.flatten().collect::<Vec<_>>()).into_owned();
+impl Talks {
+    /// One whose first agent has this `kind`.
+    fn new(kind: &str) -> Self {
+        Self::with(&format!(
+            "[env]\nOF_THE_PROJECT = \"yes\"\n\
+             [[agent]]\nname = \"alone\"\ncommand = \"/bin/sh\"\n\
+             args = [\"-c\", \"{HOLD}\", \"{{prompt}}\"]\n\
+             [[agent]]\nname = \"talks\"\n{kind}command = \"SCRIPT\"\nargs = [\"{{prompt}}\"]\n\
+             interactive_args = [\"--verbose\", \"{{prompt}}\"]\n"
+        ))
     }
-}
 
-async fn attach(it: &Talks) -> Attachment {
-    let attaches = it
-        .app
-        .scheduler
-        .attach_lead(it.lead.clone(), TerminalSize::DEFAULT);
-    attaches.await.unwrap()
-}
-
-#[tokio::test]
-async fn all_clients_talk_with_one_program_and_come_back_to_its_screen() {
-    let it = Talks::new();
-    let ((one, run), two) = join!(it.start_heard(), it.try_start());
-    assert_eq!(Ok(&one), two.as_ref());
-    assert_eq!(it.runs(), 1);
-
-    let (mut here, mut there) = (attach(&it).await, attach(&it).await);
-    run.does("echo that is \"on the\" screen").await;
-    let text = "that is on the screen";
-    sees(&mut here, text).await;
-    sees(&mut there, text).await;
-    drop((here, there));
-
-    // They have left, and the program goes on.
-    assert_eq!(it.try_start().await, Ok(one));
-    sees(&mut attach(&it).await, text).await;
-    assert_eq!(it.runs(), 1);
-}
-
-#[tokio::test]
-async fn a_program_starts_also_if_the_client_that_asked_for_it_is_gone() {
-    let it = Talks::new();
-    {
-        let mut starts = pin!(it.try_start());
-        let begun = async {
-            let record = it.app.nook.lead_record(&it.lead);
-            until("the start has begun", || record.exists()).await;
-        };
-        tokio::select! {
-            // That takes longer than to begin, unless the computer is very busy.
-            _ = &mut starts => {}
-            () = begun => {}
+    fn with(toml: &str) -> Self {
+        let home = TempHome::new();
+        let script = home.path().join("agent.sh");
+        let test_is_there = test_is_there();
+        let text = format!(
+            "#!/bin/sh\nhome='{}'\nnumber=1\nwhile ! mkdir \"$home/run-$number\" 2>/dev/null; do {test_is_there} || exit 1; \
+             number=$((number + 1)); done\nat=\"$home/run-$number\"\n\
+             printf '%s\\n' \"$@\" > \"$at/args\"\npwd -P > \"$at/dir\"\nenv > \"$at/env\"\n\
+             mkdir \"$at/started\"\nwhile {test_is_there} && read -r line; do eval \"$line\"; done\n",
+            home.path().display(),
+        );
+        write_executable(&script, &text);
+        let toml = toml.replace("SCRIPT", script.to_str().unwrap());
+        Self {
+            app: App::in_home(home, &toml),
         }
     }
-    until("the script has begun", || it.runs() == 1).await;
-    assert!(it.show().await.is_running);
-}
 
-#[tokio::test]
-async fn a_talk_that_begins_while_the_program_ends_gets_the_next_one() {
-    let it = Talks::new();
-    let (_, run) = it.start().await;
-    // Whoever records the end has to wait for this.
-    let alone = it.seat().alone().await;
-    it.program().stop("Why.");
-    let mut starts = pin!(it.start());
-    tokio::select! {
-        biased;
-        _ = &mut starts => panic!("the last program is not over"),
-        () = ready(()) => {}
+    fn claude() -> Self {
+        Self::new("kind = \"claude-code\"\n")
     }
-    drop(alone);
-    let (lead, next) = starts.await;
-    assert_ne!(next.0, run.0);
-    assert_eq!(
-        (lead.is_running, &lead.said[..]),
-        (true, &["Why.".to_owned()][..])
-    );
-}
 
-/// Else both would wait for each other.
-#[tokio::test]
-async fn who_waits_for_the_end_of_a_program_leaves_the_lead_to_whoever_ends_it() {
-    let it = Talks::new();
-    it.start().await;
-    let seat = it.seat();
-    it.program().stop("Why.");
-    // Nothing else runs before the first pause of this test.
-    let mut waits = pin!(settled(&seat));
-    tokio::select! {
-        biased;
-        _ = &mut waits => panic!("the program is not over"),
-        () = ready(()) => {}
+    async fn try_start(&self) -> Result<(), String> {
+        let starts = self.app.scheduler.start_lead(self.app.project.clone());
+        let started = timeout(DEADLINE, starts).await.expect("it answers");
+        started.map_err(|error| describe(&error))
     }
-    let alone = timeout(Duration::ZERO, seat.alone()).await;
-    drop(alone.expect("nobody holds it"));
-    let (_alone, program) = timeout(DEADLINE, waits).await.expect("it is over");
-    assert!(program.is_none());
-    assert_eq!(it.record().said, ["Why."]);
+
+    /// Starts the lead, and waits until the script runs that is the `run`th one.
+    async fn start(&self, run: usize) {
+        self.try_start().await.unwrap();
+        let started = self.of_run(run, "started");
+        until("the script runs", || started.exists()).await;
+    }
+
+    fn of_run(&self, run: usize, name: &str) -> PathBuf {
+        self.app.home.path().join(format!("run-{run}")).join(name)
+    }
+
+    fn lines(&self, run: usize, name: &str) -> Vec<String> {
+        let text = fs::read_to_string(self.of_run(run, name)).unwrap();
+        text.lines().map(str::to_owned).collect()
+    }
+
+    /// What follows the option `name` in the arguments of the script.
+    fn option(&self, run: usize, name: &str) -> Option<String> {
+        let mut args = self.lines(run, "args").into_iter();
+        args.find(|arg| arg == name).and_then(|_| args.next())
+    }
+
+    async fn types(&self, line: &str) {
+        let (scheduler, size) = (&self.app.scheduler, TerminalSize::DEFAULT);
+        let attached = scheduler.attach_lead(self.app.project.clone(), size).await;
+        let keyboard = attached.unwrap().keyboard;
+        keyboard.send(format!("{line}\r").into_bytes()).await;
+    }
+
+    async fn until_over(&self) {
+        let seat = self.app.scheduler.0.leads.seat(&self.app.project);
+        until("the program is over", || seat.program().is_none()).await;
+    }
+
+    async fn clear(&self) -> bool {
+        let clears = self.app.scheduler.clear_lead(self.app.project.clone());
+        timeout(DEADLINE, clears).await.expect("it ends").unwrap()
+    }
+
+    fn roles(&self) -> Vec<Role> {
+        let agents = self.app.scheduler.supervisor().agents();
+        agents.into_iter().map(|(_, role)| role).collect()
+    }
 }
 
 #[tokio::test]
-async fn who_asks_while_the_program_ends_hears_why_it_did() {
-    let it = Talks::new();
-    let _run = it.start().await;
-    let mut session = attach(&it).await;
-    let alone = it.seat().alone().await;
-    it.program().stop("Why.");
-    let attaches = it
+async fn a_lead_is_the_first_agent_that_can_talk_and_runs_in_the_project_itself() {
+    let talks = Talks::claude();
+    talks.start(1).await;
+
+    let repo = fs::canonicalize(talks.app.repo.path()).unwrap();
+    assert_eq!(talks.lines(1, "dir"), [repo.display().to_string()]);
+    let args = talks.lines(1, "args");
+    assert_eq!(args.last().unwrap(), "--verbose", "no prompt: {args:?}");
+    assert!(talks.option(1, "--session-id").is_some());
+    let settings = talks.option(1, "--settings").unwrap();
+    let settings = fs::read_to_string(settings).unwrap();
+    assert!(settings.contains("*nook* task approve *"), "{settings}");
+    let env = talks.lines(1, "env");
+    assert!(env.contains(&"OF_THE_PROJECT=yes".to_owned()), "{env:?}");
+    // It is no task, so a `nook` that it runs is not in one either.
+    let of_task = |line: &&String| line.starts_with("NOOK_");
+    assert_eq!(env.iter().find(of_task), None);
+    assert_eq!(talks.app.open_store().tasks().unwrap(), []);
+    assert_eq!(talks.roles(), [Role::Lead { asks: true }]);
+}
+
+#[tokio::test]
+async fn whoever_comes_back_finds_the_same_program_also_if_two_come_at_once() {
+    let talks = Talks::claude();
+    let (first, second) = tokio::join!(talks.try_start(), talks.try_start());
+    first.unwrap();
+    second.unwrap();
+    talks.start(1).await;
+    assert!(!talks.of_run(2, "args").exists());
+    let marker = talks.app.home.path().join("typed");
+    talks.types(&format!("echo > '{}'", marker.display())).await;
+    until("the script has the line", || marker.exists()).await;
+}
+
+#[tokio::test]
+async fn the_next_talk_goes_on_in_the_conversation_until_it_is_cleared() {
+    let mut talks = Talks::claude();
+    talks.start(1).await;
+    let first = talks.option(1, "--session-id").unwrap();
+    // The agent keeps nothing of a conversation in which nobody has said a word.
+    talks.types("exit").await;
+    talks.until_over().await;
+    talks.start(2).await;
+    let id = talks.option(2, "--session-id").unwrap();
+    assert_ne!(id, first);
+    talks.types("true").await;
+    talks.types("exit").await;
+    talks.until_over().await;
+
+    talks.start(3).await;
+    assert_eq!(talks.option(3, "--resume"), Some(id.clone()));
+    // The daemon is gone, and with it the program.
+    kill(&talks.app).await;
+    restart(&mut talks.app).await;
+    talks.start(4).await;
+    assert_eq!(talks.option(4, "--resume"), Some(id));
+
+    assert!(talks.clear().await);
+    assert_eq!(talks.roles(), []);
+    assert!(!talks.clear().await);
+    talks.start(5).await;
+    assert_eq!(talks.option(5, "--resume"), None);
+}
+
+#[tokio::test]
+async fn a_conversation_that_the_agent_does_not_know_anymore_is_forgotten() {
+    let talks = Talks::claude();
+    talks.start(1).await;
+    talks.types("true").await;
+    talks.types("exit").await;
+    talks.until_over().await;
+    talks.start(2).await;
+    let id = talks.option(2, "--resume").unwrap();
+    let says = format!("echo 'No conversation found with session ID: {id}'; exit 1");
+    talks.types(&says).await;
+    talks.until_over().await;
+    talks.start(3).await;
+    assert_eq!(talks.option(3, "--resume"), None);
+}
+
+/// Protects `docs/security-model.md#the-lead-of-a-project`.
+#[tokio::test]
+async fn an_agent_that_nook_cannot_let_ask_is_known_as_such() {
+    for kind in ["", "kind = \"codex\"\n", "kind = \"opencode\"\n"] {
+        let talks = Talks::new(kind);
+        talks.start(1).await;
+        assert_eq!(talks.lines(1, "args"), ["--verbose"], "{kind}");
+        assert_eq!(talks.roles(), [Role::Lead { asks: false }], "{kind}");
+    }
+}
+
+/// The daemon starts the agent of the task, so nothing of it is a process of the lead.
+/// Protects `docs/security-model.md#the-lead-of-a-project`.
+#[tokio::test]
+async fn a_task_that_runs_beside_a_lead_has_the_agent_of_a_task() {
+    let talks = Talks::claude();
+    talks.start(1).await;
+    talks.app.write_hold();
+    let id = talks.app.request().await;
+    let both = [Role::Lead { asks: true }, Role::Task];
+    until("the agent runs", || talks.roles() == both).await;
+    talks.app.let_go();
+    talks.app.end(id).await;
+
+    // The same if a person talks with it.
+    let mut talk = talks.app.new_task();
+    (talk.agent, talk.work) = (Some("talks".to_owned()), Work::Conversation(None));
+    talks.app.scheduler.request(talk).await.unwrap();
+    until("the conversation runs", || talks.roles() == both).await;
+    talks.app.scheduler.supervisor().shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_lead_cannot_start_without_an_agent_that_talks_or_in_a_stopped_project() {
+    let talks =
+        Talks::with("[[agent]]\nname = \"alone\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n");
+    let refused = talks.try_start().await.unwrap_err();
+    assert!(refused.contains("interactive_args"), "{refused}");
+
+    let talks = Talks::claude();
+    let (scheduler, project) = (&talks.app.scheduler, &talks.app.project);
+    let stops = scheduler.stop_project(project.clone(), None, false);
+    stops.await.unwrap();
+    let refused = talks.try_start().await.unwrap_err();
+    assert!(refused.contains("stopped"), "{refused}");
+    assert!(!talks.of_run(1, "args").exists());
+}
+
+#[tokio::test]
+async fn a_project_is_removed_with_its_lead_unless_that_works() {
+    let talks = Talks::claude();
+    talks.start(1).await;
+    let remove = || {
+        let project = talks.app.project.clone();
+        talks.app.scheduler.remove_project(project)
+    };
+    talks.types(&keep_printing("x", 1000)).await;
+    until("it works", || {
+        let seat = talks.app.scheduler.0.leads.seat(&talks.app.project);
+        seat.works()
+    })
+    .await;
+    let refused = remove().await.unwrap_err().to_string();
+    assert!(refused.contains("`nook lead`"), "{refused}");
+
+    assert!(talks.clear().await);
+    talks.start(2).await;
+    let program = talks
         .app
         .scheduler
-        .attach_lead(it.lead.clone(), TerminalSize::DEFAULT);
-    let error = attaches.await.unwrap_err();
-    assert!(error.to_string().contains("does not run"), "{error}");
-    let mut shows = pin!(it.show());
-    tokio::select! {
-        biased;
-        _ = &mut shows => panic!("not everything about the end is known"),
-        () = ready(()) => {}
-    }
-    drop(alone);
-    let lead = shows.await;
-    assert_eq!(
-        (lead.is_running, &lead.said[..]),
-        (false, &["Why.".to_owned()][..])
-    );
-    // The session of the client is over only then too.
-    let ends = async { while session.next().await.unwrap().is_some() {} };
-    timeout(DEADLINE, ends).await.expect("the session ends");
+        .0
+        .leads
+        .seat(&talks.app.project)
+        .program();
+    program.unwrap().terminal.watch.in_session(|session, now| {
+        *session = Session::new(now - Duration::from_mins(2), false);
+    });
+    remove().await.unwrap();
+    assert_eq!(talks.roles(), []);
+    assert!(!talks.app.nook.lead(&talks.app.project).exists());
 }
 
+/// Whoever stops the daemon does not wait for the person.
 #[tokio::test]
-async fn there_is_no_lead_without_a_project_or_a_talk() {
-    let it = Talks::new();
-    let scheduler = &it.app.scheduler;
-    let size = TerminalSize::DEFAULT;
-    let unknown = LeadKey::Project(project("other"));
-    for error in [
-        scheduler.start_lead(unknown.clone()).await.unwrap_err(),
-        scheduler.show_lead(unknown.clone()).await.unwrap_err(),
-        scheduler.attach_lead(unknown, size).await.unwrap_err(),
-    ] {
-        assert!(matches!(error, Error::ProjectNotFound { .. }), "{error}");
-    }
-    let shows = scheduler.show_lead(it.lead.clone());
-    let error = shows.await.unwrap_err().to_string();
-    let none = "nobody has talked with the lead of this project yet; `nook lead` does";
-    assert_eq!(error, none);
-    let attaches = scheduler.attach_lead(it.lead.clone(), size);
-    let error = attaches.await.unwrap_err();
-    let ended = "the lead of this project does not run; `nook lead` starts it again";
-    assert_eq!(error.to_string(), ended);
-    assert!(!it.leads().exists());
-}
-
-#[tokio::test]
-async fn an_agent_that_cannot_be_the_lead_is_refused_and_nothing_is_made() {
-    let it = Talks::with(&TOML.replace("claude-code", "opencode"));
-    let error = it.try_start().await.unwrap_err();
-    assert!(
-        error.contains("because only Claude Code and Codex can for now"),
-        "{error}"
-    );
-    assert!(!it.leads().exists());
-}
-
-/// The default agent is another one, and the lead is still the one that can be it.
-#[tokio::test]
-async fn a_lead_is_no_task_and_takes_no_slot() {
-    let toml = format!(
-        "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{{prompt}}\"]\n\
-         {TOML}[[gate]]\nname = \"test\"\ncommand = \"true\"\n"
-    );
-    let it = Talks::with(&toml);
-    let (lead, run) = it.start_heard().await;
-    assert_eq!(lead.agent, "claude");
-    it.prompts(&run).await;
-    let (tasks, next) = listed(&it.app.scheduler, &app()).await;
-    assert_eq!((tasks.len(), next), (0, None));
-
-    let id = it.app.request().await;
-    let task = it.app.end(id).await;
-    assert!(task.state.is_finished(), "{task:?}");
-    assert_ne!(task.state, TaskState::Error, "{}", task.reason);
-    assert!(it.show().await.is_running);
-    // Only a restart and a newer client have to wait for its answer.
-    until("the task is gone", || it.app.scheduler.active_tasks() == 1).await;
-    it.ends_turn(&run).await;
-    assert_eq!(it.app.scheduler.active_tasks(), 0);
-}
-
-#[tokio::test]
-async fn a_stopped_project_starts_no_lead_and_one_that_runs_goes_on() {
-    let it = Talks::new();
-    let (lead, run) = it.start_heard().await;
-    let scheduler = &it.app.scheduler;
-    let stops = scheduler.stop_project(app(), Some("a freeze".to_owned()), false);
-    stops.await.unwrap();
-    assert_eq!(it.try_start().await, Ok(lead));
-    assert!(it.prompts(&run).await.contains("the branch main"));
-
-    run.begins("exit");
-    it.until_over().await;
-    let error = it.try_start().await.unwrap_err();
-    assert!(error.contains("a freeze"), "{error}");
-    assert_eq!(it.runs(), 1);
-    scheduler.start_project(app()).await.unwrap();
-    it.start().await;
-}
-
-#[tokio::test]
-async fn what_waits_for_one_lead_holds_up_nothing_else() {
-    let it = Talks::with(&format!(
-        "[[agent]]\nname = \"fake\"\ncommand = \"true\"\nargs = [\"{{prompt}}\"]\n{TOML}"
-    ));
-    let other = TestRepo::init(it.app.home.path().join("other"));
-    other.write_nook_toml(TOML).commit("a commit");
-    it.app.home.register_project("other", other.path());
-    let other = LeadKey::Project(project("other"));
-
-    let _alone = it.seat().alone().await;
-    let mut waits = pin!(it.try_start());
-    tokio::select! {
-        biased;
-        _ = &mut waits => panic!("somebody else is at this lead"),
-        () = ready(()) => {}
-    }
-    let starts = it.app.scheduler.start_lead(other.clone());
-    let lead = timeout(DEADLINE, starts).await.expect("it starts").unwrap();
-    assert!(lead.is_running);
-    let shows = it.app.scheduler.show_lead(other);
-    assert_eq!(timeout(DEADLINE, shows).await.unwrap().unwrap(), lead);
-    let id = it.app.request().await;
-    it.app.end(id).await;
-}
-
-#[tokio::test]
-async fn a_person_learns_that_the_hook_of_the_lead_is_silent() {
-    let it = Talks::new();
-    let (lead, run) = it.start().await;
-    assert_eq!(lead.said, [""; 0], "it can still say something");
-    let client = attach(&it).await;
-    client.keyboard.send(b"hello\r".to_vec()).await;
-    until("Nook sees the message", || it.program().is_silent()).await;
-    let shown = it.show().await;
-    assert_eq!(shown.said, [SILENT]);
-    assert!(!shown.can_make_tasks);
-    assert_eq!(
-        it.app.scheduler.active_tasks(),
-        1,
-        "nobody can say that it waits"
-    );
-
-    run.does("echo x > new").await;
-    run.begins("exit");
-    it.until_over().await;
-    let shown = it.show().await;
-    assert_eq!(shown.said, [WAS_SILENT]);
-    assert!(!shown.can_make_tasks);
-    assert_eq!(shown.changes[0].paths, ["new"]);
-    // It got a message, and nobody knows where it keeps the conversation.
-    let (lead, _) = it.start().await;
-    let lost = "never said where it keeps";
-    assert!(lead.said[0].contains(lost), "{:?}", lead.said);
-    assert_eq!((lead.conversation, lead.can_make_tasks), (2, false));
-    assert_eq!(lead.said.last().unwrap(), WAS_SILENT);
-}
-
-#[tokio::test]
-async fn silence_is_known_until_the_hook_of_a_later_program_says_something() {
-    let it = Talks::new();
-    let (_, run) = it.start().await;
-    let client = attach(&it).await;
-    client.keyboard.send(b"hello\r".to_vec()).await;
-    until("Nook sees the message", || it.program().is_silent()).await;
-    run.begins("exit");
-    it.until_over().await;
-
-    // Somebody is told that, and leaves without a message.
-    let (_, run) = it.start().await;
-    drop(attach(&it).await);
-    run.begins("exit");
-    it.until_over().await;
-    it.app.scheduler.clear_lead(it.lead.clone()).await.unwrap();
-    let (lead, run) = it.start().await;
-    assert_eq!(lead.said, [WAS_SILENT]);
-    assert!(!lead.can_make_tasks);
-
-    let started = crate::operation::Said::Started;
-    it.hears(&run, started).await.unwrap();
-    let shown = it.show().await;
-    assert_eq!(shown.said, [""; 0]);
-    assert!(shown.can_make_tasks);
-    run.begins("exit");
-    it.until_over().await;
-    let (lead, _) = it.start().await;
-    assert_eq!(lead.said, [""; 0]);
-    assert!(lead.can_make_tasks);
-}
-
-#[tokio::test]
-async fn what_changed_is_unknown_if_nobody_can_read_that() {
-    let it = Talks::new();
-    it.start_heard().await;
-    let conversation = it.app.nook.lead_conversation(&it.lead, 1);
-    fs::write(conversation.join("changes"), "no directory").unwrap();
-    let lead = it.show().await;
-    assert_eq!(lead.changes, []);
-    let begins = "Nook cannot tell now what the lead has changed: ";
-    assert!(lead.said[0].starts_with(begins), "{:?}", lead.said);
-    assert!(lead.is_running);
-}
-
-/// What an update asks for, and a newer client, see [`plan_restart`](Scheduler::plan_restart).
-#[tokio::test]
-async fn a_restart_waits_for_a_lead_that_works_and_ends_one_that_waits() {
-    let mut it = Talks::new();
-    let (_, run) = it.start_heard().await;
-    it.remembers(&run.session());
-    it.prompts(&run).await;
-    let scheduler = it.app.scheduler.clone();
-    assert_eq!(scheduler.plan_restart(), 1);
-    let mut closes = pin!(scheduler.closed_to_restart());
-    tokio::select! {
-        biased;
-        () = &mut closes => panic!("the lead works"),
-        () = ready(()) => {}
-    }
-    assert!(!it.program().is_ending());
-
-    it.ends_turn(&run).await;
-    timeout(DEADLINE, closes).await.expect("the lead waits");
-    it.stop_daemon().await;
-    let why = "Nook ended the program of the lead, because its daemon started again after an \
-               update.";
-    assert_eq!(it.record().said, [why]);
-
-    it.start_daemon().await;
-    let (lead, next) = it.start().await;
-    assert_eq!(
-        (lead.conversation, &lead.said[..]),
-        (1, &[why.to_owned()][..])
-    );
-    assert_eq!(next.option("--resume"), Some(run.session()));
+async fn a_lead_ends_with_the_daemon() {
+    let talks = Talks::claude();
+    talks.start(1).await;
+    let mut running = talks.app.scheduler.close();
+    talks.app.scheduler.supervisor().shutdown().await.unwrap();
+    let ended = async { while running.join_next().await.is_some() {} };
+    timeout(DEADLINE, ended).await.expect("it ends");
+    let refused = talks.try_start().await.unwrap_err();
+    assert!(refused.contains("stop"), "{refused}");
 }

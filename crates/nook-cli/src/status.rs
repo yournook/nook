@@ -4,7 +4,6 @@ mod asked;
 mod by_hand;
 mod needs_you;
 mod queue;
-mod reach;
 
 pub(crate) use queue::by_closing;
 
@@ -29,7 +28,6 @@ use nook_core::pull_request::{
     CloseRule, DropRule, Problem, PullRequestState, PullRequestStatus, Readiness, WONTFIX,
 };
 use nook_core::queue::Next;
-use nook_core::reach::Reach;
 use nook_core::requests::AskedPart;
 use nook_core::status::{
     AgentReport, LeftRunning, Operations, StartedAt, StepLog, TaskDetails, TaskReport,
@@ -437,8 +435,6 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         issue: _,
         issue_change: _,
         scope: _,
-        reach: _,
-        by_lead: _,
         agent_prompt: _,
         agent_runs,
         asked,
@@ -528,7 +524,7 @@ fn signal_rows(details: &TaskDetails, signals: &[Signal]) -> Vec<[String; 2]> {
             };
             let detail = match &signal.subject {
                 // It names all of that itself.
-                Some(Subject::Repository(_) | Subject::Agent { .. }) => signal.detail.clone(),
+                Some(Subject::Agent { .. }) => signal.detail.clone(),
                 Some(subject) if below.is_empty() => format!("{subject}: {}", signal.detail),
                 _ => signal.detail.clone(),
             };
@@ -567,7 +563,6 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         interactive,
         issue,
         scope,
-        reach,
         start,
         commit,
         runs,
@@ -620,9 +615,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         ),
         ("issue now", details.about_issue()),
         ("not on issue", details.issue_write_failed.clone()),
-        ("made", details.by_lead.as_ref().map(|it| it.describe())),
         ("scope", (!patterns.is_empty()).then(|| patterns.join(", "))),
-        ("reads", reach.as_ref().map(Reach::describe)),
         ("commit", commit.clone()),
         ("new commits", by_hand::fact(task).map(named)),
         // The pull request, what GitHub says about it, and why it says nothing newer.
@@ -804,7 +797,6 @@ fn agent_sections(runs: &[AgentReport], asked: &[AskedPart]) -> String {
             let rows: Vec<_> = rows.iter().map(|added| [one_line(added)]).collect();
             text += &section(&format!("added by Nook for the agent{of_run}"), &rows);
         }
-        text += &reach::repositories(run, &of_run);
         let session = run.session.as_deref().map(one_line);
         let told = [
             ("operations", operations(&run.operations)),

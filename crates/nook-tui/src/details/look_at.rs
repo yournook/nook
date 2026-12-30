@@ -219,11 +219,6 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
             let text = format!("The worktree is in this directory{on}:\n\n{path}");
             says("worktree".to_owned(), text)
         }
-        // It comes after a log, which is not only the opinion of an agent.
-        Place::FromLead { label, text } => {
-            let title = format!("what the lead of {} found out", one_line(label));
-            says(title, text.clone())
-        }
     }
 }
 

@@ -131,18 +131,6 @@ impl FakeCli {
         fs::write(self.dir.join("says"), said).expect("the file should be written");
     }
 
-    /// Makes every later run talk with the person on its terminal, one line for each message. It says
-    /// at which commit Nook says its copy is, does what follows `run `, asks the MCP server in its
-    /// arguments for a task with the title after `task `, and prints `answer to <the message>`. Only
-    /// [`Cli::Codex`] can do so.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
-    pub fn will_talk(&self) {
-        fs::write(self.dir.join("talks"), "").expect("the file should be written");
-    }
-
     /// Makes every later run print `said` and exit with code 1 after its calls, with
     /// `transcript` in the file of its conversation.
     ///
@@ -332,12 +320,9 @@ impl FakeCli {
                 of_user: None,
                 temporary: None,
                 worktree: home,
-                reads: &[],
                 files: home,
                 nook,
                 conversation: Conversation::New("new"),
-                before_end: None,
-                is_lead: false,
             });
             let [(_, lines)] = &start.expect("the agent can start").files[..] else {
                 panic!("not one file");

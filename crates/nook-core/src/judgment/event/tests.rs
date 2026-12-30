@@ -1,6 +1,4 @@
-use super::{
-    ChangedRepository, MovedTest, Place, RefChange, Signal, SignalKind, SignalsFound, Subject,
-};
+use super::{MovedTest, Place, RefChange, Signal, SignalKind, SignalsFound, Subject};
 use crate::store::fixture::{Fixture, created};
 
 #[test]
@@ -49,14 +47,6 @@ fn signals_are_stored_with_stable_names() {
             })),
             signal(Some(Subject::Note { run: 2 })),
             signal(Some(Subject::Agent { run: 2 })),
-            signal(Some(Subject::Repository(ChangedRepository {
-                run: 2,
-                project: "api-k3x9".parse().unwrap(),
-                label: "api".to_owned(),
-                changed: vec!["config a.b".to_owned()],
-                more: 0,
-                is_complete: false,
-            }))),
         ],
     };
     store.record_signals(id, found).unwrap();
@@ -94,10 +84,6 @@ fn signals_are_stored_with_stable_names() {
             ] })),
             signal(serde_json::json!({ "type": "note", "run": 2 })),
             signal(serde_json::json!({ "type": "agent", "run": 2 })),
-            signal(serde_json::json!({
-                "type": "repository", "run": 2, "project": "api-k3x9", "label": "api",
-                "changed": ["config a.b"], "more": 0, "is_complete": false,
-            })),
         ] })
     );
 }

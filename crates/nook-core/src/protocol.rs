@@ -76,7 +76,7 @@
 //! with what it knows of each account of each kind of agent and with the accounts, and another
 //! one each time that this changes. It finds out the usage only while a client watches.
 //! `watch_projects` does the same with a `projects` message for the projects and their groups,
-//! which any client can change, and for how their leads stand.
+//! which any client can change.
 //!
 //! `add_account` runs the sign-in of an agent in a new account, on a terminal like that of a
 //! session. An accepted one takes over the connection, and both sides send the same messages as
@@ -130,15 +130,10 @@ use crate::init::Draft;
 use crate::issue::agreement::AgreementPlan;
 use crate::issue::known::IssueSync;
 use crate::issue::{Issue, NamedIssue, OpenIssues};
-pub use crate::lead::did::LeadDid;
-pub use crate::lead::event::ByLead;
-pub use crate::lead::key::LeadKey;
-pub use crate::lead::protocol::*;
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::operation::{Answer, Message};
 use crate::peer::Peer;
-use crate::project::lead_may::{FromIssues, LeadMay};
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
 use crate::project_history::ProjectHistory;
@@ -735,49 +730,22 @@ pub enum Request {
     StartProject {
         project: ProjectName,
     },
-    /// Starts the program of the lead of a project or a group, unless it runs. It goes on in the last
-    /// conversation if it can. It answers [`Response::Lead`] once a client can attach.
+    /// Starts the program of the lead of a project, unless it runs. It goes on in the last conversation
+    /// if it can. It answers [`Response::LeadStarted`] once a client can attach.
     StartLead {
-        #[serde(flatten)]
-        lead: LeadKey,
+        project: ProjectName,
     },
-    /// Asks for a lead as it is now, also if its program does not run. It answers [`Response::Lead`],
-    /// and is refused if nobody has talked with it yet.
-    ShowLead {
-        #[serde(flatten)]
-        lead: LeadKey,
-    },
-    /// Like [`Request::Attach`], for a lead. It is refused if the program does not run.
+    /// Like [`Request::Attach`], for the lead of a project. It is refused if the program does not run.
     AttachLead {
-        #[serde(flatten)]
-        lead: LeadKey,
+        project: ProjectName,
         /// The size that the terminal gets.
         #[serde(flatten)]
         size: TerminalSize,
     },
-    /// Asks which tasks a lead has made in a conversation, also in one that is over. It answers
-    /// [`Response::LeadTasks`].
-    ListLeadTasks {
-        #[serde(flatten)]
-        lead: LeadKey,
-        /// The number of the conversation.
-        conversation: u32,
-    },
-    /// Asks how the leads of all projects and groups stand. It answers [`Response::Leads`].
-    ListLeads,
-    /// Ends the conversation with a lead, also if it works, so that the next talk begins a new one. The
-    /// old one is kept. It answers [`Response::LeadCleared`].
+    /// Ends the conversation with the lead of a project, also if it works, so that the next talk begins
+    /// a new one. It answers [`Response::LeadCleared`].
     ClearLead {
-        #[serde(flatten)]
-        lead: LeadKey,
-    },
-    /// Like [`Request::ReadText`], for what a lead printed in a conversation.
-    ReadLeadLog {
-        #[serde(flatten)]
-        lead: LeadKey,
-        /// The number of the conversation, or `None` for the last one.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        conversation: Option<u32>,
+        project: ProjectName,
     },
     /// Asks when and why a project was stopped and started. It answers
     /// [`Response::ProjectHistory`].
@@ -785,119 +753,13 @@ pub enum Request {
         project: ProjectName,
     },
     /// Tells what an agent says about itself or its operations. It answers
-    /// [`Response::OperationAnswered`], or [`Response::PromptAnswered`] to a lead that a person has
-    /// just sent a message, or an error if no agent that runs has this secret.
+    /// [`Response::OperationAnswered`], or an error if no agent that runs has this secret.
     /// An operation that the agent asks about must not happen then, nor after any other
     /// answer. A message that asks nothing is answered with [`Answer::Allow`].
     HearAgent {
         /// The secret of the run of the agent, see [`crate::operation`].
         secret: String,
         message: Message,
-    },
-    /// Makes a task that a person asked their lead for. Only the lead sends this, with the secret of
-    /// its program, and nothing else that changes something. It answers [`Response::LeadTaskAdded`],
-    /// or an error if no task was made. The same call can be sent again and makes no second one.
-    AddLeadTask {
-        /// As in [`Request::HearAgent`].
-        secret: String,
-        #[serde(flatten)]
-        task: AskedTask,
-    },
-    /// Keeps a plan of several tasks that a person asked their lead for, if nothing is wrong in it. No
-    /// task is made. Only the lead sends this, as [`Request::AddLeadTask`]. It answers
-    /// [`Response::LeadPlan`], or an error with every mistake.
-    DraftLeadPlan {
-        /// As in [`Request::HearAgent`].
-        secret: String,
-        #[serde(flatten)]
-        plan: AskedPlan,
-    },
-    /// Asks for the open issues that a lead may read. Only the lead sends this, as
-    /// [`Request::AddLeadTask`]. It answers [`Response::LeadAnswered`].
-    ReadLeadIssues {
-        /// As in [`Request::HearAgent`].
-        secret: String,
-        #[serde(flatten)]
-        issues: AskedIssues,
-    },
-    /// Keeps a list of tasks that a lead suggests from issues, if nothing is wrong in it. No task is
-    /// made before the person types its number. Only the lead sends this, as [`Request::AddLeadTask`].
-    /// It answers [`Response::LeadAnswered`].
-    SuggestLeadTasks {
-        /// As in [`Request::HearAgent`].
-        secret: String,
-        #[serde(flatten)]
-        list: AskedSuggestion,
-    },
-    /// Asks for the tasks that stopped, or for the logs and the changes of one, if the person lets the
-    /// lead deal with small things. Only the lead sends this, as [`Request::AddLeadTask`]. It answers
-    /// [`Response::LeadAnswered`].
-    ReadStoppedTasks {
-        /// As in [`Request::HearAgent`].
-        secret: String,
-        #[serde(flatten)]
-        stopped: AskedStopped,
-    },
-    /// Takes a small step for a task that stopped, or leaves it to the person. Nook decides which step
-    /// is small. Only the lead sends this, as [`Request::ReadStoppedTasks`]. It answers
-    /// [`Response::LeadAnswered`].
-    TakeSmallStep {
-        /// As in [`Request::HearAgent`].
-        secret: String,
-        #[serde(flatten)]
-        step: AskedStep,
-    },
-    /// Asks for the tasks that a lead suggests from issues and that the person can still choose, with the
-    /// whole text of each issue and each prompt. It answers [`Response::LeadAnswered`].
-    ShowLeadSuggestions {
-        #[serde(flatten)]
-        lead: LeadKey,
-    },
-    /// Asks for a plan that a lead has drafted. It answers [`Response::LeadPlan`].
-    ShowLeadPlan {
-        #[serde(flatten)]
-        lead: LeadKey,
-        /// The number of the conversation, or `None` for the one that goes on, or else the last one
-        /// that has plans.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        conversation: Option<u32>,
-        /// The number of the plan, or `None` for the first one that waits for the person, or else the
-        /// last one.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        number: Option<u32>,
-    },
-    /// Changes what a lead may do without being asked, and leaves what is missing as it is. With
-    /// nothing in it, only asks. It answers [`Response::LeadMay`]. Only a person can send this.
-    LetLead {
-        #[serde(flatten)]
-        lead: LeadKey,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        issues: Option<FromIssues>,
-        /// See [`LeadMay::small_things`].
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        small_things: Option<bool>,
-    },
-    /// Creates all tasks of a plan that a lead has drafted, or none, because the person agrees to it.
-    /// With `only_check`, tells them as they would be. It answers [`Response::TasksRequested`], or an
-    /// error with every mistake.
-    AddLeadPlan {
-        #[serde(flatten)]
-        lead: LeadKey,
-        conversation: u32,
-        number: u32,
-        /// The issues that its tasks name, as the person has read them. As with
-        /// [`PlannedTask::read`](crate::scheduler::PlannedTask::read), no agent gets another text.
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        read: Vec<Issue>,
-        only_check: bool,
-    },
-    /// Records that the person does not want a plan that a lead has drafted. It answers
-    /// [`Response::LeadPlan`], which says if the plan was added or replaced before that.
-    TurnDownLeadPlan {
-        #[serde(flatten)]
-        lead: LeadKey,
-        conversation: u32,
-        number: u32,
     },
     /// Starts the daemon again, with the program that is now where its own was, as soon as no
     /// task is active. Until then it goes on as before. It answers
@@ -912,58 +774,122 @@ impl Request {
         names_of_variants::<Self>("type")
     }
 
-    /// Whether an agent that Nook runs may send this. It may read, and say what it does.
-    /// Everything that changes something is for a person, and so is a plan of a change, which
-    /// is refused at once instead of after GitHub was asked. `Attach` is for a person too,
-    /// because a client that is attached can type.
+    /// Which processes of agents may send this. A person may send everything.
     ///
-    /// `AddLeadTask`, `DraftLeadPlan`, `SuggestLeadTasks`, and `TakeSmallStep` are the only exceptions.
-    /// They have the secret of a lead, which decides about them. To agree to a plan is for a person, as everything
-    /// else.
+    /// The agent of a task may read, and say what it does. Everything that changes something is refused,
+    /// and so is a plan of a change, which is refused at once instead of after GitHub was asked.
+    /// `Attach` is too, because a client that is attached can type. `FindRepositories` only reads, but it
+    /// reads up to thousands of folders of the home directory, and what it finds is only good for
+    /// `AddProject`.
     ///
-    /// `ProposeProject` is such a plan. `FindRepositories` only reads, but it is for a person
-    /// too: it reads up to thousands of folders of the home directory, and what it finds is
-    /// only good for `AddProject`.
+    /// A [lead](crate::lead) may do what the person may who talks with it. What decides about the work of
+    /// an agent, or lets a text of a stranger reach one, needs their yes.
     ///
-    /// A request that is not named here is refused, so a new one that changes something needs
-    /// no line. One that only reads needs one, also if no agent has a use for it. The board
-    /// can be opened from a process of an agent. And before the daemon refuses anything, it
-    /// lists all processes of the machine, which is too much for what a client asks for
-    /// several times a second.
-    pub(crate) fn is_for_agents(&self) -> bool {
-        matches!(
-            self,
+    /// Every request has a line here, so nobody can forget a new one. One that only reads
+    /// is for every agent, also if none has a use for it. The board can be opened from a process of an
+    /// agent. And before the daemon refuses anything, it lists all processes of the machine, which is too
+    /// much for what a client asks for several times a second.
+    pub(crate) fn allowed(&self) -> Allowed {
+        match self {
             Self::Hello { .. }
-                | Self::Ping
-                | Self::ShowChanges { .. }
-                | Self::Wait { .. }
-                | Self::ListTasks { .. }
-                | Self::ShowTask { .. }
-                | Self::ReadText { .. }
-                | Self::CountOperations { .. }
-                | Self::ListCommits { .. }
-                | Self::ShowHistory { .. }
-                | Self::ShowProjectHistory { .. }
-                | Self::ListProjects { .. }
-                | Self::FindProject { .. }
-                | Self::ListAgents { .. }
-                | Self::ListIssues { .. }
-                | Self::ReadIssue { .. }
-                | Self::Subscribe { .. }
-                | Self::WatchUsage
-                | Self::WatchProjects
-                | Self::RefreshProjects
-                | Self::RefreshUsage
-                | Self::ListAccounts
-                | Self::HearAgent { .. }
-                | Self::AddLeadTask { .. }
-                | Self::DraftLeadPlan { .. }
-                | Self::ReadLeadIssues { .. }
-                | Self::SuggestLeadTasks { .. }
-                | Self::ReadStoppedTasks { .. }
-                | Self::TakeSmallStep { .. }
-        )
+            | Self::Ping
+            | Self::ShowChanges { .. }
+            | Self::Wait { .. }
+            | Self::ListTasks { .. }
+            | Self::ShowTask { .. }
+            | Self::ReadText { .. }
+            | Self::CountOperations { .. }
+            | Self::ListCommits { .. }
+            | Self::ShowHistory { .. }
+            | Self::ShowProjectHistory { .. }
+            | Self::ListProjects { .. }
+            | Self::FindProject { .. }
+            | Self::ListAgents { .. }
+            | Self::ListIssues { .. }
+            | Self::ReadIssue { .. }
+            | Self::Subscribe { .. }
+            | Self::WatchUsage
+            | Self::WatchProjects
+            | Self::RefreshProjects
+            | Self::RefreshUsage
+            | Self::ListAccounts
+            | Self::HearAgent { .. } => Allowed::ToAgents,
+            Self::DecideTask { task, verdict, .. } => Allowed::WithYes(match verdict {
+                Verdict::Approved { .. } => format!("nook task approve {task}"),
+                Verdict::Rejected { .. } => format!("nook task reject {task} \"<reason>\""),
+            }),
+            Self::MergePullRequest { task, .. } => {
+                Allowed::WithYes(format!("nook task merge {task}"))
+            }
+            Self::ClosePullRequest { task, .. } => {
+                Allowed::WithYes(format!("nook task close-pr {task}"))
+            }
+            Self::DropTask { task, .. } => Allowed::WithYes(format!("nook task drop {task}")),
+            Self::AgreeToIssue { issue, .. } => {
+                Allowed::WithYes(format!("nook issue agree {}", issue.number))
+            }
+            Self::RunAll {
+                file: Some(file), ..
+            } if file.drops() => Allowed::WithYes(format!("nook run --file {}", file.path)),
+            Self::Run(_)
+            | Self::RunAll { .. }
+            | Self::Attach { .. }
+            | Self::FinishSession { .. }
+            | Self::Interrupt { .. }
+            | Self::StopTask { .. }
+            | Self::ChangeTask { .. }
+            | Self::EditPrompt { .. }
+            | Self::DeclineResume { .. }
+            | Self::CleanTask { .. }
+            | Self::RecheckTask { .. }
+            | Self::UpdateTask { .. }
+            | Self::RetryTask { .. }
+            | Self::ResumeTask { .. }
+            | Self::PlanFix { .. }
+            | Self::FixTask { .. }
+            | Self::SyncIssues { .. }
+            | Self::PlanAgreement { .. }
+            | Self::StartConversation { .. }
+            | Self::PlanPullRequest { .. }
+            | Self::OpenPullRequest { .. }
+            | Self::PlanMerge { .. }
+            | Self::RerunCi { .. }
+            | Self::DraftIssue { .. }
+            | Self::OpenIssue { .. }
+            | Self::AddAccount { .. }
+            | Self::UseAccount(_)
+            | Self::RenameAccount { .. }
+            | Self::RemoveAccount { .. }
+            | Self::TryGates { .. }
+            | Self::DeleteLogs { .. }
+            | Self::RenameProject { .. }
+            | Self::ArrangeProject { .. }
+            | Self::AddGroup { .. }
+            | Self::RenameGroup { .. }
+            | Self::RemoveGroup { .. }
+            | Self::FindRepositories { .. }
+            | Self::ProposeProject { .. }
+            | Self::AddProject { .. }
+            | Self::RemoveProject { .. }
+            | Self::StopProject { .. }
+            | Self::StartProject { .. }
+            | Self::StartLead { .. }
+            | Self::AttachLead { .. }
+            | Self::ClearLead { .. }
+            | Self::RestartDaemon => Allowed::ToLeads,
+        }
     }
+}
+
+/// Which processes of agents may send a [`Request`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Allowed {
+    /// Those of every agent.
+    ToAgents,
+    /// Those of a lead.
+    ToLeads,
+    /// Those of a lead whose program asks the person before it runs the command, which is this one.
+    WithYes(String),
 }
 
 /// The names that the enum `T` has for its variants in the field `tag`. Serde gives them to
@@ -1182,41 +1108,14 @@ pub enum Response {
         /// Why the project is stopped, or `None` if it is not.
         stop: Option<Stop>,
     },
-    /// The answer to [`Request::StartLead`] and [`Request::ShowLead`].
-    Lead(Lead),
-    /// The answer to [`Request::ListLeads`], ordered by the names of the projects.
-    Leads {
-        leads: Vec<LeadStatus>,
-    },
+    /// The answer to [`Request::StartLead`].
+    LeadStarted,
     /// The answer to [`Request::ClearLead`].
-    LeadCleared(ClearedLead),
-    /// The answer to [`Request::AddLeadTask`].
-    LeadTaskAdded(AddedTask),
-    /// The answer to [`Request::DraftLeadPlan`], [`Request::ShowLeadPlan`], and
-    /// [`Request::TurnDownLeadPlan`].
-    LeadPlan(LeadPlan),
-    /// The answer to [`Request::ReadLeadIssues`], [`Request::SuggestLeadTasks`], and
-    /// [`Request::ShowLeadSuggestions`].
-    LeadAnswered {
-        /// What the lead reads, or the person. It can have any characters in it.
-        text: String,
-    },
-    /// The answer to [`Request::LetLead`]: what the lead may do now without being asked.
-    LeadMay(LeadMay),
-    /// The answer to [`Request::ListLeadTasks`].
-    LeadTasks {
-        /// The tasks as they are now, the first one first.
-        tasks: Vec<LeadTask>,
-        /// The projects whose tasks nobody can read now, each with why. There can be more tasks in them.
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        unread: Vec<String>,
+    LeadCleared {
+        /// Whether there was a conversation.
+        was_there: bool,
     },
     OperationAnswered(Answer),
-    /// The answer to a lead that a person has just sent a message.
-    PromptAnswered {
-        /// What the lead reads together with the message.
-        text: String,
-    },
     /// The answer to [`Request::RestartDaemon`].
     RestartPlanned {
         /// How many tasks are active and how many leads work, whose end the daemon waits for.

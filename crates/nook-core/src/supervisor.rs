@@ -30,6 +30,7 @@ use crate::launch::program::Program;
 use crate::launch::{self, Launch, Output, not_started};
 use crate::left::Trace;
 use crate::paths::NookDir;
+use crate::peer::Role;
 use crate::room::Room;
 use crate::spawn;
 
@@ -686,7 +687,7 @@ impl Joining {
 pub struct Supervisor {
     state: Arc<Mutex<State>>,
     /// The process groups of the agents that run, also while they are being stopped.
-    agents: Mutex<Vec<u32>>,
+    agents: Mutex<Vec<(u32, Role)>>,
     /// Holds `true` once the shutdown has begun.
     stopping: watch::Sender<bool>,
     /// Read by each step that the shutdown [waits for](Self::not_cut_off), and written by that.
@@ -774,26 +775,27 @@ impl Supervisor {
         locked(&self.state)
     }
 
-    fn lock_agents(&self) -> MutexGuard<'_, Vec<u32>> {
+    fn lock_agents(&self) -> MutexGuard<'_, Vec<(u32, Role)>> {
         self.agents.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The process groups of the agents that run now. The ID of each is that of its leader.
-    pub(crate) fn agents(&self) -> Vec<i32> {
+    /// The process groups of the agents that run now, each with what it is. Its ID is that of its leader.
+    pub(crate) fn agents(&self) -> Vec<(i32, Role)> {
         let agents = self.lock_agents();
-        agents.iter().map(|id| id.cast_signed()).collect()
+        let agents = agents.iter().map(|&(id, role)| (id.cast_signed(), role));
+        agents.collect()
     }
 
     /// Like [`Supervisor::spawn`], for a step of a task. The process [waits](launch) until the
     /// returned [`Launch`] lets it go. Only then it becomes `command`, with the environment that is
     /// set for it and nothing else.
     ///
-    /// If it `is_agent`, it is one of [`Supervisor::agents`] until it is stopped.
+    /// If it is an `agent`, it is one of [`Supervisor::agents`] until it is stopped.
     pub(crate) fn launch(
         &self,
         command: &Command,
         output: Output,
-        is_agent: bool,
+        agent: Option<Role>,
     ) -> Result<(Spawned, Launch), Error> {
         let start = || {
             // Right before it is started, because another file can be there at any time.
@@ -801,9 +803,9 @@ impl Supervisor {
             ProcessGroup::launch(nook, command, output, &self.pipe)
         };
         let (spawned, launch) = self.start(start)?;
-        if is_agent {
+        if let Some(role) = agent {
             // It cannot ask for something before it is known, because it still waits.
-            self.lock_agents().push(spawned.pgid);
+            self.lock_agents().push((spawned.pgid, role));
         }
         Ok((spawned, launch))
     }
@@ -867,7 +869,7 @@ impl Supervisor {
         if let State::Accepting(groups) = &mut *self.lock() {
             groups.retain(|known| known.group.id() != pgid);
         }
-        self.lock_agents().retain(|&id| id != pgid);
+        self.lock_agents().retain(|&(id, _)| id != pgid);
         Ok(())
     }
 

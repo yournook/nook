@@ -345,6 +345,21 @@ impl Environment {
         command.env_clear().envs(&self.variables)
     }
 
+    /// Makes `command`, which works in `project` outside of any task, run with this environment. A
+    /// value gets the number 0 where one for a task has its own.
+    pub(crate) fn apply_outside_tasks(
+        &self,
+        command: &mut std::process::Command,
+        project: &ProjectName,
+    ) {
+        command
+            .env_clear()
+            .envs(self.values_of(&number(None), project));
+        for name in TASK_VARIABLES {
+            command.env_remove(name);
+        }
+    }
+
     /// Makes `command` run with exactly this environment and the variables of
     /// `task`, which win over a variable of the same name. Those of
     /// [`CheckVariables`] are unset if the command is not a check.

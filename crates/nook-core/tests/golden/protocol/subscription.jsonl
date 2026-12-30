@@ -25,23 +25,6 @@
       "scope": [
         "src/**"
       ],
-      "reach": {
-        "group": "shop",
-        "projects": [
-          {
-            "name": "app",
-            "label": "app"
-          },
-          {
-            "name": "api-k3x9",
-            "label": "api"
-          },
-          {
-            "name": "web-m2p4",
-            "label": "web"
-          }
-        ]
-      },
       "after": [
         5,
         6
@@ -302,12 +285,6 @@
         "body": "Now."
       },
       "by_label": true,
-      "by_lead": {
-        "project": "app-k3x9",
-        "label": "app",
-        "conversation": 2,
-        "call": "toolu_01A"
-      },
       "issue_change": {
         "state": "closed",
         "lost_label": true,
@@ -413,23 +390,6 @@
       "scope": [
         "src/**"
       ],
-      "reach": {
-        "group": "shop",
-        "projects": [
-          {
-            "name": "app",
-            "label": "app"
-          },
-          {
-            "name": "api-k3x9",
-            "label": "api"
-          },
-          {
-            "name": "web-m2p4",
-            "label": "web"
-          }
-        ]
-      },
       "after": [
         5,
         6
@@ -694,12 +654,6 @@
         "body": "Now."
       },
       "by_label": true,
-      "by_lead": {
-        "project": "app-k3x9",
-        "label": "app",
-        "conversation": 2,
-        "call": "toolu_01A"
-      },
       "issue_change": {
         "state": "closed",
         "lost_label": true,

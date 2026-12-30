@@ -10,7 +10,7 @@
   │                                                      │s
   │ The repository, its branches, its worktrees,         │m
   │ nook.toml, and the tasks stay as they are. A         │m
-  │ conversation with its lead ends, and is kept.        │m
+  │ conversation with its lead ends.                     │m
   │ Add it again with n, and its tasks are back.         │
   │                                                      │m
   │  enter remove   esc cancel                           │

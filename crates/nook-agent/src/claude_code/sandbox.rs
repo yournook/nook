@@ -115,16 +115,6 @@ fn add_path(filesystem: &mut Map<String, Value>, key: &str, path: &Path) -> Resu
     Ok(())
 }
 
-/// Keeps commands from writing to `dirs`, in `settings` in which the sandbox is on. That counts
-/// for more than an opening for a directory around one of them.
-pub(super) fn close(settings: &mut Map<String, Value>, dirs: &[&str]) -> Result<(), String> {
-    let own = object_in(settings, "sandbox", "sandbox")?;
-    let filesystem = object_in(own, "filesystem", "sandbox.filesystem")?;
-    let closed = list_in(filesystem, "denyWrite", "sandbox.filesystem")?;
-    closed.extend(dirs.iter().map(|&dir| Value::from(dir)));
-    Ok(())
-}
-
 /// The directory for temporary files that Claude Code gives to commands in the sandbox, for an
 /// agent with the variables `environment`. All agents of the user share it.
 fn temporary(environment: &BTreeMap<OsString, OsString>) -> String {

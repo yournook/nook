@@ -10,7 +10,7 @@ use crate::branch::ensure_at;
 use crate::by_hand::{self, ByHand};
 use crate::commit::Comparison;
 use crate::config::{Config, LoadedConfig, load_project};
-use crate::event::{Event, LeadActed, Retry, StateChanged, Update};
+use crate::event::{Event, Retry, StateChanged, Update};
 use crate::hold::although;
 use crate::limit::GateLimit;
 use crate::prepared::made::LeftOut;
@@ -32,24 +32,6 @@ pub(super) struct Again {
     /// The rule about a closed pull request that lets the agent run, if no person in Nook does. It
     /// is in the same event as the run.
     pub(super) rule: Option<Box<AppliedRule>>,
-    /// What a lead did if it began the run by itself. It is recorded in the transaction of the run,
-    /// and refuses that if it is not right anymore.
-    pub(super) by_lead: Option<Box<LeadActed>>,
-}
-
-impl Again {
-    /// Fails if it starts an agent that cannot read what the agents of `task` are to read.
-    pub(super) fn ensure_reach(
-        &self,
-        project: &ProjectName,
-        task: &Task,
-        config: &Config,
-    ) -> Result<(), Error> {
-        let Some(retry) = self.runs.agent() else {
-            return Ok(());
-        };
-        task.check_reach(project, config.agent(Some(&retry.agent))?)
-    }
 }
 
 /// Whether an agent goes on in the conversation that it had.
@@ -164,7 +146,6 @@ impl Scheduler {
                 task = look.show_in(task);
             }
             let again = ask(&task, &history, store, &loaded.config)?;
-            again.ensure_reach(project, &task, &loaded.config)?;
             Ok((task, history, again))
         };
         let look_and_ask = || {
@@ -216,10 +197,7 @@ impl Scheduler {
         // They come with the change of the state, or not at all.
         let recorded = store.task(id)?;
         let mut found = look.map_or_else(Vec::new, |look| look.events(&recorded));
-        found.extend(self.step_of_lead(project, again.by_lead.take())?);
-        let Again {
-            reason, runs, rule, ..
-        } = again;
+        let Again { reason, runs, rule } = again;
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);
         let task = match runs {
             Runs::Agent(retry, (starts, waits), goes_on) => {

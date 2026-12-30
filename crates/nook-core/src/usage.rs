@@ -227,12 +227,6 @@ impl Meter {
         }
     }
 
-    /// How many clients watch now.
-    #[cfg(test)]
-    pub(crate) fn watching(&self) -> usize {
-        *self.watchers.borrow()
-    }
-
     /// Asks every account now, unless that is going on or no client watches.
     pub(crate) fn refresh(&self) {
         if *self.watchers.borrow() > 0 {
@@ -378,18 +372,6 @@ impl Watcher {
         }
         let accounts = self.accounts.borrow_and_update().clone();
         (self.usages.borrow_and_update().clone(), accounts)
-    }
-
-    /// What is known now of the accounts that new agents use.
-    pub(crate) fn chosen(&self) -> Vec<Usage> {
-        let chosen = to_ask(&self.accounts.borrow()).into_iter();
-        let chosen = chosen.filter(|(_, is_chosen)| *is_chosen);
-        let known = self.usages.borrow();
-        let usages = chosen.map(|(key, _)| {
-            let usage = known.iter().find(|usage| usage.key() == key);
-            usage.cloned().unwrap_or_else(|| Usage::unknown(key))
-        });
-        usages.collect()
     }
 }
 

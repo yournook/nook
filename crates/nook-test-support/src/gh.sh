@@ -142,29 +142,6 @@ named() {
         fi
     done
 }
-# The open issues that a lead reads, or those with the numbers that it asks for.
-counts() {
-    case "$request" in
-    *'issues(first: 50, after: null'*) page=1 ;;
-    *'issues(first: 50'*) page=$(printf '%s' "$request" | sed 's/.*after: \\"\([0-9]*\)\\".*/\1/') ;;
-    *) page='' ;;
-    esac
-    if [ -e "$dir/counted/page-$page.json" ]; then
-        printf ',"issues":%s' "$(cat "$dir/counted/page-$page.json")"
-    elif [ -n "$page" ]; then
-        printf ',"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}'
-    fi
-    for number in $(printf '%s' "$request" | grep -o 'i[0-9]*: issue(' | tr -dc '0-9\n'); do
-        if [ -e "$dir/counted/issue-$number.json" ]; then
-            printf ',"i%s":%s' "$number" "$(cat "$dir/counted/issue-$number.json")"
-            hole counted "$number" "[\"counts\",\"i$number\",\"blockedBy\",\"nodes\",0]"
-        else
-            printf ',"i%s":null' "$number"
-            missing=$(printf '{"type":"NOT_FOUND","path":["counts","i%s"]}' "$number")
-            errors="$errors${errors:+,}$missing"
-        fi
-    done
-}
 # The labels of closed pull requests, what was said on them, and the issues that their tasks are
 # from.
 closed() {
@@ -314,7 +291,7 @@ graphql)
         exit
         ;;
     esac
-    for name in issue fields counted; do
+    for name in issue fields; do
         case "$request" in
         *"fragment $name on "*"fragment $name on "*) refuse "Fragment $name is there twice" ;;
         *"...$name "*"fragment $name on "*) ;;
@@ -370,11 +347,6 @@ graphql)
     *'closed: repository('*)
         printf '%s"closed":{"nameWithOwner":"%s"' "$before" "$repository"
         closed
-        printf '}'
-        ;;
-    *'counts: repository('*)
-        printf '%s"counts":{"nameWithOwner":"%s"' "$before" "$repository"
-        counts
         printf '}'
         ;;
     esac
@@ -451,19 +423,6 @@ graphql)
         listed="${answer%\}},$rest}${listed:+,}$listed"
     done
     printf '[%s]' "$listed"
-    ;;
-'repos/yournook/app/collaborators/'*'/permission')
-    login=${4%/permission}
-    if [ -e "$dir/hides-permissions" ]; then
-        echo 'gh: Must have push access to view collaborator permission. (HTTP 403)' >&2
-        exit 1
-    fi
-    permission=$(cat "$dir/permission-${login##*/}" 2> /dev/null || printf read)
-    if [ "$permission" = unknown ]; then
-        echo 'gh: Not Found (HTTP 404)' >&2
-        exit 1
-    fi
-    printf '{"permission":"%s"}' "$permission"
     ;;
 'repos/yournook/app/issues?state=open&per_page=100&page='*)
     page="${4##*=}"

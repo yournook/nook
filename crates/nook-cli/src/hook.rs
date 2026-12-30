@@ -30,13 +30,6 @@ pub struct HookArgs {
     /// this has to be over before.
     #[arg(long, default_value_t = 5000)]
     limit_ms: u64,
-    /// The agent is about to end. Nothing that goes wrong keeps it from that.
-    #[arg(long)]
-    at_end: bool,
-    /// A person has sent the agent a message, which it gets with a text of the daemon. Nothing that
-    /// goes wrong keeps the message from it.
-    #[arg(long)]
-    at_prompt: bool,
 }
 
 /// Tells the agent the answer of the daemon, or a refusal if there is none in time.
@@ -49,7 +42,7 @@ pub fn run(args: &HookArgs) -> anyhow::Result<ExitCode> {
     let hook = hook.with_context(|| format!("{} asks nothing", args.kind.title()))?;
     let (sender, answer) = mpsc::channel();
     // Until the message is read, it can be a question about an operation.
-    let asks = Arc::new(AtomicBool::new(!args.at_end && !args.at_prompt));
+    let asks = Arc::new(AtomicBool::new(true));
     let is_question = Arc::clone(&asks);
     // A thread of its own, because the agent may also leave the input open.
     let same_args = *args;
@@ -88,10 +81,6 @@ fn ask(args: HookArgs, hook: Hook, asks: &AtomicBool) -> anyhow::Result<Told> {
     };
     match connection.request(&Request::HearAgent { secret, message })? {
         Response::OperationAnswered(answer) => Ok((hook.tell)(&answer)),
-        Response::PromptAnswered { text } => {
-            let tell_more = hook.tell_more.context("the agent cannot be told more")?;
-            Ok(tell_more(&text))
-        }
         other => Err(unexpected(other)),
     }
 }
@@ -107,8 +96,6 @@ fn ask_through(replaced: &Path, args: HookArgs, input: &[u8]) -> anyhow::Result<
     let mut child = Command::new(replaced)
         .args(["hook", args.kind.name(), "--limit-ms"])
         .arg(args.limit_ms.to_string())
-        .args(args.at_end.then_some("--at-end"))
-        .args(args.at_prompt.then_some("--at-prompt"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

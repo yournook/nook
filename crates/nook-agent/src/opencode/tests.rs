@@ -42,12 +42,9 @@ fn started_as(
         of_user: of_user.map(variables).as_ref(),
         temporary: None,
         worktree,
-        reads: &[],
         files,
         nook,
         conversation: Conversation::New("new"),
-        before_end: None,
-        is_lead: false,
     })
 }
 

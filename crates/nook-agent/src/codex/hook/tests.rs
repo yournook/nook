@@ -18,12 +18,9 @@ fn started(args: &[&str], home: Option<&str>) -> Result<Start, String> {
         temporary: None,
         worktree: Path::new("/w"),
         // It can read them already, and `--add-dir` would let it write there.
-        reads: &["/src/api"],
         files: Path::new("/n/files"),
         nook: Path::new("/it's/nook"),
         conversation: Conversation::New("new"),
-        before_end: None,
-        is_lead: false,
     })
 }
 
@@ -138,7 +135,6 @@ fn each_event_says_which_conversation_and_which_operation_it_is_about() {
         let message = Message {
             session: Some("s".to_owned()),
             transcript: Some("/t/s.jsonl".into()),
-            text: None,
             said,
         };
         assert_eq!(read_with(&json!({ "hook_event_name": event })), Ok(message));

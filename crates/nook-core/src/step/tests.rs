@@ -13,6 +13,7 @@ use super::{End, Ended, StepCommand, run};
 use crate::Error;
 use crate::error::describe;
 use crate::event::{Event, ProcessGroupStarted};
+use crate::peer::Role;
 use crate::store::fixture::{Fixture, created};
 use crate::supervisor::Supervisor;
 use crate::task::TaskId;
@@ -57,7 +58,7 @@ impl Ran {
         let output = [Stdio::null(), Stdio::null()];
         let mut command = StepCommand::without_logs("test", touch, output);
         let (tell, told) = oneshot::channel();
-        (command.started, command.is_agent) = (Some(tell), is_agent);
+        (command.started, command.agent) = (Some(tell), is_agent.then_some(Role::Task));
         let id = if has_task {
             task
         } else {

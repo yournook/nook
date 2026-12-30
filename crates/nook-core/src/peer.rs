@@ -2,7 +2,8 @@
 //!
 //! A person decides about tasks, and not the agent whose work it is. The system says which
 //! process has connected. If an agent of this daemon started it, directly or through others,
-//! the daemon refuses every request that is not [for agents](Request::is_for_agents).
+//! [`Request::allowed`] says whether the daemon does what it asks for. The daemon starts the agent of
+//! each task, so one that a lead has made is no part of the lead.
 //!
 //! A process also counts as the agent's if it is in the process group or the session of the
 //! agent, because one whose parent has ended has another parent then.
@@ -17,17 +18,30 @@ use tokio::net::UnixStream;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::protocol::Request;
+use crate::protocol::{Allowed, Request};
 use crate::supervisor::{self, Supervisor};
 
 /// The process at the other end of a connection, or `None` if the system does not say it.
 #[derive(Debug, Clone, Copy)]
 pub struct Peer(Option<i32>);
 
+/// What an agent runs for. The first ones may do less.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Role {
+    /// A task, also if a person talks with it.
+    Task,
+    /// The [lead](crate::lead) of a project.
+    Lead {
+        /// Whether its program asks the person before the commands of
+        /// [`ASKS_BEFORE`](crate::lead::ASKS_BEFORE).
+        asks: bool,
+    },
+}
+
 /// Where a process comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Origin {
-    Agent,
+    Agent(Role),
     Elsewhere,
     /// The process has ended.
     Unknown,
@@ -53,16 +67,17 @@ impl Peer {
         Self::with_id(std::process::id())
     }
 
-    /// Fails if `request` is not for an agent, and one that `supervisor` runs has sent it.
+    /// Fails if `supervisor` runs an agent that has sent `request` and may not.
     ///
-    /// If the process has ended before it was looked for, the request is refused while any
-    /// agent runs. The program of a person waits for the answer, so this is hardly one.
+    /// If the process has ended before it was looked for, it counts as the agent that may do the least
+    /// of those that run. The program of a person waits for the answer, so this is hardly one.
     pub(crate) async fn ensure_may_ask(
         self,
         request: &Request,
         supervisor: &Supervisor,
     ) -> Result<(), Error> {
-        if request.is_for_agents() {
+        let allowed = request.allowed();
+        if allowed == Allowed::ToAgents {
             return Ok(());
         }
         let agents = supervisor.agents();
@@ -71,7 +86,7 @@ impl Peer {
         }
         let look = move || {
             let parents = supervisor::parents()?;
-            Ok(self.ensure_is_no_agent(&agents, &parents, groups_of))
+            Ok(self.ensure_is_allowed(&allowed, &agents, &parents, groups_of))
         };
         spawn_blocking(look)
             .await
@@ -81,25 +96,43 @@ impl Peer {
             })?
     }
 
-    /// Fails if this comes from one of `agents`, or has ended. The arguments are those of
-    /// [`origin`].
-    fn ensure_is_no_agent(
+    /// Fails if this comes from one of `agents` for which something is not `allowed`. The other
+    /// arguments are those of [`origin`].
+    fn ensure_is_allowed(
         self,
-        agents: &[i32],
+        allowed: &Allowed,
+        agents: &[(i32, Role)],
         parents: &HashMap<i32, i32>,
         groups_of: impl Fn(i32) -> [Option<i32>; 2],
     ) -> Result<(), Error> {
-        match origin(self.0, agents, parents, groups_of) {
-            Origin::Elsewhere => Ok(()),
-            Origin::Agent => Err(Error::other(
-                "an agent cannot do this, a person has to; end your work, and Nook runs the \
-                 checks and pushes what passed",
-            )),
-            Origin::Unknown => Err(Error::other(
-                "the program that asked for this has ended, so Nook cannot tell whether an \
-                 agent started it, and refuses it while an agent runs",
-            )),
-        }
+        let origin = origin(self.0, agents, parents, groups_of);
+        let role = match origin {
+            Origin::Elsewhere => return Ok(()),
+            Origin::Agent(role) => role,
+            Origin::Unknown => match agents.iter().map(|&(_, role)| role).min() {
+                Some(role) => role,
+                None => return Ok(()),
+            },
+        };
+        let command = match (allowed, role) {
+            (Allowed::ToAgents, _)
+            | (Allowed::ToLeads | Allowed::WithYes(_), Role::Lead { asks: true })
+            | (Allowed::ToLeads, Role::Lead { .. }) => return Ok(()),
+            (Allowed::WithYes(command), Role::Lead { asks: false }) => Some(command),
+            (_, Role::Task) => None,
+        };
+        Err(Error::other(match (origin, command) {
+            (Origin::Unknown, _) => "the program that asked for this has ended, so Nook cannot tell \
+                                     whether an agent started it, and refuses it while an agent runs"
+                .to_owned(),
+            (_, Some(command)) => format!(
+                "a person has to do this, because Nook does not know that this agent asks them \
+                 first; they can run `{command}` in another terminal"
+            ),
+            (_, None) => "an agent cannot do this, a person has to; end your work, and Nook runs the \
+                          checks and pushes what passed"
+                .to_owned(),
+        }))
     }
 }
 
@@ -118,7 +151,7 @@ fn groups_of(id: i32) -> [Option<i32>; 2] {
 /// process that runs.
 fn origin(
     peer: Option<i32>,
-    agents: &[i32],
+    agents: &[(i32, Role)],
     parents: &HashMap<i32, i32>,
     groups_of: impl Fn(i32) -> [Option<i32>; 2],
 ) -> Origin {
@@ -127,9 +160,11 @@ fn origin(
     };
     // An ID that was used again while the processes were listed could make a circle.
     for _ in 0..parents.len() {
-        let is_agent = |id: &i32| agents.contains(id);
-        if is_agent(&id) || groups_of(id).iter().flatten().any(is_agent) {
-            return Origin::Agent;
+        let groups = groups_of(id);
+        let ids = [Some(id)].into_iter().chain(groups).flatten();
+        let roles = ids.filter_map(|id| Some(agents.iter().find(|agent| agent.0 == id)?.1));
+        if let Some(role) = roles.min() {
+            return Origin::Agent(role);
         }
         // Linux can hide the processes of other users, such as the first one. An agent runs
         // as the user of the daemon.

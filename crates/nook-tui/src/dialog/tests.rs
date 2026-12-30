@@ -16,7 +16,6 @@ fn a_long_reason_ends_one_column_before_the_end_of_the_status_line() {
         project: None,
         place: String::new(),
         run: None,
-        missing: None,
         hue: Hue::Green,
         status: Status {
             mark: Mark::Still("✓"),

@@ -95,20 +95,6 @@ pub(super) async fn check_program(kind: Kind, asked: (Command, String)) -> Resul
     ask_version(command, &title, not_started(kind, &title), check).await
 }
 
-/// Fails, with why for the user, if the program `name`, which `command` starts, says a version that
-/// `check` does not take. A script is asked too, because a lead has nobody who would look at what an
-/// older program did.
-pub(crate) async fn check_lead(
-    name: &str,
-    mut command: Command,
-    check: CheckVersion,
-) -> Result<(), Error> {
-    command.args(VERSION);
-    let title = format!("`{name} {}`", VERSION.join(" "));
-    let why = format!("could not start {title}");
-    ask_version(command, &title, why, check).await
-}
-
 /// Fails if the program that `command` asks for its version does not pass `check`.
 async fn ask_version(
     command: Command,

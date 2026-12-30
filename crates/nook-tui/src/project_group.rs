@@ -563,7 +563,6 @@ impl App {
             let shown = self.spaces.shown();
             (shown.project.clone(), shown.label.clone())
         };
-        self.leads.clone_from(&list.leads);
         let had_projects = !self.spaces.is_empty();
         let listed = list.projects.iter();
         let projects: Vec<_> = { listed }

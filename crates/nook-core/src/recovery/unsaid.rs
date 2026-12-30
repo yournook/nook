@@ -19,7 +19,6 @@
 //! file are those that the step recorded, and what was found in the group before proves nothing. If the ID
 //! was given out again meanwhile, the start of the leader tells.
 
-use std::cell::Cell;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -31,7 +30,6 @@ use crate::Error;
 use crate::environment::Environment;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
-use crate::reach::compare::LIMIT_IF_STOPPED;
 use crate::start_time::ToStop;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
@@ -175,9 +173,7 @@ impl OpenTask {
         store: &mut EventStore,
         environment: &Environment,
     ) -> Result<Task, Error> {
-        // Its own, because nobody waits for the start of the daemon anymore.
-        let patience = Cell::new(LIMIT_IF_STOPPED);
-        settle(nook, self, store, &patience, Some(environment))
+        settle(nook, self, store, Some(environment))
     }
 }
 

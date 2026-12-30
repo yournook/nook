@@ -176,8 +176,6 @@ impl TaskRun<'_> {
         store.record_config(task.id, (&loaded).into())?;
         let (prompt, if_gone) = self.prompt(task, &history, &events)?;
         let agent = loaded.config.agent(history.agent())?;
-        // The settings can have changed since the run was requested.
-        task.check_reach(self.project, agent)?;
         // Before a worktree is made and prepared for nothing. It is looked for again just before
         // the agent starts.
         if !history.is_ready()
@@ -316,7 +314,7 @@ impl TaskRun<'_> {
             let compared = Box::pin(self.compare(task, changes, &before, history.expected()));
             let ran = if let Some(host) = host.take_if(|_| talks) {
                 let (supervisor, cancel) = (self.supervisor, self.interruption());
-                let left = |others_same| self.left(task, history, compared, others_same);
+                let left = || self.left(task, history, compared);
                 let conversation =
                     agent::converse(supervisor, store, ready, host, cancel, left, unchanged);
                 let Talked {
@@ -758,26 +756,15 @@ impl TaskRun<'_> {
 
     /// What a conversation about `task` left, in which the user wrote nothing. `compared` says
     /// whether everything is as it was. A task that was Dropped is dropped again then.
-    ///
-    /// `are_others_same` says whether the clones of other projects are too. If not, or if that is not
-    /// known, that can be the work of a person, who wants the task to stay where it was. The change is
-    /// recorded, and the next checks have it. But a task that is Passed, or that a person can approve
-    /// as it is, gets there without other checks, and nobody would see it. So it is checked again at
-    /// once, however the conversation ended, and whether or not its own files could be compared.
     async fn left(
         &self,
         task: &Task,
         history: &History,
         compared: impl Future<Output = Compared>,
-        are_others_same: bool,
     ) -> Left {
         let compared = compared.await;
-        let shows_it = |state| !matches!(state, TaskState::Passed | TaskState::NeedsReview);
         match history.if_untouched() {
             _ if compared == Compared::Changed => Left::Changes,
-            Some(stop) if !are_others_same && !shows_it(stop.to) => Left::ToCheck {
-                nothing_happened: compared == Compared::Untouched,
-            },
             Some(stop) if compared == Compared::Untouched => {
                 Left::Back(Box::new(if stop.to == TaskState::Dropped {
                     self.drop_again(task, stop).await

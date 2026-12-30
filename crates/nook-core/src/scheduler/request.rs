@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 use super::Scheduler;
 use crate::Error;
 use crate::branch::{BranchName, known_names};
-use crate::config::{self, load_project};
+use crate::config::load_project;
 use crate::dependency::Blocker;
-use crate::event::{ByLead, TaskCreated};
+use crate::event::TaskCreated;
 use crate::hold::{self, Hold};
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
@@ -16,7 +16,6 @@ use crate::prompt::ensure_fits;
 #[cfg(doc)]
 use crate::protocol::Request;
 use crate::queue::Priority;
-use crate::reach::Reach;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskTitle};
 use crate::transition::Trigger;
@@ -158,16 +157,6 @@ impl Scheduler {
         new: NewTask,
         by_label: Option<&ByLabel>,
     ) -> Result<Task, Error> {
-        self.request_by(new, by_label, None)
-    }
-
-    /// The same for a task that the lead `by_lead` makes, if there is one.
-    pub(super) fn request_by(
-        &self,
-        new: NewTask,
-        by_label: Option<&ByLabel>,
-        by_lead: Option<Box<ByLead>>,
-    ) -> Result<Task, Error> {
         let NewTask {
             project,
             branch,
@@ -216,7 +205,6 @@ impl Scheduler {
         // The project may have been removed while the configuration was read. From
         // here on it cannot be.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        let reach = self.reach_by(by_lead.as_deref(), project, agent)?;
         // No other task is created while `running` is locked, so none takes the name, and
         // the issue gets no second task.
         if let (Some(ByLabel { last_task, .. }), Some(issue)) = (by_label, &issue) {
@@ -260,8 +248,6 @@ impl Scheduler {
                 let worktree = self.0.nook.task_worktree(project, &branch);
                 let created = TaskCreated {
                     by_label: by_label.is_some(),
-                    by_lead,
-                    reach,
                     priority,
                     ..TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?
                 };
@@ -273,28 +259,6 @@ impl Scheduler {
             },
         )?;
         Ok(self.start_requested(running, &mut store, project, (&read, &short), task))
-    }
-
-    /// What `agent` reads in a task that `by_lead` makes in `project`, if that is more than its own
-    /// project and it can be given that. Groups change only while `running` is locked, so the caller
-    /// has locked that.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the project is not one of that lead anymore.
-    fn reach_by(
-        &self,
-        by_lead: Option<&ByLead>,
-        project: &ProjectName,
-        agent: &config::Agent,
-    ) -> Result<Option<Reach>, Error> {
-        let Some(by_lead) = by_lead else {
-            return Ok(None);
-        };
-        let reach = by_lead
-            .lead
-            .reach(&Registry::load(&self.0.nook)?, project)?;
-        Ok(reach.filter(|reach| reach.check(project, agent).is_ok()))
     }
 
     /// The name for the branch of the new task `id` if the user gave none: after its `issue`,

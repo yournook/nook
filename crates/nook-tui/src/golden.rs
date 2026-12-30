@@ -665,11 +665,6 @@ fn a_resume_says_what_is_kept_and_why_a_task_cannot_be_resumed() {
 }
 
 #[test]
-fn a_task_that_reads_other_projects_says_so_in_the_top_row() {
-    golden_screens(reach_screens);
-}
-
-#[test]
 fn a_hyphen_is_in_the_place_of_the_usage_before_the_first_answer() {
     golden_of("usage-first-try", &SIZES, |size| {
         let mut app = like_the_pictures(size);

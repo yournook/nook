@@ -47,7 +47,6 @@ pub(crate) fn all() -> Samples {
                     task: sample_task(),
                     title: "Fix \"it\"".to_owned(),
                     is_issue_closed: true,
-                    lacks_others: true,
                 }],
             },
             Response::TasksRefused {

@@ -75,20 +75,11 @@ const DEFAULT_BRANCH: &str = "the default branch";
 const WORKTREE_CONFIG: &str = "worktree config";
 const COMMONDIR: &str = "commondir";
 
-/// The files with the configuration that a clone has. The names of the settings in them begin with
-/// that.
-const CONFIGS: [&str; 2] = ["config", "config.worktree"];
-
 /// How the keys of the settings begin that are about branches.
 const BRANCHES: &str = "branch.";
 
 /// The setting that names the commits whose parents Git leaves out.
 const SHALLOW: &str = "shallow";
-
-/// The refs that hold work in the clone of another project, apart from its stashes. What a fetch of
-/// Nook changes is not among them. A fetch by a person can bring a tag, which looks the same as one
-/// that somebody made there.
-const OF_CLONE: [&str; 4] = ["refs/heads", "refs/notes", "refs/replace", "refs/tags"];
 
 /// The Git settings that apply in the worktree of a task, apart from those of the user,
 /// each with a hash of its value.
@@ -441,33 +432,6 @@ fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
         Err(error) => return Err(error),
     }
     Ok(refs)
-}
-
-/// The refs that hold work in the clone of another project, whose Git directory is `common`, as
-/// [`RefChange`] has them.
-pub(crate) fn of_clone(common: &Path) -> Result<BTreeMap<String, String>, Error> {
-    list_refs(common, &OF_CLONE)
-}
-
-/// The settings of the clone of another project, whose Git directory is `common`, as [`RefChange`]
-/// has them, with those [of its branches](branch_of_setting). Nothing that they name is started.
-///
-/// Which commits a shallow clone has is left out, because a fetch of Nook can change it.
-pub(crate) fn settings_of_clone(common: &Path) -> Result<BTreeMap<String, String>, Error> {
-    let mut settings = read_settings(common, common, |_| true)?;
-    // The settings of the clone alone would be there twice, because its files are in its first
-    // worktree.
-    settings.retain(|name, _| name != SHALLOW && !name.starts_with(WORKTREE_CONFIG));
-    Ok(settings)
-}
-
-/// The branch that the setting `name` of a clone is about, if it is about one, such as what `git pull`
-/// follows. Git starts no program because of such a setting when it looks at the files.
-pub(crate) fn branch_of_setting(name: &str) -> Option<&str> {
-    let in_file = |file: &str| name.strip_prefix(file)?.strip_prefix(' ');
-    let key = CONFIGS.into_iter().find_map(in_file)?;
-    let (branch, _) = key.strip_prefix(BRANCHES)?.rsplit_once('.')?;
-    Some(branch)
 }
 
 /// The refs of `repo` that match one of `patterns` with what they hold, as in [`RefChange`].

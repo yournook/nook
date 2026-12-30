@@ -4,7 +4,7 @@
 //! Any other key, a click elsewhere, and pasted text end it and do nothing else. It waits without a
 //! limit, because the row says that it does.
 
-use nook_core::protocol::LeadKey;
+use nook_core::project::ProjectName;
 use nook_core::ui_settings::{Key, KeyAction, Screen};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -42,7 +42,7 @@ pub(crate) struct FirstKey {
 struct Chosen {
     task: Option<Card>,
     shown: Entry,
-    lead: Option<LeadKey>,
+    lead: Option<ProjectName>,
 }
 
 impl App {

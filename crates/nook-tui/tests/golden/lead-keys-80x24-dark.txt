@@ -1,21 +1,21 @@
  nook app  ? help    6 need you  ●+2 elsewhere  4/4 running  1 queued  3 closed
- ┏━ ◆  the lead of the group shop ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
- ┃ reads app, api          changes nothing itself · makes a task when you ask ┃
- ┃  d 2 notes  Nook took away what the lead changed in app:…  ◇ waits for you ┃
+ ┏━ ◆  the lead of app ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ ┃                                                           the lead goes on ┃
  ┃> make it a task                                                            ┃
  ┃                                                                            ┃
- ┃● I made it a task. It is for app: the change is there. Tell                ┃
- ┃  me if it should be another.                                               ┃
+ ┃● I ran `nook run`, and task 24 is in the queue. Tell me if it              ┃
+ ┃  should be another.                                                        ┃
  ┃                                                                            ┃
  ┃────────────────────────────────────────────────────────────                ┃
  ┃>                                                                           ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
 ╭─ what you can do here ───────────────────────────────────────────────────╮  ┃
 │ the lead                            go                                   │  ┃
 │  i         type to the lead          q         back, and the lead goes…  │  ┃
 │  c         clear the conversation    ctrl+g    send ctrl+g, and type     │  ┃
-│  d         show the notes            ?         what it all means         │  ┃
-│ move                                 ctrl+c x2 leave nook                │  ┃
-│  j k       scroll the terminal                                           │  ┃
+│ move                                 ?         what it all means         │  ┃
+│  j k       scroll the terminal       ctrl+c x2 leave nook                │  ┃
 │  gg G      to its start, its end                                         │  ┃
 │  ctrl+d/u  by half of its height                                         │  ┃
 │                                                                          │  ┃
@@ -24,9 +24,8 @@
   space keys   enter open   i talk…   n new   o task
 --- looks
 pbbbbpcccpqfqddddqppraraaaaraaarpeeepeeeeeeeeeppmmmpmmmmmmmppmpmmmmmmppmpmmmmmmp
-.nn.o..ooo.oooo.oo.ooo.ooooo.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnntytntutnn.
-qn.........................kkkkkkk.kkkkkkk.kkkkkk.k.kkkkk.k.kkkk.kkkk.kkk.kkk.nq
-.n.tyttttttttt.vvvv.vvvv.vvvv.vvvv.vvv.vvvv.vvvvvvv.vv.vvvvv..k.kkkkk.kkk.kkk.n.
+.nn.o..ooo.oooo.oo.ooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnntxtntutnn.
+qn...........................................................kkk.kkkk.kkkk.kk.nq
 .ng.kkkk.kk.k.kkkk............................................................n.
 .n............................................................................n.
 .ng...........................................................................n.
@@ -34,18 +33,19 @@ qn.........................kkkkkkk.kkkkkkk.kkkkkk.k.kkkkk.k.kkkk.kkkk.kkk.kkk.nq
 .n............................................................................n.
 .niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii................n.
 .nh...........................................................................n.
-wwsxxxxsxxxsxxxsxxsxxxxswwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..n.
-wsjjjsjjjjssssssssssssssssssssssssssssjjsssssssssssssssssssssssssssssssssssw..n.
-wstytttttttttuuuutuutuuutuuuuttttttttssxsssssssssssssssssssssssssssssssssssw..n.
-wssxsssssssssssssssssssssssssssssssssssxxxxxxssssssssssssssssssssssssssssssw..n.
-wssxsssssssssssssssssssssssssssssssssssxsssssssssssssssssssssssssssssssssssw..n.
-wsjjjjsssssssssssssssssssssssssssssssssxxxxxxsxxsssssssssssssssssssssssssssw..n.
-wssxsxsssssssllllllslllsllllllllsssssssssssssssssssssssssssssssssssssssssssw..n.
-wssxxsxssssssllslllsllllllslllslllsssssssssssssssssssssssssssssssssssssssssw..n.
-wssxxxxxxxxssllsllllsllslllsllllllsssssssssssssssssssssssssssssssssssssssssw..n.
-wssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssw..n.
-wsslllllslsllllsllslslslllslllllsssslllsslllllssssssssssssssssssssssssssssswlsn.
-wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwnnn.
+.n............................................................................n.
+.n............................................................................n.
+vvswwwwswwwswwwswwswwwwsvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv..n.
+vsjjjsjjjjssssssssssssssssssssssssssssjjsssssssssssssssssssssssssssssssssssv..n.
+vstxtttttttttuuuutuutuuutuuuuttttttttsswsssssssssssssssssssssssssssssssssssv..n.
+vsswssssssssssssssssssssssssssssssssssswwwwwwssssssssssssssssssssssssssssssv..n.
+vsjjjjssssssssssssssssssssssssssssssssswsssssssssssssssssssssssssssssssssssv..n.
+vsswswsssssssllllllslllsllllllllssssssswwwwwwswwsssssssssssssssssssssssssssv..n.
+vsswwswssssssllslllsllllllslllslllsssssssssssssssssssssssssssssssssssssssssv..n.
+vsswwwwwwwwssllsllllsllslllsllllllsssssssssssssssssssssssssssssssssssssssssv..n.
+vssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssv..n.
+vsslllllslsllllsllslslslllslllllsssslllsslllllsssssssssssssssssssssssssssssvlsn.
+vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvnnn.
 pqfffffqddddqpqfffffqddddqpqfqdddddqpqfqdddqpqfqddddqppppppppppppppppppppppppppp
 
 a #191927 on #6b635b bold
@@ -69,7 +69,6 @@ r on #6b635b
 s on panel
 t on surface
 u on surface bold
-v yellow
-w yellow on panel
-x yellow on panel bold
-y yellow on surface bold
+v yellow on panel
+w yellow on panel bold
+x yellow on surface bold

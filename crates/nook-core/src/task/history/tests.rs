@@ -1,5 +1,4 @@
 use std::path::PathBuf;
-use std::slice;
 
 use nook_agent::{Adapter, Kind, Sandbox};
 use nook_shell::{Rule, Rules};
@@ -23,8 +22,6 @@ use crate::limit_wait::LimitStep;
 use crate::note::event::samples::sample_note;
 use crate::operation::{Operation, Refusal};
 use crate::queue::Priority;
-use crate::reach::event::samples::{sample_changed, sample_repos};
-use crate::reach::{RepoChanged, ReposCompared};
 use crate::recovery::event::Leader;
 use crate::status::LAST_REFUSED;
 use crate::store::fixture::{created, recorded};
@@ -885,31 +882,22 @@ fn a_run_has_an_account_once_its_agent_has_started_if_its_kind_has_any() {
 }
 
 #[test]
-fn each_run_has_the_repositories_and_arguments_that_its_agent_got_last() {
-    let first = sample_repos();
-    let mut anew = sample_repos();
-    anew.given.clear();
+fn each_run_has_the_arguments_that_its_agent_got_last() {
     let created = TaskCreated {
         agent: Some("claude".to_owned()),
         ..created("nook/1")
     };
     let history = history(vec![
         Event::TaskCreated(created),
-        Event::ReposGiven(first.clone()),
         again(TaskState::Error, Trigger::Retry, None),
-        Event::ReposGiven(first.clone()),
-        Event::ReposGiven(anew.clone()),
         Event::AgentExtended(sample_extended()),
         again(TaskState::Error, Trigger::Retry, None),
     ]);
-    let got = { history.agent_runs.into_iter() }.map(|run| (run.repositories, run.added));
+    let got = history.agent_runs.into_iter().map(|run| run.added);
+    let nothing = AgentExtended::default;
     assert_eq!(
         got.collect::<Vec<_>>(),
-        [
-            (Some(first), AgentExtended::default()),
-            (Some(anew), sample_extended()),
-            (None, AgentExtended::default()),
-        ]
+        [nothing(), sample_extended(), nothing()]
     );
 }
 
@@ -917,8 +905,8 @@ fn step(from: TaskState, trigger: Trigger) -> Event {
     Event::StateChanged(changed(from, trigger))
 }
 
-/// A task whose agent runs and can read other repositories.
-fn reads_others() -> Vec<Event> {
+/// A task whose agent runs.
+fn runs() -> Vec<Event> {
     let created = TaskCreated {
         agent: Some("claude".to_owned()),
         ..created("nook/1")
@@ -926,103 +914,12 @@ fn reads_others() -> Vec<Event> {
     vec![
         Event::TaskCreated(created),
         step(TaskState::Preparing, Trigger::PreparationSucceeded),
-        Event::ReposGiven(sample_repos()),
         started(7),
     ]
 }
 
 fn started(pgid: u32) -> Event {
     Event::ProcessGroupStarted(group(pgid))
-}
-
-fn compared(changed: Vec<RepoChanged>) -> Event {
-    Event::ReposCompared(ReposCompared { changed })
-}
-
-#[test]
-fn what_changed_in_another_repository_is_kept_until_a_person_decides() {
-    use TaskState::{Error, Failed, NeedsReview, Preparing, Running, Verifying};
-    let runs = |events: &[Event]| -> Vec<u32> {
-        let found = history(events.to_vec()).others_changed;
-        found.into_iter().map(|(run, _)| run).collect()
-    };
-    let mut events = reads_others();
-    events.push(compared(sample_changed()));
-    assert_eq!(runs(&events), [1, 1]);
-    // Nobody has seen it yet, whatever happens to the task by itself.
-    events.extend([
-        step(Running, Trigger::AgentFailed),
-        again(Error, Trigger::Retry, None),
-        step(Preparing, Trigger::PreparationSucceeded),
-        Event::ReposGiven(sample_repos()),
-        started(8),
-        compared(sample_changed()[..1].to_vec()),
-        step(Running, Trigger::AgentSucceeded),
-        step(Verifying, Trigger::CheckFailed),
-        step(Failed, Trigger::Recheck),
-        step(Verifying, Trigger::SignalsFound),
-    ]);
-    assert_eq!(runs(&events), [1, 1, 2]);
-
-    // Nor does a person decide with any of these, after which the checks look at it again.
-    let runs_again = |trigger, compared: Event, ends: StateChanged| {
-        vec![
-            again(NeedsReview, trigger, None),
-            step(Preparing, Trigger::PreparationSucceeded),
-            Event::ReposGiven(sample_repos()),
-            started(9),
-            compared,
-            Event::StateChanged(ends),
-        ]
-    };
-    let found = || changed(Verifying, Trigger::SignalsFound);
-    let nothing_happened = StateChanged::back_to(found());
-    let worked = || changed(Running, Trigger::AgentSucceeded);
-    let recheck = || vec![step(NeedsReview, Trigger::Recheck)];
-    let nothing = || compared(Vec::new());
-    for (ways, more) in [
-        (recheck(), vec![]),
-        (runs_again(Trigger::Update, nothing(), worked()), vec![]),
-        (runs_again(Trigger::Fix, nothing(), worked()), vec![]),
-        (
-            runs_again(Trigger::Talk, nothing(), nothing_happened),
-            recheck(),
-        ),
-    ] {
-        let mut then = events.clone();
-        then.extend(ways.clone());
-        then.extend(more);
-        assert_eq!(runs(&then), [1, 1, 2], "{ways:?}");
-        then.push(Event::StateChanged(found()));
-        assert_eq!(runs(&then), [1, 1, 2], "{ways:?}");
-    }
-
-    for (trigger, verdict) in [
-        (Trigger::Approve, Verdict::Approved { reason: None }),
-        (
-            Trigger::Reject,
-            Verdict::Rejected {
-                reason: "no".to_owned(),
-            },
-        ),
-    ] {
-        let mut then = events.clone();
-        then.push(Event::StateChanged(StateChanged {
-            decision: Some(Decision {
-                by: Decider::User,
-                commit: "c0ffee".to_owned(),
-                verdict,
-            }),
-            ..changed(NeedsReview, trigger)
-        }));
-        assert_eq!(runs(&then), Vec::<u32>::new(), "{trigger}");
-        // What the runs found stays to be read.
-        let kept: Vec<_> = { history(then).agent_runs.into_iter() }
-            .filter_map(|run| run.repositories_changed)
-            .collect();
-        let expected = [sample_changed(), sample_changed()[..1].to_vec()];
-        assert_eq!(kept, expected, "{trigger}");
-    }
 }
 
 /// Whoever rejected the task did not know what came after that. A conversation without a word brings
@@ -1043,33 +940,29 @@ fn an_earlier_decision_that_comes_back_ends_nothing_that_came_after_it() {
         commit: "c0ffee".to_owned(),
         verdict: Verdict::Rejected { reason },
     };
-    let mut events = reads_others();
+    let mut events = runs();
     events.extend([
         note(),
         unheard(),
-        compared(sample_changed()),
         step(Running, Trigger::AgentSucceeded),
         step(Verifying, Trigger::SignalsFound),
         Event::StateChanged(StateChanged::decided(NeedsReview, rejected.clone()).unwrap()),
         // The user resumes the task.
         again(Failed, Trigger::Resume, None),
         step(Preparing, Trigger::PreparationSucceeded),
-        Event::ReposGiven(sample_repos()),
         started(8),
         note(),
         unheard(),
-        compared(sample_changed()[..1].to_vec()),
         step(Running, Trigger::ConversationGone),
         again(Failed, Trigger::Talk, None),
     ]);
     let kept = |events: &[Event]| {
         let history = history(events.to_vec());
-        let changed: Vec<_> = history.others_changed.iter().map(|it| it.0).collect();
         let notes: Vec<_> = history.unread_notes.iter().map(|it| it.0).collect();
         let unheard: Vec<_> = history.unheard.iter().map(|it| it.0).collect();
-        [changed, notes, unheard]
+        [notes, unheard]
     };
-    let of_run_2 = || [vec![2], vec![2], vec![2]];
+    let of_run_2 = || [vec![2], vec![2]];
     assert_eq!(kept(&events), of_run_2());
 
     let stop = history(events.clone()).if_untouched().unwrap();
@@ -1087,58 +980,7 @@ fn an_earlier_decision_that_comes_back_ends_nothing_that_came_after_it() {
     };
     let approved = StateChanged::decided(NeedsReview, approved).unwrap();
     events.push(Event::StateChanged(approved));
-    assert_eq!(kept(&events), [const { Vec::<u32>::new() }; 3]);
-}
-
-#[test]
-fn a_repository_that_nobody_compared_after_the_agent_is_not_known_to_be_as_it_was() {
-    let unknown = RepoChanged::unknown(
-        sample_repos().given.remove(0),
-        "it was not compared after the agent had ended".to_owned(),
-    );
-    let after = |more: &[Event]| {
-        let mut events = reads_others();
-        events.extend_from_slice(more);
-        let history = history(events);
-        let reported = history.agent_runs[0].repositories_changed.clone();
-        let changed = history.others_changed.into_iter();
-        let changed: Vec<_> = changed.map(|(_, repo)| repo).collect();
-        assert_eq!(reported.clone().unwrap_or_default(), changed);
-        (history.uncompared, reported)
-    };
-    let given = sample_repos().given;
-    assert_eq!(after(&[]), (given.clone(), None));
-    let crashed = step(TaskState::Running, Trigger::DaemonCrashed);
-    assert_eq!(
-        after(slice::from_ref(&crashed)),
-        (vec![], Some(vec![unknown.clone()]))
-    );
-    assert_eq!(
-        after(&[compared(vec![]), crashed.clone()]),
-        (vec![], Some(vec![]))
-    );
-
-    // One of an agent that started anew in the same run was not compared either.
-    let anew = [compared(vec![]), started(8), crashed.clone()];
-    assert_eq!(after(&anew), (vec![], Some(vec![unknown])));
-    // A check cannot change them for the agent.
-    let checks = [
-        compared(vec![]),
-        step(TaskState::Running, Trigger::AgentSucceeded),
-        started(8),
-        step(TaskState::Verifying, Trigger::DaemonCrashed),
-    ];
-    assert_eq!(after(&checks), (vec![], Some(vec![])));
-}
-
-#[test]
-fn an_agent_that_never_started_has_nothing_to_compare() {
-    let mut events = reads_others();
-    events.truncate(3);
-    events.push(step(TaskState::Running, Trigger::DaemonCrashed));
-    let history = history(events);
-    assert_eq!(history.others_changed, []);
-    assert_eq!(history.agent_runs[0].repositories_changed, None);
+    assert_eq!(kept(&events), [const { Vec::<u32>::new() }; 2]);
 }
 
 #[test]

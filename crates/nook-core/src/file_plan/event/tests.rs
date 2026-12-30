@@ -3,7 +3,6 @@ use crate::event::{Event, IssueChange, PromptChanged, TaskCreated};
 use crate::issue::Issue;
 use crate::prompt::{Expected, NewPrompt};
 use crate::protocol::samples::issue::sample_issue;
-use crate::reach::event::samples::sample_reach;
 use crate::requests::{AskedBy, AskedPart};
 use crate::store::fixture::{Fixture, created, recorded};
 use crate::task::history::History;
@@ -124,17 +123,6 @@ fn replanned(events: Vec<Event>, prompt: &str, issue: Issue) -> (Task, History) 
     let mut events = events;
     events.push(Event::Replanned(Box::new(replanned)));
     (task(&events), History::read(recorded(events)))
-}
-
-#[test]
-fn a_file_does_not_change_what_a_task_can_read() {
-    let created = TaskCreated {
-        reach: Some(sample_reach()),
-        ..created("nook/1")
-    };
-    let (task, _) = replanned(vec![Event::TaskCreated(created)], "Other", sample_issue());
-    assert_eq!(task.prompt.as_deref(), Some("Other"));
-    assert_eq!(task.reach, Some(sample_reach()));
 }
 
 #[test]

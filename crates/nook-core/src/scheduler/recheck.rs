@@ -80,7 +80,6 @@ impl Scheduler {
                         reason,
                         runs: Runs::TakeOver(found),
                         rule: None,
-                        by_lead: None,
                     });
                 }
                 let reason = if more_time.is_empty() {
@@ -97,7 +96,6 @@ impl Scheduler {
                     reason,
                     runs: Runs::Checks(more_time.clone()),
                     rule: None,
-                    by_lead: None,
                 })
             });
             if started.is_err() {

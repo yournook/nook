@@ -859,16 +859,13 @@ impl App {
 
     /// The wheel over the changes moves them, also while the user types.
     pub(crate) fn scroll_changes(&mut self, rows: isize) {
-        if let Some(lead) = &mut self.lead {
-            lead.notes.scroll(rows);
-        } else if let Some(talk) = &mut self.talk {
+        if let Some(talk) = &mut self.talk {
             talk.scroll(Part::Changes, rows);
         }
     }
 
     /// Gives the changes the keys, also while the user types.
     pub(crate) fn choose_changes(&mut self) {
-        // The notes of a lead have them as soon as they are shown.
         if let Some(talk) = &mut self.talk {
             talk.chosen = Some(Part::Changes);
             if talk.phase == Phase::Typing {

@@ -4,18 +4,18 @@
                      │te the API client … every check passed, but lint: pa… 50m
 ▌ 1  shop ▾          │ the crash when th… the task changed nothing           1h
 ▌    ?8  ▸5  ·1  ✓3  │ete accounts never… every check passed, but high ris…  2h
+▌                    │ber 1               the task changed nothing          10m
+▌   11 app           │ort the customer l… test: exit code 101               25m
 ▌ ╭─ Group shop ───────────────────────────────────────────────────────── ✕ ─╮m
-▌ │ name     shop                                                            │m
-▌ │                                                                          │m
-▌ │ app, api                                                                 │h
+▌ │ name     shop                                                            │h
 ▌ │                                                                          │
-▌ │ the lead may, without being asked                                        │s
-  │ issues        …                                                          │m
-  │ needs you     …                                                          │m
-  │               never merges, approves, or drops                           │m
-  │                                                                          │s
-  │  enter save   esc cancel                                                 │
+▌ │ app, api                                                                 │s
+  │                                                                          │m
+  │  enter save   esc cancel                                                 │m
   ╰──────────────────────────────────────────────────────────────────────────╯m
+                     │ber 3               the agent works                   20s
+  3  docs            │
+     no open tasks   │he changelog for 0… waits for a slot                   1m
                      │
                      │new logger in the … every check passed                 5h
                      │he unused feature … every check passed                 1d
@@ -23,49 +23,50 @@
   + add a project    │
   enter board   i lead   n add   e edit   z fold   D remove   esc back
 --- looks
-ommmmoppppohhhhhohhohoquqqqqqqoooooslsllllslllsohhhohhhhhhhoohohhhhhhoohohhhhhho
-ooooooooooooooooooooot..........................................................
-oommmmmmmmooooooooooot.cccc.cccccccc.cc.c.ddddd.ddddd.ddddddd.ddd.ddddd.ddd.aaa.
-oooooooooooooooooooootcc.ccc.ccc.cccccc.c.ddddd.ddddd.ddddddd.ddd.ddddd.ddd.aaa.
-uqiqqrrrrqiqqqqqqqqqqt.ccc.ccccc.cccc.ccc.ddd.dddd.ddddddd.ddddddd...........aa.
-uqqqsllsqggqqiiqqjjqqtccc.cccccccc.cccccc.ddddd.ddddd.ddddddd.ddd.dddd.dddd..aa.
-uqeeofffffoffffoeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeqrqeea.
-uqeoooooooooqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqoea.
-uqeooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooea.
-uqeooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooea.
-uqeooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooe..
-uqeooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooea.
-ooeooooooooooooooohooooooooooooooooooooooooooooooooooooooooooooooooooooooooooea.
-ooeooooooooooooooohooooooooooooooooooooooooooooooooooooooooooooooooooooooooooea.
-ooeooooooooooooooohhhhhohhhhhhhohhhhhhhhhohhohhhhhoooooooooooooooooooooooooooea.
-ooeooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooea.
-ooeonkkkkknkkkknoquuuqqqqqqqqooooooooooooooooooooooooooooooooooooooooooooooooe..
-ooeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeea.
-ooooooooooooooooooooot..........................................................
-oooooooooooooooooooootbbb.bbbbbb.bb.bbb.b.aaaaa.aaaaa.aaaaaa.................aa.
-oooooooooooooooooooootbb.bbbbbb.bbbbbbb.b.aaaaa.aaaaa.aaaaaa.................aa.
-oooooooooooooooooooootbbb.b...............aaa.aaaaaa.aaaaaa..................aa.
-oohohhhohohhhhhhhoooot..........................................................
-oquuuuuqqqqqqqoquqqqqqqoquqqqqqoquqqqqqqoquqqqqqqoquqqqqqqqqoquuuqqqqqqooooooooo
+pnnnnpqqqqpiiiiipiipiprvrrrrrrppppptmtmmmmtmmmtpiiipiiiiiiippipiiiiiippipiiiiiip
+pppppppppppppppppppppu..........................................................
+ppnnnnnnnnpppppppppppu.cccc.cccccccc.cc.c.eeeee.eeeee.eeeeeee.eee.eeeee.eee.aaa.
+pppppppppppppppppppppucc.ccc.ccc.cccccc.c.eeeee.eeeee.eeeeeee.eee.eeeee.eee.aaa.
+vrjrrssssrjrrrrrrrrrru.ccc.ccccc.cccc.ccc.eee.eeee.eeeeeee.eeeeeee...........aa.
+vrrrtmmtrhhrrjjrrkkrruccc.cccccccc.cccccc.eeeee.eeeee.eeeeeee.eee.eeee.eeee..aa.
+vrrrrrrrrrrrrrrrrrrrruccc.c...............eee.eeee.eeeeeee.eeeeeee..........aaa.
+vrrrjjrsssrrrrrrrrrrruccc.ccc.cccccccc.cc.ddddd.dddd.dddd.ddd...............aaa.
+vrffpgggggpggggpfffffffffffffffffffffffffffffffffffffffffffffffffffffffffrsrffa.
+vrfppppppppprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpfa.
+vrfppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppf..
+vrfppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppfa.
+ppfppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppfa.
+ppfpolllllolllloprvvvrrrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppfa.
+ppffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa.
+pppppppppppppppppppppubbb.b...............aaa.aaaaa.aaaaa...................aaa.
+ppippppppppppppppppppu..........................................................
+pppppiipiiiipiiiiipppubb.bbbbbbbbb.bbb.bb.aaaaa.aaa.a.aaaa...................aa.
+pppppppppppppppppppppu..........................................................
+pppppppppppppppppppppubbb.bbbbbb.bb.bbb.b.aaaaa.aaaaa.aaaaaa.................aa.
+pppppppppppppppppppppubb.bbbbbb.bbbbbbb.b.aaaaa.aaaaa.aaaaaa.................aa.
+pppppppppppppppppppppubbb.b...............aaa.aaaaaa.aaaaaa..................aa.
+ppipiiipipiiiiiiippppu..........................................................
+prvvvvvrrrrrrrprvrrrrrrprvrrrrrprvrrrrrrprvrrrrrrprvrrrrrrrrprvvvrrrrrrppppppppp
 
 a #56586d
 b #767a91
 c #767a91 bold
-d #8c806f
-e blue on panel
-f blue on panel bold
-g blue on surface
-h dim on panel
-i dim on surface
-j green on surface
-k ink on blue bold
-l ink on yellow bold
-m mauve on panel bold
-n on blue
-o on panel
-p on panel bold
-q on surface
-r on surface bold
-s on yellow
-t yellow on panel bold
-u yellow on surface bold
+d #89556b
+e #8c806f
+f blue on panel
+g blue on panel bold
+h blue on surface
+i dim on panel
+j dim on surface
+k green on surface
+l ink on blue bold
+m ink on yellow bold
+n mauve on panel bold
+o on blue
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t on yellow
+u yellow on panel bold
+v yellow on surface bold

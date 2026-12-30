@@ -53,7 +53,7 @@ pub fn sign_in(
         "{} signs in, and gets every key but ctrl+g: ctrl+g q cancels it",
         kind.title()
     );
-    match show(connection.sign_in(kind, name, window_size())?)? {
+    match show(connection.sign_in(kind, name, window_size())?, false)? {
         Left::Ended(last) => match *last {
             Response::AccountAdded(account) => Ok(account),
             other => Err(unexpected(other)),
@@ -73,7 +73,7 @@ pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
          `{again}` comes back to it"
     );
     let session = here.connection.attach(project.clone(), id, window_size())?;
-    match show(session)? {
+    match show(session, false)? {
         Left::Detached => println!("left the agent of task {id}, which goes on"),
         // Not `connect`, which would start a daemon if this one has stopped.
         Left::Ended(_) => match client::attempt(&here.daemon)? {
@@ -99,8 +99,12 @@ pub enum Left {
 }
 
 /// Shows the session until it ends or the user leaves. If the agent ended a sign-in without a
-/// login, its last screen stays on the terminal, because only the agent has said why.
-pub fn show((mut session, writer): (Subscription, SessionWriter)) -> anyhow::Result<Left> {
+/// login, its last screen stays on the terminal, because only the agent has said why. So it does
+/// after every end if it `stays`.
+pub fn show(
+    (mut session, writer): (Subscription, SessionWriter),
+    stays: bool,
+) -> anyhow::Result<Left> {
     // Until the agent starts, the terminal stays as it is, so ctrl+c ends nook.
     let size = match session.next().context("lost the daemon")? {
         Response::SessionResized(size) => size,
@@ -121,6 +125,9 @@ pub fn show((mut session, writer): (Subscription, SessionWriter)) -> anyhow::Res
             }
             Ok(Response::SessionOutput(output)) => display.parser.process(&output.bytes),
             Ok(last @ (Response::SessionEnded | Response::AccountAdded(_))) => {
+                if stays {
+                    display.leaves = text_of(display.parser.screen());
+                }
                 return Ok(Left::Ended(Box::new(last)));
             }
             Ok(other) => {

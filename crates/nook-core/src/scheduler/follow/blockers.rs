@@ -132,7 +132,7 @@ fn ask_for<'a>(
 }
 
 /// Whether somebody gave up `task`, so that it does not do what its issue asks for.
-pub(in crate::scheduler) fn was_given_up(task: &Task) -> bool {
+fn was_given_up(task: &Task) -> bool {
     matches!(task.state, TaskState::Cleaned | TaskState::Dropped)
 }
 

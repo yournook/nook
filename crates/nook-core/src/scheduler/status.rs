@@ -103,17 +103,15 @@ impl Scheduler {
                 ..InTheWay::default()
             },
             Ok((project, loaded)) => {
-                let (name, config) = (&project.name, &loaded.config);
-                let agent = config.agent(history.agent());
-                let fix = agent.and_then(|agent| task.check_reach(name, agent));
+                let config = &loaded.config;
+                let fix = config.agent(history.agent()).map(drop);
                 // As if the user asked for it without a text. It counts only if the task allows it.
                 let retry = retry_by_the_user(task, history, config, None, None, GoesOn::No);
-                let retry = retry.and_then(|again| again.ensure_reach(name, task, config));
                 let why = |refused: Result<(), Error>| refused.err().map(|error| describe(&error));
                 InTheWay {
                     settings: None,
                     fix: why(fix),
-                    retry: why(retry),
+                    retry: why(retry.map(drop)),
                     room: self.no_room_for(store, task, project, config)?,
                 }
             }

@@ -17,6 +17,7 @@ use super::{
     Output, POLL_INTERVAL, ProcessGroup, State, Supervisor, kill_sessions_within, kill_within,
     may_run, parent_in, parents, process_ids, terminate, unless_ended,
 };
+use crate::peer::Role;
 
 const LONG: Duration = Duration::from_secs(30);
 
@@ -96,19 +97,21 @@ fn a_process_of_linux_that_cannot_be_read_for_a_moment_does_not_count_as_ended()
 async fn an_agent_is_known_from_its_start_until_it_is_stopped() {
     let supervisor = Supervisor::new();
     // They are known also while they wait.
-    let step = |is_agent| {
+    let step = |agent| {
         let output = Output::To([Stdio::null(), Stdio::null()]);
-        let launched = supervisor.launch(&endless_command(), output, is_agent);
+        let launched = supervisor.launch(&endless_command(), output, agent);
         let (spawned, waits) = launched.unwrap();
         (KillGroup(spawned.pgid), waits)
     };
-    let ((first, _waits), (second, _too)) = (step(true), step(true));
-    let _check = step(false);
+    let roles = [Role::Task, Role::Lead { asks: true }];
+    let ((first, _waits), (second, _too)) = (step(Some(roles[0])), step(Some(roles[1])));
+    let _check = step(None);
     let ids = [&first, &second].map(|group| i32::try_from(group.0).unwrap());
+    let agents = [(ids[0], roles[0]), (ids[1], roles[1])];
 
-    assert_eq!(supervisor.agents(), ids);
+    assert_eq!(supervisor.agents(), agents);
     supervisor.stop(first.0).await.unwrap();
-    assert_eq!(supervisor.agents(), ids[1..]);
+    assert_eq!(supervisor.agents(), agents[1..]);
 }
 
 #[tokio::test]

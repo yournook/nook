@@ -68,7 +68,6 @@ Each item of `look_at` has a `type`, which says what else it has. There can be o
 | `diff` | | What the task changed. `nook task diff <task-id>` prints it. |
 | `page` | `url` | The page of the pull request, or of a check that has no log here. |
 | `worktree` | `path` | The worktree of the task. |
-| `from_lead` | `label`, `text` | What [a lead](../lead.md#small-things) found out before it left the task to you, with the name of its project or group. An agent wrote the `text`, also with control characters, so clean it before you print it. It is the first item of the first cause, and gone once the task goes on, has other causes, or something else is wrong with its pull request. |
 
 Each item of `actions`:
 
@@ -96,7 +95,7 @@ Each item of `actions`:
 | `clean` | `nook task clean` |
 | `drop` | `nook task drop`, always the last one. For `not_closed`, it is left out if the `detail` names something about the worktree or the branch, because that is in its way too. It is there if the `detail` is about what was merged: Nook cannot tell whether the commit of the task was, or the pull request had a commit that the task does not have anymore. Nook looks at the worktree only after that, so a drop can still be refused because of it. |
 | `correct_other` | None. Another task has to change, or to pass first. |
-| `correct_settings` | None. Nook cannot read its settings, they do not have the agent of the task anymore, or that agent cannot run the task as they are: it cannot talk to you although the task was created for that, or it cannot be given the other projects that the task reads. `does` says which. The commands that Nook refuses for that are left out until it is corrected. |
+| `correct_settings` | None. Nook cannot read its settings, they do not have the agent of the task anymore, or that agent cannot run the task as they are, because it cannot talk to you although the task was created for that. `does` says which. The commands that Nook refuses for that are left out until it is corrected. |
 | `wait` | None. Something holds back a command that would help, for example because every slot is in use or the project is stopped. `does` names the command and what holds it back. |
 | `on_github` | None. You change something on GitHub. |
 

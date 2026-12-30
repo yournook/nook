@@ -6,7 +6,7 @@ use nook_agent::{Answer, Operation, Refusal};
 use nook_shell::Rules;
 use nook_test_support::{TempHome, TestRepo};
 
-use super::{FileId, Guard, disk, file_id};
+use super::Guard;
 use crate::account::Home;
 use crate::environment::Environment;
 
@@ -83,11 +83,6 @@ fn edit(paths: &[&str]) -> Operation {
     Operation::Edit {
         paths: paths.iter().map(|&path| path.to_owned()).collect(),
     }
-}
-
-/// The clone `dir` as an agent gets it.
-fn known(dir: &Path) -> (PathBuf, FileId) {
-    (dir.to_owned(), file_id(dir).unwrap())
 }
 
 #[test]
@@ -189,120 +184,6 @@ fn only_the_home_of_its_own_account_can_be_edited() {
     }
 }
 
-#[test]
-fn the_clone_of_another_project_can_be_read_and_not_edited() {
-    let fixture = Fixture::new();
-    let api = fixture.home.path().join("api");
-    fs::create_dir_all(api.join(".git")).unwrap();
-    fixture.link("to-api", &api);
-    let mut guard = fixture.guard(true);
-    let paths = ["~/api/new/file", "~/api/.git/config", "to-api/file"];
-    for path in paths {
-        assert_eq!(guard.answer(&edit(&[path])), Answer::Allow, "{path}");
-    }
-
-    guard.close(vec![known(&api)]);
-
-    for path in paths {
-        let Refusal { reason, instead } = refusal(guard.answer(&edit(&[path])));
-        assert!(reason.contains("of another project"), "{reason}");
-        assert!(
-            instead.contains("start a task in that project"),
-            "{instead}"
-        );
-    }
-    let path = "~/api/file".to_owned();
-    assert_eq!(guard.answer(&Operation::Read { path }), Answer::Allow);
-    for own in ["file", "~/api-2/file"] {
-        assert_eq!(guard.answer(&edit(&[own])), Answer::Allow, "{own}");
-    }
-}
-
-/// Whether `guard` refuses to change `path` because it is in the clone of another project.
-fn is_refused(guard: &Guard, path: &str) -> bool {
-    match guard.answer(&edit(&[path])) {
-        Answer::Allow => false,
-        Answer::Refuse(refusal) => {
-            assert!(refusal.reason.contains("of another project"), "{refusal:?}");
-            true
-        }
-    }
-}
-
-#[test]
-fn a_clone_is_known_by_what_it_was_at_the_start_and_by_its_name() {
-    let fixture = Fixture::new();
-    let (home, worktree) = (fixture.home.path(), &fixture.worktree);
-    let api = home.join("api");
-    fs::create_dir(&api).unwrap();
-    fs::create_dir(worktree.join("src")).unwrap();
-    fixture.link("to-api", &api);
-    let mut guard = fixture.guard(false);
-    guard.close(vec![known(&api)]);
-
-    // It has another name now, as `API` is one of `api` on many a Mac.
-    fs::rename(&api, home.join("renamed")).unwrap();
-    for path in ["~/renamed/new/file", "~/api/file", "to-api/file"] {
-        assert!(is_refused(&guard, path), "{path}");
-    }
-
-    // The edits in the worktree would be refused if anything asked now what the clone is. Its
-    // name still stands for it, wherever that leads.
-    symlink(worktree, &api).unwrap();
-    for own in ["file", "src/file"] {
-        assert!(!is_refused(&guard, own), "{own}");
-    }
-    assert!(is_refused(&guard, "~/api/file"));
-
-    // A person moved it to another disk and left a link.
-    fs::remove_file(&api).unwrap();
-    fs::create_dir(home.join("other")).unwrap();
-    symlink(home.join("other"), &api).unwrap();
-    assert!(is_refused(&guard, "~/api/file"));
-    assert!(!is_refused(&guard, "~/other/file"));
-
-    // Another directory is in its place, and only the end of the link has its name.
-    fs::remove_file(&api).unwrap();
-    fs::create_dir(&api).unwrap();
-    assert!(is_refused(&guard, "to-api/file"));
-}
-
-/// The agent would only learn that there was no answer in time.
-#[test]
-fn an_edit_in_the_clone_of_another_project_is_refused_without_a_look_at_its_disk() {
-    let fixture = Fixture::new();
-    let (home, worktree) = (fixture.home.path(), &fixture.worktree);
-    let (api, free) = (home.join("api"), home.join("free"));
-    for dir in [&api, &free, &worktree.join("vendor")] {
-        fs::create_dir(dir).unwrap();
-    }
-    fixture.link("to-api", &api);
-    fixture.link("through-api", home.join("api/../free"));
-    fixture.link("to-free", &free);
-    let mut guard = fixture.guard(false);
-    // Somebody can have registered a clone in the worktree too.
-    guard.close(vec![known(&api), known(&worktree.join("vendor"))]);
-
-    let dead = api.clone();
-    disk::watch(move |path| assert!(!path.starts_with(&dead), "{}", path.display()));
-
-    for path in [
-        "~/api/new/file",
-        "~/api",
-        "to-api/file",
-        "~/free/../api/file",
-        "~/api/../api/file",
-    ] {
-        assert!(is_refused(&guard, path), "{path}");
-    }
-    for path in ["file", "to-free/file", "vendor/file"] {
-        assert!(!is_refused(&guard, path), "{path}");
-    }
-    // The way leaves the clone again, so that is asked where.
-    disk::watch(|_| {});
-    assert!(!is_refused(&guard, "through-api/file"));
-}
-
 /// The agents make the directory with their settings themselves.
 #[test]
 fn a_link_to_the_settings_of_another_account_that_was_made_since_the_start_is_known() {
@@ -329,10 +210,9 @@ fn a_link_to_the_settings_of_another_account_that_was_made_since_the_start_is_kn
     }
 }
 
-/// Some people have their settings in a repository that is their home directory, and what is
-/// large on another disk.
+/// Some people have what is large on another disk.
 #[test]
-fn the_way_to_the_files_of_the_task_can_go_through_the_clone_of_another_project() {
+fn the_way_to_the_files_of_the_task_can_go_through_links() {
     let disk = TempHome::new();
     let home = TempHome::new();
     let nook = disk.path().join("nook");
@@ -359,7 +239,6 @@ fn the_way_to_the_files_of_the_task_can_go_through_the_clone_of_another_project(
         default: fixture.home.path().join(".codex"),
         shared: &["skills"],
     });
-    guard.close(vec![known(fixture.home.path())]);
 
     let real = nook.join("worktrees/app/nook-1/file");
     for own in [
@@ -369,12 +248,10 @@ fn the_way_to_the_files_of_the_task_can_go_through_the_clone_of_another_project(
         real.to_str().unwrap(),
         "~/.nook/tmp/app/1/file",
         "~/.nook/accounts/1/plans/a.md",
+        "~/.codex/skills/a.md",
+        "~/disk/file",
     ] {
-        assert!(!is_refused(&guard, own), "{own}");
-    }
-    // These are in the clone, and nobody knows what the last one is.
-    for path in ["~/file", "~/.codex/skills/a.md", "~/disk/file"] {
-        assert!(is_refused(&guard, path), "{path}");
+        assert_eq!(guard.answer(&edit(&[own])), Answer::Allow, "{own}");
     }
     for (path, says) in [
         (".git", "the Git directory"),
@@ -388,30 +265,6 @@ fn the_way_to_the_files_of_the_task_can_go_through_the_clone_of_another_project(
     }
 }
 
-/// The system gives the number of a directory that is gone to a new one.
-#[test]
-fn a_new_directory_with_the_number_of_a_deleted_clone_can_be_edited() {
-    let fixture = Fixture::new();
-    let temporary = fixture.home.nook_dir().join("tmp/app/1");
-    let own = [fixture.worktree.join("new"), temporary.join("new")];
-    for dir in &own {
-        fs::create_dir_all(dir).unwrap();
-    }
-    let environment = fixture.environment().with_temporary(temporary);
-    let mut guard = fixture.guard_in(&environment, false);
-    let deleted = own.iter().map(|dir| {
-        let was_at = fixture.home.path().join("deleted");
-        (was_at, file_id(dir).unwrap())
-    });
-    guard.close(deleted.collect());
-
-    for dir in &own {
-        let file = dir.join("file").display().to_string();
-        assert!(!is_refused(&guard, &file), "{file}");
-    }
-    assert!(is_refused(&guard, "~/deleted/file"));
-}
-
 /// The disk of one of them can stop answering, and nothing may ask it then.
 #[test]
 fn what_is_protected_is_known_from_the_start() {
@@ -421,12 +274,12 @@ fn what_is_protected_is_known_from_the_start() {
     for dir in [&disk.join("plans"), &default, &src] {
         fs::create_dir_all(dir).unwrap();
     }
-    // The way to the settings goes through a clone and ends outside of it.
-    let clone = home.join("dotfiles");
-    fs::create_dir(&clone).unwrap();
+    // The way to the settings goes through another link.
+    let dotfiles = home.join("dotfiles");
+    fs::create_dir(&dotfiles).unwrap();
     fs::create_dir(home.join("skills")).unwrap();
-    symlink(home.join("skills"), clone.join("skills")).unwrap();
-    symlink(clone.join("skills"), default.join("skills")).unwrap();
+    symlink(home.join("skills"), dotfiles.join("skills")).unwrap();
+    symlink(dotfiles.join("skills"), default.join("skills")).unwrap();
     let mut guard = fixture.guard(false);
     guard.open(&Home {
         own: fixture.home.nook_dir().join("accounts/1"),
@@ -438,7 +291,6 @@ fn what_is_protected_is_known_from_the_start() {
         default: default.clone(),
         shared: &["skills"],
     });
-    guard.close(vec![known(&clone)]);
     for path in ["~/skills/a.md", "~/.codex/skills/a.md"] {
         assert_eq!(guard.answer(&edit(&[path])), Answer::Allow, "{path}");
     }
@@ -446,64 +298,13 @@ fn what_is_protected_is_known_from_the_start() {
     // Both would lead into the worktree if anything asked now where they are.
     fs::rename(&disk, home.join("moved")).unwrap();
     symlink(&src, &disk).unwrap();
-    fs::remove_file(clone.join("skills")).unwrap();
-    symlink(&src, clone.join("skills")).unwrap();
+    fs::remove_file(dotfiles.join("skills")).unwrap();
+    symlink(&src, dotfiles.join("skills")).unwrap();
 
     assert_eq!(guard.answer(&edit(&["src/file"])), Answer::Allow);
     // It has another name now, and is what it was.
     let refusal = refusal(guard.answer(&edit(&["~/moved/plans/a.md"])));
     assert!(refusal.reason.contains("another account"), "{refusal:?}");
-}
-
-#[test]
-fn the_settings_that_accounts_share_cannot_be_edited_in_the_clone_of_another_project() {
-    let fixture = Fixture::new();
-    let (home, nook) = (fixture.home.path(), fixture.home.nook_dir());
-    let clone = home.join("dotfiles");
-    fs::create_dir_all(clone.join("skills")).unwrap();
-    let default = home.join(".codex");
-    fs::create_dir_all(&default).unwrap();
-    symlink(clone.join("skills"), default.join("skills")).unwrap();
-    let mut guard = fixture.guard(false);
-    guard.open(&Home {
-        own: nook.join("accounts/1"),
-        default,
-        shared: &["skills"],
-    });
-    let paths = ["~/.codex/skills/a.md", "~/dotfiles/skills/a.md"];
-    for path in paths {
-        assert_eq!(guard.answer(&edit(&[path])), Answer::Allow, "{path}");
-    }
-
-    guard.close(vec![known(&clone)]);
-
-    for path in paths {
-        assert!(is_refused(&guard, path), "{path}");
-    }
-}
-
-#[test]
-fn an_edit_in_the_worktree_does_not_look_at_settings_in_the_clone_of_another_project() {
-    let fixture = Fixture::new();
-    let (home, src) = (fixture.home.path(), fixture.worktree.join("src"));
-    let (clone, default) = (home.join("dotfiles"), home.join(".codex"));
-    for dir in [&clone.join("codex"), &src] {
-        fs::create_dir_all(dir).unwrap();
-    }
-    symlink(clone.join("codex"), &default).unwrap();
-    let mut guard = fixture.guard(false);
-    guard.open(&Home {
-        own: fixture.home.nook_dir().join("accounts/1"),
-        default,
-        shared: &[],
-    });
-    guard.close(vec![known(&clone)]);
-
-    // The edit would be refused if anything asked now what is there.
-    fs::remove_dir(clone.join("codex")).unwrap();
-    symlink(&src, clone.join("codex")).unwrap();
-
-    assert!(!is_refused(&guard, "src/file"));
 }
 
 #[test]

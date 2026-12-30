@@ -75,7 +75,6 @@ impl Adapter for OtherAgent {
                 Ok(Message {
                     session: None,
                     transcript: None,
-                    text: None,
                     said: Said::Asks { call, operation },
                 })
             },
@@ -84,7 +83,6 @@ impl Adapter for OtherAgent {
                 ..Told::default()
             },
             is_often_silent: true,
-            tell_more: None,
         })
     }
 

@@ -112,39 +112,6 @@ fn what_the_daemon_says_names_the_commands_for_the_other_machine() {
     assert_eq!(commands, REPORTS);
 }
 
-/// A lead says which command shows a plan that it has drafted.
-#[test]
-fn what_a_lead_has_to_say_names_the_commands_for_the_other_machine() {
-    const HERE: &str = "`nook lead plan 2` shows it";
-    const THERE: &str = "`nook --host build lead plan 2` shows it";
-    let samples = include_str!("../../../nook-core/tests/golden/protocol/lead.jsonl");
-    let build = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
-    let mut seen = Vec::new();
-    for sample in Deserializer::from_str(samples).into_iter::<Value>() {
-        let mut here = sample.unwrap();
-        let all: &[&str] = match here["type"].as_str().unwrap() {
-            "lead" => &["/said", "/plans"],
-            "lead_cleared" => &["/said"],
-            "leads" => &[
-                "/leads/0/lead/said",
-                "/leads/0/lead/plans",
-                "/leads/0/plans",
-            ],
-            _ => continue,
-        };
-        seen.push(all[0]);
-        let mut there = here.clone();
-        for texts in all {
-            let (of, name) = texts.rsplit_once('/').unwrap();
-            here.pointer_mut(of).unwrap()[name] = [HERE].into();
-            there.pointer_mut(of).unwrap()[name] = [THERE].into();
-        }
-        let read = |value| serde_json::from_value::<Response>(value).unwrap();
-        assert_eq!(build.commands_of(read(here)), read(there));
-    }
-    assert_eq!(seen, ["/said", "/leads/0/lead/said", "/said"]);
-}
-
 /// Every sample of an answer after `edit`, which says whether it is about this one. No task needs a
 /// person in them.
 fn answers(edit: impl Fn(&mut Value) -> bool) -> Vec<Response> {

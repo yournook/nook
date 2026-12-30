@@ -310,8 +310,7 @@ fn has_all_but_what_another_entry_does(listed: &BTreeSet<String>) {
         assert!(listed.iter().any(|it| it.ends_with(&format!(" {verb}"))));
     }
     // The list itself is not in the list. To leave is another entry then, which has a key. The
-    // rest does the same as an entry that is there: `back`, `talk`, or `open`. None of the closed
-    // tasks here has a conversation.
+    // rest does the same as an entry that is there: `back`, `talk`, or `open`.
     let expected = [
         "Board menu",
         "Board leave",
@@ -1128,11 +1127,10 @@ fn who_leaves_a_lead_reads_the_key_that_goes_back_to_it_from_there() {
         if from_the_list {
             app.give_the_list_the_keys();
         }
-        let lead = lead_of_projects(&["app"]);
-        talk_to_lead(&mut app, of_group("shop"), SIZE, (lead, "ready"));
+        talk_to_lead(&mut app, crate::fixtures::name("app"), SIZE, "ready");
         press(&mut app, control('g'));
         press(&mut app, KeyCode::Char('q'));
-        let expected = format!("The lead of shop is still there.{says}");
+        let expected = format!("The lead of app is still there.{says}");
         assert_eq!(app.bottom, Bottom::Message(expected), "{lines}");
     }
 }
@@ -1254,12 +1252,11 @@ fn the_text_about_another_task_names_the_key_in_use_at_once() {
     assert!(shows(&mut app, "y") && !shows(&mut app, "enter"));
 }
 
-/// The conversation with an agent, or with the lead of a group, beside which the keys are Nook's.
+/// The conversation with an agent, or with the lead of a project, beside which the keys are Nook's.
 fn beside(window: Window) -> App {
     let mut app = if window == Window::Lead {
         let mut app = shop_board(Scheme::Plain, SIZE);
-        let lead = lead_of_projects(&["app"]);
-        talk_to_lead(&mut app, of_group("shop"), SIZE, (lead, "ready"));
+        talk_to_lead(&mut app, crate::fixtures::name("app"), SIZE, "ready");
         app
     } else {
         let talks = Task {
@@ -1329,7 +1326,7 @@ fn a_table_of_a_window_changes_its_key_there_and_in_no_other_window() {
         (Window::Details, KeyAction::Asked, ""),
         (Window::Closed, KeyAction::Open, " y open "),
         (Window::Talk, KeyAction::Finish, " y "),
-        (Window::Lead, KeyAction::OtherPart, " y "),
+        (Window::Lead, KeyAction::Clear, " y clear "),
         (Window::Projects, KeyAction::AddProject, " y add "),
     ] {
         let told = format!("{window:?}");

@@ -17,17 +17,15 @@ use crate::config::{Agent, Worktree};
 use crate::earlier::event::UpdateConflict;
 use crate::event::{
     AccountUsed, AgentNote, AgentUnheard, BranchLeft, BuiltOn, CheckResult, ChecksNotRunAgain,
-    CommitsFound, ConfigRecorded, Decision, DiffSummary, Event, IssueOpened, LeadActed,
-    PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefChange, RefsChanged,
-    Replanned, Risk, SessionReported, Signal, StateChanged, TaskCreated, Update, Verdict,
-    WorktreePrepared,
+    CommitsFound, ConfigRecorded, Decision, DiffSummary, Event, IssueOpened, PlannedCheck,
+    ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefChange, RefsChanged, Replanned, Risk,
+    SessionReported, Signal, StateChanged, TaskCreated, Update, Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
-use crate::pull_request::{CiRerun, PullRequestStatus, RuleReport};
-use crate::reach::{RepoChanged, RepoGiven};
+use crate::pull_request::{CiRerun, RuleReport};
 use crate::requests::{AskedBy, AskedPart, Requests};
 use crate::resume::undelivered::Undelivered;
 use crate::resume::{Conversation, Conversations};
@@ -164,13 +162,6 @@ pub(crate) struct History {
     /// The runs whose agent never told Nook anything, as long as no person has decided about
     /// the task since. A later run keeps what such an agent did.
     pub(crate) unheard: Vec<(u32, AgentUnheard)>,
-    /// The clones of other projects that changed while an agent could read them, or of which that
-    /// is not known, each with its run, as long as no person has decided about the task since. A
-    /// recheck, an update, or a conversation is no decision, and neither is the earlier one that a
-    /// task has again when it goes back.
-    pub(crate) others_changed: Vec<(u32, RepoChanged)>,
-    /// Those that the last agent could read and that were not compared since.
-    pub(crate) uncompared: Vec<RepoGiven>,
     /// Whether the user let the agent do the task again after its last pull request, which
     /// was closed. The result may then go to another one without asking again.
     pub(crate) replaces_closed: bool,
@@ -178,13 +169,6 @@ pub(crate) struct History {
     pub(crate) ci_reruns: Vec<CiRerun>,
     /// What the rules did about a closed pull request, oldest first.
     pub(crate) closing_rules: Vec<RuleReport>,
-    /// How many steps leads have taken for the task by themselves. Nothing sets this back.
-    pub(crate) steps_of_leads: usize,
-    /// What a lead found out about the task before it left it to the person, until its state changes, or
-    /// what is wrong with its pull request.
-    pub(crate) left_by_lead: Option<LeadActed>,
-    /// See [`PullRequestStatus::what_is_wrong`].
-    wrong_on_github: Vec<String>,
     conversations: Conversations,
     /// What the user wrote that no agent got yet. The next one gets it, whatever starts it.
     pub(crate) undelivered: Undelivered,
@@ -443,8 +427,6 @@ impl History {
             }
             Event::AgentExtended(added) => self.in_last_run(|last| last.added = added),
             Event::AccountTaken(taken) => self.in_last_run(|last| last.account = taken.account),
-            Event::ReposGiven(repos) => self.in_last_run(|last| last.repositories = Some(repos)),
-            Event::ReposCompared(compared) => self.take_compared(compared.changed),
             Event::NoteLeft(note) => self.take_note(number, note),
             Event::OperationRefused(refused) => {
                 if let Some(last) = self.agent_runs.last_mut() {
@@ -478,10 +460,8 @@ impl History {
             Event::RiskJudged(judged) => self.found.risk = Some(judged),
             Event::SignalsFound(signals) => self.found.signals = signals.signals,
             Event::PullRequestRecorded(_) => self.replaces_closed = false,
-            Event::PullRequestObserved(status) => self.observe(*status),
+            Event::PullRequestObserved(status) => self.bases.add(status.base_commit),
             Event::ChecksNotRunAgain(refused) => self.refuse_rerun(refused),
-            Event::LeadActed(acted) if acted.step.is_some() => self.steps_of_leads += 1,
-            Event::LeadActed(left) => self.left_by_lead = Some(*left),
             // `read` takes the first two in, with their times.
             Event::ChecksRunAgain(_)
             | Event::NotDropped(_)
@@ -618,49 +598,12 @@ impl History {
         self.undelivered.start();
     }
 
-    /// Its command may never run. But if it is an agent, that it runs may not be recorded either, so
-    /// the clones that it could read count as not compared from here on.
     fn start_process(&mut self, started: ProcessGroupStarted) {
-        if self.state == Some(TaskState::Running) {
-            let given = self
-                .agent_runs
-                .last()
-                .and_then(|it| it.repositories.as_ref());
-            self.uncompared = given.map_or_else(Vec::new, |it| it.given.clone());
-        }
         // The teardown of a task that has ended is not a step of a run.
         if self.state.is_none_or(TaskState::is_active) {
             self.left = None;
         }
         self.process_group = Some(started);
-    }
-
-    /// Takes in which clones of other projects `changed` while the last agent could read them.
-    fn take_compared(&mut self, changed: Vec<RepoChanged>) {
-        let run = self.run();
-        self.uncompared.clear();
-        self.others_changed
-            .extend(changed.iter().map(|repo| (run, repo.clone())));
-        self.in_last_run(|last| {
-            // One more if its conversation was gone and another agent started.
-            let all = last.repositories_changed.get_or_insert_default();
-            all.extend(changed);
-        });
-    }
-
-    /// The agent has ended, and nobody compared what it could read: the daemon was killed, or could
-    /// not record what it found.
-    fn miss_compared(&mut self) {
-        if self.uncompared.is_empty() {
-            return;
-        }
-        let missed = std::mem::take(&mut self.uncompared).into_iter();
-        let why = "it was not compared after the agent had ended";
-        self.take_compared(
-            missed
-                .map(|repo| RepoChanged::unknown(repo, why.to_owned()))
-                .collect(),
-        );
     }
 
     /// What the index of the worktree can have without a commit because of Nook.
@@ -737,9 +680,7 @@ impl History {
         let report = |agent| AgentReport::new(run, agent, None);
         self.agent_runs.extend(created.agent.map(report));
         // The user can have added something to the text of the issue.
-        let by = if created.by_lead.is_some() {
-            AskedBy::Lead
-        } else if created.prompt == created.issue.as_ref().map(Issue::text) {
+        let by = if created.prompt == created.issue.as_ref().map(Issue::text) {
             AskedBy::Issue
         } else {
             AskedBy::User
@@ -799,23 +740,8 @@ impl History {
         });
     }
 
-    /// Takes in the `status` of the pull request. What a lead found out was about what was wrong with
-    /// it before.
-    fn observe(&mut self, status: PullRequestStatus) {
-        let wrong = status.what_is_wrong();
-        if self.wrong_on_github != wrong {
-            self.left_by_lead = None;
-            self.wrong_on_github = wrong;
-        }
-        self.bases.add(status.base_commit);
-    }
-
     fn change_state(&mut self, mut change: StateChanged) {
         self.stops += u32::from(change.is_stop());
-        self.left_by_lead = None;
-        if change.from == TaskState::Running {
-            self.miss_compared();
-        }
         self.leave_to_person(&change);
         if change.starts_run() {
             self.start_run(&change);
@@ -888,7 +814,6 @@ impl History {
             if change.back_from.is_none() {
                 self.unread_notes.clear();
                 self.unheard.clear();
-                self.others_changed.clear();
             }
         }
         for limit in &change.more_time {

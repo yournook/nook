@@ -305,18 +305,7 @@ fn a_place_is_shown_or_the_text_says_where_it_is() {
     let worktree = Place::Worktree {
         path: PathBuf::from("/work/1"),
     };
-    let from_lead = Place::FromLead {
-        label: "my\napp".to_owned(),
-        text: "the test\nis old".to_owned(),
-    };
     for (place, on, title, text, is_shown) in [
-        (
-            &from_lead,
-            "build",
-            "what the lead of my app found out",
-            "the test\nis old",
-            false,
-        ),
         (
             &failed,
             "build",

@@ -499,12 +499,8 @@ impl App {
         }
         if let Some(lead) = &self.lead {
             // It is over everything that can be selected elsewhere.
-            let still = match place {
-                Place::Agent if !lead.has_the_mouse() => Still::of_agent(lead.parser.screen()),
-                Place::Changes => Still::Text(lead.notes.clone()),
-                _ => return None,
-            };
-            return Some((place, area, still));
+            let is_free = place == Place::Agent && !lead.has_the_mouse();
+            return is_free.then(|| (place, area, Still::of_agent(lead.parser.screen())));
         }
         let still = match (place, &mut self.talk, &mut self.details) {
             (Place::Agent, Some(talk), _) if !talk.agent_has_the_mouse() => {
@@ -612,10 +608,7 @@ impl App {
         selection.still.scroll(rows);
         selection.to = selection.under_pointer();
         if let Some(lead) = &mut self.lead {
-            return match selection.place {
-                Place::Agent => scroll_back(lead.parser.screen_mut(), -rows),
-                _ => lead.notes.scroll(rows),
-            };
+            return scroll_back(lead.parser.screen_mut(), -rows);
         }
         let pager = match (selection.place, &mut self.talk, &mut self.details) {
             (Place::Agent, Some(talk), _) => return talk.scroll_terminal(-rows),

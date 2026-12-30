@@ -14,7 +14,6 @@ pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
     is_often_silent: true,
-    tell_more: None,
 };
 
 #[derive(Debug, Deserialize)]
@@ -54,7 +53,6 @@ fn read(input: &[u8]) -> Result<Message, String> {
     Ok(Message {
         session: input.session,
         transcript: None,
-        text: None,
         said,
     })
 }

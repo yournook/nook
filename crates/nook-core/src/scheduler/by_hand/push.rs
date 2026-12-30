@@ -109,7 +109,6 @@ impl Scheduler {
                 ),
                 runs: Runs::TakeOver(found.clone()),
                 rule: None,
-                by_lead: None,
             })
         })
     }

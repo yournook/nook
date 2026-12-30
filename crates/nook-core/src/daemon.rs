@@ -71,10 +71,6 @@ const LEFTOVERS_INTERVAL: Duration = Duration::from_hours(24);
 /// How often is looked for commits that a person added to the branch of a task.
 const COMMITS_INTERVAL: Duration = Duration::from_secs(10);
 
-/// How often is looked for something for which a lead has to be woken. Each time asks GitHub for the
-/// issues of its projects.
-const WAKE_INTERVAL: Duration = Duration::from_mins(5);
-
 /// The longest socket path that binds, in bytes without the terminating NUL:
 /// `sizeof(sockaddr_un.sun_path)` minus one, which is 104 - 1 on macOS and
 /// 108 - 1 on Linux (`docs/platform-behavior.md`, section 3).
@@ -311,8 +307,6 @@ impl Daemon {
         &self.supervisor
     }
 
-    /// Looks after the leads that an earlier daemon left.
-    ///
     /// Runs the checks again that an earlier daemon left, starts the queued tasks as far as slots
     /// are free, also later in a project that could not be read, retries the failed tasks whose
     /// settings say so, pushes the tasks that pass, follows the pull requests on GitHub, writes
@@ -339,7 +333,6 @@ impl Daemon {
         let accounts = self.scheduler.accounts().clone();
         let unfinished = accounts.unfinished();
         reclaiming.spawn(accounts.finish(unfinished));
-        self.scheduler.look_after_leads().await;
         let Recovered { to_check, unsaid } = std::mem::take(&mut self.recovered);
         reclaiming.spawn(self.scheduler.look_again(unsaid));
         self.scheduler.check_again(to_check).await;
@@ -371,8 +364,6 @@ impl Daemon {
         };
         metering.spawn(Arc::clone(self.engine.meter()).run_all(asker));
         metering.spawn(self.scheduler.clone().look_again_when_projects_change());
-        let (scheduler, meter) = (self.scheduler.clone(), Arc::clone(self.engine.meter()));
-        metering.spawn(scheduler.wake_leads(WAKE_INTERVAL, meter));
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();

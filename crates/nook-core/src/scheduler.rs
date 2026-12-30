@@ -105,7 +105,7 @@ use crate::error::describe;
 use crate::event::StateChanged;
 use crate::exclusive::Line;
 use crate::interruption::Interruption;
-use crate::lead::seat::Leads;
+use crate::lead::Leads;
 use crate::lock::ProjectLock;
 use crate::operation::Hooks;
 use crate::paths::NookDir;
@@ -837,9 +837,6 @@ mod lost_conversation_tests;
 
 #[cfg(test)]
 mod restarted_checks_tests;
-
-#[cfg(test)]
-mod silent_conversation_tests;
 
 #[cfg(test)]
 mod stopped_meanwhile_tests;

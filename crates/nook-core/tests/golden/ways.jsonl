@@ -26,8 +26,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -40,7 +38,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [
       {
@@ -199,7 +196,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -300,8 +296,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -314,7 +308,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [
       {
@@ -479,7 +472,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -580,8 +572,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -594,7 +584,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [
       {
@@ -782,7 +771,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -884,8 +872,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -898,7 +884,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [
       {
@@ -1086,7 +1071,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -1188,8 +1172,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -1202,7 +1184,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [
       {
@@ -1350,7 +1331,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -1451,8 +1431,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -1465,7 +1443,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [
       {
@@ -1631,7 +1608,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -1739,8 +1715,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -1753,7 +1727,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -1884,7 +1857,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "no",
     "risk": null,
     "rule_put_off": null,
@@ -1963,8 +1935,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -1977,7 +1947,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -2115,7 +2084,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -2219,8 +2187,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -2233,7 +2199,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -2371,7 +2336,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "limit",
     "risk": null,
     "rule_put_off": null,
@@ -2458,8 +2422,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -2472,7 +2434,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -2604,7 +2565,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -2684,8 +2644,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -2698,7 +2656,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -2836,7 +2793,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -2916,8 +2872,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -2930,7 +2884,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
     "ci_reruns": [],
@@ -3057,7 +3010,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -3137,8 +3089,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -3151,7 +3101,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -3273,7 +3222,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "x",
     "risk": null,
     "rule_put_off": null,
@@ -3353,8 +3301,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -3367,7 +3313,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -3505,7 +3450,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -3585,8 +3529,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -3599,7 +3541,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -3737,7 +3678,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -3817,8 +3757,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -3831,7 +3769,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -3969,7 +3906,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -4049,8 +3985,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -4063,7 +3997,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -4205,7 +4138,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -4285,8 +4217,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -4299,7 +4229,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -4437,7 +4366,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -4517,8 +4445,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -4531,7 +4457,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -4669,7 +4594,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -4749,8 +4673,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -4763,7 +4685,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -4901,7 +4822,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -4980,8 +4900,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -4994,7 +4912,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -5132,7 +5049,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -5220,8 +5136,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -5234,7 +5148,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -5368,7 +5281,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -5447,8 +5359,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -5461,7 +5371,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -5593,7 +5502,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -5677,8 +5585,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -5691,7 +5597,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -5827,7 +5732,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -5915,8 +5819,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -5929,7 +5831,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -6071,7 +5972,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -6159,8 +6059,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -6173,7 +6071,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [
       {
@@ -6332,7 +6229,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -6416,8 +6312,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -6430,7 +6324,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -6570,7 +6463,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -6661,8 +6553,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -6675,7 +6565,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -6815,7 +6704,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -6922,8 +6810,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -6956,7 +6842,6 @@
         }
       ]
     },
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -7082,7 +6967,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -7187,8 +7071,6 @@
           "source": "no_kind"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -7221,7 +7103,6 @@
         }
       ]
     },
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [
       {
@@ -7380,7 +7261,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -7502,8 +7382,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -7536,7 +7414,6 @@
         }
       ]
     },
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [
       {
@@ -7689,7 +7566,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -7811,8 +7687,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -7825,7 +7699,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
     "ci_reruns": [],
@@ -7931,7 +7804,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "started",
     "risk": null,
     "rule_put_off": null,
@@ -8043,8 +7915,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -8064,7 +7934,6 @@
     ],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
     "ci_reruns": [],
@@ -8170,7 +8039,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "started",
     "risk": null,
     "rule_put_off": null,
@@ -8287,8 +8155,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -8301,7 +8167,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
     "ci_reruns": [],
@@ -8407,7 +8272,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "started",
     "risk": null,
     "rule_put_off": null,
@@ -8519,8 +8383,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -8533,7 +8395,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
     "ci_reruns": [],
@@ -8646,7 +8507,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "started",
     "risk": null,
     "rule_put_off": null,
@@ -8775,8 +8635,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -8789,7 +8647,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
     "ci_reruns": [],
@@ -8896,7 +8753,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "started",
     "risk": null,
     "rule_put_off": null,
@@ -9024,8 +8880,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -9044,7 +8898,6 @@
     ],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
     "ci_reruns": [],
@@ -9145,7 +8998,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "started",
     "risk": null,
     "rule_put_off": null,
@@ -9235,8 +9087,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -9249,7 +9099,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -9349,7 +9198,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "started",
     "risk": null,
     "rule_put_off": null,
@@ -9433,8 +9281,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -9447,7 +9293,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -9587,7 +9432,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -9679,8 +9523,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -9693,7 +9535,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [
       {
@@ -9858,7 +9699,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -9966,8 +9806,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -9980,7 +9818,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -10124,7 +9961,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -10215,8 +10051,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -10229,7 +10063,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -10367,7 +10200,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -10458,8 +10290,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -10472,7 +10302,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -10610,7 +10439,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -10702,8 +10530,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -10716,7 +10542,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -10838,7 +10663,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -10924,8 +10748,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -10938,7 +10760,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -11060,7 +10881,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -11146,8 +10966,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -11160,7 +10978,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -11276,7 +11093,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -11362,8 +11178,6 @@
           "source": "no_kind"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -11396,7 +11210,6 @@
         }
       ]
     },
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -11518,7 +11331,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -11625,8 +11437,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -11639,7 +11449,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -11761,7 +11570,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -11856,8 +11664,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -11870,7 +11676,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -12036,7 +11841,6 @@
       "detail": "the repository has no remote",
       "in_update": true
     },
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -12163,8 +11967,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -12177,7 +11979,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -12297,7 +12098,6 @@
       "detail": "the repository has no remote",
       "in_update": true
     },
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -12381,8 +12181,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -12395,7 +12193,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -12515,7 +12312,6 @@
       "detail": "the repository has no remote",
       "in_update": false
     },
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -12599,8 +12395,6 @@
           "source": "no_kind"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -12633,7 +12427,6 @@
         }
       ]
     },
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -12753,7 +12546,6 @@
       "detail": "the repository has no remote",
       "in_update": false
     },
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -12858,8 +12650,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -12872,7 +12662,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -13080,7 +12869,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -13240,8 +13028,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -13254,7 +13040,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -13456,7 +13241,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -13623,8 +13407,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -13637,7 +13419,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
     "ci_reruns": [],
@@ -13830,7 +13611,6 @@
     "pulled": [],
     "push_failed": null,
     "queued_by": "auto_retry",
-    "reach": null,
     "reason": "why",
     "risk": null,
     "rule_put_off": null,
@@ -14036,8 +13816,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -14050,7 +13828,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -14252,7 +14029,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -14412,8 +14188,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -14426,7 +14200,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -14634,7 +14407,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -14794,8 +14566,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -14808,7 +14578,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -15008,7 +14777,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -15172,8 +14940,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -15186,7 +14952,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -15386,7 +15151,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -15550,8 +15314,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -15564,7 +15326,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -15770,7 +15531,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -15935,8 +15695,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -15949,7 +15707,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -16184,7 +15941,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -16348,8 +16104,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -16362,7 +16116,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -16482,7 +16235,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -16562,8 +16314,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -16576,7 +16326,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -16702,7 +16451,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -16786,8 +16534,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -16800,7 +16546,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -16938,7 +16683,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -17018,8 +16762,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -17032,7 +16774,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [
       {
@@ -17185,7 +16926,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -17286,8 +17026,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -17300,7 +17038,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -17438,7 +17175,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -17518,8 +17254,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -17532,7 +17266,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -17782,7 +17515,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -17942,8 +17674,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -17956,7 +17686,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -18147,7 +17876,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -18278,8 +18006,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -18292,7 +18018,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -18458,7 +18183,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -18576,8 +18300,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -18590,7 +18312,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -18765,7 +18486,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -18892,8 +18612,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -18906,7 +18624,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -19090,7 +18807,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -19212,8 +18928,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -19226,7 +18940,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -19410,7 +19123,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -19532,8 +19244,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -19546,7 +19256,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -19757,7 +19466,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -19886,8 +19594,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -19900,7 +19606,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -20093,7 +19798,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,
@@ -20224,8 +19928,6 @@
           "source": "not_started"
         },
         "prompt": null,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "run": 1,
         "session": null
@@ -20238,7 +19940,6 @@
     "blocked_by": [],
     "branch": "nook/1",
     "by_hand": null,
-    "by_lead": null,
     "cannot_resume": null,
     "checks": [],
     "ci_reruns": [],
@@ -20474,7 +20175,6 @@
     "pull_request_unreachable": null,
     "pulled": [],
     "push_failed": null,
-    "reach": null,
     "reason": "what was recorded",
     "risk": null,
     "rule_put_off": null,

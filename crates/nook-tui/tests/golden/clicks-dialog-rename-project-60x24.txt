@@ -2,16 +2,14 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aa...................................................aaa..aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
 aa..........bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
-aa........................................................aa
-aa........................................................aa
-aa........................................................aa
-aa........................................................aa
-aa........................................................aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
@@ -22,10 +20,12 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: project form false
   wheel: 
-b click: cursor (13, 10); row 4 ▌ 1 app              │rash whe… the task changed nothi…  1h [▌app│]; row 5 ▌   ?6  ▸4  ·1  ✓2   │counts n… every check passed, bu…  2h [▌ ?6 │]
+b click: cursor (13, 10); row 6 ╭─ Project app ──────────────────────────────────── ✕ ─╮m [╭─ Project app ──────────────────────────────────── ✕ ─╮]; row 7 ●│ name     app                                         │h [●││]
   wheel: 
 c click: project form false
-  wheel: row 17 │  enter save   esc cancel   tab  group                │d [│ enter save esccancel│]
+  wheel: row 15 │  enter save   esc cancel   tab  group                │ [│ enter save esccancel│]

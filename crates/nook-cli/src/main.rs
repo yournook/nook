@@ -98,9 +98,6 @@ enum Command {
     },
     #[command(hide = true)]
     Hook(hook::HookArgs),
-    /// Serve the tool with which a lead makes tasks, on the input and the output.
-    #[command(hide = true, name = nook_core::operation::LEAD_TOOLS)]
-    LeadTools,
 }
 
 /// What a command about the tasks of the current project works with.
@@ -149,9 +146,7 @@ fn main() -> ExitCode {
     // The others run in the background, or are about the version already.
     let is_for_tasks = !matches!(
         command,
-        Some(
-            Command::Daemon { .. } | Command::Itself { .. } | Command::Hook(_) | Command::LeadTools
-        )
+        Some(Command::Daemon { .. } | Command::Itself { .. } | Command::Hook(_))
     );
     let code = run(host.as_deref(), command).unwrap_or_else(|error| report(&error));
     if is_for_tasks {
@@ -191,7 +186,6 @@ fn run(host: Option<&str>, command: Option<Command>) -> anyhow::Result<ExitCode>
         Some(Command::Daemon { action }) => return daemon::run(action),
         Some(Command::Itself { action }) => update::run(action)?,
         Some(Command::Hook(args)) => return hook::run(&args),
-        Some(Command::LeadTools) => lead::tools::run()?,
     }
     Ok(ExitCode::SUCCESS)
 }

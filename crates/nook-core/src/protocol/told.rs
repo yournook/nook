@@ -4,7 +4,7 @@
 //! The tests compare both with the examples of all messages, so whoever adds a message with a task
 //! hears that it is missing here.
 
-use super::{LeadKey, Request, Response};
+use super::{Request, Response};
 use crate::project::ProjectName;
 use crate::status::TaskReport;
 
@@ -62,21 +62,10 @@ impl Request {
             | Self::RemoveProject { project, .. }
             | Self::StopProject { project, .. }
             | Self::StartProject { project, .. }
+            | Self::StartLead { project, .. }
+            | Self::AttachLead { project, .. }
+            | Self::ClearLead { project, .. }
             | Self::ShowProjectHistory { project, .. } => Some(project),
-            Self::StartLead { lead }
-            | Self::ShowLead { lead }
-            | Self::ListLeadTasks { lead, .. }
-            | Self::ShowLeadSuggestions { lead }
-            | Self::ShowLeadPlan { lead, .. }
-            | Self::LetLead { lead, .. }
-            | Self::AddLeadPlan { lead, .. }
-            | Self::TurnDownLeadPlan { lead, .. }
-            | Self::AttachLead { lead, .. }
-            | Self::ClearLead { lead }
-            | Self::ReadLeadLog { lead, .. } => match lead {
-                LeadKey::Project(project) => Some(project),
-                LeadKey::Group(_) => None,
-            },
             _ => None,
         }
     }

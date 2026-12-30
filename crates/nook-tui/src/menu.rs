@@ -10,7 +10,7 @@ use crate::app::{App, Group, Layout};
 use crate::canvas::THIN;
 use crate::details::{Details, Pane};
 use crate::keys::{Press, has, label, pair};
-use crate::lead_talk::{LeadTalk, Over, Phase};
+use crate::lead_talk::{LeadTalk, Phase};
 use crate::no_resume;
 use crate::parts::control;
 use crate::prompt_form;
@@ -117,29 +117,20 @@ fn scrolls(keys: &Keys, part: &str) -> Vec<Entry> {
 
 /// What can be done in the conversation with a lead.
 fn sections_of_lead(lead: &LeadTalk, keys: &Keys) -> Vec<Section> {
-    let goes_on = match &lead.phase {
+    let goes_on = match lead.phase {
         _ if lead.is_clearing => None,
         Phase::Starting | Phase::Attaching | Phase::Typing => None,
         Phase::Beside => Some("type to the lead"),
-        Phase::Over(Over::Cleared(_)) => Some("begin a new conversation"),
-        Phase::Over(Over::Replaced) => Some("go to the next conversation"),
-        Phase::Over(Over::Refused(_)) => Some("try again"),
-        Phase::Over(Over::Ended) => Some("start the lead again"),
+        Phase::Ended => Some("start the lead again"),
     };
     let mut entries = Vec::from_iter(goes_on.map(|name| acts(keys, KeyAction::Talk, name)));
     if lead.can_be_cleared() {
         let clears = "clear the conversation";
         entries.push(acts(keys, KeyAction::Clear, clears));
     }
-    let (part, other) = if lead.shows_notes {
-        ("notes", "show the terminal")
-    } else {
-        ("terminal", "show the notes")
-    };
-    entries.push(acts(keys, KeyAction::OtherPart, other));
     let mut ways = Vec::new();
     let leaves_it = match lead.phase {
-        Phase::Over(_) => "back",
+        Phase::Ended => "back",
         _ => "back, and the lead goes on",
     };
     ways.push(acts(keys, KeyAction::Back, leaves_it));
@@ -153,7 +144,7 @@ fn sections_of_lead(lead: &LeadTalk, keys: &Keys) -> Vec<Section> {
     };
     vec![
         section("the lead", entries),
-        section("move", scrolls(keys, part)),
+        section("move", scrolls(keys, "terminal")),
         section("go", ways),
     ]
 }
@@ -178,8 +169,10 @@ impl App {
             entries.extend([
                 acts(keys, KeyAction::Open, "go to the board"),
                 does("esc", KeyCode::Esc, "back to the project from before"),
-                acts(keys, KeyAction::Talk, "talk to its lead"),
             ]);
+            if self.spaces.shown_group().is_none() {
+                entries.push(acts(keys, KeyAction::Talk, "talk to its lead"));
+            }
             if self.is_docked() {
                 entries.push(acts(keys, KeyAction::SwitchList, "hide the list"));
             }
@@ -780,12 +773,12 @@ pub(crate) mod tests {
             };
             all.push((format!("a conversation {keys}"), Box::new(make)));
         }
-        for wanted in ["lead-beside", "lead-notes", "lead-refused", "lead-cleared"] {
+        for wanted in ["lead-beside", "lead-ended"] {
             let make = move || {
                 let mut all = lead_screens(Scheme::Plain, size).into_iter();
                 let (_, mut app) = all.find(|(name, _)| *name == wanted).unwrap();
-                // Enough to scroll, also in the notes.
-                app.lead.as_mut().unwrap().said = (1..60).map(|it| it.to_string()).collect();
+                // Enough to scroll.
+                print_lead(&mut app, &"more\r\n".repeat(60));
                 render(&mut app, size.0, size.1);
                 app
             };

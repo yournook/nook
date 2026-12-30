@@ -18,17 +18,16 @@ use crate::reader::Source;
 /// columns has 52 for it.
 const NARROW: usize = 52;
 
-/// The heading and its item, if the task has stopped or if a lead added it by itself, `is_added`.
-pub(super) fn section(stops: u32, is_added: bool) -> Option<Section> {
-    let said = match stops {
-        0 if is_added => "added by the lead".to_owned(),
+/// The heading and its item, if the task has stopped.
+pub(super) fn section(stops: u32) -> Option<Section> {
+    let times = match stops {
         0 => return None,
-        1 => "stopped 1 time".to_owned(),
-        _ => format!("stopped {stops} times"),
+        1 => "1 time".to_owned(),
+        _ => format!("{stops} times"),
     };
     let show = Show::Read(Source::History);
     let item = Item::new(ItemId::History, "every stop and start", show);
-    let title = format!("history  {said}");
+    let title = format!("history  stopped {times}");
     Some(super::section(&title, Tone::Busy, vec![item]))
 }
 

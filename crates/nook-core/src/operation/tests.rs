@@ -32,7 +32,6 @@ fn hear(fixture: &Fixture, task: &Task, asks: &[(&str, &str)]) -> (Vec<Answer>, 
     let messages = asks.iter().map(|&(session, text)| Message {
         session: Some(session.to_owned()),
         transcript: None,
-        text: None,
         said: Said::Asks {
             call: None,
             operation: command(text),
@@ -139,7 +138,6 @@ fn a_run_ends_while_an_edit_of_its_agent_waits_for_a_disk_and_keeps_nothing_of_i
             let edit = Message {
                 session: Some("a".to_owned()),
                 transcript: None,
-                text: None,
                 said: Said::Asks {
                     call: None,
                     operation: Operation::Edit { paths },
@@ -199,7 +197,6 @@ fn an_operation_that_starts_or_ends_is_a_sign_of_the_agent_and_its_own_start_is_
         let message = Message {
             session: None,
             transcript: None,
-            text: None,
             said: said.clone(),
         };
         let (_, file) = tell(&fixture, &task, &watch, [message]);
@@ -272,7 +269,6 @@ fn each_new_file_of_a_conversation_is_an_event_and_does_not_count_for_another_on
     let messages = says.map(|(session, transcript)| Message {
         session: session.map(str::to_owned),
         transcript: transcript.map(PathBuf::from),
-        text: None,
         said: Said::Started,
     });
     tell(&fixture, &task, &Watch::default(), messages);
@@ -314,7 +310,6 @@ fn an_agent_that_starts_in_a_known_conversation_reports_only_what_is_new() {
         let messages = says.into_iter().map(|says| Message {
             session: Some(says.session),
             transcript: says.transcript,
-            text: None,
             said: Said::Started,
         });
 
@@ -352,7 +347,6 @@ fn only_what_looks_like_an_id_is_recorded_as_one() {
         let message = Message {
             session: Some(session.to_owned()),
             transcript: Some("/a".into()),
-            text: None,
             said: Said::Started,
         };
 

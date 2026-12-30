@@ -41,7 +41,7 @@ Each feature has a page of its own:
 - [Correct a task yourself](terminal-ui/by-hand.md): commit in the worktree of a stopped task, and let the gates run on that
 - [Tasks from an issue](terminal-ui/issues.md): start a task from an issue on GitHub
 - [Talking with the agent](terminal-ui/talking.md): conversations, their keys, and the changes beside them
-- [Talking with the lead](terminal-ui/lead.md): the agent of a project or a group that belongs to no task, its marks in the list, and its keys
+- [Talking with the lead](terminal-ui/lead.md): an agent in the project that belongs to no task, and its keys
 - [Pull requests](terminal-ui/pull-requests.md): how they are opened, followed, merged, and closed
 - [Closed pull requests](terminal-ui/closed-pull-requests.md): what drops the task of one that was closed without a merge, and what has it done again
 - [Run the checks on GitHub again](terminal-ui/rerun-ci.md): checks that failed or were cut off, without the agent
@@ -50,7 +50,6 @@ Each feature has a page of its own:
 - [What the setup made](terminal-ui/made-by-setup.md): files that are left out of the change, and what to add to the `.gitignore`
 - [What Nook took out of a worktree and keeps](terminal-ui/kept-output.md): build output that Nook did not delete, because you may need it
 - [Agents](terminal-ui/agents.md): the programs that write the code
-- [What an agent can read](terminal-ui/reach.md): its own project, and when it is more than that
 - [Notifications](terminal-ui/notifications.md): how you hear that a task needs you
 - [Copying text](terminal-ui/copying.md): how to select text with the mouse
 - [The settings of the screen](terminal-ui/settings.md): `~/.nook/ui.toml`, which turns off the notifications, the copying, the motion, or the row of keys

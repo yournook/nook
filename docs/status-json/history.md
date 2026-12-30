@@ -56,7 +56,7 @@ Each item of `entries`:
 | `at_ms` | number | When Nook recorded it, in milliseconds since 1970 in UTC. |
 | `run` | number | The run of the task that it belongs to, from 1. A start begins a new one. |
 | `what` | string | What happened, as below. |
-| `by` | string or null | Who did it: `user`, `nook` by itself, `comment` for whoever wrote a comment on the closed pull request of the task, or `lead` for the lead by itself, which [adds tasks](../lead.md#what-it-may-do-without-being-asked) and [deals with small things](../lead.md#small-things). Null if nobody did, as for a gate that failed, or if only `reason` says it, as for `updated`. |
+| `by` | string or null | Who did it: `user`, `nook` by itself, or `comment` for whoever wrote a comment on the closed pull request of the task. Null if nobody did, as for a gate that failed, or if only `reason` says it, as for `updated`. |
 | `reason` | string or null | Why, on one line, without escape sequences, and at most 500 characters long. It is what the command prints, and its wording can change. Null if there is nothing to say. |
 | `told` | string or null | For a start, what the agent was told then that was new, on one line, without escape sequences, and at most 200 characters long. Null if that is nothing, if the agent does not count as one that got it, or if an `unreadable` entry of that run stands for it. |
 
@@ -66,7 +66,6 @@ A `reason` or `told` that was longer is cut there, and a `…` follows.
 
 | Value | In the text |
 | --- | --- |
-| `added` | `+ added`, by a lead that nobody had asked |
 | `stopped` | `✗ stopped`, because something went wrong |
 | `paused` | `‖ stopped`, although nothing went wrong |
 | `unreadable` | `? unreadable`, something that was recorded and cannot be read |

@@ -5,7 +5,6 @@ use std::ffi::{OsStr, OsString};
 use std::fmt::Debug;
 use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use crate::{Hook, ReachedLimit, Report, Sandbox};
 
@@ -15,7 +14,7 @@ use crate::{Hook, ReachedLimit, Report, Sandbox};
 ///
 /// - It never adds an argument, a variable, or a file that gives an agent more permissions
 ///   than the user gave it. Only [`Adapter::template`] names permissions, in a file that the
-///   user reviews and commits. The one exception is to read what is in [`StartContext::reads`].
+///   user reviews and commits.
 /// - It never changes the user's own settings of the agent. What it adds goes into the
 ///   arguments, the environment, or files in [`StartContext::files`].
 ///
@@ -81,18 +80,15 @@ pub trait Adapter: Debug + Sync {
         None
     }
 
-    /// How the agent is a lead, which only reads and talks with a person, or `None` if it cannot be
-    /// one. One that can has a [`Hook::tell_more`] and an [`Adapter::resume`].
-    fn lead(&self) -> Option<AsLead> {
-        None
-    }
-
-    /// Says whether the agent can be given a directory outside of its worktree to read, or `None`
-    /// if it can be given none, or nobody knows how it is kept from changing one. If it can,
-    /// [`Adapter::start`] lets it read each of [`StartContext::reads`], and not change them as far
-    /// as the agent offers a way for that.
-    fn reads_others(&self) -> Option<CheckRead> {
-        None
+    /// How the agent is started as the lead of a project, in which a person talks with it and nothing
+    /// limits it but its own settings. By default, it is as the user wrote it, and Nook knows neither
+    /// its conversation nor whether it asks before a command.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`Adapter::start`] does.
+    fn lead(&self, context: &LeadContext<'_>) -> Result<LeadStart, String> {
+        Ok(LeadStart::unchanged(context.args))
     }
 
     /// The limit of the plan at which the agent stopped, if `transcript` proves that this was
@@ -131,22 +127,55 @@ pub struct StartContext<'a> {
     pub temporary: Option<Temporary<'a>>,
     /// The directory that the agent runs in.
     pub worktree: &'a Path,
-    /// The directories of other repositories that the agent reads and must not change. Their
-    /// paths are absolute and without links, and [`Adapter::reads_others`] takes each of them.
-    pub reads: &'a [&'a str],
     /// The directory below `~/.nook` for [`Start::files`]. It exists only if there are some.
     pub files: &'a Path,
     /// The absolute path of the program `nook`, for [`Adapter::hook`].
     pub nook: &'a Path,
     /// The conversation that the agent has.
     pub conversation: Conversation<'a>,
-    /// How long Nook takes at most to answer the agent when its turn is about to end, if Nook wants
-    /// to be told then. Only for a lead.
-    pub before_end: Option<Duration>,
-    /// Whether it is the lead of a project, which only reads and talks with a person. Only for
-    /// an agent with an [`Adapter::lead`], and with what [`AsLead::settle`] made of its arguments
-    /// and its sandbox.
-    pub is_lead: bool,
+}
+
+/// What an adapter can look at before a lead starts.
+#[derive(Debug, Clone, Copy)]
+pub struct LeadContext<'a> {
+    /// As in [`StartContext::args`], of a conversation.
+    pub args: &'a [String],
+    /// The directory that it runs in.
+    pub dir: &'a Path,
+    /// As in [`StartContext::files`].
+    pub files: &'a Path,
+    pub conversation: Conversation<'a>,
+    /// What it is told about Nook, if the agent has a way for that which leaves the settings of the
+    /// user as they are.
+    pub about: &'a str,
+    /// The commands before which it always has to ask, each with `*` for any text. If the agent has no
+    /// rule for that, Nook refuses them.
+    pub asks_before: &'a [String],
+}
+
+/// How a lead is started.
+#[derive(Debug, Clone, Default)]
+pub struct LeadStart {
+    /// As in [`Start::args`].
+    pub args: Vec<Arg>,
+    /// As in [`Start::files`].
+    pub files: Vec<(String, String)>,
+    /// The ID of the conversation, if Nook knows it.
+    pub session: Option<String>,
+    /// Whether the agent asks the user before each of [`LeadContext::asks_before`], as far as its
+    /// arguments tell.
+    pub asks: bool,
+}
+
+impl LeadStart {
+    /// The start with the arguments of the user and nothing else.
+    #[must_use]
+    pub fn unchanged(args: &[String]) -> Self {
+        Self {
+            args: args.iter().cloned().map(Arg::User).collect(),
+            ..Self::default()
+        }
+    }
 }
 
 /// The conversation of an agent that starts.
@@ -182,9 +211,6 @@ pub struct Start {
     /// What the user can do if the agent then never tells Nook that it has started, without a
     /// full stop. Only for an agent with an [`Adapter::hook`].
     pub if_unheard: Option<String>,
-    /// Why the hook of a lead may not tell Nook of the messages of the user or of the end of a turn,
-    /// and what they can do, as sentences.
-    pub doubt: Option<String>,
     /// The ID of the conversation, if it is known before the start. An agent that chooses it
     /// itself tells it through its [`Adapter::hook`] or as [`Start::printed`] says.
     pub session: Option<String>,
@@ -226,44 +252,12 @@ pub enum Arg {
     Nook(String),
 }
 
-/// See [`AsLead::settle`].
-pub type Settle = fn(args: &[String], sandbox: &Sandbox) -> Result<(Vec<String>, Sandbox), String>;
-
-/// How an agent is a lead.
-#[derive(Debug, Clone, Copy)]
-pub struct AsLead {
-    /// The arguments and the sandbox of a lead whose `[[agent]]` has these for a conversation. What
-    /// they would open for a lead is taken out here or by [`Adapter::start`]. Fails, with why for
-    /// the user and without a full stop, if nobody knows what they open.
-    pub settle: Settle,
-    /// Fails, with why for the user, if the program that printed this for `--version` cannot be a
-    /// lead. `None` if nobody has to ask.
-    pub check_version: Option<CheckVersion>,
-}
-
 /// See [`Resume::check`].
 pub type CheckResume =
     fn(args: &[String], sandbox: Option<&Sandbox>, session: &str) -> Result<(), String>;
 
-/// See [`Login::check_version`] and [`AsLead::check_version`].
+/// See [`Login::check_version`].
 pub type CheckVersion = fn(printed: &[u8]) -> Result<(), String>;
-
-/// Fails if the agent cannot be given the directory with this absolute path without links to
-/// read. The error says why, for the user and the agent and without a full stop.
-pub type CheckRead = fn(dir: &str, reader: &Reader<'_>) -> Result<(), String>;
-
-/// The agent that is to read a directory, as far as that decides where its commands can write.
-#[derive(Debug, Clone, Copy)]
-pub struct Reader<'a> {
-    /// As in [`StartContext::args`].
-    pub args: &'a [String],
-    /// As in [`StartContext::sandbox`].
-    pub sandbox: Option<&'a Sandbox>,
-    /// As in [`StartContext::environment`].
-    pub environment: &'a BTreeMap<OsString, OsString>,
-    /// The [`Temporary::dir`] of the agent, if it gets one as its `TMPDIR`.
-    pub temporary: Option<&'a Path>,
-}
 
 /// How to find out whether an agent can go on in an earlier conversation.
 #[derive(Debug, Clone, Copy)]

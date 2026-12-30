@@ -23,13 +23,12 @@ pub mod text;
 mod usage;
 
 pub use adapter::{
-    Adapter, Arg, AsLead, CheckRead, CheckResume, CheckVersion, Conversation, DataDir, Dialog,
-    Login, Printed, Reader, Resume, Settle, Start, StartContext, Step, Temporary, UsageQuery,
+    Adapter, Arg, CheckResume, CheckVersion, Conversation, DataDir, Dialog, LeadContext, LeadStart,
+    Login, Printed, Resume, Start, StartContext, Step, Temporary, UsageQuery,
 };
 pub use kind::{Kind, UnknownKind};
 pub use operation::{
-    ADD_TASK, Answer, DIR, DRAFT_PLAN, Hook, LEAD_TOOLS, MCP, Message, Operation, OperationEnd,
-    READ_ISSUES, READ_STOPPED, Refusal, SECRET, SUGGEST_TASKS, Said, TAKE_STEP, Told, beginning,
+    Answer, DIR, Hook, MCP, Message, Operation, OperationEnd, Refusal, SECRET, Said, Told,
 };
 pub use sandbox::Sandbox;
 pub use usage::{Limit, LimitKind, ReachedLimit, Report};

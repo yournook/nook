@@ -12,8 +12,8 @@ use nook_core::cause::{CauseKind, Place};
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{
-    AgentNote, ChangedRepository, CheckOutcome, DiffSummary, MadeEntry, PullRequest, RefChange,
-    Risk, Signal, Subject, Verdict,
+    AgentNote, CheckOutcome, DiffSummary, MadeEntry, PullRequest, RefChange, Risk, Signal, Subject,
+    Verdict,
 };
 use nook_core::event::{NoteIssue, WaitsFor};
 use nook_core::issue::Issue;
@@ -43,7 +43,7 @@ use crate::motion::Mark;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Reading, Results, Source, Wanted};
 use crate::rerun_ci;
-use crate::text::{fit, fit_end, fold, width};
+use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
 use crate::then::Then;
 
@@ -239,7 +239,7 @@ fn about_of(signal: &Signal) -> Option<String> {
         // The detail names the run.
         Subject::Agent { .. } => return None,
         Subject::Check { name } => name.clone(),
-        Subject::File { .. } | Subject::Ref { .. } | Subject::Repository(_) => subject.to_string(),
+        Subject::File { .. } | Subject::Ref { .. } => subject.to_string(),
         Subject::MovedTests { .. } | Subject::Refs { .. } => signal.detail.clone(),
         Subject::Note { .. } => {
             let line = signal.detail.strip_prefix(NOTE_LEFT);
@@ -262,34 +262,8 @@ pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
     let about = about_of(signal)?;
     Some(match &signal.subject {
         _ if is_about_a_sentence(signal) => fit(&about, room),
-        Some(Subject::Repository(repo)) => fit_repository(repo, room),
         _ => fit_end(&about, room),
     })
-}
-
-/// What changed in another repository, in at most `room` columns: the project, then as many names
-/// as there is room for, and how many others there are. Only if there is none for the first name,
-/// that is cut.
-fn fit_repository(repo: &ChangedRepository, room: usize) -> String {
-    // Beside a long name of the project, there is still room for what changed.
-    let repo = ChangedRepository {
-        label: fit(&repo.label, room / 2),
-        ..repo.clone()
-    };
-    let fits = |text: &String| width(text) <= room;
-    let named = (1..=repo.changed.len()).rev();
-    if let Some(text) = named
-        .map(|count| repo.naming(&repo.changed[..count]))
-        .find(fits)
-    {
-        return text;
-    }
-    let Some(first) = repo.changed.first() else {
-        return fit(&repo.naming(&[]), room);
-    };
-    let around = width(&repo.naming(&[String::new()]));
-    let first = fit_end(first, room.saturating_sub(around));
-    fit(&repo.naming(&[first]), room)
 }
 
 /// The name of the kind of a signal.
@@ -1076,9 +1050,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
         all.push(changes(details, diff));
     }
     all.extend(relations::start(details));
-    let by_lead = details.by_lead.as_ref();
-    let is_added = by_lead.is_some_and(|by_lead| by_lead.by_itself);
-    all.extend(history::section(details.stops, is_added));
+    all.extend(history::section(details.stops));
     let before = details.logs.iter().filter(|log| !log.is_gate());
     let before: Vec<Item> = before.map(step).collect();
     if !before.is_empty() {
@@ -1656,8 +1628,7 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             Subject::File { .. }
             | Subject::Check { .. }
             | Subject::Note { .. }
-            | Subject::Agent { .. }
-            | Subject::Repository(_),
+            | Subject::Agent { .. },
         )
         | None => {
             let text = Show::Text(signal.detail.clone());
@@ -1669,12 +1640,7 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
     // did in another repository.
     let is_below = matches!(
         signal.subject,
-        Some(
-            Subject::Note { .. }
-                | Subject::MovedTests { .. }
-                | Subject::Refs { .. }
-                | Subject::Repository(_)
-        )
+        Some(Subject::Note { .. } | Subject::MovedTests { .. } | Subject::Refs { .. })
     );
     let beside = (!is_below).then_some(&signal.detail);
     Item {

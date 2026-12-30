@@ -42,7 +42,6 @@
 //! newer nook can still be read and updated by an older one.
 
 pub mod group;
-pub mod lead_may;
 pub mod protocol;
 
 use std::collections::BTreeMap;
@@ -66,7 +65,6 @@ use crate::lock::ProjectLock;
 use crate::paths::{NookDir, is_there};
 use crate::private;
 use crate::project::group::{GroupEntry, GroupId, GroupName};
-use crate::project::lead_may::LeadMay;
 
 const MAX_NAME_LEN: usize = 64;
 /// The name of a project that has no usable name of its own.
@@ -270,9 +268,6 @@ struct Entry {
     removed_at_ms: Option<i64>,
     /// The group that the project is in. It is in none if there is no group with this name.
     group: Option<GroupId>,
-    /// What the lead may do without being asked.
-    #[serde(default, skip_serializing_if = "LeadMay::is_nothing")]
-    lead_may: LeadMay,
     #[serde(flatten)]
     unknown: Table,
 }
@@ -567,7 +562,6 @@ fn register_with(
             added_at_ms: Some(now_ms()),
             removed_at_ms: None,
             group: None,
-            lead_may: LeadMay::default(),
             unknown: Table::new(),
         };
         let project = entry.project(&name);
@@ -645,7 +639,6 @@ pub(crate) fn unregister(
             registry.update(name, |entry| {
                 entry.removed_at_ms = removed_at_ms;
                 entry.group = None;
-                entry.lead_may = LeadMay::default();
             })
         })
     })?;

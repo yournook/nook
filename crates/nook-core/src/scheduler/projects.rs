@@ -31,7 +31,6 @@ impl Scheduler {
                 groups: registry.groups(),
                 place: dir.map_or(Place::Elsewhere, |dir| place(&registry, &dir)),
                 home: home(&this.0.nook).map(Path::to_owned),
-                leads: Vec::new(),
             })
         })
         .await

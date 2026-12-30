@@ -1,18 +1,13 @@
 //! How Claude Code asks Nook before each operation, and how it says that it has started and
 //! how an operation ended, see sections 1.1 to 1.4 of `docs/agent-behavior.md`.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{ClaudeCode, lead, reads, resume, sandbox};
-use crate::operation::{
-    MARGIN, PROMPT_LIMIT, beginning_of, end_hook_command, hook_command, path_in,
-    prompt_hook_command, tell_by_code, tell_with_message, text_of, unknown,
-};
+use super::{ClaudeCode, resume, sandbox};
+use crate::operation::{hook_command, path_in, tell_by_code, text_of, unknown};
 use crate::options::{WithValue, take};
 use crate::sandbox::check_programs;
 use crate::{Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext};
@@ -23,33 +18,21 @@ pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
     is_often_silent: false,
-    tell_more: Some(tell_with_message),
 };
 
-const SETTINGS: WithValue = WithValue {
+pub(super) const SETTINGS: WithValue = WithValue {
     short: None,
     long: "--settings",
 };
 
 /// The name of the file with the settings of the run.
-const FILE: &str = "settings.json";
-
-/// The name of the file with the MCP server of a lead.
-const SERVERS: &str = "servers.json";
+pub(super) const FILE: &str = "settings.json";
 
 /// How many seconds Claude Code waits for `nook hook`, which gives up earlier by itself.
 const TIMEOUT: u32 = 10;
 
 /// The events that only tell Nook something. The agent goes on if their hook fails.
 const REPORTS: [&str; 3] = ["SessionStart", "PostToolUse", "PostToolUseFailure"];
-
-/// Others, which only a lead has. The last two come in place of `Stop`. A version that does not know
-/// one of them says so when it starts, and the rest of the settings holds.
-const REPORTS_OF_LEAD: [&str; 3] = ["Notification", "StopFailure", "Interrupt"];
-
-/// The type of the notification that Claude Code waits for a permission in the middle of a turn. It
-/// comes some seconds after the question. Of no other type it is proven that it means that.
-const NEEDS_ANSWER: &str = "permission_prompt";
 
 /// Starts Claude Code with the hook in its settings, and with the sandbox if there is one.
 /// They are in a file, because the arguments are recorded and other users can list them, and
@@ -62,47 +45,28 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
         None => Map::new(),
     };
     add_hooks(&mut settings, context)?;
-    let (mut env, mut of_lead) = (BTreeMap::new(), None);
-    if context.is_lead {
-        env = lead::restrict(&mut settings)?;
-        let (nook, conversation) = (context.nook, context.conversation);
-        let servers = lead::add_task_tool(&mut settings, nook, conversation)?;
-        of_lead = Some((lead::tools(&mut user), servers));
-    }
     if let Some(wanted) = context.sandbox {
         check_programs(
             std::env::consts::OS,
             context.environment,
             &sandbox::PROGRAMS,
-            context.is_lead,
         )?;
         sandbox::turn_on(&mut settings, wanted, context.environment)?;
         if let Some(temporary) = &context.temporary {
             sandbox::open_temporary(&mut settings, temporary)?;
         }
     }
-    reads::open(&mut settings, context)?;
-    let path_of = |file| {
-        let path = context.files.join(file);
-        let path = path.to_str().map(str::to_owned);
-        path.ok_or("the path of its settings is not UTF-8")
-    };
+    let file = context.files.join(FILE);
+    let file = file
+        .to_str()
+        .ok_or("the path of its settings is not UTF-8")?;
     let (conversation, session) = resume::arguments(context.conversation, &user)?;
-    let mut added = reads::arguments(&user, context.reads);
-    let mut files = vec![(FILE.to_owned(), Value::Object(settings).to_string())];
-    if let Some((tools, servers)) = of_lead {
-        added.extend(tools);
-        // It takes all words up to the next option, so it cannot be the last one.
-        added.extend(["--mcp-config".to_owned(), path_of(SERVERS)?]);
-        files.push((SERVERS.to_owned(), servers));
-    }
-    added.extend([SETTINGS.long.to_owned(), path_of(FILE)?]);
+    let added = [SETTINGS.long.to_owned(), file.to_owned()];
     Ok(Start {
         args: { added.into_iter().chain(conversation).map(Arg::Nook) }
             .chain(user.into_iter().map(Arg::User))
             .collect(),
-        env,
-        files,
+        files: vec![(FILE.to_owned(), Value::Object(settings).to_string())],
         session,
         ..Start::default()
     })
@@ -110,7 +74,7 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
 
 /// The settings `own`, which are JSON or the path of a file with it. Claude Code ignores
 /// settings that it cannot read, with every hook in them, so those are an error.
-fn read_settings(own: &str, worktree: &Path) -> Result<Map<String, Value>, String> {
+pub(super) fn read_settings(own: &str, worktree: &Path) -> Result<Map<String, Value>, String> {
     let is_json = own.trim_start().starts_with('{');
     let (name, text) = if is_json {
         ("in its args".to_owned(), own.to_owned())
@@ -124,14 +88,9 @@ fn read_settings(own: &str, worktree: &Path) -> Result<Map<String, Value>, Strin
         .map_err(|error| format!("the settings {name} are not a JSON object: {error}"))
 }
 
-/// Adds the hooks to those that `settings` has already. There is one for the end only if Nook
-/// wants to be asked then, and those for messages and notifications of a person only for a lead.
+/// Adds the hooks to those that `settings` has already.
 fn add_hooks(settings: &mut Map<String, Value>, context: &StartContext<'_>) -> Result<(), String> {
     let nook = context.nook;
-    let limited = |command: String, limit: Duration| {
-        let timeout = limit.as_secs() + MARGIN;
-        json!({ "hooks": [{ "type": "command", "command": command, "timeout": timeout }] })
-    };
     let report = json!({
         "type": "command",
         "command": hook_command(nook, &ClaudeCode)?,
@@ -141,23 +100,12 @@ fn add_hooks(settings: &mut Map<String, Value>, context: &StartContext<'_>) -> R
     // Otherwise the operation goes on if nook is missing, crashes, or hangs.
     ask["onFailure"] = "block".into();
     let ask = json!({ "matcher": "*", "hooks": [ask] });
-    let of_lead = REPORTS_OF_LEAD.into_iter().filter(|_| context.is_lead);
-    let reports = REPORTS.into_iter().chain(of_lead);
-    let reports = reports.map(|event| (event, json!({ "hooks": [report] })));
-    let mut asks = vec![("PreToolUse", ask)];
-    if let Some(limit) = context.before_end {
-        let command = end_hook_command(nook, &ClaudeCode, limit)?;
-        asks.push(("Stop", limited(command, limit)));
-    }
-    if context.is_lead {
-        let command = prompt_hook_command(nook, &ClaudeCode)?;
-        asks.push(("UserPromptSubmit", limited(command, PROMPT_LIMIT)));
-    }
+    let reports = REPORTS.map(|event| (event, json!({ "hooks": [report] })));
     let hooks = settings.entry("hooks").or_insert_with(|| json!({}));
     let hooks = hooks
         .as_object_mut()
         .ok_or("`hooks` in its settings is not an object")?;
-    for (event, hook) in asks.into_iter().chain(reports) {
+    for (event, hook) in [("PreToolUse", ask)].into_iter().chain(reports) {
         hooks
             .entry(event)
             .or_insert_with(|| json!([]))
@@ -181,31 +129,9 @@ struct Input {
 #[serde(tag = "hook_event_name")]
 enum HookEvent {
     SessionStart,
-    /// The agent gets the message once the hook has ended.
-    UserPromptSubmit {
-        /// The message. What is no text counts as missing.
-        #[serde(default)]
-        prompt: Value,
-    },
     PreToolUse(Call),
     PostToolUse(Ended),
     PostToolUseFailure(Ended),
-    Notification {
-        /// What is no text counts as unknown.
-        #[serde(default)]
-        notification_type: Value,
-    },
-    /// The agent itself is about to end. A subagent has another event.
-    Stop,
-    /// The turn has ended with an error, such as at a limit.
-    StopFailure {
-        /// Only in a subagent. Nobody knows whether this event comes there too.
-        #[serde(default)]
-        agent_id: Value,
-    },
-    /// The turn is over because somebody broke it off, or said no to a question for a permission. It
-    /// comes only for the agent itself.
-    Interrupt,
 }
 
 #[derive(Debug, Deserialize)]
@@ -230,34 +156,18 @@ fn read(input: &[u8]) -> Result<Message, String> {
         call: ended.call,
         end,
     };
-    let mut text = None;
     let said = match input.event {
         HookEvent::SessionStart => Said::Started,
-        HookEvent::UserPromptSubmit { prompt } => {
-            text = beginning_of(&prompt);
-            Said::Prompted
-        }
         HookEvent::PreToolUse(call) => Said::Asks {
             call: call.tool_use_id.clone(),
             operation: operation(call)?,
         },
         HookEvent::PostToolUse(call) => ended(call, OperationEnd::Succeeded),
         HookEvent::PostToolUseFailure(call) => ended(call, OperationEnd::Failed),
-        HookEvent::Notification { notification_type } => Said::Notifies {
-            needs_answer: notification_type == NEEDS_ANSWER,
-        },
-        HookEvent::Stop => Said::Ends,
-        HookEvent::Interrupt => Said::Interrupted,
-        HookEvent::StopFailure { agent_id } if agent_id.is_null() => Said::Ends,
-        // The agent itself goes on.
-        HookEvent::StopFailure { .. } => Said::Notifies {
-            needs_answer: false,
-        },
     };
     Ok(Message {
         session: input.session_id,
         transcript: input.transcript_path,
-        text,
         said,
     })
 }

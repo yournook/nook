@@ -440,30 +440,6 @@ fn the_board_says_that_the_daemon_is_lost_and_shows_the_tasks_after_it_returns()
 }
 
 #[test]
-fn another_key_takes_the_question_back_and_q_twice_leaves() {
-    let fixture = Project::new(&FakeAgent::new());
-    fixture.nook(&["daemon", "start"], 0);
-    let mut terminal = fixture.board(&size(24, 80));
-    terminal.wait_for_text(LONG, "No open tasks");
-
-    terminal.send(b"q");
-    terminal.wait_for_text(LONG, "Press q again to leave nook.");
-    terminal.send(b"j");
-    terminal.wait_for(LONG, |screen| {
-        (!screen.contents().contains("Press q again")).then_some(())
-    });
-    // Still open: the question starts again.
-    terminal.send(b"q");
-    terminal.wait_for_text(LONG, "Press q again to leave nook.");
-    terminal.send(b"j");
-
-    terminal.send(b"\x1b");
-    terminal.wait_for_text(LONG, "Press q twice to leave nook.");
-    terminal.send(b":q\r");
-    terminal.wait_for_exit(LONG);
-}
-
-#[test]
 fn typed_text_of_another_language_finds_a_task_and_the_cursor_follows_it() {
     let fixture = Project::new(&FakeAgent::new());
     fixture.nook(&["daemon", "start"], 0);

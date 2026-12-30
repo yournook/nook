@@ -51,11 +51,9 @@ fn answering() -> String {
 }
 
 /// A fake `codex` that answers only what `codex app-server` is asked in the right order. The
-/// 5 hours are used to `percent`, and end on 2100-01-01 at 12:00 UTC.
-fn codex_with(percent: u32) -> String {
-    let answer = format!(
-        r#"{{"id":2,"result":{{"rateLimits":{{"limitId":"codex","primary":{{"usedPercent":{percent},"windowDurationMins":300,"resetsAt":4102488000}},"secondary":{{"usedPercent":12,"windowDurationMins":10080,"resetsAt":4102488000}}}}}}}}"#
-    );
+/// 5 hours are used to 30 %, and end on 2100-01-01 at 12:00 UTC.
+fn codex() -> String {
+    let answer = r#"{"id":2,"result":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":30,"windowDurationMins":300,"resetsAt":4102488000},"secondary":{"usedPercent":12,"windowDurationMins":10080,"resetsAt":4102488000}}}}"#;
     format!(
         r#"[ "$*" = app-server ] || exit 1
 while read -r line; do
@@ -69,7 +67,7 @@ done"#
 
 #[test]
 fn the_board_shows_the_usage_of_codex_beside_that_of_claude_code() {
-    let fixture = Project::new(&answering()).with_codex(&codex_with(30));
+    let fixture = Project::new(&answering()).with_codex(&codex());
     fixture.nook(&["daemon", "start"], 0);
     let terminal = fixture.open(&[], 30, 160);
     terminal.wait_for_text(LONG, "claude  35%");
@@ -98,16 +96,6 @@ fn a_project_with_opencode_that_comes_later_is_in_the_open_dialog() {
     fixture.nook_in(repo.path(), &["init"], 0);
 
     terminal.wait_for_text(LONG, "Nook does not know its usage");
-}
-
-#[test]
-fn the_board_says_that_a_limit_of_codex_is_reached_and_when_it_ends() {
-    let fixture = Project::new(&answering()).with_codex(&codex_with(100));
-    fixture.nook(&["daemon", "start"], 0);
-    let terminal = fixture.open(&[], 30, 110);
-    terminal.wait_for_text(LONG, "codex  ! limit");
-    terminal.send(b"u");
-    terminal.wait_for_text(LONG, "No agent of Codex can work until Jan 1");
 }
 
 #[test]

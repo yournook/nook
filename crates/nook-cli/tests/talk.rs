@@ -182,9 +182,9 @@ fn the_agent_goes_on_while_the_user_is_in_the_list_and_both_meet_again() {
 }
 
 #[test]
-fn the_agent_has_the_size_of_its_area_in_the_ui() {
+fn the_agent_has_the_size_of_its_area_and_d_switches_to_the_changes_on_a_narrow_screen() {
     let script = "report() { echo \"size $(stty size)\"; }\n\
-                  trap report WINCH\nreport\n";
+                  trap report WINCH\nreport\necho hello > added\n";
     let waits = wait_with_traps(&wait_until_exists("\"$records/end\""));
     let fixture = Project::new(&format!("{script}{waits}\n"));
     fixture.nook(&["daemon", "start"], 0);
@@ -194,8 +194,20 @@ fn the_agent_has_the_size_of_its_area_in_the_ui() {
     terminal.wait_for_text(LONG, "size 28 61");
     terminal.resize(30, 104);
     terminal.wait_for_text(LONG, "size 18 46");
-    // Below 100 columns the frame is larger, and the changes are not beside it.
+    // Below 100 columns the frame is larger, and the changes are not beside it. The agent gets
+    // this size once the UI has drawn the narrow screen.
     terminal.resize(24, 80);
+    terminal.wait_for_text(LONG, "size 14 74");
+    assert!(!terminal.screen_text().contains("+hello"));
+
+    terminal.send(b"\x07d");
+
+    terminal.wait_for_text(LONG, "A added  +1 -0");
+    terminal.wait_for_text(LONG, "+hello");
+    terminal.wait_for(LONG, |screen| {
+        (!screen.contents().contains("size 14 74")).then_some(())
+    });
+    terminal.send(b"d");
     terminal.wait_for_text(LONG, "size 14 74");
     fixture.release("end");
 }
@@ -270,31 +282,6 @@ fn a_huge_file_and_ignored_ones_do_not_stop_the_ui_which_says_what_is_missing() 
     );
     terminal.send(b"a message\r");
     terminal.wait_for_text(LONG, "got a message");
-}
-
-#[test]
-fn d_switches_to_the_changes_on_a_narrow_screen() {
-    let script = "report() { echo \"size $(stty size)\"; }\n\
-                  trap report WINCH\nreport\necho hello > added\n";
-    let waits = wait_with_traps(&wait_until_exists("\"$records/end\""));
-    let fixture = Project::new(&format!("{script}{waits}\n"));
-    fixture.nook(&["daemon", "start"], 0);
-    let terminal = fixture.talk();
-    terminal.resize(24, 80);
-    // The agent gets this size once the UI has drawn the narrow screen.
-    terminal.wait_for_text(LONG, "size 14 74");
-    assert!(!terminal.screen_text().contains("+hello"));
-
-    terminal.send(b"\x07d");
-
-    terminal.wait_for_text(LONG, "A added  +1 -0");
-    terminal.wait_for_text(LONG, "+hello");
-    terminal.wait_for(LONG, |screen| {
-        (!screen.contents().contains("size 14 74")).then_some(())
-    });
-    terminal.send(b"d");
-    terminal.wait_for_text(LONG, "size 14 74");
-    fixture.release("end");
 }
 
 #[test]

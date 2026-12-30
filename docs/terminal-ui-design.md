@@ -83,7 +83,7 @@ The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `�
 
 Both have the background `panel`.
 
-- The first row has the name of the project in bold, with `on` and the machine before it if that is another one. At the right are `6 need you` in bold on the background `yellow`, or `nothing needs you` in `dim`, and `4 of 4 running` in `dim`. While the list of projects is hidden, `●+2 elsewhere` in bold `yellow` follows: the tasks that need you in the other projects, with `●` if one of them has it in the list.
+- The first row has the name of the project in bold, with `on` and the machine before it if that is another one, and then the button `? help`. At the right are `6 need you` in bold on the background `yellow`, or `nothing needs you` in `dim`, and `4 of 4 running` in `dim`. While the list of projects is hidden, `●+2 elsewhere` in bold `yellow` follows: the tasks that need you in the other projects, with `●` if one of them has it in the list.
 - The last row has the buttons of what can be done now. On the board, they are `space more`, `enter open`, what fits the chosen task, such as `a approve   r reject   i talk…`, and `n new`. What is done less often, such as `D drop`, is only in the menu. In the details, in the closed tasks, and in a conversation, the keys that only move are at the right, in `dim`, and go first if there is no room. On the board, `space` and `?` have those keys, and the usage of the agents is there instead.
 - The usage is at the right end of the last row of the board, in `dim`: `claude  5% 3h41m   49% 1d8h`. The 5 hours are first and the week second, without their names. A limit from 80% on has `!` in front and is bold `yellow`. Below 100 columns, only the active limit is there. Without numbers it is `claude  -`, and nothing for Codex. It has no bars. Numbers from before a failure look like any others, and after 30 minutes they go.
 - With two kinds of agents, Claude Code is first, three empty cells are between them, and the buttons up to `r reject` keep their place. If there is no room for that, each has one limit, then only the share, and then only one kind is there: one at a limit, one from 80% on, or the first.
@@ -151,10 +151,10 @@ A chosen row of a list has the background `surface` over its whole width. In the
   ```
 
 - **A task from the sync.** The word is `sync` in place of `issue`, and the row of the list has it too if there is room. What is different on GitHub since the task started is after the reason, or in the bottom line, like the priority: `issue: closed, new text`, or only the first of them where there is less room.
-- **The issues in the second row.** The row is there only while an issue waits for you or something is wrong. The background is `ground`. `? 3 issues wait` is bold `yellow`. If the issues could not be read, or none gets a task, that is `red` after `!`, with the reason. At the right end is one button while the board has the keys, `A look`, or `S read now` if no issue waits. It goes first if there is no room. A lost connection and a stopped project take the row in its place:
+- **The issues in the second row.** The row is there only while an issue waits for you or something is wrong. The background is `ground`. `? 3 issues wait for you` is bold `yellow`. If the issues could not be read, or none gets a task, that is `red` after `!`, with the reason. At the right end is one button while the board has the keys, `A look`, or `S read now` if no issue waits. It goes first if there is no room. A lost connection and a stopped project take the row in its place:
 
   ```
-   ? 3 issues wait                                                       A look
+   ? 3 issues wait for you                                               A look
    ! issues last read 4m ago: gh: could not resolve host             S read now
   ```
 
@@ -199,7 +199,7 @@ A group is a heading in the list, and its projects are indented under it by thre
 In 80 columns, with the group folded:
 
 ```text
- shop group of 2                                     8 need you  5 of 8 running
+ shop group of 2  ? help                             8 need you  5 of 8 running
                      │
   Projects           │ limiting to the l… Specs are approved by humans +4   12m
                      │te the API client … lint: passed before, exit code 1… 50m

@@ -1,4 +1,4 @@
- api                                                                                         2 need you  1 of 4 running
+ api  ? help                                                                                 2 need you  1 of 4 running
                      │
   Projects           │ Queued 0   Working              1   Needs you                2   Ready                        1
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop   D remove   esc back   b hide
 --- looks
-wxxxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwAuAuuuuAuuuAwqwqqwqwqqqqqqqw
+wxxxwyCyyyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwAuAuuuuAuuuAwqwqqwqwqqqqqqqw
 .....................B..................................................................................................
 ..vvvvvvvv...........B.eeeeee.e...ccccccc..............c...mmmmm.mmm................m...ggggg........................g..
 .....................B.dddddddd...bbbbbbbbbbbbbbbbbbbbbb...llllllllllllllllllllllllll...ffffffffffffffffffffffffffffff..

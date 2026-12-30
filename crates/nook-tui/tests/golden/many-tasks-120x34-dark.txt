@@ -1,4 +1,4 @@
- app                                                                                        16 need you  8 of 4 running
+ app  ? help                                                                                16 need you  8 of 4 running
                      │
   Projects           │ Queued         8   Working         8   Needs you ↑3           16   Ready                      8
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   n new
 --- looks
-opppooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooosllsllllslllsogoggogogggggggo
+opppoqzqqqqqqoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooosllsllllslllsogoggogogggggggo
 .....................m..................................................................................................
 ..nnnnnnnn...........m.ffffff.........f...bbbbbbb.........b...yyyyy.yyy.ee...........yy...jjjjj......................j..
 .....................m.eeeeeeeeeeeeeeee...aaaaaaaaaaaaaaaaa...xxxxxxxxxxxxxxxxxxxxxxxxx...iiiiiiiiiiiiiiiiiiiiiiiiiiii..

@@ -36,7 +36,7 @@ fn the_head_has_the_project_what_needs_the_user_and_what_runs() {
     let head = lines(&mut app, 100, 30).remove(0);
 
     let said: Vec<&str> = head.split_whitespace().collect();
-    assert_eq!(said.join(" "), "app 2 need you 1 of 4 running");
+    assert_eq!(said.join(" "), "app ? help 2 need you 1 of 4 running");
 }
 
 #[test]

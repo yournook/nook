@@ -1,4 +1,4 @@
- app                                                                                  nothing needs you  0 of 4 running
+ app  ? help                                                                          nothing needs you  0 of 4 running
                      │
   Projects           │ Queued         1   Working         0   Needs you               0   Ready                      0
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   t resume   T retry         claude  ! limit reached, no agent can work until 11:00
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkeeeeeeekeeeeekeeekkekeekekeeeeeeek
+klllkmtmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkeeeeeeekeeeeekeeekkekeekekeeeeeeek
 .....................i..................................................................................................
 ..jjjjjjjj...........i.dddddd.........d...bbbbbbb.........b...rrrrr.rrr...............r...hhhhh......................h..
 .....................i.cccccccccccccccc...aaaaaaaaaaaaaaaaa...qqqqqqqqqqqqqqqqqqqqqqqqq...gggggggggggggggggggggggggggg..

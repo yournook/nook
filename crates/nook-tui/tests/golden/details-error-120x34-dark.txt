@@ -1,4 +1,4 @@
- app                                                                                         4 need you  3 of 4 running
+ app  ? help                                                                                 4 need you  3 of 4 running
                      │
   Pr┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ? ━ ✕ ━┓ 1
     ┃ ! agent ─ · gates ─ ? you ─ · PR                                  t lets the agent go on in its conversation ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   t resume   i talk…   T retry   n new
 --- looks
-rfffrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrnrnnrnrnnnnnnnr
+rfffrshsggggsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrnrnnrnrnnnnnnnr
 .....................b..................................................................................................
 ..eezz.A.AA.A..AAAA.AAAAAA.AA.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.kkkk.kk.k.kk.zxGxzxyxzz.d..
 ....z.A.AAAAA.q.k.kkkkk.q.D.DDD.q.k.kk..................................k.kkkk.kkk.kkkkk.kk.kk.kk.kkk.kkkkkkkkkkkk.zcc..

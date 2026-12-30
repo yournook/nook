@@ -747,12 +747,13 @@ fn without_the_row_of_keys_the_list_has_the_keys_in_use_and_they_work() {
 #[test]
 fn a_click_on_a_button_does_the_same_as_its_changed_key() {
     let mut app = board();
-    set(&mut app, "approve = \"ctrl+y\"\nreject = []");
+    set(&mut app, "approve = \"ctrl+y\"\nreject = []\nhelp = \"f1\"");
     let shown = screen(&mut app, LARGE);
     let rows: Vec<&str> = shown.lines().collect();
     for (action, text) in [
         (KeyAction::Approve, " ctrl+y approve "),
         (KeyAction::Reject, " reject "),
+        (KeyAction::Help, " f1 help "),
     ] {
         let place = app.hits.place(&Does::Action(action)).unwrap();
         let row: Vec<char> = rows[usize::from(place.y)].chars().collect();

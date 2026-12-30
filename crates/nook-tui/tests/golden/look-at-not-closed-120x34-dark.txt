@@ -1,4 +1,4 @@
- app                                                                                         1 need you  0 of 4 running
+ app  ? help                                                                                 1 need you  0 of 4 running
                      │
   Pr┏━ 1 of 1  Task number 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                        `nook task clean 12` tries at once to close the task ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   n new
 --- looks
-rfffrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatroroororooooooor
+rfffrshsggggsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatroroororooooooor
 .....................b..................................................................................................
 ..eeyy.z.zz.z..zzzz.zzzzzz.zz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.kkkk.kk.k.kk.ywDwywxwyy.d..
 ....y.m.mmmmm.q.m.mmmmm.q.k.kkk.q.z.zz........................kkkkk.kkkk.kkkkk.kkk.kkkkk.kk.kkkk.kk.kkkkk.kkk.kkkk.ycc..

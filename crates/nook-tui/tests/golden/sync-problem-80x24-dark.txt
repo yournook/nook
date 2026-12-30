@@ -1,4 +1,4 @@
- app                                                 6 need you  4 of 4 running
+ app  ? help                                         6 need you  4 of 4 running
  ! issues last read 40s ago: gh: could not resolve host             S read now
  Needs you 6
  ▌? 18 ─ sync #52 Add rate limiting to t… Specs are app… +4 · issue: closed 12m
@@ -23,7 +23,7 @@
 
   space more   enter open   i talk…   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllpipiiiipiiiplflfflflfffffffl
+lmmmlnvnnnnnnlllllllllllllllllllllllllllllllllllllllpipiiiipiiiplflfflflfffffffl
 .q.qqqqqq.qqqq.qqqq.qqq.qqqq.qqq.qqqqq.qqq.qqqqqqq.qqqq............nvnnnnnnnnnn.
 .ttttt.ttt.d....................................................................
 nuvnggnknggggngggnooonoooonoooooooonoonoonuuuuunuuunuuuunuununuuuuuunuuuuuungggn

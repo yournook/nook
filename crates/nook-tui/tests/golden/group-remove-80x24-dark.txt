@@ -1,4 +1,4 @@
- shop group of 2                                     8 need you  5 of 8 running
+ shop group of 2  ? help                             8 need you  5 of 8 running
                      │
   Projects           │ rate limiting to … Specs are approved by humans +4   12m
                      │te the API client … lint: passed before, exit code 1… 50m
@@ -23,7 +23,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   z fold   D remove   esc back
 --- looks
-mnnnnmgggggmggmgmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrkrkkkkrkkkrmgmggmgmgggggggm
+mnnnnmgggggmggmgmpvppppppmmmmmmmmmmmmmmmmmmmmmmmmmmmrkrkkkkrkkkrmgmggmgmgggggggm
 mmmmmmmmmmmmmmmmmmmmmu..........................................................
 mmllllllllmmmmmmmmmmmu.cccc.cccccccc.cc.c.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
 mmmmmmmmmmmmmmmmmmmmmucc.ccc.ccc.cccccc.c.eeeee.eeeeee.eeeeeee.eeee.eeee.ee.aaa.

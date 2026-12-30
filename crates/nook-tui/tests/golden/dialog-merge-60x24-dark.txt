@@ -1,4 +1,4 @@
- app                             5 need you  4 of 4 running
+ app  ? help                     5 need you  4 of 4 running
  ┏━ ✓  Delete accounts never co… ━━ task 12 · 2h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR           m merges it ┃
  ┃╭─ Merge pull request #40? ──────────────────────── ✕ ─╮┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   m merge   i talk…   n new
 --- looks
-obbbooooooooooooooooooooooooooooqaqaaaaqaaaqokokkokokkkkkkko
+obbbopdpccccpoooooooooooooooooooqaqaaaaqaaaqokokkokokkkkkkko
 .gg.h..hhhhhh.hhhhhhhh.hhhhh.hhh.gg.eeee.ee.e.ee.gvyvgvwvgg.
 .g.g.ggggg.n.g.ggggg.n.e.eee.n.g.gg...........e.eeeeee.ee.g.
 .giitjjjjjtjjjjtjjjjjjjtjjjjtiiiiiiiiiiiiiiiiiiiiiiiivwviig.

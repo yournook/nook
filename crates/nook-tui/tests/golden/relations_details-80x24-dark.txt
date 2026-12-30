@@ -1,4 +1,4 @@
- app                                                 1 need you  1 of 4 running
+ app  ? help                                         1 need you  1 of 4 running
  ┏━ ·  Move the settings ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 40s ━ ? ━ ✕ ━┓
  ┃ · agent ─ · gates ─ · you ─ · PR       next: the agent, once they are done ┃
  ┃ · waiting  waits for task 2 (running)                       tab next task  ┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   i talk…   n new
 --- looks
-mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .gg.h..hhhh.hhh.hhhhhhhh.gggggggggggggggggggggggggggggg.gggg.g.g.ggg.gqsqgqrqgg.
 .g.g.ggggg.l.g.ggggg.l.g.ggg.l.g.gg.......ggggg.ggg.gggggg.gggg.gggg.ggg.gggg.g.
 .gpipiiiiiiippppppppppppppppppppppppppppppppppppppppppppppppppqsssqqqqqqqqqqqpg.

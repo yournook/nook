@@ -1,4 +1,4 @@
- app                                                                                         6 need you  4 of 4 running
+ app  ? help                                                                                 6 need you  4 of 4 running
                      │
   Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
@@ -24,7 +24,7 @@
   + add a project    │
   space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-tgggttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtqtqqtqtqqqqqqqt
+tgggtuiuhhhhutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtqtqqtqtqqqqqqqt
 .....................b..................................................................................................
 ..eeFF.G.GG.G..GGG.GGGG.GGGGGGGG.GG.GGG.GGGGG.GGGGGGGG.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.llll.ll.l.lll.FBKBFBCBFF.d..
 ....F.n.nnnnn.s.D.DDDDD.s.G.GGG.s.l.ll.............................................lllllll.llll.lll.llll.llll.llll.Fcc..

@@ -1,4 +1,4 @@
- app                                                                                  nothing needs you  1 of 4 running
+ app  ? help                                                                          nothing needs you  1 of 4 running
                      │
   Pr┏━ ·  Sort the results by date ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 2m ━ ? ━ ✕ ━┓ 0
     ┃ ✓ agent ─ · gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   s stop   n new
 --- looks
-weeewwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwssssssswssssswssswwswsswswsssssssw
+weeewxgxffffxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwssssssswssssswssswwswsswswsssssssw
 .....................a..................................................................................................
 ..ddjj.k..kkkk.kkk.kkkkkkk.kk.kkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.mmmm.mm.m.mm.jACAjABAjj.c..
 ....j.p.ppppp.v.m.mmmmm.v.m.mmm.v.m.mm.............................................mmmmm.mmmm.mm.mmmmmmmm.mm.mmmmm.jbb..

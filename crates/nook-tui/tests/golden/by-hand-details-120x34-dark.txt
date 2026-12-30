@@ -1,4 +1,4 @@
- app                                                                                         1 need you  0 of 4 running
+ app  ? help                                                                                 1 need you  0 of 4 running
                      │
   Pr┏━ 1 of 1  Task number 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 3m ━ ? ━ ✕ ━┓ 0
     ┃ ✓ agent ─ ! gates ─ ? you ─ · PR                                  t lets the agent go on in its conversation ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   t resume   i talk…   T retry   n new
 --- looks
-tfffttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
+tffftuhuggggutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
 .....................b..................................................................................................
 ..eeBB.C.CC.C..CCCC.CCCCCC.CC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.kkkk.kk.k.kk.BzIzBzAzBB.d..
 ....B.m.mmmmm.s.C.CCCCC.s.F.FFF.s.k.kk..................................k.kkkk.kkk.kkkkk.kk.kk.kk.kkk.kkkkkkkkkkkk.Bcc..

@@ -7,7 +7,7 @@ A project is in one group at most, and a group holds no other groups. A group ne
 The board of the group `shop`, with the projects `app` and `api` under it in the list:
 
 ```text
- shop group of 2                                                                             8 need you  5 of 8 running
+ shop group of 2  ? help                                                                     8 need you  5 of 8 running
                      │
   Projects           │ Queued         1   Working         5   Needs you               8   Ready                      3
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────

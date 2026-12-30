@@ -1,4 +1,4 @@
- app                                                                                         6 need you  4 of 4 running
+ app  ? help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   a approve   r reject   i talk…    claude  ! limit until 11:41   codex  30% 2h10m   12% 4d3h
 --- looks
-stttsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssswowoooowooowsisiisisiiiiiiis
+stttsuCuuuuuussssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssswowoooowooowsisiisisiiiiiiis
 .....................p..................................................................................................
 ..rrrrrrrr...........p.hhhhhh.........h...bbbbbbb.........b...yyyyy.yyy...............y...lllll......................l..
 .....................p.gggggggggggggggg...aaaaaaaaaaaaaaaaa...xxxxxxxxxxxxxxxxxxxxxxxxx...kkkkkkkkkkkkkkkkkkkkkkkkkkkk..

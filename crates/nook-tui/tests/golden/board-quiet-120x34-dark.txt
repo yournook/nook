@@ -1,4 +1,4 @@
- app                                                                                         6 need you  4 of 4 running
+ app  ? help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         3   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   s stop   n new
 --- looks
-pqqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
+pqqqprzrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................
 ..oooooooo...........n.gggggg.........g...bbbbbbb.........b...xxxxx.xxx...............x...kkkkk......................k..
 .....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaa...wwwwwwwwwwwwwwwwwwwwwwwww...jjjjjjjjjjjjjjjjjjjjjjjjjjjj..

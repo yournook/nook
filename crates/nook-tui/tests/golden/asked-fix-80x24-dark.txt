@@ -1,4 +1,4 @@
- app                                                 6 need you  4 of 4 running
+ app  ? help                                         6 need you  4 of 4 running
  ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
  ┃ ✓ ready  every check passed                                 tab next task  ┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   p pull request   i talk…   n new
 --- looks
-nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
+nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ii.j..jjj.jjj.jjj.jjjjjj.jj.jjj.jjjjjj.iiiiiiiiiiiiiii.gggg.gg.g.gg.irtrirsrii.
 .i.i.iiiii.m.i.iiiii.m.g.ggg.m.g.gg......................ggggg.g.gggg.ggggggg.i.
 .iqkqkkkkkqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqrtttrrrrrrrrrrrqi.

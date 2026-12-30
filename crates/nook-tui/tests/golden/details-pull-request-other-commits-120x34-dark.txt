@@ -1,4 +1,4 @@
- app                                                                                         5 need you  4 of 4 running
+ app  ? help                                                                                 5 need you  4 of 4 running
                      │
   Pr┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 3
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                           O opens GitHub, to merge it there ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   n new
 --- looks
-yhhhyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAyuyuuyuyuuuuuuuy
+yhhhyzkziiiizyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAyuyuuyuyuuuuuuuy
 .....................b..................................................................................................
 ..ffqq.r..rrrrrr.rrrrrrrr.rrrrr.rrrrrrrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.nnnn.nn.n.nn.qDGDqDEDqq.d..
 ....q.q.qqqqq.x.q.qqqqq.x.n.nnn.x.F.FF...........................................n.nnnnn.nnnnnnn.nn.nnnnn.nn.nnnnn.qcc..

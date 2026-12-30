@@ -1,4 +1,4 @@
- on deploy@build-server-17.… · app                                                         6 need you  4 of 4 running
+ on deploy@build-server-17.… · app  ? help                                                 6 need you  4 of 4 running
   deploy@build-serve…│
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                    2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   n new
 --- looks
-qiiqccccccccccccccccccccccccqiqrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqiqiiqiqiiiiiiiq
+qiiqccccccccccccccccccccccccqiqrrrqsBssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqiqiiqiqiiiiiiiq
 ..bbbbbbbbbbbbbbbbbbbo................................................................................................
 ..pppppppp...........o.hhhhhh.........h...bbbbbbb.........b...zzzzz.zzz...............z...lllll....................l..
 .....................o.gggggggggggggggg...aaaaaaaaaaaaaaaaa...yyyyyyyyyyyyyyyyyyyyyyyyy...kkkkkkkkkkkkkkkkkkkkkkkkkk..

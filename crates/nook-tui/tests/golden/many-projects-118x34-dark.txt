@@ -1,4 +1,4 @@
- project-9                                                                                 0 need you  1 of 4 running
+ project-9  ? help                                                                         0 need you  1 of 4 running
                      │
   Projects           │ Queued 0   Working             1   Needs you               0   Ready                        1
                      │ ────────   ─────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   s stop   n new
 --- looks
-opppppppppooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooogoggggogggoogoggogogggggggo
+oppppppppporwrrrrrroooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooogoggggogggoogoggogogggggggo
 .....................m................................................................................................
 ..nnnnnnnn...........m.ffffff.f...bbbbbbb.............b...vvvvv.vvv...............v...jjjjj........................j..
 .....................m.eeeeeeee...aaaaaaaaaaaaaaaaaaaaa...uuuuuuuuuuuuuuuuuuuuuuuuu...iiiiiiiiiiiiiiiiiiiiiiiiiiiiii..

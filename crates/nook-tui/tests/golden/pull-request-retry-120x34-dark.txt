@@ -1,4 +1,4 @@
- app                  ╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮d you  4 of 4 running
+ app  ? help          ╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮d you  4 of 4 running
                      ││ push      nook/11 to yournook/app, 2 commits                             │
   Projects           ││ into      main                                                           │                   2
                      ││                                                                          │────────────────────
@@ -33,7 +33,7 @@
   + add a project    │╰──────────────────────────────────────────────────────────────────────────╯
   space more   enter open   p pull request   i talk…   n new
 --- looks
-opppooooooooooooooooooggohhhhohohhhhohhhhhhhohhhohhhhohhhogggggggggggggggggggggggggggggggggggqrqggkskkksococcococcccccco
+opppoqtqqqqqqoooooooooggohhhhohohhhhohhhhhhhohhhohhhhohhhogggggggggggggggggggggggggggggggggggqrqggkskkksococcococcccccco
 .....................lgoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooog......................
 ..mmmmmmmm...........lgoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooog...................f..
 .....................lgoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooogeeeeeeeeeeeeeeeeeeee..

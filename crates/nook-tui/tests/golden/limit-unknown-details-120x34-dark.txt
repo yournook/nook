@@ -1,4 +1,4 @@
- app                                                                                         1 need you  0 of 4 running
+ app  ? help                                                                                 1 need you  0 of 4 running
                      │
   Pr┏━ 1 of 1  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 1 · 1m ━ ? ━ ✕ ━┓ 0
     ┃ ! agent ─ · gates ─ ? you ─ · PR          t once the limit is over, lets the agent go on in its conversation ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   t resume   i talk…   T retry   n new
 --- looks
-sfffssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaausosoososooooooos
+sfffsthtggggtsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaausosoososooooooos
 .....................b..................................................................................................
 ..eeAA.B.BB.B..BBBB.BBB.BBBBBB.BBBBBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.kkkk.k.k.kk.AyHyAyzyAA.d..
 ....A.B.BBBBB.r.k.kkkkk.r.E.EEE.r.k.kk..........k.kkkk.kkk.kkkkk.kk.kkkkk.kkkk.kkk.kkkkk.kk.kk.kk.kkk.kkkkkkkkkkkk.Acc..

@@ -1,4 +1,4 @@
- app                                                                                         4 need you  4 of 4 running
+ app  ? help                                                                                 4 need you  4 of 4 running
                      │
   Pr┏━ 1 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 10m ━ ? ━ ✕ ━┓ 1
     ┃ ? agent ─ · gates ─ · you ─ · PR                                i shows the agent, so that you can answer it ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   s stop   n new
 --- looks
-rfffrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrnrnnrnrnnnnnnnr
+rfffrshsggggsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrnrnnrnrnnnnnnnr
 .....................b..................................................................................................
 ..eeyy.z.zz.z..zzzz.zzzzzz.zz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.kkkk.kk.k.kkk.ywCwywxwyy.d..
 ....y.z.zzzzz.q.k.kkkkk.q.k.kkk.q.k.kk................................k.kkkkk.kkk.kkkkkk.kk.kkkk.kkk.kkk.kkkkkk.kk.ycc..

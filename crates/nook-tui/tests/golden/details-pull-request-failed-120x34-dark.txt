@@ -1,4 +1,4 @@
- app                                                                                         6 need you  4 of 4 running
+ app  ? help                                                                                 6 need you  4 of 4 running
                      │
   Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                   f gives the agent what is wrong, with the end of the logs ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   f fix   i talk…   n new
 --- looks
-vgggvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
+vgggvwiwhhhhwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
 .....................b..................................................................................................
 ..eeEE.F.FF.F..FFFFFF.FFFFFFFF.FFFFF.FFFFFFFFF.EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.llll.ll.l.ll.EBJBEBCBEE.d..
 ....E.o.ooooo.u.o.ooooo.u.l.lll.u.F.FF...................l.lllll.lll.lllll.llll.ll.llllll.llll.lll.lll.ll.lll.llll.Ecc..

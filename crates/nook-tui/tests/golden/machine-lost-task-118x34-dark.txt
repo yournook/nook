@@ -1,4 +1,4 @@
- on build ! · app                                                                          6 need you  4 of 4 running
+ on build ! · app  ? help                                                                  6 need you  4 of 4 running
  No connection to build, trying again: ssh: connect to host build port 22: Operation timed out. Tasks may be out of d…
   Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           approve goes on, talk goes back ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-yvvyiiiiiyiyvygggyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAyvyvvyvyvvvvvvvy
+yvvyiiiiiyiyvygggyzjzhhhhzyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAyvyvvyvyvvvvvvvy
 .II.IIIIIIIIII.II.IIIIII.IIIIII.IIIIII.IIII.IIIIIII.II.IIII.IIIII.IIII.III.IIIIIIIII.IIIII.IIII.IIIII.III.II.III.II.II
 ..eeLL.M.MM.M..MMM.MMMM.MMMMMMMM.MM.MMM.MMMMM.MMMMMMMM.LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL.nnnn.nn.n.nnn.LFQFLFGFLL.d..
 ....L.q.qqqqq.x.I.IIIII.x.M.MMM.x.n.nn...........................................nnnnnnn.nnnn.nnn.nnnn.nnnn.nnnn.Lcc..

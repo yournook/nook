@@ -1,4 +1,4 @@
- app                                                 2 need you  1 of 4 running
+ app  ? help                                         2 need you  1 of 4 running
  N╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮
   │  Write it   From a GitHub issue                                   ctrl+t │s
   │                                                                          │m
@@ -23,7 +23,7 @@
   ╰──────────────────────────────────────────────────────────────────────────╯
   space more   enter open   i talk…   s stop   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplglgglglgggggggl
+lmmmlnsnnnnnnlllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplglgglglgggggggl
 .qbblccclcccclbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnonbb..
 ..blkiiiiikiiklnnnnnnnnnnnnnnnnnnnnnllllllllllllllllllllllllllllllllllrrrrrrlbe.
 ..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbe.

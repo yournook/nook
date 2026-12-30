@@ -1,4 +1,4 @@
- app                                                                                         1 need you  0 of 4 running
+ app  ? help                                                                                 1 need you  0 of 4 running
                      │
   Pr┏━ 1 of 1  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 1m ━ ? ━ ✕ ━┓ 0
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                            U brings the changes in and runs the gates again ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   U update   i talk…   n new
 --- looks
-vfffvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvqvqqvqvqqqqqqqv
+vfffvwhwggggwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvqvqqvqvqqqqqqqv
 .....................b..................................................................................................
 ..eeDD.E.EE.E..EEEE.EEEEEE.E.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.kkkk.k.k.kk.DBHBDBCBDD.d..
 ....D.m.mmmmm.u.m.mmmmm.u.k.kkk.u.k.kk............................k.kkkkkk.kkk.kkkkkkk.kk.kkk.kkkk.kkk.kkkkk.kkkkk.Dcc..

@@ -1,4 +1,4 @@
- app                             6 need you  4 of 4 running
+ app  ? help                     6 need you  4 of 4 running
                      │
   Projects           │limiting… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
@@ -23,7 +23,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop
 --- looks
-hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhdhddhdhdddddddh
+hiiihjpjjjjjjhhhhhhhhhhhhhhhhhhhlflfffflffflhdhddhdhdddddddh
 hhhhhhhhhhhhhhhhhhhhho......................................
 hhgggggggghhhhhhhhhhhobbbbbbbbb.ccccc.ccc.cccccccc.c.cc.aaa.
 hhhhhhhhhhhhhhhhhhhhho.bbb.bbbb.ccccc.cccccc.ccccccc.cc.aaa.

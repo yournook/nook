@@ -1,4 +1,4 @@
- app                                                 3 need you  4 of 4 running
+ app  ? help                                         3 need you  4 of 4 running
  ┏━ ⠋  Replace the hand-written date parser ━━━━━━━━━━━ task 19 · 2m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR           next: you, if anything is found ┃
  ┃ ⠋ the gates run  gate 3 of 4: test                          tab next task  ┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   i talk…   s stop   n new
 --- looks
-sbbbssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaausqsqqsqsqqqqqqqs
+sbbbstdtcccctsssssssssssssssssssssssssssssssssssssssuauaaaauaaausqsqqsqsqqqqqqqs
 .hh.i..iiiiiii.iii.iiiiiiiiiiii.iiii.iiiiii.hhhhhhhhhhh.kkkk.kk.k.kk.hwywhwxwhh.
 .h.o.ooooo.r.e.eeeee.r.k.kkk.r.k.kk...........kkkkk.kkkk.kk.kkkkkkkk.kk.kkkkk.h.
 .hvjvjjjvjjjjjvjjjvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvwyyywwwwwwwwwwwvh.

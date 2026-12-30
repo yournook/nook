@@ -1,4 +1,4 @@
- app                                                                                         4 need you  3 of 4 running
+ app  ? help                                                                                 4 need you  3 of 4 running
                      │
   Pr┏━ 2 of 4  Export the customer list as CSV ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 2m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
-vfffvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
+vfffvwhwggggwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
 .....................b..................................................................................................
 ..eeDD.E.EE.E..EEEEEE.EEE.EEEEEEEE.EEEE.EE.EEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.kkkk.kk.k.kk.DBKBDBCBDD.d..
 ....D.o.ooooo.u.E.EEEEE.u.H.HHH.u.k.kk...................k.kkkkk.kkk.kkkkk.kkkk.kk.kkkkkk.kkkk.kkk.kkk.kk.kkk.kkkk.Dcc..

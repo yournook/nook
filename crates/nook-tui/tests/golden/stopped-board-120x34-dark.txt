@@ -1,4 +1,4 @@
- app                                                                                         6 need you  4 of 4 running
+ app  ? help                                                                                 6 need you  4 of 4 running
                      │ ■ The project is stopped: the disk is full. ctrl+p and then s starts it again.
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   n new
 --- looks
-pqqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
+pqqqprArrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n.y.yyy.yyyyyyy.yy.yyyyyyyy.yyy.yyyy.yy.yyyyy.yyyyyy.yyy.yyyy.y.yyyyyy.yy.yyyyyy...................
 ..oooooooo...........n.gggggg.........g...bbbbbbb.........b...yyyyy.yyy...............y...kkkkk......................k..
 .....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaa...xxxxxxxxxxxxxxxxxxxxxxxxx...jjjjjjjjjjjjjjjjjjjjjjjjjjjj..

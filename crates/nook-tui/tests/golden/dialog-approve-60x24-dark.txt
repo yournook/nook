@@ -1,4 +1,4 @@
- app                             6 need you  4 of 4 running
+ app  ? help                     6 need you  4 of 4 running
  ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
  ┃╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   a approve   r reject   i talk…
 --- looks
-mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
 .vv.w.ww.w..www.wwww.wwwwwwww.w.vv.eeee.ee.e.eee.vszsvstsvv.
 nv.g.ggggg.l.u.uuuuu.l.w.www.l.e.ee.......................vn
 .vhhqiiiiiiiqiiiiqiiqiiiiqiiiqiqiiiiiiiiqhhhhhhhhhhhhstshhv.

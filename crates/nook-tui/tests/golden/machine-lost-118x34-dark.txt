@@ -1,4 +1,4 @@
- on build ! · app                                                                          6 need you  4 of 4 running
+ on build ! · app  ? help                                                                  6 need you  4 of 4 running
   build              │ No connection to build, trying again: ssh: connect to host build port 22: Operation timed out.…
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                    2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   n new
 --- looks
-phhpwwwwwpwphpqqqppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
+phhpwwwwwpwphpqqqprBrrrrrrpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 ..bbbbb..............n.vv.vvvvvvvvvv.vv.vvvvvv.vvvvvv.vvvvvv.vvvv.vvvvvvv.vv.vvvv.vvvvv.vvvv.vvv.vvvvvvvvv.vvvvv.vvvvv
 ..oooooooo...........n.gggggg.........g...bbbbbbb.........b...zzzzz.zzz...............z...kkkkk....................k..
 .....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaa...yyyyyyyyyyyyyyyyyyyyyyyyy...jjjjjjjjjjjjjjjjjjjjjjjjjj..

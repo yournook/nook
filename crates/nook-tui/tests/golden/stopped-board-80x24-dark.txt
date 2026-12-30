@@ -1,4 +1,4 @@
- app                                  6 need you  ●+2 elsewhere  4 of 4 running
+ app  ? help                          6 need you  ●+2 elsewhere  4 of 4 running
  ■ The project is stopped: the disk is full. ctrl+p and then s starts it again.
  Needs you 6
  ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
@@ -23,7 +23,7 @@
 
   space more   enter open   i talk…   n new
 --- looks
-lmmmlllllllllllllllllllllllllllllllllpipiiiipiiipluuuluuuuuuuuullflfflflfffffffl
+lmmmlnwnnnnnnllllllllllllllllllllllllpipiiiipiiipluuuluuuuuuuuullflfflflfffffffl
 .t.ttt.ttttttt.tt.tttttttt.ttt.tttt.tt.ttttt.tttttt.ttt.tttt.t.tttttt.tt.tttttt.
 .ttttt.ttt.d....................................................................
 nvwnggnkngggnooonoooonoooooooonoonooonooonvvvvvnvvvnvvvvvvvvnvvnvvvvvvnvvnnngggn

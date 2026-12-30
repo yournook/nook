@@ -1,4 +1,4 @@
- app                                                                                         6 need you  4 of 4 running
+ app  ? help                                                                                 6 need you  4 of 4 running
                      │
   Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                           m puts the same commit into the merge queue again ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   m merge   i talk…   n new
 --- looks
-vgggvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
+vgggvwiwhhhhwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
 .....................b..................................................................................................
 ..eeDD.E.EE.E..EEEEEE.EEEEEEEE.EEEEE.EEEEEEEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.llll.ll.l.ll.DBIBDBCBDD.d..
 ....D.o.ooooo.u.o.ooooo.u.l.lll.u.E.EE...........................l.llll.lll.llll.llllll.llll.lll.lllll.lllll.lllll.Dcc..

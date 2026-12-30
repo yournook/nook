@@ -1,4 +1,4 @@
- on deploy@build-server-17.… ! · app                                                       6 need you  4 of 4 running
+ on deploy@build-server-17.… ! · app  ? help                                               6 need you  4 of 4 running
   deploy@build-serve…│ No connection to deploy@build-server-17.…, trying again: could not reach nook on build: ssh: c…
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                    2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop   D remove   esc back   b hide
 --- looks
-yssyEEEEEEEEEEEEEEEEEEEEEEEEyEysyzzzyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyCwCwwwwCwwwCysyssysysssssssy
+yssyEEEEEEEEEEEEEEEEEEEEEEEEyEysyzzzyAHAAAAAAyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyCwCwwwwCwwwCysyssysysssssssy
 ..pppppppppppppppppppG.DD.DDDDDDDDDD.DD.DDDDDDDDDDDDDDDDDDDDDDDDD.DDDDDD.DDDDDD.DDDDD.DDD.DDDDD.DDDD.DD.DDDDDD.DDDD.DD
 ..xxxxxxxx...........G.eeeeee.........e...ccccccc.........c...nnnnn.nnn...............n...hhhhh....................h..
 .....................G.dddddddddddddddd...bbbbbbbbbbbbbbbbb...mmmmmmmmmmmmmmmmmmmmmmmmm...gggggggggggggggggggggggggg..

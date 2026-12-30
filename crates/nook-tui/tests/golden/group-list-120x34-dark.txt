@@ -1,4 +1,4 @@
- shop group of 2                                                                             8 need you  5 of 8 running
+ shop group of 2  ? help                                                                     8 need you  5 of 8 running
                      │
   Projects           │ Queued         1   Working         5   Needs you               8   Ready                      3
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   z fold   D remove   esc back   b hide
 --- looks
-vwwwwvpppppvppvpvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvztzttttztttzvpvppvpvpppppppv
+vwwwwvpppppvppvpvxBxxxxxxvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvztzttttztttzvpvppvpvpppppppv
 .....................A..................................................................................................
 ..uuuuuuuu...........A.eeeeee.........e...ccccccc.........c...mmmmm.mmm...............m...hhhhh......................h..
 .....................A.dddddddddddddddd...bbbbbbbbbbbbbbbbb...lllllllllllllllllllllllll...gggggggggggggggggggggggggggg..

@@ -1,4 +1,4 @@
- app                                                                                         1 need you  0 of 4 running
+ app  ? help                                                                                 1 need you  0 of 4 running
                      │
   Pr┏━ 1 of 1  Task number 15 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 15 · 1m ━ ? ━ ✕ ━┓ 0
     ┃ ! agent ─ · gates ─ ? you ─ · PR          t once the limit is over, lets the agent go on in its conversation ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   t resume   i talk…   T retry         claude  ! limit reached, no agent can work until 10:00
 --- looks
-tfffttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
+tffftuiuggggutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
 .....................b..................................................................................................
 ..eeBB.C.CC.C..CCCC.CCCCCC.CC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.llll.ll.l.ll.BzIzBzAzBB.d..
 ....B.C.CCCCC.s.l.lllll.s.F.FFF.s.l.ll..........l.llll.lll.lllll.ll.lllll.llll.lll.lllll.ll.ll.ll.lll.llllllllllll.Bcc..

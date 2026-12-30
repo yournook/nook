@@ -1,5 +1,5 @@
- app                                                 6 need you  4 of 4 running
- ? 3 issues wait                                                        A look
+ app  ? help                                         6 need you  4 of 4 running
+ ? 3 issues wait for you                                                A look
  Needs you 6
  ▌? 18 ─ sync #52 Add rate limiting to t… Specs are app… +4 · issue: closed 12m
   ╭─ issue #53 ────────────────────────────────────────────────────────── ✕ ─╮m
@@ -23,8 +23,8 @@
 
   space more   enter open   i talk…   n new
 --- looks
-opppooooooooooooooooooooooooooooooooooooooooooooooooskskkkkskkksoeoeeoeoeeeeeeeo
-.t.t.tttttt.tttt.......................................................qwqqqqqq.
+opppoqwqqqqqqoooooooooooooooooooooooooooooooooooooooskskkkkskkksoeoeeoeoeeeeeeeo
+.t.t.tttttt.tttt.ttt.ttt...............................................qwqqqqqq.
 .ttttt.ttt.c....................................................................
 qvwqffqlqffffqfffqrrrqrrrrqrrrrrrrrqrrqrrqvvvvvqvvvqvvvvqvvqvqvvvvvvqvvvvvvqfffq
 ..hhoiiiiioiiiohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhqrqhhc.

@@ -1,4 +1,4 @@
- app                                                                                         6 need you  4 of 4 running
+ app  ? help                                                                                 6 need you  4 of 4 running
                      │
   Pr┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 2
     ┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
@@ -33,7 +33,7 @@
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-rgggrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrprpprprpppppppr
+rgggrsishhhhsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrprpprprpppppppr
 .....................b..................................................................................................
 ..eejj.kkkkkk..k.kkkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjvzvjvwvjj.d..
 ....j.mmmmm.mmmmmmmmm.mmm.mmmmm.m.mmmmmmm.mmmm.mmm.mmm.mmmmm.mmmm.mmm.mmmmmmm......................................jcc..

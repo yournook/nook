@@ -1,4 +1,4 @@
- app                                                                                         7 need you  4 of 4 running
+ app  ? help                                                                                 7 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         4   Needs you               7   Ready                      1
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   a approve   i talk…   r reject   n new
 --- looks
-pqqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
+pqqqpryrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................
 ..oooooooo...........n.gggggg.........g...bbbbbbb.........b...wwwww.www...............w...kkkkk......................k..
 .....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaa...vvvvvvvvvvvvvvvvvvvvvvvvv...jjjjjjjjjjjjjjjjjjjjjjjjjjjj..

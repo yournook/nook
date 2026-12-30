@@ -1,4 +1,4 @@
- app                                                 2 need you  1 of 4 running
+ app  ? help                                         2 need you  1 of 4 running
  Needs you 2
  ▌? 6   Use the new parser                task 1 was dropped                40s
   ? 3   Log requests to a file            why                                1m
@@ -23,7 +23,7 @@
 
   space more   enter open   i talk…   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplglgglglgggggggl
+lmmmlnunnnnnnlllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplglgglglgggggggl
 .rrrrr.rrr.e....................................................................
 ntunhnnnooonooonooonoooooonnnnnnnnnnnnnnnnttttntntttntttttttnnnnnnnnnnnnnnnnhhhn
 ..r.e...ddd.dddddddd.dd.d.dddd............qqq................................ee.

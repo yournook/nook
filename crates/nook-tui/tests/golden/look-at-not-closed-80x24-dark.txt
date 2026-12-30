@@ -1,4 +1,4 @@
- app                                                 1 need you  0 of 4 running
+ app  ? help                                         1 need you  0 of 4 running
  ┏━ 1 of 1  Task number 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                           ┃
  ┃ ? undecided  PR #40 was merged, but the task is open                       ┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   i talk…   n new
 --- looks
-jbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
+jbbbjkdkcccckjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
 .rr.s.ss.s..ssss.ssssss.ss.rrrrrrrrrrrrrrrrrrrrrrrrrrrr.ffff.ff.f.ff.rpwprpqprr.
 kr.g.ggggg.i.g.ggggg.i.f.fff.i.s.ss...........................................rk
 .rnunuuuuuuuuunnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnr.

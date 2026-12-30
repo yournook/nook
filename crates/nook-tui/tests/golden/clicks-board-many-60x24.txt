@@ -1,5 +1,4 @@
-.aaa........................................................
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+.aaa.bbbbbbbb...............................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
@@ -19,57 +18,60 @@ rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
 ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
 tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt
 uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 ............................................................
-.vvvvvvvvvvvv.wwwwwwwwwwww.xxxxxxxxx.yyyyyyy................
+.wwwwwwwwwwww.xxxxxxxxxxxx.yyyyyyyyy.zzzzzzz................
 
 a click: projects have keys: true
   wheel: 
-b click: 
-  wheel: chosen Some(TaskId(50))
-c click: chosen Some(TaskId(100))
-  wheel: chosen Some(TaskId(50))
-d click: chosen Some(TaskId(95))
-  wheel: chosen Some(TaskId(50))
-e click: chosen Some(TaskId(90))
-  wheel: chosen Some(TaskId(50))
-f click: chosen Some(TaskId(85))
-  wheel: chosen Some(TaskId(50))
-g click: chosen Some(TaskId(80))
-  wheel: chosen Some(TaskId(50))
-h click: chosen Some(TaskId(75))
-  wheel: chosen Some(TaskId(50))
-i click: chosen Some(TaskId(70))
-  wheel: chosen Some(TaskId(50))
-j click: chosen Some(TaskId(65))
-  wheel: chosen Some(TaskId(50))
-k click: chosen Some(TaskId(60))
-  wheel: chosen Some(TaskId(50))
-l click: details of 55; pane List; item None; text from None
-  wheel: chosen Some(TaskId(50))
-m click: chosen Some(TaskId(50))
-  wheel: chosen Some(TaskId(50))
-n click: chosen Some(TaskId(45))
-  wheel: chosen Some(TaskId(50))
-o click: chosen Some(TaskId(40))
-  wheel: chosen Some(TaskId(50))
-p click: chosen Some(TaskId(35))
-  wheel: chosen Some(TaskId(50))
-q click: chosen Some(TaskId(30))
-  wheel: chosen Some(TaskId(50))
-r click: chosen Some(TaskId(25))
-  wheel: chosen Some(TaskId(50))
-s click: chosen Some(TaskId(20))
-  wheel: chosen Some(TaskId(50))
-t click: chosen Some(TaskId(15))
-  wheel: chosen Some(TaskId(50))
-u click: chosen Some(TaskId(10))
-  wheel: chosen Some(TaskId(50))
-v click: menu Some(0)
+b click: help Some(Columns)
   wheel: 
-w click: details of 55; pane List; item None; text from None
+c click: 
+  wheel: chosen Some(TaskId(50))
+d click: chosen Some(TaskId(100))
+  wheel: chosen Some(TaskId(50))
+e click: chosen Some(TaskId(95))
+  wheel: chosen Some(TaskId(50))
+f click: chosen Some(TaskId(90))
+  wheel: chosen Some(TaskId(50))
+g click: chosen Some(TaskId(85))
+  wheel: chosen Some(TaskId(50))
+h click: chosen Some(TaskId(80))
+  wheel: chosen Some(TaskId(50))
+i click: chosen Some(TaskId(75))
+  wheel: chosen Some(TaskId(50))
+j click: chosen Some(TaskId(70))
+  wheel: chosen Some(TaskId(50))
+k click: chosen Some(TaskId(65))
+  wheel: chosen Some(TaskId(50))
+l click: chosen Some(TaskId(60))
+  wheel: chosen Some(TaskId(50))
+m click: details of 55; pane List; item None; text from None
+  wheel: chosen Some(TaskId(50))
+n click: chosen Some(TaskId(50))
+  wheel: chosen Some(TaskId(50))
+o click: chosen Some(TaskId(45))
+  wheel: chosen Some(TaskId(50))
+p click: chosen Some(TaskId(40))
+  wheel: chosen Some(TaskId(50))
+q click: chosen Some(TaskId(35))
+  wheel: chosen Some(TaskId(50))
+r click: chosen Some(TaskId(30))
+  wheel: chosen Some(TaskId(50))
+s click: chosen Some(TaskId(25))
+  wheel: chosen Some(TaskId(50))
+t click: chosen Some(TaskId(20))
+  wheel: chosen Some(TaskId(50))
+u click: chosen Some(TaskId(15))
+  wheel: chosen Some(TaskId(50))
+v click: chosen Some(TaskId(10))
+  wheel: chosen Some(TaskId(50))
+w click: menu Some(0)
   wheel: 
-x click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(55) }), shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: Some(Card { space: 1, task: TaskId(55) }), project: Some(ProjectName("app")) }), leaves: false })
+x click: details of 55; pane List; item None; text from None
   wheel: 
-y click: form Some(New); asks for ["Agents"]
+y click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(55) }), shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: Some(Card { space: 1, task: TaskId(55) }), project: Some(ProjectName("app")) }), leaves: false })
+  wheel: 
+z click: form Some(New); asks for ["Agents"]
   wheel: 

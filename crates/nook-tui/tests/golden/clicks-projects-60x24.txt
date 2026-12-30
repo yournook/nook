@@ -1,47 +1,49 @@
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-dddddddddddddddddddddbcccccccccccccccccccccccccccccccccccccc
-dddddddddddddddddddddbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-eeeeeeeeeeeeeeeeeeeeebcccccccccccccccccccccccccccccccccccccc
-eeeeeeeeeeeeeeeeeeeeebcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-fffffffffffffffffffffbcccccccccccccccccccccccccccccccccccccc
-fffffffffffffffffffffbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-gggggggggggggggggggggbcccccccccccccccccccccccccccccccccccccc
-gggggggggggggggggggggbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
-hhhhhhhhhhhhhhhhhhhhhbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaiiiiiiiiajjjjjjjakkkkkkkkakkkkkkkkaaaaaaaaaaa
+aaaaabbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+eeeeeeeeeeeeeeeeeeeeecdddddddddddddddddddddddddddddddddddddd
+eeeeeeeeeeeeeeeeeeeeecdddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+fffffffffffffffffffffcdddddddddddddddddddddddddddddddddddddd
+fffffffffffffffffffffcdddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+gggggggggggggggggggggcdddddddddddddddddddddddddddddddddddddd
+gggggggggggggggggggggcdddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+hhhhhhhhhhhhhhhhhhhhhcdddddddddddddddddddddddddddddddddddddd
+hhhhhhhhhhhhhhhhhhhhhcdddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddd
+iiiiiiiiiiiiiiiiiiiiicaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaajjjjjjjjakkkkkkkallllllllallllllllaaaaaaaaaaa
 
 a click: projects have keys: false
   wheel: 
-b click: 
+b click: help Some(Projects)
+  wheel: 
+c click: 
   wheel: board api; chosen Some(TaskId(1))
-c click: projects have keys: false
-  wheel: chosen Some(TaskId(16))
 d click: projects have keys: false
+  wheel: chosen Some(TaskId(16))
+e click: projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
-e click: board api; chosen Some(TaskId(1)); projects have keys: false
+f click: board api; chosen Some(TaskId(1)); projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
-f click: board website; chosen Some(TaskId(1)); projects have keys: false
+g click: board website; chosen Some(TaskId(1)); projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
-g click: board docs; chosen None; projects have keys: false
+h click: board docs; chosen None; projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
-h click: project form true; asks for ["Repositories"]
+i click: project form true; asks for ["Repositories"]
   wheel: board api; chosen Some(TaskId(1))
-i click: asks for ["Lead"]
+j click: asks for ["Lead"]
   wheel: 
-j click: project form true; asks for ["Repositories"]
+k click: project form true; asks for ["Repositories"]
   wheel: 
-k click: project form true
+l click: project form true
   wheel: 

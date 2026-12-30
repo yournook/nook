@@ -1,4 +1,4 @@
- app                                                 3 need you  0 of 4 running
+ app  ? help                                         3 need you  0 of 4 running
  Needs you 3
  ▌? 14  Task number 14                    the branch was rewritten · protec… 1m
   ✗ 15  Task number 15                    2 newer commits · test: exit code… 5m
@@ -23,7 +23,7 @@
 
   space more   enter open   i talk…   n new
 --- looks
-ghhhggggggggggggggggggggggggggggggggggggggggggggggggkfkffffkfffkgcgccgcgcccccccg
+ghhhgipiiiiiigggggggggggggggggggggggggggggggggggggggkfkffffkfffkgcgccgcgcccccccg
 .nnnnn.nnn.b....................................................................
 iopiddiijjjjijjjjjjijjiiiiiiiiiiiiiiiiiiiioooiooooooioooioooooooooioioooooooiddi
 ..m.bb..aaaa.aaaaaa.aa....................l.lllll.lllllll.l.lllll.llll.lllll.bb.

@@ -1,4 +1,4 @@
- nook
+ nook  ? help
                      │
   Projects           │
                      │
@@ -39,7 +39,7 @@
   + add a project    │
   n add   space keys
 --- looks
-deeeeddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+deeeedfhffffffdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 .....................g..........................................................................................................................................
 ..cccccccc...........g..........................................................................................................................................
 .....................g..........................................................................................................................................

@@ -44,8 +44,8 @@ pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
     let place = { app.names(space) }.map_or_default(|name| format!(" in {}", one_line(&name)));
     let count = match waiting(sync).len() {
         0 => String::new(),
-        1 => format!("? 1 issue waits{place}"),
-        count => format!("? {count} issues wait{place}"),
+        1 => format!("? 1 issue waits for you{place}"),
+        count => format!("? {count} issues wait for you{place}"),
     };
     let ago = { sync.last_read }.map(|read| format!("read {} ago", age(read, app.clock)));
     // The list of those that get no task is as old as the last reading, so a newer problem goes

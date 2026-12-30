@@ -1,4 +1,4 @@
- on build · app                                                                                                                      6 need you  4 of 4 running
+ on build · app  ? help                                                                                                              6 need you  4 of 4 running
   build              │
   Projects           │ Queued                 1   Working                        4   Needs you                              6   Ready                        2
                      │ ────────────────────────   ────────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
@@ -39,7 +39,7 @@
   + add a project    │
   space more   enter open   i talk…   n new
 --- looks
-qiiqcccccqiqrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqiqiiqiqiiiiiiiq
+qiiqcccccqiqrrrqsBssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqiqiiqiqiiiiiiiq
 ..bbbbb..............o..........................................................................................................................................
 ..pppppppp...........o.hhhhhh.................h...bbbbbbb........................b...zzzzz.zzz..............................z...lllll........................l..
 .....................o.gggggggggggggggggggggggg...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy...kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk..

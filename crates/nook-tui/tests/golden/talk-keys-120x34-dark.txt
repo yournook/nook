@@ -1,4 +1,4 @@
- app                                                                                         5 need you  5 of 4 running
+ app  ? help                                                                                 5 need you  5 of 4 running
                      │
   Pr┏━ ⠋  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
     ┃ ⠋ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
@@ -33,7 +33,7 @@
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   space more   enter open   i talk…   s stop   n new
 --- looks
-AgggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACaCaaaaCaaaCAvAvvAvAvvvvvvvA
+AgggABiBhhhhBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACaCaaaaCaaaCAvAvvAvAvvvvvvvA
 .....................b..................................................................................................
 ..eeyy.z..zzz.zzzz.zzzzzzzz.zz.zzz.zzzzz.zzzzzzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.ssss.ss.s.sss.s.s.ss.yGLGyGHGyy.d..
 ....y.p.ppppp.x.s.sssss.x.s.sss.x.s.ss.............................................................sssss.sss.sssss.ycc..

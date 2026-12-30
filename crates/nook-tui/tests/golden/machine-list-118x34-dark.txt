@@ -1,4 +1,4 @@
- on build · app                                                                            6 need you  4 of 4 running
+ on build · app  ? help                                                                    6 need you  4 of 4 running
   build              │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                    2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop   D remove   esc back   b hide
 --- looks
-zttzqqqqqztzAAAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzDxDxxxxDxxxDztzttztztttttttz
+zttzqqqqqztzAAAzBFBBBBBBzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzDxDxxxxDxxxDztzttztztttttttz
 ..ppppp..............E................................................................................................
 ..yyyyyyyy...........E.eeeeee.........e...ccccccc.........c...nnnnn.nnn...............n...hhhhh....................h..
 .....................E.dddddddddddddddd...bbbbbbbbbbbbbbbbb...mmmmmmmmmmmmmmmmmmmmmmmmm...gggggggggggggggggggggggggg..

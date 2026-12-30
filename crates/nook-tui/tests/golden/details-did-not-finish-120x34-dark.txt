@@ -1,4 +1,4 @@
- app                                                                                         4 need you  3 of 4 running
+ app  ? help                                                                                 4 need you  3 of 4 running
                      │
   Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
-ufffuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuwawaaaawaaawuquqququqqqqqqqu
+ufffuvhvggggvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuwawaaaawaaawuquqququqqqqqqqu
 .....................b..................................................................................................
 ..eeCC.D.DD.D..DDDD.DDDDDD.DD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.kkkk.kk.k.kkk.CAJACABACC.d..
 ....C.n.nnnnn.t.D.DDDDD.t.G.GGG.t.k.kk...................k.kkkkk.kkk.kkkkk.kkkk.kk.kkkkkk.kkkk.kkk.kkk.kk.kkk.kkkk.Ccc..

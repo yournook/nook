@@ -1,5 +1,5 @@
- app                                                 6 need you  4 of 4 running
- ? 3 issues wait                                                        A look
+ app  ? help                                         6 need you  4 of 4 running
+ ? 3 issues wait for you                                                A look
  Needs you 6
  ▌? 18 ─ sync #52 Add rate limiting to t… Specs are app… +4 · issue: closed 12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
@@ -23,8 +23,8 @@
 
   space more   enter open   i talk…   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllpipiiiipiiiplflfflflfffffffl
-.t.t.tttttt.tttt.......................................................nvnnnnnn.
+lmmmlnvnnnnnnlllllllllllllllllllllllllllllllllllllllpipiiiipiiiplflfflflfffffffl
+.t.t.tttttt.tttt.ttt.ttt...............................................nvnnnnnn.
 .ttttt.ttt.d....................................................................
 nuvnggnknggggngggnooonoooonoooooooonoonoonuuuuunuuunuuuunuununuuuuuunuuuuuungggn
 ..t.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.sssss.ssssss.sssssss.ssss.ssss.ss.ddd.

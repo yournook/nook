@@ -1,4 +1,4 @@
- app                                                                                         7 need you  4 of 4 running
+ app  ? help                                                                                 7 need you  4 of 4 running
                      │
   Pr┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   a approve   i talk…   r reject   n new
 --- looks
-vgggvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
+vgggvwiwhhhhwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
 .....................b..................................................................................................
 ..eeCC.D.DD.D..DDD.DDD.DDD.DDDDDD.DD.DDD.DDDDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.mmmm.mm.m.mm.CAFACABACC.d..
 ....C.o.ooooo.u.o.ooooo.u.D.DDD.u.m.mm.............................................mmmmmmm.mmmm.mmm.mmmm.mmmm.mmmm.Ccc..

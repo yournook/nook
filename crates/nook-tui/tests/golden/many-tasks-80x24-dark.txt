@@ -1,4 +1,4 @@
- app                                                16 need you  8 of 4 running
+ app  ? help                                        16 need you  8 of 4 running
  Needs you 16
   ✗ 40  Task number 40                    because of the test                1h
   ✗ 35  Task number 35                    because of the test               56m
@@ -23,7 +23,7 @@
 
   space more   enter open   i talk…   n new
 --- looks
-ghhhgggggggggggggggggggggggggggggggggggggggggggggggkffkffffkfffkgdgddgdgdddddddg
+ghhhgiqiiiiiiggggggggggggggggggggggggggggggggggggggkffkffffkfffkgdgddgdgdddddddg
 .ppppp.ppp.cc...................................................................
 ..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll................cc.
 ..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll...............ccc.

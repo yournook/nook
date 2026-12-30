@@ -1,4 +1,4 @@
- app                                                                                  nothing needs you  1 of 4 running
+ app  ? help                                                                          nothing needs you  1 of 4 running
                      │
   Projects           │ Queued         2   Working         1   Needs you               0   Ready                      0
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   s stop   n new
 --- looks
-mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgggggggmgggggmgggmmgmggmgmgggggggm
+mnnnmosoooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgggggggmgggggmgggmmgmggmgmgggggggm
 .....................k..................................................................................................
 ..llllllll...........k.ffffff.........f...bbbbbbb.........b...rrrrr.rrr...............r...jjjjj......................j..
 .....................k.eeeeeeeeeeeeeeee...aaaaaaaaaaaaaaaaa...qqqqqqqqqqqqqqqqqqqqqqqqq...iiiiiiiiiiiiiiiiiiiiiiiiiiii..

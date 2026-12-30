@@ -1,4 +1,4 @@
- app                                                                                  nothing needs you  0 of 4 running
+ app  ? help                                                                          nothing needs you  0 of 4 running
                      │
   Pr┏━ ✓  Task number 24 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 24 · 5m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✓ gates ─ ✓ you ─ · PR                                                        next: a pull request ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   p pull request   i talk…   n new
 --- looks
-vfffvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvqqqqqqqvqqqqqvqqqvvqvqqvqvqqqqqqqv
+vfffvwhwggggwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvqqqqqqqvqqqqqvqqqvvqvqqvqvqqqqqqqv
 .....................a..................................................................................................
 ..eemm.n..nnnn.nnnnnn.nn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.kkkk.kk.k.kk.mAEAmABAmm.c..
 ....m.m.mmmmm.u.m.mmmmm.u.m.mmm.u.k.kk........................................................kkkkk.k.kkkk.kkkkkkk.mbb..

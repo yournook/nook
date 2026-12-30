@@ -1,4 +1,4 @@
- app                                                                                                                                 6 need you  4 of 4 running
+ app  ? help                                                                                                                         6 need you  4 of 4 running
                      │
   Projects           │ Queued                 1   Working                        4   Needs you                              6   Ready                        2
                      │ ────────────────────────   ────────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
@@ -39,7 +39,7 @@
   + add a project    │
   space more   enter open   a approve   r reject   i talk…   n new                                                               claude  ! 85% 3h41m   49% 1d8h
 --- looks
-pqqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
+pqqqprBrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..........................................................................................................................................
 ..oooooooo...........n.gggggg.................g...bbbbbbb........................b...yyyyy.yyy..............................y...kkkkk........................k..
 .....................n.ffffffffffffffffffffffff...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...jjjjjjjjjjjjjjjjjjjjjjjjjjjjjj..

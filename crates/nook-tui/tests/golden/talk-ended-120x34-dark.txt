@@ -1,4 +1,4 @@
- app                                                                                         5 need you  5 of 4 running
+ app  ? help                                                                                 5 need you  5 of 4 running
                      │
   Pr┏━ ⠋  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 4s ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   s stop   n new
 --- looks
-CgggCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEaEaaaaEaaaECyCyyCyCyyyyyyyC
+CgggCDiDhhhhDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEaEaaaaEaaaECyCyyCyCyyyyyyyC
 .....................b..................................................................................................
 ..eeqq.r..rrrr.rrrrrr.rr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.tttt.tt.t.tt.qILIqIJIqq.d..
 ....q.v.vvvvv.A.p.ppppp.A.t.ttt.A.t.tt.............................................ttttt.tttt.tt.tttttttt.tt.ttttt.qcc..

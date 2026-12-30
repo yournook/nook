@@ -1,4 +1,4 @@
- on build ! · app                 6 need you  ●+2 elsewhere
+ on build ! · app  ? help         6 need you  ●+2 elsewhere
  No connection to build, trying again: ssh: connect to host…
  Needs you 6
  ▌? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
@@ -23,7 +23,7 @@
 
   space more   enter open   i talk…   n new
 --- looks
-lfflssssslslflmmmllllllllllllllllpipiiiipiiiplvvvlvvvvvvvvvl
+lfflssssslslflmmmlnxnnnnnnlllllllpipiiiipiiiplvvvlvvvvvvvvvl
 .rr.rrrrrrrrrr.rr.rrrrrr.rrrrrr.rrrrrr.rrrr.rrrrrrr.rr.rrrrr
 .uuuuu.uuu.d................................................
 nwxnggnkngggnooonoooonooooooooonwwwwwnwwwnwwwwwwwwnwnwwngggn

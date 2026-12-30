@@ -1,4 +1,4 @@
- app                                                 1 need you  1 of 4 running
+ app  ? help                                         1 need you  1 of 4 running
  Needs you 1
   ✗ 6   Sort the export                   checks failed · 1 waits        before
  Working 1
@@ -23,7 +23,7 @@
 
   space more   enter open   i talk…   n new
 --- looks
-jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjejeejejeeeeeeej
+jkkkjlrlllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjejeejejeeeeeeej
 .qqqqq.qqq.c....................................................................
 ..p.c...bbbb.bbb.bbbbbb...................oooooo.oooooo.o.o.ooooo........aaaaaa.
 .aaaaaaa.c......................................................................

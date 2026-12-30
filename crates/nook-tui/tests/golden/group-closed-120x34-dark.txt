@@ -1,4 +1,4 @@
- shop group of 2                                                                             8 need you  5 of 8 running
+ shop group of 2  ? help                                                                     8 need you  5 of 8 running
                      │
   Pr┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 3
     ┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-rggggrppppprpprprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrprpprprpppppppr
+rggggrppppprpprprsishhhhsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrprpprprpppppppr
 .....................b..................................................................................................
 ..eejj.kkkkkk..k.kkkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjvxvjvwvjj.d..
 ....j.lllll.lllllllll.lll.lllll.l.lllllll.llll.lll.lll.lllll.llll.lll.lllllll......................................jcc..

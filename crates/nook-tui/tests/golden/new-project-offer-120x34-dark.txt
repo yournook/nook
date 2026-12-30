@@ -1,4 +1,4 @@
- shop                                                                                             0 need you  0 running
+ shop  ? help                                                                                     0 need you  0 running
                      │
   Projects           │╭─ Try the gates? ───────────────────────────────────────────────────── ✕ ─╮
                      ││ Added shop.                                                              │
@@ -33,7 +33,7 @@
   + add a project    │
   space more   i talk…   n new
 --- looks
-mnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmemeeeemeeemmemeeeeeeem
+mnnnnmosoooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmemeeeemeeemmemeeeeeeem
 .....................j..................................................................................................
 ..kkkkkkkk...........jbbmcccmcccmccccccmbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbopobb......................
 .....................jbmnnnnnmnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb......................

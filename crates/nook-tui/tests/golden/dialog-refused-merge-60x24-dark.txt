@@ -1,4 +1,4 @@
- app                             5 need you  4 of 4 running
+ app  ? help                     5 need you  4 of 4 running
  ┏╭─ Merge pull request #40? ──────────────────────── ✕ ─╮┓
  ┃│ Use the new logger in the mailer                     │┃
  ┃│                                                      │┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   m merge   i talk…   n new
 --- looks
-lbbbllllllllllllllllllllllllllllnanaaaanaaanliliililiiiiiiil
+lbbblmdmccccmlllllllllllllllllllnanaaaanaaanliliililiiiiiiil
 .fggqhhhhhqhhhhqhhhhhhhqhhhhqggggggggggggggggggggggggstsggf.
 .fgqrrrqrrrqrrrqrrrrrrqrrqrrrqrrrrrrqqqqqqqqqqqqqqqqqqqqqgf.
 .fgqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqgf.

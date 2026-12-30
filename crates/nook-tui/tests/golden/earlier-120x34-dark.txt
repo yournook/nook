@@ -1,4 +1,4 @@
- app                                                                                         2 need you  0 of 4 running
+ app  ? help                                                                                 2 need you  0 of 4 running
                      │
   Projects           │ Queued 0   Working              0   Needs you                2   Ready                        1
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   n new
 --- looks
-nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrkrkkkkrkkkrnfnffnfnfffffffn
+nooonpvppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrkrkkkkrkkkrnfnffnfnfffffffn
 .....................l..................................................................................................
 ..mmmmmmmm...........l.eeeeee.e...bbbbbbb..............b...ttttt.ttt................t...iiiii........................i..
 .....................l.dddddddd...aaaaaaaaaaaaaaaaaaaaaa...ssssssssssssssssssssssssss...hhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..

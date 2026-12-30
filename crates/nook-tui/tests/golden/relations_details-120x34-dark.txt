@@ -1,4 +1,4 @@
- app                                                                                         1 need you  1 of 4 running
+ app  ? help                                                                                 1 need you  1 of 4 running
                      │
   Pr┏━ ·  Move the settings ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 40s ━ ? ━ ✕ ━┓ 0
     ┃ · agent ─ · gates ─ · you ─ · PR                                         next: the agent, once they are done ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   n new
 --- looks
-tfffttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtqtqqtqtqqqqqqqt
+tffftuhuggggutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtqtqqtqtqqqqqqqt
 .....................b..................................................................................................
 ..eekk.l..llll.lll.llllllll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.kkkk.k.k.kkk.kxzxkxyxkk.d..
 ....k.k.kkkkk.s.k.kkkkk.s.k.kkk.s.k.kk.........................................kkkkk.kkk.kkkkkk.kkkk.kkkk.kkk.kkkk.kcc..

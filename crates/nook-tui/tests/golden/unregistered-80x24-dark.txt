@@ -1,4 +1,4 @@
- app                                  6 need you  ●+2 elsewhere  4 of 4 running
+ app  ? help                          6 need you  ●+2 elsewhere  4 of 4 running
  Needs you 6
  ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
@@ -23,7 +23,7 @@
  shop is not in nook. ctrl+p and then n adds it.
   space more   enter open   i talk…   n new
 --- looks
-lmmmlllllllllllllllllllllllllllllllllpipiiiipiiipluuuluuuuuuuuullflfflflfffffffl
+lmmmlnwnnnnnnllllllllllllllllllllllllpipiiiipiiipluuuluuuuuuuuullflfflflfffffffl
 .ttttt.ttt.d....................................................................
 nvwnggnkngggnooonoooonoooooooonoonooonooonvvvvvnvvvnvvvvvvvvnvvnvvvvvvnvvnnngggn
 ..t.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.sssss.ssssss.sssssss.ssss.ssss.ss.ddd.

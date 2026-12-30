@@ -1,63 +1,65 @@
-.aaa........................................................
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+.aaa.bbbbbbbb...............................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
 llllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 ............................................................
-.pppppppppppp.qqqqqqqqqqqq.rrrrrrrrrrr...ssssssssssssssssss.
+.qqqqqqqqqqqq.rrrrrrrrrrrr.sssssssssss...tttttttttttttttttt.
 
 a click: projects have keys: true
   wheel: 
-b click: 
-  wheel: chosen Some(TaskId(16))
-c click: details of 18; pane List; item None; text from None
-  wheel: chosen Some(TaskId(16))
-d click: chosen Some(TaskId(16))
-  wheel: chosen Some(TaskId(16))
-e click: chosen Some(TaskId(14))
-  wheel: chosen Some(TaskId(16))
-f click: chosen Some(TaskId(12))
-  wheel: chosen Some(TaskId(16))
-g click: chosen Some(TaskId(17))
-  wheel: chosen Some(TaskId(16))
-h click: chosen Some(TaskId(15))
-  wheel: chosen Some(TaskId(16))
-i click: chosen Some(TaskId(22))
-  wheel: chosen Some(TaskId(16))
-j click: chosen Some(TaskId(21))
-  wheel: chosen Some(TaskId(16))
-k click: chosen Some(TaskId(20))
-  wheel: chosen Some(TaskId(16))
-l click: chosen Some(TaskId(19))
-  wheel: chosen Some(TaskId(16))
-m click: chosen Some(TaskId(23))
-  wheel: chosen Some(TaskId(16))
-n click: chosen Some(TaskId(11))
-  wheel: chosen Some(TaskId(16))
-o click: chosen Some(TaskId(10))
-  wheel: chosen Some(TaskId(16))
-p click: menu Some(0)
+b click: help Some(Columns)
   wheel: 
-q click: details of 18; pane List; item None; text from None
+c click: 
+  wheel: chosen Some(TaskId(16))
+d click: details of 18; pane List; item None; text from None
+  wheel: chosen Some(TaskId(16))
+e click: chosen Some(TaskId(16))
+  wheel: chosen Some(TaskId(16))
+f click: chosen Some(TaskId(14))
+  wheel: chosen Some(TaskId(16))
+g click: chosen Some(TaskId(12))
+  wheel: chosen Some(TaskId(16))
+h click: chosen Some(TaskId(17))
+  wheel: chosen Some(TaskId(16))
+i click: chosen Some(TaskId(15))
+  wheel: chosen Some(TaskId(16))
+j click: chosen Some(TaskId(22))
+  wheel: chosen Some(TaskId(16))
+k click: chosen Some(TaskId(21))
+  wheel: chosen Some(TaskId(16))
+l click: chosen Some(TaskId(20))
+  wheel: chosen Some(TaskId(16))
+m click: chosen Some(TaskId(19))
+  wheel: chosen Some(TaskId(16))
+n click: chosen Some(TaskId(23))
+  wheel: chosen Some(TaskId(16))
+o click: chosen Some(TaskId(11))
+  wheel: chosen Some(TaskId(16))
+p click: chosen Some(TaskId(10))
+  wheel: chosen Some(TaskId(16))
+q click: menu Some(0)
   wheel: 
-r click: form Some(Act(Approve, TaskId(18)))
+r click: details of 18; pane List; item None; text from None
   wheel: 
-s click: usage true; asks for ["RefreshUsage"]
+s click: form Some(Act(Approve, TaskId(18)))
+  wheel: 
+t click: usage true; asks for ["RefreshUsage"]
   wheel: 

@@ -1,5 +1,5 @@
- on build · app                  6 need you  4 of 4 running
- ? 3 issues wait                                    A look
+ on build · app  ? help          6 need you  4 of 4 running
+ ? 3 issues wait for you                            A look
  Needs you 6
  ▌? 18 ─ sync #52 Add rate lim… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
@@ -23,8 +23,8 @@
 
   space more   enter open   i talk…   n new
 --- looks
-qggqbbbbbqgqrrrqqqqqqqqqqqqqqqqqumummmmummmuqgqggqgqgggggggq
-.w.w.wwwwww.wwww...................................szssssss.
+qggqbbbbbqgqrrrqszssssssqqqqqqqqumummmmummmuqgqggqgqgggggggq
+.w.w.wwwwww.wwww.www.www...........................szssssss.
 .wwwww.www.e................................................
 syzshhsnshhhhshhhstttsttttsttttsyyyyysyyysyyyyyyyysysyyshhhs
 ..w.ee..dddddddddd.ddd.ddd.dddd.vvvvv.vvvvvv.vvvvvvv.vv.eee.

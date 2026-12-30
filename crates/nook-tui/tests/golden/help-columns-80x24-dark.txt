@@ -1,4 +1,4 @@
- app                                                 6 need you  4 of 4 running
+ app  ? help                                         6 need you  4 of 4 running
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ Queued      Waits for a slot or other tasks.    │m
   │ The projects           │ Working     It runs. "quiet 4m": no output.     │m
@@ -23,7 +23,7 @@
 
   space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-qrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqhqhhqhqhhhhhhhq
+qrrrqsyssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqhqhhqhqhhhhhhhq
 .vbbqccccqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbstsbb..
 sxbseeeseeeeeeesssssssssssqoqiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbjs
 ..bqqqqqqqqqqqqqqqqqqqqqqqqoqcccccccqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.

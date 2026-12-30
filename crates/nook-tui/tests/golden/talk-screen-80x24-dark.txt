@@ -1,4 +1,4 @@
- app                                          nothing needs you  1 of 4 running
+ app  ? help                                  nothing needs you  1 of 4 running
  ┏━ ⠋  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ? ━ ✕ ━┓
  ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
  ┃ ? undecided  your turn                             ctrl+g a it is decided  ┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   i talk…   s stop   n new
 --- looks
-qbbbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqlllllllqlllllqlllqqlqllqlqlllllllq
+qbbbqrdrccccrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqlllllllqlllllqlllqqlqllqlqlllllllq
 .oo.p..pppp.pppppp.p.ooooooooooooooooooooooooooooooooooo.jjjj.j.j.jj.ovAvovwvoo.
 ro.h.hhhhh.n.j.jjjjj.n.j.jjj.n.j.jj...........................jjjjj.jjj.jjjjj.or
 .otztzzzzzzzzztttttttttttttttttttttttttttttttttttttttvAAAAAAvAvvvvvvvvvvvvvvvto.

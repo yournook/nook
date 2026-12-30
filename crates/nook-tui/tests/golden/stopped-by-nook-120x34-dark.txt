@@ -1,4 +1,4 @@
- api                                                                                         2 need you  1 of 4 running
+ api  ? help                                                                                 2 need you  1 of 4 running
                      │ ■ Nook stopped the project: while task 3 ran, hooks/pre-com…. ctrl+p and then s starts it again.
   Projects           │ Queued 0   Working              1   Needs you                2   Ready                        1
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   n new
 --- looks
-opppooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooslsllllslllsogoggogogggggggo
+opppoqyqqqqqqoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooslsllllslllsogoggogogggggggo
 .....................m.w.wwww.wwwwwww.www.wwwwwwww.wwwww.wwww.w.wwww.wwwwwwwwwwwwwww.wwwwww.www.wwww.w.wwwwww.ww.wwwwww.
 ..nnnnnnnn...........m.ffffff.f...bbbbbbb..............b...wwwww.www................w...jjjjj........................j..
 .....................m.eeeeeeee...aaaaaaaaaaaaaaaaaaaaaa...vvvvvvvvvvvvvvvvvvvvvvvvvv...iiiiiiiiiiiiiiiiiiiiiiiiiiiiii..

@@ -1,4 +1,4 @@
- app                             6 need you  4 of 4 running
+ app  ? help                     6 need you  4 of 4 running
  Needs you 6
   ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
@@ -23,7 +23,7 @@
 
   space more   enter open   p pull request   i talk…
 --- looks
-pqqqpppppppppppppppppppppppppppptmtmmmmtmmmtpepeepepeeeeeeep
+pqqqpryrrrrrrppppppppppppppppppptmtmmmmtmmmtpepeepepeeeeeeep
 .xxxxx.xxx.c................................................
 ..x.cc.n.ccc.bbb.bbbb.bbbbbbbbb.wwwww.www.wwwwwwww.w.ww.ccc.
 ..x.cc..bbbbbbbbbb.bbb.bbb.bbbb.wwwww.wwwwww.wwwwwww.ww.ccc.

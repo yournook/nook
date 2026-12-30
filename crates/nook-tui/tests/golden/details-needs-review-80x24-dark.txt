@@ -1,4 +1,4 @@
- app                                                 4 need you  3 of 4 running
+ app  ? help                                         4 need you  3 of 4 running
  ┏━ 1 of 4  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
  ┃ ? undecided  4 reasons, 3 not looked at                                    ┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .xx.y.yy.y..yyyy.yyyyyy.yy.xxxxxxxxxxxxxxxxxxxxxxxxxxx.hhhh.hh.h.hhh.xtCtxtutxx.
 nx.j.jjjjj.l.v.vvvvv.l.y.yyy.l.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.xn
 .xqAqAAAAAAAAAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqx.

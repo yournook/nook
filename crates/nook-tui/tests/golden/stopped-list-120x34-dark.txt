@@ -1,4 +1,4 @@
- app                                                                                         6 need you  4 of 4 running
+ app  ? help                                                                                 6 need you  4 of 4 running
                      │ ■ The project is stopped: the disk is full. s starts it again.
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   s start   D remove   esc back   b hide
 --- looks
-xyyyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxBvBvvvvBvvvBxrxrrxrxrrrrrrrx
+xyyyxzFzzzzzzxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxBvBvvvvBvvvBxrxrrxrxrrrrrrrx
 .....................D.D.DDD.DDDDDDD.DD.DDDDDDDD.DDD.DDDD.DD.DDDDD.D.DDDDDD.DD.DDDDDD...................................
 ..wwwwwwww...........D.eeeeee.........e...ccccccc.........c...nnnnn.nnn...............n...hhhhh......................h..
 .....................D.dddddddddddddddd...bbbbbbbbbbbbbbbbb...mmmmmmmmmmmmmmmmmmmmmmmmm...gggggggggggggggggggggggggggg..

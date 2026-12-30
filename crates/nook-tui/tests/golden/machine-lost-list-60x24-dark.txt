@@ -1,4 +1,4 @@
- on deploy@build-server… ! · app                 6 need you
+ on deploy@build-server… ! · app  ? help         6 need you
   deploy@build-serve…│ No connection, trying again: could n…
   Projects           │
                      │limiting… Specs are approved … +4 12m
@@ -23,7 +23,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop
 --- looks
-oiiouuuuuuuuuuuuuuuuuuuuouoiopppoooooooooooooooosmsmmmmsmmms
+oiiouuuuuuuuuuuuuuuuuuuuouoiopppoqxqqqqqqooooooosmsmmmmsmmms
 oogggggggggggggggggggw.tt.ttttttttttt.tttttt.tttttt.ttttt.tt
 oonnnnnnnnooooooooooow......................................
 ooooooooooooooooooooowccccccccc.eeeee.eee.eeeeeeee.e.ee.aaa.

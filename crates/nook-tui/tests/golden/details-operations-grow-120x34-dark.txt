@@ -1,4 +1,4 @@
- app                                                                                  nothing needs you  1 of 4 running
+ app  ? help                                                                          nothing needs you  1 of 4 running
                      │
   Pr┏━ ⠋  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓ 0
     ┃ ⠋ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
@@ -33,7 +33,7 @@
   + add a project    │
   space more   enter open   i talk…   s stop   n new
 --- looks
-teeettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttppppppptppppptpppttptpptptpppppppt
+teeetuguffffutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttppppppptppppptpppttptpptptpppppppt
 .....................a..................................................................................................
 ..ddhh.i..iiii.iiiiii.ii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.llll.ll.l.ll.hyCyhyzyhh.c..
 ....h.i.iiiii.s.l.lllll.s.l.lll.s.l.ll.............................................................lllll.lll.lllll.hbb..

@@ -131,7 +131,7 @@ It prints the title and the text that the agent would get, and asks. Only `y` or
 
 ### The issues that wait for you
 
-`? 3 issues wait` in the second row of the board counts the issues of others that need your agreement, and the circles. `A` lists them. `enter` on an issue reads it on GitHub and shows who wrote it and its whole text.
+`? 3 issues wait for you` in the second row of the board counts the issues of others that need your agreement, and the circles. `A` lists them. `enter` on an issue reads it on GitHub and shows who wrote it and its whole text.
 
 | Key | What it does |
 | --- | --- |

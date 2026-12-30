@@ -1,4 +1,4 @@
- app                                                 4 need you  3 of 4 running
+ app  ? help                                         4 need you  3 of 4 running
  ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
  ┃ ✗ failed  checks failed: "mutants" did not finish in 45m    tab next task  ┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
-mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .uu.v.vv.v..vvvv.vvvvvv.vv.uuuuuuuuuuuuuuuuuuuuuuuuuuu.gggg.gg.g.ggg.usCsustsuu.
 .u.i.iiiii.l.v.vvvvv.l.y.yyy.l.g.gg...........................................u.
 nuqwqwwwwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsCCCsssssssssssqun

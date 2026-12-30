@@ -1,4 +1,4 @@
- app                                  6 need you  ●+2 elsewhere  4 of 4 running
+ app  ? help                          6 need you  ●+2 elsewhere  4 of 4 running
  ┏━ ◆  the lead of app ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
  ┃                                                           the lead goes on ┃
  ┃> make it a task                                                            ┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   i talk…   n new
 --- looks
-nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapndddndddddddddnnknkknknkkkkkkkn
+nbbbnoeocccconnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapndddndddddddddnnknkknknkkkkkkkn
 .ll.m..mmm.mmmm.mm.mmm.lllllllllllllllllllllllllllllllllllllllllllllllrtrlrsrll.
 ol...........................................................iii.iiii.iiii.ii.lo
 .lf.iiii.ii.i.iiii............................................................l.

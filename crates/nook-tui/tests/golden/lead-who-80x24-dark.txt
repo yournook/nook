@@ -1,4 +1,4 @@
- shop group of 2                                     8 need you  5 of 8 running
+ shop group of 2  ? help                             8 need you  5 of 8 running
  Needs you 8
  ▌? 18 · app ─ #52 Add rate limiting to … Specs are approved by humans +4   12m
   ? 16 · app  Regenerate the API client … lint: passed before, exit code 1… 50m
@@ -23,7 +23,7 @@
 
  talk to  t task 18   p lead of app   esc cancel
 --- looks
-lmmmmlffffflfflfllllllllllllllllllllllllllllllllllllpipiiiipiiiplflfflflfffffffl
+lmmmmlffffflfflflnvnnnnnnlllllllllllllllllllllllllllpipiiiipiiiplflfflflfffffffl
 .ttttt.ttt.d....................................................................
 nuvnggngngggnkngggnooonoooonoooooooonoononuuuuunuuunuuuuuuuunuunuuuuuunuunnngggn
 ..t.dd.d.ddd..bbbbbbbbbb.bbb.bbb.bbbbbb.b.sssss.ssssss.sssssss.ssss.ssss.ss.ddd.

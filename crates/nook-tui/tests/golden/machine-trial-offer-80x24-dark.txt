@@ -1,4 +1,4 @@
- on build · shop                           0 need you  ●+8 elsewhere  0 running
+ on build · shop  ? help                   0 need you  ●+8 elsewhere  0 running
   ╭─ Try the gates? ───────────────────────────────────────────────────── ✕ ─╮
   │ Added shop.                                                              │
   │ Nook can try the setup and the gates now, on the present commit, and     │
@@ -23,7 +23,7 @@
   │  y run them   n not now                                                  │
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 6 more ─╯
 --- looks
-fccfbbbbbfcfggggfffffffffffffffffffffffffffcfccccfcccffjjjfjjjjjjjjjffcfcccccccf
+fccfbbbbbfcfggggfhkhhhhhhffffffffffffffffffcfccccfcccffjjjfjjjjjjjjjffcfcccccccf
 ..aafbbbfbbbfbbbbbbfaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaahihaa..
 ..afgggggfgggggffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
 ..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..

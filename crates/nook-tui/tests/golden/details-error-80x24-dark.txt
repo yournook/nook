@@ -1,4 +1,4 @@
- app                                                 4 need you  3 of 4 running
+ app  ? help                                         4 need you  3 of 4 running
  ┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ? ━ ✕ ━┓
  ┃ ! agent ─ · gates ─ ? you ─ · PR                                           ┃
  ┃ ! stopped  agent: exit code 1                               tab next task  ┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   t resume   i talk…   T retry   n new
 --- looks
-kbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
+kbbbkldlcccclkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
 .ss.t.tt.t..tttt.tttttt.tt.ssssssssssssssssssssssssssss.gggg.gg.g.gg.sqAqsqrqss.
 .s.t.ttttt.j.g.ggggg.j.w.www.j.g.gg...........................................s.
 .sououuuuuuuooooooooooooooooooooooooooooooooooooooooooooooooooqAAAqqqqqqqqqqqos.

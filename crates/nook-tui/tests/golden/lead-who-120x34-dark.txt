@@ -1,4 +1,4 @@
- shop group of 2                                                                             8 need you  5 of 8 running
+ shop group of 2  ? help                                                                     8 need you  5 of 8 running
                      │
   Projects           │ Queued         1   Working         5   Needs you               8   Ready                      3
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
  talk to  t task 18   p lead of app   esc cancel
 --- looks
-pqqqqphhhhhphhphpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
+pqqqqphhhhhphhphprzrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................
 ..oooooooo...........n.gggggg.........g...bbbbbbb.........b...xxxxx.xxx...............x...kkkkk......................k..
 .....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaa...wwwwwwwwwwwwwwwwwwwwwwwww...jjjjjjjjjjjjjjjjjjjjjjjjjjjj..

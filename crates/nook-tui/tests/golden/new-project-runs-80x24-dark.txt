@@ -1,4 +1,4 @@
- shop                                      0 need you  ●+8 elsewhere  0 running
+ shop  ? help                              0 need you  ●+8 elsewhere  0 running
 
 
 
@@ -23,7 +23,7 @@
 
   space more   i talk…   n new
 --- looks
-hiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhheheeeeheeehhmmmhmmmmmmmmmhheheeeeeeeh
+hiiiihknkkkkkkhhhhhhhhhhhhhhhhhhhhhhhhhhhhheheeeeheeehhmmmhmmmmmmmmmhheheeeeeeeh
 ................................................................................
 ................................................................................
 ................................................................................

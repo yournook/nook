@@ -1,4 +1,4 @@
- app                                                 5 need you  5 of 4 running
+ app  ? help                                         5 need you  5 of 4 running
  ┏━ ⠋  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
  ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
  ┃ ? undecided  your turn, 3 files changed                   a it is decided  ┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   i talk…   s stop   n new
 --- looks
-nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnjnjjnjnjjjjjjjn
+nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnjnjjnjnjjjjjjjn
 .ll.m..mmm.mmmm.mmmmmmmm.mm.mmm.mmmmm.mmmmmm.ll.hhhh.hh.h.hhh.h.h.hh.ltxtltutll.
 .l.f.fffff.k.h.hhhhh.k.h.hhh.k.h.hh...........................hhhhh.hhh.hhhhh.l.
 .lrwrwwwwwwwwwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtxtttttttttttttttrl.

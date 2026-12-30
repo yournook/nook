@@ -1,4 +1,4 @@
- app                                                 8 need you  4 of 4 running
+ app  ? help                                         8 need you  4 of 4 running
  Needs you 8
  ▌? 24  Show the plan on the invoice      PR #40 CI failed: test            40m
   ? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
@@ -23,7 +23,7 @@
 
   space more   enter open   i talk…   n new
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkoioiiiioiiiokfkffkfkfffffffk
+klllkmummmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkoioiiiioiiiokfkffkfkfffffffk
 .sssss.sss.d....................................................................
 mtumggmmnnnnmnnnmnnnnmnnmnnnmnnnnnnnmmmmmmttmtttmttmtttttttmttttmmmmmmmmmmmmgggm
 ..s.dd.j.ddd.bbb.bbbb.bbbbbbbb.bb.bbb.bbb.rrrrr.rrr.rrrrrrrr.rr.rrrrrr.rr...ddd.

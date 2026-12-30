@@ -10,9 +10,9 @@ use std::process::Output;
 use crate::judgment::says_it_started;
 use cargo::{tools, write_small_crate};
 use common::{LONG, StopDaemon, fail, repo, succeed};
-use nook_core::config;
-use nook_core::paths::NookDir;
-use nook_core::project::{Project, Registry};
+use nook_core::records::config;
+use nook_core::repository::project::{Project, Registry};
+use nook_core::system::paths::NookDir;
 use nook_test_support::{
     FakeAgent, TempHome, Terminal, TerminalOptions, TestRepo, git, write_executable,
 };

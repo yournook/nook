@@ -5,8 +5,8 @@ use std::io;
 use clap::Args;
 use nook_client::text::{everything, one_line};
 use nook_client::{self as client, Address};
-use nook_core::issue::agreement::{Agreement, AgreementPlan};
-use nook_core::protocol::{Request, Response};
+use nook_core::records::issue::agreement::{Agreement, AgreementPlan};
+use nook_core::service::protocol::{Request, Response};
 
 use crate::{Here, host, terminal};
 

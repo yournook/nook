@@ -9,11 +9,11 @@ use std::path::PathBuf;
 use std::process::{Output, Stdio};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock, project};
-use nook_core::note::FORM;
-use nook_core::paths::NookDir;
-use nook_core::queue::Priority;
-use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::records::note::FORM;
+use nook_core::records::queue::Priority;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::{Event, TaskCreated};
 use nook_test_support::{
     AgentScript, FakeAgent, Step, TempHome, TestRepo, git, stderr_of, stdout_of, wait_until,

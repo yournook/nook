@@ -705,7 +705,7 @@ A lead is `claude` with the `interactive_args` of the person, in their clone, an
 - `--append-system-prompt <a few lines on the commands of Nook>`.
 - `--session-id <ID>` for a new conversation, or `--resume <ID>`, as in section 1.6.
 - `--settings <file>` with the settings that the person gave in `--settings`, and rules in
-  `permissions.ask` such as `Bash(*nook* task approve *)`. `ASKS_BEFORE` in `crates/nook-core/src/lead.rs`
+  `permissions.ask` such as `Bash(*nook* task approve *)`. `ASKS_BEFORE` in `crates/nook-core/src/run/lead.rs`
   has all of them.
 
 **docs** (code.claude.com/docs/en/permissions and /permission-modes, read on 2026-12-30):

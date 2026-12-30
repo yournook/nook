@@ -191,9 +191,9 @@ fn the_script_leaves_nothing_behind_and_exits_like_cargo_mutants() {
     let kills = "--exclude-re replace ProcessGroup::(has|reaches) -> bool with true \
          --exclude-re replace == with != in ProcessGroup::(has|reaches) ";
     let left_out = if cfg!(target_os = "linux") {
-        "--exclude crates/nook-core/src/delete/macos.rs \
-         --exclude crates/nook-core/src/left/macos.rs \
-         --exclude crates/nook-core/src/room/macos.rs \
+        "--exclude crates/nook-core/src/system/delete/macos.rs \
+         --exclude crates/nook-core/src/system/left/macos.rs \
+         --exclude crates/nook-core/src/system/room/macos.rs \
          --exclude crates/nook-test-support/src/locked.rs "
     } else {
         ""
@@ -707,7 +707,11 @@ fn only_what_no_test_noticed_is_tried_again_if_only_tests_were_added() {
         (tests, format!("#[cfg(windows)]\n{both}"), &all),
         (tests, format!("/*\n{both}*/\n"), &all),
         // It is no test in spite of its name.
-        ("crates/nook-core/src/rust_tests.rs", third.to_owned(), &all),
+        (
+            "crates/nook-core/src/run/rust_tests.rs",
+            third.to_owned(),
+            &all,
+        ),
         (
             "crates/nook-core/src/old.rs",
             "fn old() {}\nfn new() {}\n".to_owned(),

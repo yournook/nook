@@ -5,8 +5,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_client::clock::{Now, TimeZone};
 use nook_client::history::of_task;
-use nook_core::task::TaskId;
-use nook_core::timeline::{Entry, Timeline, What};
+use nook_core::records::task::TaskId;
+use nook_core::records::timeline::{Entry, Timeline, What};
 
 use crate::history::{joined, room};
 

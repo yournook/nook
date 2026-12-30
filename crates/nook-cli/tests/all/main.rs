@@ -150,6 +150,8 @@ mod talk;
 mod task_stop;
 #[path = "../tell.rs"]
 mod tell;
+#[path = "../test_script.rs"]
+mod test_script;
 #[path = "../transitions.rs"]
 mod transitions;
 #[path = "../trial.rs"]

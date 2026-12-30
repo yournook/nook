@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 use common::{LONG, StopDaemon, fail, open_gate, pid_in_lock, repo, succeed};
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
+use nook_core::service::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_test_support::{
     TempHome, Terminal, TerminalOptions, wait_until, wait_until_exists, write_executable,
 };

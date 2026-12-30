@@ -7,9 +7,9 @@ use std::process::{Command, Output};
 
 use common::{StopDaemon, fail, pid_in_lock, project, repo, succeed};
 use nook_client::Attempt;
-use nook_core::paths::NookDir;
-use nook_core::protocol::Request;
-use nook_core::store::EventStore;
+use nook_core::records::store::EventStore;
+use nook_core::service::protocol::Request;
+use nook_core::system::paths::NookDir;
 use nook_test_support::{TempHome, TestRepo, write_executable};
 
 const TOO_OLD: &str = "Git 2.42.4 is too old for Nook, which needs 2.43 or later; install a newer \

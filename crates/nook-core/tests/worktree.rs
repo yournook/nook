@@ -6,14 +6,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use nook_core::Error;
-use nook_core::branch::{self, BranchName, default_branch};
-use nook_core::config::{self};
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::transition::Trigger;
-use nook_core::worktree;
+use nook_core::records::config::{self};
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::records::transition::Trigger;
+use nook_core::repository::branch::{self, BranchName, default_branch};
+use nook_core::repository::project::ProjectName;
+use nook_core::run::worktree;
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::{StateChanged, TaskCreated};
 use nook_test_support::{TempHome, TestRepo, git, worktree_paths};
 

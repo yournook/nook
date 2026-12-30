@@ -1,7 +1,7 @@
 //! What the branch and the worktree of a task have that is not from its agent.
 
 use nook_client::by_hand::{in_the_way, lost_commits, new_commits};
-use nook_core::status::{TaskDetails, TaskReport};
+use nook_core::records::status::{TaskDetails, TaskReport};
 
 use super::section;
 

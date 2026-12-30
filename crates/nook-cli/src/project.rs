@@ -7,11 +7,11 @@ use clap::Subcommand;
 use clap::builder::NonEmptyStringValueParser;
 use nook_client::text::{lines, one_line};
 use nook_client::{self as client, Address, Connection};
-use nook_core::paths::NookDir;
-use nook_core::project::group::{GroupKey, ToGroup};
-use nook_core::project::{self, DisplayName, Project, Registry};
-use nook_core::protocol::{ProjectKey, Request, Response};
-use nook_core::stop::{HOW_TO_START, StoppedBy};
+use nook_core::records::stop::{HOW_TO_START, StoppedBy};
+use nook_core::repository::project::group::{GroupKey, ToGroup};
+use nook_core::repository::project::{self, DisplayName, Project, Registry};
+use nook_core::service::protocol::{ProjectKey, Request, Response};
+use nook_core::system::paths::NookDir;
 
 use self::history::HistoryArgs;
 use crate::group::say_it_is_gone;

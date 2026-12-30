@@ -1,0 +1,420 @@
+//! The log files that hold the output of a task's processes.
+//!
+//! Each process writes its standard output and standard error straight to two
+//! files in the task's log directory, so nothing decodes or reorders the bytes,
+//! and what was written is kept when the daemon crashes.
+//!
+//! While a process runs, the daemon checks the size of its files every
+//! [`TRIM_INTERVAL`] and cuts off what is over [`LIMIT`], so a file can be larger
+//! for that long. The process is not stopped and does not notice, so the limit
+//! never changes a verdict.
+//!
+//! The first run of a task keeps its logs in the log directory of the task. A
+//! later run, such as a recheck, has a directory of its own below it, so that it
+//! does not replace the logs of an earlier one. [`run_dir`] says where, and
+//! [`step_id`] names a step so that the name is unique across runs. If a daemon runs the checks
+//! of a run again because the one before had stopped, they have a directory below that of the
+//! run, see [`pass_dir`].
+//!
+//! A pipe would give an exact limit, but it changes how processes behave. One
+//! that outlives the step would be killed by its next write, and on macOS Node.js
+//! loses what is still in its buffer when a script calls `process.exit()`.
+
+use std::fs::{self, DirBuilder, File, OpenOptions};
+use std::io::{self, Write};
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use tokio::sync::oneshot;
+use tokio::task::JoinHandle;
+use tokio::time::sleep;
+
+use crate::Error;
+use crate::system::private;
+
+pub use nook_protocol::task_log::*;
+
+pub mod operations;
+
+/// The largest size of one log file, in bytes.
+pub(crate) const LIMIT: u64 = 64 * 1024 * 1024;
+
+/// The end of a log file whose output was over the limit.
+pub(crate) const CUT: &str = "\n[nook: output over the limit of 64 MiB was cut off here]\n";
+
+/// How large a log file can be if another command of the same step goes on in it, see [`go_on`].
+/// The rest is for the output of that one.
+const EARLIER_LIMIT: u64 = LIMIT / 4 * 3;
+
+/// The end of an earlier output that was over [`EARLIER_LIMIT`].
+const EARLIER_CUT: &str =
+    "\n[nook: output over 48 MiB was cut off here, to leave room for what follows]\n";
+
+/// How much of the beginning of a log file never changes once it is written.
+/// While the step runs, what comes after it can still be cut off and replaced by
+/// the line that says so.
+pub const SETTLED: u64 = EARLIER_LIMIT - EARLIER_CUT.len() as u64;
+
+/// How often the log files of a running process are trimmed.
+const TRIM_INTERVAL: Duration = Duration::from_millis(100);
+
+/// The name of the logs of the `number`th check, from 1, within its run.
+#[must_use]
+pub fn check_step(number: usize) -> String {
+    format!("check-{number}")
+}
+
+/// A step of a task, which has logs of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    Setup,
+    Agent,
+    /// The check at this position, from 1.
+    Check(usize),
+    Teardown,
+}
+
+impl Step {
+    /// The name of the logs of the step.
+    #[must_use]
+    pub fn id(self) -> String {
+        match self {
+            Self::Setup => "setup".to_owned(),
+            Self::Agent => "agent".to_owned(),
+            Self::Check(number) => check_step(number),
+            Self::Teardown => "teardown".to_owned(),
+        }
+    }
+}
+
+/// The log files of one step.
+#[derive(Debug)]
+pub struct LogFiles {
+    pub step: Step,
+    pub stdout: PathBuf,
+    pub stderr: PathBuf,
+}
+
+#[must_use]
+pub fn stream(logs: &Path, name: &str, stream: &str) -> PathBuf {
+    logs.join(format!("{name}.{stream}"))
+}
+
+/// The logs of `step` in `logs`, the directory of one run.
+#[must_use]
+pub fn log_of(logs: &Path, step: Step) -> LogFiles {
+    LogFiles {
+        step,
+        stdout: stream(logs, &step.id(), "stdout"),
+        stderr: stream(logs, &step.id(), "stderr"),
+    }
+}
+
+/// The logs that exist in `logs`, the directory of one run, in the order the
+/// steps run.
+#[must_use]
+pub fn existing(logs: &Path) -> Vec<LogFiles> {
+    let log_of = |step| log_of(logs, step);
+    // One that cannot be looked up cannot be read either.
+    let is_there = |log: &LogFiles| log.stdout.try_exists().unwrap_or(false);
+    let before_checks = [Step::Setup, Step::Agent]
+        .map(log_of)
+        .into_iter()
+        .filter(is_there);
+    let checks = (1..)
+        .map(|number| log_of(Step::Check(number)))
+        .take_while(is_there);
+    let teardown = Some(log_of(Step::Teardown)).filter(is_there);
+    before_checks.chain(checks).chain(teardown).collect()
+}
+
+/// The directory of the logs of run `run`, from 1, of a task whose log directory
+/// is `logs`: `logs` itself for the first run, and `run-<run>` in it for a later
+/// one.
+pub(crate) fn run_dir(logs: &Path, run: u32) -> PathBuf {
+    if run <= 1 {
+        logs.to_path_buf()
+    } else {
+        logs.join(format!("run-{run}"))
+    }
+}
+
+/// The ID of `step`, such as `check-1`, in run `run` of a task: the step itself
+/// for the first run, and `run-<run>/<step>` for a later one.
+pub(crate) fn step_id(run: u32, step: &str) -> String {
+    if run <= 1 {
+        step.to_owned()
+    } else {
+        format!("run-{run}/{step}")
+    }
+}
+
+/// The directory of the logs of the checks in pass `pass`, from 1, of a run whose directory is
+/// `run`: `run` itself for the first pass, and `pass-<pass>` in it for a later one, which a
+/// daemon began because the one before had stopped during the checks.
+pub(crate) fn pass_dir(run: &Path, pass: u32) -> PathBuf {
+    if pass <= 1 {
+        run.to_path_buf()
+    } else {
+        run.join(format!("pass-{pass}"))
+    }
+}
+
+/// The name of the check `step` within its run, which says where its logs are in the directory
+/// of the run, like [`pass_dir`].
+pub(crate) fn pass_step(pass: u32, step: &str) -> String {
+    if pass <= 1 {
+        step.to_owned()
+    } else {
+        format!("pass-{pass}/{step}")
+    }
+}
+
+/// The file with the standard output of the agent in `logs`, the directory of one run.
+pub(crate) fn agent_stdout(logs: &Path) -> PathBuf {
+    stream(logs, &Step::Agent.id(), "stdout")
+}
+
+/// The file with its standard error, which stays empty if it runs on a terminal.
+pub(crate) fn agent_stderr(logs: &Path) -> PathBuf {
+    stream(logs, &Step::Agent.id(), "stderr")
+}
+
+/// The logs of the step with the ID `id`, as [`step_id`] and [`pass_step`] make it, whether they
+/// exist or not. `logs` is the log directory of the task. `None` if no step has such an ID, so
+/// what is returned never leads out of `logs`.
+pub(crate) fn with_id(logs: &Path, id: &str) -> Option<LogFiles> {
+    let (run, in_run) = match id.strip_prefix("run-") {
+        Some(rest) => rest.split_once('/')?,
+        None => ("1", id),
+    };
+    let (pass, name) = match in_run.strip_prefix("pass-") {
+        Some(rest) => rest.split_once('/')?,
+        None => ("1", in_run),
+    };
+    let (run, pass) = (run.parse().ok()?, pass.parse().ok()?);
+    let step = match name {
+        // Only the checks of a run have more than one pass.
+        "setup" if pass == 1 => Step::Setup,
+        "agent" if pass == 1 => Step::Agent,
+        "teardown" if pass == 1 => Step::Teardown,
+        _ => Step::Check(name.strip_prefix("check-")?.parse().ok()?),
+    };
+    // A number can be written in more than one way, but only one of them is the ID.
+    (step_id(run, &pass_step(pass, &step.id())) == id)
+        .then(|| log_of(&pass_dir(&run_dir(logs, run), pass), step))
+}
+
+/// Deletes the log directory `logs` of a task and returns whether there was one.
+///
+/// # Errors
+///
+/// Fails if the directory cannot be deleted.
+pub(crate) fn delete(logs: &Path) -> Result<bool, Error> {
+    match fs::remove_dir_all(logs) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(source) => Err(Error::failed(
+            format!("could not delete the task logs {}", logs.display()),
+            source,
+        )),
+    }
+}
+
+/// Cuts off what is over [`LIMIT`] in `file`, which is open for appending, and
+/// ends it with [`CUT`]. What a process writes meanwhile or later makes the file
+/// too large again, and the next call removes it.
+fn trim(file: &File) -> io::Result<()> {
+    cut_off(file, LIMIT, CUT)
+}
+
+/// Cuts off what is over `limit` in `file`, which is open for appending, and ends it with `line`.
+fn cut_off(mut file: &File, limit: u64, line: &str) -> io::Result<()> {
+    if file.metadata()?.len() > limit {
+        file.set_len(limit - line.len() as u64)?;
+        file.write_all(line.as_bytes())?;
+    }
+    Ok(())
+}
+
+/// Trims the logs in `logs`, the directory of one run, that a daemon which
+/// crashed left untrimmed.
+pub(crate) fn trim_existing(logs: &Path) {
+    for path in existing(logs)
+        .into_iter()
+        .flat_map(|log| [log.stdout, log.stderr])
+    {
+        let trimmed = OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .and_then(|file| trim(&file));
+        if let Err(error) = trimmed {
+            tracing::error!(path = %path.display(), %error, "could not trim a task log");
+        }
+    }
+}
+
+/// Keeps the log files of a running process within [`LIMIT`].
+#[derive(Debug)]
+pub(crate) struct Trimmer {
+    /// Dropped to tell `trimming` that the process has ended.
+    running: oneshot::Sender<()>,
+    trimming: JoinHandle<()>,
+}
+
+impl Trimmer {
+    fn start(files: [File; 2]) -> Self {
+        let (running, mut ended) = oneshot::channel();
+        let trimming = tokio::spawn(async move {
+            loop {
+                let last = tokio::select! {
+                    _ = &mut ended => true,
+                    () = sleep(TRIM_INTERVAL) => false,
+                };
+                for file in &files {
+                    if let Err(error) = trim(file)
+                        && last
+                    {
+                        tracing::error!(%error, "could not trim a task log");
+                    }
+                }
+                if last {
+                    return;
+                }
+            }
+        });
+        Self { running, trimming }
+    }
+
+    /// Trims the files for the last time. Call it once the process group is gone.
+    pub(crate) async fn finish(self) {
+        drop(self.running);
+        // A panic is already reported by the panic hook.
+        let _ = self.trimming.await;
+    }
+}
+
+/// Creates `<name>.stdout` and `<name>.stderr` in `logs`, the directory of one
+/// run, for the standard output and error of a step, replacing what an earlier
+/// start of the step wrote, and returns them for the step to write to. The
+/// directory is created if needed. It and the files are accessible only by their
+/// owner. The returned [`Trimmer`] limits their size. Must be called inside a
+/// Tokio runtime.
+///
+/// # Errors
+///
+/// Fails if the directory or a file cannot be created.
+pub(crate) fn create(logs: &Path, name: &str) -> Result<([File; 2], Trimmer), Error> {
+    open_both(logs, name, |file| file.set_len(0))
+}
+
+/// Like [`create`], but keeps what the earlier start wrote and adds `line` after it, in both
+/// files. Of an output over [`EARLIER_LIMIT`], the end is cut off.
+///
+/// # Errors
+///
+/// Fails as [`create`] does.
+pub(crate) fn go_on(logs: &Path, name: &str, line: &str) -> Result<([File; 2], Trimmer), Error> {
+    open_both(logs, name, |mut file| {
+        cut_off(file, EARLIER_LIMIT, EARLIER_CUT)?;
+        file.write_all(format!("\n[nook: {line}]\n").as_bytes())
+    })
+}
+
+fn open_both(
+    logs: &Path,
+    name: &str,
+    begin: impl Fn(&File) -> io::Result<()>,
+) -> Result<([File; 2], Trimmer), Error> {
+    private::create_dir(logs).map_err(|source| not_opened(logs, source))?;
+    let open = |kind: &str| {
+        let path = stream(logs, name, kind);
+        let opened = open(&path).and_then(|file| begin(&file).map(|()| file));
+        opened.map_err(|source| not_opened(&path, source))
+    };
+    let clone = |file: &File| file.try_clone().map_err(|source| not_opened(logs, source));
+    let (stdout, stderr) = (open("stdout")?, open("stderr")?);
+    let to_write = [clone(&stdout)?, clone(&stderr)?];
+    Ok((to_write, Trimmer::start([stdout, stderr])))
+}
+
+fn not_opened(path: &Path, source: io::Error) -> Error {
+    Error::failed(
+        format!("could not open the task log {}", path.display()),
+        source,
+    )
+}
+
+/// The directory in `logs`, the directory of one run, for the files that the
+/// check `step` writes. It is deleted with the logs.
+pub(crate) fn check_dir(logs: &Path, step: &str) -> PathBuf {
+    logs.join(format!("{step}.files"))
+}
+
+/// Creates the empty directory `path`, replacing that of an earlier start of the
+/// check. It is accessible only by its owner.
+///
+/// # Errors
+///
+/// Fails if the directory cannot be created, or the earlier one cannot be deleted.
+pub(crate) fn create_check_dir(path: &Path) -> Result<(), Error> {
+    create_empty_dir(path).map_err(|source| {
+        Error::failed(
+            format!(
+                "could not create the empty directory {} for a check",
+                path.display()
+            ),
+            source,
+        )
+    })
+}
+
+/// Creates the empty directory `path`, which only its owner can access, in place of an
+/// earlier one.
+fn create_empty_dir(path: &Path) -> io::Result<()> {
+    match fs::remove_dir_all(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => DirBuilder::new().mode(0o700).create(path),
+    }
+}
+
+/// The directory in `logs`, the directory of one run, for the files that the adapter of the
+/// agent adds. It is deleted with the logs.
+pub(crate) fn agent_files(logs: &Path) -> PathBuf {
+    logs.join(format!("{}.files", Step::Agent.id()))
+}
+
+/// Writes `files`, each a name and its contents, into [`agent_files`] of `logs`, in place of
+/// those of an earlier start. Only their owner can access them.
+///
+/// # Errors
+///
+/// Fails if a directory or a file cannot be written.
+pub(crate) fn write_agent_files(logs: &Path, files: &[(String, String)]) -> Result<(), Error> {
+    let dir = agent_files(logs);
+    let write = || {
+        private::create_dir(logs)?;
+        create_empty_dir(&dir)?;
+        files
+            .iter()
+            .try_for_each(|(name, text)| private::replace(&dir.join(name), text.as_bytes()))
+    };
+    write().map_err(|source| {
+        let message = format!(
+            "could not write the files for the agent in {}",
+            dir.display()
+        );
+        Error::failed(message, source)
+    })
+}
+
+/// Opens a file for appending. On Linux, a process that opens
+/// `/dev/stdout` gets its own offset in the file. Without append mode, it and
+/// the other processes would overwrite each other's output.
+fn open(path: &Path) -> io::Result<File> {
+    private::file().append(true).open(path)
+}
+
+#[cfg(test)]
+mod tests;

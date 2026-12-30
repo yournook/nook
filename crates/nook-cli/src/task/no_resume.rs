@@ -1,8 +1,8 @@
 //! `nook task no-resume`: keeping Nook from resuming a task once a limit is over.
 
 use clap::Args;
-use nook_core::protocol::Request;
-use nook_core::task::TaskId;
+use nook_core::records::task::TaskId;
+use nook_core::service::protocol::Request;
 
 use crate::Here;
 

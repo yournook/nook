@@ -8,9 +8,9 @@ use std::os::unix::process::CommandExt as _;
 use std::process::{Command, Stdio};
 use std::time::SystemTime;
 
-use nook_core::config::home_settings;
-use nook_core::paths::NookDir;
-use nook_core::update::{Version, keep_answer, look};
+use nook_core::records::config::home_settings;
+use nook_core::system::paths::NookDir;
+use nook_core::system::update::{Version, keep_answer, look};
 use rustix::process::{getpgrp, getpid};
 
 use super::release::Source;

@@ -12,12 +12,12 @@ use std::time::Duration;
 use anyhow::{Context, anyhow, bail};
 use nook_client::text::one_line;
 use nook_client::{self as client, Address};
-use nook_core::file_plan::{GivenFile, Step};
-use nook_core::protocol::{Request, Response};
-use nook_core::scheduler::{Mistake, PlannedTask, RequestedTask};
-use nook_core::task::TaskId;
-use nook_core::task_file::TaskFile;
-use nook_core::worktree::worktree_around;
+use nook_core::records::task::TaskId;
+use nook_core::run::worktree::worktree_around;
+use nook_core::service::file_plan::{GivenFile, Step};
+use nook_core::service::protocol::{Request, Response};
+use nook_core::service::scheduler::{Mistake, PlannedTask, RequestedTask};
+use nook_core::service::task_file::TaskFile;
 use serde::Serialize;
 
 use super::said;

@@ -9,17 +9,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::environment::Environment;
-use nook_core::hold::Limits;
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::scheduler::{NewTask, Scheduler, Work};
-use nook_core::store::EventStore;
-use nook_core::supervisor::Supervisor;
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::terminal::TerminalSize;
-use nook_core::transition::Trigger;
-use nook_core::worktree::{self, Outcome};
+use nook_core::records::hold::Limits;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::records::transition::Trigger;
+use nook_core::repository::project::ProjectName;
+use nook_core::run::terminal::TerminalSize;
+use nook_core::run::worktree::{self, Outcome};
+use nook_core::service::scheduler::{NewTask, Scheduler, Work};
+use nook_core::system::environment::Environment;
+use nook_core::system::paths::NookDir;
+use nook_core::system::supervisor::Supervisor;
 use nook_protocol::event::{
     BuiltOn, CheckOutcome, CheckResult, CommitRecorded, Event, RecordedEvent, StateChanged,
     TaskCreated, Verdict,

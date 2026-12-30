@@ -5,9 +5,9 @@ use std::fmt::Write as _;
 use std::time::SystemTime;
 
 use nook_client::text::{age, one_line};
-use nook_core::queue::{Next, Priority};
-use nook_core::status::TaskReport;
-use nook_core::task::TaskState;
+use nook_core::records::queue::{Next, Priority};
+use nook_core::records::status::TaskReport;
+use nook_core::records::task::TaskState;
 use nook_protocol::dependency::{self, Blocker, Holder};
 use nook_protocol::event::StartConflict;
 

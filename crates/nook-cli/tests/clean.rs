@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use std::process::Output;
 
 use common::{LONG, StopDaemon, project};
-use nook_core::paths::NookDir;
-use nook_core::store::EventStore;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::system::paths::NookDir;
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, wait_until};
 
 /// The registered project `app` with one slot and a check that passes.

@@ -1,4 +1,4 @@
-use nook_core::terminal::TerminalSize;
+use nook_core::run::terminal::TerminalSize;
 
 use super::{Keys, Typed, blank, text_of};
 

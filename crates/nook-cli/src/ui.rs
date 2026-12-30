@@ -5,8 +5,8 @@ use std::process::ExitCode;
 
 use anyhow::Context;
 use nook_client::text::lines;
-use nook_core::config::home_settings;
-use nook_core::paths::NookDir;
+use nook_core::records::config::home_settings;
+use nook_core::system::paths::NookDir;
 use nook_tui::ui_settings::{InUse, Look, OldPlace, UI_FILE, check, look};
 
 use crate::status::table;

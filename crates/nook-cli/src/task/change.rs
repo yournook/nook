@@ -1,10 +1,10 @@
 //! `nook task change`: what the user changes about a task that has not started.
 
-use nook_core::protocol::Request;
-use nook_core::pull_request::YOU_DECIDE;
-use nook_core::queue::{Priority, Reschedule};
-use nook_core::status::TaskReport;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::records::pull_request::YOU_DECIDE;
+use nook_core::records::queue::{Priority, Reschedule};
+use nook_core::records::status::TaskReport;
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::service::protocol::Request;
 use nook_protocol::dependency;
 
 use crate::Here;

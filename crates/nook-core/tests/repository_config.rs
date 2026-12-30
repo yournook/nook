@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use nook_core::config::{self, Config, ConfigFile, Settings};
+use nook_core::records::config::{self, Config, ConfigFile, Settings};
 use nook_test_support::git;
 
 /// The commands that only CI runs.
@@ -212,7 +212,7 @@ fn the_mutation_tests_leave_out_only_what_is_decided() {
         .filter(|file| file.starts_with("crates"))
     {
         assert!(root().join(file).is_file(), "{}", file.display());
-        // `left/macos.rs` is a module of `left.rs`, and `src/locked.rs` one of `src/lib.rs`.
+        // `system/left/macos.rs` is a module of `left.rs`, and `src/locked.rs` one of `src/lib.rs`.
         let parent = file.parent().expect("it is in a directory");
         let name = file.file_stem().expect("it has a name").display();
         let declared = format!("#[cfg(not(target_os = \"linux\"))]\nmod {name};\n");
@@ -377,6 +377,10 @@ fn no_client_depends_on_the_daemon() {
     for client in clients {
         assert_eq!(way_to(&all, client, &forbidden), None);
     }
+    // `scripts/test-with-unwritable-home.sh` leaves out the unit tests of nook-core for a change of
+    // these alone.
+    let of_the_core = ["nook-cli", "nook-client", "nook-tui"];
+    assert_eq!(way_to(&all, "nook-core", &of_the_core), None);
     let own = &all["nook-protocol"];
     for name in REACHES_THE_SYSTEM {
         assert!(!own.iter().any(|on| on == name), "nook-protocol has {name}");

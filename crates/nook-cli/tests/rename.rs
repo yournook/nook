@@ -6,8 +6,8 @@ use std::path::Path;
 use std::process::Output;
 
 use common::{StopDaemon, fail, repo, succeed};
-use nook_core::paths::NookDir;
-use nook_core::project::Registry;
+use nook_core::repository::project::Registry;
+use nook_core::system::paths::NookDir;
 use nook_test_support::TempHome;
 
 fn nook(home: &TempHome, dir: &Path, args: &[&str]) -> Output {

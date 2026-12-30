@@ -267,19 +267,19 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 | Order: the next task shares no files with one that runs | Yes | Yes |
 | Order: a priority is taken over through others | Yes | Yes |
 | Order: a new or an urgent task changes none that runs | Yes | Yes |
-| Running again, 1 and 3: automatic retries | Yes | Yes, in [next_start/tests.rs](../crates/nook-core/src/scheduler/next_start/tests.rs) |
+| Running again, 1 and 3: automatic retries | Yes | Yes, in [next_start/tests.rs](../crates/nook-core/src/service/scheduler/next_start/tests.rs) |
 | Running again, 2 and 4 | Yes | Through the table. Nook does not clean by itself yet |
-| Running again, 5: a resumed task needs a verdict | Yes | Yes, in [history.rs](../crates/nook-core/src/task/history.rs) |
-| Running again, 6: a solving agent needs a verdict | Yes | Yes, in [solve.rs](../crates/nook-core/src/scheduler/follow/tests/solve.rs) |
+| Running again, 5: a resumed task needs a verdict | Yes | Yes, in [history.rs](../crates/nook-core/src/records/task/history.rs) |
+| Running again, 6: a solving agent needs a verdict | Yes | Yes, in [solve.rs](../crates/nook-core/src/service/scheduler/follow/tests/solve.rs) |
 
-The tests of the project are in [rules.rs](../crates/nook-core/src/scheduler/rules.rs). They do random actions and check all five rules after each one. What they do them to implements the trait `Subject`: a small model in memory, and the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/queue/tests.rs).
+The tests of the project are in [rules.rs](../crates/nook-core/src/service/scheduler/rules.rs). They do random actions and check all five rules after each one. What they do them to implements the trait `Subject`: a small model in memory, and the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/records/queue/tests.rs).
 
 ## What this does not say
 
 The model is proved, and tests show that the code follows the same table. Nook itself is not proved. These points are outside the proofs:
 
 - **What a trigger means.** The model takes it for granted that `checks_passed` is given only if every gate passed and there is no signal, and that only a person causes an approval. Other tests check the first. For the second, see what [an agent that runs as your user](security-model.md#what-nook-does-not-protect-against) can do.
-- **Where a run began.** The table lets every Running task become Passed with `nothing_changed`. The code gives that trigger only to a run that began from Passed and was not resumed. The model has this as a condition of its own, and a test in [history.rs](../crates/nook-core/src/task/history.rs) checks it for every way to start a run.
+- **Where a run began.** The table lets every Running task become Passed with `nothing_changed`. The code gives that trigger only to a run that began from Passed and was not resumed. The model has this as a condition of its own, and a test in [history.rs](../crates/nook-core/src/records/task/history.rs) checks it for every way to start a run.
 - **That the agent is asked only once** to solve [a conflict with the base branch](#a-conflict-with-the-base-branch). The table lets a task go from Verifying to Running and back as often as it likes. The code decides from what is recorded whether the agent was asked, and tests check that.
 - **The way back without the table.** If nothing happened in a conversation, the task goes back to the state it had before. So does one that Nook began to run again by itself, if [a person commits](terminal-ui/by-hand.md#what-starts-by-itself) before its agent starts. `StateChanged::back_to` records this and does not ask the table. If that state is Dropped, Nook first removes the worktree that the retry made, as a drop does. The model has it as an event of its own, `nothingHappened`.
 - **What a recheck is about.** The table lets a recheck start from Needs review, Failed, Error, and Passed. It does not know the commits. The code rechecks a Passed task only if its branch has [other commits than the recorded one](terminal-ui/by-hand.md), and only on those. Like every recheck, it does not take the base branch in, because the commit that is checked would then not be the one that the person saw. Tests check this, and that nothing decided before counts for them.

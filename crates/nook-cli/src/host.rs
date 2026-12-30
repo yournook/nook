@@ -13,9 +13,9 @@ use std::time::Duration;
 use anyhow::{Context, bail};
 use nook_client::ssh::{EXIT_NO_DAEMON, Failure, Host};
 use nook_client::{self as client, Address, Attempt, Connection, Refusal};
-use nook_core::paths::{self, NookDir};
-use nook_core::protocol::{Request, Response};
-use nook_core::status::TaskReport;
+use nook_core::records::status::TaskReport;
+use nook_core::service::protocol::{Request, Response};
+use nook_core::system::paths::{self, NookDir};
 
 use crate::project::ProjectCommand;
 use crate::{Command, current_dir};

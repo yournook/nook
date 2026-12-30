@@ -6,10 +6,10 @@ mod common;
 use std::process::{Command, Output};
 
 use common::{LONG, StopDaemon, is_about_the_branch};
-use nook_core::note::FORM;
-use nook_core::paths::NookDir;
-use nook_core::store::EventStore;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::records::note::FORM;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::Event;
 use nook_test_support::{
     AgentScript, FakeAgent, Step, TempHome, Terminal, TerminalOptions, TestRepo, wait_until,

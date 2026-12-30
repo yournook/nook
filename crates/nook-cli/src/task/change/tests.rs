@@ -1,7 +1,7 @@
 use std::time::UNIX_EPOCH;
 
-use nook_core::cause::{Cause, CauseKind, NeedsYou};
-use nook_core::queue::Turn;
+use nook_core::records::queue::Turn;
+use nook_core::service::cause::{Cause, CauseKind, NeedsYou};
 use nook_protocol::dependency::Holder;
 use nook_protocol::event::{Conflicting, StartConflict};
 

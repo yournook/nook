@@ -1,7 +1,7 @@
 //! The environment that agents and checks run with (#17).
 //!
 //! These tests need no task, so they start a check without the check runner
-//! (`nook_core::check`), but give it its environment as that runner does, with
+//! (`nook_core::run::check`), but give it its environment as that runner does, with
 //! [`Environment::apply`]. They start an agent the same way. Both runners have
 //! tests of their own, in `check.rs` and `agent.rs`. The first two tests run
 //! this very test binary again as the daemon, as `daemon_shutdown.rs` does, so
@@ -15,12 +15,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Command as StdCommand, Stdio};
 use std::time::{Duration, Instant};
 
-use nook_core::config::{self, ConfigFile, Settings};
-use nook_core::daemon::Daemon;
-use nook_core::environment::{CheckVariables, Environment, TASK_VARIABLES, TaskVariables};
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::task::TaskId;
+use nook_core::records::config::{self, ConfigFile, Settings};
+use nook_core::records::task::TaskId;
+use nook_core::repository::project::ProjectName;
+use nook_core::service::daemon::Daemon;
+use nook_core::system::environment::{CheckVariables, Environment, TASK_VARIABLES, TaskVariables};
+use nook_core::system::paths::NookDir;
 use nook_test_support::{
     FakeAgent, Step, TempHome, live_processes_in_group, run_until_stopped, wait_until,
     write_executable,

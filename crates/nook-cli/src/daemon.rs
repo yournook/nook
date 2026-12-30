@@ -6,10 +6,10 @@ use std::time::Duration;
 
 use anyhow::Context;
 use nook_client as client;
-use nook_core::daemon::{Daemon, Ended};
-use nook_core::logging::{self, LogSink};
-use nook_core::paths::{self, NookDir};
-use nook_core::protocol::{Request, Response};
+use nook_core::service::daemon::{Daemon, Ended};
+use nook_core::service::protocol::{Request, Response};
+use nook_core::system::logging::{self, LogSink};
+use nook_core::system::paths::{self, NookDir};
 use rustix::process::{Pid, Signal, getpid, kill_process, setsid, test_kill_process};
 
 use crate::host;

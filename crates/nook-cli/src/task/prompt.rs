@@ -1,11 +1,11 @@
 //! `nook task prompt`: what a person writes for a task that no agent works on yet.
 
 use clap::Args;
-use nook_core::next_start::StartReason;
-use nook_core::prompt::{NewPrompt, PromptEdit};
-use nook_core::protocol::Request;
-use nook_core::status::TaskReport;
-use nook_core::task::TaskId;
+use nook_core::records::next_start::StartReason;
+use nook_core::records::prompt::{NewPrompt, PromptEdit};
+use nook_core::records::status::TaskReport;
+use nook_core::records::task::TaskId;
+use nook_core::service::protocol::Request;
 
 use super::change::now;
 use crate::Here;

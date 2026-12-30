@@ -15,12 +15,12 @@ use common::{
     LONG, StopDaemon, is_about_the_branch, is_alive, pid_in_lock, project, task_id, wait_until_over,
 };
 use nook_client::Attempt;
-use nook_core::config::OnFail;
-use nook_core::note::FORM;
-use nook_core::paths::NookDir;
-use nook_core::protocol::{Request, Response};
-use nook_core::store::EventStore;
-use nook_core::task::TaskState;
+use nook_core::records::config::OnFail;
+use nook_core::records::note::FORM;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::TaskState;
+use nook_core::service::protocol::{Request, Response};
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::{CheckOutcome, Event, SignalKind, Verdict};
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, git, wait_until, wait_while_exists, write_executable,
@@ -576,8 +576,8 @@ fn each_kind_of_signal_is_raised_by_one_example_and_not_by_a_similar_one() {
     let mut covered: Vec<&str> = examples.iter().map(|(kind, ..)| kind.as_str()).collect();
     // It needs a second task, so `tests/transitions.rs` has its example.
     covered.push(SignalKind::EarlierTaskChanged.as_str());
-    // It needs a base branch that moves, so `scheduler/follow/tests/take_in.rs` of nook-core
-    // has its example.
+    // It needs a base branch that moves, so `service/scheduler/follow/tests/take_in.rs` of
+    // nook-core has its example.
     covered.push(SignalKind::BaseConflict.as_str());
     assert_eq!(covered, every_kind(), "each kind needs one row");
 

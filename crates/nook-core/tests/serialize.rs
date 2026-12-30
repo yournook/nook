@@ -8,14 +8,14 @@ use std::sync::Barrier;
 use std::thread;
 use std::time::Duration;
 
-use nook_core::branch;
-use nook_core::lock::ProjectLock;
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::store::EventStore;
-use nook_core::task::Task;
-use nook_core::transition::Trigger;
-use nook_core::worktree::{self, Outcome};
+use nook_core::records::store::EventStore;
+use nook_core::records::task::Task;
+use nook_core::records::transition::Trigger;
+use nook_core::repository::branch;
+use nook_core::repository::project::ProjectName;
+use nook_core::run::worktree::{self, Outcome};
+use nook_core::system::lock::ProjectLock;
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::{StateChanged, TaskCreated, WorktreeCreated};
 use nook_test_support::{TempHome, TestRepo, git, wait_until, wait_until_exists, worktree_paths};
 

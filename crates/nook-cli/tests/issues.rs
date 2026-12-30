@@ -9,12 +9,12 @@ use std::os::unix::fs::symlink;
 use std::process::Command;
 
 use common::{LONG, StopDaemon};
-use nook_core::issue::Issue;
-use nook_core::note::FORM;
-use nook_core::paths::NookDir;
-use nook_core::queue::Priority;
-use nook_core::store::EventStore;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::records::issue::Issue;
+use nook_core::records::note::FORM;
+use nook_core::records::queue::Priority;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::system::paths::NookDir;
 use nook_test_support::{
     AgentScript, FakeAgent, FakeGitHub, LabeledIssue, Step, TempHome, Terminal, TerminalOptions,
     TestRepo, stderr_of, stdout_of, wait_until, wait_until_exists, write_executable,

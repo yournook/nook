@@ -1,5 +1,5 @@
 //! `nook hook`: what an agent runs when it starts and before and after each of its operations,
-//! see [`nook_core::operation`].
+//! see [`nook_core::run::operation`].
 
 use std::fs;
 use std::io::{self, Read as _, Write as _};
@@ -14,10 +14,10 @@ use std::time::Duration;
 use anyhow::{Context, bail, ensure};
 use clap::Args;
 use nook_client::{self as client, Attempt, unexpected};
-use nook_core::config::Kind;
-use nook_core::operation::{Answer, DIR, Hook, Refusal, SECRET, Said, Told};
-use nook_core::paths::NookDir;
-use nook_core::protocol::{Request, Response};
+use nook_core::records::config::Kind;
+use nook_core::run::operation::{Answer, DIR, Hook, Refusal, SECRET, Said, Told};
+use nook_core::service::protocol::{Request, Response};
+use nook_core::system::paths::NookDir;
 
 use crate::update::own_program;
 

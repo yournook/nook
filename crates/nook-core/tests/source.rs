@@ -13,11 +13,23 @@ const NOT_PART_OF_NOOK: &str = "nook-test-support";
 
 /// What is in the code of one file, without what is only for tests.
 #[derive(Debug, Default)]
-struct Found {
+pub(crate) struct Found {
     /// The modules that are in files of their own, as paths below the directory for them.
-    modules: Vec<PathBuf>,
+    pub(crate) modules: Vec<PathBuf>,
+    /// The paths that begin above their module, for `layers.rs`.
+    pub(crate) uses: Vec<Use>,
     /// The lines that ask with `Path::exists`.
     lines: Vec<usize>,
+}
+
+/// A path that begins with `crate` or `super`.
+#[derive(Debug)]
+pub(crate) struct Use {
+    /// How many modules it goes up from that of the file, or `None` up to the root of the crate.
+    pub(crate) up: Option<usize>,
+    /// The first name below that.
+    pub(crate) name: String,
+    pub(crate) line: usize,
 }
 
 /// Whether the attribute with this content leaves out what follows, except in tests.
@@ -101,6 +113,40 @@ fn end_of(trees: &[TokenTree], start: usize) -> usize {
     trees.len()
 }
 
+/// The first name of each path that `trees` begins with, which are several in braces.
+fn first_names(trees: &[TokenTree]) -> Vec<(String, usize)> {
+    match trees.first() {
+        Some(TokenTree::Ident(name)) => vec![(name.to_string(), name.span().start().line)],
+        Some(TokenTree::Group(group)) if group.delimiter() == Delimiter::Brace => {
+            let trees: Vec<_> = group.stream().into_iter().collect();
+            let paths = trees.split(|tree| is(Some(tree), ","));
+            paths.flat_map(first_names).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// What the path at the start of `trees` uses, if it begins with `crate` or `super`. It is in the
+/// module `inside` of its file.
+fn uses_at(trees: &[TokenTree], inside: &Path) -> Vec<Use> {
+    let goes_on = |index: usize| is(trees.get(index), ":") && is(trees.get(index + 1), ":");
+    let supers = (0..trees.len()).step_by(3);
+    let supers = supers.take_while(|&index| is(trees.get(index), "super") && goes_on(index + 1));
+    let supers = supers.count();
+    let (up, rest) = if supers > 0 {
+        let up = supers.checked_sub(inside.components().count());
+        // It stays in the file.
+        let Some(up) = up else { return Vec::new() };
+        (Some(up), &trees[3 * supers..])
+    } else if is(trees.first(), "crate") && goes_on(1) {
+        (None, &trees[3..])
+    } else {
+        return Vec::new();
+    };
+    let names = first_names(rest).into_iter();
+    names.map(|(name, line)| Use { up, name, line }).collect()
+}
+
 /// Adds what is in `code`, which is in the module `inside` of its file.
 fn look(code: TokenStream, inside: &Path, found: &mut Found) {
     let trees: Vec<_> = code.into_iter().collect();
@@ -146,6 +192,10 @@ fn look(code: TokenStream, inside: &Path, found: &mut Found) {
                 found.lines.push(trees[index].span().start().line);
             }
         }
+        // Not in the middle of a path.
+        if index == 0 || !is(index - 1, ":") {
+            found.uses.extend(uses_at(&trees[index..], inside));
+        }
         if let TokenTree::Group(group) = &trees[index] {
             look(group.stream(), inside, found);
         }
@@ -153,34 +203,31 @@ fn look(code: TokenStream, inside: &Path, found: &mut Found) {
     }
 }
 
-fn found_in(code: &str) -> Found {
+pub(crate) fn found_in(code: &str) -> Found {
     let mut found = Found::default();
     let code = code.parse().expect("the code should be Rust");
     look(code, Path::new(""), &mut found);
     found
 }
 
-/// Where the code of the program or library in `root` asks with `Path::exists`. Adds the files that
-/// it is in to `files`.
-fn uses_in(root: &Path, files: &mut Vec<PathBuf>) -> Vec<String> {
-    let mut uses = Vec::new();
+/// The files of the program or library in `root`, each with what is in it.
+pub(crate) fn files_of(root: &Path) -> Vec<(PathBuf, Found)> {
+    let mut files = Vec::new();
     let source = root.parent().expect("it is in a directory").to_owned();
     let mut next = vec![(root.to_owned(), source)];
     while let Some((file, modules)) = next.pop() {
         let code = fs::read_to_string(&file).expect("the file should be read");
         let found = found_in(&code);
-        let lines = found.lines.iter();
-        uses.extend(lines.map(|line| format!("{}:{line}", file.display())));
-        for module in found.modules {
+        for module in &found.modules {
             let module = modules.join(module);
             let places = [module.with_added_extension("rs"), module.join("mod.rs")];
             let place = places.into_iter().find(|place| place.is_file());
             let place = place.unwrap_or_else(|| panic!("no file has {}", module.display()));
             next.push((place, module));
         }
-        files.push(file);
+        files.push((file, found));
     }
-    uses
+    files
 }
 
 #[test]
@@ -196,14 +243,18 @@ fn nothing_that_nobody_can_look_up_is_taken_for_missing() {
         let before = files.len();
         for root in ["src/lib.rs", "src/main.rs"].map(|root| package.join(root)) {
             if root.is_file() {
-                uses.extend(uses_in(&root, &mut files));
+                for (file, found) in files_of(&root) {
+                    let lines = found.lines.iter();
+                    uses.extend(lines.map(|line| format!("{}:{line}", file.display())));
+                    files.push(file);
+                }
             }
         }
         assert_ne!(files.len(), before, "no code in {}", package.display());
     }
     // Otherwise a mistake in how this follows the modules could switch it off.
     for part in [
-        "nook-core/src/scheduler/run_again.rs",
+        "nook-core/src/service/scheduler/run_again.rs",
         "nook-cli/src/update.rs",
     ] {
         assert!(files.contains(&crates.join(part)), "{part} was not read");
@@ -212,7 +263,7 @@ fn nothing_that_nobody_can_look_up_is_taken_for_missing() {
         uses.is_empty(),
         "`Path::exists` also says no if nobody can tell, for example because a directory cannot be \
          read or a disk is away. Use instead:\n\
-         - `worktree::is_gone` for what can be work or lead to it, above all a worktree. A link that \
+         - `files::is_gone` for what can be work or lead to it, above all a worktree. A link that \
          leads nowhere is an error, because its disk can be away.\n\
          - `paths::has_database`, or just `Stores::open`, for the database of a project.\n\
          - `paths::is_there` for everything else in nook-core, such as a file of Nook or of Git. A \

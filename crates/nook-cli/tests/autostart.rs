@@ -15,7 +15,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use common::{LONG, StopDaemon, assert_lock_is_held, is_alive, pid_in_lock, running_daemon};
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
+use nook_core::service::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_test_support::{TempHome, stderr_of, wait_until, write_executable};
 use rustix::process::{Pid, Signal, getsid, kill_process};
 

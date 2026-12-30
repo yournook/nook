@@ -7,9 +7,9 @@ use std::fs;
 use std::process::Command;
 
 use common::{LONG, StopDaemon};
-use nook_core::paths::NookDir;
-use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::system::paths::NookDir;
 use nook_test_support::{
     FakeGitHub, LabeledIssue, Merge, TempHome, Terminal, TerminalOptions, TestRepo, stdout_of,
     wait_until, write_executable,

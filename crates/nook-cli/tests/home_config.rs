@@ -9,10 +9,10 @@ use std::path::PathBuf;
 use std::process::Output;
 
 use common::{LONG, StopDaemon};
-use nook_core::config::ConfigFile;
-use nook_core::paths::NookDir;
-use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::records::config::ConfigFile;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::{ConfigRecorded, Event};
 use nook_shell::Decision;
 use nook_test_support::{

@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use nook_core::next_start::StartReport;
-use nook_core::task::TaskState;
-use nook_core::worktree::Outcome;
+use nook_core::records::next_start::StartReport;
+use nook_core::records::task::TaskState;
+use nook_core::run::worktree::Outcome;
 
 use super::clean_summary;
 use crate::status::tests::ended;

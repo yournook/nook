@@ -7,10 +7,10 @@ use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
-use nook_core::paths::NookDir;
-use nook_core::prompt::LONGEST_TEXT;
-use nook_core::store::EventStore;
-use nook_core::task::TaskState::{self, Passed, Preparing, Queued, Waiting};
+use nook_core::records::prompt::LONGEST_TEXT;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::TaskState::{self, Passed, Preparing, Queued, Waiting};
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::{Event, RecordedEvent};
 use nook_test_support::{
     FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of, stdout_of, wait_until,

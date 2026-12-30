@@ -77,21 +77,21 @@ level = "high"
 reason = "The transition table decides which states a task can reach"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/store.rs", "crates/nook-core/src/store/schema.sql", "crates/nook-protocol/src/task/fold.rs"]
+paths = ["crates/nook-core/src/records/store.rs", "crates/nook-core/src/records/store/schema.sql", "crates/nook-protocol/src/task/fold.rs"]
 level = "high"
 reason = "Reads the databases that people already have"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/supervisor.rs", "crates/nook-core/src/recovery.rs", "crates/nook-client/src/lib.rs"]
+paths = ["crates/nook-core/src/system/supervisor.rs", "crates/nook-core/src/run/recovery.rs", "crates/nook-client/src/lib.rs"]
 level = "high"
 reason = "Stops processes"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/worktree/clean.rs", "crates/nook-core/src/worktree/drop_task.rs", "crates/nook-core/src/prepared.rs"]
+paths = ["crates/nook-core/src/run/worktree/clean.rs", "crates/nook-core/src/run/worktree/drop_task.rs", "crates/nook-core/src/repository/prepared.rs"]
 level = "high"
 reason = "Deletes worktrees"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/task_log.rs"]
+paths = ["crates/nook-core/src/records/task_log.rs"]
 level = "high"
 reason = "Deletes the logs of tasks"

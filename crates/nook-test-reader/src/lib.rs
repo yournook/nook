@@ -6,7 +6,7 @@
 //! A [`Language`] says which files hold tests, and what [`Role`] each place in the syntax
 //! tree of such a file has. [`Language::tests_in`] does the rest for all of them. Another
 //! language is a file such as `go.rs` and one line in [`LANGUAGES`]. The core also weakens
-//! the tests of a project in it on purpose, see `judgment/weakening.rs` there.
+//! the tests of a project in it on purpose, see `run/judgment/weakening.rs` there.
 //!
 //! Rust is not here. Its tests are found in tokens, because the arguments of a macro have
 //! no syntax tree.

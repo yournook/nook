@@ -1,0 +1,72 @@
+//! The user can start a conversation about a task that has stopped in any way: an
+//! interactive agent runs in the same worktree, as a new run of the task. The user is
+//! waiting, so it starts also if every slot is in use. It takes none, also while its gates
+//! run, so the other tasks start as if it were not there.
+
+use nook_protocol::event::Retry;
+
+use super::Scheduler;
+use super::run_again::{Again, Runs};
+use crate::Error;
+use crate::records::conversation;
+use crate::records::task::{Task, TaskId};
+use crate::repository::project::ProjectName;
+
+impl Scheduler {
+    /// Starts a conversation about a task that has stopped: its agent runs
+    /// interactively in the worktree of the task, as a new run of it, and is first told
+    /// why the task stopped. Returns the task, which is then Running, without waiting
+    /// for the agent.
+    ///
+    /// It starts also if every slot is in use. When it ends, the changes are committed
+    /// and checked as after every agent. A task that was Passed is Passed again at
+    /// once, with the decision it had, if nothing changed.
+    ///
+    /// The agent is that of the last run, in a new session of its own. Both `nook.toml`
+    /// files are read again when the run starts, except for the settings that the
+    /// worktree was prepared with.
+    ///
+    /// A refusal changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// Fails once the scheduler is closed, if there is no such project or task, if the
+    /// task has not stopped or is closed, if its worktree was never ready, if the agent
+    /// cannot run interactively or would not get the reasons, if the worktree or the
+    /// branch is not as [`retry`](Self::retry) needs it, and as
+    /// [`config::load`](crate::records::config::load),
+    /// [`Config::agent`](crate::records::config::Config::agent), and the event store do.
+    pub async fn start_conversation(
+        &self,
+        project: ProjectName,
+        id: TaskId,
+    ) -> Result<Task, Error> {
+        self.blocking(move |this| {
+            this.run_again(&project, id, |task, history, _, config| {
+                conversation::ensure_stopped(task)?;
+                if !history.is_ready() {
+                    return Err(Error::other(format!(
+                        "the worktree of task {id} was never ready, so there is nothing to talk \
+                         about yet; retry the task instead"
+                    )));
+                }
+                let agent = config.agent(history.agent())?;
+                agent.check_interactive(true)?;
+                let retry = Retry {
+                    prompt: history.asked().map(str::to_owned),
+                    agent: agent.name.clone(),
+                    interactive: true,
+                    fix: Vec::new(),
+                };
+                Ok(Again {
+                    reason: "the user started a conversation".to_owned(),
+                    runs: Runs::Conversation(retry),
+                })
+            })
+        })
+        .await
+    }
+}
+
+#[cfg(test)]
+mod tests;

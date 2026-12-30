@@ -1,8 +1,8 @@
 use nook_client::ssh::Host;
-use nook_core::paths::NookDir;
+use nook_core::system::paths::NookDir;
 
-use nook_core::issue::Issue;
-use nook_core::issue::agreement::{Agreement, AgreementPlan};
+use nook_core::records::issue::Issue;
+use nook_core::records::issue::agreement::{Agreement, AgreementPlan};
 
 use super::{agreed_to, shown};
 

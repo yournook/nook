@@ -18,16 +18,16 @@ use std::process::{Child, Command, Output, Stdio};
 
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, wait_for_details};
 use nook_client::Attempt;
-use nook_core::paths::NookDir;
-use nook_core::protocol::{Request, Response};
-use nook_core::store::EventStore;
-use nook_core::task::TaskId;
-use nook_core::task::TaskState::{
+use nook_core::records::store::EventStore;
+use nook_core::records::task::TaskId;
+use nook_core::records::task::TaskState::{
     self, Cleaned, Dropped, Error, Failed, Merged, NeedsReview, Passed, Preparing, Queued, Running,
     Verifying, Waiting,
 };
-use nook_core::terminal::TerminalSize;
-use nook_core::transition::{Trigger, transitions};
+use nook_core::records::transition::{Trigger, transitions};
+use nook_core::run::terminal::TerminalSize;
+use nook_core::service::protocol::{Request, Response};
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::{Event, PullRequest};
 use nook_test_support::{
     Cli, FakeAgent, FakeCli, FakeGitHub, Merge, Step, TempHome, TestRepo, git,

@@ -2,7 +2,7 @@
 //! the branch of a task.
 
 use nook_client::by_hand::{lost_commits, new_commits};
-use nook_core::by_hand::ByHand;
+use nook_core::run::by_hand::ByHand;
 
 use crate::terminal::{confirm, print};
 

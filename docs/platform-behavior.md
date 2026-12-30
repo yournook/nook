@@ -494,7 +494,7 @@ library that waits 3 ms after each `pipe`, 2 of 7 runs of a test hung like this,
 
 Linux creates the pipe and sets the flag in one call, `pipe2`.
 
-**Decision.** The daemon starts every process through `nook-core/src/spawn.rs`. It
+**Decision.** The daemon starts every process through `nook-core/src/system/spawn.rs`. It
 holds one lock from the creation of the pipes until the process has started. Clippy
 refuses any other start in `nook-core`.
 
@@ -989,7 +989,7 @@ never stops a process of the system.
 ## 22. A daemon that dies while it starts a step
 
 Tests: `crates/nook-cli/tests/launch.rs`, on the real `nook`, and those of `launch.rs` and
-`recovery/groups.rs` in `crates/nook-core/src`. The times were measured by hand on macOS 26.7.4.
+`run/recovery/groups.rs` in `crates/nook-core/src`. The times were measured by hand on macOS 26.7.4.
 
 The next daemon finds the processes of a step through the process group that was recorded. The
 ID of the group is known only once the process has started, and to record it takes some
@@ -1163,8 +1163,8 @@ began. It runs again when the worktree is removed the next time.
 
 ### A busy machine after a crash
 
-Tests: those of `left/group.rs`,
-`recovery/unsaid.rs`, and `scheduler/look_again.rs` in `crates/nook-core/src` are about what Nook does with the answers.
+Tests: those of `system/left/group.rs`,
+`run/recovery/unsaid.rs`, and `service/scheduler/look_again.rs` in `crates/nook-core/src` are about what Nook does with the answers.
 
 **On macOS, a list of all processes with their arguments is slow while many programs start,** as builds and tests do. The load of
 the processor alone does nothing to it. Median times in seconds on macOS 26.7.4 with about 900 processes, while so many loops started

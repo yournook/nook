@@ -5,15 +5,15 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::branch::{self, default_branch};
-use nook_core::config::{self};
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::store::EventStore;
-use nook_core::supervisor::Supervisor;
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::transition::Trigger;
-use nook_core::worktree::{self, KeptBecause, Outcome, Preparation, Teardown};
+use nook_core::records::config::{self};
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::records::transition::Trigger;
+use nook_core::repository::branch::{self, default_branch};
+use nook_core::repository::project::ProjectName;
+use nook_core::run::worktree::{self, KeptBecause, Outcome, Preparation, Teardown};
+use nook_core::system::paths::NookDir;
+use nook_core::system::supervisor::Supervisor;
 use nook_protocol::event::{StateChanged, TaskCreated, WorktreeCreated};
 use nook_test_support::{
     TempHome, TestRepo, git, run_until_stopped, system_path, waiter, worktree_paths,

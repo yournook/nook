@@ -26,8 +26,8 @@ use crate::text::{fit, width};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::ui::{Area, Does, Hits, Ui};
 use crate::{
-    agree_view, behind_view, closed, dialog, form_view, help_view, lead_view, menu,
-    new_project_view, notice, project_form_view, projects_view, talk, talk_view, usage,
+    agree_view, closed, dialog, form_view, help_view, lead_view, menu, new_project_view, notice,
+    project_form_view, projects_view, talk, talk_view, usage,
 };
 
 /// How wide the folded column of the queued tasks is.
@@ -99,19 +99,6 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         ui.canvas.within(behind).fade(theme, BESIDE_THE_LIST);
     }
     let shows_list = app.shows_the_list();
-    // What is said about the board does not cover the list that stands beside it.
-    let said = if shows_list && !is_covered {
-        LIST_WIDTH
-    } else {
-        0
-    };
-    let [second, third] = [1, 2].map(|y| {
-        let mut row = area.row(y);
-        row.take_left(said);
-        row
-    });
-    // An open task covers it. The second row is seen above that too.
-    notice::draw(app, &mut ui, third, 1);
     if shows_list {
         projects_view::draw(app, &mut ui, area);
     }
@@ -138,7 +125,15 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
             last = dialog::draw(app, &mut ui, area).unwrap_or(last);
         }
     }
-    notice::draw(app, &mut ui, second, 0);
+    // What is said about the board does not cover the list that stands beside it.
+    let said = if shows_list && !is_covered {
+        LIST_WIDTH
+    } else {
+        0
+    };
+    let mut second = area.row(1);
+    second.take_left(said);
+    notice::draw(app, &mut ui, second);
     if app.is_covered() {
         in_the_terminal = None;
     }
@@ -170,7 +165,6 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     let mut below = area;
     below.take_top(u16::from(app.machine.name().is_some()));
     let cursor = form_view::draw(app, ui, below);
-    let cursor = cursor.or(behind_view::draw(app, ui, below));
     let cursor = cursor.or(project_form_view::draw(app, ui, below));
     new_project_view::draw(app, ui, below);
     menu::draw(app, ui, below);
@@ -404,8 +398,6 @@ fn column_widths(total: u16, folded: bool) -> [u16; 4] {
 fn board_of(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area: Rect) {
     let folded = board.column(Group::Queued).is_empty();
     let widths = column_widths(area.width, folded);
-    // One row below the first one is there also while nothing is said in it.
-    area.take_top(notice::rows(app).saturating_sub(1));
     area.take_top(2);
     area.take_bottom(ui.last_rows());
     for (group, width) in Group::COLUMNS.into_iter().zip(widths) {
@@ -505,7 +497,7 @@ fn list(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area: Rect) {
     let theme = ui.theme();
     let dim = theme.fg(Hue::Dim);
     let has_keys = app.list_has_keys();
-    area.take_top(1 + notice::rows(app));
+    area.take_top(1 + u16::from(notice::is_there(app)));
     area.take_bottom(ui.last_rows());
     ui.hits.push((area, Does::List));
     let mut rows = Vec::new();

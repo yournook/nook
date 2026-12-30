@@ -9,7 +9,7 @@ use crate::config::event::samples::sample_config;
 use crate::config::{Failure, RetryRule};
 use crate::event::{
     CommitsFound, ConfigRecorded, Event, HeardOfRefs, RecordedEvent, RefChange, RefsChanged,
-    ResumeDeclined, RetryTakenOver, StartFailed, StateChanged,
+    ResumeDeclined, StartFailed, StateChanged,
 };
 use crate::lead::event::samples::sample_acted;
 use crate::next_start::{NextStart, StartReason, StartReport};
@@ -332,36 +332,6 @@ fn an_agent_that_solves_a_conflict_before_the_gates_changes_nothing_about_the_re
     assert_eq!((starts, told.never()), (3, Some(NoResume::NoProgress)));
 }
 
-/// While the automatic retries of the project are stopped, see [`crate::retry_stop`].
-#[test]
-fn a_retry_that_a_person_takes_over_in_the_queue_begins_the_count_of_resumes_anew() {
-    // Nook resumes the task at 5,060, that fails, and its retry waits for a slot. Its agent stops at
-    // 5,200 at the limit of before again.
-    let stopped_again = |is_taken_over: bool| {
-        let mut told = Told::stopped(100, Some(5_000));
-        told.fire(5_060, Trigger::ConditionMet);
-        told.fire(5_060, Trigger::PreparationSucceeded);
-        told.fire(5_060, Trigger::AgentFailed);
-        told.fire(5_100, Trigger::AutoRetryAtLimit);
-        if is_taken_over {
-            told.record(5_150, Event::RetryTakenOver(RetryTakenOver::default()));
-        }
-        told.fire(5_200, Trigger::SlotFreed);
-        told.fire(5_200, Trigger::PreparationSucceeded);
-        told.record(5_200, Event::StateChanged(limited(Some(5_000))));
-        told
-    };
-    assert_eq!(stopped_again(false).never(), Some(NoResume::SameLimit));
-    let mut taken_over = stopped_again(true);
-    assert_eq!(taken_over.next(), Some(5_060));
-
-    // As after any other start by a person, it is started three times without getting further.
-    let mut by_hand = Told::stopped(100, Some(5_000));
-    by_hand.stop_again(5_200, Trigger::Retry, Some(5_000));
-    let starts = [&mut taken_over, &mut by_hand].map(Told::starts_until_a_person_is_needed);
-    assert_eq!(starts, [3, 3]);
-}
-
 /// A person has committed before its agent started, see [`crate::by_hand::start`].
 #[test]
 fn a_resume_that_gives_its_place_back_is_planned_again_and_does_not_count() {
@@ -380,12 +350,6 @@ fn a_resume_that_gives_its_place_back_is_planned_again_and_does_not_count() {
         assert_eq!(told.next(), Some(5_060));
     }
     assert_eq!(told.starts_until_a_person_is_needed(), 3);
-
-    // A person takes it over, and it goes on whatever they commit.
-    let mut told = Told::stopped(100, Some(5_000));
-    told.fire(5_060, Trigger::ConditionMetAtLimit);
-    told.record(5_070, Event::RetryTakenOver(RetryTakenOver::default()));
-    assert!(!told.task().is_begun_by_nook());
 
     // One whose agent has run counts, also if an automatic retry after it gives its place back.
     let mut told = Told::stopped(100, Some(5_000));

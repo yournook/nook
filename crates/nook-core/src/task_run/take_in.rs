@@ -28,13 +28,13 @@ use super::{Before, TaskRun};
 use crate::Error;
 use crate::bases::{has_changes_of, is_ancestor};
 use crate::config::LoadedConfig;
-use crate::during::git_step::Worked;
 use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
 use crate::earlier::{self, Merged};
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{CommitRecorded, DiffSummary, Event};
 use crate::git::git;
+use crate::git_step::Worked;
 use crate::prepared::made::LeftOut;
 use crate::refs::pulled;
 use crate::store::EventStore;
@@ -155,10 +155,8 @@ impl TaskRun<'_> {
         (recorded, changes): (&CommitRecorded, &DiffSummary),
     ) -> Result<Option<Look>, Error> {
         let (task, base) = (store.task(id)?, loaded.base_branch());
-        let comes_first = |open: &UpdateConflict| open.is_merged() || open.taken_in.is_some();
-        if task.base_conflict().is_some_and(comes_first) {
+        if { task.base_conflict() }.is_some_and(UpdateConflict::is_merged) {
             // Its branch has a merge that is not solved, and what came after that is not merged on top.
-            // Or it still lacks a task that it comes after, which a merge would hide.
             return Ok(None);
         }
         let status = task.pull_request_status.as_ref();

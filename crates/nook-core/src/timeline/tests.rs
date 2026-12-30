@@ -15,8 +15,8 @@ use crate::earlier::event::samples::{sample_base_conflict, sample_built_on};
 use crate::event::{
     AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
     ConfigRecorded, ConversationLeft, Decider, Decision, Event, HeardOfRefs, PromptAdded,
-    RecordedEvent, RefChange, RefsChanged, Rescheduled, ResumeDeclined, Retry, RetryTakenOver,
-    StartFailed, StateChanged, TakenConversation, Unused, Update, Verdict,
+    RecordedEvent, RefChange, RefsChanged, Rescheduled, ResumeDeclined, Retry, StartFailed,
+    StateChanged, Unused, Update, Verdict,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -808,45 +808,6 @@ fn a_run_that_takes_the_base_branch_in_is_no_update() {
 }
 
 #[test]
-fn a_retry_that_a_person_takes_over_is_theirs() {
-    let cases = [
-        (false, None, "Retried [User]: by you"),
-        // All is as Nook had planned, so its agent goes on.
-        (true, None, "WentOn [User]: by you"),
-        (
-            true,
-            Some(TakenConversation::OrAsk),
-            "WentOn [User]: by you",
-        ),
-        (
-            true,
-            Some(TakenConversation::Gone),
-            "Retried [User]: by you",
-        ),
-    ];
-    for (resumes, conversation, expected) in cases {
-        let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
-        told.changes(StateChanged {
-            retry: retry(None),
-            resumes,
-            ..told.change(Trigger::AutoRetryAtLimit, "nook retried the task by itself")
-        });
-        told.reader.miss("note_left", UNIX_EPOCH, "not valid");
-        told.take(Event::RetryTakenOver(RetryTakenOver { conversation }));
-        let minutes = told.seq;
-        let history = told.history();
-        // In the order of time, and not where Nook had planned it.
-        assert_eq!(history.entries.len(), 3);
-        assert_eq!(history.entries[1].what, What::Unreadable);
-        let entry = &history.entries[2];
-        assert_eq!(entry.at, UNIX_EPOCH + Duration::from_mins(minutes));
-        let reason = entry.reason.as_deref().unwrap();
-        let shown = format!("{:?} [{:?}]: {reason}", entry.what, entry.by.unwrap());
-        assert_eq!(shown, expected);
-    }
-}
-
-#[test]
 fn another_agent_does_not_go_on_in_the_conversation() {
     let after_another_agent = |change: fn(StateChanged) -> StateChanged, agent: Option<&str>| {
         let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
@@ -1613,12 +1574,6 @@ fn the_kind_of_an_event_that_cannot_be_read_still_counts() {
     told.reader.miss("update_prepared", UNIX_EPOCH, "not valid");
     told.fire(Trigger::Update, "task 1 was merged");
     assert_eq!(told.shown()[2], "Updated: task 1 was merged");
-
-    let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
-    told.fire(Trigger::AutoRetryAtLimit, "nook retried the task by itself");
-    told.reader
-        .miss("retry_taken_over", UNIX_EPOCH, "not valid");
-    assert_eq!(told.shown()[1], "Retried [User]: by you");
 
     // Without the task there is nothing to say.
     let mut reader = Reader::new();

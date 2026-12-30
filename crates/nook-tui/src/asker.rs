@@ -18,7 +18,6 @@ use nook_core::task::TaskId;
 
 use crate::Message;
 use crate::agree::AboutSync;
-use crate::behind::AboutBehind;
 use crate::daemon::Access;
 use crate::form::Purpose;
 use crate::lead_talk::AboutLead;
@@ -68,8 +67,6 @@ pub(crate) enum Then {
         project: ProjectName,
         purpose: Purpose,
     },
-    /// The tasks behind another one, or what became of them.
-    Behind(AboutBehind),
     /// What became of the projects that the dialog changed.
     Project { form: u64, change: Change },
     /// What the lead may do, for the dialog of its project or group.
@@ -123,8 +120,6 @@ pub(crate) enum Work {
     Stop(ProjectName, String),
     /// Start a stopped project again.
     Start(ProjectName),
-    /// Let Nook retry the tasks of a project by itself again.
-    AllowRetries(ProjectName),
 }
 
 /// What happens to the `nook.toml` of a repository that is added without one.
@@ -166,7 +161,6 @@ impl Work {
             Self::Remove(project) => Change::Remove(project.clone()),
             Self::Stop(project, _) => Change::Stop(project.clone()),
             Self::Start(project) => Change::Start(project.clone()),
-            Self::AllowRetries(project) => Change::AllowRetries(project.clone()),
         }
     }
 }
@@ -317,7 +311,6 @@ fn do_work(daemon: &mut Connection, work: Work) -> anyhow::Result<Got> {
             now: false,
         },
         Work::Start(project) => Request::StartProject { project },
-        Work::AllowRetries(project) => Request::AllowRetries { project },
     };
     let mut changed = Changed::default();
     match (&request, send(daemon, &request)?) {
@@ -333,8 +326,7 @@ fn do_work(daemon: &mut Connection, work: Work) -> anyhow::Result<Got> {
         (Request::RenameGroup { .. }, Response::GroupChanged(_)) => changed.is_renamed = true,
         (Request::RemoveGroup { .. }, Response::GroupChanged(_))
         | (Request::StopProject { .. }, Response::ProjectStop { stop: Some(_) })
-        | (Request::StartProject { .. }, Response::ProjectStop { stop: None })
-        | (Request::AllowRetries { .. }, Response::RetryStop { stop: None }) => {}
+        | (Request::StartProject { .. }, Response::ProjectStop { stop: None }) => {}
         (_, other) => return Err(unexpected(other)),
     }
     read_projects(daemon, changed)

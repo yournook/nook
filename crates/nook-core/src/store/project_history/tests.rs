@@ -2,11 +2,9 @@
 //! `docs/project-history.md#what-is-kept`.
 
 use crate::project_history::{MOST, ProjectHistory};
-use crate::retry_stop::FAILURES_IN_A_ROW;
 use crate::stop::StoppedBy::{self, Nook, User};
 use crate::store::EventStore;
-use crate::store::fixture::{Fixture, change, created};
-use crate::task::TaskState::{Failed, Preparing};
+use crate::store::fixture::Fixture;
 
 fn stop(store: &mut EventStore, by: StoppedBy, reason: &str) {
     store.stop_project(by, Some(reason.to_owned())).unwrap();
@@ -200,40 +198,4 @@ fn a_project_that_is_stopped_again_and_again_keeps_only_the_last_stops() {
     assert_eq!((history.left_out, history.entries.len()), (3, MOST));
     let first = history.entries[0].reason.as_deref();
     assert_eq!(first, Some("by you: 4"));
-}
-
-/// Only events say it, so it is there for the time before there was a history, too.
-#[test]
-fn the_stops_of_the_automatic_retries_come_from_the_events() {
-    let fixture = Fixture::new();
-    let mut store = fixture.open();
-    let id = store.create_task(|_| created("nook/1")).unwrap().id;
-    { store.change_state(id, change(Preparing, Failed, "test")) }.unwrap();
-    for _ in 0..FAILURES_IN_A_ROW {
-        let mut again = change(Failed, Preparing, "test");
-        again.auto_retry = true;
-        store.change_state(id, again).unwrap();
-        let mut failed = change(Preparing, Failed, "test");
-        failed.run_end = Some(crate::retry_stop::RunEnd::Failed);
-        store.change_state(id, failed).unwrap();
-    }
-    let at = store.retry_stop().unwrap().unwrap().at;
-    store.allow_retries().unwrap();
-
-    let retries = [
-        "✗ retries: stopped by Nook: 5 failed in a row, the last one in task 1",
-        "↻ retries: allowed again by you",
-    ];
-    assert_eq!(shown(&fixture), retries);
-    // Reading twice from one store does not count twice.
-    let history = store.project_history().unwrap();
-    assert_eq!(history, store.project_history().unwrap());
-    assert_eq!(history.entries[0].at, at);
-
-    // It can be in the same millisecond, so its place among them is not known here.
-    let project = "‖ stopped: by you: later";
-    stop(&mut store, User, "later");
-    let mut both = shown(&fixture);
-    both.sort_by_key(|entry| entry == project);
-    assert_eq!(both, [retries[0], retries[1], project]);
 }

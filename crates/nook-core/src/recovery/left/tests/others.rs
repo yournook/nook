@@ -101,11 +101,8 @@ impl Fixture {
         let started = ProcessGroupStarted {
             pgid: agent.id(),
             boot_id: boot_id().unwrap(),
-            beside: None,
             leader_started: since.filter(|_| is_proven),
-            beside_started: None,
             mark: None,
-            beside_mark: None,
         };
         self.store.record_process_group(self.id, started).unwrap();
         agent

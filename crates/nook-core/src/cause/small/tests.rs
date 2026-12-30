@@ -90,7 +90,7 @@ fn a_fact_about_the_task_leaves_it_to_the_person() {
         (CauseKind::GateFailed, SmallStep::Fix),
         (CauseKind::EarlierChanged, SmallStep::Update),
     ];
-    let cases: [(Set, &str, &[SmallStep]); 8] = [
+    let cases: [(Set, &str, &[SmallStep]); 7] = [
         (
             |it| it.is_unclear = true,
             "Nook starts no other run by itself",
@@ -119,11 +119,6 @@ fn a_fact_about_the_task_leaves_it_to_the_person() {
         (
             |it| it.talks = true,
             "a conversation with the person",
-            &[SmallStep::Retry, SmallStep::Fix],
-        ),
-        (
-            |it| it.retries_stopped = true,
-            "stopped the automatic retries",
             &[SmallStep::Retry, SmallStep::Fix],
         ),
         (

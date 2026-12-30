@@ -15,12 +15,10 @@ use std::time::{Duration, SystemTime};
 use anyhow::Context;
 use clap::Args;
 use nook_core::config::OnFail;
-use nook_core::conflicts::TaskConflicts;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
     Risk, Signal, Subject, Verdict,
 };
-use nook_core::hold::Hold;
 use nook_core::issue::known::IssueSync;
 use nook_core::limit;
 use nook_core::next_start::{NextStart, StartReason};
@@ -33,17 +31,15 @@ use nook_core::pull_request::{
 use nook_core::queue::Next;
 use nook_core::reach::Reach;
 use nook_core::requests::AskedPart;
-use nook_core::retry_stop::{HOW_TO_ALLOW, RetryStop};
 use nook_core::status::{
     AgentReport, LeftRunning, Operations, StartedAt, StepLog, TaskDetails, TaskReport,
     UnfinishedCheck, UnfinishedState,
 };
 use nook_core::stop::{HOW_TO_START, Stop};
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::TaskId;
 use serde::Serialize;
 
 use nook_client::clock::{Now, TimeZone};
-use nook_client::conflicts::describe;
 use nook_client::text::{
     KEPT_ADVICE, MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, left_command, made_rule, next_start,
     one_line, quiet,
@@ -80,8 +76,7 @@ pub const JSON_VERSION: u32 = 2;
 /// does not start yet. A task that waits for one that was dropped or cleaned needs you.
 ///
 /// If the project is stopped, the list begins with that, the reason, and how to start it
-/// again. The same is there if Nook stopped retrying the tasks of the project by itself, because
-/// 5 such retries failed in a row. `nook project allow-retries` allows them again.
+/// again.
 ///
 /// If Nook keeps reading the issues of the project, the list ends with when it read them
 /// last, why not later, and which of them have no task yet. After that, it says which agents
@@ -122,7 +117,6 @@ struct List {
     next: Option<Next>,
     issues: Option<Box<IssueSync>>,
     stop: Option<Box<Stop>>,
-    retry_stop: Option<RetryStop>,
 }
 
 #[derive(Debug, Serialize)]
@@ -165,18 +159,16 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, next, issues, stop, retry_stop, hints) =
-            match here.connection.request(&request)? {
-                Response::Tasks {
-                    tasks,
-                    next,
-                    issues,
-                    stop,
-                    retry_stop,
-                    hints,
-                } => (tasks, next, issues, stop, retry_stop, hints),
-                other => return Err(client::unexpected(other)),
-            };
+        let (mut tasks, next, issues, stop, hints) = match here.connection.request(&request)? {
+            Response::Tasks {
+                tasks,
+                next,
+                issues,
+                stop,
+                hints,
+            } => (tasks, next, issues, stop, hints),
+            other => return Err(client::unexpected(other)),
+        };
         if closed {
             tasks.retain(|task| task.state.is_closed());
         }
@@ -186,13 +178,12 @@ pub fn status(
                 next,
                 issues,
                 stop,
-                retry_stop,
             };
             to_json(&here.project, list)?
         } else if closed {
             closed_list(&here.label, &tasks)
         } else {
-            let mut text = stops_text(daemon, stop.as_deref(), retry_stop);
+            let mut text = { stop.as_deref() }.map_or_default(|stop| stop_text(daemon, stop));
             text += &list(daemon, &here.label, &tasks, next.as_ref());
             if let Some(issues) = issues {
                 let issues = issues_text(&issues, SystemTime::now());
@@ -248,17 +239,11 @@ pub fn indented(text: &str) -> String {
         .collect()
 }
 
-/// That the project is stopped or its automatic retries are, why, and how to end that.
-fn stops_text(daemon: &Address, stop: Option<&Stop>, retry_stop: Option<RetryStop>) -> String {
-    let now = SystemTime::now();
-    let stop = stop.map(|stop| (stop.to_string(), stop.at, HOW_TO_START));
-    let retry_stop = retry_stop.map(|stop| (stop.to_string(), stop.at, HOW_TO_ALLOW));
-    let stops = { stop.into_iter().chain(retry_stop) }.map(|(why, at, how)| {
-        let (why, ago) = (one_line(&why), age(at, now));
-        let how = host::commands_in(daemon, how);
-        format!("{why}\nstopped {ago} ago, {how}\n\n")
-    });
-    stops.collect()
+/// That the project is stopped, why, and how to end that.
+fn stop_text(daemon: &Address, stop: &Stop) -> String {
+    let (why, ago) = (one_line(&stop.to_string()), age(stop.at, SystemTime::now()));
+    let how = host::commands_in(daemon, HOW_TO_START);
+    format!("{why}\nstopped {ago} ago, {how}\n\n")
 }
 
 /// The open tasks, the order in which they start, and how many are closed.
@@ -359,12 +344,7 @@ fn short_reason(task: &TaskReport, now: Now<'_>) -> String {
     let mut parts: Vec<_> = by_hand::note(task).into_iter().collect();
     parts.push(one_line(&task.reason));
     parts.extend(about);
-    if task.starts.retry_stop.is_none() {
-        parts.extend(task.starts.next_start.map(|next| next_start(next, now)));
-    } else if task.state != TaskState::Queued {
-        // The reason of a queued one says it.
-        parts.push(Hold::Retries.to_string());
-    }
+    parts.extend(task.starts.next_start.map(|next| next_start(next, now)));
     let failed = task.starts.start_failed.as_ref();
     parts.extend(failed.map(|failed| one_line(&failed.to_string())));
     parts.extend(needs_you::in_the_list(task));
@@ -374,16 +354,10 @@ fn short_reason(task: &TaskReport, now: Now<'_>) -> String {
 }
 
 /// How many automatic retries the task had, how many its settings allow, and when the next
-/// one starts or why none does, and what to do then.
+/// one starts or why none does.
 fn retries(task: &TaskReport, now: Now<'_>) -> Option<String> {
     let mut text = task.starts.auto_retries.as_ref()?.describe();
-    if task.starts.retry_stop.is_some() {
-        let (stopped, id) = (Hold::Retries, task.id);
-        let _ = write!(
-            text,
-            ", but {stopped}, {HOW_TO_ALLOW}, `nook task retry {id}` retries only this task"
-        );
-    } else if let Some(next) = planned(task, StartReason::AutoRetry) {
+    if let Some(next) = planned(task, StartReason::AutoRetry) {
         let _ = write!(text, ", {}", next_start(next, now));
     }
     Some(text)
@@ -504,7 +478,6 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         pulled,
         made_by_setup,
         kept_output,
-        conflicts,
         logs,
     } = details;
     let facts = facts(daemon, details, now);
@@ -512,9 +485,6 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
 
     let zone = &TimeZone::system();
     text += &needs_you::sections(daemon, task, Now { at: now, zone });
-    if let Some(known) = conflicts {
-        text += &conflicts_with(daemon, task.id, known);
-    }
     text += &agent_sections(agent_runs, asked);
     text += &by_hand::sections(details);
     text += &check_sections(details);
@@ -542,16 +512,6 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     }
     text += &logs_section(logs);
     text
-}
-
-/// What the task `id` conflicts with, after a blank line, or nothing if there is nothing to say.
-fn conflicts_with(daemon: &Address, id: TaskId, known: &TaskConflicts) -> String {
-    let fix = host::command_for(daemon, &format!("task fix {id}"));
-    let said = describe(known, &format!("`{fix}`"));
-    if said.is_empty() {
-        return said;
-    }
-    format!("\n{said}\n")
 }
 
 /// The rows about `signals`, each with what it is about below it.
@@ -855,10 +815,6 @@ fn agent_sections(runs: &[AgentReport], asked: &[AskedPart]) -> String {
             .collect();
         if !rows.is_empty() {
             text += &section(&format!("told by the agent{of_run}"), &rows);
-        }
-        if let Some(gates) = &run.gates_during {
-            let title = format!("gates before the agent{of_run} ended");
-            text += &section(&title, &[[one_line(&gates.describe())]]);
         }
     }
     for run in runs {

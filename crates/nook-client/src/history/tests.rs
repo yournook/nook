@@ -26,7 +26,6 @@ fn entry(hours: u64, what: ProjectWhat, by: By, reason: &str) -> ProjectEntry {
         what,
         by: Some(by),
         reason: Some(reason.to_owned()),
-        task: None,
     }
 }
 
@@ -50,13 +49,6 @@ fn a_project_shows_each_stop_and_start() {
                 "by you: the disk is full",
             ),
             entry(4, ProjectWhat::Started, By::User, "by you"),
-            entry(
-                3,
-                ProjectWhat::RetriesStopped,
-                By::Nook,
-                "stopped by Nook: 5",
-            ),
-            entry(2, ProjectWhat::RetriesAllowed, By::User, "allowed again"),
             entry(1, ProjectWhat::Stopped, By::Nook, "by Nook: a hook"),
         ]
     };
@@ -65,8 +57,6 @@ fn a_project_shows_each_stop_and_start() {
         "02:00  ‖ stopped     by you: the disk is full",
         "Jan 15",
         "04:00  ↻ started     by you",
-        "05:00  ✗ retries     stopped by Nook: 5",
-        "06:00  ↻ retries     allowed again",
         "07:00  ✗ stopped     by Nook: a hook",
     ];
     assert_eq!(project(entries(), 0, WIDE), expected);

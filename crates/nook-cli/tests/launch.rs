@@ -28,8 +28,8 @@ const FOR_EVER: &str = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 
 /// What a trigger does so that the record fails as on a full disk.
 const FAIL: &str = "SELECT RAISE(ABORT, 'database or disk is full')";
 
-/// What has run once a task has passed. The gate runs before the agent ends and after that.
-const PASSED: [&str; 4] = ["setup", "agent", "gate", "gate"];
+/// What has run once a task has passed.
+const PASSED: [&str; 3] = ["setup", "agent", "gate"];
 
 /// The registered project `app`, each command of which adds its name to the file `ran`.
 struct Fixture {
@@ -56,7 +56,7 @@ impl Fixture {
              [pull_request]\nauto = false\n\
              [worktree]\nsetup = '''{}\nif [ $NOOK_TASK_ID = 0 ]; then {go}; fi'''\n\
              teardown = '''{}\nif [ -e '{}' ]; then exec {}; fi'''\n\
-             [[gate]]\nname = \"fmt\"\nduring = true\ncommand = '''{}'''\n",
+             [[gate]]\nname = \"fmt\"\ncommand = '''{}'''\n",
             agent.path().display(),
             says("setup"),
             says("teardown"),
@@ -251,22 +251,9 @@ fn an_agent_that_is_not_recorded_does_not_run_after_a_crash() {
     assert_never_runs(1, "null AGENT", &["setup"]);
 }
 
-/// Git joins the process group of this step, so it does not run either.
-#[test]
-fn what_makes_the_diff_beside_the_agent_does_not_run_after_a_crash_if_it_is_not_recorded() {
-    let leader = "null /bin/sh -c trap '' TERM; read -r line";
-    assert_never_runs(2, leader, &["setup", "agent"]);
-}
-
-#[test]
-fn a_gate_beside_the_agent_that_is_not_recorded_does_not_run_after_a_crash() {
-    assert_never_runs(4, "null /bin/sh -c echo gate", &["setup", "agent"]);
-}
-
 #[test]
 fn a_gate_that_is_not_recorded_does_not_run_after_a_crash() {
-    let before = ["setup", "agent", "gate"];
-    assert_never_runs(6, "null /bin/sh -c echo gate", &before);
+    assert_never_runs(2, "null /bin/sh -c echo gate", &["setup", "agent"]);
 }
 
 #[test]
@@ -460,11 +447,7 @@ fn steps_start_also_once_the_program_of_the_daemon_was_replaced_or_deleted() {
 
 #[test]
 fn a_command_whose_process_group_cannot_be_recorded_does_not_run_and_the_task_says_why() {
-    for (more, before) in [
-        (0, &[][..]),
-        (1, &["setup"]),
-        (6, &["setup", "agent", "gate"]),
-    ] {
+    for (more, before) in [(0, &[][..]), (1, &["setup"]), (2, &["setup", "agent"])] {
         let fixture = Fixture::new();
         let _stop = StopDaemon(&fixture.home);
         Held::new(&fixture.database(), more, FAIL);
@@ -495,22 +478,4 @@ fn an_agent_goes_on_if_it_cannot_be_recorded_that_it_runs() {
     fixture.nook(&["run", "do it", "--wait"], 0);
 
     assert_eq!(fixture.ran(), PASSED);
-}
-
-#[test]
-fn a_gate_beside_the_agent_that_cannot_be_recorded_does_not_run_and_the_details_say_why() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
-    let beside = "json_extract(NEW.data, '$.beside') IS NOT NULL";
-    let database = Connection::open(fixture.database()).expect("the database should open");
-    at_record(&database, beside, FAIL);
-
-    fixture.nook(&["run", "do it", "--wait"], 0);
-
-    // The gate runs once, after the agent.
-    assert_eq!(fixture.ran(), ["setup", "agent", "gate"]);
-    let without = &fixture.details()["agent_runs"][0]["gates_during"]["no_result"][0];
-    assert_eq!(without["gate"], "fmt");
-    let reason = without["reason"].as_str().expect("there is a reason");
-    assert!(reason.contains("database or disk is full"), "{reason}");
 }

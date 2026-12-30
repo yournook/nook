@@ -6,8 +6,6 @@ use std::slice;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_core::activity::Activity;
-use nook_core::conflicts::{Comes, ConflictWith, TaskConflicts};
-use nook_core::during::{GatesDuring, HearsGates};
 use nook_core::queue::Priority;
 use nook_core::requests::{AskedBy, AskedPart};
 use nook_core::status::{AgentReport, Operations, OperationsLog, TaskReport};
@@ -23,42 +21,15 @@ use nook_core::event::StartFailed;
 use nook_core::limit_wait::NoResume;
 use nook_core::next_start::{NextStart, StartReason, StartReport};
 use nook_core::retry::auto::AutoRetryReport;
-use nook_core::retry_stop::RetryStop;
 use nook_core::stop::{Stop, StoppedBy};
 
 use nook_client::Address;
 use nook_client::clock::{Now, TimeZone};
 
 use super::{
-    CloseRule, DropRule, activity, after_limit, agent_sections, conflicts_with, issues_text,
-    not_started, operations, pull_request_line, retries, rows, short_reason, stops_text,
+    CloseRule, DropRule, activity, after_limit, agent_sections, issues_text, not_started,
+    operations, pull_request_line, retries, rows, short_reason, stop_text,
 };
-
-/// docs/terminal-ui/conflicts.md
-#[test]
-fn the_conflicts_name_the_command_for_the_daemon_that_was_asked() {
-    let nook = NookDir::new("/home/me/.nook");
-    let there: Address = Host::new("build", &nook).unwrap().into();
-    let with = ConflictWith {
-        base: "main".to_owned(),
-        task: None,
-        files: vec!["src/api.rs".to_owned()],
-        more_files: 0,
-        comes: Comes::Now,
-        turned: None,
-    };
-    let mut known = TaskConflicts {
-        looked_at: Some(UNIX_EPOCH),
-        not_known: None,
-        with: vec![with],
-    };
-    let id = TaskId::new(3).unwrap();
-    let expected = "\nconflicts with main\n  src/api.rs\n\
-                    `nook --host build task fix 3` lets the agent of this task solve it.\n";
-    assert_eq!(conflicts_with(&there, id, &known), expected);
-    known.with.clear();
-    assert_eq!(conflicts_with(&there, id, &known), "");
-}
 
 #[test]
 fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
@@ -159,51 +130,11 @@ fn a_failed_task_says_when_it_is_retried_or_why_it_is_not() {
 }
 
 #[test]
-fn a_task_whose_retry_is_held_says_that_and_what_to_do() {
-    let now = an_hour();
-    let starts = StartReport {
-        auto_retries: Some(AutoRetryReport {
-            had: 1,
-            left: 1,
-            same_gate: None,
-        }),
-        next_start: Some(NextStart {
-            at: now.at,
-            why: StartReason::AutoRetry,
-        }),
-        retry_stop: Some(RetryStop {
-            task: TaskId::new(3).expect("the ID is valid"),
-            at: now.at,
-        }),
-        ..StartReport::default()
-    };
-    let what_to_do = "1 of 2, but the automatic retries of the project are stopped, `nook project \
-                      allow-retries` allows them again, `nook task retry 1` retries only this task";
-    let failed = ended(TaskState::Failed, "lint failed", starts.clone());
-    let says = "lint failed · the automatic retries of the project are stopped";
-    assert_eq!(short_reason(&failed, now), says);
-    assert_eq!(retries(&failed, now).as_deref(), Some(what_to_do));
-
-    let starts = StartReport {
-        next_start: None,
-        ..starts
-    };
-    let says = "waiting because the automatic retries of the project are stopped";
-    let queued = ended(TaskState::Queued, says, starts);
-    assert_eq!(short_reason(&queued, now), says);
-    assert_eq!(retries(&queued, now).as_deref(), Some(what_to_do));
-}
-
-#[test]
-fn the_list_begins_with_what_is_stopped_and_how_to_end_it_for_the_daemon_that_was_asked() {
+fn the_list_begins_with_the_stop_and_how_to_end_it_for_the_daemon_that_was_asked() {
     let at = SystemTime::now() - Duration::from_secs(200);
     let stop = Stop {
         by: StoppedBy::User,
         reason: None,
-        at,
-    };
-    let retry_stop = RetryStop {
-        task: TaskId::new(3).expect("the ID is valid"),
         at,
     };
     let nook = NookDir::new("/home/me/.nook");
@@ -211,15 +142,9 @@ fn the_list_begins_with_what_is_stopped_and_how_to_end_it_for_the_daemon_that_wa
     let local = Address::Local(nook);
     let project = "the project is stopped\nstopped 3m ago, `nook project start` starts \
                    it again\n\n";
-    let retries = "nook stopped the automatic retries: 5 failed in a row, the last one in task 3\n\
-                   stopped 3m ago, `nook project allow-retries` allows them again\n\n";
-    assert_eq!(stops_text(&local, None, None), "");
-    assert_eq!(stops_text(&local, Some(&stop), None), project);
-    assert_eq!(stops_text(&local, None, Some(retry_stop)), retries);
-    let both = stops_text(&local, Some(&stop), Some(retry_stop));
-    assert_eq!(both, format!("{project}{retries}"));
-    let how = "`nook --host build project allow-retries` allows them again\n\n";
-    let there = stops_text(&there, None, Some(retry_stop));
+    assert_eq!(stop_text(&local, &stop), project);
+    let how = "`nook --host build project start` starts it again\n\n";
+    let there = stop_text(&there, &stop);
     assert!(there.ends_with(how), "{there}");
 }
 
@@ -370,12 +295,10 @@ fn a_note_says_which_run_left_it_if_there_are_several() {
             text: "look".to_owned(),
             is_cut,
             is_complete: true,
-            before_sent_back: false,
         }),
         issue: None,
         session: None,
         operations: Operations::default(),
-        gates_during: None,
     };
 
     let only = agent_sections(&[left(1, false)], &[]);
@@ -420,7 +343,6 @@ fn the_account_of_each_run_that_has_started_is_named_if_one_is_not_the_default()
             "issue": null,
             "session": null,
             "operations": Operations::default(),
-            "gates_during": null,
         }))
         .unwrap()
     };
@@ -461,7 +383,6 @@ fn what_nook_added_to_the_start_of_an_agent_is_shown_without_control_characters(
         issue: None,
         session: None,
         operations: Operations::default(),
-        gates_during: None,
     };
     let part = |by| AskedPart {
         text: "Fix it".to_owned(),
@@ -486,38 +407,6 @@ fn what_nook_added_to_the_start_of_an_agent_is_shown_without_control_characters(
     assert_eq!(
         agent_sections(&[run], &[later]),
         format!("\nasked by the issue, for run 2\n  Fix it\n\nprompt\n  Fix it\n{rest}")
-    );
-}
-
-#[test]
-fn the_gates_that_sent_an_agent_back_are_shown_without_control_characters() {
-    let gates = GatesDuring {
-        hears: HearsGates::Yes,
-        sent_back: vec![vec!["a\u{1b}[2J".to_owned()], vec!["fmt".to_owned()]],
-        no_result: Vec::new(),
-    };
-    let run = AgentReport {
-        run: 1,
-        agent: "claude".to_owned(),
-        account: None,
-        has_account: false,
-        repositories: None,
-        repositories_changed: None,
-        prompt: None,
-        agent_prompt: None,
-        resumed: false,
-        added: AgentExtended::default(),
-        fix: Vec::new(),
-        last_message: None,
-        note: None,
-        issue: None,
-        session: None,
-        operations: Operations::default(),
-        gates_during: Some(gates),
-    };
-    assert_eq!(
-        agent_sections(&[run], &[]),
-        "\ngates before the agent ended\n  sent back 2 times by a\\u{1b}[2J; fmt\n"
     );
 }
 
@@ -590,7 +479,6 @@ fn the_line_about_github_says_what_the_card_says() {
         comments: Vec::new(),
         has_more: false,
         is_draft: true,
-        auto_merge: None,
         rules: Rules::Met,
         checks_registered: true,
     };

@@ -1,6 +1,6 @@
 //! What the UI knows of each registered project, and which one is shown.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -79,9 +79,6 @@ pub(crate) struct Space {
     /// Whether a snapshot has come, so that what comes later can be compared with
     /// what was known.
     known: bool,
-    /// Whether the daemon has said whether the automatic retries are stopped, so that what it says
-    /// later can be news.
-    pub(crate) has_heard_of_retries: bool,
     /// Whether a task began to need the user since the board was last open. The
     /// list of projects shows it with `●`.
     pub(crate) is_marked: bool,
@@ -101,9 +98,6 @@ pub(crate) struct Space {
     /// The tasks about which the daemon was asked to start a conversation, until it
     /// answers.
     pub(crate) starting: BTreeSet<TaskId>,
-    /// The dropped or cleaned tasks for whose waiting ones the daemon was asked something, until
-    /// it answers, and whether the user wants to see them.
-    pub(crate) behind_asked: BTreeMap<TaskId, bool>,
     /// The task to choose once it is on the board, which the user has just created or
     /// taken back, and whether its conversation is to be opened.
     pub(crate) follow: Option<(TaskId, bool)>,
@@ -130,7 +124,6 @@ impl Space {
             link: Link::Connecting,
             live: LiveTasks::default(),
             known: false,
-            has_heard_of_retries: false,
             is_marked: false,
             selected: None,
             anchor: None,
@@ -140,7 +133,6 @@ impl Space {
             looked: Looked::new(),
             decided: Decided::new(),
             starting: BTreeSet::new(),
-            behind_asked: BTreeMap::new(),
             follow: None,
             gone: Gone::default(),
         }

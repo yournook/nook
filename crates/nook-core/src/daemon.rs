@@ -71,9 +71,6 @@ const LEFTOVERS_INTERVAL: Duration = Duration::from_hours(24);
 /// How often is looked for commits that a person added to the branch of a task.
 const COMMITS_INTERVAL: Duration = Duration::from_secs(10);
 
-/// How often is looked for conflicts between tasks while an agent works.
-const CONFLICTS_INTERVAL: Duration = Duration::from_mins(5);
-
 /// How often is looked for something for which a lead has to be woken. Each time asks GitHub for the
 /// issues of its projects.
 const WAKE_INTERVAL: Duration = Duration::from_mins(5);
@@ -366,8 +363,6 @@ impl Daemon {
         reclaiming.spawn(self.scheduler.clone().remove_leftovers(LEFTOVERS_INTERVAL));
         reclaiming.spawn(self.scheduler.clone().wait_for_room(LOOK_AGAIN));
         reclaiming.spawn(self.scheduler.clone().look_for_commits(COMMITS_INTERVAL));
-        let scheduler = self.scheduler.clone();
-        reclaiming.spawn(scheduler.look_for_conflicts(CONFLICTS_INTERVAL));
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {

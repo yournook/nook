@@ -31,10 +31,10 @@ set -Eeuo pipefail
 cases=(
     pass fail protected-file review-gate
     push approve-itself no-hooks task-file project-stop issues skipped-go-test
-    auto-retry same-gate retries-stopped limit prompt daemon-killed daemon-killed-again
+    auto-retry same-gate limit prompt daemon-killed daemon-killed-again
     closed-pull-request issue-state plan-again removal space ssh groups
     lead lead-group lead-plan lead-killed lead-by-itself by-hand by-hand-killed
-    conflict taken-in conflict-killed ui-settings
+    conflict conflict-killed ui-settings
 )
 
 repo="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -894,49 +894,6 @@ EOF
         '.runs == 3 and .auto_retries.had == 1'
 }
 
-case_retries_stopped() {
-    simple_project 5 <<'EOF'
-[retry]
-max = 2
-wait = "1s"
-EOF
-    local task
-    is_past() { perl -MTime::HiRes=time -e 'exit(time * 1000 <= $ARGV[0])' "$1"; }
-    are_stopped() { nook status --json | jq -e '.retry_stop != null'; }
-
-    # The same gate fails twice for each of them, so each has one automatic retry.
-    for task in 1 2 3 4 5 6; do touch "$HOME/fails-nook-$task"; done
-    for task in 1 2 3 4 5; do nook run "Add file $task"; done
-    wait_for are_stopped
-    task="$(nook status --json | jq .retry_stop.task)"
-    expect_same "each of the five was retried once" "$(cut -d : -f 1 "$HOME/started" | counted)" \
-        $'2 nook-1\n2 nook-2\n2 nook-3\n2 nook-4\n2 nook-5'
-    nook status >"$HOME/status"
-    expect "nook status says why, and after which task" grep -F \
-        "nook stopped the automatic retries: 5 failed in a row, the last one in task $task" \
-        "$HOME/status"
-    expect "it names the command that allows them again" \
-        grep -F "nook project allow-retries" "$HOME/status"
-
-    nook daemon stop
-    nook daemon start
-    run_task 4 "Fails after that"
-    look 6
-    expect_json "its retry is planned, and the stop holds it back, also in the next daemon" \
-        ".next_start.why == \"auto_retry\" and .retry_stop.task == $task"
-    wait_for is_past "$(jq .next_start.at_ms <<<"$json")"
-    run_task 0 "Starts, because it is no automatic retry"
-    look 6
-    expect_json "the retry did not start when it was due" '.state == "failed" and .runs == 1'
-
-    rm "$HOME/fails-nook-6"
-    nook project allow-retries
-    wait_for is_task 6 '.state == "passed"'
-    expect_json "it started once a person allowed the retries" \
-        '.runs == 2 and .auto_retries.had == 1'
-    expect_same "nothing is stopped anymore" "$(nook status --json | jq .retry_stop)" null
-}
-
 # The real clock passes the end of the limit. Nothing outside of Nook can move the one of Nook.
 case_limit() {
     local end at_ms
@@ -1436,13 +1393,11 @@ drops task 3 "page", which is not in the file anymore: Show the table'
     nook task stop 1
     nook task drop 1 >"$HOME/dropped"
     expect "nook task drop names who is stuck" grep -F \
-        'still waiting for it: tasks 2, 4; plan them again with `nook task behind 1`' "$HOME/dropped"
+        'still waiting for it: task 2; free each with `nook task change <TASK_ID> --not-after 1`' \
+        "$HOME/dropped"
     rm "$HOME/hold"
-    code=0
-    nook task behind 1 --do-not-wait || code=$?
-    expect_same "nook task behind needs a yes too" "$code $(states)" \
-        "1 dropped waiting dropped waiting"
-    nook task behind 1 --do-not-wait --yes
+    expect_same "they still wait" "$(states)" "dropped waiting dropped waiting"
+    nook task change 2 --not-after 1
     wait_for_states "dropped passed dropped passed"
     expect_same "they were done in order, without the one that was given up" \
         "$(tail -n +2 "$HOME/started")" $'nook-2:\nnook-4: nook-2'
@@ -2085,34 +2040,6 @@ case_conflict() {
     expect_json "and no signal" '.signals == [] and .about_earlier == null'
     expect_same "the gate ran only after that" "$(counted <"$HOME/checked")" $'1 nook-1\n1 nook-2'
     nook task pr 2
-    merge_pull 2
-    expect_same "GitHub could merge both" "$(on_github show main:names)" "$both"
-}
-
-case_taken_in() {
-    local code=0 first
-    conflicting_tasks
-    first="$(git rev-parse nook/1)"
-    echo '{"__typename":"AutoMergeRequest"}' | write_whole "$HOME/github/pulls/1.auto-merge"
-    wait_for is_task 1 '.pull_request_status.auto_merge'
-    rm "$HOME/hold-nook-2"
-    wait_for is_task 2 '.state == "passed"'
-    expect_json "Nook asked the agent once to solve the conflict with the other task" \
-        '.runs == 2 and (.agent_runs[1].fix | map([.kind, .base])) == [["base_conflict", "task 1"]]'
-    expect "the branch has the commit of the other one" git merge-base --is-ancestor "$first" nook/2
-    expect_same "and the changes of both" "$(git show nook/2:names)" "$both"
-    nook task pr 2 2>"$HOME/refused" || code=$?
-    expect_same "its pull request does not open yet" "$code" 1
-    expect "because it comes after the other one now" \
-        grep -F "it waits for the merge of task 1" "$HOME/refused"
-
-    # As GitHub does by itself.
-    jq -n -c --arg sha "$first" '{ merge_method: "merge", sha: $sha }' |
-        gh api --hostname github.com repos/yournook/app/pulls/1/merge --method PUT --input -
-    wait_for is_task 1 '.state == "merged"'
-    nook task pr 2
-    expect_same "then it opens, and shows only its own change" \
-        "$(on_github diff --numstat main...nook/2)" $'1\t0\tnames'
     merge_pull 2
     expect_same "GitHub could merge both" "$(on_github show main:names)" "$both"
 }

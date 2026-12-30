@@ -700,7 +700,7 @@ pub struct Supervisor {
     /// The name that the pipe of each step has until it is open, see [`spawn::spawn_leader`].
     pipe: PathBuf,
     /// How many failures of automatic retries have
-    /// [waited](crate::retry_stop::with_daemon::stopped_too) for the shutdown.
+    /// [waited](crate::check::with_daemon::stopped_too) for the shutdown.
     #[cfg(test)]
     pub(crate) waited_for: watch::Sender<usize>,
 }

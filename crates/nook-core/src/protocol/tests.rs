@@ -148,7 +148,6 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
     for name in [
         "run",
         "decide_task",
-        "plan_behind",
         "update_task",
         "merge_pull_request",
         "attach",

@@ -37,12 +37,10 @@
 
 mod account;
 mod agreement;
-mod behind;
 mod by_hand;
 mod check_again;
 mod clean;
 mod close;
-pub(crate) mod conflicts;
 mod conversation;
 mod decision;
 mod end;
@@ -74,7 +72,6 @@ mod rerun;
 mod restart;
 mod resume;
 mod retry;
-mod retry_stop;
 mod room;
 mod run_again;
 mod run_all;
@@ -110,11 +107,10 @@ use crate::exclusive::Line;
 use crate::interruption::Interruption;
 use crate::lead::seat::Leads;
 use crate::lock::ProjectLock;
-use crate::operation::{Answer, Hooks, Message, Said};
+use crate::operation::Hooks;
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::recovery::record_kept_end;
-use crate::retry_stop::with_daemon;
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
@@ -123,7 +119,7 @@ use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
 
-pub(crate) use follow::{INTERVAL as FOLLOW_INTERVAL, PutOffs, Questions, Unclosed};
+pub(crate) use follow::{INTERVAL as FOLLOW_INTERVAL, PutOffs, Unclosed};
 pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
 pub use request::{NewTask, Work};
@@ -193,8 +189,6 @@ struct Inner {
     put_offs: watch::Sender<PutOffs>,
     /// The merged tasks that could not be closed.
     unclosed: watch::Sender<Unclosed>,
-    /// Who is to look for conflicts between tasks, and what was found.
-    conflicts: conflicts::Looks,
     /// Why nobody can tell whether these projects have tasks, as the log says it, see `unclear.rs`.
     unclear: Mutex<HashMap<ProjectName, String>>,
     /// The projects whose queued tasks are still to be started.
@@ -338,7 +332,6 @@ impl Scheduler {
             questions: Mutex::default(),
             put_offs: watch::Sender::default(),
             unclosed: watch::Sender::default(),
-            conflicts: conflicts::Looks::default(),
             unclear: Mutex::default(),
             passed_over: passed_over::PassedOver::default(),
         }))
@@ -352,26 +345,6 @@ impl Scheduler {
     /// What starts and stops the agents.
     pub(crate) fn supervisor(&self) -> &Supervisor {
         &self.0.supervisor
-    }
-
-    /// Keeps and answers what an agent says, as [`Hooks::hear`] does. One that is about to end
-    /// can wait for the answer as long as its gates take, see [`crate::during`].
-    pub(crate) async fn hear_agent(
-        &self,
-        secret: String,
-        mut message: Message,
-    ) -> Result<Answer, Error> {
-        let of_the_run = secret.clone();
-        let ends = match &mut message.said {
-            Said::Ends { last_message } => Some(last_message.take()),
-            _ => None,
-        };
-        let answer = self.blocking(move |this| this.hooks().hear(&secret, message));
-        let answer = answer.await?;
-        if let Some(last_message) = ends {
-            return Ok(self.hooks().before_end(&of_the_run, last_message).await);
-        }
-        Ok(answer)
     }
 
     /// Starts `task`, which was just recorded, unless it has to wait. `loaded` is as for
@@ -662,36 +635,20 @@ impl Scheduler {
         if recorded.await? {
             return Ok(());
         }
-        let cancel = interruption.requested();
-        self.end_with_error((project, id), &error, failure, cancel)
-            .await
+        self.end_with_error((project, id), &error, failure).await
     }
 
-    /// Moves the task to Error because of `error`, unless it is not active, once it is known whether
-    /// it was [stopped with the daemon](with_daemon) or `cancel` completes. The log says `failure` if
+    /// Moves the task to Error because of `error`, unless it is not active. The log says `failure` if
     /// that cannot be recorded, which is tried until the store works.
     async fn end_with_error(
         &self,
         (project, id): (&ProjectName, TaskId),
         error: &Error,
         failure: &str,
-        cancel: impl Future<Output = ()>,
     ) -> Result<(), Error> {
         let (project, reason) = (project.clone(), describe(error));
         // Only a step that waited for the start of its project leaves this to be recorded here.
         let by_user = matches!(error, Error::Interrupted { .. });
-        let ends = {
-            let (project, reason) = (project.clone(), reason.clone());
-            move |this: &Self| {
-                let store = this.open_store(&project)?;
-                let ends = this.error_of(&project, &store, id, reason.clone(), by_user)?;
-                Ok((store, ends))
-            }
-        };
-        let (mut store, ends) = self.until_store_works(id, failure, ends).await?;
-        if let Some(ends) = ends {
-            with_daemon::settle(&self.0.supervisor, &mut store, id, &ends, cancel).await;
-        }
         self.until_store_works(id, failure, move |this| {
             this.record_error(&project, id, reason.clone(), by_user)
         })
@@ -732,8 +689,6 @@ impl Scheduler {
             environment: { environment.with_overrides(&loaded.config.env) }
                 .with_temporary(temporary),
             daemon_environment: environment,
-            conflicts: &self.0.conflicts,
-            questions: &self.0.questions,
             loaded,
         };
         run.run(&mut store, task, host, changes).await
@@ -779,22 +734,6 @@ impl Scheduler {
         by_user: bool,
     ) -> Result<(), Error> {
         let mut store = self.open_store(project)?;
-        if let Some(ends) = self.error_of(project, &store, id, reason, by_user)? {
-            store.change_state(id, ends)?;
-        }
-        Ok(())
-    }
-
-    /// The change that [`record_error`](Self::record_error) records, or `None` if the task is not
-    /// active. `store` is that of the project.
-    fn error_of(
-        &self,
-        project: &ProjectName,
-        store: &EventStore,
-        id: TaskId,
-        reason: String,
-        by_user: bool,
-    ) -> Result<Option<StateChanged>, Error> {
         let Task { state, runs, .. } = store.task(id)?;
         let trigger = match state {
             _ if by_user && state.is_active() => Trigger::Interrupted,
@@ -810,11 +749,12 @@ impl Scheduler {
             | TaskState::Error
             | TaskState::Cleaned
             | TaskState::Dropped
-            | TaskState::Merged => return Ok(None),
+            | TaskState::Merged => return Ok(()),
         };
         let logs = crate::task_log::run_dir(&self.0.nook.task_logs(project, id), runs);
         let change = StateChanged::new(state, trigger, reason)?.out_of_sight(&logs);
-        store.end_of_start(id, change, false).map(Some)
+        let change = store.end_of_start(id, change, false)?;
+        store.change_state(id, change).map(drop)
     }
 
     /// Repeats `work` where it may block until it ends in anything but a failure
@@ -856,9 +796,8 @@ impl Scheduler {
     }
 
     /// Starts no task and no lead from now on and returns the running ones. Dropping the
-    /// returned set aborts them. Looks for conflicts end at once, because nobody needs them now.
+    /// returned set aborts them.
     pub(crate) fn close(&self) -> JoinSet<()> {
-        self.0.conflicts.stop();
         let mut tasks = self.running().take().unwrap_or_default().tasks;
         let mut leads = self.0.leads.close();
         if !leads.is_empty() {

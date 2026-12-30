@@ -2,10 +2,8 @@ use std::time::UNIX_EPOCH;
 
 use nook_core::dependency::{Blocker, BlockerStatus, Holder};
 use nook_core::issue::known::IssueRef;
-use nook_core::next_start::StartReport;
 use nook_core::queue::Priority::{self, Low, Normal, Urgent};
 use nook_core::queue::{Next, TakenOver, Turn};
-use nook_core::retry_stop::RetryStop;
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState};
 
@@ -136,62 +134,6 @@ fn a_task_whose_pull_request_was_closed_says_so_wherever_it_says_when_it_starts(
         assert!(says.starts_with("no place in the order"), "{says}");
         assert!(says.ends_with(person), "{says}");
     }
-}
-
-#[test]
-fn a_retry_that_is_held_back_says_so_wherever_it_says_when_it_starts() {
-    let id = |id| TaskId::new(id).expect("the ID is valid");
-    let report = |retry_stop, same_files: &[u64]| TaskReport {
-        id: id(3),
-        branch: "nook/3".to_owned(),
-        state: TaskState::Queued,
-        reason: "waiting".to_owned(),
-        waiting_check: None,
-        held_back_by: Vec::new(),
-        blocked_by: Vec::new(),
-        about_earlier: None,
-        priority: Normal,
-        turn: Some(Box::new(Turn {
-            since: UNIX_EPOCH,
-            place: Some(1),
-            taken_over: None,
-            stuck_behind: Vec::new(),
-            conflict: None,
-            same_files: same_files.iter().copied().map(id).collect(),
-        })),
-        activity: None,
-        starts: Box::new(StartReport {
-            retry_stop,
-            ..StartReport::default()
-        }),
-        from_file: None,
-        by_hand: None,
-        needs_you: None,
-    };
-    let stop = Some(RetryStop {
-        task: id(2),
-        at: UNIX_EPOCH,
-    });
-    let held = "the automatic retries of the project are stopped";
-    let closed = "its pull request was closed, and a rule may drop the task";
-    // It waits also for the files after a person allowed the retries, so those come first.
-    for task in [report(stop, &[]), report(stop, &[2])] {
-        let rows = order(std::slice::from_ref(&task), None, UNIX_EPOCH);
-        assert!(rows.trim_end().ends_with(&format!(" · {held}")), "{rows}");
-        let [_, (_, queue)] = facts(&task, UNIX_EPOCH);
-        let says = format!("number 1 to start, waited 0s, {held}");
-        assert_eq!(queue, Some(says));
-    }
-    // The reason of the daemon says both.
-    let mut both = report(stop, &[]);
-    both.reason = format!("waiting because {held}; {closed}");
-    let rows = order(&[both], None, UNIX_EPOCH);
-    assert!(
-        rows.trim_end().ends_with(&format!(" · {held}; {closed}")),
-        "{rows}"
-    );
-    let free = order(&[report(None, &[])], None, UNIX_EPOCH);
-    assert!(free.trim_end().ends_with("waited 0s"), "{free}");
 }
 
 #[test]

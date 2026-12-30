@@ -9,8 +9,7 @@ use serde_json::{Deserializer, Value};
 use crate::ssh::Host;
 
 /// One of every answer of the daemon, as the tests of the protocol have them.
-const ANSWERS: [&str; 13] = [
-    include_str!("../../../nook-core/tests/golden/protocol/behind.jsonl"),
+const ANSWERS: [&str; 12] = [
     include_str!("../../../nook-core/tests/golden/protocol/decision.jsonl"),
     include_str!("../../../nook-core/tests/golden/protocol/file_plan.jsonl"),
     include_str!("../../../nook-core/tests/golden/protocol/issue.jsonl"),
@@ -30,7 +29,7 @@ const ANSWERS: [&str; 13] = [
 const REPORTS: [(&str, usize); 5] = [
     ("", 2),
     ("/task", 12),
-    ("/tasks/0", 4),
+    ("/tasks/0", 3),
     ("/created/0", 1),
     ("/changed/0", 1),
 ];
@@ -39,12 +38,12 @@ const REPORTS: [(&str, usize); 5] = [
 const SAID: [(&str, usize); 25] = [
     ("/needs_you/actions/1/does", 2),
     ("/task/needs_you/actions/1/does", 12),
-    ("/tasks/0/needs_you/actions/1/does", 4),
+    ("/tasks/0/needs_you/actions/1/does", 3),
     ("/created/0/needs_you/actions/1/does", 1),
     ("/changed/0/needs_you/actions/1/does", 1),
     ("/start_failed/detail", 2),
     ("/task/start_failed/detail", 12),
-    ("/tasks/0/start_failed/detail", 5),
+    ("/tasks/0/start_failed/detail", 4),
     ("/created/0/start_failed/detail", 1),
     ("/changed/0/start_failed/detail", 1),
     // A task that could not be dropped by a rule, and a merged one that could not be closed.
@@ -208,7 +207,6 @@ fn the_reason_of_a_task_is_for_the_other_machine_only_if_it_is_an_error_of_nook(
     let kinds = |is_kind: fn(&Response) -> bool| all.iter().any(is_kind);
     assert!(kinds(|it| matches!(it, Response::Task(_))));
     assert!(kinds(|it| matches!(it, Response::Tasks { .. })));
-    assert!(kinds(|it| matches!(it, Response::BehindChanged { .. })));
     assert!(kinds(|it| matches!(it, Response::FileApplied { .. })));
     assert!(kinds(|it| matches!(it, Response::TaskDetails(_))));
     assert!(kinds(|it| matches!(it, Response::Snapshot(_))));

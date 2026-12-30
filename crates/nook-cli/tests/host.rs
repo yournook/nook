@@ -683,11 +683,14 @@ fn each_command_that_a_command_names_is_for_the_other_machine() {
     fixture.wait_for_status("running");
     fixture.nook(&["task", "stop", "1"]);
     let dropped = fixture.nook(&["task", "drop", "1"]);
-    assert_names(&dropped, &["task behind 1"]);
+    assert_names(
+        &dropped,
+        &["task change <TASK_ID> --not-after 1", "task drop <TASK_ID>"],
+    );
     let details = fixture.nook(&["status", "2"]);
     assert_names(&details, &[]);
     let helps = "\n  nook --host there task ";
-    for command in ["change 2 --not-after 1 ", "behind 1 ", "drop 2 "] {
+    for command in ["change 2 --not-after 1 ", "drop 2 "] {
         assert!(details.contains(&format!("{helps}{command}")), "{details}");
     }
     assert!(!details.contains("\n  nook task"), "{details}");

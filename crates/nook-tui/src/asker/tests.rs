@@ -15,7 +15,7 @@ use nook_test_support::TempHome;
 use super::{Ask, File, Got, Then, Want, Work, open, serve};
 use crate::Message;
 use crate::daemon::Access;
-use crate::fixtures::{FakeDaemon, name, now, project, retry_stop};
+use crate::fixtures::{FakeDaemon, name, now, project};
 use crate::may_form::MayChange;
 
 fn draft() -> Draft {
@@ -84,7 +84,6 @@ fn agree(request: &Request) -> Response {
             }),
         },
         Request::StartProject { .. } => Response::ProjectStop { stop: None },
-        Request::AllowRetries { .. } => Response::RetryStop { stop: None },
         Request::ListProjects { dir: None } => Response::Projects(ProjectList {
             projects: vec![listed()],
             groups: vec![all()],
@@ -168,7 +167,6 @@ fn the_list_is_read_again_after_each_change() {
         Work::Remove(shop()),
         Work::Stop(shop(), "why".to_owned()),
         Work::Start(shop()),
-        Work::AllowRetries(shop()),
     ] {
         let adds = matches!(work, Work::Add(..));
         let renames = matches!(work, Work::Arrange(_, Some(_), _) | Work::RenameGroup(..));
@@ -198,13 +196,6 @@ fn the_list_is_read_again_after_each_change() {
     let work = Work::Stop(shop(), "why".to_owned());
     let (got, _) = get(Want::Projects(work), |_| Response::ProjectStop {
         stop: None,
-    });
-    assert!(got.is_err());
-    // Retries that are stopped are not allowed.
-    let (got, _) = get(Want::Projects(Work::AllowRetries(shop())), |_| {
-        Response::RetryStop {
-            stop: Some(retry_stop(7)),
-        }
     });
     assert!(got.is_err());
 }

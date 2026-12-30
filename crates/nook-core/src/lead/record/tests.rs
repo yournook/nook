@@ -30,7 +30,7 @@ fn a_record_says_whether_something_went_on_and_whether_anything_is_left() {
         mark: None,
     };
     let ran = Talk {
-        process: Some(ProcessGroupStarted::new(leader, "b007".to_owned(), None)),
+        process: Some(ProcessGroupStarted::new(leader, "b007".to_owned())),
         ..Talk::new(2)
     };
     // A start that neither ran nor was taken back.
@@ -203,7 +203,7 @@ fn the_end_of_the_next_program_is_news_again() {
         started: None,
         mark: None,
     };
-    let process = ProcessGroupStarted::new(leader.clone(), "b007".to_owned(), None);
+    let process = ProcessGroupStarted::new(leader.clone(), "b007".to_owned());
     let before = Followed {
         talk: Box::new(Talk::new(1)),
         said: vec![],

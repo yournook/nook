@@ -195,7 +195,6 @@ The lead also gets no step in these cases:
 - You made commits on the branch of the task. If you make some while a step of the lead still waits for a slot, the step gives way to them.
 - The task is a conversation with you, or you talked with its agent last.
 - The task changed a setting of Git, or Nook could not find out whether it did, or a process of its last run may still be there.
-- Nook has [stopped the automatic retries](terminal-ui/stopped-retries.md) of the project.
 - A gate did not pass or a run failed, but Nook already knows something that you have to look at in any case: a changed protected file, a high risk, a note of the agent, or a change to another branch or repository.
 
 **The lead can never approve, reject, merge, or drop a task, or answer a permission.** Nook has no way for it to ask for that.

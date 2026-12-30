@@ -117,7 +117,6 @@ pub(crate) mod samples {
                 timeout: Duration::from_secs(30),
                 on_fail: OnFail::Review,
                 exclusive: true,
-                during: true,
                 file: ConfigFile::Project,
             }],
             protect: vec![Protect {

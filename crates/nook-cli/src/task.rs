@@ -1,6 +1,5 @@
 //! `nook task`: manage the tasks of a project.
 
-pub mod behind;
 mod by_hand;
 pub mod change;
 pub mod fix;
@@ -29,7 +28,7 @@ use nook_core::task_text::TaskText;
 use nook_core::worktree::{DropOutcome, Ended, KeptBecause, Outcome};
 
 use crate::terminal::{self, Copier};
-use crate::{Here, session, status};
+use crate::{Here, host, session, status};
 
 /// The commands about the tasks of the current project, in the order of the help. A
 /// variant that holds the options of a command has no documentation here: it would
@@ -242,7 +241,6 @@ pub enum TaskCommand {
     Fix(fix::FixArgs),
     Change(change::ChangeArgs),
     Prompt(prompt::PromptArgs),
-    Behind(behind::BehindArgs),
     Pr(pull_request::PrArgs),
     RerunCi(rerun_ci::RerunCiArgs),
     Merge(pull_request::MergeArgs),
@@ -258,9 +256,9 @@ pub enum TaskCommand {
     /// checked out in it. Stop an active task first, and wait for one that is
     /// being pushed.
     ///
-    /// The tasks that wait for it need you then. In a terminal, the command shows them and
-    /// asks what to do with them, as `nook task behind` does later. They also go on once
-    /// you retry this one and it passes.
+    /// The tasks that wait for it need you then, and the command names them: take this one
+    /// away from each with `nook task change`, or drop it too. They also go on once you retry
+    /// this one and it passes.
     ///
     /// `nook status --closed` lists the task, and `nook task retry` runs it again
     /// from its branch. Use `nook task clean` after you merged the branch.
@@ -278,8 +276,8 @@ pub enum TaskCommand {
     ///
     /// A task that is waiting or queued for a retry is cancelled, and its worktree is
     /// removed as for a finished one. A cleaned task never passes, so the tasks that wait
-    /// for it need you. In a terminal, the command shows them and asks what to do with them,
-    /// as `nook task behind` does later.
+    /// for it need you, and the command names them: take this one away from each with
+    /// `nook task change`, or drop it too.
     ///
     /// The branch is deleted only if it is merged into the base branch. A
     /// worktree with uncommitted changes is not removed, and a task that is
@@ -365,7 +363,6 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
         TaskCommand::Fix(args) => return fix::fix(&mut here, args),
         TaskCommand::Change(args) => return change::change(&mut here, args),
         TaskCommand::Prompt(args) => return prompt::prompt(&mut here, args),
-        TaskCommand::Behind(args) => return behind::behind(&mut here, &args),
         TaskCommand::Pr(args) => return pull_request::open_pull_request(&mut here, args),
         TaskCommand::RerunCi(args) => return rerun_ci::rerun_ci(&mut here, &args),
         TaskCommand::Merge(args) => return pull_request::merge(&mut here, args),
@@ -380,7 +377,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
                 Response::TaskDropped(ended) => print_ended(&ended, drop_summary),
                 other => return Err(client::unexpected(other)),
             }
-            behind::offer(&mut here, id);
+            name_stuck(&mut here, id);
         }
         TaskCommand::Clean { task_id: id } => {
             match here
@@ -390,7 +387,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
                 Response::TaskCleaned(ended) => print_ended(&ended, clean_summary),
                 other => return Err(client::unexpected(other)),
             }
-            behind::offer(&mut here, id);
+            name_stuck(&mut here, id);
         }
         // The parser makes sure that the ID is missing only with `--all`.
         TaskCommand::DeleteLogs { task_id: id, .. } => {
@@ -411,6 +408,41 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Names the tasks that wait for the task `id` itself, which was just closed. That is done, so the
+/// command does not fail if they cannot be read.
+fn name_stuck(here: &mut Here, id: TaskId) {
+    if let Err(error) = stuck_after(here, id).and_then(|text| terminal::print(&text)) {
+        eprintln!("warning: could not look for the tasks that wait for task {id}: {error:#}");
+    }
+}
+
+fn stuck_after(here: &mut Here, id: TaskId) -> anyhow::Result<String> {
+    let request = Request::ListTasks {
+        project: here.name(),
+    };
+    let tasks = match here.connection.request(&request)? {
+        Response::Tasks { tasks, .. } => tasks,
+        other => return Err(client::unexpected(other)),
+    };
+    let waits = |task: &&TaskReport| {
+        task.state == TaskState::Waiting && task.held_back_by.iter().any(|it| it.task == id)
+    };
+    let stuck: Vec<_> = { tasks.iter().filter(waits) }
+        .map(|task| task.id.to_string())
+        .collect();
+    if stuck.is_empty() {
+        return Ok(String::new());
+    }
+    let what = if stuck.len() == 1 { "task" } else { "tasks" };
+    let change = format!("task change <TASK_ID> --not-after {id}");
+    let change = host::command_for(&here.daemon, &change);
+    let drop = host::command_for(&here.daemon, "task drop <TASK_ID>");
+    Ok(format!(
+        "still waiting for it: {what} {}; free each with `{change}`, or give it up with `{drop}`\n",
+        stuck.join(", ")
+    ))
 }
 
 /// Records the decision `verdict` about the task `id`.

@@ -66,7 +66,6 @@ impl Fixture {
             text: "The retry can hang\nin the mailer.".to_owned(),
             is_cut: false,
             is_complete: true,
-            before_sent_back: false,
         };
         store.record_note(id, note).unwrap();
         let fakes = home.path().join("github/bin");
@@ -159,7 +158,7 @@ fn github_gets_the_issue_as_the_user_confirmed_it_and_once() {
     assert_eq!(fixture.github.opened_issues().len(), 1);
 }
 
-/// An agent that was sent back can leave another note in the same run.
+/// An agent that solves a conflict can leave another note in the same run.
 #[test]
 fn a_note_that_the_agent_can_still_replace_gets_no_issue_yet() {
     let mut fixture = Fixture::new();

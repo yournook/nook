@@ -67,8 +67,6 @@ pub(crate) mod samples {
     use crate::account::event::samples::sample_account;
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
-    use crate::conflicts::FoundConflicts;
-    use crate::conflicts::samples::sample_found;
     use crate::dependency::Holder;
     use crate::earlier::Earlier;
     use crate::earlier::event::samples::sample_conflict;
@@ -90,8 +88,6 @@ pub(crate) mod samples {
     use crate::queue::{Priority, PrioritySource};
     use crate::retry::auto::samples::sample_retries;
     use crate::subscription::Slots;
-    use crate::taken_in::event::samples::sample_taken_in;
-    use crate::taken_in::{TakenTask, Turned};
     use crate::task::event::samples::sample_limit;
     use crate::task::{BeforeResume, LimitStop, StoppedBy, Task, TaskId, TaskState};
 
@@ -132,11 +128,6 @@ pub(crate) mod samples {
                 closed: Some(TaskState::Merged),
             }],
             update_conflict: Some(Box::new(sample_conflict())),
-            taken_in: vec![TakenTask {
-                taken: sample_taken_in(),
-                turned: Some(Turned::AutoMergeOff),
-                is_missing: true,
-            }],
             priority: Priority::Low,
             priority_from: PrioritySource::Labels,
             turn: Some(Box::new(sample_turn())),
@@ -152,8 +143,6 @@ pub(crate) mod samples {
             waiting_check: None,
             checks_passed: Some(false),
             commit: Some("c0ffee".to_owned()),
-            is_uncommitted: true,
-            was_uncommitted: true,
             pull_request: Some(sample_pull_request()),
             pull_request_status: Some(sample_status()),
             pull_request_unreachable: Some(sample_unreachable()),
@@ -187,7 +176,6 @@ pub(crate) mod samples {
             rule_put_off: None,
             stopped_by: Some(StoppedBy::Preparation),
             not_closed: None,
-            conflicts: None,
         }
     }
 
@@ -265,8 +253,6 @@ pub(crate) mod samples {
                     },
                 ],
             },
-            Response::Conflicts(sample_found()),
-            Response::Conflicts(FoundConflicts::default()),
         ]
     }
 

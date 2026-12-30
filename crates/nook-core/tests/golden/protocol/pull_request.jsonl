@@ -151,10 +151,6 @@
     },
     "no_resume": "same_limit",
     "queued_by": "limit_over",
-    "retry_stop": {
-      "task": 7,
-      "at_ms": 1700000000123
-    },
     "from_file": {
       "path": "plans/app.toml",
       "name": "api"
@@ -372,7 +368,6 @@
     ],
     "has_more": false,
     "is_draft": true,
-    "auto_merge": true,
     "rules": "needs_approval",
     "checks_registered": true
   }

@@ -69,7 +69,7 @@ async fn a_daemon_looks_again_at_what_the_system_did_not_say_at_its_start() {
         started: Some("then".to_owned()),
         mark: None,
     };
-    let started = ProcessGroupStarted::new(leader, boot_id().unwrap(), None);
+    let started = ProcessGroupStarted::new(leader, boot_id().unwrap());
     store.record_process_group(id, started).unwrap();
     daemon.recovered = recover_without_an_answer(&nook).await;
     assert_eq!(store.task(id).unwrap().state, TaskState::Preparing);

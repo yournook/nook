@@ -31,17 +31,14 @@ Each feature has a page of its own:
 - [Resume or retry](terminal-ui/resume.md): let the agent of a stopped task go on, in the same conversation or in a new one
 - [Projects](terminal-ui/projects.md): the list of your projects, and how to add and remove one
 - [Groups of projects](terminal-ui/groups.md): the tasks of several projects on one board
-- [Stopped retries](terminal-ui/stopped-retries.md): why Nook does not retry the tasks of a project anymore after 5 failures in a row, and how to allow it again
 - [The details of a task](terminal-ui/details.md): everything there is to look at, and what was asked
 - [Every stop and start of a task](terminal-ui/history.md): when and why it stopped and went on
 - [What the agent tells you](terminal-ui/notes.md): its last message, its notes, and an issue from a note
 - [The closed tasks](terminal-ui/closed-tasks.md): those that were merged, cleaned, or dropped
 - [What you can do with a task](terminal-ui/actions.md): the keys and the dialogs, from a new task to a dropped one
 - [Add to what a task is asked](terminal-ui/prompt.md): change the text of a task before it starts, or tell its agent more before Nook starts it again by itself
-- [The tasks behind a dropped one](terminal-ui/stuck-tasks.md): three ways for all the tasks that would wait forever
 - [Fix what is wrong](terminal-ui/fix.md): what the agent gets when a gate or a pull request needs a fix
 - [Correct a task yourself](terminal-ui/by-hand.md): commit in the worktree of a stopped task, and let the gates run on that
-- [Conflicts between tasks](terminal-ui/conflicts.md): how you hear of them while the agents still work
 - [Tasks from an issue](terminal-ui/issues.md): start a task from an issue on GitHub
 - [Talking with the agent](terminal-ui/talking.md): conversations, their keys, and the changes beside them
 - [Talking with the lead](terminal-ui/lead.md): the agent of a project or a group that belongs to no task, its marks in the list, and its keys
@@ -74,7 +71,7 @@ A click on `✕` or outside closes it too. The screen behind it is as it was. In
 
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `change`, `prompt`, `fix`, `rerun-ci`, `resume`, `no-resume`, `retry`, `recheck`, `update`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` talks to the agent of the chosen task, as `i` `t` on the board does. `:issue` does the same as `I`, `:behind` the same as `B`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `change`, `prompt`, `fix`, `rerun-ci`, `resume`, `no-resume`, `retry`, `recheck`, `update`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` talks to the agent of the chosen task, as `i` `t` on the board does. `:issue` does the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
 
 - Text after `new`, `approve`, `prompt`, `resume`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once, and `:close-pr <reason>` closes its pull request at once. If another task was chosen while you typed, nothing happens.
@@ -186,8 +183,6 @@ These were sections of this page. Each name keeps old links working and leads to
 
 #### [Exclusive gates]
 
-#### [Gates before the agent ends]
-
 ### [Agents]
 
 ### [Notifications]
@@ -223,7 +218,6 @@ These were sections of this page. Each name keeps old links working and leads to
 [Gates that did not finish]: terminal-ui/gates.md#gates-that-did-not-finish
 [Gates that have not run]: terminal-ui/gates.md#gates-that-have-not-run
 [Exclusive gates]: terminal-ui/gates.md#exclusive-gates
-[Gates before the agent ends]: terminal-ui/gates.md#gates-before-the-agent-ends
 [Agents]: terminal-ui/agents.md
 [Notifications]: terminal-ui/notifications.md
 [Copying text]: terminal-ui/copying.md

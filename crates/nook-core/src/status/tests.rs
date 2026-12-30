@@ -479,7 +479,6 @@ fn each_run_has_the_last_message_and_the_note_of_its_agent() {
         text: "look".to_owned(),
         is_cut: false,
         is_complete: true,
-        before_sent_back: false,
     };
     { fixture.store.record_note(fixture.task.id, note.clone()) }.unwrap();
     fixture.change(Trigger::AgentSucceeded);

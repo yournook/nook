@@ -72,7 +72,6 @@ fn found_in_run(run: u32, now: CheckResult, earlier: EarlierChecks<'_>) -> Vec<S
             timeout: Duration::from_secs(1),
             on_fail: OnFail::Fail,
             exclusive: false,
-            during: false,
             file: ConfigFile::Project,
         }];
         let checks = [EndedCheck {

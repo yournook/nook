@@ -14,14 +14,13 @@ use crate::bases::Bases;
 use crate::by_hand::{ByHand, CommitBy, NewCommit};
 use crate::check::EarlierChecks;
 use crate::config::{Agent, Worktree};
-use crate::during::{self, GatesDuring};
 use crate::earlier::event::UpdateConflict;
 use crate::event::{
     AccountUsed, AgentNote, AgentUnheard, BranchLeft, BuiltOn, CheckResult, ChecksNotRunAgain,
     CommitsFound, ConfigRecorded, Decision, DiffSummary, Event, IssueOpened, LeadActed,
     PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefChange, RefsChanged,
-    Replanned, RetryTakenOver, Risk, SessionReported, Signal, StateChanged, TakenConversation,
-    TaskCreated, Update, Verdict, WorktreePrepared,
+    Replanned, Risk, SessionReported, Signal, StateChanged, TaskCreated, Update, Verdict,
+    WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -214,9 +213,6 @@ pub(crate) struct Run {
     /// Whether the agent of a new one gets everything that the user asked for, because they said
     /// so if the last one is gone, before the run or by the time it starts.
     or_anew: bool,
-    /// Whether the user is asked if the conversation is gone by the time the agent starts, although
-    /// Nook had begun the run by itself.
-    asks_if_gone: bool,
     /// Whether its agent is told everything that the user asked for: in a conversation about the
     /// task, and in a run that Nook began by itself.
     tells_all: bool,
@@ -455,13 +451,6 @@ impl History {
                     last.operations.add_refused(refused);
                 }
             }
-            Event::AgentSentBack(sent) => {
-                self.gates_during(|it| it.sent_back.push(sent.gates));
-                if let Some(note) = sent.note {
-                    self.take_note(number, note);
-                }
-            }
-            Event::GateWithoutResult(gate) => self.gates_during(|it| it.no_result.push(gate)),
             Event::SessionReported(reported) => self.take_session(reported),
             Event::AgentUnheard(unheard) => self.add_unheard(unheard),
             Event::IssueOpened(opened) => self.take_opened_issue(opened),
@@ -470,7 +459,6 @@ impl History {
             Event::PromptChanged(changed) => self.ask_first(changed.prompt, AskedBy::User),
             Event::PromptAdded(added) => self.ask_more(number, added.prompt),
             Event::Rescheduled(changed) => self.change_agent(changed.agent),
-            Event::RetryTakenOver(taken) => self.take_over(taken),
             Event::RefsChanged(changed) => run.ref_changes.push(changed),
             Event::CommitRecorded(recorded) => self.record_commit(recorded.commit),
             Event::BranchLeft(left) => self.leave_branch(left),
@@ -504,10 +492,8 @@ impl History {
             | Event::BlockersChanged(_)
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
-            | Event::TaskTakenIn(_)
             | Event::StartFailed(_)
-            | Event::ResumeDeclined(_)
-            | Event::RetriesAllowed(_) => {}
+            | Event::ResumeDeclined(_) => {}
         }
     }
 
@@ -702,23 +688,10 @@ impl History {
         }
     }
 
-    /// Changes what is known about the gates that run before the last agent ends.
-    fn gates_during(&mut self, change: impl FnOnce(&mut GatesDuring)) {
-        let last = self.agent_runs.last_mut();
-        if let Some(during) = last.and_then(|last| last.gates_during.as_mut()) {
-            change(during);
-        }
-    }
-
-    /// Takes in what a step of the run `number` left. The name of a gate that ran before the
-    /// agent ended is not in its step.
+    /// Takes in what a step of the run `number` left.
     fn add_left(&mut self, number: u32, left: ProcessesLeft) {
-        let gates = self.config.as_ref().map(|config| config.gates.as_slice());
-        let during = during::gate_name(gates.unwrap_or_default(), &left.step);
         let run = self.runs.last().expect("there is a run");
-        let mut left = run.name_left(number, left);
-        left.name = during.unwrap_or(left.name);
-        left.add_to(&mut self.left_running);
+        run.name_left(number, left).add_to(&mut self.left_running);
     }
 
     fn prepare_update(&mut self, update: Update) {
@@ -1139,11 +1112,10 @@ impl History {
         }
     }
 
-    /// Notes whether the agent of this run, which starts now, tells Nook what it does, whether it
-    /// gets the result of gates before it ends, and whether it has an account. A recheck has no
-    /// agent.
+    /// Notes whether the agent of this run, which starts now, tells Nook what it does, and whether
+    /// it has an account. A recheck has no agent.
     fn find_source(&mut self) {
-        let (run, talks) = (self.run(), self.talks());
+        let run = self.run();
         let Some(last) = self.agent_runs.last_mut().filter(|last| last.run == run) else {
             return;
         };
@@ -1156,8 +1128,6 @@ impl History {
             Some(false) => OperationsSource::NoHook,
             Some(true) => OperationsSource::Hook,
         };
-        let gates = self.config.as_ref().map(|config| config.gates.as_slice());
-        last.gates_during = GatesDuring::of(gates.unwrap_or_default(), kind, talks);
     }
 
     /// Whether the agent of this run is told every prompt that no agent got yet: those that
@@ -1247,29 +1217,6 @@ impl History {
             last.resumed = knows;
             last.agent = agent;
         }
-    }
-
-    /// The run that waits is that of the user from now on, and not one that Nook began by itself.
-    /// Its agent is still told everything, as Nook had planned. `taken` says what the user decided
-    /// about its conversation.
-    fn take_over(&mut self, taken: RetryTakenOver) {
-        // Both are of the run that waits.
-        let (Some(run), Some(last)) = (self.runs.last_mut(), self.agent_runs.last_mut()) else {
-            return;
-        };
-        run.retried = None;
-        run.was_asked_to_solve = false;
-        match taken.conversation {
-            None => {}
-            Some(TakenConversation::OrAsk) => run.asks_if_gone = true,
-            Some(TakenConversation::Gone) => (run.resumes, last.resumed) = (false, false),
-        }
-    }
-
-    /// Whether the user is asked if the conversation of the last run, which Nook had begun by
-    /// itself, is gone by the time its agent starts.
-    pub(crate) fn asks_if_gone(&self) -> bool {
-        self.runs.last().is_some_and(|run| run.asks_if_gone)
     }
 
     fn add_unheard(&mut self, unheard: AgentUnheard) {

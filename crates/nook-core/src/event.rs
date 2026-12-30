@@ -33,7 +33,6 @@ pub use crate::check::event::*;
 pub use crate::commit::event::*;
 pub use crate::config::event::*;
 pub use crate::decision::event::*;
-pub use crate::during::event::*;
 pub use crate::earlier::event::*;
 pub use crate::file_plan::event::*;
 use crate::issue::Issue;
@@ -58,9 +57,7 @@ pub use crate::queue::event::*;
 pub use crate::recovery::event::*;
 pub use crate::refs::event::*;
 pub use crate::retry::event::*;
-pub use crate::retry_stop::event::*;
 pub use crate::start::event::*;
-pub use crate::taken_in::event::*;
 use crate::task::TaskId;
 #[cfg(doc)]
 use crate::task::TaskState;
@@ -109,10 +106,7 @@ pub enum Event {
     ChangesTaken(BuiltOn),
     UpdatePrepared(Box<Update>),
     UpdateConflicted(Box<UpdateConflict>),
-    TaskTakenIn(TaskTakenIn),
     StartFailed(StartFailed),
-    AgentSentBack(AgentSentBack),
-    GateWithoutResult(GateWithoutResult),
     ChecksRunAgain(ChecksRunAgain),
     ChecksNotRunAgain(ChecksNotRunAgain),
     AccountTaken(AccountTaken),
@@ -125,8 +119,6 @@ pub enum Event {
     NotDropped(NotDropped),
     AgentStarted(AgentStarted),
     ResumeDeclined(ResumeDeclined),
-    RetriesAllowed(RetriesAllowed),
-    RetryTakenOver(RetryTakenOver),
     BranchLeft(BranchLeft),
     CommitsFound(CommitsFound),
     /// The run that begins takes these commits over.

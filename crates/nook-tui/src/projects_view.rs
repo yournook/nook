@@ -16,7 +16,6 @@ use crate::machine::Machine;
 use crate::parts::{Button, columns};
 use crate::project_group::{Entry, EntryRow};
 use crate::projects::LIST_WIDTH;
-use crate::retry_stop;
 use crate::space::{Counts, Space};
 use crate::talk_to::lead_of;
 use crate::text::{fit, width};
@@ -71,9 +70,6 @@ pub(crate) fn buttons(app: &App) -> Vec<Button> {
         edit,
         next,
     ];
-    if app.retry_stop_to_end().is_some() {
-        all.push(Button::of(keys, KeyAction::AllowRetries, "allow retries"));
-    }
     all.extend([
         Button::of(keys, KeyAction::RemoveProject, "remove"),
         Button::new(KeyCode::Esc, "esc", "back"),
@@ -251,21 +247,14 @@ fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown:
         ui.canvas.put(x + number_at, y, &number.to_string(), dim);
     }
     // A project that lost its connection keeps its last counts, and says so with
-    // a mark after its name. A stopped one has a mark there too, and so has one whose
-    // automatic retries are.
+    // a mark after its name. A stopped one has a mark there too.
     let is_stale = |space: &&Space| {
         !matches!(space.link, Link::Connecting | Link::Live) && !space.counts().is_zero()
     };
     let is_stopped = |space: &&Space| space.live.stop().is_some();
-    let has_no_retries = |space: &&Space| space.live.retry_stop().is_some();
     let marks = [
         (!is_open && spaces.iter().any(is_stale), "!", Hue::Red),
         (!is_open && spaces.iter().any(is_stopped), "■", Hue::Yellow),
-        (
-            !is_open && spaces.iter().any(has_no_retries),
-            retry_stop::MARK,
-            Hue::Yellow,
-        ),
     ];
     let marks = marks.into_iter().filter(|&(is_so, ..)| is_so);
     let marks_width = 2 * (marks.clone().count() + usize::from(group.is_some()));

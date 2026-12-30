@@ -139,7 +139,6 @@ impl Fixture {
             refs: &RefWatch::default(),
             watch: &Watch::default(),
             accounts: &self.accounts,
-            during: None,
             look: self.look,
         };
         let mut cancel = std::pin::pin!(cancel);
@@ -473,7 +472,6 @@ fn note() -> AgentNote {
         text: "The docs are wrong.".to_owned(),
         is_cut: false,
         is_complete: true,
-        before_sent_back: false,
     }
 }
 

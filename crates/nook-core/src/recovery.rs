@@ -28,10 +28,10 @@ use std::time::Duration;
 use tokio::runtime::Handle;
 
 use crate::Error;
-use crate::during;
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::ProcessGroupStarted;
+use crate::git_step;
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::reach::compare::LIMIT_IF_STOPPED;
@@ -196,7 +196,7 @@ async fn recover_with(
     let mut leads = lead::find(nook, boot);
     let found = trials.iter_mut().chain(&mut orphans);
     let found = found.flat_map(|found| &mut found.groups);
-    let found = found.chain(leads.iter_mut().flat_map(|lead| &mut lead.groups));
+    let found = found.chain(leads.iter_mut().filter_map(|lead| lead.group.as_mut()));
     stop(found.collect()).await;
     for lead in leads {
         lead.note(nook);
@@ -209,7 +209,7 @@ async fn recover_with(
         }
     }
     for project in projects {
-        during::remove_left(&nook.project_dir(&project.name));
+        git_step::remove_left(&nook.project_dir(&project.name));
         discard_trial(nook, &project);
     }
     let mut to_check = Vec::new();
@@ -381,10 +381,10 @@ pub(crate) fn record_kept_end(
     Ok(true)
 }
 
-/// Makes sure that nothing runs anymore of the group `started`, or of the one beside it, which is what
-/// is known of the last run of `task`. That has ended, but it may be that nobody could stop them, or
-/// that the daemon was gone before it had. Stops nothing. Every [proof](groups) counts, so what only
-/// got the ID of a group that is gone does not.
+/// Makes sure that nothing runs anymore of the group `started`, which is what is known of the last run
+/// of `task`. That has ended, but it may be that nobody could stop it, or that the daemon was gone
+/// before it had. Stops nothing. Every [proof](groups) counts, so what only got the ID of a group that
+/// is gone does not.
 ///
 /// This waits for the runtime, so it has to be called where it may block, and while nothing is locked
 /// that the runtime can wait for.
@@ -398,20 +398,16 @@ pub(crate) fn ensure_over(task: &Task, started: Option<ProcessGroupStarted>) -> 
     }
     let boot = boot_id().ok();
     let whose = Whose::Task(task.id);
-    let mut groups = groups_of(task, Step::Agent, started, whose, boot.as_deref());
-    Handle::current().block_on(groups::look_at(groups.iter_mut().collect()));
-    let left = groups.iter().find_map(|group| group.still_runs(task.id));
+    let mut group = group_of(task, Step::Agent, started, whose, boot.as_deref());
+    Handle::current().block_on(groups::look_at(group.iter_mut().collect()));
+    let left = group.and_then(|group| group.still_runs(task.id));
     left.map_or(Ok(()), |why| Err(Error::other(why)))
 }
 
 /// Trims the logs of the last run of `task` in `logs`, its log directory, also those of its
-/// checks if they ran again, and of the gates that ran before its agent ended.
+/// checks if they ran again.
 fn trim_logs(logs: &Path, store: &EventStore, task: &Task) {
-    let run = task_log::run_dir(logs, task.runs);
-    task_log::trim_existing(&run);
-    for dir in during::log_dirs() {
-        task_log::trim_existing(&run.join(dir));
-    }
+    task_log::trim_existing(&task_log::run_dir(logs, task.runs));
     match store.history(task.id) {
         Ok(history) => task_log::trim_existing(&history.check_logs(logs)),
         Err(error) => tracing::error!(task = %task.id, %error, "could not trim the task logs"),
@@ -419,8 +415,8 @@ fn trim_logs(logs: &Path, store: &EventStore, task: &Task) {
 }
 
 /// The active tasks of `project` in the records of `nook`, and the process groups that may still run
-/// for its tasks: the last group started for each and the one beside it, unless that was in another
-/// `boot`. `whose` tells what a task is for its processes.
+/// for its tasks: the last group started for each, unless that was in another `boot`. `whose` tells
+/// what a task is for its processes.
 fn find_orphans(
     nook: &NookDir,
     project: &Project,
@@ -447,7 +443,7 @@ fn find_orphans(
             });
             (Step::Teardown, started)
         };
-        groups.extend(groups_of(&task, step, started, whose(task.id), boot));
+        groups.extend(group_of(&task, step, started, whose(task.id), boot));
         if task.state.is_active() {
             tasks.push(task);
         }
@@ -461,23 +457,20 @@ fn find_orphans(
     })
 }
 
-/// The group `started` by the `step` of `task` and the one beside it, unless that was in another
-/// `boot`. Their processes work for `whose`.
-fn groups_of(
+/// The group `started` by the `step` of `task`, unless that was in another `boot`. Its processes work
+/// for `whose`.
+fn group_of(
     task: &Task,
     step: Step,
     started: Option<ProcessGroupStarted>,
     whose: Whose,
     boot: Option<&str>,
-) -> Vec<Group> {
-    let started = started.filter(|it| boot.is_none_or(|boot| boot == it.boot_id));
-    let leaders = started.iter().flat_map(ProcessGroupStarted::leaders);
-    leaders
-        .filter_map(|leader| Group::new((task.id, step), leader, whose, &task.worktree))
-        .collect()
+) -> Option<Group> {
+    let started = started.filter(|it| boot.is_none_or(|boot| boot == it.boot_id))?;
+    Group::new((task.id, step), started.leader(), whose, &task.worktree)
 }
 
-/// The step that the active `task` was at. What runs beside its agent counts as the agent.
+/// The step that the active `task` was at.
 fn step_of(task: &Task, history: &History) -> Step {
     match task.state {
         TaskState::Preparing => Step::Setup,

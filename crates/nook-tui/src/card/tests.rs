@@ -72,11 +72,6 @@ fn an_agent_that_solves_a_conflict_before_the_gates_says_so() {
         reason(&from(TaskState::Preparing), here()),
         "the agent works"
     );
-    let mut with_task = from(TaskState::Verifying);
-    let conflict = with_task.update_conflict.as_mut().unwrap();
-    (conflict.base, conflict.taken_in) = (None, TaskId::new(1));
-    let says = "the agent solves the conflict with task 1";
-    assert_eq!(reason(&with_task, here()), says);
 }
 
 #[test]

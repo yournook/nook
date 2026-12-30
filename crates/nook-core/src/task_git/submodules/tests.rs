@@ -9,6 +9,7 @@ use crate::changes::{Changes, Compared};
 use crate::commits;
 use crate::error::describe;
 use crate::prepared::made::LeftOut;
+use crate::task_git::TaskGit;
 use crate::task_git::sparse::staged::Expected;
 
 /// Adds `path` as one more submodule of the repository, with the program in its settings.
@@ -368,7 +369,7 @@ fn no_program_of_a_submodule_runs_in_any_step_of_a_task() {
         silent("before the agent");
 
         let open = || {
-            let git = git.with_index(home.join("changes")).unwrap();
+            let git = TaskGit::open(repo.path(), home.join("changes")).unwrap();
             let (bases, left_out) = (Bases::default(), LeftOut::default());
             Changes::open(git, base.clone(), bases, left_out, home.join("objects")).unwrap()
         };
@@ -382,13 +383,13 @@ fn no_program_of_a_submodule_runs_in_any_step_of_a_task() {
         silent("a conversation");
         drop(changes);
 
-        let mut gate = git.with_index(home.join("during")).unwrap();
+        let mut apart = TaskGit::open(repo.path(), home.join("apart")).unwrap();
         let left_out = LeftOut::default();
-        let objects = home.join("during-objects");
-        let files = gate.keep_files(objects, &left_out, Some(&Expected::default()));
-        let diff = gate.diff(&base, &files.unwrap()).unwrap();
+        let objects = home.join("apart-objects");
+        let files = apart.keep_files(objects, &left_out, Some(&Expected::default()));
+        let diff = apart.diff(&base, &files.unwrap()).unwrap();
         assert_ne!(diff, b"");
-        silent("the diff before the agent ends");
+        silent("the files that a commit would have");
 
         fixture.commit();
         silent("the commit");

@@ -1141,13 +1141,6 @@ fn nothing_that_goes_wrong_keeps_an_agent_from_its_end() {
     let allow = "{\"type\":\"operation_answered\",\"answer\":\"allow\"}";
     fake_daemon(&home, Some(allow));
     assert_eq!(at_end(&end, &[]), (Some(0), String::new()));
-    let refuse = "{\"type\":\"operation_answered\",\"answer\":\"refuse\",\"reason\":\"a\",\
-                  \"instead\":\"b\"}";
-    fake_daemon(&home, Some(refuse));
-    let (code, said) = at_end(&end, &[]);
-    assert_eq!(code, Some(0));
-    let said: Value = serde_json::from_str(&said).expect("it is JSON");
-    assert_eq!(said, json!({ "decision": "block", "reason": "a\n\nb" }));
 }
 
 #[test]

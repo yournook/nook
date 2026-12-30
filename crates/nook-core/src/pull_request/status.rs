@@ -47,10 +47,6 @@ pub struct PullRequestStatus {
     pub has_more: bool,
     /// Whether it is a draft, which GitHub does not merge.
     pub is_draft: bool,
-    /// Whether GitHub merges it by itself once its checks have passed: auto-merge is on, or it is in
-    /// the merge queue. `None` if GitHub has not said it about `commit`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub auto_merge: Option<bool>,
     /// What the rules of the repository say about a merge of `commit`.
     pub rules: Rules,
     /// Whether GitHub has registered the checks of `commit`: it lists one, or it had
@@ -360,8 +356,6 @@ impl PullRequestStatus {
             commit,
             mergeability: Mergeability::Unknown,
             checks: Vec::new(),
-            // A push by somebody who must not merge turns it off.
-            auto_merge: None,
             rules: Rules::Unknown,
             checks_registered: false,
             ..self

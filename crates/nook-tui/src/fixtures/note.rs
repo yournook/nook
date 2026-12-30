@@ -19,7 +19,6 @@ pub(crate) fn note(text: &str) -> AgentNote {
         text: text.to_owned(),
         is_cut: false,
         is_complete: true,
-        before_sent_back: false,
     }
 }
 

@@ -109,9 +109,7 @@ fn a_queued_task_whose_drop_was_refused_waits_for_a_person_and_not_for_its_turn(
 #[test]
 fn a_task_that_nook_retries_waits_for_nobody() {
     let goes_on = |state| format!("{state}, and Nook starts it again by itself");
-    let retried = goes_on("failed") + " unless the automatic retries of the project are stopped";
-    assert_eq!(said(&will_be_retried(), &[]), (retried, None));
-    // The stop holds back no resume.
+    assert_eq!(said(&will_be_retried(), &[]), (goes_on("failed"), None));
     let resumed = said(&waits_for_limit(UNIX_EPOCH), &[]);
     assert_eq!(resumed, (goes_on("stopped before its end"), None));
 }
@@ -131,8 +129,7 @@ fn each_kind_of_signal_is_named_once() {
         update_conflict: Some(Box::new(sample_base_conflict())),
         ..task
     };
-    let says = "it conflicts with the base branch or with a task that comes before it";
-    let once = waits("needs review", says);
+    let once = waits("needs review", "it conflicts with the base branch");
     assert_eq!(said(&conflicts, &[BaseConflict]), once);
 }
 

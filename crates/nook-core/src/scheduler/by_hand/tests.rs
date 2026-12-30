@@ -423,11 +423,8 @@ async fn nook_cannot_tell_whose_a_commit_is_if_the_last_step_still_runs() {
     let started = ProcessGroupStarted {
         pgid: step.id(),
         boot_id: boot_id().unwrap(),
-        beside: None,
         leader_started: group::started(step.id()).await,
-        beside_started: None,
         mark: None,
-        beside_mark: None,
     };
     store.record_process_group(task.id, started).unwrap();
     let fails = StateChanged::new(TaskState::Running, Trigger::AgentFailed, "no".to_owned());
@@ -634,11 +631,8 @@ fn lose_where_it_left(app: &App, task: &Task) {
     let step = ProcessGroupStarted {
         pgid: 1,
         boot_id: "another boot".to_owned(),
-        beside: None,
         leader_started: None,
-        beside_started: None,
         mark: None,
-        beside_mark: None,
     };
     store.record_process_group(task.id, step).unwrap();
     let fails = Trigger::CheckNotStarted;
@@ -727,13 +721,6 @@ async fn a_commit_during_the_last_gate_keeps_the_task_from_passing_with_the_olde
     assert_eq!(ended.state, TaskState::Error, "{}", ended.reason);
     let why = "no gate failed, but the branch \"nook/1\" of task 1 points to";
     assert!(ended.reason.starts_with(why), "{}", ended.reason);
-    let events = app.events(id);
-    let mut changes = events.iter().rev().filter_map(|event| match event {
-        Event::StateChanged(change) => Some(change),
-        _ => None,
-    });
-    let run_end = changes.next().unwrap().run_end;
-    assert_eq!(run_end, None, "it says nothing about the project");
     let details = app.shown(id).await;
     assert_eq!(details.commit, Some(slow.clone()));
     let last = details.checks.last().unwrap();

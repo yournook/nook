@@ -218,11 +218,8 @@ impl Branch {
         let started = ProcessGroupStarted {
             pgid: 7,
             boot_id: "boot".to_owned(),
-            beside: None,
             leader_started: None,
-            beside_started: None,
             mark: None,
-            beside_mark: None,
         };
         self.events.push(Event::ProcessGroupStarted(started));
     }

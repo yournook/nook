@@ -86,12 +86,6 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
             "A usage limit stopped the work before it was done. Look at what is there and finish \
              it.",
         )
-    } else if was_taken_over(events) {
-        (
-            "had stopped. The user wants you to go on now",
-            format!("The user runs task {id} again, because it stopped"),
-            what_to_do(failure),
-        )
     } else {
         (
             "had stopped. Nook retries it by itself, and nobody has looked at it",
@@ -125,17 +119,6 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
         goes_on: whole(goes_on + &parts_of([stands]), parts_of(since)),
         starts_anew: whole(starts_anew + &parts_of(asked), String::new()),
     })
-}
-
-/// Whether a person made the run that `events` end in theirs while it waited in the queue.
-fn was_taken_over(events: &[RecordedEvent]) -> bool {
-    let mut newest = events.iter().rev().map(|recorded| &recorded.event);
-    let last = newest.find(|event| match event {
-        Event::RetryTakenOver(_) => true,
-        Event::StateChanged(change) => change.starts_run(),
-        _ => false,
-    });
-    matches!(last, Some(Event::RetryTakenOver(_)))
 }
 
 /// `text`, or only its end if it has more than `room` bytes. A comment from GitHub at the end is

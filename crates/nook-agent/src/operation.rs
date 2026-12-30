@@ -124,20 +124,12 @@ pub enum Said {
         /// The ID that the operation had when the agent asked.
         call: String,
         end: OperationEnd,
-        /// Whether something that it started can go on, such as a command in the background. Nothing
-        /// tells of the end of that.
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        leaves_running: bool,
     },
     /// Somebody has ended what it did, with a key or by saying no to a question. It can go on with a
     /// message that was waiting, and says nothing of that. Only a lead says this.
     Interrupted,
-    /// The agent is about to end. A refusal sends it back to its work.
-    Ends {
-        /// The end of the message that would be its last one, if the agent says that.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        last_message: Option<String>,
-    },
+    /// Its turn is about to end. Only a lead says this.
+    Ends,
 }
 
 /// How an operation ended, as the agent says.
@@ -252,11 +244,6 @@ pub struct Hook {
     /// Whether an agent that works can still never run it, for a usual reason such as something
     /// that the user has to do first. [`Start::if_unheard`](crate::Start::if_unheard) says which.
     pub is_often_silent: bool,
-    /// How the agent is told that it has to go on when it is about to end. `None` if it cannot
-    /// ask then, or if nobody has tried what an answer does. If there is one,
-    /// [`Adapter::start`] makes the agent ask for a
-    /// [`StartContext::before_end`](crate::StartContext::before_end).
-    pub send_back: Option<fn(&Refusal) -> Told>,
     /// How the agent is told a text next to a message that a person has sent it. `None` if it
     /// cannot be told, or if nobody knows how. If there is one, [`Adapter::start`] makes a
     /// [lead](crate::StartContext::is_lead) ask for the text.

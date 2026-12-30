@@ -418,8 +418,12 @@ fn the_tasks_behind_a_dropped_one_need_a_person_who_frees_or_drops_them() {
     assert!(!fixture.stdout(&["status"]).contains("needs you"));
 
     fixture.nook(&["task", "stop", "1"], 0);
-    fixture.nook(&["task", "drop", "1"], 0);
+    let said = fixture.stdout(&["task", "drop", "1"]);
 
+    let stuck = "\nstill waiting for it: task 2; free each with \
+                 `nook task change <TASK_ID> --not-after 1`, or give it up with \
+                 `nook task drop <TASK_ID>`\n";
+    assert!(said.ends_with(stuck), "{said}");
     assert_eq!(fixture.states(), [Dropped, Waiting, Waiting]);
     let list = fixture.json(&["status"]);
     let dropped = json!([{ "task": 1, "state": "dropped" }]);
@@ -440,15 +444,13 @@ fn the_tasks_behind_a_dropped_one_need_a_person_who_frees_or_drops_them() {
              a task that it waits for was dropped or cleaned: waits for task 1 (dropped)\n\n\
              what you can do, with what helps best first\n  \
              nook task change 2 --not-after 1  does not let it wait for what was given up\n  \
-             nook task behind 1                shows what helps all that wait for task 1\n  \
              nook task drop 2                  gives the task up, and keeps its branch\n",
         ),
         (
             "3",
             "\nwhat you can do, with what helps best first\n  \
-             by hand             free task 2, which this one waits for\n  \
-             nook task behind 1  shows what helps all that wait for task 1\n  \
-             nook task drop 3    gives the task up, and keeps its branch\n",
+             by hand           free task 2, which this one waits for\n  \
+             nook task drop 3  gives the task up, and keeps its branch\n",
         ),
     ] {
         let shown = fixture.stdout(&["status", id]);
@@ -460,7 +462,8 @@ fn the_tasks_behind_a_dropped_one_need_a_person_who_frees_or_drops_them() {
         fixture.stdout(&["task", "change", "3", "--not-after", "2"]),
         "changed task 3, which started\n"
     );
-    fixture.nook(&["task", "drop", "2"], 0);
+    let said = fixture.stdout(&["task", "drop", "2"]);
+    assert!(!said.contains("waiting for it"), "{said}");
     fixture.touch("go-3");
     fixture.wait_for(&[Dropped, Dropped, Passed]);
 }

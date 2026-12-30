@@ -15,8 +15,8 @@ use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
 use crate::event::{
     AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
     CopiedFile, Decider, Decision, Event, OperationRefused, ProcessGroupStarted, PromptAdded,
-    PullRequest, Rescheduled, Retry, RetryTakenOver, SessionReported, StateChanged,
-    TakenConversation, TaskCreated, Unused, Verdict, WorktreeCreated, WorktreePrepared,
+    PullRequest, Rescheduled, Retry, SessionReported, StateChanged, TaskCreated, Unused, Verdict,
+    WorktreeCreated, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit_wait::LimitStep;
@@ -56,7 +56,7 @@ fn group(pgid: u32) -> ProcessGroupStarted {
         started: None,
         mark: None,
     };
-    ProcessGroupStarted::new(leader, "a boot".to_owned(), None)
+    ProcessGroupStarted::new(leader, "a boot".to_owned())
 }
 
 /// After a while, the ID of the group of an earlier run can be that of another program, which
@@ -562,20 +562,6 @@ fn a_run_that_waits_goes_on_in_the_conversation_only_with_the_agent_that_knows_i
 
     let by_itself = history(events(None)).began_again();
     assert_eq!(by_itself, ["nook resumed the task by itself after: test"]);
-    // What the user decided about the conversation, whether the run is still one that goes on in it,
-    // and whether they are asked if it is gone when the agent starts.
-    for (conversation, goes_on, asks) in [
-        (None, true, false),
-        (Some(TakenConversation::OrAsk), true, true),
-        (Some(TakenConversation::Gone), false, false),
-    ] {
-        let taken_over = Event::RetryTakenOver(RetryTakenOver { conversation });
-        let taken_over = history([events(None), vec![taken_over]].concat());
-        assert_eq!(taken_over.began_again(), [""; 0], "it is a run of the user");
-        assert_eq!(taken_over.goes_on_in().is_some(), goes_on);
-        assert_eq!(taken_over.agent_runs[1].resumed, goes_on);
-        assert_eq!(taken_over.asks_if_gone(), asks);
-    }
 }
 
 #[test]
@@ -1215,7 +1201,6 @@ fn the_agent_is_asked_to_solve_a_conflict_once_until_a_person_begins_another_run
     asked.extend([succeeds(), conflict(false), asks]);
     let not_prepared = step(TaskState::Preparing, Trigger::PreparationFailed);
     let by_person = step(Error, Trigger::Retry);
-    let over = Event::RetryTakenOver(RetryTakenOver::default());
     for (begins, then, solves, was_asked) in [
         (&not_asked, vec![], false, false),
         (&not_asked, vec![fails(), retry()], false, false),
@@ -1237,7 +1222,6 @@ fn the_agent_is_asked_to_solve_a_conflict_once_until_a_person_begins_another_run
             true,
         ),
         (&asked, vec![fails(), by_person], false, false),
-        (&asked, vec![fails(), retry(), over], false, false),
         // It solved that one, so what a retry after a gate conflicts with is another one.
         (
             &asked,

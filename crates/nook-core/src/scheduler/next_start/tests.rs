@@ -42,7 +42,6 @@ use crate::transition::Trigger;
 mod limit;
 mod prompt;
 mod refused;
-mod retry_stop;
 mod with_daemon;
 
 /// Two retries of everything that is retried at all.
@@ -319,8 +318,7 @@ async fn retries_end_at_the_limit_and_when_the_same_gate_fails_again() {
     let app = app("echo x >> a; exit 1", &format!("{RETRY}{PASSING}"));
     let mut task = app.run_one().await;
     for had in 1..=2 {
-        let start = app.start_as(task.id, task.next_start().unwrap());
-        until_retry_fails(&app.scheduler, start).await;
+        app.start_as(task.id, task.next_start().unwrap()).await;
         task = app.ended(task.id).await;
         assert_eq!(task.retries.report().unwrap().had, had);
     }
@@ -366,11 +364,8 @@ async fn a_retry_waits_for_a_slot() {
     assert!(change.auto_retry, "{change:?}");
     let says = "nook retried the task by itself, which waits ";
     assert!(change.reason.starts_with(says), "{change:?}");
-    let slot_is_free = async {
-        fs::write(slow.worktree.join("go"), "").unwrap();
-        app.ended(slow.id).await;
-    };
-    until_retry_fails(&app.scheduler, slot_is_free).await;
+    fs::write(slow.worktree.join("go"), "").unwrap();
+    app.ended(slow.id).await;
     let retried = app.ended(failed.id).await;
     assert_eq!((retried.state, retried.runs), (TaskState::Error, 2));
 }
@@ -394,8 +389,7 @@ async fn no_retry_starts_in_a_stopped_project_and_it_comes_after_the_stop() {
     assert_eq!(task.state, TaskState::Queued);
     let says = "which waits because the project is stopped";
     assert!(task.reason.ends_with(says), "{}", task.reason);
-    let start = async { app.scheduler.start_project(name()).await.unwrap() };
-    until_retry_fails(&app.scheduler, start).await;
+    app.scheduler.start_project(name()).await.unwrap();
     let retried = app.ended(failed.id).await;
     assert_eq!((retried.state, retried.runs), (TaskState::Error, 2));
 }
@@ -712,7 +706,7 @@ async fn a_retry_that_cannot_start_says_why_and_starts_once_it_can() {
     assert_eq!(app.planned().await, [(app.project.clone(), id, planned)]);
 
     fs::rename(&moved, &failed.worktree).unwrap();
-    until_retry_fails(&app.scheduler, app.start_as(id, planned)).await;
+    app.start_as(id, planned).await;
     let retried = app.ended(id).await;
     assert_eq!((retried.runs, retried.start_failed), (2, None));
 }

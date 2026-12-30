@@ -33,7 +33,7 @@ With `--json`, the command prints [the same entries as JSON](status-json/history
 | `? unreadable` | Nook recorded something there that cannot be read. `the reason is not known` stands for a stop, a start, or a decision. Otherwise it names what was recorded, such as `check_result`. The entries around it can lack what it would have said. |
 | `↻ retried` | An agent began again: `by itself, 1 of 2` for [an automatic retry](resume.md#automatic-retries), `by you`, or because of [a comment on its closed pull request](terminal-ui/closed-pull-requests.md). `by the lead, 1 of 2`, with its reason, stands here and for `fixing` and `updated` if [the lead](lead.md#small-things) did it by itself. |
 | `↻ went on` | The agent went on in its conversation, `by you` or because the limit is over. Or a task goes on whose earlier tasks conflicted. |
-| `↻ fixing` | You let the agent fix what is named there. Or Nook asked it to solve [a conflict with the base branch](task-model.md#a-conflict-with-the-base-branch), or with [a task whose pull request merges by itself](task-model.md#a-task-whose-pull-request-merges-by-itself), before the gates. |
+| `↻ fixing` | You let the agent fix what is named there. Or Nook asked it to solve [a conflict with the base branch](task-model.md#a-conflict-with-the-base-branch) before the gates. |
 | `✓ solved`, `! not solved` | What came of that question. If it is not solved, the entry says how the agent ended and which files are in conflict. The gates run after both. |
 | `↻ talked` | You started a conversation about the task. |
 | `↻ rechecked` | Only the gates ran again: `by you`, with [the commits that they took over](terminal-ui/by-hand.md) if there were some, or because the daemon had stopped while they ran. |
@@ -49,5 +49,3 @@ With `--json`, the command prints [the same entries as JSON](status-json/history
 | `✓ merged`, `✗ dropped`, `✓ cleaned` | The task was closed. |
 
 Below a start, `told:` is what the agent got then that was new: the log of the gates that failed, why you rejected the task, or what you wrote, on one line. After 200 characters it is cut, and a `…` follows. Nook also describes the task to it, which is not named here. If you wrote nothing for a retry, it is `the first prompt`. There is no such line if there was nothing new, if Nook wrote the text of a fix, or if the agent does not count as one that got the text, for example because the setup failed or because Nook never heard of the agent. Nook gives what you wrote to a later agent then, and the start of that one shows it.
-
-A retry that waited in the queue and that you [made your own](terminal-ui/stopped-retries.md#retrying-one-task) is shown as yours, with the time when you did.

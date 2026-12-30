@@ -296,7 +296,6 @@ fn check(name: &str, command: &str) -> config::Gate {
         timeout: LONG,
         on_fail: OnFail::Fail,
         exclusive: false,
-        during: false,
         file: config::ConfigFile::Project,
     }
 }
@@ -482,10 +481,6 @@ async fn no_verdict_counts_once_the_branch_has_a_newer_commit() {
         assert_eq!(task.state, TaskState::Error, "{}", task.reason);
         let (start, moved) = (task.reason.starts_with(found), "nook/1");
         assert!(start && task.reason.contains(moved), "{}", task.reason);
-        // It does not count for the stop of the automatic retries.
-        let store = fixture.stores.open(&fixture.project).unwrap();
-        let last = store.events(task.id).unwrap().pop().unwrap().event;
-        assert!(matches!(last, Event::StateChanged(end) if end.run_end.is_none()));
     }
 }
 

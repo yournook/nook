@@ -10,36 +10,19 @@
       "at_ms": 1700000000000,
       "what": "stopped",
       "by": "user",
-      "reason": "by you: a \"full\" disk",
-      "task": null
+      "reason": "by you: a \"full\" disk"
     },
     {
       "at_ms": 1700000060000,
       "what": "started",
       "by": "user",
-      "reason": "by you",
-      "task": null
+      "reason": "by you"
     },
     {
       "at_ms": 1700000120000,
-      "what": "retries_stopped",
-      "by": "nook",
-      "reason": "stopped by Nook: 5 failed in a row, the last one in task 7",
-      "task": 7
-    },
-    {
-      "at_ms": 1700000180000,
-      "what": "retries_allowed",
-      "by": "user",
-      "reason": "allowed again by you",
-      "task": null
-    },
-    {
-      "at_ms": 1700000240000,
       "what": "unreadable",
       "by": null,
-      "reason": null,
-      "task": null
+      "reason": null
     }
   ]
 }

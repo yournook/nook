@@ -12,7 +12,7 @@ fn the_last_group_is_that_of_a_teardown_only_if_no_run_ended_after_it() {
             started: None,
             mark: None,
         };
-        let started = ProcessGroupStarted::new(leader, "now".to_owned(), None);
+        let started = ProcessGroupStarted::new(leader, "now".to_owned());
         Event::ProcessGroupStarted(started)
     };
     let goes = |from, to| Event::StateChanged(change(from, to, "test"));

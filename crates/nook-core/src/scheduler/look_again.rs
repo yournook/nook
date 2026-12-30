@@ -85,8 +85,7 @@ impl Scheduler {
             Ok(true) => return,
             Ok(false) => {}
             Err(error) => {
-                let stop = interruption.requested();
-                let ended = self.end_with_error((&project, id), &error, FAILURE, stop);
+                let ended = self.end_with_error((&project, id), &error, FAILURE);
                 if let Err(error) = ended.await {
                     let error = describe(&error);
                     tracing::error!(%project, task = %id, error, "{FAILURE}");

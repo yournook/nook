@@ -20,7 +20,6 @@ use crate::Error;
 use crate::account::AccountId;
 use crate::activity::Activity;
 use crate::by_hand::ByHand;
-use crate::conflicts::TaskConflicts;
 use crate::dependency::{Blocker, Holder};
 use crate::earlier::Earlier;
 use crate::event::{
@@ -41,7 +40,6 @@ use crate::pull_request::{
 use crate::queue::{Priority, PrioritySource, Turn};
 use crate::reach::Reach;
 use crate::retry::auto::AutoRetries;
-use crate::taken_in::TakenTask;
 
 pub use lost_conversation::BeforeResume;
 pub use needs::{Need, NotClosed};
@@ -342,9 +340,6 @@ pub struct Task {
     /// found one and it is not solved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update_conflict: Option<Box<UpdateConflict>>,
-    /// The other tasks whose pull requests Nook had it take in before its gates.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub taken_in: Vec<TakenTask>,
     /// The priority that the user or the labels of its issue gave it.
     /// [`Task::effective_priority`] is the one that counts.
     pub priority: Priority,
@@ -385,13 +380,6 @@ pub struct Task {
     /// The commit with the changes of the task, or `None` as long as there is none
     /// and if nothing changed.
     pub commit: Option<String>,
-    /// Whether an agent has worked since, so that what the task has now is in the files of its
-    /// worktree. Also after a stop or a failure, when Nook commits nothing.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub is_uncommitted: bool,
-    /// The same before its agent began to work last, for when nothing happens then.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub was_uncommitted: bool,
     /// What its branch has besides what Nook recorded, if the task has ended and Nook found
     /// something.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -478,10 +466,6 @@ pub struct Task {
     /// client knows it too.
     #[serde(skip)]
     pub not_closed: Option<NotClosed>,
-    /// What is known about its conflicts with other tasks and with the base branch. `None` if it has
-    /// nothing that is not merged. Only such a client knows it too.
-    #[serde(skip)]
-    pub conflicts: Option<Box<TaskConflicts>>,
 }
 
 impl Task {
@@ -656,8 +640,6 @@ pub(crate) mod samples {
             previous_state: None,
             before_resume: None,
             commit: None,
-            is_uncommitted: false,
-            was_uncommitted: false,
             by_hand: None,
             pull_request: None,
             pull_request_status: None,
@@ -675,7 +657,6 @@ pub(crate) mod samples {
             held_back_by: Vec::new(),
             earlier: Vec::new(),
             update_conflict: None,
-            taken_in: Vec::new(),
             priority: Priority::Normal,
             priority_from: PrioritySource::Person,
             turn: None,
@@ -698,7 +679,6 @@ pub(crate) mod samples {
             rule_put_off: None,
             stopped_by: None,
             not_closed: None,
-            conflicts: None,
         }
     }
 }

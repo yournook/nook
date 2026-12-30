@@ -104,10 +104,6 @@
       },
       "no_resume": "same_limit",
       "queued_by": "limit_over",
-      "retry_stop": {
-        "task": 7,
-        "at_ms": 1700000000123
-      },
       "from_file": {
         "path": "plans/app.toml",
         "name": "api"
@@ -229,10 +225,6 @@
     "reason": "while task 7 ran, hooks/pre-commit changed",
     "at_ms": 1700000000123
   },
-  "retry_stop": {
-    "task": 7,
-    "at_ms": 1700000000123
-  },
   "hints": [
     "the agent \"main\" has no `kind`"
   ]
@@ -332,10 +324,6 @@
   },
   "no_resume": "same_limit",
   "queued_by": "limit_over",
-  "retry_stop": {
-    "task": 7,
-    "at_ms": 1700000000123
-  },
   "from_file": {
     "path": "plans/app.toml",
     "name": "api"
@@ -602,8 +590,7 @@
       "note": {
         "text": "the docs\nare wrong",
         "is_cut": false,
-        "is_complete": true,
-        "before_sent_back": false
+        "is_complete": true
       },
       "issue": {
         "number": 61,
@@ -630,21 +617,6 @@
           "is_cut": true,
           "file": "/n/projects/app/logs/7/agent.operations"
         }
-      },
-      "gates_during": {
-        "hears": "yes",
-        "sent_back": [
-          [
-            "fmt",
-            "clippy"
-          ]
-        ],
-        "no_result": [
-          {
-            "gate": "test",
-            "reason": "it did not finish in 1m"
-          }
-        ]
       }
     }
   ],
@@ -990,7 +962,6 @@
     ],
     "has_more": false,
     "is_draft": true,
-    "auto_merge": true,
     "rules": "needs_approval",
     "checks_registered": true
   },
@@ -1092,79 +1063,6 @@
       "as_a_whole": false
     }
   ],
-  "conflicts": {
-    "looked_at_ms": 1700000000123,
-    "not_known": "it took too long",
-    "with": [
-      {
-        "base": "main",
-        "task": null,
-        "files": [
-          "src/lib.rs"
-        ],
-        "more_files": 0,
-        "comes": "after_the_agent"
-      },
-      {
-        "base": "main",
-        "task": null,
-        "files": [
-          "src/lib.rs"
-        ],
-        "more_files": 0,
-        "comes": "after_another_run"
-      },
-      {
-        "base": "main",
-        "task": null,
-        "files": [
-          "src/lib.rs"
-        ],
-        "more_files": 0,
-        "comes": "now"
-      },
-      {
-        "base": "main",
-        "task": null,
-        "files": [
-          "src/lib.rs"
-        ],
-        "more_files": 0,
-        "comes": "being_solved"
-      },
-      {
-        "base": "main",
-        "task": {
-          "id": 8,
-          "title": "Add \"it\"",
-          "state": "verifying",
-          "pull_request": 40,
-          "merges_by_itself": true
-        },
-        "files": [
-          "src/lib.rs"
-        ],
-        "more_files": 3,
-        "comes": "after_a_merge"
-      },
-      {
-        "base": "main",
-        "task": {
-          "id": 8,
-          "title": "Add \"it\"",
-          "state": "verifying",
-          "pull_request": 40,
-          "merges_by_itself": true
-        },
-        "files": [
-          "src/lib.rs"
-        ],
-        "more_files": 3,
-        "comes": "taken_in",
-        "turned": "auto_merge_off"
-      }
-    ]
-  },
   "kept_output": [
     "/n/tmp/app/7.kept/1"
   ],

@@ -912,12 +912,6 @@ $ nook status --json
             "goes_on": true
           },
           {
-            "kind": "behind",
-            "command": "nook task behind 8",
-            "does": "shows what helps all that wait for task 8",
-            "goes_on": false
-          },
-          {
             "kind": "drop",
             "command": "nook task drop 22",
             "does": "gives the task up, and keeps its branch",
@@ -951,8 +945,7 @@ $ nook status --json
     "reason": "all 3 slots are in use"
   },
   "issues": null,
-  "stop": null,
-  "retry_stop": null
+  "stop": null
 }
 
 $ nook status 1 --json
@@ -1025,8 +1018,7 @@ $ nook status 1 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -1066,7 +1058,6 @@ $ nook status 1 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": null,
     "kept_output": [],
     "logs": []
   }
@@ -1135,8 +1126,7 @@ $ nook status 2 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -1170,7 +1160,6 @@ $ nook status 2 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -1248,8 +1237,7 @@ $ nook status 3 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -1289,7 +1277,6 @@ $ nook status 3 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -1375,8 +1362,7 @@ $ nook status 4 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -1443,11 +1429,6 @@ $ nook status 4 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -1541,8 +1522,7 @@ $ nook status 5 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -1611,7 +1591,6 @@ $ nook status 5 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -1767,8 +1746,7 @@ $ nook status 6 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -1886,11 +1864,6 @@ $ nook status 6 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -2042,8 +2015,7 @@ $ nook status 7 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -2083,7 +2055,6 @@ $ nook status 7 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -2161,8 +2132,7 @@ $ nook status 8 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -2215,7 +2185,6 @@ $ nook status 8 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -2350,8 +2319,7 @@ $ nook status 9 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -2505,7 +2473,6 @@ $ nook status 9 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -2591,8 +2558,7 @@ $ nook status 10 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -2751,7 +2717,6 @@ $ nook status 10 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -2865,8 +2830,7 @@ $ nook status 11 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -3031,7 +2995,6 @@ $ nook status 11 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -3163,8 +3126,7 @@ $ nook status 12 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -3259,11 +3221,6 @@ $ nook status 12 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -3399,8 +3356,7 @@ $ nook status 13 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -3501,11 +3457,6 @@ $ nook status 13 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -3658,8 +3609,7 @@ $ nook status 14 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -3784,11 +3734,6 @@ $ nook status 14 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": []
   }
@@ -3857,8 +3802,7 @@ $ nook status 15 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -3974,7 +3918,6 @@ $ nook status 15 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": null,
     "kept_output": [],
     "logs": []
   }
@@ -4051,8 +3994,7 @@ $ nook status 16 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -4132,11 +4074,6 @@ $ nook status 16 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -4230,8 +4167,7 @@ $ nook status 17 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -4311,11 +4247,6 @@ $ nook status 17 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -4401,8 +4332,7 @@ $ nook status 18 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -4495,11 +4425,6 @@ $ nook status 18 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -4641,8 +4566,7 @@ $ nook status 19 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -4747,11 +4671,6 @@ $ nook status 19 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -4899,8 +4818,7 @@ $ nook status 20 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -5012,11 +4930,6 @@ $ nook status 20 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -5118,8 +5031,7 @@ $ nook status 21 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -5233,11 +5145,6 @@ $ nook status 21 --json
     ],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -5329,12 +5236,6 @@ $ nook status 22 --json
           "goes_on": true
         },
         {
-          "kind": "behind",
-          "command": "nook task behind 8",
-          "does": "shows what helps all that wait for task 8",
-          "goes_on": false
-        },
-        {
           "kind": "drop",
           "command": "nook task drop 22",
           "does": "gives the task up, and keeps its branch",
@@ -5382,8 +5283,7 @@ $ nook status 22 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -5417,7 +5317,6 @@ $ nook status 22 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": null,
     "kept_output": [],
     "logs": []
   }
@@ -5520,8 +5419,7 @@ $ nook status 23 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -5555,7 +5453,6 @@ $ nook status 23 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": null,
     "kept_output": [],
     "logs": []
   }

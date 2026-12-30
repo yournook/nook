@@ -27,7 +27,7 @@ const LONGEST_COMMENT: usize = 4000;
 /// there is one before it and one after it, so that no answer has to be read as a guess.
 const FRAGMENTS: &str = "fragment fields on PullRequest {
   state isDraft mergeable mergeStateStatus reviewDecision headRefOid baseRefName
-  baseRef { target { oid } } isInMergeQueue autoMergeRequest { __typename }
+  baseRef { target { oid } }
   latestOpinionatedReviews(first: 30, writersOnly: true) {
     pageInfo { hasNextPage hasPreviousPage } nodes { id state author { login } }
   }
@@ -124,10 +124,6 @@ struct Pull {
     base_ref_name: String,
     #[serde(deserialize_with = "nullable")]
     base_ref: Option<Ref>,
-    is_in_merge_queue: bool,
-    /// It is there while auto-merge is on.
-    #[serde(deserialize_with = "nullable")]
-    auto_merge_request: Option<AutoMerge>,
     #[serde(deserialize_with = "nullable")]
     latest_opinionated_reviews: Option<List<Opinion>>,
     #[serde(deserialize_with = "nullable")]
@@ -143,12 +139,6 @@ enum PullState {
     Open,
     Closed,
     Merged,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(tag = "__typename")]
-enum AutoMerge {
-    AutoMergeRequest,
 }
 
 #[derive(Debug, Deserialize)]
@@ -349,7 +339,6 @@ impl From<Pull> for PullRequestStatus {
             comments,
             has_more,
             is_draft: pull.is_draft,
-            auto_merge: Some(pull.is_in_merge_queue || pull.auto_merge_request.is_some()),
             rules,
             checks_registered: !checks.is_empty(),
             checks,

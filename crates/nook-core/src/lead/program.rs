@@ -234,7 +234,7 @@ impl Program {
             | Said::Asks { .. }
             | Said::Ended { .. }
             | Said::Notifies { needs_answer: true } => Some(true),
-            Said::Ends { .. } => Some(false),
+            Said::Ends => Some(false),
             // Its session can also start anew in the middle of a turn.
             Said::Interrupted
             | Said::Started
@@ -282,7 +282,7 @@ impl Program {
             // What begins after that can be the work of a job that ends. A message that was waiting could
             // make a task after an answer when that was tried. After one that was broken off, no hook
             // tells of it, so a person has to say it again then.
-            Said::Ends { .. } | Said::Interrupted => {
+            Said::Ends | Said::Interrupted => {
                 state.made = None;
                 let ended = state.woken.end();
                 broken_off = ended.filter(|_| message.said == Said::Interrupted);
@@ -292,10 +292,7 @@ impl Program {
         state.is_answered |= turn == Some(false) && state.clients == 0;
         self.terminal.watch.in_session(|session, now| {
             session.heard();
-            if matches!(
-                message.said,
-                Said::Started | Said::Ends { .. } | Said::Interrupted
-            ) {
+            if matches!(message.said, Said::Started | Said::Ends | Said::Interrupted) {
                 session.doubts_line();
             }
             match &message.said {

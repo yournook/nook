@@ -1,7 +1,6 @@
 use std::cell::Cell;
 use std::fs;
 use std::future::{pending, ready};
-use std::mem;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::PathBuf;
 use std::pin::pin;
@@ -12,7 +11,7 @@ use nook_agent::Kind;
 use nook_shell::Rules;
 use nook_test_support::{FakeAgent, OTHER_AGENT, SilentFile, Step, TempHome, TestRepo};
 use tokio::sync::Notify;
-use tokio::time::{Instant, sleep, timeout};
+use tokio::time::timeout;
 
 use super::{
     AgentRun, Cause, LOOK, Left, Ran, Ready, converse, failure, get_ready, guard, leave,
@@ -33,7 +32,6 @@ use crate::reach::Reach;
 use crate::reach::event::samples::sample_reach;
 use crate::recovery::kept::StopOf;
 use crate::resume::Conversation;
-use crate::retry_stop::with_daemon::MOMENT;
 use crate::step::{End, Ended};
 use crate::stop::StoppedBy;
 use crate::store::fixture::{Fixture, created};
@@ -158,7 +156,6 @@ async fn talks_with(
         refs: &RefWatch::default(),
         watch: &host.watch.clone(),
         accounts: &fixture.accounts(),
-        during: None,
         look: LOOK,
     };
     let with = (&Supervisor::new(), &mut store);
@@ -307,7 +304,6 @@ async fn left_after_start(
         refs: &RefWatch::default(),
         watch: &host.watch.clone(),
         accounts: &fixture.accounts(),
-        during: None,
         look: LOOK,
     };
     let left = if untouched {
@@ -414,7 +410,6 @@ async fn an_agent_whose_command_is_known_gets_the_chosen_account_also_without_a_
             refs: &RefWatch::default(),
             watch: &host.watch.clone(),
             accounts: &fixture.accounts(),
-            during: None,
             look: LOOK,
         };
         let before = store.events(task.id).unwrap().len();
@@ -493,7 +488,6 @@ async fn a_run_whose_agent_cannot_start_names_the_account_that_it_needed() {
             refs: &RefWatch::default(),
             watch: &host.watch.clone(),
             accounts: &fixture.accounts(),
-            during: None,
             look: LOOK,
         };
 
@@ -609,7 +603,6 @@ async fn waits(
         refs: &RefWatch::default(),
         watch: &host.watch.clone(),
         accounts: &accounts,
-        during: None,
         look: LOOK,
     };
     let (supervisor, stops, is_over) = (Supervisor::new(), Notify::new(), Cell::new(false));
@@ -823,7 +816,6 @@ async fn goes_on_or(
         refs: &RefWatch::default(),
         watch: &host.watch.clone(),
         accounts: &fixture.accounts(),
-        during: None,
         look: LOOK,
     };
     let (with, host) = ((&Supervisor::new(), &mut store), talks.then_some(host));
@@ -936,7 +928,6 @@ async fn a_start_can_be_stopped_while_nook_looks_at_what_the_agent_must_not_chan
             refs: &RefWatch::default(),
             watch: &Watch::default(),
             accounts: &accounts,
-            during: None,
             look: LOOK,
         };
         let limit = Duration::from_millis(50);
@@ -1024,7 +1015,6 @@ impl Told {
             refs: &self.refs,
             watch: &self.watch,
             accounts: &self.accounts,
-            during: None,
             look: LOOK,
         };
         (&mut self.store, run)
@@ -1052,11 +1042,8 @@ impl Told {
         let started = ProcessGroupStarted {
             pgid: 7,
             boot_id: "b007".to_owned(),
-            beside: None,
             leader_started: None,
-            beside_started: None,
             mark: None,
-            beside_mark: None,
         };
         self.store.record_process_group(id, started).unwrap();
 
@@ -1067,9 +1054,8 @@ impl Told {
             has_run: true,
             ..Cause::default()
         };
-        let supervisor = Supervisor::new();
         let gone = (Trigger::ConversationGone, reason, cause);
-        let left = leave(&supervisor, store, &run, gone, changed_refs, cancel);
+        let left = leave(store, &run, gone, changed_refs, cancel);
         let left = timeout(DEADLINE, left).await.expect("it ends");
 
         let state = self.store.task(id).unwrap().state;
@@ -1135,26 +1121,6 @@ async fn an_agent_whose_conversation_is_gone_can_be_stopped_while_nook_looks_wha
     assert_eq!(ended.as_deref(), Some(why));
     assert!(!was_interrupted(&unknown.store, unknown.task.id));
     assert_eq!(unknown.undelivered(), ["Do it."]);
-}
-
-/// The daemon can be about to stop too, see [`crate::retry_stop::with_daemon`].
-#[tokio::test(start_paused = true)]
-async fn an_automatic_retry_that_fails_after_its_conversation_was_gone_waits_before_it_ends() {
-    for (start, waits) in [
-        (Trigger::Retry, Duration::ZERO),
-        (Trigger::AutoRetry, MOMENT),
-    ] {
-        let mut told = Told::new();
-        for trigger in [Trigger::PreparationFailed, start] {
-            let change = StateChanged::new(told.task.state, trigger, "test".to_owned());
-            let changed = told.store.change_state(told.task.id, change.unwrap());
-            told.task = changed.unwrap();
-        }
-        let began = Instant::now();
-        let fails = ready(Err(Error::other("Git does not work")));
-        assert!(told.leaves(fails, pending()).await.is_some());
-        assert_eq!(began.elapsed(), waits, "{start}");
-    }
 }
 
 /// What follows can take a while, and the next daemon would retry an agent that only failed.
@@ -1229,47 +1195,6 @@ fn recorded_branch(store: &EventStore, id: TaskId) -> Option<String> {
         _ => None,
     });
     commits.next()
-}
-
-/// The end of an automatic retry waits for a moment, and the user can see before that the agent is
-/// gone. The time passes only while Git does not run.
-#[tokio::test(start_paused = true)]
-async fn a_commit_while_the_end_of_an_automatic_retry_waits_is_not_by_the_agent() {
-    let (mut told, home) = (Told::new(), TempHome::new());
-    let (repo, by_agent) = with_branch(&mut told, &home);
-    for trigger in [
-        Trigger::PreparationFailed,
-        Trigger::AutoRetry,
-        Trigger::PreparationSucceeded,
-    ] {
-        let change = StateChanged::new(told.task.state, trigger, "test".to_owned());
-        let changed = told.store.change_state(told.task.id, change.unwrap());
-        let worktree = mem::take(&mut told.task.worktree);
-        told.task = changed.unwrap();
-        told.task.worktree = worktree;
-    }
-    let id = told.task.id;
-    let supervisor = Supervisor::new();
-    let (store, run) = told.parts();
-    let given = Err(Error::other("the agent does not start"));
-    let began = Instant::now();
-    let ran = super::run(
-        &supervisor,
-        store,
-        Ready { run, given },
-        pending(),
-        ready(false),
-        ready(None),
-        ready(Ok(RefsChanged::default())),
-    );
-    let commits = async {
-        sleep(MOMENT / 2).await;
-        repo.git(&["commit", "--quiet", "--allow-empty", "-m", "by hand"]);
-    };
-    let (ran, ()) = tokio::join!(ran, commits);
-    ran.unwrap();
-    assert_eq!(began.elapsed(), MOMENT);
-    assert_eq!(recorded_branch(store, id).as_ref(), Some(&by_agent));
 }
 
 /// The task is shown as ended a little later all the same.

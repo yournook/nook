@@ -20,8 +20,6 @@ mod agent_limits;
 mod auto_retry;
 #[path = "../autostart.rs"]
 mod autostart;
-#[path = "../behind.rs"]
-mod behind;
 #[path = "../board.rs"]
 mod board;
 #[path = "../by_hand.rs"]
@@ -30,8 +28,6 @@ mod by_hand;
 mod clean;
 #[path = "../cli.rs"]
 mod cli;
-#[path = "../conflicts.rs"]
-mod conflicts;
 #[path = "../conversation.rs"]
 mod conversation;
 #[path = "../daemon.rs"]
@@ -42,8 +38,6 @@ mod decide;
 mod details;
 #[path = "../drop.rs"]
 mod drop;
-#[path = "../during.rs"]
-mod during;
 #[path = "../e2e_script.rs"]
 mod e2e_script;
 #[path = "../first_task.rs"]
@@ -132,8 +126,6 @@ mod resume;
 mod resume_codex;
 #[path = "../retry.rs"]
 mod retry;
-#[path = "../retry_stop.rs"]
-mod retry_stop;
 #[path = "../risk.rs"]
 mod risk;
 #[path = "../room.rs"]

@@ -34,22 +34,16 @@ pub(crate) fn all() -> Samples {
         call: Some(text("toolu_1")),
         operation,
     });
-    let ends = [
-        (OperationEnd::Succeeded, false),
-        (OperationEnd::Succeeded, true),
-        (OperationEnd::Failed, false),
-    ];
-    let ends = ends.map(|(end, leaves_running)| Said::Ended {
+    let ends = [OperationEnd::Succeeded, OperationEnd::Failed];
+    let ends = ends.map(|end| Said::Ended {
         call: text("toolu_1"),
         end,
-        leaves_running,
     });
     let said = [Said::Started, Said::Interrupted]
         .into_iter()
         .chain(asks)
         .chain(ends);
-    let last_message = Some(text("Done."));
-    let said = said.chain([Said::Ends { last_message }]);
+    let said = said.chain([Said::Ends]);
     let requests = said.map(|said| Request::HearAgent {
         secret: text("5ec7e7"),
         message: Message {

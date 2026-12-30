@@ -20,7 +20,6 @@ fn the_last_note_of_a_task_is_kept_until_a_person_decides() {
         data(&store),
         serde_json::json!({
             "text": "first\nmore", "is_cut": false, "is_complete": true,
-            "before_sent_back": false,
         })
     );
     store.record_note(id, note("second")).unwrap();

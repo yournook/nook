@@ -110,27 +110,3 @@
     "base": "main"
   }
 }
-{
-  "type": "event",
-  "seq": 81,
-  "task": 7,
-  "recorded_at_ms": 1700000000081,
-  "kind": "update_conflicted",
-  "data": {
-    "commit": "c0ffee",
-    "built_on": {
-      "start": "ba5e2",
-      "of": [
-        {
-          "task": 1,
-          "commit": "c2"
-        }
-      ],
-      "from_github": null
-    },
-    "files": [
-      "src/lib.rs"
-    ],
-    "taken_in": 1
-  }
-}

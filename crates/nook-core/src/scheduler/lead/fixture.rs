@@ -32,7 +32,7 @@ use crate::supervisor::Supervisor;
 use crate::terminal::{Attachment, TerminalSize};
 
 /// What the script says when it is about to wait for the person.
-pub(super) const ENDS: Said = Said::Ends { last_message: None };
+pub(super) const ENDS: Said = Said::Ends;
 
 /// How a message of Nook begins.
 pub(super) const FROM_NOOK: &str = "This message is from Nook";

@@ -22,7 +22,6 @@ use crate::limit::GateLimit;
 use crate::limit_wait::LimitStep;
 use crate::queue::Priority;
 use crate::resume::undelivered::is_in_doubt;
-use crate::retry_stop::RunEnd;
 use crate::task::{StoppedBy, TaskState, TaskTitle};
 
 /// Something that happened to a task and may move it to another state.
@@ -462,7 +461,6 @@ impl StateChanged {
                 }
                 _ => None,
             },
-            run_end: RunEnd::of(trigger),
             stopped_by: StoppedBy::of(trigger),
             branch_unread: false,
         })
@@ -480,7 +478,6 @@ impl StateChanged {
             auto_retry: false,
             rule: None,
             limit_step: None,
-            run_end: None,
             back_from: Some(stop.previous_state()),
             from: TaskState::Running,
             to: stop.to,
@@ -507,11 +504,9 @@ impl StateChanged {
         }
     }
 
-    /// This change with `usage_limit` as the limit at which the agent stopped, if it did at one. That
-    /// is known, so the end of the run says nothing about anything else.
+    /// This change with `usage_limit` as the limit at which the agent stopped, if it did at one.
     pub(crate) fn with_usage_limit(self, usage_limit: Option<ReachedLimit>) -> Self {
         Self {
-            run_end: self.run_end.filter(|_| usage_limit.is_none()),
             usage_limit,
             ..self
         }

@@ -86,7 +86,6 @@ fn command(action: KeyAction) -> Option<&'static str> {
         KeyAction::New => Some("new"),
         KeyAction::Talk | KeyAction::TalkToTask => Some("talk"),
         KeyAction::IssueFromNote => Some("issue"),
-        KeyAction::Behind => Some("behind"),
         KeyAction::Recheck => Some(Action::Recheck.name()),
         _ => {
             let mut all = Action::ALL.into_iter();
@@ -347,7 +346,6 @@ impl App {
             KeyAction::Asked => self.show_asked(),
             KeyAction::Page => self.open_page(),
             KeyAction::IssueFromNote => self.offer_issue_from_chosen_note(),
-            KeyAction::Behind => self.show_behind(),
             KeyAction::Approve
             | KeyAction::Reject
             | KeyAction::Stop
@@ -379,7 +377,6 @@ impl App {
             | KeyAction::AddProject
             | KeyAction::EditProject
             | KeyAction::StopProject
-            | KeyAction::AllowRetries
             | KeyAction::Fold
             | KeyAction::RemoveProject => {}
         }

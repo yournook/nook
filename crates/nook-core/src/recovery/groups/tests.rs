@@ -191,7 +191,7 @@ impl Group {
             started,
             mark: None,
         };
-        ProcessGroupStarted::new(leader, boot.to_owned(), None)
+        ProcessGroupStarted::new(leader, boot.to_owned())
     }
 }
 
@@ -775,7 +775,7 @@ async fn a_rest_of_a_step_is_stopped_if_it_has_the_file_of_the_step_open() {
                 ..group.started("now", Some(long_ago())).leader()
             };
 
-            let started = ProcessGroupStarted::new(leader, "now".to_owned(), None);
+            let started = ProcessGroupStarted::new(leader, "now".to_owned());
             app.recover(started, Some("now")).await;
 
             assert_eq!(group.runs(), !is_of_the_step, "{on_a_terminal}");
@@ -2352,40 +2352,11 @@ async fn nothing_is_told_of_a_step_that_has_ended() {
         started: Some(long_ago()),
         mark: None,
     };
-    let gone = ProcessGroupStarted::new(leader, "now".to_owned(), None);
+    let gone = ProcessGroupStarted::new(leader, "now".to_owned());
 
     app.recover(gone, Some("now")).await;
 
     assert_eq!(app.left(), []);
-}
-
-/// One of the two groups of a task that is not proven does not keep the other one going.
-#[tokio::test]
-async fn only_the_proven_one_of_two_groups_is_stopped_and_only_the_other_one_is_told() {
-    for is_agent_proven in [true, false] {
-        let mut app = App::preparing();
-        app.goes(Preparing, Running);
-        let [agent, gate] = [(); 2].map(|()| Group::in_dir(&app.worktree()));
-        let leader = async |group: &Group, is_proven: bool| {
-            if is_proven {
-                group.recorded("now").await.leader()
-            } else {
-                group.started("now", None).leader()
-            }
-        };
-        let beside = leader(&agent, is_agent_proven).await;
-        let leader = leader(&gate, !is_agent_proven).await;
-        let started = ProcessGroupStarted::new(leader, "now".to_owned(), Some(beside));
-
-        app.recover(started, Some("now")).await;
-
-        assert_eq!(agent.runs(), !is_agent_proven);
-        assert_eq!(gate.runs(), is_agent_proven);
-        let goes_on = if is_agent_proven { &gate } else { &agent };
-        assert_eq!(app.left(), [("agent".to_owned(), vec![goes_on.stays])]);
-        let reason = app.store.task(app.id).unwrap().reason;
-        assert_eq!(app.state(), Errored, "{reason}");
-    }
 }
 
 #[tokio::test]

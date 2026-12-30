@@ -143,35 +143,6 @@ pub(super) fn give_up(
     Ok(Ended::new(task, outcome, problems))
 }
 
-/// What is said of a task that has a worktree, after its name, if [`why_drop_by_itself`] finds one.
-pub(crate) const HAS_WORKTREE: &str =
-    "still has the worktree of an earlier run, so drop it by itself first";
-
-/// Why dropping `task`, which waits to start, has to look after a worktree, to be said after its
-/// name: Git knows one of it, or the one that Nook made is still there, or nobody can tell. If it
-/// is `None`, there is at most its branch, which dropping keeps. The caller holds the
-/// [`ProjectLock`].
-///
-/// # Errors
-///
-/// Fails if git or SQLite fails.
-pub(crate) fn why_drop_by_itself(
-    store: &EventStore,
-    repo: &Path,
-    task: &Task,
-) -> Result<Option<String>, Error> {
-    let is_listed = has_worktree(repo, task)?;
-    // What is there now can be of somebody else if Nook removed its own.
-    if !is_listed && !store.history(task.id)?.has_recorded_worktree() {
-        return Ok(None);
-    }
-    Ok(match is_gone(&task.worktree) {
-        Ok(true) if !is_listed => None,
-        Ok(_) => Some(HAS_WORKTREE.to_owned()),
-        Err(why) => Some(format!("may still have work in its worktree: {why}")),
-    })
-}
-
 /// Removes the worktree that a retry made for the dropped task `id`, before the task goes
 /// back to `stop`, the change that dropped it. As in [`drop_task`], the branch stays and
 /// gets what is not committed, such as what the setup of the worktree left. Returns `stop`,

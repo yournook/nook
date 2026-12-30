@@ -16,9 +16,7 @@ use crate::activity::Activity;
 use crate::by_hand::{ByHand, NewCommit, WorktreeNow};
 use crate::cause::NeedsYou;
 use crate::config::OnFail;
-use crate::conflicts::TaskConflicts;
 use crate::dependency::{Blocker, Holder};
-use crate::during::GatesDuring;
 use crate::event::{
     AccountUsed, AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision,
     DiffSummary, IssueChange, LeftProcess, MadeEntry, NoteIssue, OperationRefused, PullRequest,
@@ -260,11 +258,6 @@ pub struct TaskDetails {
     pub pulled: Vec<RefChange>,
     /// What the setup made and Git does not ignore, which is left out of the commit.
     pub made_by_setup: Vec<MadeEntry>,
-    /// What is known about its conflicts with other tasks and with the base branch. `None` if it has
-    /// nothing that is not merged. Only the
-    /// [scheduler](crate::scheduler::Scheduler::task_details) knows it.
-    #[serde(default)]
-    pub conflicts: Option<TaskConflicts>,
     /// Where the things are that Nook has moved out of the worktree to delete them, and then did
     /// not delete, because it could not tell whether somebody needs them. Nook never deletes them.
     /// They are in here until a person has moved them away or deleted them. Only the
@@ -434,9 +427,6 @@ pub struct AgentReport {
     pub session: Option<String>,
     /// The operations that the agent told Nook about.
     pub operations: Operations,
-    /// What became of the gates that run before the agent ends. `None` until it starts, and if
-    /// the project has no such gate.
-    pub gates_during: Option<GatesDuring>,
 }
 
 /// The operations that the agent told Nook about in one run. They are what the agent says,
@@ -527,7 +517,6 @@ impl AgentReport {
             issue: None,
             session: None,
             operations: Operations::default(),
-            gates_during: None,
         }
     }
 
@@ -767,7 +756,6 @@ pub(crate) fn outline(task: Task, logs: &Path, history: History) -> TaskDetails 
         pulled,
         made_by_setup: { history.placed.and_then(|placed| placed.made) }
             .map_or_default(|made| made.entries),
-        conflicts: None,
         kept_output: Vec::new(),
         gate_runs_since: gate_runs_since(&logs),
         logs,

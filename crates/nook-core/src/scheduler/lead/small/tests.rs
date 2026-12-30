@@ -459,19 +459,6 @@ async fn a_step_is_not_recorded_for_a_task_that_has_moved() {
     ensure_as_seen(&task, &history, history.as_of).unwrap_err();
 }
 
-/// docs/lead.md#small-things
-#[tokio::test]
-async fn a_lead_starts_no_agent_while_the_automatic_retries_are_stopped() {
-    let deals = Deals::new().await;
-    deals.runs(&[]).await;
-    deals.it.app.stop_retries();
-    let read = deals.reads(Some(1)).await.unwrap();
-    let why = "Nook has stopped the automatic retries of the project, because too many failed";
-    assert!(read.contains(why), "{read}");
-    let refused = deals.takes("call-1", Retry).await.unwrap_err();
-    assert!(refused.contains(why), "{refused}");
-}
-
 /// The second agent knows nothing of the first one, so it needs all of it.
 #[tokio::test]
 async fn an_agent_that_a_lead_starts_again_is_told_all_that_the_person_asked_for() {

@@ -5,13 +5,26 @@
 //! agent could read. The stop was for the conversation then, and
 //! [ends with it](Interruption::ends_with_conversation). The next one stops the checks.
 
-use std::future::pending;
+use std::future::{pending, poll_fn};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::task::{Poll, ready};
 
 use tokio::sync::watch;
 
 use crate::store::EventStore;
 use crate::task::Task;
+
+/// `cancel`, which can be awaited again once it has completed, and then completes at once.
+pub(crate) fn lasting(cancel: impl Future<Output = ()>) -> impl Future<Output = ()> {
+    let mut left = Some(Box::pin(cancel));
+    poll_fn(move |context| {
+        if let Some(cancel) = &mut left {
+            ready!(cancel.as_mut().poll(context));
+            left = None;
+        }
+        Poll::Ready(())
+    })
+}
 
 /// Reaches one run. Each clone is about the same run.
 #[derive(Debug, Clone, Default)]

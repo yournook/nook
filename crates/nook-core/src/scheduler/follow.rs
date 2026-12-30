@@ -33,7 +33,7 @@ use std::{fs, io};
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
-pub(crate) use self::answers::Questions;
+pub(super) use self::answers::Questions;
 use self::answers::{Answer, Question};
 pub(super) use self::blockers::was_given_up;
 use self::closing::{ToFollow, Waiting};

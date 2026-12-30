@@ -13,6 +13,7 @@ use tokio::time::{advance, pause, resume, sleep, timeout};
 
 use crate::branch::BranchName;
 use crate::changes;
+use crate::check::with_daemon::MOMENT;
 use crate::engine::Engine;
 use crate::event::TaskCreated;
 use crate::interruption::Interruption;
@@ -22,7 +23,6 @@ use crate::peer::Peer;
 use crate::project::ProjectName;
 use crate::protocol::{Reply, Request, Response};
 use crate::queue::Next;
-use crate::retry_stop::with_daemon::MOMENT;
 use crate::scheduler::{Controls, NewTask, Scheduler, Work};
 use crate::status::TaskReport;
 use crate::store::EventStore;
@@ -291,8 +291,8 @@ pub(super) async fn until(what: &str, is_so: impl Fn() -> bool) {
     timeout(DEADLINE, waited).await.expect(what);
 }
 
-/// Does `start`, after which an automatic retry fails. Nook waits a [`MOMENT`] before it records
-/// that failure, and the clock goes on by so much at once.
+/// Does `start`, after which a gate of an automatic retry fails. Nook waits a [`MOMENT`] before it
+/// records that, and the clock goes on by so much at once.
 pub(super) async fn until_retry_fails(scheduler: &Scheduler, start: impl Future) {
     let mut waits = scheduler.supervisor().waited_for.subscribe();
     start.await;

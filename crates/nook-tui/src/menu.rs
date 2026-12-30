@@ -15,7 +15,6 @@ use crate::no_resume;
 use crate::parts::control;
 use crate::prompt_form;
 use crate::rerun_ci::in_the_menu;
-use crate::retry_stop::is_held_in_the_queue;
 use crate::talk::{END, is_open, place_among};
 use crate::terminal::Keyboard;
 use crate::text::fit;
@@ -202,10 +201,6 @@ impl App {
                     acts(keys, KeyAction::EditProject, "its name and its group"),
                     acts(keys, KeyAction::StopProject, stops),
                 ]);
-                if self.retry_stop_to_end().is_some() {
-                    let allows = "allow its retries again";
-                    entries.push(acts(keys, KeyAction::AllowRetries, allows));
-                }
                 entries.push(acts(keys, KeyAction::RemoveProject, "remove it from nook"));
             }
             let of_project = self.spaces.group_of(&self.spaces.shown().project);
@@ -267,9 +262,6 @@ impl App {
                     Action::Fix => "let the agent fix it".to_owned(),
                     Action::RerunCi | Action::Recheck => in_the_menu(action, overview).to_owned(),
                     Action::Resume => "resume the conversation".to_owned(),
-                    Action::Retry if is_held_in_the_queue(overview) => {
-                        "start the waiting retry".to_owned()
-                    }
                     Action::Retry => "retry in a new one".to_owned(),
                     Action::Prompt => prompt_form::about(overview).to_owned(),
                     Action::NoResume => no_resume::ABOUT.to_owned(),
@@ -348,16 +340,13 @@ impl App {
         }
     }
 
-    /// What a person can do about the note of a task and the tasks that are stuck with it.
+    /// What a person can do about the note of a task.
     fn what_is_left_of(&self, task: &Task) -> Vec<Entry> {
         let keys = &self.keys();
         let mut entries = Vec::new();
         if task.note.is_some() {
             let opens = "open an issue from the note";
             entries.push(acts(keys, KeyAction::IssueFromNote, opens));
-        }
-        if self.has_behind(task) {
-            entries.push(acts(keys, KeyAction::Behind, "plan what is stuck"));
         }
         entries
     }

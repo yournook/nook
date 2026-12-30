@@ -64,11 +64,8 @@ fn group() -> Event {
     Event::ProcessGroupStarted(ProcessGroupStarted {
         pgid: 7,
         boot_id: "b007".to_owned(),
-        beside: None,
         leader_started: None,
-        beside_started: None,
         mark: None,
-        beside_mark: None,
     })
 }
 

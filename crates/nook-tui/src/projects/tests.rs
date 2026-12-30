@@ -74,7 +74,6 @@ fn becomes(app: &mut App, number: u64, task: u64, to: TaskState) {
         auto_retry: false,
         rule: None,
         limit_step: None,
-        run_end: None,
         stopped_by: None,
         branch_unread: false,
     });

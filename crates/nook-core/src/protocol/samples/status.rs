@@ -9,10 +9,7 @@ use crate::by_hand::samples::sample_by_hand;
 use crate::cause::samples::sample_needs_you;
 use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
-use crate::conflicts::samples::sample_conflicts;
 use crate::dependency::Holder;
-use crate::during::event::samples::sample_no_result;
-use crate::during::{GatesDuring, HearsGates};
 use crate::event::{Decider, Decision, RefChange, Verdict};
 use crate::file_plan::event::samples::sample_from_file;
 use crate::issue::event::samples::{sample_blockers, sample_change};
@@ -34,7 +31,6 @@ use crate::protocol::samples::fix::sample_faults;
 use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::samples::project::sample_stop;
 use crate::protocol::samples::queue::sample_turn;
-use crate::protocol::samples::retry_stop::sample_retry_stop;
 use crate::protocol::{Request, Response};
 use crate::pull_request::closing::samples::sample_reports;
 use crate::pull_request::event::samples::{
@@ -81,7 +77,6 @@ pub(crate) fn sample_task() -> TaskReport {
             start_failed: Some(sample_start_failed()),
             no_resume: Some(NoResume::SameLimit),
             queued_by: Some(StartReason::LimitOver),
-            retry_stop: Some(sample_retry_stop()),
         }),
         from_file: Some(Box::new((*sample_from_file()).into())),
         by_hand: Some(Box::new(sample_by_hand())),
@@ -129,11 +124,6 @@ fn sample_details() -> TaskDetails {
                     file: "/n/projects/app/logs/7/agent.operations".into(),
                 }),
             },
-            gates_during: Some(GatesDuring {
-                hears: HearsGates::Yes,
-                sent_back: vec![vec!["fmt".to_owned(), "clippy".to_owned()]],
-                no_result: vec![sample_no_result()],
-            }),
         }],
         asked: vec![
             AskedPart {
@@ -238,7 +228,6 @@ fn sample_details() -> TaskDetails {
             new: Some("c0ffee".to_owned()),
         }],
         made_by_setup: sample_entries(),
-        conflicts: Some(sample_conflicts()),
         kept_output: vec!["/n/tmp/app/7.kept/1".into()],
         logs: vec![
             StepLog {
@@ -319,7 +308,6 @@ pub(crate) fn all() -> Samples {
                 }),
                 issues: Some(Box::new(sample_sync())),
                 stop: Some(Box::new(sample_stop())),
-                retry_stop: Some(sample_retry_stop()),
                 hints: vec!["the agent \"main\" has no `kind`".to_owned()],
             },
             Response::TaskDetails(Box::new(sample_details())),

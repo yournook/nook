@@ -340,7 +340,6 @@ impl App {
                     None => Change::Stop(project),
                 });
             }
-            KeyAction::AllowRetries => self.allow_retries_of_chosen(),
             KeyAction::RemoveProject => {
                 let change = match self.spaces.shown_entry() {
                     Entry::Project(project) => Change::Remove(project),

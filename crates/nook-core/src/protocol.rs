@@ -38,9 +38,7 @@
 //!    first. The `used` of a `slots` message can be ahead of the events that
 //!    came before it, and a new `max_parallel` shows with the next event.
 //! 4. A `project_stop` message after the first `slots`, and whenever the project is stopped
-//!    or started again. It has the stop, or `null` if the project is not stopped. A `retry_stop`
-//!    message comes after it, and whenever the automatic retries of the project are stopped or
-//!    allowed again.
+//!    or started again. It has the stop, or `null` if the project is not stopped.
 //! 5. An `activity` message after these for each task whose agent or check does
 //!    something else than the client knows, at most once a second. The snapshot has
 //!    the activity too. An event that changes the state of a task or its check ends
@@ -122,10 +120,8 @@ use serde_json::Value;
 use crate::VERSION;
 use crate::account::sign_in::SigningIn;
 use crate::account::{AccountKey, AccountList, AccountName, AccountReport};
-use crate::behind::{Behind, Way};
 use crate::changes::ChangesSoFar;
 use crate::commits::TaskCommit;
-use crate::conflicts::FoundConflicts;
 use crate::engine::Engine;
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::file_plan::{GivenFile, Step};
@@ -149,7 +145,6 @@ use crate::project_history::ProjectHistory;
 use crate::prompt::NewPrompt;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, RerunAnswer, Target};
 use crate::queue::{Next, Reschedule};
-use crate::retry_stop::RetryStop;
 use crate::scheduler::{Mistake, NewTask, PlannedTask, ProjectsWatcher, RequestedTask};
 use crate::status::{TaskDetails, TaskReport};
 use crate::stop::Stop;
@@ -321,21 +316,6 @@ pub enum Request {
     DeclineResume {
         project: ProjectName,
         task: TaskId,
-    },
-    /// Asks for the tasks that wait for one that was dropped or cleaned, or takes a way for all
-    /// of them in one step. It answers [`Response::Behind`] if nothing was changed, and
-    /// [`Response::BehindChanged`] if the way was taken.
-    PlanBehind {
-        project: ProjectName,
-        /// The task that they wait for.
-        task: TaskId,
-        /// The way to take. Without one, the tasks are only shown.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        way: Option<Way>,
-        /// The tasks that the client showed. Nothing is changed if others wait now. `None` if
-        /// the client only asks whether the way can be taken.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        seen: Option<Behind>,
     },
     /// Removes the worktree of a finished task, and its branch if that is
     /// merged, or cancels a waiting or queued task. It answers
@@ -755,12 +735,6 @@ pub enum Request {
     StartProject {
         project: ProjectName,
     },
-    /// Lets Nook retry the tasks of a project by itself again, after it has
-    /// [stopped](crate::retry_stop) that. It answers [`Response::RetryStop`] without a stop, also
-    /// if the retries were not stopped.
-    AllowRetries {
-        project: ProjectName,
-    },
     /// Starts the program of the lead of a project or a group, unless it runs. It goes on in the last
     /// conversation if it can. It answers [`Response::Lead`] once a client can attach.
     StartLead {
@@ -805,7 +779,7 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         conversation: Option<u32>,
     },
-    /// Asks when and why a project and its automatic retries were stopped and started. It answers
+    /// Asks when and why a project was stopped and started. It answers
     /// [`Response::ProjectHistory`].
     ShowProjectHistory {
         project: ProjectName,
@@ -1105,9 +1079,6 @@ pub enum Response {
         issues: Option<Box<IssueSync>>,
         /// Why the project is stopped, or `None` if it is not.
         stop: Option<Box<Stop>>,
-        /// Why its automatic retries are stopped, or `None` if they are not.
-        #[serde(default)]
-        retry_stop: Option<RetryStop>,
         /// What to add to the settings, see
         /// [`Config::kind_hints`](crate::config::Config::kind_hints). It is empty if they
         /// cannot be read.
@@ -1157,17 +1128,6 @@ pub enum Response {
         is_pushed: bool,
     },
     TaskDropped(Ended<DropOutcome>),
-    /// The answer to [`Request::PlanBehind`] if nothing was changed.
-    Behind {
-        behind: Behind,
-        /// The title of each task: first the direct ones, then the others.
-        titles: Vec<String>,
-    },
-    /// The answer to [`Request::PlanBehind`] if the way was taken.
-    BehindChanged {
-        /// The tasks that it changed, as they are then.
-        tasks: Vec<TaskReport>,
-    },
     FixPlan(Box<FixPlan>),
     PullRequestPlan(Box<Plan>),
     /// The answer to [`Request::OpenPullRequest`].
@@ -1221,11 +1181,6 @@ pub enum Response {
     ProjectStop {
         /// Why the project is stopped, or `None` if it is not.
         stop: Option<Stop>,
-    },
-    /// The answer to [`Request::AllowRetries`], and a message of a subscription.
-    RetryStop {
-        /// Why the automatic retries of the project are stopped, or `None` if they are not.
-        stop: Option<RetryStop>,
     },
     /// The answer to [`Request::StartLead`] and [`Request::ShowLead`].
     Lead(Lead),
@@ -1286,8 +1241,6 @@ pub enum Response {
         /// One for each of them, ordered by ID.
         tasks: Vec<TaskNotClosed>,
     },
-    /// What was found last about conflicts between the tasks of a project, in a subscription.
-    Conflicts(FoundConflicts),
     Usage {
         /// One for each account of each kind of agent that can tell its usage, always in the
         /// same order.

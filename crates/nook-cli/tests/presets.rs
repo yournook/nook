@@ -10,9 +10,9 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::judgment::says_it_started;
-use common::{StopDaemon, bash};
+use common::StopDaemon;
 use nook_test_support::{
-    Cli, FakeAgent, FakeCli, TempHome, TestRepo, stderr_of, wait_until_exists, write_executable,
+    FakeAgent, TempHome, TestRepo, stderr_of, wait_until_exists, write_executable,
 };
 use serde_json::Value;
 
@@ -316,53 +316,5 @@ fn a_task_of_a_go_project_passes_and_one_with_a_mistake_fails() {
         let (ended, found) = first_task(&files, "add.go", &content);
         assert_eq!(found, checks);
         assert_eq!(ended, state);
-    }
-}
-
-/// The gate for the format finds the files of the task in `NOOK_DIFF`.
-#[test]
-fn a_gate_that_nook_init_wrote_judges_the_files_of_the_agent_before_it_ends() {
-    let code = |indent: &str| {
-        format!("package small\n\nfunc Add(a, b int) int {{\n{indent}return a + b\n}}\n")
-    };
-    let (right, wrong) = (code("\t"), code("  "));
-    let write = |content: &str| bash(&format!("printf '%s' '{content}' > add.go"));
-    for (is_new, first, times) in [
-        (true, &right, 0),
-        (true, &wrong, 1),
-        (false, &right, 0),
-        (false, &wrong, 1),
-    ] {
-        let home = TempHome::new();
-        let agent = FakeCli::write_to(&home.path().join("agent"), Cli::ClaudeCode);
-        agent.will_call(&[write(first)]);
-        agent.will_go_on_with(&[&[write(&right)]]);
-        let project = Project::with(home, &agent.path(), |_, repo| {
-            repo.write("go.mod", "module example.com/small\n");
-            // It is not formatted, but no task touches it.
-            repo.write("old.go", "package small\n\nfunc Old() {\n  return\n}\n");
-            if !is_new {
-                repo.write("add.go", "package small\n");
-            }
-        });
-        let _stop = StopDaemon(&project.home);
-        let file = project.repo.path().join("nook.toml");
-        let written = std::fs::read_to_string(&file).expect("nook init wrote it");
-        let during = written.replace("name = \"fmt\"\n", "name = \"fmt\"\nduring = true\n");
-        assert_ne!(during, written);
-        project.repo.write_nook_toml(&during);
-        project.repo.commit("Run a gate before the agent ends");
-
-        let run = project.nook(&["run", "a prompt", "--wait"]).output();
-        run.expect("nook should run");
-
-        let told = agent.sent_back();
-        assert_eq!(told.len(), times, "new: {is_new}, {told:?}");
-        let names_it = |told: &String| told.contains("\n> ./add.go");
-        assert!(told.iter().all(names_it), "{told:?}");
-        let task = project.details("1");
-        let without = task["agent_runs"][0]["gates_during"]["no_result"].as_array();
-        assert_eq!(without.map(Vec::len), Some(0), "{task}");
-        assert_eq!(task["state"], "passed", "{task}");
     }
 }

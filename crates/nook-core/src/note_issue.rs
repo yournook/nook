@@ -153,7 +153,7 @@ fn note_of(details: &TaskDetails, run: Option<u32>) -> Result<&AgentReport, Erro
             issue.number
         )));
     }
-    // It was sent back after this note, and its next one would seem to have the issue.
+    // It solves a conflict after this note, and its next one would seem to have the issue.
     let is_last = { details.agent_runs.last() }.is_some_and(|last| last.run == report.run);
     if details.task.state == TaskState::Running && is_last {
         return Err(Error::other(format!(

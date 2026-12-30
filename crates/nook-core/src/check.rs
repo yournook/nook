@@ -49,6 +49,7 @@
 
 mod earlier;
 pub(crate) mod event;
+pub(crate) mod with_daemon;
 
 use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
@@ -68,12 +69,12 @@ use crate::event::{
     PlannedCheck, RefsChanged, StateChanged, WaitsFor, WorktreePrepared,
 };
 use crate::exclusive::{Line, Place};
+use crate::interruption::lasting;
 use crate::judgment::{self, EndedCheck, Facts};
 use crate::limit;
 use crate::prepared::made::LeftOut;
 use crate::project::ProjectName;
 use crate::refs::{self, GitSettings};
-use crate::retry_stop::with_daemon::{lasting, settle, stopped_too};
 use crate::room;
 use crate::status::CheckReport;
 use crate::step::{self, End, StepCommand, Surroundings};
@@ -87,6 +88,7 @@ use crate::test_files::{self, TestFiles};
 use crate::transition::Trigger;
 
 pub use earlier::EarlierChecks;
+use with_daemon::stopped_too;
 
 /// One run of the checks of a task.
 #[derive(Debug, Clone, Copy)]
@@ -247,7 +249,6 @@ pub async fn run(
         }
         Err((trigger, reason)) => {
             let ends = end(trigger, reason)?;
-            settle(supervisor, store, id, &ends, cancel).await;
             // What follows can take longer than the daemon has if it stops. The next one would run
             // the checks again although somebody stopped them.
             store.keep_end(id, &ends);
@@ -272,9 +273,7 @@ pub async fn run(
             Ok(files) => files,
             Err(error) => {
                 let reason = format!("could not compare the tests: {}", describe(&error));
-                let ends = end(Trigger::CheckNotStarted, reason)?;
-                settle(supervisor, store, id, &ends, cancel).await;
-                return store.change_state(id, ends);
+                return store.change_state(id, end(Trigger::CheckNotStarted, reason)?);
             }
         };
         let (now, history) = (store.task(id)?, store.history(id)?);
@@ -313,13 +312,7 @@ pub async fn run(
             &reason
         };
         let reason = format!("{found}, but {}", describe(&error));
-        let ends = StateChanged {
-            // Somebody came in between, so the run says nothing about what is outside of the task.
-            run_end: None,
-            ..end(Trigger::CheckNotStarted, reason)?
-        };
-        settle(supervisor, store, id, &ends, cancel).await;
-        return store.change_state(id, ends);
+        return store.change_state(id, end(Trigger::CheckNotStarted, reason)?);
     }
     store.change_state(id, end(trigger, reason)?)
 }

@@ -33,19 +33,8 @@ pub(super) fn operations(details: &TaskDetails) -> Option<Section> {
         .collect();
     let refused = runs.iter().flat_map(|run| refused(details, run));
     let lists = runs.iter().map(|run| list(details, run));
-    let gates = runs.iter().filter_map(|run| gates_during(details, run));
-    let items: Vec<Item> = refused.chain(lists).chain(gates).collect();
+    let items: Vec<Item> = refused.chain(lists).collect();
     (!items.is_empty()).then(|| section(&heading(&runs), Tone::Busy, items))
-}
-
-/// What became of the gates before the agent of `run` ended, if the project has any.
-fn gates_during(details: &TaskDetails, run: &AgentReport) -> Option<Item> {
-    let said = one_line(&run.gates_during.as_ref()?.describe());
-    let text = format!("The agent {}: {said}.\n", one_line(&run.agent));
-    Some(Item {
-        title: of_run(details, "gates before it ended", run.run),
-        ..Item::new(ItemId::GatesDuring(run.run), said, Show::Text(text))
-    })
 }
 
 /// The list of a run, if Nook heard of its operations.

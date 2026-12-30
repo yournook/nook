@@ -319,7 +319,6 @@ impl Reader {
             }
             // That agent got nothing. Another one can still fail to start.
             Event::ConversationLeft(_) => self.tell(),
-            Event::RetryTakenOver(_) => self.take_over(at),
             Event::Rescheduled(_) => self.change_agent(),
             Event::StartFailed(failed) => {
                 self.add(
@@ -374,9 +373,6 @@ impl Reader {
             | Event::StartFound(_)
             | Event::ChangesTaken(_)
             | Event::UpdateConflicted(_)
-            | Event::TaskTakenIn(_)
-            | Event::AgentSentBack(_)
-            | Event::GateWithoutResult(_)
             | Event::ChecksRunAgain(_)
             | Event::ChecksNotRunAgain(_)
             | Event::AccountTaken(_)
@@ -389,9 +385,7 @@ impl Reader {
             | Event::BranchLeft(_)
             | Event::CommitsFound(_)
             // What a lead found out is with the reasons of the task.
-            | Event::LeadActed(_)
-            // It is about the retries of the whole project.
-            | Event::RetriesAllowed(_) => {}
+            | Event::LeadActed(_) => {}
         }
     }
 
@@ -414,7 +408,6 @@ impl Reader {
             match kind {
                 "check_result" => self.results = None,
                 "update_prepared" => self.is_update = true,
-                "retry_taken_over" => self.take_over(at),
                 _ => {}
             }
             format!("{kind}: {why}")
@@ -589,20 +582,6 @@ impl Reader {
 
     fn last_start(&mut self) -> Option<&mut Entry> {
         self.entries.get_mut(self.start?)
-    }
-
-    /// The run that Nook had planned is one of the user. It never came about as one of Nook.
-    fn take_over(&mut self, at: SystemTime) {
-        let what = if self.history.resumes() {
-            What::WentOn
-        } else {
-            What::Retried
-        };
-        // It is where it belongs in time, also after an entry that came since.
-        if let Some(planned) = self.start {
-            self.entries.remove(planned);
-            self.add_start(at, by_you(what, None));
-        }
     }
 
     /// The run that waits can have another agent, which cannot go on in the conversation.

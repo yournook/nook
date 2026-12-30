@@ -27,8 +27,8 @@
 //! │   ├── index-<task-id>           # the files of an active task, for git
 //! │   ├── changes-<task-id>         # the same during a conversation, with
 //! │   ├── changes-<task-id>.objects/ # the files from its start
-//! │   ├── during-<task-id>-<n>/     # the diff for the gates that run when the
-//! │                                    # agent of the run <n> is about to end
+//! │   ├── merge-<task-id>-<n>/      # what Git needs to merge something into the
+//! │                                    # branch of the task in the run <n>
 //! │   ├── setup-<task-id>           # the setup has to run again, because Nook
 //! │                                    # removed output that it may have made
 //! │   ├── trial-left.json           # what the trials of the gates left running
@@ -80,8 +80,8 @@ use crate::project::ProjectName;
 use crate::task::TaskId;
 use crate::worktree::is_gone;
 
-/// How the name of each directory begins that [`NookDir::during`] returns.
-pub(crate) const DURING: &str = "during-";
+/// How the name of each directory begins that [`NookDir::merge_dir`] returns.
+pub(crate) const MERGE: &str = "merge-";
 
 /// Returns the nook data directory, `~/.nook`, without creating it.
 ///
@@ -300,21 +300,12 @@ impl NookDir {
             .join(format!("changes-{id}.objects"))
     }
 
-    /// The directory with the diff for the gates that run when the agent of task `id` is about to
-    /// end, and with what Git needs to make it. It is there only while they run. Each `run` has one
-    /// of its own, because Git of an earlier one may still use the other.
+    /// The directory with what Git needs to merge something into the branch of task `id`. It is there
+    /// only for that time. Each `run` has one of its own, because Git of an earlier one may still use
+    /// the other.
     #[must_use]
-    pub(crate) fn during(&self, project: &ProjectName, id: TaskId, run: u32) -> PathBuf {
-        self.project_dir(project)
-            .join(format!("{DURING}{id}-{run}"))
-    }
-
-    /// The directory in which Nook looks for conflicts between the tasks of `project` while their
-    /// agents work. It is there only while it does. A daemon that starts deletes one that is left, as
-    /// it does with those of [`during`](Self::during).
-    #[must_use]
-    pub(crate) fn conflicts(&self, project: &ProjectName) -> PathBuf {
-        self.project_dir(project).join(format!("{DURING}conflicts"))
+    pub(crate) fn merge_dir(&self, project: &ProjectName, id: TaskId, run: u32) -> PathBuf {
+        self.project_dir(project).join(format!("{MERGE}{id}-{run}"))
     }
 
     /// The directory holding the log files of task `id` of `project`.

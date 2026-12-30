@@ -14,7 +14,7 @@ fn group(pgid: u32, started: Option<String>) -> ProcessGroupStarted {
         started,
         mark: None,
     };
-    ProcessGroupStarted::new(leader, boot_id().unwrap(), None)
+    ProcessGroupStarted::new(leader, boot_id().unwrap())
 }
 
 /// How far a step got.

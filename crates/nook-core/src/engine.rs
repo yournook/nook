@@ -11,7 +11,6 @@ use nook_agent::Kind;
 use tokio::sync::watch;
 
 use crate::Error;
-use crate::behind::Planned;
 use crate::error::describe;
 use crate::peer::Peer;
 use crate::project::ProjectName;
@@ -193,14 +192,12 @@ impl Engine {
             Request::ListTasks { project } => {
                 let tasks = s.tasks(&project).await?;
                 let stop = s.with_store(&project, EventStore::stop).await?;
-                let retry_stop = s.with_store(&project, EventStore::retry_stop).await?;
                 let issues = s.with_store(&project, EventStore::issue_sync).await?;
                 Response::Tasks {
                     next: s.next_of(&project, &tasks).await?,
                     tasks,
                     issues: issues.map(Box::new),
                     stop: stop.map(Box::new),
-                    retry_stop,
                     hints: s.kind_hints(&project).await,
                 }
             }
@@ -236,15 +233,6 @@ impl Engine {
             Request::ShowProjectHistory { project } => {
                 Response::ProjectHistory(s.project_history(&project).await?)
             }
-            Request::PlanBehind {
-                project,
-                task,
-                way,
-                seen,
-            } => match s.plan_behind(project, task, way, seen).await? {
-                Planned::Shown(behind, titles) => Response::Behind { behind, titles },
-                Planned::Changed(tasks) => Response::BehindChanged { tasks },
-            },
             Request::CleanTask { project, task } => {
                 Response::TaskCleaned(s.clean(project, task).await?)
             }
@@ -415,10 +403,6 @@ impl Engine {
             Request::StartProject { project } => {
                 s.start_project(project).await?;
                 Response::ProjectStop { stop: None }
-            }
-            Request::AllowRetries { project } => {
-                s.allow_retries(project).await?;
-                Response::RetryStop { stop: None }
             }
             Request::StartLead { lead } => Response::Lead(s.start_lead(lead).await?),
             Request::ShowLead { lead } => Response::Lead(s.show_lead(lead).await?),

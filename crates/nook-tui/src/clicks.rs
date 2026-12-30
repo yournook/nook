@@ -45,7 +45,6 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Issues { .. }, _) => "Issues",
         (Then::Repositories { .. }, _) => "Repositories",
         (Then::Done { .. }, _) => "Do",
-        (Then::Behind(_), _) => "Behind",
         (Then::Project { .. }, _) => "Project",
         (Then::Started { .. }, _) => "Talk",
         (Then::Finished { .. }, _) => "Finish",
@@ -109,7 +108,6 @@ fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
         format!("usage {}", app.shows_usage),
         format!("issues that wait {}", reads_issues(app)),
         format!("form {:?}", app.form.as_ref().map(|form| form.purpose)),
-        format!("stuck tasks {:?}", app.behind.as_ref().map(|it| it.step)),
         format!("project form {}", app.project_form.is_some()),
         format!("new project {}", app.new_project.is_some()),
         format!("tells the trial {:?}", app.to_trial),
@@ -478,19 +476,6 @@ fn a_click_on_the_line_about_the_issues_is_for_what_is_drawn_there() {
 }
 
 #[test]
-fn a_click_below_the_row_about_stopped_retries_is_for_what_is_drawn_there() {
-    // With a row more under the first one, everything on the board is one row further down.
-    let board = |size| {
-        let mut app = synced(Scheme::Plain, size);
-        tell_retry_stop(&mut app, 1, Some(retry_stop(7)));
-        app
-    };
-    map("retries-stopped", board);
-    let list = after(board, "\u{10}");
-    map_of("retries-list", &[(80, 24), (120, 34)], state_of, list);
-}
-
-#[test]
 fn a_click_in_the_list_of_issues_that_wait_is_for_what_is_drawn_there() {
     map("sync-list", |size| sync_list(Scheme::Plain, size));
 }
@@ -509,15 +494,6 @@ fn a_click_in_the_dialog_about_a_new_project_is_for_the_kind_or_the_button_that_
     map_of("new-project-trial", &sizes, state_with_dialog, |_| {
         trying(Scheme::Plain)
     });
-}
-
-#[test]
-fn a_click_in_the_dialog_about_stuck_tasks_is_for_the_way_or_the_task_that_is_drawn_there() {
-    for (name, steps) in [("behind", &[][..]), ("behind-other", &["w"])] {
-        map_of(name, &[(60, 24)], state_with_dialog, |size| {
-            stuck_dialog(Scheme::Plain, size, steps)
-        });
-    }
 }
 
 #[test]

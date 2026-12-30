@@ -268,7 +268,6 @@ fn of_a_run_the_note_or_the_last_message_is_shown() {
             text: text.to_owned(),
             is_cut: false,
             is_complete: true,
-            before_sent_back: false,
         }),
         ..results.details.agent_runs[0].clone()
     };

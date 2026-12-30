@@ -20,9 +20,9 @@ use tokio::task::spawn_blocking;
 
 use super::TaskRun;
 use crate::Error;
-use crate::during::git_step::{self, Worked};
 use crate::earlier::event::Update;
 use crate::error::describe;
+use crate::git_step::{self, Worked};
 use crate::prepared::made::LeftOut;
 use crate::private;
 use crate::store::EventStore;
@@ -56,14 +56,12 @@ impl TaskRun<'_> {
         over: impl Future<Output = ()>,
         work: impl FnOnce(&Path) -> Result<T, Error> + Send + 'static,
     ) -> Result<Worked<T>, Error> {
-        // Beside that of the gates, and deleted like that if a daemon leaves it.
-        let dir = self.nook.during(self.project, task.id, task.runs);
-        let dir = dir.with_extension("merge");
+        let dir = self.nook.merge_dir(self.project, task.id, task.runs);
         let work = {
             let dir = dir.clone();
             move || with_dir(&dir, work)
         };
-        let step = (task.id, "merge", None);
+        let step = (task.id, "merge");
         git_step::run(self.supervisor, store, step, limit, over, dir, work).await
     }
 

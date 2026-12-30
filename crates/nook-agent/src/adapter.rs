@@ -140,9 +140,8 @@ pub struct StartContext<'a> {
     pub nook: &'a Path,
     /// The conversation that the agent has.
     pub conversation: Conversation<'a>,
-    /// How long Nook takes at most to answer the agent when it is about to end, if Nook wants to
-    /// be asked then. Only for an agent with a [`Hook::send_back`], and for a lead, which is never
-    /// sent back.
+    /// How long Nook takes at most to answer the agent when its turn is about to end, if Nook wants
+    /// to be told then. Only for a lead.
     pub before_end: Option<Duration>,
     /// Whether it is the lead of a project, which only reads and talks with a person. Only for
     /// an agent with an [`Adapter::lead`], and with what [`AsLead::settle`] made of its arguments

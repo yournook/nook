@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 
 use super::Scheduler;
 use super::retry::retry_by_the_user;
-use super::retry_stop::Asked;
 use super::run_again::GoesOn;
 use crate::Error;
 use crate::activity::Activity;
@@ -18,7 +17,7 @@ use crate::status::{self, IfResumed, TaskDetails, TaskReport, UnfinishedState};
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
-use crate::{resume, retry_stop, task_dir};
+use crate::{resume, task_dir};
 
 /// A project with its settings, or why they cannot be read.
 type Settings = Result<(Project, LoadedConfig), String>;
@@ -66,7 +65,7 @@ impl Scheduler {
         }
         let known = store.history(task.id).and_then(|history| {
             let settings = settings.get_or_init(|| self.settings_of(project));
-            let if_resumed = self.if_resumed(store, task, &history, settings)?;
+            let if_resumed = self.if_resumed(task, &history, settings);
             let accepted = self.accepted(store, task, &history, settings)?;
             Ok((history, if_resumed, accepted))
         });
@@ -108,8 +107,7 @@ impl Scheduler {
                 let agent = config.agent(history.agent());
                 let fix = agent.and_then(|agent| task.check_reach(name, agent));
                 // As if the user asked for it without a text. It counts only if the task allows it.
-                let asked = Asked::of(store, task, history)?;
-                let retry = retry_by_the_user(asked, config, None, None, GoesOn::No);
+                let retry = retry_by_the_user(task, history, config, None, None, GoesOn::No);
                 let retry = retry.and_then(|again| again.ensure_reach(name, task, config));
                 let why = |refused: Result<(), Error>| refused.err().map(|error| describe(&error));
                 InTheWay {
@@ -152,19 +150,14 @@ impl Scheduler {
     /// What a resume of `task` does now, or why it cannot be resumed.
     fn if_resumed(
         &self,
-        store: &EventStore,
         task: &Task,
         history: &History,
         settings: &Settings,
-    ) -> Result<Result<IfResumed, String>, Error> {
+    ) -> Result<IfResumed, String> {
         let accounts = &self.0.accounts;
         let config = { settings.as_ref() }.map(|(_, loaded)| &loaded.config);
-        if !store.holds_retry(task.id)? {
-            let config = || config.cloned().map_err(|why| Error::other(why.clone()));
-            return Ok(resume::if_resumed(task, history, accounts, config));
-        }
-        let config = config.map_err(Clone::clone);
-        Ok(config.and_then(|config| retry_stop::resume::if_resumed(history, accounts, config)))
+        let config = || config.cloned().map_err(|why| Error::other(why.clone()));
+        resume::if_resumed(task, history, accounts, config)
     }
 
     /// The [`Config::kind_hints`] of `project`, or none if its settings cannot be read, which
@@ -223,16 +216,12 @@ impl Scheduler {
         let read = self.with_store(project, move |store| {
             let (details, known) = status::details_and(store, &logs, id, |task, history| {
                 let settings = this.settings_of(&name);
-                let if_resumed = this.if_resumed(store, task, history, &settings);
+                let if_resumed = this.if_resumed(task, history, &settings);
                 let accepted = this.accepted(store, task, history, &settings);
                 (if_resumed, accepted, task.clone())
             })?;
             let (if_resumed, accepted, task) = known;
-            let details = TaskDetails {
-                conflicts: this.conflicts_of(&name, store, id)?,
-                ..details
-            };
-            Ok((details, if_resumed?, accepted?, task))
+            Ok((details, if_resumed, accepted?, task))
         });
         let (mut details, if_resumed, accepted, mut task) = read.await?;
         details.worktree_now = worktree_now;

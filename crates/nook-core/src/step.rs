@@ -62,8 +62,6 @@ pub(crate) struct StepCommand<'h> {
     pub(crate) is_agent: bool,
     /// The account of the agent, which nobody can remove until the step is over.
     pub(crate) account: Option<InUse>,
-    /// The leader of the process group of the same task that goes on beside it, if there is one.
-    pub(crate) beside: Option<Leader>,
     /// Gets the ID of the process group once it is recorded, for whoever lets other processes join
     /// it. Dropped without one if the step does not start.
     pub(crate) started: Option<oneshot::Sender<u32>>,
@@ -79,7 +77,6 @@ impl StepCommand<'static> {
             trimmer: None,
             screen: None,
             is_agent: false,
-            beside: None,
             started: None,
             account: None,
         }
@@ -154,7 +151,6 @@ impl Surroundings<'_> {
             screen,
             is_agent: false,
             account: None,
-            beside: None,
             started: None,
         })
     }
@@ -216,7 +212,6 @@ pub(crate) async fn run(
         mut screen,
         is_agent,
         account: _in_use,
-        beside,
         started: tell,
     } = command;
     // Read before the process starts, so that a failure leaves no process.
@@ -230,8 +225,7 @@ pub(crate) async fn run(
         started: group::started(pgid).await,
         mark: trace.as_ref().and_then(Trace::mark),
     };
-    let is_beside = beside.is_some();
-    let group = ProcessGroupStarted::new(leader, boot_id, beside);
+    let group = ProcessGroupStarted::new(leader, boot_id);
     let recorded = store.record_process_group(id, group);
     // The command does not run while its group is being recorded, so that is not its time.
     let started = Instant::now();
@@ -282,11 +276,6 @@ pub(crate) async fn run(
         // The step cannot finish its exit while nobody reads its output.
         never = keep_reading(screen.as_mut()) => match never {},
     };
-    // What it runs beside is stopped at the same time, and usually ends the task at once. The next
-    // daemon looks only for the processes of a task that has not ended.
-    if is_beside {
-        supervisor.left_to_shutdown(&[pgid]).await;
-    }
     let recorded = screen.map_or(Ok(()), Screen::finish);
     if let Some(trimmer) = trimmer {
         trimmer.finish().await;

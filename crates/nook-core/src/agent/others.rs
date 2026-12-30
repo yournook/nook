@@ -10,7 +10,6 @@ use tokio::task::spawn_blocking;
 use super::{AgentRun, unless_stopped};
 use crate::Error;
 use crate::error::describe;
-use crate::event::ProcessGroupStarted;
 use crate::paths::NookDir;
 use crate::reach::compare::{self, CloneRead, LIMIT_IF_STOPPED, MAY_STILL_RUN};
 use crate::reach::{LIMIT, RepoChanged, ReposGiven};
@@ -67,12 +66,8 @@ pub(super) async fn compare(
     if before.is_empty() {
         return Ok(Vec::new());
     }
-    if !may_run {
-        // With what runs beside the agent, such as a gate.
-        let groups = store.history(id)?.process_group;
-        let leaders = groups.iter().flat_map(ProcessGroupStarted::leaders);
-        let leaders: Vec<_> = leaders.map(|leader| leader.pgid).collect();
-        supervisor.left_to_shutdown(&leaders).await;
+    if !may_run && let Some(group) = store.history(id)?.process_group {
+        supervisor.left_to_shutdown(&[group.pgid]).await;
     }
     let is_stopped = unless_stopped(supervisor, cancel.as_mut(), ready(Ok(()))).await;
     let is_stopped = is_stopped.is_err();

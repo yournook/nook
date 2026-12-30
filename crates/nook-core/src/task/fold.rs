@@ -17,7 +17,6 @@ use crate::pull_request::PullRequestStatus;
 use crate::queue::{PrioritySource, Turn, arrange};
 use crate::refs;
 use crate::retry::auto::AutoRetries;
-use crate::taken_in;
 use crate::task::{LimitStop, Task, TaskId, TaskState};
 
 /// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
@@ -48,7 +47,6 @@ pub(crate) fn fold_unarranged(
             | Event::ChangesTaken(_)
     ) {
         look(tasks);
-        taken_in::look(tasks);
     }
     matches!(
         recorded.event,
@@ -95,7 +93,6 @@ impl Task {
             held_back_by: Vec::new(),
             earlier: Vec::new(),
             update_conflict: None,
-            taken_in: Vec::new(),
             priority: created.priority,
             priority_from: if created.by_label {
                 PrioritySource::Labels
@@ -113,8 +110,6 @@ impl Task {
             waiting_check: None,
             checks_passed: None,
             commit: None,
-            is_uncommitted: false,
-            was_uncommitted: false,
             by_hand: None,
             pull_request: None,
             pull_request_status: None,
@@ -142,7 +137,6 @@ impl Task {
             rule_put_off: None,
             stopped_by: None,
             not_closed: None,
-            conflicts: None,
         }
     }
 
@@ -172,14 +166,8 @@ impl Task {
             Event::CommitRecorded(recorded) => self.record_commit(&recorded.commit),
             Event::ChangesTaken(built_on) => self.take_changes(built_on),
             Event::UpdateConflicted(conflict) => self.update_conflict = Some(conflict.clone()),
-            Event::TaskTakenIn(taken) => self.note_taken_in(taken),
             Event::DiffSummaryRecorded(diff) if diff.files.is_empty() => self.has_no_changes(),
             Event::NoteLeft(note) => self.note = Some(note.first_line()),
-            Event::AgentSentBack(sent) => {
-                if let Some(note) = &sent.note {
-                    self.note = Some(note.first_line());
-                }
-            }
             Event::PullRequestRecorded(pull_request) => self.record_pull_request(pull_request),
             Event::PullRequestObserved(status) => self.observe_pull_request(status),
             Event::PullRequestUnreachable(unreachable) => {
@@ -192,7 +180,6 @@ impl Task {
             Event::ConfigRecorded(config) => self.retries.keep_rule(&config.retry),
             Event::StartFailed(failed) => self.start_failed = Some(failed.clone()),
             Event::ResumeDeclined(_) => self.keep_from_resuming(),
-            Event::RetryTakenOver(_) => self.take_over_retry(),
             Event::RefsChanged(changed) => {
                 if changed.changes.iter().any(|it| refs::stops(it, self)) {
                     self.retries.note_changed_settings();
@@ -239,13 +226,11 @@ impl Task {
             | Event::OperationRefused(_)
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
-            | Event::GateWithoutResult(_)
             | Event::ReposGiven(_)
             | Event::ReposCompared(_)
             | Event::ConversationLeft(_)
             | Event::UpdatePrepared(_)
             | Event::PromptAdded(_)
-            | Event::RetriesAllowed(_)
             | Event::LeadActed(_) => {}
         }
     }
@@ -253,15 +238,6 @@ impl Task {
     fn take_changes(&mut self, built_on: &BuiltOn) {
         self.earlier = { built_on.of.iter().cloned() }.map(Earlier::from).collect();
         self.update_conflict = None;
-        self.note_changes_of_taken(built_on);
-    }
-
-    /// The run is the same as any other that a person begins.
-    fn take_over_retry(&mut self) {
-        self.retries.take_over();
-        self.limit_wait.begin_by_person();
-        // No rule decides about the task anymore.
-        self.closing = None;
     }
 
     fn find_commits(&mut self, found: &CommitsFound) {
@@ -272,7 +248,6 @@ impl Task {
     /// Takes in that the task has nothing of its own, so nothing can conflict with that.
     fn has_no_changes(&mut self) {
         (self.commit, self.update_conflict) = (None, None);
-        self.is_uncommitted = false;
     }
 
     fn record_commit(&mut self, commit: &str) {
@@ -281,7 +256,6 @@ impl Task {
         self.update_conflict
             .take_if(|conflict| !conflict.is_before_gates() && conflict.commit != commit);
         self.commit = Some(commit.to_owned());
-        self.is_uncommitted = false;
     }
 
     fn record_pull_request(&mut self, pull_request: &PullRequest) {
@@ -304,7 +278,6 @@ impl Task {
             self.priority_from = PrioritySource::Person;
         }
         self.after.clone_from(&rescheduled.after);
-        self.forget_taken_in();
         if rescheduled.agent.is_some() {
             self.agent.clone_from(&rescheduled.agent);
         }
@@ -375,15 +348,6 @@ impl Task {
         } else if let Some(turn) = &mut self.turn {
             turn.conflict = None;
         }
-        if change.to == TaskState::Running {
-            self.was_uncommitted = self.is_uncommitted;
-            self.is_uncommitted = true;
-        } else if change.to == TaskState::Dropped {
-            self.is_uncommitted = false;
-        } else if change.from == TaskState::Running && change.goes_back() {
-            // Nothing happened. What an earlier agent left is still there.
-            self.is_uncommitted = self.was_uncommitted;
-        }
         self.state = change.to;
         self.reason.clone_from(&change.reason);
         self.stopped_by = change.stopped_by;
@@ -419,7 +383,7 @@ impl Task {
         if let Some(decision) = &change.decision {
             self.note = None;
             if matches!(decision.verdict, Verdict::Approved { .. }) {
-                self.leave_conflict();
+                self.update_conflict = None;
                 for earlier in &mut self.earlier {
                     earlier.had.clone_from(&earlier.now);
                 }

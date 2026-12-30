@@ -1,5 +1,5 @@
-//! What the agent of a task is told that is to solve a conflict before the gates: with the base
-//! branch, or with a task that was taken in.
+//! What the agent of a task is told that is to solve a conflict with the base branch before the
+//! gates.
 //!
 //! It has just ended, and goes on in the same conversation. So it is told only what is new, with the
 //! same words and the same rules as an agent that a person lets fix that conflict.

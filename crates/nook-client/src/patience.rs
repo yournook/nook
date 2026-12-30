@@ -87,7 +87,6 @@ impl Patience {
             | Request::RemoveProject { .. }
             | Request::StopProject { now: false, .. }
             | Request::StartProject { .. }
-            | Request::AllowRetries { .. }
             // These wait until nobody else looks at the copy of the repository, which can be large.
             | Request::StartLead { .. }
             | Request::ShowLead { .. }
@@ -120,7 +119,6 @@ impl Patience {
             | Request::ChangeTask { .. }
             | Request::EditPrompt { .. }
             | Request::DeclineResume { .. }
-            | Request::PlanBehind { .. }
             | Request::ListProjects { .. }
             | Request::FindProject { .. }
             | Request::RenameProject { .. }

@@ -237,7 +237,7 @@ fn a_conflict_outside_the_patterns_stops_the_commit_until_somebody_solved_it() {
     }
 }
 
-/// For the diff of a gate that runs before the agent ends.
+/// To see whether a commit would work.
 #[test]
 fn the_files_that_are_kept_during_a_merge_have_what_it_staged() {
     for mode in MODES {

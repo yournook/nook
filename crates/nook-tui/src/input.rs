@@ -36,8 +36,6 @@ pub(crate) enum Top {
     /// The issues that wait for a person.
     Agree,
     Form,
-    /// The tasks behind a dropped or cleaned one.
-    Behind,
     ProjectForm,
     NewProject,
     Menu,
@@ -92,7 +90,6 @@ impl App {
             _ if self.shows_usage => Top::Usage,
             _ if self.agree.is_some() => Top::Agree,
             _ if self.form.is_some() => Top::Form,
-            _ if self.behind.is_some() => Top::Behind,
             _ if self.project_form.is_some() => Top::ProjectForm,
             _ if self.new_project.is_some() => Top::NewProject,
             _ if self.menu.is_some() => Top::Menu,
@@ -114,9 +111,7 @@ impl App {
         let has_field = self.has_dialog()
             || self.account_dialog.question.is_some()
             || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
-        let types = has_field
-            && self.new_project.is_none()
-            && self.behind.as_ref().is_none_or(|open| open.has_field());
+        let types = has_field && self.new_project.is_none();
         if !types {
             key.code = half_width(key.code);
         }
@@ -178,7 +173,6 @@ impl App {
             Top::Usage => self.usage_key(key),
             Top::Agree => self.agree_key(key),
             Top::Form => self.form_key(key),
-            Top::Behind => self.behind_key(key),
             Top::ProjectForm => self.project_form_key(key),
             Top::NewProject => self.new_project_key(key),
             Top::Waits => {
@@ -354,7 +348,7 @@ impl App {
         let (name, rest) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
         let (name, rest): (String, _) = (name.nfkc().collect(), rest.trim());
         let action = Action::ALL.into_iter().find(|it| it.name() == name);
-        let is_for_task = action.is_some() || matches!(&*name, "talk" | "issue" | "behind");
+        let is_for_task = action.is_some() || matches!(&*name, "talk" | "issue");
         if is_for_task && self.command_for != self.current_card() {
             self.bottom = Bottom::Wrong(format!(
                 "Another task was chosen meanwhile. Nothing happened. Type :{name} again."
@@ -365,7 +359,6 @@ impl App {
             ("q" | "quit", _) if rest.is_empty() => self.leave = true,
             ("talk", _) if rest.is_empty() => self.talk_to_current(),
             ("issue", _) if rest.is_empty() => self.offer_issue_from_chosen_note(),
-            ("behind", _) if rest.is_empty() => self.show_behind(),
             ("closed", _) if rest.is_empty() => self.open_closed(),
             ("help", _) if rest.is_empty() => self.open_help(),
             ("new", _) => self.open_form(Purpose::New, "", rest),
@@ -404,8 +397,6 @@ impl App {
             self.paste_into_question(pasted);
         } else if self.form.is_some() {
             self.paste_into_form(pasted);
-        } else if self.behind.is_some() {
-            self.paste_behind(pasted);
         } else if self.project_form.is_some() {
             self.paste_into_project_form(pasted);
         } else if let Bottom::Find(field) | Bottom::Command(field) = &mut self.bottom {
@@ -497,7 +488,6 @@ impl App {
             Does::Pick(at) if self.top() == Top::ProjectForm => self.pick_project(at),
             Does::Pick(at) if self.top() == Top::NewProject => self.pick_kind(at),
             Does::Pick(at) if self.top() == Top::Agree => self.open_waiting_issue(at),
-            Does::After(task) if self.top() == Top::Behind => self.mark_behind(task),
             Does::Pick(at) if self.top() == Top::Usage => self.pick_account(at),
             does @ (Does::Row(_)
             | Does::InProject(_)
@@ -523,7 +513,6 @@ impl App {
             Top::Agree => self.agree = None,
             Top::Menu => self.menu = None,
             Top::Form => self.close_form(),
-            Top::Behind => self.behind = None,
             Top::ProjectForm => self.project_form = None,
             Top::NewProject => self.new_project_key(KeyCode::Esc.into()),
             Top::Lead => self.leave_lead(),
@@ -560,7 +549,6 @@ impl App {
             }
             Top::Usage => return self.step_account(steps),
             Top::Form => return self.scroll_form(steps),
-            Top::Behind => return self.scroll_behind(steps),
             Top::ProjectForm => return self.scroll_project_form(steps),
             Top::NewProject => return self.scroll_new_project(steps),
             _ => {}

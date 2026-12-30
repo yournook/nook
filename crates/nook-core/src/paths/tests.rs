@@ -45,8 +45,8 @@ fn paths_follow_the_layout() {
         Path::new("/n/tmp/app/7.gitconfig")
     );
     assert_eq!(
-        nook.during(&project, TaskId::new(7).unwrap(), 2),
-        Path::new("/n/projects/app/during-7-2")
+        nook.merge_dir(&project, TaskId::new(7).unwrap(), 2),
+        Path::new("/n/projects/app/merge-7-2")
     );
     assert_eq!(
         nook.project_lock(&project),

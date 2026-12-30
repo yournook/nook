@@ -15,8 +15,6 @@ use crate::fix::Fault;
 use crate::recovery::recover;
 use crate::task::StoppedBy;
 
-mod another_task;
-
 const MINE: &str = "echo mine > code";
 
 /// Like [`AGENT`], and with a conversation. If it goes on in that, it writes what it was told to the
@@ -640,7 +638,6 @@ async fn once_the_gates_run_nothing_says_anymore_that_the_agent_failed() {
 
     let task = fixture.end(1).await;
     assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-    assert_eq!(fixture.changes(1).last().unwrap().run_end, None);
 }
 
 /// It began to make its commits anew, so only a part of what was there is on the branch.

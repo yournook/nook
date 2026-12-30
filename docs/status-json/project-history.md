@@ -13,22 +13,19 @@
       "at_ms": 1800000000000,
       "what": "stopped",
       "by": "user",
-      "reason": "by you: the disk is full",
-      "task": null
+      "reason": "by you: the disk is full"
     },
     {
       "at_ms": 1800000060000,
       "what": "started",
       "by": "user",
-      "reason": "by you",
-      "task": null
+      "reason": "by you"
     },
     {
       "at_ms": 1800000120000,
       "what": "stopped",
       "by": "user",
-      "reason": "by you",
-      "task": null
+      "reason": "by you"
     }
   ]
 }
@@ -50,7 +47,6 @@ Each item of `entries`:
 | `what` | string | What happened, as below. |
 | `by` | string or null | Who did it: `user`, or `nook` by itself. Null if that is not known, as for `unreadable`. |
 | `reason` | string or null | Who did it and why, on one line, without escape sequences, and at most 500 characters long. A `…` follows if it was longer. It is what the command prints, and its wording can change. |
-| `task` | number or null | For `retries_stopped`, the task whose automatic retry failed last. Null for the others. |
 
 `what` has one of these values. There can be other values later.
 
@@ -58,6 +54,4 @@ Each item of `entries`:
 | --- | --- |
 | `stopped` | `‖ stopped`, or `✗ stopped` if Nook stopped the project by itself |
 | `started` | `↻ started` |
-| `retries_stopped` | `✗ retries`, stopped |
-| `retries_allowed` | `↻ retries`, allowed again |
 | `unreadable` | `? unreadable`, a stop that was recorded and cannot be read |

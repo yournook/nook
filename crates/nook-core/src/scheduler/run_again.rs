@@ -1,6 +1,5 @@
 //! Another run of a task that has ended: a retry, a fix, a conversation, a recheck, or an update.
-//! Each says in [`Again`] what it asks for, and [`Scheduler::run_again`] does the rest. A retry and a
-//! resume can also take over [a run that waits already](super::retry_stop).
+//! Each says in [`Again`] what it asks for, and [`Scheduler::run_again`] does the rest.
 
 use std::path::{Path, PathBuf};
 
@@ -11,7 +10,7 @@ use crate::branch::ensure_at;
 use crate::by_hand::{self, ByHand};
 use crate::commit::Comparison;
 use crate::config::{Config, LoadedConfig, load_project};
-use crate::event::{Event, LeadActed, Retry, StateChanged, TakenConversation, Update};
+use crate::event::{Event, LeadActed, Retry, StateChanged, Update};
 use crate::hold::although;
 use crate::limit::GateLimit;
 use crate::prepared::made::LeftOut;
@@ -73,9 +72,6 @@ pub(super) enum Runs {
     /// waits in Queued with the second if it is held back, and from there in Waiting
     /// if a task that it needs is not done.
     Agent(Retry, (Trigger, Trigger), GoesOn),
-    /// The agent, in the automatic retry that the stop of those holds in the queue. It becomes the
-    /// run of the person, who decided this about its conversation, and starts when it is its turn.
-    HeldRetry(Retry, Option<TakenConversation>),
     /// The agent of a conversation, which nothing holds back, because the user is waiting.
     Conversation(Retry),
     /// The checks, on the commit that was checked, with these limits of the gates that
@@ -94,9 +90,7 @@ impl Runs {
     /// What was asked of the agent, or `None` if only gates run.
     fn agent(&self) -> Option<&Retry> {
         match self {
-            Self::Agent(retry, ..) | Self::HeldRetry(retry, _) | Self::Conversation(retry) => {
-                Some(retry)
-            }
+            Self::Agent(retry, ..) | Self::Conversation(retry) => Some(retry),
             Self::Checks(_) | Self::Update(_) | Self::TakeOver(_) => None,
         }
     }
@@ -246,9 +240,6 @@ impl Scheduler {
                     Ok(change)
                 })?
             }
-            Runs::HeldRetry(retry, conversation) => {
-                store.take_over_retry(id, retry, conversation)?
-            }
             Runs::Conversation(retry) => {
                 let reason = although(&reason, short.disk());
                 let change = change(Trigger::Talk, reason)?.with_retry(retry);
@@ -307,7 +298,7 @@ fn ensure_holds(
     let worktree = history.worktree().unwrap_or(&config.worktree);
     let left_out = LeftOut::new(worktree, history.placed.as_ref());
     let done = match runs {
-        Runs::Agent(..) | Runs::HeldRetry(..) | Runs::Conversation(_) => {
+        Runs::Agent(..) | Runs::Conversation(_) => {
             return history.find_worktree(repo, task, index).map(drop);
         }
         Runs::TakeOver(found) => {

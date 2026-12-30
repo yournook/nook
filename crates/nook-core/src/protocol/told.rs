@@ -31,7 +31,6 @@ impl Request {
             | Self::ChangeTask { project, .. }
             | Self::EditPrompt { project, .. }
             | Self::DeclineResume { project, .. }
-            | Self::PlanBehind { project, .. }
             | Self::CleanTask { project, .. }
             | Self::DropTask { project, .. }
             | Self::DecideTask { project, .. }
@@ -63,7 +62,6 @@ impl Request {
             | Self::RemoveProject { project, .. }
             | Self::StopProject { project, .. }
             | Self::StartProject { project, .. }
-            | Self::AllowRetries { project, .. }
             | Self::ShowProjectHistory { project, .. } => Some(project),
             Self::StartLead { lead }
             | Self::ShowLead { lead }
@@ -93,9 +91,9 @@ impl Response {
             Self::TaskDetails(details) => vec![&mut details.task],
             Self::TaskCleaned(ended) => vec![&mut ended.task],
             Self::TaskDropped(ended) => vec![&mut ended.task],
-            Self::Tasks { tasks, .. }
-            | Self::BehindChanged { tasks }
-            | Self::IssuesSynced { tasks, .. } => tasks.iter_mut().collect(),
+            Self::Tasks { tasks, .. } | Self::IssuesSynced { tasks, .. } => {
+                tasks.iter_mut().collect()
+            }
             Self::TasksRequested { tasks } => tasks.iter_mut().map(|it| &mut it.task).collect(),
             Self::FileApplied {
                 created, changed, ..

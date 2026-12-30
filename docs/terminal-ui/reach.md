@@ -110,7 +110,7 @@ A clone that cannot be compared does not keep Nook from comparing the others.
 
 **If you stop Nook while an agent runs,** what the agent started gets a few seconds to end, as always, and is then killed. Nook compares only after that. If Nook is gone before, or cannot find out what still runs, it records nothing, and the next one compares.
 
-**What runs after the agent is not compared,** such as the gates, because that can take hours in which you work there yourself. A gate that runs [before the agent ends](gates.md#gates-before-the-agent-ends) counts like the agent.
+**What runs after the agent is not compared,** such as the gates, because that can take hours in which you work there yourself.
 
 **How long it takes:** for a clone with 50,000 files, 0.1 to 0.2 seconds before the agent, and as long after it. If all 50,000 of them are not committed, it is about 3 seconds each time, because Nook reads their content. This was measured on a busy Mac. Nook looks at several clones at the same time.
 

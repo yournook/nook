@@ -1,9 +1,12 @@
 use std::future::ready;
+use std::pin::pin;
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use super::Interruption;
+use tokio::time::{Instant, sleep, timeout};
+
+use super::{Interruption, lasting};
 use crate::recovery::kept::StopOf;
 use crate::store::fixture::{Fixture, created};
 
@@ -147,4 +150,18 @@ async fn a_run_is_told_of_no_stop_of_another_one() {
 
     assert!(one.is_requested());
     assert!(!other.is_requested());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stop_that_was_heard_can_be_awaited_again() {
+    const MOMENT: Duration = Duration::from_secs(5);
+    let mut cancel = pin!(lasting(sleep(MOMENT)));
+    let began = Instant::now();
+    timeout(Duration::from_millis(1), cancel.as_mut())
+        .await
+        .unwrap_err();
+    for _ in 0..3 {
+        cancel.as_mut().await;
+        assert_eq!(began.elapsed(), MOMENT);
+    }
 }

@@ -61,20 +61,19 @@ fn forget_old(tx: &Transaction<'_>, path: &Path) -> Result<(), Error> {
 }
 
 impl EventStore {
-    /// When and why the project was stopped and started, and its automatic retries.
+    /// When and why the project was stopped and started.
     ///
     /// # Errors
     ///
     /// Fails if SQLite does, and if the stop that the project has now cannot be read, as
     /// everything about the project does until somebody starts it.
     pub(crate) fn project_history(&self) -> Result<ProjectHistory, Error> {
-        let retries = self.folded()?.retry_stops.clone();
         // A stop that ends right now is in one of the two tables, and not in both or in none.
         let tx = self.conn.unchecked_transaction().in_db(&self.path)?;
         let (dropped, mut stops) = read(&tx, &self.path)?;
         let now = stop::read(&tx, &self.path)?;
         stops.extend(now.as_ref().map(ProjectEntry::stopped));
-        Ok(ProjectHistory::of(dropped, stops, retries))
+        Ok(ProjectHistory::of(dropped, stops))
     }
 }
 

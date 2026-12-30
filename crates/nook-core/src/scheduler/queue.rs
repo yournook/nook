@@ -7,12 +7,10 @@ use crate::Error;
 use crate::config::load_project;
 use crate::dependency;
 use crate::hold::{self, Limits};
-use crate::next_start::StartReason;
 use crate::project::{ProjectName, Registry};
 use crate::pull_request::ClosedInQueue;
 use crate::queue::{Next, Reschedule};
 use crate::status::TaskReport;
-use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 
@@ -42,23 +40,14 @@ impl Scheduler {
                 if let Some(conversation) = history.goes_on_in()
                     && conversation.agent != *name
                 {
-                    let instead = if store.holds_retry(id)? {
-                        format!("`nook task retry {id} --agent {name}` begins a new one")
-                    } else {
-                        "drop it, and then retry it with another agent".to_owned()
-                    };
                     return Err(Error::other(format!(
                         "task {id} was resumed in a conversation of the agent {}, which no other \
-                         agent knows; {instead}",
+                         agent knows; drop it, and then retry it with another agent",
                         conversation.agent
                     )));
                 }
             }
-            let task = {
-                // Not while somebody takes the run over, who was told which agent it has.
-                let _running = this.running();
-                store.reschedule(id, &change)?
-            };
+            let task = store.reschedule(id, &change)?;
             this.start_queued_of_now(&project);
             // The change is recorded, so the request did not fail.
             Ok(store.task(id).unwrap_or(task))
@@ -99,11 +88,9 @@ impl Scheduler {
         let name = project.clone();
         let closed = self.blocking(move |this| this.closed_in_queue(&name));
         let closed = closed.await?;
-        let retry_stop = self.with_store(project, EventStore::retry_stop).await?;
         let in_order = |task: &TaskReport| {
             let turn = task.turn.as_ref()?;
-            let is_held = closed.get(&task.id).is_some_and(|(_, is_held)| *is_held)
-                || (retry_stop.is_some() && task.starts.queued_by == Some(StartReason::AutoRetry));
+            let is_held = closed.get(&task.id).is_some_and(|(_, is_held)| *is_held);
             let lets_others_go_first = !turn.same_files.is_empty() || is_held;
             Some((lets_others_go_first, turn.place?))
         };
@@ -171,8 +158,7 @@ impl Scheduler {
         Ok(closed.collect())
     }
 
-    /// Says on each of `tasks` of `project` whether the stop of the automatic retries holds it back,
-    /// and corrects the recorded reason of each whose pull request was closed
+    /// Corrects the recorded reason of each of `tasks` of `project` whose pull request was closed
     /// while Nook lets it wait, or that names something that the machine lacked when the task was
     /// queued: it says why the task waits now. So whoever is told of the task never hears of a lack
     /// that is over. A rule can drop the task until it starts, so its reason says that also after
@@ -183,9 +169,8 @@ impl Scheduler {
         project: &ProjectName,
         tasks: impl IntoIterator<Item = &'a mut TaskReport>,
     ) {
-        let mut tasks: Vec<_> = tasks.into_iter().collect();
-        self.tell_retry_stop(project, &mut tasks);
-        tasks.retain(|task| task.state.is_pending());
+        let tasks = tasks.into_iter();
+        let mut tasks: Vec<_> = tasks.filter(|task| task.state.is_pending()).collect();
         if tasks.is_empty() {
             return;
         }
@@ -194,10 +179,6 @@ impl Scheduler {
         let closed = |task: &TaskReport| closed.get(&task.id).map(|(closed, _)| *closed);
         tasks.retain_mut(|task| match closed(task) {
             Some(closed) => {
-                if closed == ClosedInQueue::Refused {
-                    // To allow the retries would not start it.
-                    task.starts.retry_stop = None;
-                }
                 task.reason = hold::as_reason(None, closed);
                 // What a waiting task waits for is in fields of its own.
                 closed == ClosedInQueue::Held && task.state == TaskState::Queued

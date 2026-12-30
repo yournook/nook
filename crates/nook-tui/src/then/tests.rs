@@ -60,14 +60,12 @@ fn next(screen: &str) -> &str {
 enum Opens {
     Dialog(Action),
     Talk,
-    Behind,
 }
 
 /// What does it in the terminal UI, or `None` if a person does it elsewhere.
 fn key_of(kind: ActionKind) -> Option<(char, Opens)> {
     let (key, action) = match kind {
         ActionKind::Attach => return Some(('i', Opens::Talk)),
-        ActionKind::Behind => return Some(('B', Opens::Behind)),
         ActionKind::Approve => ('a', Action::Approve),
         ActionKind::Reject => ('r', Action::Reject),
         ActionKind::Fix => ('f', Action::Fix),
@@ -93,11 +91,8 @@ fn opened(app: &App) -> Option<Opens> {
         Purpose::Act(action, _) => Opens::Dialog(action),
         other => panic!("{other:?}"),
     });
-    // That dialog opens once the daemon has answered.
-    let mut asked = app.spaces.shown().behind_asked.values();
-    let behind = asked.any(|is_wanted| *is_wanted).then_some(Opens::Behind);
     let talk = app.talk.as_ref().map(|_| Opens::Talk);
-    form.or(behind).or(talk)
+    form.or(talk)
 }
 
 /// A new cause or action has to be drawn, and its key has to do what is written.
@@ -1187,8 +1182,7 @@ fn the_chosen_task_is_read_again_when_something_else_changes_what_helps() {
 fn opens(mut app: App, key: char) -> String {
     press(&mut app, KeyCode::Char(key));
     let form = app.form.as_ref().map(|form| form.purpose);
-    let behind = app.spaces.shown().behind_asked.len();
-    format!("{form:?} {behind} {}", app.talk.is_some())
+    format!("{form:?} {}", app.talk.is_some())
 }
 
 /// The last row, the list of keys, and the keys themselves say the same as the details.
@@ -1210,7 +1204,7 @@ fn every_way_to_a_person_has_the_same_keys_on_the_board_as_in_the_details() {
         // On the board, it asks who to talk to.
         assert!(on_the_board.contains(&"i".to_owned()), "{told}");
         assert!(board.hits.button(KeyCode::Char('i')).is_some(), "{told}");
-        for action in Action::ALL.map(letter).into_iter().chain(['B']) {
+        for action in Action::ALL.map(letter) {
             let is_in = |labels: &[String]| labels.contains(&action.to_string());
             assert_eq!(
                 is_in(&on_the_board),

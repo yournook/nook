@@ -3,16 +3,16 @@
 
 use super::Scheduler;
 use super::retry::retry_by_the_user;
-use super::retry_stop::Asked;
-use super::run_again::{Again, GoesOn};
+use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
 use crate::account::{Accounts, Obstacle};
 use crate::config::Config;
 use crate::event::Retry;
 use crate::project::ProjectName;
 use crate::resume::in_the_way::why_not;
-use crate::resume::{IfResumed, agent_of, can_never_go_on, check};
-use crate::retry_stop::resume::BEGINS_ANEW;
+use crate::resume::{IfResumed, agent_of, can_never_go_on, check, check_state, refuse};
+use crate::retry::ensure_retryable;
+use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
 
@@ -33,10 +33,6 @@ impl Scheduler {
     /// new conversation. Otherwise it is as for [`Scheduler::retry`]. With `or_retry`, a new
     /// conversation begins with everything that the user asked for, also without a `prompt`.
     ///
-    /// A task that waits in the queue for an automatic retry while those are
-    /// [stopped](crate::retry_stop) goes on with that run, which is the user's then. It works alone.
-    /// If Nook had planned a new conversation for it, it cannot be resumed.
-    ///
     /// A refusal changes nothing.
     ///
     /// # Errors
@@ -53,28 +49,26 @@ impl Scheduler {
         or_retry: bool,
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
-            this.run_again(&project, id, |task, history, store, config| {
-                let asked = Asked::of(store, task, history)?;
-                let or_retry = or_retry && asked.ensure_retryable().is_ok();
+            this.run_again(&project, id, |task, history, _, config| {
+                let or_retry = or_retry && ensure_retryable(task).is_ok();
                 let goes_on = if or_retry {
                     GoesOn::OrAnew
                 } else {
                     GoesOn::Yes
                 };
-                // A held retry repeats nothing that was asked before, see `go_on_with`.
-                let repeated = history.last_asked().filter(|_| !asked.is_held);
-                let told = prompt.as_deref().or(repeated);
+                let told = prompt.as_deref().or(history.last_asked());
                 if or_retry && let Some(new) = told {
                     history.ensure_all_fits(new)?;
                 }
                 let accounts = &this.0.accounts;
-                let resumed = by_the_user(asked, accounts, config, prompt.clone(), goes_on)?;
-                let is_lost = || {
-                    asked.begins_anew() || can_never_go_on(history, accounts, config, asked.talks())
-                };
+                let resumed =
+                    by_the_user(task, history, accounts, config, prompt.clone(), goes_on)?;
+                let talks = history.was_created_to_talk();
+                let is_lost = || can_never_go_on(history, accounts, config, talks);
                 match resumed {
                     Err(_) if or_retry && is_lost() => {
-                        retry_by_the_user(asked, config, prompt.as_deref(), None, GoesOn::Anew)
+                        let prompt = prompt.as_deref();
+                        retry_by_the_user(task, history, config, prompt, None, GoesOn::Anew)
                     }
                     resumed => resumed,
                 }
@@ -84,55 +78,62 @@ impl Scheduler {
     }
 }
 
-/// The run that the user asks for if they resume the task that is `asked` about with `prompt`. The
-/// two errors are those of [`go_on`].
+/// The run that the user asks for if they resume `task` with `prompt`. The two errors are those of
+/// [`go_on`].
 fn by_the_user(
-    asked: Asked<'_>,
+    task: &Task,
+    history: &History,
     accounts: &Accounts,
     config: &Config,
     prompt: Option<String>,
     goes_on: GoesOn,
 ) -> Result<Result<Again, Error>, Error> {
-    asked.ensure_resumable()?;
-    if asked.begins_anew() {
-        return Ok(Err(asked.refuse(BEGINS_ANEW)));
-    }
-    let retry = go_on(asked, accounts, config, prompt, asked.talks())?;
+    check_state(task.state).map_err(|why| refuse(task, &why))?;
+    let talks = history.was_created_to_talk();
+    let retry = go_on(task, history, accounts, config, prompt, talks)?;
     let triggers = (Trigger::Resume, Trigger::ResumeAtLimit);
     Ok(retry.map(|retry| Again {
         reason: "the user resumed the task".to_owned(),
-        runs: asked.runs(retry, triggers, goes_on),
+        runs: Runs::Agent(retry, triggers, goes_on),
         rule: None,
         by_lead: None,
     }))
 }
 
-/// The run in which the agent of the task that is `asked` about goes on in its last conversation,
-/// with `prompt`. `talks` says whether the user talks to it. The inner error says why the agent
-/// cannot go on in it.
+/// The run in which the agent of `task` goes on in its last conversation, with `prompt`. `talks` says
+/// whether the user talks to it. The inner error says why the agent cannot go on in it.
 ///
 /// # Errors
 ///
 /// Fails if nobody can say now whether it can, because of its account. The conversation is not
 /// lost then.
 pub(super) fn go_on(
-    asked: Asked<'_>,
+    task: &Task,
+    history: &History,
     accounts: &Accounts,
     config: &Config,
     prompt: Option<String>,
     talks: bool,
 ) -> Result<Result<Retry, Error>, Error> {
     // First, because the record is in the home of the account.
-    let has_account = match accounts.check(asked.history.conversation(), &config.env) {
-        Err(Obstacle::Now(why)) => return Err(asked.refuse(&why)),
+    let has_account = match accounts.check(history.conversation(), &config.env) {
+        Err(Obstacle::Now(why)) => return Err(refuse(task, &why)),
         checked => checked,
     };
-    Ok(go_on_with(asked, has_account, config, prompt, talks))
+    Ok(go_on_with(
+        task,
+        history,
+        has_account,
+        config,
+        prompt,
+        talks,
+    ))
 }
 
 /// Like [`go_on`], once it is known whether the agent `has_account`, or why not.
 fn go_on_with(
-    asked: Asked<'_>,
+    task: &Task,
+    history: &History,
     has_account: Result<(), Obstacle>,
     config: &Config,
     prompt: Option<String>,
@@ -142,23 +143,16 @@ fn go_on_with(
     if is_blank && !talks {
         return Err(Error::other("the prompt is empty"));
     }
-    let history = asked.history;
     let conversation = history.conversation();
     let agent = agent_of(history, config)?;
     has_account
         .map_err(|obstacle| why_not(obstacle, conversation, agent, talks))
         .and_then(|()| check(conversation, agent, talks))
-        .map_err(|why| asked.refuse(&why))?;
+        .map_err(|why| refuse(task, &why))?;
     // A later run can need a new conversation, whose agent gets all of it.
-    { prompt.as_deref() }.map_or(Ok(()), |new| asked.ensure_fits(new))?;
+    { prompt.as_deref() }.map_or(Ok(()), |new| history.ensure_fits(new))?;
     let without = IfResumed::of(history, agent, talks);
-    let prompt = if asked.is_held {
-        // The agent gets what the user wrote before with the rest.
-        history.ensure_told_alone(agent)?;
-        prompt
-    } else {
-        prompt.or(without.prompt)
-    };
+    let prompt = prompt.or(without.prompt);
     if talks {
         agent.check_interactive(prompt.is_some())?;
     }

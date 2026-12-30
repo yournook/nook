@@ -1637,21 +1637,6 @@ fn a_gate_is_exclusive_only_if_it_says_so() {
 }
 
 #[test]
-fn a_gate_runs_before_the_agent_ends_only_if_it_says_so() {
-    let gate = |line: &str| {
-        let text = TWO_AGENTS.replace("on_fail = \"fail\"", line);
-        parse(&text).unwrap().gates.remove(0)
-    };
-    assert!(!gate("").during);
-    assert!(!gate("during = false").during);
-    assert!(gate("during = true").during);
-    // Nothing new is recorded for a project that does not use it.
-    let recorded = |line: &str| serde_json::to_value(gate(line)).unwrap();
-    assert_eq!(recorded("").get("during"), None);
-    assert_eq!(recorded("during = true")["during"], true);
-}
-
-#[test]
 fn invalid_entries_of_the_lists_are_reported_with_their_key_path() {
     let cases = [
         ("name = \"plain\"", "name = \"pstack\"", "agent[1].name"),
@@ -1665,7 +1650,6 @@ fn invalid_entries_of_the_lists_are_reported_with_their_key_path() {
             "exclusive = \"yes\"",
             "gate[0].exclusive",
         ),
-        ("on_fail = \"fail\"", "during = \"yes\"", "gate[0].during"),
     ];
     for (valid, invalid, path) in cases {
         let text = TWO_AGENTS.replace(valid, invalid);

@@ -45,7 +45,6 @@ fn conflicting() -> Task {
             built_on,
             files: vec!["src/lib.rs".to_owned()],
             base: None,
-            taken_in: None,
             left_in: None,
             not_asked: None,
         })),

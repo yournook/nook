@@ -99,8 +99,7 @@ impl App {
     fn when_written(&self, file: &str, script: &str) {
         let script = format!("test \"$1\" = {file} || exec cat\n{script}\ncat");
         fs::write(self.home.path().join("smudge"), script).unwrap();
-        let step = self.nook.during(&self.project, one(), 2);
-        let step = step.with_extension("merge");
+        let step = self.nook.merge_dir(&self.project, one(), 2);
         let attributes = self.home.path().join("attributes");
         let clean = format!(
             "test ! -d '{}' || printf '{ATTRIBUTES}{file} filter=slow\\n' > '{}'\ncat",
@@ -252,8 +251,7 @@ async fn a_stop_a_limit_and_the_end_of_the_daemon_end_what_comes_before_the_move
     for ends in ["stop", "limit", "daemon"] {
         let (app, first) = failed("echo mine > added").await;
         app.move_main();
-        let step = app.nook.during(&app.project, one(), 2);
-        let step = step.with_extension("merge");
+        let step = app.nook.merge_dir(&app.project, one(), 2);
         let hangs = format!(
             "test ! -d '{}' || {{ {}; }}\ncat",
             step.display(),

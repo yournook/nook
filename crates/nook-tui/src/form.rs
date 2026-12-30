@@ -25,7 +25,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, Link};
 use crate::asker::{Answer, Ask, Got, Then, Want};
-use crate::behind::Wants;
 use crate::by_hand::ForTakeOver;
 use crate::card::needs_you;
 use crate::field::Field;
@@ -1208,7 +1207,6 @@ impl App {
             ) => {
                 self.was_refused(form, &project, purpose, &error);
             }
-            (Then::Behind(about), got) => self.behind_answered(about, got),
             (Then::Repositories { form }, Ok(Got::Repositories(found))) => {
                 self.repositories_found(form, Ok(found));
             }
@@ -1268,9 +1266,6 @@ impl App {
             self.go_on(open, response, goes_on);
         }
         let said = said(purpose, response, goes_on, &self.keys());
-        if let (Purpose::Act(Action::Drop, task), Bottom::Message(text)) = (purpose, &said) {
-            self.ask_behind(project.clone(), task, Wants::Offer(text.clone()));
-        }
         self.tell_about(project, said);
     }
 
@@ -1499,9 +1494,6 @@ impl App {
         if let Some(form) = self.form.as_mut().filter(|it| it.schedule.list.is_some()) {
             form.leave_list();
             return;
-        }
-        if self.behind.is_some() {
-            return self.behind_key(KeyCode::Esc.into());
         }
         let (has_text, sending, error) = match (&mut self.form, &mut self.project_form) {
             (Some(form), _) => (form.has_text(), form.sending, &mut form.error),

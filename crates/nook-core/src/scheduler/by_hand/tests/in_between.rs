@@ -12,7 +12,6 @@ use rustix::fs::OFlags;
 use super::super::Rounds;
 use super::*;
 use crate::by_hand::left;
-use crate::event::RetryTakenOver;
 use crate::lock::ProjectLock;
 use crate::next_start::NextStart;
 use crate::recovery::kept::StopOf;
@@ -314,29 +313,6 @@ async fn a_retry_of_nook_gives_its_place_back_if_the_branch_cannot_be_read() {
         .await;
 }
 
-#[tokio::test]
-async fn a_retry_that_a_person_has_taken_over_goes_on_with_their_commits() {
-    let app = retrying("");
-    let task = app.run("echo x > broken").await;
-    let id = task.id;
-    let holds = app.holds_the_slot().await;
-    app.start_planned_now(id, task.planned_start().unwrap())
-        .await;
-    // As a person does while the automatic retries of the project are stopped.
-    let taken = Event::RetryTakenOver(RetryTakenOver::default());
-    app.open_store().record(id, taken).unwrap();
-    let new = commit(&task, "added");
-    app.round().await;
-    app.let_go();
-    app.end(holds).await;
-    // What Nook tells the agent of a retry is no command, so that fails.
-    assert_eq!(app.end(id).await.runs, 2);
-    assert_eq!(agents_that_ran(&app, id), 2);
-    let by_hand = app.shown(id).await.commits_by_hand;
-    assert_eq!(by_hand.len(), 1);
-    assert_eq!(by_hand[0].line.hash, new);
-}
-
 /// A branch on a disk that does not answer: whoever reads it waits until somebody writes into it.
 struct Hangs {
     place: PathBuf,
@@ -483,11 +459,8 @@ async fn the_end_of_a_run_does_not_wait_for_a_repository_that_hangs() {
     let started = ProcessGroupStarted {
         pgid: 1,
         boot_id: "another boot".to_owned(),
-        beside: None,
         leader_started: None,
-        beside_started: None,
         mark: None,
-        beside_mark: None,
     };
     store.record_process_group(task.id, started).unwrap();
     let repo = app.repo.path().join(".git");

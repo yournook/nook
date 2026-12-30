@@ -5,7 +5,6 @@ use crate::config::event::samples::sample_config;
 use crate::event::{Event, Retry, StateChanged};
 use crate::project::ProjectName;
 use crate::scheduler::Scheduler;
-use crate::scheduler::retry_stop::Asked;
 use crate::scheduler::tests::run_again_while_the_earlier_run_ends;
 use crate::store::fixture::{Fixture, created, recorded};
 use crate::task::TaskState;
@@ -35,12 +34,11 @@ fn a_retry_has_a_default_only_for_an_agent_that_can_get_it() {
         for (arg, expected) in [("{prompt}", Some(default)), ("chat", None)] {
             let mut agent = sample_config().agents.remove(0);
             agent.interactive_args = Some(vec![arg.to_owned()]);
-            let asked = Asked::ended(&task, &history);
             for tells_all in [false, true] {
-                let retry = start_over(asked, &agent, None, tells_all).unwrap();
+                let retry = start_over(task.id, &history, &agent, None, tells_all).unwrap();
                 assert_eq!(retry.prompt.as_deref(), expected, "{arg}");
             }
-            let told = start_over(asked, &agent, Some("a"), false);
+            let told = start_over(task.id, &history, &agent, Some("a"), false);
             assert_eq!(told.is_ok(), expected.is_some(), "{arg}");
         }
     }

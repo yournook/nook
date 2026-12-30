@@ -4,14 +4,10 @@ use crate::account::event::samples::sample_account;
 use crate::activity::Activity;
 use crate::check::event::samples::{sample_result, sample_waiting};
 use crate::commit::event::samples::sample_diff;
-use crate::earlier::event::UpdateConflict;
-use crate::earlier::event::samples::{
-    sample_base_conflict, sample_built_on, sample_conflict, sample_task_conflict,
-};
+use crate::earlier::event::samples::{sample_base_conflict, sample_conflict};
 use crate::event::{
-    AccountTaken, BuiltOn, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, Decider,
-    Decision, DiffSummary, Event, RecordedEvent, Rescheduled, Retry, StateChanged, TaskCreated,
-    Verdict,
+    AccountTaken, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, Decider, Decision,
+    DiffSummary, Event, RecordedEvent, Rescheduled, Retry, StateChanged, TaskCreated, Verdict,
 };
 use crate::pull_request::PullRequestStatus;
 use crate::pull_request::event::samples::{
@@ -19,11 +15,10 @@ use crate::pull_request::event::samples::{
 };
 use crate::queue::{Priority, Turn};
 use crate::store::fixture::{created, recorded};
-use crate::taken_in::event::samples::sample_taken_in;
 use crate::task::event::samples::sample_limit;
 use crate::task::history::History;
 use crate::task::samples::task;
-use crate::task::{LimitStop, Task, TaskId, TaskState};
+use crate::task::{LimitStop, Task, TaskState};
 use crate::transition::Trigger;
 
 /// A task in `state` of which everything is known that an event can take away.
@@ -352,81 +347,13 @@ fn a_task_whose_last_diff_is_empty_has_no_commit() {
     assert_eq!(after(&before, Event::DiffSummaryRecorded(empty)), expected);
 }
 
-/// #644: what an agent left is compared with other tasks, although Nook has not committed it.
-#[test]
-fn a_task_has_uncommitted_files_from_the_start_of_an_agent_until_they_are_recorded_or_gone() {
-    use TaskState::{
-        Dropped, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
-    };
-    let with = |(was_uncommitted, is_uncommitted)| Task {
-        is_uncommitted,
-        was_uncommitted,
-        ..known(Passed)
-    };
-    let to = |from, to, back_from| {
-        let change = StateChanged::new(Passed, Trigger::Drop, "why".to_owned()).unwrap();
-        Event::StateChanged(StateChanged {
-            from,
-            to,
-            back_from,
-            ..change
-        })
-    };
-    let empty = DiffSummary {
-        files: Vec::new(),
-        ..sample_diff()
-    };
-    let commit = CommitRecorded {
-        commit: "c2".to_owned(),
-        created: true,
-    };
-    // After none, after some of the last agent, and after some that were there before it.
-    for (event, expected) in vec![
-        (to(Preparing, Running, None), [true, true, true]),
-        // Also if it was stopped or has failed, and while it waits for its next run.
-        (to(Running, Error, None), [false, true, true]),
-        (to(Running, Verifying, None), [false, true, true]),
-        (to(Error, Queued, None), [false, true, true]),
-        (to(Queued, Preparing, None), [false, true, true]),
-        // Nothing happened, or the conversation was gone. What was there before still is.
-        (
-            to(Running, NeedsReview, Some(Verifying)),
-            [false, false, true],
-        ),
-        (to(Running, Passed, None), [false, false, true]),
-        (to(Running, Failed, None), [false, false, true]),
-        (to(Running, Error, Some(Running)), [false, false, true]),
-        // No agent has worked since.
-        (to(Preparing, Failed, None), [false, true, true]),
-        (to(Error, Dropped, None), [false, false, false]),
-        (Event::CommitRecorded(commit), [false, false, false]),
-        (Event::DiffSummaryRecorded(empty), [false, false, false]),
-        (
-            Event::DiffSummaryRecorded(sample_diff()),
-            [false, true, true],
-        ),
-    ] {
-        let found = [(false, false), (false, true), (true, true)]
-            .map(|before| after(&with(before), event.clone()).is_uncommitted);
-        assert_eq!(found, expected, "{event:?}");
-    }
-    // The start of an agent keeps what was there.
-    for before in [false, true] {
-        let works = after(&with((!before, before)), to(Preparing, Running, None));
-        let gone = after(&works, to(Running, Failed, None));
-        assert_eq!(gone.is_uncommitted, before);
-    }
-}
-
 #[test]
 fn a_conflict_with_newer_changes_ends_once_it_is_solved_or_approved() {
     // Another commit is still behind an earlier task, but nothing else says that the base branch
     // conflicts.
-    for (conflict, outlives_a_commit) in [
-        (sample_conflict(), false),
-        (sample_base_conflict(), true),
-        (sample_task_conflict(), true),
-    ] {
+    for (conflict, outlives_a_commit) in
+        [(sample_conflict(), false), (sample_base_conflict(), true)]
+    {
         let found = Event::UpdateConflicted(Box::new(conflict.clone()));
         let before = after(&task(TaskState::NeedsReview), found);
         assert_eq!(before.update_conflict, Some(Box::new(conflict.clone())));
@@ -459,120 +386,6 @@ fn a_conflict_with_newer_changes_ends_once_it_is_solved_or_approved() {
         assert!(!is_known(decided(Verdict::Approved { reason: None })));
         let reason = "wrong".to_owned();
         assert!(is_known(decided(Verdict::Rejected { reason })));
-    }
-}
-
-/// The details would say otherwise that the changes of the other task were taken in.
-#[test]
-fn a_task_that_is_approved_with_a_conflict_lacks_the_changes_until_it_gets_them() {
-    let approve = || {
-        let decision = Decision {
-            by: Decider::User,
-            commit: "c1".to_owned(),
-            verdict: Verdict::Approved { reason: None },
-        };
-        let decided = StateChanged::decided(TaskState::NeedsReview, decision);
-        Event::StateChanged(decided.unwrap())
-    };
-    let taken = after(
-        &task(TaskState::NeedsReview),
-        Event::TaskTakenIn(sample_taken_in()),
-    );
-    let with = |conflict| after(&taken, Event::UpdateConflicted(Box::new(conflict)));
-    let merged = UpdateConflict {
-        left_in: Some("c1".to_owned()),
-        ..sample_task_conflict()
-    };
-    for (before, is_missing) in [
-        (with(sample_task_conflict()), true),
-        (with(merged), false),
-        (with(sample_base_conflict()), false),
-        (taken.clone(), false),
-    ] {
-        assert!(!before.taken_in[0].is_missing);
-        assert_eq!(after(&before, approve()).taken_in[0].is_missing, is_missing);
-    }
-
-    let lacks = after(&with(sample_task_conflict()), approve());
-    // Another approval changes nothing about it.
-    let again = Task {
-        state: TaskState::NeedsReview,
-        ..lacks.clone()
-    };
-    assert!(after(&again, approve()).taken_in[0].is_missing);
-    let nothing = BuiltOn {
-        of: Vec::new(),
-        ..sample_built_on()
-    };
-    let gets = |built_on| after(&lacks, Event::ChangesTaken(built_on)).taken_in[0].is_missing;
-    assert!(gets(nothing));
-    // Taking in the base branch says again what is known of the other task.
-    assert!(lacks.earlier[0].had.is_some());
-    assert!(gets(lacks.built_on("c0ffee")));
-    let mut of_another = sample_built_on();
-    of_another.of[0].task = TaskId::new(9).unwrap();
-    assert!(gets(of_another));
-    assert!(!gets(sample_built_on()));
-}
-
-/// Otherwise the task would still ask for a fix, and wait for the other one before its pull request.
-#[test]
-fn a_task_that_does_not_come_after_another_one_anymore_does_not_lack_its_changes_either() {
-    let [id, other] = [1, 9].map(|id| TaskId::new(id).unwrap());
-    let taken = after(
-        &task(TaskState::Queued),
-        Event::TaskTakenIn(sample_taken_in()),
-    );
-    let with = |conflict| after(&taken, Event::UpdateConflicted(Box::new(conflict)));
-    let open = with(sample_task_conflict());
-    let merged = with(UpdateConflict {
-        left_in: Some("c1".to_owned()),
-        ..sample_task_conflict()
-    });
-    let with_base = with(sample_base_conflict());
-    let solved = after(&taken, Event::ChangesTaken(sample_built_on()));
-    // One that was not taken in and has changed nothing.
-    let mut two = taken.clone();
-    let mut empty = two.earlier[0].clone();
-    empty.task = other;
-    two.earlier.push(empty);
-    for (name, before, needs, conflicts, earlier) in [
-        ("open", &open, vec![], false, vec![]),
-        ("still needed", &open, vec![id], true, vec![id]),
-        ("in the branch", &merged, vec![], true, vec![id]),
-        ("with the base branch", &with_base, vec![], true, vec![]),
-        ("missing", &taken, vec![], false, vec![]),
-        ("solved", &solved, vec![], false, vec![id]),
-        ("another one", &two, vec![], false, vec![other]),
-    ] {
-        let rescheduled = Rescheduled {
-            priority: Priority::Normal,
-            after: needs,
-            sets_priority: false,
-            agent: None,
-        };
-        let found = after(before, Event::Rescheduled(rescheduled));
-        assert_eq!(found.update_conflict.is_some(), conflicts, "{name}");
-        let left: Vec<_> = found.earlier.iter().map(|it| it.task).collect();
-        assert_eq!(left, earlier, "{name}");
-    }
-}
-
-#[test]
-fn a_task_that_does_not_come_after_another_one_anymore_has_not_taken_it_in() {
-    let taken = after(
-        &task(TaskState::Queued),
-        Event::TaskTakenIn(sample_taken_in()),
-    );
-    for (needs, expected) in [(taken.after.clone(), 1), (Vec::new(), 0)] {
-        let rescheduled = Rescheduled {
-            priority: Priority::Normal,
-            after: needs,
-            sets_priority: false,
-            agent: None,
-        };
-        let found = after(&taken, Event::Rescheduled(rescheduled));
-        assert_eq!(found.taken_in.len(), expected);
     }
 }
 

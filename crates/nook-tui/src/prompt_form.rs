@@ -19,7 +19,6 @@ use ratatui::style::Style;
 use crate::action::Action;
 use crate::form::{Form, what_it_waits_for};
 use crate::keys::fill;
-use crate::retry_stop::is_held;
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
 
@@ -173,11 +172,8 @@ pub(crate) fn says(
                 ),
             ]
         } else {
-            let next = if is_held(overview) {
-                " once the automatic retries of the project are allowed again".to_owned()
-            } else {
-                next.map_or_else(String::new, |next| format!(" in {}", age(now.at, next.at)))
-            };
+            let next =
+                next.map_or_else(String::new, |next| format!(" in {}", age(now.at, next.at)));
             [
                 format!(
                     "Nook retries the task by itself{next}. Its agent then gets your text once, \

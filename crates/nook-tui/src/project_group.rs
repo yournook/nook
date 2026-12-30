@@ -492,11 +492,7 @@ impl App {
     /// Whether something is open about the project that what the user does is for, so that it
     /// has to stay the same.
     pub(crate) fn is_pinned(&self) -> bool {
-        self.details.is_some()
-            || self.talk.is_some()
-            || self.form.is_some()
-            || self.behind.is_some()
-            || self.agree.is_some()
+        self.details.is_some() || self.talk.is_some() || self.form.is_some() || self.agree.is_some()
     }
 
     /// On the board of a group, what the user does is for the project of the chosen card,

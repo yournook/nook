@@ -194,7 +194,7 @@ impl Talk {
     /// Takes in that the program is about to run in the group of `leader`, on the computer that was
     /// started as `boot_id`.
     pub(crate) fn begin(&mut self, leader: Leader, boot_id: String) {
-        let process = ProcessGroupStarted::new(leader, boot_id, None);
+        let process = ProcessGroupStarted::new(leader, boot_id);
         (self.process, self.is_over) = (Some(process), false);
     }
 

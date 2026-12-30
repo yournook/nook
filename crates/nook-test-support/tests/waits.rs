@@ -248,7 +248,7 @@ fn no_script_of_a_test_waits_in_a_way_of_its_own() {
         let examples = [
             "nook-test-support/tests/waits.rs",
             "nook-shell",
-            "nook-core/src/during/git_step.rs",
+            "nook-core/src/git_step.rs",
         ];
         if { examples.iter() }.any(|part| path.starts_with(crates.join(part))) {
             continue;

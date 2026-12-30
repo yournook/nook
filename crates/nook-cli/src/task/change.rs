@@ -19,8 +19,7 @@ use crate::status::by_closing;
 /// its place among the tasks with the same priority.
 ///
 /// If a task was dropped or cleaned, those that wait for it need you: take the
-/// dependency away with `--not-after`, or drop them too. `nook task behind` does either for
-/// all of them at once. Nook does neither by itself.
+/// dependency away with `--not-after`, or drop them too. Nook does neither by itself.
 ///
 /// It is refused, and nothing changes, if the task has started, if tasks would wait for
 /// each other in a circle, or if no agent has the name.
@@ -74,7 +73,7 @@ pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
 }
 
 /// What `task`, which waited to start, does after the change.
-pub(super) fn now(task: &TaskReport) -> String {
+pub(crate) fn now(task: &TaskReport) -> String {
     match (task.state, by_closing(task)) {
         (_, Some((ClosedInQueue::Refused, why))) => format!("waits because {why}"),
         (TaskState::Waiting, closed) => {

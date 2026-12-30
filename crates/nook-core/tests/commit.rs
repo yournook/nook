@@ -95,10 +95,8 @@ impl Fixture {
 
     async fn commit(&mut self, task: &Task, git: &Arc<TaskGit>) -> Result<CommitRecorded, Error> {
         let diff = self.diff_path();
-        let supervisor = Supervisor::with_program(waiter());
-        let ends = (&supervisor, std::future::pending());
         let (store, base, config) = (&mut self.store, &self.base, &self.config);
-        let (recorded, _) = commit::run(ends, store, task, base, config, git, &diff).await?;
+        let (recorded, _) = commit::run(store, task, base, config, git, &diff).await?;
         Ok(recorded)
     }
 
@@ -153,7 +151,6 @@ impl Fixture {
             refs: &RefWatch::default(),
             watch: &Watch::default(),
             accounts: &Accounts::new(self.nook.clone(), Environment::default()),
-            during: None,
             look: agent::LOOK,
         };
         let (store, never, look) = (&mut self.store, std::future::pending(), || {

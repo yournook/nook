@@ -15,10 +15,7 @@ use crate::operation::{
 };
 use crate::options::{WithValue, take};
 use crate::sandbox::check_programs;
-use crate::text::last_bytes;
-use crate::{
-    Arg, Hook, Message, Operation, OperationEnd, Refusal, Said, Start, StartContext, Told,
-};
+use crate::{Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext};
 
 /// `"permissionDecision": "allow"` would also let through what the user's `--allowedTools` does
 /// not, so it is never an answer.
@@ -26,7 +23,6 @@ pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
     is_often_silent: false,
-    send_back: Some(send_back),
     tell_more: Some(tell_with_message),
 };
 
@@ -43,10 +39,6 @@ const SERVERS: &str = "servers.json";
 
 /// How many seconds Claude Code waits for `nook hook`, which gives up earlier by itself.
 const TIMEOUT: u32 = 10;
-
-/// How many bytes of its last message Nook gets. That is far more than Nook looks at, and still
-/// fits into one request if each of them has to be escaped.
-const MESSAGE_LIMIT: usize = 128 * 1024;
 
 /// The events that only tell Nook something. The agent goes on if their hook fails.
 const REPORTS: [&str; 3] = ["SessionStart", "PostToolUse", "PostToolUseFailure"];
@@ -204,11 +196,7 @@ enum HookEvent {
         notification_type: Value,
     },
     /// The agent itself is about to end. A subagent has another event.
-    Stop {
-        /// What is no text counts as missing, so that the agent is still sent back.
-        #[serde(default)]
-        last_assistant_message: Value,
-    },
+    Stop,
     /// The turn has ended with an error, such as at a limit.
     StopFailure {
         /// Only in a subagent. Nobody knows whether this event comes there too.
@@ -228,50 +216,17 @@ struct Call {
     tool_use_id: Option<String>,
 }
 
-/// A call that is over. What is missing in it says nothing.
+/// A call that is over.
 #[derive(Debug, Deserialize)]
 struct Ended {
     #[serde(rename = "tool_use_id")]
     call: String,
-    #[serde(default, rename = "tool_name")]
-    tool: String,
-    #[serde(default, rename = "tool_input")]
-    input: Value,
-    #[serde(default, rename = "tool_response")]
-    response: Value,
-}
-
-impl Ended {
-    /// Whether something that it started can go on. The call of such a command is over at once.
-    fn leaves_running(&self) -> bool {
-        let command = self.input["command"].as_str();
-        self.input["run_in_background"] == true
-            // Claude Code can also move a command there that takes long.
-            || !self.response["backgroundTaskId"].is_null()
-            || self.tool == "Monitor"
-            || command.is_some_and(has_background)
-    }
-}
-
-/// Whether the shell may leave a part of `command` in the background: if there is an `&` that is not
-/// one of `&&` or of where the output goes. One in a text counts too.
-fn has_background(command: &str) -> bool {
-    let bytes = command.as_bytes();
-    let is_one_of = |at: Option<usize>, others: &[u8]| {
-        let byte = at.and_then(|at| bytes.get(at));
-        byte.is_some_and(|byte| others.contains(byte))
-    };
-    let mut found = { bytes.iter().enumerate() }.filter(|(_, byte)| **byte == b'&');
-    found.any(|(at, _)| {
-        !is_one_of(at.checked_sub(1), b"&<>|") && !is_one_of(at.checked_add(1), b"&>")
-    })
 }
 
 fn read(input: &[u8]) -> Result<Message, String> {
     let input: Input = serde_json::from_slice(input)
         .map_err(|error| format!("what Claude Code sent has an unknown form: {error}"))?;
     let ended = |ended: Ended, end| Said::Ended {
-        leaves_running: ended.leaves_running(),
         call: ended.call,
         end,
     };
@@ -291,16 +246,9 @@ fn read(input: &[u8]) -> Result<Message, String> {
         HookEvent::Notification { notification_type } => Said::Notifies {
             needs_answer: notification_type == NEEDS_ANSWER,
         },
-        HookEvent::Stop {
-            last_assistant_message: message,
-        } => Said::Ends {
-            last_message: { message.as_str() }
-                .map(|message| last_bytes(message, MESSAGE_LIMIT).0.to_owned()),
-        },
+        HookEvent::Stop => Said::Ends,
         HookEvent::Interrupt => Said::Interrupted,
-        HookEvent::StopFailure { agent_id } if agent_id.is_null() => {
-            Said::Ends { last_message: None }
-        }
+        HookEvent::StopFailure { agent_id } if agent_id.is_null() => Said::Ends,
         // The agent itself goes on.
         HookEvent::StopFailure { .. } => Said::Notifies {
             needs_answer: false,
@@ -312,16 +260,6 @@ fn read(input: &[u8]) -> Result<Message, String> {
         text,
         said,
     })
-}
-
-/// Claude Code does not end, and goes on with the reason.
-fn send_back(refusal: &Refusal) -> Told {
-    // The reason has lines of its own, among them what the gates printed.
-    let reason = format!("{}\n\n{}", refusal.reason.trim_end(), refusal.instead);
-    Told {
-        stdout: json!({ "decision": "block", "reason": reason }).to_string(),
-        ..Told::default()
-    }
 }
 
 /// The operation that `input` is about, in the common form.

@@ -9,7 +9,6 @@ fn every_unread_note_is_a_signal_in_one_line() {
         text: text.to_owned(),
         is_cut: false,
         is_complete: true,
-        before_sent_back: false,
     };
     let notes = [(1, note("a\nb")), (3, note("c"))];
     let changes = DiffSummary {

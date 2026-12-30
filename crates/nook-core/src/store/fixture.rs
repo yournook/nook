@@ -145,7 +145,6 @@ pub(crate) fn change(from: TaskState, to: TaskState, reason: &str) -> StateChang
         auto_retry: false,
         rule: None,
         limit_step: None,
-        run_end: None,
         stopped_by: None,
         branch_unread: false,
     }
@@ -169,6 +168,5 @@ pub(crate) fn note(text: &str) -> AgentNote {
         text: text.to_owned(),
         is_cut: false,
         is_complete: true,
-        before_sent_back: false,
     }
 }

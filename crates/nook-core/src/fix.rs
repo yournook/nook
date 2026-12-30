@@ -90,10 +90,9 @@ pub enum Fault {
         /// The earlier tasks, such as `task 1 and task 2`.
         tasks: String,
     },
-    /// The base branch conflicts with the commit of the task, as Nook found before the gates, or a
-    /// task that was [taken in](crate::taken_in) there.
+    /// The base branch conflicts with the commit of the task, as Nook found before the gates.
     BaseConflict {
-        /// The base branch, or the other task, such as `task 1`.
+        /// The base branch.
         base: String,
     },
     /// The pull request conflicts with its base branch.

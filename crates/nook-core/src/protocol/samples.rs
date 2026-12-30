@@ -2,7 +2,6 @@
 //! file here, and those of its events next to its code. The golden files are made of them.
 
 mod account;
-mod behind;
 mod changes;
 mod ci_rerun;
 mod conversation;
@@ -25,7 +24,6 @@ mod recheck;
 mod restart;
 mod resume;
 mod retry;
-pub(crate) mod retry_stop;
 mod run_all;
 pub(crate) mod status;
 mod task;
@@ -66,7 +64,6 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         // One line for each feature, sorted by name.
         ("account", account::all()),
         ("agent", Samples::of_events(crate::agent::event::samples::all())),
-        ("behind", behind::all()),
         ("by_hand", Samples::of_events(crate::by_hand::event::samples::all())),
         ("changes", changes::all()),
         ("check", Samples::of_events(crate::check::event::samples::all())),
@@ -76,7 +73,6 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("config", Samples::of_events(crate::config::event::samples::all())),
         ("conversation", conversation::all()),
         ("decision", decision::all()),
-        ("during", Samples::of_events(crate::during::event::samples::all())),
         ("earlier", earlier::all()),
         ("file_plan", file_plan::all()),
         ("fix", fix::all()),
@@ -104,14 +100,12 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("restart", restart::all()),
         ("resume", resume::all()),
         ("retry", retry::all()),
-        ("retry_stop", retry_stop::all()),
         ("risk", Samples::of_events(crate::judgment::risk::event::samples::all())),
         ("run_all", run_all::all()),
         ("shared", shared()),
         ("start", Samples::of_events(crate::start::event::samples::all())),
         ("status", status::all()),
         ("subscription", crate::subscription::protocol::samples::all()),
-        ("taken_in", Samples::of_events(crate::taken_in::event::samples::all())),
         ("task", task::all()),
         ("task_log", task_log::all()),
         ("task_text", crate::task_text::samples::all()),

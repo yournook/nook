@@ -16,7 +16,7 @@ use crate::project::Project;
 use crate::terminal::{Host, Terminal, channel};
 
 /// What a lead says that is about to wait for the person.
-pub(super) const ENDS: Said = Said::Ends { last_message: None };
+pub(super) const ENDS: Said = Said::Ends;
 
 /// A program that has just started, and whose terminal and hook a test plays.
 pub(super) struct Played {

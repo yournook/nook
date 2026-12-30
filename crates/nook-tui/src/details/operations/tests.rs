@@ -1,4 +1,3 @@
-use nook_core::during::{GatesDuring, HearsGates};
 use nook_core::operation::{Answer, Operation};
 use nook_core::status::{AgentReport, LAST_REFUSED, OperationsSource};
 use nook_core::task::{TaskId, TaskState};
@@ -68,28 +67,6 @@ fn refused_operations_come_first_with_the_rule_and_the_reason() {
     let shown = screen(&mut one);
     assert!(shown.contains("1 refused, 1 other "), "{shown}");
     assert!(!shown.contains("run 1"), "there is only one: {shown}");
-}
-
-#[test]
-fn the_details_say_which_gates_sent_an_agent_back() {
-    let run = |sent_back: &[&[&str]]| AgentReport {
-        gates_during: Some(GatesDuring {
-            hears: HearsGates::Yes,
-            sent_back: { sent_back.iter() }
-                .map(|gates| gates.iter().map(|&gate| gate.to_owned()).collect())
-                .collect(),
-            no_result: Vec::new(),
-        }),
-        ..heard_run(1, 1, &[])
-    };
-    let mut app = stopped(vec![run(&[&["fmt", "lint"], &["fmt"]])]);
-    go_down_to(&mut app, "gates before it ended");
-    let shown = screen(&mut app);
-    let said = "The agent claude: sent back 2 times by fmt, lint; fmt.";
-    assert!(shown.contains(said), "{shown}");
-
-    let shown = screen(&mut stopped(vec![heard_run(1, 1, &[])]));
-    assert!(!shown.contains("sent back"), "{shown}");
 }
 
 #[test]

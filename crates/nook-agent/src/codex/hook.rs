@@ -23,9 +23,6 @@ pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
     is_often_silent: true,
-    // It has a hook at the end of a turn, but what an answer to that does was never tried. A lead
-    // gets none there.
-    send_back: None,
     tell_more: Some(tell_with_message),
 };
 
@@ -92,7 +89,6 @@ fn hooks(context: &StartContext<'_>) -> Result<Vec<EventHook>, String> {
             ..usual("Interrupt", "interrupt")
         });
     }
-    // Nook can want to be asked by a task too, but could not send that back.
     if let Some(limit) = context.before_end.filter(|_| context.is_lead) {
         hooks.push(EventHook {
             command: end_hook_command(context.nook, &Codex, limit)?,
@@ -299,7 +295,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
             text = beginning_of(&prompt);
             Said::Prompted
         }
-        HookEvent::Stop => Said::Ends { last_message: None },
+        HookEvent::Stop => Said::Ends,
         HookEvent::Interrupt => Said::Interrupted,
         HookEvent::PreToolUse(call) => Said::Asks {
             call: call.tool_use_id.clone(),

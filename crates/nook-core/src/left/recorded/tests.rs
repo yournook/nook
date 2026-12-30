@@ -5,11 +5,8 @@ fn started_in(boot: &str) -> Event {
     Event::ProcessGroupStarted(ProcessGroupStarted {
         pgid: 1,
         boot_id: boot.to_owned(),
-        beside: None,
         leader_started: None,
-        beside_started: None,
         mark: None,
-        beside_mark: None,
     })
 }
 

@@ -36,7 +36,7 @@ impl Drop for KillGroup {
 impl KillGroup {
     /// What is recorded of a step that is this group, in the boot `boot`.
     async fn recorded(&self, boot: &str) -> ProcessGroupStarted {
-        ProcessGroupStarted::new(self.leader().await, boot.to_owned(), None)
+        ProcessGroupStarted::new(self.leader().await, boot.to_owned())
     }
 
     async fn leader(&self) -> Leader {
@@ -63,7 +63,7 @@ fn of_another_boot() -> ProcessGroupStarted {
         started: None,
         mark: None,
     };
-    ProcessGroupStarted::new(leader, "another boot".to_owned(), None)
+    ProcessGroupStarted::new(leader, "another boot".to_owned())
 }
 
 /// A store of the project `app`, registered from a repository in `home`,
@@ -204,48 +204,25 @@ async fn a_task_that_is_over_and_cannot_be_read_does_not_keep_a_group_from_being
     );
 }
 
-#[tokio::test]
-async fn the_agent_is_stopped_with_the_gate_that_ran_before_it_ended() {
-    let home = TempHome::new();
-    let (agent, gate) = (group_of_one(), group_of_one());
-    let boot = boot_id().unwrap();
-    let (nook, mut store) = running_task(&home, agent.recorded(&boot).await);
-    let id = store.tasks().unwrap()[0].id;
-    let beside = Some(agent.leader().await);
-    let started = ProcessGroupStarted::new(gate.leader().await, boot, beside);
-    store.record_process_group(id, started).unwrap();
-    let log = { nook.task_logs(&"app".parse().unwrap(), id) }.join("during-3/check-1.stdout");
-    std::fs::create_dir_all(log.parent().unwrap()).unwrap();
-    // A sparse file, so it takes no space.
-    let file = std::fs::File::create(&log).unwrap();
-    file.set_len(task_log::LIMIT * 2).unwrap();
-
-    recover(&nook).await.unwrap();
-
-    for group in [agent, gate] {
-        assert_eq!(live_processes_in_group(group.0), Vec::<u32>::new());
-    }
-    assert_eq!(std::fs::metadata(&log).unwrap().len(), task_log::LIMIT);
-}
-
 /// Git of a run whose task has ended can have gone on until the daemon was gone.
 #[tokio::test]
-async fn the_diffs_of_all_runs_are_deleted_and_nothing_else() {
+async fn what_the_merges_of_all_runs_left_is_deleted_and_nothing_else() {
     let home = TempHome::new();
     let (nook, store) = running_task(&home, of_another_boot());
     let id = store.tasks().unwrap()[0].id;
     let project = "app".parse().unwrap();
     let ended = TaskId::new(100).unwrap();
-    let diffs = [(id, 1), (id, 2), (ended, 1)].map(|(id, run)| nook.during(&project, id, run));
+    let merges = [(id, 1), (id, 2), (ended, 1)];
+    let merges = merges.map(|(id, run)| nook.merge_dir(&project, id, run));
     let kept = nook.setup_again(&project, id);
-    for dir in diffs.iter().chain([&kept]) {
+    for dir in merges.iter().chain([&kept]) {
         std::fs::create_dir(dir).unwrap();
         std::fs::write(dir.join("file"), "").unwrap();
     }
 
     recover(&nook).await.unwrap();
 
-    assert_eq!(diffs.map(|dir| dir.exists()), [false; 3]);
+    assert_eq!(merges.map(|dir| dir.exists()), [false; 3]);
     assert!(kept.exists() && nook.database(&project).exists());
 }
 
@@ -334,15 +311,13 @@ async fn only_a_group_of_this_boot_that_is_there_may_still_run() {
         started: Some("long ago".to_owned()),
         ..unproven(group.0)
     };
-    let of = |leader, beside| ProcessGroupStarted::new(leader, "a".to_owned(), beside);
+    let of = |leader| ProcessGroupStarted::new(leader, "a".to_owned());
     let says = Some(format!("its process group {} may still run", group.0));
     for (started, boot, expected) in [
-        (of(unproven(group.0), None), "a", &says),
-        (of(unproven(group.0), None), "b", &None),
-        (of(gone(), None), "a", &None),
-        (of(another(), None), "a", &None),
-        // The agent beside a gate counts too, also if that is gone.
-        (of(gone(), Some(unproven(group.0))), "a", &says),
+        (of(unproven(group.0)), "a", &says),
+        (of(unproven(group.0)), "b", &None),
+        (of(gone()), "a", &None),
+        (of(another()), "a", &None),
     ] {
         let shown = format!("{started:?} in {boot}");
         let why = why_not_checked_again(started, boot).await;
@@ -365,7 +340,7 @@ async fn a_process_that_nobody_reaps_does_not_run_anymore() {
         started: None,
         mark: None,
     };
-    let started = ProcessGroupStarted::new(leader, "a".to_owned(), None);
+    let started = ProcessGroupStarted::new(leader, "a".to_owned());
     assert_eq!(why_not_checked_again(started, "a").await, None);
     child.wait().unwrap();
 }
@@ -524,18 +499,10 @@ async fn a_run_is_not_over_while_a_process_of_its_last_group_may_run() {
         leader_started,
         ..recorded.clone()
     };
-    let beside = of_another_boot();
-    let beside = ProcessGroupStarted {
-        boot_id: boot_id().unwrap(),
-        beside: Some(group.0),
-        beside_started: recorded.leader_started.clone(),
-        ..beside
-    };
     let says = Some(format!("its process group {} may still run", group.0));
 
     assert_eq!(why_not(Some(recorded.clone())).await, says);
     assert_eq!(why_not(Some(with_start(None))).await, says, "nobody knows");
-    assert_eq!(why_not(Some(beside)).await, says);
     let another = with_start(Some("long ago".to_owned()));
     assert_eq!(why_not(Some(another)).await, None, "its ID was given again");
     let earlier = group.recorded("another boot").await;

@@ -41,10 +41,8 @@ mod accounts;
 mod activity;
 pub(crate) mod answers;
 mod asked;
-mod behind;
 mod by_hand;
 mod closing;
-mod conflicts;
 mod daemon;
 mod design;
 mod dialogs;
@@ -76,7 +74,6 @@ mod relations;
 mod rerun_ci;
 mod resume;
 mod retry;
-mod retry_stop;
 mod room;
 mod schedule;
 mod signals;
@@ -152,7 +149,6 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         blocked_by: Vec::new(),
         earlier: Vec::new(),
         update_conflict: None,
-        taken_in: Vec::new(),
         priority: Priority::Normal,
         priority_from: PrioritySource::Person,
         turn: None,
@@ -169,8 +165,6 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
             TaskState::Failed => Some(false),
             _ => None,
         },
-        is_uncommitted: state == TaskState::Running,
-        was_uncommitted: false,
         commit: match state {
             TaskState::NeedsReview | TaskState::Passed | TaskState::Failed => {
                 Some("c0de".to_owned())
@@ -204,7 +198,6 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         rule_put_off: None,
         stopped_by: None,
         not_closed: None,
-        conflicts: None,
     }
 }
 
@@ -406,7 +399,6 @@ pub(crate) fn results(overview: &Task) -> Results {
         issue: None,
         session: None,
         operations: Operations::default(),
-        gates_during: None,
     };
     let details = TaskDetails {
         task: overview.clone().into(),
@@ -459,7 +451,6 @@ pub(crate) fn results(overview: &Task) -> Results {
         commits_by_hand: Vec::new(),
         has_base_commits: false,
         worktree_now: None,
-        conflicts: None,
         kept_output: Vec::new(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };

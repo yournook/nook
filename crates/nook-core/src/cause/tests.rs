@@ -508,7 +508,7 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
                 stuck_behind(task, given_up(2));
             }),
             "stuck_behind",
-            "change --not-after 2, behind 2, drop",
+            "change --not-after 2, drop",
         ),
         (
             Shown::waiting().with(|task| {
@@ -517,7 +517,7 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
                 stuck_behind(task, given_up(2));
             }),
             "stuck_behind",
-            "on_github, behind 2, drop",
+            "on_github, drop",
         ),
         (
             Shown::waiting().with(|task| {
@@ -529,7 +529,7 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
                 stuck_behind(task, given_up(2));
             }),
             "stuck_behind",
-            "correct_other, behind 2, drop",
+            "correct_other, drop",
         ),
         (
             Shown::waiting().with(|task| {
@@ -829,7 +829,6 @@ fn actions(told: &NeedsYou) -> String {
         let command = action.command.as_deref().unwrap_or_default();
         let others = match action.kind {
             ActionKind::Change => command.strip_prefix("nook task change 1"),
-            ActionKind::Behind => command.strip_prefix("nook task behind"),
             _ => Some(""),
         };
         name(&action.kind) + others.unwrap()
@@ -934,7 +933,6 @@ fn trigger_of(kind: ActionKind) -> Option<Trigger> {
         | ActionKind::RerunCi
         | ActionKind::OpenPullRequest
         | ActionKind::Change
-        | ActionKind::Behind
         | ActionKind::CorrectOther
         | ActionKind::CorrectSettings
         | ActionKind::Wait
@@ -1322,7 +1320,6 @@ fn a_command_names_the_task_and_no_other_one() {
         [
             "nook task approve 1",
             "nook task attach 1",
-            "nook task behind 2",
             "nook task change 1 --not-after 2",
             "nook task change 1 --not-after 5",
             "nook task change 1 --not-after 6",

@@ -24,7 +24,6 @@ use crate::recovery::event::Leader;
 use crate::scheduler::fixture::DEADLINE;
 use crate::store::EventStore;
 
-mod held;
 mod let_go;
 
 /// One slot, and an agent that Nook can ask about its conversation.
@@ -783,7 +782,7 @@ impl Unstoppable {
             mark: None,
         };
         let boot = crate::recovery::boot_id().unwrap();
-        let started = ProcessGroupStarted::new(leader, boot, None);
+        let started = ProcessGroupStarted::new(leader, boot);
         let recorded = app.open_store().record_process_group(id, started);
         recorded.unwrap();
         Self { group, child }
@@ -907,7 +906,7 @@ fn a_text_that_comes_during_a_start_by_itself_does_not_stop_the_daemon() {
                         started: None,
                         mark: None,
                     };
-                    let started = ProcessGroupStarted::new(leader, "now".to_owned(), None);
+                    let started = ProcessGroupStarted::new(leader, "now".to_owned());
                     store.record_process_group(id, started).unwrap();
                 } else {
                     let new = NewPrompt {

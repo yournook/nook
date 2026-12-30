@@ -35,13 +35,13 @@ use crate::account::{Accounts, Home, InUse, Wanted};
 use crate::activity::Watch;
 use crate::by_hand::left::{self, Looking};
 use crate::config::{self, Failure, PROMPT};
-use crate::during::{self, During, SentBack};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::event::{
     AccountTaken, AgentExtended, AgentNote, AgentPrompted, AgentUnheard, RefsChanged,
     SessionReported, StateChanged, Unused,
 };
+use crate::interruption::lasting;
 use crate::note;
 use crate::operation::{self, Asking, FileId, Guard, Hooks, RefWatch};
 use crate::paths::NookDir;
@@ -53,7 +53,6 @@ use crate::refs;
 use crate::resume::in_the_way::stopped_by_account;
 use crate::resume::undelivered::is_in_doubt;
 use crate::resume::{self, Conversation, printed};
-use crate::retry_stop::with_daemon::{lasting, settle};
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::stop;
 use crate::store::EventStore;
@@ -109,9 +108,6 @@ pub struct AgentRun<'a> {
     pub refs: &'a RefWatch,
     /// Gets when the agent tells there of an operation.
     pub watch: &'a Watch,
-    /// The gates that run when the agent is about to end, if there are any. Only [`run`] runs
-    /// them, and only if the kind of the agent can be sent back.
-    pub during: Option<&'a During<'a>>,
     /// [`LOOK`], but for a test. Only [`run`] looks. In a conversation, the user sees the limit.
     pub look: Duration,
 }
@@ -284,7 +280,6 @@ pub async fn run(
     let mut unchanged = pin!(unchanged);
     let Ready { run, given } = ready;
     let (id, timeout) = (run.task.id, run.agent.timeout);
-    let mut sent_back = SentBack::default();
     let mut others = Vec::new();
     let solves = store.history(id)?.solves();
     let to_start = match given {
@@ -311,8 +306,6 @@ pub async fn run(
             };
             // In a box, because each of those around it would hold a copy.
             let working = Box::pin(step::run(supervisor, store, id, command, timeout, is_over));
-            let working =
-                during::beside(supervisor, &run, asking.as_ref(), &mut sent_back, working);
             let ended = printed::follow(asking.as_ref(), run.logs, working).await;
             (ended, asking, prompt)
         }
@@ -336,22 +329,17 @@ pub async fn run(
         keep_and_record(store, id, run.if_gone.is_none().then_some(&ends), left).await;
         others::compare(supervisor, store, of_task, others, may_run, cancel.as_mut()).await?;
         let gone = (gone, reason, cause);
-        return leave(supervisor, store, &run, gone, changed_refs, cancel).await;
+        return leave(store, &run, gone, changed_refs, cancel).await;
     }
     let note = { ended.as_ref().ok() }.and_then(|_| read_note(&run, prompt.as_deref()));
-    let has_note = note.is_some() || sent_back.has_note;
+    let has_note = note.is_some();
     let is_unheard = unheard.is_some();
     let is_over = ended.as_ref().is_ok_and(|ended| ended.stopped.is_ok());
     // If it did not start, nothing of it is left either.
     let is_gone = is_over || ended.is_err();
     let mut cause = Cause::of(&ended, limit);
     let (mut trigger, mut reason) = outcome(ended, limit, &format!("{timeout:?}"));
-    let mut ends = end(trigger, reason.clone(), cause)?;
-    if settle(supervisor, store, id, &ends, cancel.as_mut()).await {
-        // As if the daemon had stopped it itself.
-        cause.failure = None;
-        ends = end(trigger, reason.clone(), cause)?;
-    }
+    let ends = end(trigger, reason.clone(), cause)?;
     if let Err(error) = record_said(store, id, unheard, note) {
         // Nobody records anymore whether the agent was heard.
         keep_and_record(store, id, Some(&ends.out_of_sight(run.logs)), left).await;
@@ -371,7 +359,6 @@ pub async fn run(
         (cause.failure, cause.waits) = (None, false);
         // What is kept says that the task ends, which the gates decide now.
         store.keep_end(id, &end(trigger, reason.clone(), cause)?);
-        store.forget_failed(id);
     }
     if cause.failure.is_some() || cause.waits {
         let end = (&mut trigger, &mut reason, &mut cause);
@@ -454,12 +441,11 @@ fn over(task: Task, is_compared: bool) -> Ran {
 /// treats it like any other Running task: its agent failed. Nothing is delivered until then, and
 /// what changed so far is compared here.
 async fn leave(
-    supervisor: &Supervisor,
     store: &mut EventStore,
     run: &AgentRun<'_>,
     (gone, reason, cause): (Trigger, String, Cause),
     changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
-    mut cancel: Pin<&mut impl Future<Output = ()>>,
+    cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Ran, Error> {
     let id = run.task.id;
     if run.if_gone.is_none() {
@@ -468,7 +454,7 @@ async fn leave(
         return Ok(over(finish(store, id, gone, reason, cause, unused)?, false));
     }
     store.record_conversation_left(id, reason.clone())?;
-    let compared = note_refs(store, run.task, changed_refs, cancel.as_mut()).await;
+    let compared = note_refs(store, run.task, changed_refs, cancel).await;
     let is_compared = compared.is_ok();
     let (trigger, why) = match compared {
         Ok(None) => {
@@ -480,14 +466,6 @@ async fn leave(
         Err(error @ Error::Interrupted { .. }) => (Trigger::Interrupted, describe(&error)),
         Err(error) => (Trigger::AgentFailed, refs::why_not_compared(&error)),
     };
-    settle(
-        supervisor,
-        store,
-        id,
-        &end(trigger, why.clone(), cause)?,
-        cancel,
-    )
-    .await;
     let ended = finish(store, id, trigger, why, cause, None)?;
     Ok(over(ended, is_compared))
 }
@@ -1254,9 +1232,7 @@ async fn to_start<'h, 'a>(
                 files: &task_log::agent_files(run.logs),
                 nook: run.hooks.program()?,
                 conversation,
-                // In a conversation, the agent ends its turn after each answer.
-                before_end: (run.during.is_some() && host.is_none())
-                    .then_some(during::ANSWER_LIMIT),
+                before_end: None,
                 is_lead: false,
             })
         }

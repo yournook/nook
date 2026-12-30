@@ -13,7 +13,6 @@ fn pull() -> Value {
         "mergeStateStatus": "UNKNOWN", "reviewDecision": null,
         "headRefOid": "c1", "baseRefName": "main",
         "baseRef": { "target": { "oid": "b1" } },
-        "isInMergeQueue": false, "autoMergeRequest": null,
         "latestOpinionatedReviews": list(&json!([])),
         "reviews": list(&json!([])),
         "reviewThreads": list(&json!([])),
@@ -288,22 +287,6 @@ fn a_draft_and_the_rules_of_the_repository_are_read() {
     // GitHub has not worked the rules out yet.
     let before = read(pull());
     assert_eq!((before.is_draft, before.rules), (false, Rules::Unknown));
-}
-
-/// #644, "GitHub merges by itself once its checks have passed (auto-merge is on)"
-#[test]
-fn github_merges_by_itself_with_auto_merge_and_from_a_merge_queue() {
-    let on = || json!({ "__typename": "AutoMergeRequest" });
-    for (is_in_queue, request, expected) in [
-        (false, Value::Null, false),
-        (false, on(), true),
-        (true, Value::Null, true),
-    ] {
-        let mut answer = pull();
-        answer["isInMergeQueue"] = json!(is_in_queue);
-        answer["autoMergeRequest"] = request;
-        assert_eq!(read(answer).auto_merge, Some(expected), "{is_in_queue}");
-    }
 }
 
 #[test]

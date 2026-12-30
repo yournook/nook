@@ -56,8 +56,6 @@ pub enum ActionKind {
     OpenPullRequest,
     /// Takes something away from what the task waits for.
     Change,
-    /// Shows what can be done for all tasks that wait for one that was given up.
-    Behind,
     /// Corrects another task.
     CorrectOther,
     /// Corrects the settings, without which Nook refuses what would help.
@@ -200,7 +198,6 @@ fn is_accepted(kind: ActionKind, task: &Task, by: &Accepted, details: &TaskDetai
         }
         // They are named only where they help.
         ActionKind::Change
-        | ActionKind::Behind
         | ActionKind::CorrectOther
         | ActionKind::CorrectSettings
         | ActionKind::Wait
@@ -367,7 +364,6 @@ fn command(kind: ActionKind, id: TaskId) -> Option<String> {
         ActionKind::Clean => format!("clean {id}"),
         ActionKind::Drop => format!("drop {id}"),
         ActionKind::Change
-        | ActionKind::Behind
         | ActionKind::CorrectOther
         | ActionKind::CorrectSettings
         | ActionKind::Wait
@@ -431,7 +427,6 @@ fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &Task
         (ActionKind::Drop, _) => "gives the task up, and keeps its branch",
         (
             ActionKind::Change
-            | ActionKind::Behind
             | ActionKind::CorrectOther
             | ActionKind::CorrectSettings
             | ActionKind::Wait
@@ -503,12 +498,6 @@ fn ways_on(cause: CauseKind, task: &Task) -> Vec<Action> {
                 let does = format!("free {between}, which this one waits for");
                 ways.push(outside(ActionKind::CorrectOther, does));
             }
-            ways.extend(task.stuck_behind().iter().map(|holder| Action {
-                kind: ActionKind::Behind,
-                command: Some(format!("nook task behind {}", holder.task)),
-                does: format!("shows what helps all that wait for task {}", holder.task),
-                goes_on: false,
-            }));
             ways
         }
         CauseKind::StartConflict => {

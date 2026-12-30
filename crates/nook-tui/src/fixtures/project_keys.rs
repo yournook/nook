@@ -709,10 +709,6 @@ fn where_text_is_typed_and_over_the_board_the_keys_of_the_projects_do_nothing() 
     let mut talk = talking_like_the_design(Scheme::Plain, WIDE);
     press(&mut talk, control('g'));
     does_nothing(&mut talk, "a conversation that is only read");
-    does_nothing(
-        &mut stuck_dialog(Scheme::Plain, WIDE, &[]),
-        "the tasks behind one",
-    );
     does_nothing(&mut choosing(Scheme::Plain, &[]), "a new project");
 }
 

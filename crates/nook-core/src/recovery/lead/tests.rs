@@ -39,7 +39,7 @@ impl Drop for Runs {
 fn ran(nook: &NookDir, project: &str, leader: Leader, boot: &str, transcript: Option<&str>) {
     let talk = Talk {
         transcript: transcript.map(Into::into),
-        process: Some(ProcessGroupStarted::new(leader, boot.to_owned(), None)),
+        process: Some(ProcessGroupStarted::new(leader, boot.to_owned())),
         ..Talk::new(1)
     };
     let mut record = Record::default();

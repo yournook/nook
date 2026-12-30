@@ -1,9 +1,9 @@
 //! Asking the agent of a task to solve a conflict before the gates.
 //!
 //! The agent has just ended, and Nook found the conflict when it [took the base branch
-//! in](super::take_in), or [another task](super::take_in_task). So the agent goes on in its
-//! conversation, in a run of its own, with what `nook task fix` tells it ([`fix::to_solve`]). The task
-//! goes from Verifying back to Running for that and keeps its slot, so it never queues for one again. While the agent works, Nook holds no lock of
+//! in](super::take_in). So the agent goes on in its conversation, in a run of its own, with what
+//! `nook task fix` tells it ([`fix::to_solve`]). The task goes from Verifying back to Running for that
+//! and keeps its slot, so it never queues for one again. While the agent works, Nook holds no lock of
 //! the project and no turn of an exclusive gate: each step takes the lock for itself
 //! ([`with_store`](super::with_store)) and gives it back, and only [`check::run`](crate::check::run)
 //! waits for a turn, which begins after this has ended.
@@ -57,7 +57,7 @@ struct Now {
 
 /// Whether Nook asks the agent.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Ask {
+enum Ask {
     Yes,
     /// It does not, and that says something new to a person if there is a reason.
     No(Option<String>),
@@ -119,7 +119,7 @@ impl TaskRun<'_> {
     }
 
     /// Whether Nook asks the agent of the task with `history` to solve a conflict of `commit`.
-    pub(super) async fn may_ask(
+    async fn may_ask(
         &self,
         history: &History,
         loaded: &LoadedConfig,
@@ -169,8 +169,6 @@ impl TaskRun<'_> {
         let loaded = around.loaded;
         let logs = self.logs(task);
         watch.follow(logs.clone());
-        // In time for the next look, also if the agent ends in another way.
-        let look = self.conflicts.look_after(self.project, task.id, watch);
         let prompt = history.prompt();
         let run = AgentRun {
             task,
@@ -187,7 +185,6 @@ impl TaskRun<'_> {
             logs: &logs,
             hooks: self.hooks,
             refs: &RefWatch::default(),
-            during: None,
             watch,
             look: agent::LOOK,
         };
@@ -204,7 +201,6 @@ impl TaskRun<'_> {
         let commit = self
             .commit(store, &task, around.base_commit, config, &before)
             .await?;
-        drop(look);
         Ok(Some(Solved {
             task,
             commit,
@@ -224,7 +220,7 @@ pub(super) struct Solved {
 }
 
 /// The change with which the agent of `task` is asked to solve the `conflict`.
-pub(super) fn question(
+fn question(
     task: &Task,
     history: &History,
     loaded: &LoadedConfig,

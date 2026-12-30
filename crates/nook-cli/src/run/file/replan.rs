@@ -7,11 +7,13 @@ use nook_client::text::one_line;
 use nook_core::file_plan::{FieldChange, Step, What};
 use nook_core::protocol::Response;
 use nook_core::scheduler::RequestedTask;
+use nook_core::status::TaskReport;
+use nook_core::task::TaskState;
 
 use super::{Created, Given, said};
 use crate::status::to_json;
-use crate::task::behind;
-use crate::terminal::print;
+use crate::task::change;
+use crate::terminal::{confirm, print};
 
 /// Shows the `difference` until it is applied or the user leaves the tasks as they are. Warns of
 /// the `closed_issues` that tasks would get.
@@ -46,7 +48,7 @@ pub(super) fn run(
             bail!("changed nothing: this {says}, so with `--json` it needs `--yes`");
         }
         let drops = difference.iter().any(|step| step.what == What::Drop);
-        if !options.yes && !behind::confirm(&says, !drops)? {
+        if !options.yes && !confirm(&says, !drops)? {
             return print("changed nothing\n");
         }
         match given.request(false, Some(difference.clone()))? {
@@ -56,7 +58,7 @@ pub(super) fn run(
                 }
                 let created = names_of(&difference).zip(&created);
                 let created = created.map(|(name, it)| said(&it.task, name) + "\n");
-                let changed = changed.iter().map(|it| behind::said(&it.task));
+                let changed = changed.iter().map(|it| changed_line(&it.task));
                 return print(&created.chain(changed).collect::<String>());
             }
             Response::FileDiffers {
@@ -90,6 +92,16 @@ fn says(difference: &[Step]) -> Option<String> {
     });
     let parts: Vec<_> = parts.collect();
     (!parts.is_empty()).then(|| parts.join(" and "))
+}
+
+/// Says in a line what became of `task`.
+fn changed_line(task: &TaskReport) -> String {
+    let id = task.id;
+    if task.state == TaskState::Dropped {
+        // It can have run before, if it was retried since.
+        return format!("dropped task {id}, which was waiting\n");
+    }
+    format!("changed task {id}, which {}\n", change::now(task))
 }
 
 /// The names of the tasks that are created, in their order.

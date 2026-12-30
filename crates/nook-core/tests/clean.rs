@@ -408,7 +408,7 @@ fn cleaning_a_queued_task_cancels_it_for_good() {
     );
 }
 
-/// Protects `docs/task-model.md#tasks-that-run-again`, rule 5.
+/// Protects `docs/task-model.md#tasks-that-run-again`, rule 4.
 #[test]
 fn a_running_task_cannot_be_cleaned() {
     let mut fixture = Fixture::new();

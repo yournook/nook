@@ -152,11 +152,8 @@ impl Fixture {
         let started = ProcessGroupStarted {
             pgid: 1,
             boot_id: "another boot".to_owned(),
-            beside: None,
             leader_started: None,
-            beside_started: None,
             mark: None,
-            beside_mark: None,
         };
         self.store.record_process_group(self.id, started).unwrap();
     }
@@ -279,29 +276,6 @@ fn how_an_agent_ended_outlives_the_daemon_that_did_not_record_it() {
     let after = format!("{NOT_KNOWN} after the agent had finished");
     assert_eq!((ended.to, ended.reason), (TaskState::Error, after));
     assert_eq!(ended.failure, Some(Failure::Agent));
-}
-
-#[test]
-fn an_automatic_retry_that_only_the_next_daemon_ends_counts_once_if_it_had_failed() {
-    for (before, had_failed, stops) in [(4, true, true), (3, true, false), (4, false, false)] {
-        let mut left = Fixture::new(false);
-        left.change(Trigger::PreparationFailed);
-        for _ in 0..before {
-            left.change(Trigger::AutoRetry);
-            left.change(Trigger::PreparationFailed);
-        }
-        left.change(Trigger::AutoRetry);
-        left.start_agent();
-        if had_failed {
-            left.keep_end(Trigger::AgentFailed, Some(Failure::Agent));
-        }
-
-        let ended = left.settle();
-
-        assert_eq!(ended.failure, Some(Failure::Agent));
-        let stop = left.store.retry_stop().unwrap();
-        assert_eq!(stop.is_some(), stops, "{before} {had_failed}");
-    }
 }
 
 #[test]

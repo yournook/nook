@@ -111,8 +111,7 @@ fn pull_request() -> Value {
     json!({
         "state": "OPEN", "isDraft": false, "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
         "reviewDecision": "REVIEW_REQUIRED", "headRefOid": "c1", "baseRefName": "main",
-        "baseRef": { "target": { "oid": "b1" } }, "isInMergeQueue": false,
-        "autoMergeRequest": { "__typename": "AutoMergeRequest" },
+        "baseRef": { "target": { "oid": "b1" } },
         "latestOpinionatedReviews": page(false, false, &json!([opinion])),
         "reviews": page(false, false, &json!([said("Looks good")])),
         "reviewThreads": page(false, false, &json!([thread])),
@@ -145,10 +144,6 @@ fn the_status_of_a_pull_request_is_refused_if_it_cannot_be_read() {
         Allow::null(
             "data.repository.p7.baseRef.target",
             "`Ref.target` is nullable",
-        ),
-        Allow::null(
-            "data.repository.p7.autoMergeRequest",
-            "`autoMergeRequest` is null while auto-merge is off",
         ),
         Allow::null(
             "data.repository.p7.latestOpinionatedReviews",

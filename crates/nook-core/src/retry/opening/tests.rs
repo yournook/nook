@@ -9,8 +9,7 @@ use super::{LONGEST_TEXT, TEXT_LIMIT, opening};
 use crate::check::event::samples::sample_result;
 use crate::config::{Failure, OnFail};
 use crate::event::{
-    AgentPrompted, AgentStarted, CheckOutcome, CheckResult, Event, Retry, RetryTakenOver,
-    StateChanged,
+    AgentPrompted, AgentStarted, CheckOutcome, CheckResult, Event, Retry, StateChanged,
 };
 use crate::fix::{Fault, said};
 use crate::pull_request::closing::samples::sample_retry;
@@ -375,52 +374,6 @@ fn a_fix_that_changed_nothing_does_not_hide_that_a_gate_failed() {
     }
 }
 
-/// While the automatic retries are stopped, the user can take one over that waits in the queue.
-#[test]
-fn a_retry_that_the_user_took_over_says_that_they_want_it_only_in_that_run() {
-    let by_nook = ["Nook retries it by itself", "Nook retries task 1 by itself"];
-    let by_the_user = [
-        "You go on with task 1, which had stopped. The user wants you to go on now. What you",
-        "The user runs task 1 again, because it stopped. An agent worked on it before you",
-    ];
-    let task = Fixture::new().open().create_task(|_| created("nook/1"));
-    let (task, logs) = (task.unwrap(), TempHome::new());
-    let texts = |events: &[Event]| {
-        let opening = opening(&task, logs.path(), &recorded(events.to_vec())).unwrap();
-        [opening.goes_on, opening.starts_anew]
-    };
-    let queued = || {
-        let start = step(TaskState::Failed, Trigger::AutoRetryAtLimit);
-        Event::StateChanged(start.with_retry(retry(None, Vec::new())))
-    };
-    let mut events = failed_check();
-    events.push(queued());
-    for (text, says) in texts(&events).iter().zip(by_nook) {
-        assert!(text.contains(says), "{text}");
-        assert!(text.contains("nobody has looked at it"), "{text}");
-    }
-
-    events.push(Event::RetryTakenOver(RetryTakenOver::default()));
-    let starts = step(TaskState::Queued, Trigger::SlotFreed);
-    events.push(Event::StateChanged(starts));
-    for (text, says) in texts(&events).iter().zip(by_the_user) {
-        assert!(text.contains(says), "{text}");
-        assert!(!text.contains("by itself"), "{text}");
-        assert!(!text.contains("nobody has looked at it"), "{text}");
-        assert!(text.contains("- unit exited with code 3"), "{text}");
-    }
-
-    // The next one is again one of Nook.
-    events.extend(started());
-    events.push(failed(Some(Failure::Agent)));
-    let start = step(TaskState::Error, Trigger::AutoRetry);
-    let start = start.with_retry(retry(None, Vec::new()));
-    events.push(Event::StateChanged(start));
-    for (text, says) in texts(&events).iter().zip(by_nook) {
-        assert!(text.contains(says), "{text}");
-    }
-}
-
 #[test]
 fn the_run_of_a_person_has_no_such_text() {
     let mut events = failed_check();
@@ -431,5 +384,21 @@ fn the_run_of_a_person_has_no_such_text() {
     assert_eq!(
         opening(&task.unwrap(), logs.path(), &recorded(events)),
         None
+    );
+}
+
+#[test]
+fn an_agent_that_begins_anew_in_a_retry_of_nook_knows_that_nobody_asked_for_it() {
+    let mut events = failed_check();
+    let start = step(TaskState::Failed, Trigger::AutoRetry).with_retry(retry(None, Vec::new()));
+    events.push(Event::StateChanged(start));
+    let task = Fixture::new().open().create_task(|_| created("nook/1"));
+    let logs = TempHome::new();
+    let opening = opening(&task.unwrap(), logs.path(), &recorded(events)).unwrap();
+    let says = "Nook retries task 1 by itself, because it stopped, and nobody has looked at it";
+    assert!(
+        opening.starts_anew.contains(says),
+        "{}",
+        opening.starts_anew
     );
 }

@@ -111,8 +111,6 @@ pub(crate) struct Facts {
     pub(crate) changed_settings: bool,
     /// Whether the agent of a fix would get something else to correct than failed gates.
     pub(crate) has_other_faults: bool,
-    /// Whether Nook has stopped the automatic retries of the project.
-    pub(crate) retries_stopped: bool,
     /// How many steps leads have taken for the task.
     pub(crate) had: usize,
 }
@@ -173,10 +171,6 @@ pub(crate) fn offered(needs: &NeedsYou, facts: Facts) -> Result<SmallStep, Strin
             runs_agent && facts.has_signals,
             "a person has to look at it in any case, such as at a protected file, a high risk, or a \
              note of its agent",
-        ),
-        (
-            runs_agent && facts.retries_stopped,
-            "Nook has stopped the automatic retries of the project, because too many failed",
         ),
         (
             step == SmallStep::Fix && facts.has_other_faults,

@@ -5,7 +5,6 @@
 use std::num::NonZeroUsize;
 
 use super::*;
-use crate::behind::Way;
 use crate::hold::{Hold, Limits};
 use crate::protocol::{Request, Response};
 use crate::queue::Reschedule;
@@ -261,7 +260,7 @@ async fn what_the_machine_lacks_is_told_only_if_that_is_the_reason_and_a_stopped
     fixture.assert_says(&both).await;
 }
 
-/// `nook task behind` says from the answer what becomes of each task that it changed.
+/// `nook task change` says from the answer what becomes of the task.
 #[tokio::test]
 async fn a_task_that_does_not_wait_for_a_dropped_one_anymore_says_what_its_closed_pull_request_means()
  {
@@ -277,29 +276,22 @@ async fn a_task_that_does_not_wait_for_a_dropped_one_anymore_says_what_its_close
         fixture.scheduler.stop(&project(), id(2)).await.unwrap();
         let dropped = fixture.scheduler.drop_task(project(), id(2), None);
         dropped.await.unwrap();
-        let plan = async |way, seen| {
-            let (project, task) = (project(), id(2));
-            let plan = Request::PlanBehind {
-                project,
-                task,
-                way,
-                seen,
-            };
-            asked(&fixture.scheduler, plan).await
+        let freed = Request::ChangeTask {
+            project: project(),
+            task: id(1),
+            change: Reschedule {
+                not_after: vec![id(2)],
+                ..Reschedule::default()
+            },
         };
-        let Response::Behind { behind, .. } = plan(None, None).await else {
-            panic!("nothing waits");
+        let Response::Task(changed) = asked(&fixture.scheduler, freed).await else {
+            panic!("the task was not changed");
         };
-        let changed = plan(Some(Way::DoNotWait), Some(behind)).await;
-        let Response::BehindChanged { tasks } = changed else {
-            panic!("the way was not taken: {changed:?}");
-        };
-        let said: Vec<_> = tasks
-            .iter()
-            .map(|it| (it.id, it.state, &*it.reason))
-            .collect();
         let reason = format!("waiting because {why}");
-        assert_eq!(said, [(id(1), TaskState::Queued, &*reason)]);
+        assert_eq!(
+            (changed.state, &*changed.reason),
+            (TaskState::Queued, &*reason)
+        );
     }
 }
 

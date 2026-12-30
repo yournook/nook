@@ -26,7 +26,7 @@ pub(super) struct Orphan {
     lead: LeadKey,
     record: Record,
     /// What may still run of the program.
-    pub(super) groups: Vec<Group>,
+    pub(super) group: Option<Group>,
 }
 
 /// The leads whose program ran, also those of projects and groups that are gone. A program that ran in
@@ -35,30 +35,28 @@ pub(super) fn find(nook: &NookDir, boot: Option<&str>) -> Vec<Orphan> {
     let records = Record::read_all(nook).into_iter();
     let orphans = records.filter_map(|(lead, record)| {
         let ran = record.talk.as_ref()?.process.as_ref()?;
-        let groups = groups_of(nook, &lead, ran, boot);
+        let group = group_of(nook, &lead, ran, boot);
         Some(Orphan {
             lead,
             record,
-            groups,
+            group,
         })
     });
     orphans.collect()
 }
 
-/// The process groups that the program of `lead` `ran` in, unless that was in another `boot`.
-fn groups_of(
+/// The process group that the program of `lead` `ran` in, unless that was in another `boot`.
+fn group_of(
     nook: &NookDir,
     lead: &LeadKey,
     ran: &ProcessGroupStarted,
     boot: Option<&str>,
-) -> Vec<Group> {
-    let here = Some(ran).filter(|it| boot.is_none_or(|boot| boot == it.boot_id));
+) -> Option<Group> {
+    let here = Some(ran).filter(|it| boot.is_none_or(|boot| boot == it.boot_id))?;
     // As the program has it in its environment.
     let dir = canonical(&nook.lead_runs_in(lead));
     // Its environment also has the number that a trial has, because it has none of a task.
-    let group = |leader| Group::new((NO_TASK, Step::Agent), leader, Whose::Trial, &dir);
-    let leaders = here.into_iter().flat_map(ProcessGroupStarted::leaders);
-    leaders.filter_map(group).collect()
+    Group::new((NO_TASK, Step::Agent), here.leader(), Whose::Trial, &dir)
 }
 
 /// Stops what is left of the program of `lead`, which `ran` there and is over as far as Nook knows, if
@@ -69,10 +67,10 @@ pub(crate) async fn stop_left(
     ran: &ProcessGroupStarted,
 ) -> Option<String> {
     let boot = boot_id().ok();
-    let mut left = groups_of(nook, lead, ran, boot.as_deref());
+    let mut left = group_of(nook, lead, ran, boot.as_deref());
     let time = StartTime::begin().to_stop();
     groups::stop(left.iter_mut().collect(), boot.is_some(), time).await;
-    left.iter().find_map(|group| group.still_runs(NO_TASK))
+    left?.still_runs(NO_TASK)
 }
 
 /// What may still run now of that program, as [`stop_left`] would say it. This stops nothing.
@@ -81,15 +79,15 @@ pub(crate) async fn look_left(
     lead: &LeadKey,
     ran: &ProcessGroupStarted,
 ) -> Option<String> {
-    let mut left = groups_of(nook, lead, ran, boot_id().ok().as_deref());
+    let mut left = group_of(nook, lead, ran, boot_id().ok().as_deref());
     groups::look_at(left.iter_mut().collect()).await;
-    left.iter().find_map(|group| group.still_runs(NO_TASK))
+    left?.still_runs(NO_TASK)
 }
 
 impl Orphan {
     /// Notes what a person is told with the next talk.
     pub(super) fn note(mut self, nook: &NookDir) {
-        let still_runs = { self.groups.iter() }.find_map(|group| group.still_runs(NO_TASK));
+        let still_runs = { self.group.as_ref() }.and_then(|group| group.still_runs(NO_TASK));
         tracing::warn!(
             lead = %self.lead,
             still_runs,

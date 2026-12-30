@@ -11,11 +11,10 @@ pub(crate) mod move_branch;
 pub(crate) mod plain;
 mod solve;
 pub(crate) mod take_in;
-mod take_in_task;
 
 use std::path::PathBuf;
 use std::pin::pin;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::task::spawn_blocking;
@@ -33,7 +32,6 @@ use crate::check::{self, CheckRun, EarlierChecks};
 use crate::commit;
 use crate::config::{self, LoadedConfig};
 use crate::conversation;
-use crate::during::{During, Source};
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{
@@ -52,8 +50,6 @@ use crate::recheck;
 use crate::refs;
 use crate::resume;
 use crate::retry::{self, Found};
-use crate::scheduler::Questions;
-use crate::scheduler::conflicts::{LookAfter, Looks};
 use crate::start::{Start, Starts, unrecorded};
 use crate::stop;
 use crate::store::{EventStore, Stores};
@@ -93,10 +89,6 @@ pub(crate) struct TaskRun<'a> {
     pub(crate) environment: Environment,
     /// The environment of the daemon alone, in which it talks to GitHub.
     pub(crate) daemon_environment: &'a Environment,
-    /// Hears that the agent has ended, and of new commits.
-    pub(crate) conflicts: &'a Looks,
-    /// Says how old the answers of GitHub about the pull requests are.
-    pub(crate) questions: &'a Mutex<Questions>,
 }
 
 /// What a run of the checks verifies, and what it compares the results with.
@@ -208,8 +200,6 @@ impl TaskRun<'_> {
         };
         // Not only right before the agent starts, because the setup works in the same worktree.
         self.ensure_may_start(store, task).await?;
-        // Also if the setup fails, which can have changed something too.
-        let look = self.conflicts.look_after(self.project, task.id, &watch);
         let ready = self.make_ready(store, task, &history, &loaded).await;
         // The setup can commit too. Who commits from now on is not from it, also if it failed.
         by_hand::left::note(store, &self.git_dir, task.id).await;
@@ -227,9 +217,8 @@ impl TaskRun<'_> {
             accounts: self.accounts,
             logs: &self.logs(task),
             hooks: self.hooks,
-            // These two are known once the repository was looked at.
+            // It is known once the repository was looked at.
             refs: &RefWatch::default(),
-            during: None,
             watch: &watch,
             look: agent::LOOK,
         };
@@ -246,7 +235,7 @@ impl TaskRun<'_> {
         let refs = self.changed_refs(&ended, &before).await?;
         let task = refs::record(store, ended, refs)?;
         if task.state == TaskState::Verifying {
-            let checks = self.verify(store, &task, around, before, (look, &watch));
+            let checks = self.verify(store, &task, around, before, &watch);
             Box::pin(checks).await?;
         }
         Ok(())
@@ -302,14 +291,10 @@ impl TaskRun<'_> {
             let Some((given, (before, environment))) = ready.await? else {
                 return Ok(None);
             };
-            let source = self.source(task, &before, base_commit, loaded);
-            let gates = &loaded.config.gates;
-            let during = During::new(gates, &self.environment, self.stores, self.line, source);
             let ready = Ready {
                 run: AgentRun {
                     environment: &environment,
                     refs: &before.heard,
-                    during: during.as_ref(),
                     ..run.clone()
                 },
                 given,
@@ -374,17 +359,16 @@ impl TaskRun<'_> {
         by_hand::start::ensure_may_start(store, &self.git_dir, base, task.id).await
     }
 
-    /// Commits what the agent of the Verifying `task` changed since `base_commit`, takes in another
-    /// task that is about to be merged and conflicts, or else the base branch, lets the agent solve a
-    /// conflict with that once, and runs the checks. `look` is dropped before anything else runs, and
-    /// `watch` watches the agent.
+    /// Commits what the agent of the Verifying `task` changed since `base_commit`, takes in the base
+    /// branch, lets the agent solve a conflict with that once, and runs the checks. `watch` watches the
+    /// agent.
     async fn verify(
         &self,
         store: &mut EventStore,
         task: &Task,
         around: Around<'_>,
         before: Before,
-        (look, watch): (LookAfter<'_>, &Watch),
+        watch: &Watch,
     ) -> Result<(), Error> {
         let Around {
             history,
@@ -394,19 +378,8 @@ impl TaskRun<'_> {
         } = around;
         let own = self.commit(store, task, base_commit, &loaded.config.worktree, &before);
         let own = own.await?;
-        let other = self.take_task_in(store, task, loaded, &before, (&own.0, &own.1));
-        if let Some(asked) = other.await? {
-            drop(look);
-            if asked.state != TaskState::Running {
-                return Ok(());
-            }
-            let solved = self.solve_and_check(store, &asked, around, before, watch);
-            return Box::pin(solved).await;
-        }
         let taken_in = self.take_base_in(store, task, loaded, &before, (&own.0, &own.1));
-        let taken_in = taken_in.await?;
-        drop(look);
-        let now = match taken_in {
+        let now = match taken_in.await? {
             TakenIn::Nothing => None,
             TakenIn::Merged(recorded, changes) => Some((recorded, changes)),
             TakenIn::Conflict(conflict) => {
@@ -452,23 +425,6 @@ impl TaskRun<'_> {
             .await
     }
 
-    /// What the gates before the end of the agent of `task` get their diff from.
-    fn source<'b>(
-        &self,
-        task: &Task,
-        before: &'b Before,
-        base_commit: &'b str,
-        loaded: &'b LoadedConfig,
-    ) -> Source<'b> {
-        Source {
-            git: &before.git,
-            settings: before.refs.settings(),
-            base_commit,
-            config: &loaded.config.worktree,
-            dir: self.nook.during(self.project, task.id, task.runs),
-        }
-    }
-
     /// Prepares the worktree of `task`, or sets it up again if an earlier run has prepared it.
     async fn make_ready(
         &self,
@@ -503,8 +459,7 @@ impl TaskRun<'_> {
         let goes_on = history.goes_on_in().is_some();
         if let Some(opening) = retry::opening::opening(task, &logs, events) {
             return Ok(if goes_on {
-                let if_gone = (!history.asks_if_gone()).then_some(opening.starts_anew);
-                (Some(opening.goes_on), if_gone)
+                (Some(opening.goes_on), Some(opening.starts_anew))
             } else {
                 (Some(opening.starts_anew), None)
             });
@@ -551,14 +506,12 @@ impl TaskRun<'_> {
             if self.bring_in(store, task, &before.git, update).await? {
                 let start = history.base_commit.as_deref().unwrap_or_default();
                 self.commit(store, task, start, config, &before).await?;
-                self.conflicts.look_at(self.project);
                 history = store.history(task.id)?;
             }
         } else if history.taken.is_some() {
             let config = &loaded.config.worktree;
             let start = history.base_commit.as_deref().unwrap_or_default();
             self.commit(store, task, start, config, &before).await?;
-            self.conflicts.look_at(self.project);
             history = store.history(task.id)?;
         }
         let (commit, changes) = recheck::verified(task.id, &history)?;
@@ -960,8 +913,7 @@ impl TaskRun<'_> {
         before: &Before,
     ) -> Result<(CommitRecorded, DiffSummary), Error> {
         let diff = self.diff(task);
-        let ends = (&**self.supervisor, self.interruption());
-        commit::run(ends, store, task, base_commit, config, &before.git, &diff).await
+        commit::run(store, task, base_commit, config, &before.git, &diff).await
     }
 
     /// Runs every check on `checked.commit`, which the worktree of the Verifying

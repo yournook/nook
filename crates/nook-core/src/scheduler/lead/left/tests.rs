@@ -203,7 +203,7 @@ async fn a_process_of_a_failed_start_that_may_still_run_stays_known() {
         started: None,
         mark: None,
     };
-    let process = ProcessGroupStarted::new(leader, "b007".to_owned(), None);
+    let process = ProcessGroupStarted::new(leader, "b007".to_owned());
     let mut record = it.record();
     record.begin_anew(2, vec![]);
     record.talk.as_mut().unwrap().process = Some(process.clone());
@@ -413,7 +413,7 @@ impl Forgotten {
             started,
             mark: None,
         };
-        let ran = ProcessGroupStarted::new(leader, boot_id().unwrap(), None);
+        let ran = ProcessGroupStarted::new(leader, boot_id().unwrap());
         it.rewrite_record(|record| {
             record["talk"]["process"] = serde_json::to_value(ran).unwrap();
         });

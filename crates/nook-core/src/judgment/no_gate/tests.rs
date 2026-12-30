@@ -23,7 +23,6 @@ fn only_a_task_without_a_gate_was_not_checked() {
             timeout: Duration::from_secs(1),
             on_fail: OnFail::Fail,
             exclusive: false,
-            during: false,
             file: ConfigFile::Home,
         });
         let config = &config;

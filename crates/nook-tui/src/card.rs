@@ -6,7 +6,6 @@ use std::time::SystemTime;
 use nook_client::clock::Now;
 pub(crate) use nook_client::text::age;
 use nook_client::text::{WAITS_FOR_YOU, next_start, next_start_within, quiet};
-use nook_core::conflicts::TaskConflicts;
 use nook_core::dependency;
 use nook_core::hold;
 use nook_core::note::NOTE_LEFT;
@@ -22,7 +21,6 @@ use crate::canvas::{THICK, THIN};
 use crate::motion::Mark;
 use crate::parts::{Look, columns};
 use crate::relations::{Relations, why_it_waits};
-use crate::retry_stop::{HELD, is_held};
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Ui};
@@ -238,11 +236,7 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
             let said: Vec<_> = { [note, not_started, no_resume, reason].into_iter() }
                 .flatten()
                 .collect();
-            let next = if is_held(overview) {
-                Some(HELD.to_owned())
-            } else {
-                overview.next_start().map(|next| next_start(next, now))
-            };
+            let next = overview.next_start().map(|next| next_start(next, now));
             let end = next.map_or_else(String::new, |next| format!(" · {next}"));
             return (said.join(" · "), end);
         }
@@ -254,7 +248,6 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
                 overview.stuck_behind(),
             ),
         },
-        TaskState::Queued if is_held(overview) => HELD.to_owned(),
         // Known now, while the reason is from when it was queued.
         TaskState::Queued => same_files(overview)
             .or_else(|| Some(overview.no_room.as_ref()?.reason.clone()))
@@ -272,45 +265,12 @@ const SHORTEST_BEFORE_QUIET: usize = 12;
 /// The [`reason`] in at most `room` columns, with the number of the pull request only if
 /// `names_pull_request`. The name of a gate is cut first, and what is at the end last. What
 /// a task waits for is said in fewer words.
-///
-/// What the task conflicts with is there too. It comes after whatever a person has to act on. If
-/// nobody has to and there is no room for both, it has the line for itself.
 pub(crate) fn fit_reason(
     overview: &Task,
     now: Now<'_>,
     room: usize,
     names_pull_request: bool,
 ) -> String {
-    let own = |room| fit_own_reason(overview, now, room, names_pull_request);
-    let known = overview.conflicts.as_deref();
-    let Some(hint) = known.and_then(TaskConflicts::hint) else {
-        return own(room);
-    };
-    let whole = own(usize::MAX);
-    // GitHub can have found the same.
-    if whole.contains(&hint) {
-        return own(room);
-    }
-    let is_last = overview.needs_person() || by_hand::note(overview).is_some();
-    let both = if is_last {
-        format!("{whole} · {hint}")
-    } else {
-        format!("{hint} · {whole}")
-    };
-    if width(&both) <= room {
-        both
-    } else if is_last {
-        own(room)
-    } else if width(&hint) <= room {
-        hint
-    } else {
-        // Which task it is says more than the words before it.
-        fit(&hint.replacen(" with ", ": ", 1), room)
-    }
-}
-
-/// The same without the conflicts.
-fn fit_own_reason(overview: &Task, now: Now<'_>, room: usize, names_pull_request: bool) -> String {
     let (mut text, end) = match overview.state {
         TaskState::Waiting
             if closed_in_queue(overview).is_none() && overview.open_conflict().is_none() =>
@@ -328,12 +288,10 @@ fn fit_own_reason(overview: &Task, now: Now<'_>, room: usize, names_pull_request
     let before = room.saturating_sub(width(&end));
     let is_cut = width(&text) > before;
     match end.strip_prefix(" · ") {
-        Some(end) if is_cut && before < SHORTEST_BEFORE_QUIET => {
-            match overview.next_start().filter(|_| !is_held(overview)) {
-                Some(next) => fit(&next_start_within(next, now, room), room),
-                None => fit(end, room),
-            }
-        }
+        Some(end) if is_cut && before < SHORTEST_BEFORE_QUIET => match overview.next_start() {
+            Some(next) => fit(&next_start_within(next, now, room), room),
+            None => fit(end, room),
+        },
         _ if before == 0 => fit(end.trim_start(), room),
         _ => fit(&text, before) + &end,
     }

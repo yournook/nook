@@ -1,5 +1,4 @@
-//! How much of what the failed gates printed the agent of an automatic retry gets, and one that
-//! is [sent back](crate::during) before it ends.
+//! How much of what the failed gates printed the agent of an automatic retry gets.
 //!
 //! Every gate is named, with the files that hold all of its output. The ends of the outputs share
 //! a limit: what a short one does not need goes to the longer ones, first among the gates and
@@ -29,10 +28,10 @@ const GAP: &str = "\n\n";
 
 /// The gates that did not pass in the last run of the checks. There is at least one.
 #[derive(Debug)]
-pub(crate) struct FailedGates(pub(crate) Vec<FailedGate>);
+pub(super) struct FailedGates(Vec<FailedGate>);
 
 #[derive(Debug)]
-pub(crate) struct FailedGate {
+struct FailedGate {
     /// Its name, how it ended, and where its output is.
     line: String,
     outputs: Vec<Output>,
@@ -66,7 +65,7 @@ impl FailedGates {
     }
 
     /// What the agent is told about them, in at most `room` bytes if the names alone fit.
-    pub(crate) fn text(&self, room: usize) -> String {
+    pub(super) fn text(&self, room: usize) -> String {
         let lines: Vec<&str> = self.0.iter().map(|gate| gate.line.as_str()).collect();
         let room = TOTAL_LIMIT.min(room.saturating_sub(lines.join(GAP).len()));
         let sizes: Vec<usize> = self.0.iter().map(FailedGate::size).collect();
@@ -85,7 +84,7 @@ impl FailedGates {
 impl FailedGate {
     /// Reads the end of what the gate `name` printed, which `ended` as that says. `files` have its
     /// standard output and error, if they are there.
-    pub(crate) fn read(name: &str, ended: &str, files: Option<[&Path; 2]>) -> Self {
+    fn read(name: &str, ended: &str, files: Option<[&Path; 2]>) -> Self {
         let line = conversation::gate(name, ended, files);
         let named = files.map(|[stdout, stderr]| [("output", stdout), ("error output", stderr)]);
         let mut outputs = Vec::new();

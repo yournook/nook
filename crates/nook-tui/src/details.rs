@@ -43,14 +43,12 @@ use crate::motion::Mark;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Reading, Results, Source, Wanted};
 use crate::rerun_ci;
-use crate::retry_stop::{HELD, WHAT_TO_DO, is_held};
 use crate::text::{fit, fit_end, fold, width};
 use crate::theme::Hue;
 use crate::then::Then;
 
 mod by_hand;
 mod closing;
-mod conflicts;
 mod history;
 mod kept_output;
 mod look_at;
@@ -147,8 +145,6 @@ enum ItemId {
     RefusedEarlier(u32),
     /// Every operation of the agent of a run.
     Operations(u32),
-    /// What became of the gates before the agent of a run ended.
-    GatesDuring(u32),
     /// Another task that this one depends on, or that needs it.
     Related(TaskId),
     /// An issue without a task that blocks that of the task.
@@ -159,8 +155,6 @@ enum ItemId {
     Rule(usize),
     /// Where the branch of the task started.
     Start,
-    /// What the task conflicts with.
-    Conflicts,
     /// What Nook has moved out of the worktree and does not delete.
     KeptOutput,
     /// Every stop and start.
@@ -893,7 +887,7 @@ impl Status {
         let more = Some(more).filter(|more| !more.is_empty());
         let results = details.reading.results.iter();
         let by_itself = results.flat_map(|results| results.details.began_again.clone());
-        let said = { new.into_iter().chain(more).chain(about) }.chain(held_as_well(overview));
+        let said = new.into_iter().chain(more).chain(about);
         let said: Vec<String> = said.chain(retries(overview)).chain(by_itself).collect();
         let (name, next) = name_and_next(overview);
         let is_put_off = found.filter(|_| overview.next_start().is_none());
@@ -910,27 +904,19 @@ impl Status {
     }
 }
 
-/// How many automatic retries a task had that has stopped or whose next one is held back, and why
-/// no more come, once there is something to say about them.
+/// How many automatic retries a task had that has stopped, and why no more come, once there is
+/// something to say about them.
 fn retries(overview: &Task) -> Option<String> {
     let has_stopped = matches!(overview.state, TaskState::Failed | TaskState::Error);
-    let report = { overview.retries.report() }.filter(|_| has_stopped || is_held(overview))?;
+    let report = { overview.retries.report() }.filter(|_| has_stopped)?;
     let is_new = report.had == 0 && report.same_gate.is_none();
     (!is_new).then(|| format!("retries: {}", report.describe()))
-}
-
-/// That the retry of a task is held back, where its reason is about the tasks that it waits for.
-fn held_as_well(overview: &Task) -> Option<String> {
-    let is_so = overview.state == TaskState::Waiting && is_held(overview);
-    is_so.then(|| HELD.to_owned())
 }
 
 /// How it is called where a task stands, and what comes next, in a few words. What comes next for a
 /// task that needs the user is what [`Then`] says. The text is for [`fill`].
 fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
-    let again = if is_held(overview) {
-        WHAT_TO_DO
-    } else if overview.next_start().is_some() {
+    let again = if overview.next_start().is_some() {
         "next: the agent, by itself"
     } else {
         ""
@@ -943,8 +929,6 @@ fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
         }
         TaskState::Queued if closed.is_some() => ("queued", "next: the agent, or a rule drops it"),
         TaskState::Waiting if overview.needs_person() => ("stuck", ""),
-        TaskState::Waiting if is_held(overview) => ("waiting", WHAT_TO_DO),
-        TaskState::Queued if is_held(overview) => ("queued", WHAT_TO_DO),
         TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
         TaskState::Queued => ("queued", "next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, ""),

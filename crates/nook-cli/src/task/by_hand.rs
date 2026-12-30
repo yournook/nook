@@ -4,8 +4,7 @@
 use nook_client::by_hand::{lost_commits, new_commits};
 use nook_core::by_hand::ByHand;
 
-use super::behind::confirm;
-use crate::terminal::print;
+use crate::terminal::{confirm, print};
 
 /// How many commits of each kind are named. `nook status` names more.
 const MOST: usize = 10;

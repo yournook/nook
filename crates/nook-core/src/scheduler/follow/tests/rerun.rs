@@ -8,7 +8,6 @@ use crate::event::Event;
 use crate::fix::Fault;
 use crate::prompt::{Expected, NewPrompt, PromptEdit};
 use crate::pull_request::{JobEnded, RerunAnswer};
-use crate::scheduler::fixture::until_retry_fails;
 
 const ASKED: &str = "checks_run_again";
 const REFUSED: &str = "checks_not_run_again";
@@ -349,8 +348,7 @@ async fn a_planned_retry_and_the_text_for_it_stay_when_the_checks_run_again() {
         starts.wait_until_over(&project(), id(1)).unwrap();
         starts.start_planned(&project(), id(1), planned, SystemTime::now());
     };
-    let started = async { spawn_blocking(start).await.unwrap() };
-    until_retry_fails(&scheduler, started).await;
+    spawn_blocking(start).await.unwrap();
     scheduler.wait(&project(), id(1)).await.unwrap();
     let events = fixture.store().events(id(1)).unwrap().into_iter().rev();
     let mut texts = events.filter_map(|recorded| match recorded.event {

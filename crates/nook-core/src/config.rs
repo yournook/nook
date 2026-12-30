@@ -295,9 +295,6 @@ pub struct Gate {
     /// Whether the check runs only while no other exclusive one does, in any
     /// project of the daemon.
     pub exclusive: bool,
-    /// Whether the check also runs when the agent is about to end, see [`crate::during`].
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub during: bool,
     /// The file that the entry is from.
     pub file: ConfigFile,
 }

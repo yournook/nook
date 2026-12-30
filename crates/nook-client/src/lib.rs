@@ -5,7 +5,6 @@
 
 pub mod by_hand;
 pub mod clock;
-pub mod conflicts;
 mod hint;
 pub mod history;
 pub mod lead;

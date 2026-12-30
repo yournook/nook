@@ -45,9 +45,8 @@ The numbers go from the top. A group, or a project in no group, has one digit. A
 | `e` | On a project, its name and its group. On a group, the name of the group |
 | `D` | On a group, removes only the group. Its projects stay in Nook, with their tasks |
 | `s` | [Stops](projects.md#stopping) one project. Choose it first, because a group cannot be stopped |
-| `r` | Allows [the automatic retries](stopped-retries.md) of one project again. Choose it first too |
 
-A group that is folded has the marks of its projects: `●`, `!`, `■`, and `□`. While the board of one of its projects is shown, the projects are listed.
+A group that is folded has the marks of its projects: `●`, `!`, and `■`. While the board of one of its projects is shown, the projects are listed.
 
 **From the board, hold `ctrl` while you type the number**, and you do not have to go to the list first. `ctrl+1` shows the board of group `1` at once, and `ctrl+2` within 2 seconds goes on to project `12`. Hold `ctrl` for both digits: without it, a digit on the board begins the number of a task. [Not every terminal reports these keys](../terminal-ui.md#what-depends-on-the-terminal). `ctrl+p` and then the number, such as `1` `2`, works in all of them.
 
@@ -96,7 +95,7 @@ The board has the tasks of all projects of the group, and each card names its pr
 - **What you do to a card goes to its project.** The title of each dialog names it.
 - **A new task needs a project.** The dialog has a row for it, which begins with the project of the chosen card. `tab` goes to the row, and `←` and `→` choose another project. The agents, the issues, and the tasks to wait for are those of the project. If the project does not have the agent that you marked, the dialog says which one is taken instead before anything starts. If you marked issues of two projects, the tasks of the chosen one start first, and the dialog opens again for the other. After that, you see the task that you started, or your conversation with it.
 - `tab`, the search, the closed tasks, and the numbers in the first row are about all projects of the group.
-- If a project of the group is stopped, or not followed, the second row names it. A project whose [automatic retries are stopped](stopped-retries.md) is named there too, or in the row below if there is something to say about both.
+- If a project of the group is stopped, or not followed, the second row names it.
 
 ## On the command line
 

@@ -459,7 +459,7 @@ fn a_turn_begins_and_ends_with_the_lead_itself_and_not_with_an_agent_of_it() {
     };
     for (event, said) in [
         ("UserPromptSubmit", Said::Prompted),
-        ("Stop", Said::Ends { last_message: None }),
+        ("Stop", Said::Ends),
         ("Interrupt", Said::Interrupted),
     ] {
         let of_lead = hears(event, None);

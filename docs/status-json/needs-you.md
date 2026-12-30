@@ -92,7 +92,6 @@ Each item of `actions`:
 | `rerun_ci` | `nook task rerun-ci` |
 | `open_pull_request` | `nook task pr` |
 | `change` | `nook task change`, with what the task no longer waits for |
-| `behind` | `nook task behind`, for the task that was given up |
 | `attach` | `nook task attach` |
 | `clean` | `nook task clean` |
 | `drop` | `nook task drop`, always the last one. For `not_closed`, it is left out if the `detail` names something about the worktree or the branch, because that is in its way too. It is there if the `detail` is about what was merged: Nook cannot tell whether the commit of the task was, or the pull request had a commit that the task does not have anymore. Nook looks at the worktree only after that, so a drop can still be refused because of it. |

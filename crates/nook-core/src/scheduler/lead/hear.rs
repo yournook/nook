@@ -60,15 +60,15 @@ type SoFar = Mutex<Option<String>>;
 
 impl Scheduler {
     /// Takes in what the agent with the hook secret `secret` tells, and answers it: a lead, or that
-    /// of a task as [`hear_agent`](Self::hear_agent) does.
+    /// of a task as [`Hooks::hear`](crate::operation::Hooks::hear) does.
     ///
     /// # Errors
     ///
     /// Fails if no agent that runs now has this secret.
     pub(crate) async fn hear(&self, secret: String, message: Message) -> Result<Response, Error> {
         let Some((lead, seat, program)) = self.0.leads.with_secret(&secret) else {
-            let answer = self.hear_agent(secret, message).await?;
-            return Ok(Response::OperationAnswered(answer));
+            let answer = self.blocking(move |this| this.hooks().hear(&secret, message));
+            return Ok(Response::OperationAnswered(answer.await?));
         };
         let heard = program.hear(&message).ok_or_else(unknown_secret)?;
         if let Some((wake, listed)) = heard.broken_off {
@@ -114,7 +114,7 @@ impl Scheduler {
                 };
                 return Ok(Response::PromptAnswered { text });
             }
-            Said::Ends { .. } => {
+            Said::Ends => {
                 // Without it, the program is over, and whoever ran it looks at the copies.
                 if let Some(alone) = alone_with(&seat, &program).await {
                     self.blocking(move |this| {

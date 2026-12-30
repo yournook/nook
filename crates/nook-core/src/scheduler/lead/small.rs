@@ -44,7 +44,6 @@ use crate::project::{ProjectName, Registry};
 use crate::reach::Reached;
 use crate::scheduler::fix::{Confirmed, by_the_user};
 use crate::scheduler::retry::retry_by_the_user;
-use crate::scheduler::retry_stop::Asked;
 use crate::scheduler::run_again::{Again, GoesOn};
 use crate::status::{self, TaskDetails};
 use crate::store::EventStore;
@@ -258,14 +257,10 @@ impl Scheduler {
         self.ensure_git(&load_project(&self.0.nook, project)?.1.config)?;
         match step {
             SmallStep::Retry => {
-                self.run_again_if_over(project, id, |task, history, store, config| {
+                self.run_again_if_over(project, id, |task, history, _, config| {
                     ensure_as_seen(task, history, acted.seen)?;
-                    let asked = Asked::of(store, task, history)?;
-                    if asked.is_held {
-                        return Err(Error::other(format!("task {id} waits in the queue")));
-                    }
                     // It is told everything that the person asked for, and not only the first prompt.
-                    retry_by_the_user(asked, config, None, None, GoesOn::Anew).map(by_lead)
+                    retry_by_the_user(task, history, config, None, None, GoesOn::Anew).map(by_lead)
                 })?;
             }
             SmallStep::Fix => {
@@ -343,7 +338,6 @@ impl Scheduler {
             })?;
             let facts = Facts {
                 has_signals: self.has_signals(project, &task, &history),
-                retries_stopped: store.retry_stop()?.is_some(),
                 ..Facts::of(&task, &history, &details)
             };
             return Ok(Looked {

@@ -15,7 +15,6 @@
 //! What a feature records is next to the data of its events, in the `event.rs` of the
 //! feature.
 
-mod change_all;
 mod connection;
 mod create_all;
 mod first_end;
@@ -27,12 +26,10 @@ pub(crate) mod lead_acts;
 mod project_history;
 mod readable;
 mod refs_read;
-mod retry_stop;
 mod stop;
-mod take_in_task;
 mod timeline;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{DirBuilder, OpenOptions};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -56,16 +53,13 @@ use crate::event::{
     BlockersChanged, Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis,
 };
 use crate::hold::{self, Hold, Limits};
-use crate::next_start::StartReason;
 use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
-use crate::project_history::RetryStops;
 use crate::protocol::Snapshot;
 use crate::pull_request::PullRequestStatus;
 use crate::queue::{self, PrioritySource, Reschedule};
 use crate::recovery::kept::Kept;
-use crate::retry_stop::Streak;
 use crate::stop::{Stop, lets_start};
 use crate::task::fold::{fold, fold_unarranged};
 use crate::task::{Task, TaskId, TaskState};
@@ -271,17 +265,10 @@ struct Folded {
     tasks: BTreeMap<TaskId, Task>,
     /// Why the project is stopped, if it is.
     stop: Option<Stop>,
-    /// Its automatic retries that failed in a row.
-    streak: Streak,
-    /// When those were stopped and allowed again.
-    retry_stops: RetryStops,
     /// Who stopped these tasks since this daemon runs, also if the database could not
     /// [keep](EventStore::keep_stop) that, until their runs have ended. Nothing
     /// else of what is kept is in here.
     stopped: BTreeMap<TaskId, Kept>,
-    /// The tasks whose current runs [failed](EventStore::note_failed) before somebody stopped them,
-    /// until that is recorded.
-    failed: BTreeSet<TaskId>,
     /// How the last step of these tasks ended, if the database could not
     /// [keep](EventStore::keep_end) that, until it is recorded.
     ended: BTreeMap<TaskId, StateChanged>,
@@ -313,26 +300,14 @@ impl Folded {
     }
 
     /// Fails if the project is stopped and an agent or a gate would run because of one of the
-    /// `events`, or if its automatic retries are and one of them begins one.
+    /// `events`.
     fn ensure_may_start(&self, events: &[Event]) -> Result<(), Error> {
         match &self.stop {
             Some(stop) if events.iter().any(lets_start) => {
-                return Err(Error::ProjectStopped { stop: stop.clone() });
+                Err(Error::ProjectStopped { stop: stop.clone() })
             }
-            _ => {}
-        }
-        let begins_retry =
-            |event: &Event| matches!(event, Event::StateChanged(change) if change.auto_retry);
-        match self.streak.stop() {
-            Some(stop) if events.iter().any(begins_retry) => Err(Error::RetriesStopped { stop }),
             _ => Ok(()),
         }
-    }
-
-    /// Whether `task` waits in the queue for an automatic retry that does not start, because those
-    /// of the project are stopped.
-    pub(crate) fn is_held_retry(&self, task: &Task) -> bool {
-        self.streak.stop().is_some() && task.queued_by() == Some(StartReason::AutoRetry)
     }
 
     /// Takes in the events that the query `sql` selects with `params`, which come after the
@@ -366,14 +341,7 @@ impl Folded {
         self.last = Some((stored.seq, stored.recorded_at));
         self.last_task = self.last_task.max(Some(stored.task));
         match stored.read(path) {
-            Ok(recorded) => {
-                let before = self.tasks.get(&recorded.task);
-                let stop = self.streak.stop();
-                self.streak.take(before, &recorded);
-                let at = recorded.recorded_at;
-                self.retry_stops.take(stop, self.streak.stop(), at);
-                fold_unarranged(&mut self.tasks, &recorded)
-            }
+            Ok(recorded) => fold_unarranged(&mut self.tasks, &recorded),
             Err(error) => {
                 tracing::error!(task = %stored.task, error = describe(&error), "left out an event");
                 let task = self.tasks.get_mut(&stored.task);
@@ -436,7 +404,6 @@ impl Folded {
             .filter(|task| task.talks || (is_free && task.same_files().is_empty()))
             .filter(|task| self.is_met(&task.after, &task.blocked_by))
             .filter(|task| !task.held_by_rule(&limits.no_rule))
-            .filter(|task| !self.is_held_retry(task))
             .min_by_key(|task| queue::rank(task))
     }
 
@@ -662,7 +629,6 @@ impl EventStore {
         if is_over {
             let mut folded = lock(&self.folded);
             folded.stopped.remove(&id);
-            folded.failed.remove(&id);
             folded.ended.remove(&id);
         }
         self.recorded.send_replace(());
@@ -1019,9 +985,7 @@ impl EventStore {
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub(crate) fn no_room(&self, limits: &Limits) -> Result<Option<Hold>, Error> {
         let folded = self.folded()?;
-        let needs_none = |task: &Task| {
-            task.talks || task.held_by_rule(&limits.no_rule) || folded.is_held_retry(task)
-        };
+        let needs_none = |task: &Task| task.talks || task.held_by_rule(&limits.no_rule);
         if folded.stop.is_some() || folded.queued().all(needs_none) {
             return Ok(None);
         }
@@ -1142,10 +1106,6 @@ impl EventStore {
     pub(crate) fn hold(&self, limits: &Limits, id: TaskId) -> Result<Option<Hold>, Error> {
         let folded = self.folded()?;
         let task = folded.task(id)?;
-        if folded.is_held_retry(task) {
-            // It stays also once the project is started and a slot is free.
-            return Ok(Some(Hold::Retries));
-        }
         let hold = folded.hold(limits, Some(id), &task.scope);
         // A stop is all that holds back a conversation.
         Ok(hold.filter(|hold| !task.talks || *hold == Hold::Stopped))

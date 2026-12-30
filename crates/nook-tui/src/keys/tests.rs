@@ -3,7 +3,6 @@ use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
-use nook_core::conflicts::{Conflict, FoundConflicts, LookedTask};
 use nook_core::protocol::Response;
 use nook_core::task::{Task, TaskState};
 use nook_core::ui_settings::{InUse, Look, Setting};
@@ -11,7 +10,6 @@ use ratatui::crossterm::event::{Event, MediaKeyCode};
 use ratatui::layout::Position;
 
 use super::{command, label, name, named, pair, *};
-use crate::app::Update;
 use crate::fixtures::*;
 use crate::help::Topic;
 use crate::menu::tests::screens;
@@ -118,9 +116,6 @@ fn everywhere() -> Vec<(String, App)> {
     all.push(("the board of a group".to_owned(), group.clone()));
     press(&mut group, control('p'));
     all.push(("a group in the list".to_owned(), group));
-    let mut lists = retry_stop_screens(Scheme::Plain, SIZE).into_iter();
-    let (name, stopped) = lists.find(|it| it.0 == "retries-stopped-list").unwrap();
-    all.push((name.to_owned(), stopped));
     // What only such a task has.
     for (name, overview) in [
         ("a note", with_a_note().0),
@@ -655,7 +650,7 @@ fn what_a_text_names_instead_of_a_key_is_a_command() {
             assert_eq!(seen(&by_command), seen(&by_key), "{command}");
         }
     }
-    assert_eq!(found, 21);
+    assert_eq!(found, 20);
 }
 
 /// `docs/terminal-ui/keys.md#change-the-keys`
@@ -1062,7 +1057,7 @@ fn during_a_search_a_new_task_is_in_the_list_only_with_a_key_of_its_own() {
 /// What is said after something was done tells the keys that go on from there.
 #[test]
 fn a_message_names_the_keys_in_use() {
-    let lines = "talk = \"f1\"\nclosed = \"f2\"\nfind = \"f3\"\nbehind = \"f4\"\n";
+    let lines = "talk = \"f1\"\nclosed = \"f2\"\nfind = \"f3\"\n";
     let said = |lines: &str| {
         let keys = keys(lines);
         [
@@ -1241,60 +1236,22 @@ fn the_terminal_of_an_agent_names_the_key_that_types() {
     }
 }
 
-/// These texts are open while the file changes.
+/// This text is open while the file changes.
 #[test]
-fn the_text_about_another_task_and_about_a_conflict_names_the_key_in_use_at_once() {
-    let in_conflict = conflicting_with_base(TaskState::NeedsReview);
-    let found = FoundConflicts {
-        looked_at: None,
-        base: "main".to_owned(),
-        tasks: vec![LookedTask {
-            task: in_conflict.id,
-            commit: in_conflict.commit.clone(),
-        }],
-        conflicts: vec![Conflict {
-            task: in_conflict.id,
-            with: None,
-            files: vec!["src/api.rs".to_owned()],
-            more_files: 0,
-        }],
-        not_known: Vec::new(),
+fn the_text_about_another_task_names_the_key_in_use_at_once() {
+    let mut app = related_details(Scheme::Plain, 5);
+    let shows = |app: &mut App, key: &str| {
+        app.settle_details();
+        in_one_line(&screen(app, SIZE)).contains(&format!(" {key} opens task"))
     };
-    let mut conflict = app(Scheme::Plain, vec![in_conflict.clone()]);
-    from_daemon(&mut conflict, Update::Message(Response::Conflicts(found)));
-    render(&mut conflict, SIZE.0, SIZE.1);
-    press(&mut conflict, KeyCode::Enter);
-    conflict.settle_details();
-    give_results(&mut conflict, results(&in_conflict));
-    for (mut app, action, default, does) in [
-        (
-            related_details(Scheme::Plain, 5),
-            KeyAction::Open,
-            "enter",
-            "opens task",
-        ),
-        (
-            conflict,
-            KeyAction::Fix,
-            "f",
-            "lets the agent of this task solve it.",
-        ),
-    ] {
-        let verb = action.verb();
-        let shows = |app: &mut App, key: &str| {
-            app.settle_details();
-            in_one_line(&screen(app, SIZE)).contains(&format!(" {key} {does}"))
-        };
-        for _ in 0..20 {
-            if !shows(&mut app, default) {
-                type_keys(&mut app, "j");
-            }
+    for _ in 0..20 {
+        if !shows(&mut app, "enter") {
+            type_keys(&mut app, "j");
         }
-        let is_shown = shows(&mut app, default);
-        assert!(is_shown, "{verb}: {}", screen(&mut app, SIZE));
-        save(&mut app, &format!("[keys.details]\n{verb} = \"y\"\n"));
-        assert!(shows(&mut app, "y") && !shows(&mut app, default), "{verb}");
     }
+    assert!(shows(&mut app, "enter"), "{}", screen(&mut app, SIZE));
+    save(&mut app, "[keys.details]\nopen = \"y\"\n");
+    assert!(shows(&mut app, "y") && !shows(&mut app, "enter"));
 }
 
 /// The conversation with an agent, or with the lead of a group, beside which the keys are Nook's.

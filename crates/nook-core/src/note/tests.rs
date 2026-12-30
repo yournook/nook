@@ -3,11 +3,8 @@ use std::path::PathBuf;
 
 use nook_test_support::TempHome;
 
-use super::{
-    FORM, LastMessage, MESSAGE_LIMIT, NOTE_LIMIT, before_sent_back, find, last_message, read,
-    with_form,
-};
-use crate::event::{AgentNote, AgentSentBack, Decider, Decision, Event, StateChanged, Verdict};
+use super::{FORM, LastMessage, MESSAGE_LIMIT, find, last_message, read, with_form};
+use crate::event::{AgentNote, Decider, Decision, Event, StateChanged, Verdict};
 use crate::store::fixture::{self, note, recorded};
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
@@ -157,60 +154,16 @@ fn a_note_says_if_it_was_cut_or_is_a_guess() {
     }
 }
 
+/// The agent can leave another one after it has solved a conflict.
 #[test]
-fn a_note_from_before_the_agent_was_sent_back_says_so() {
-    let caveat = |message: &str| before_sent_back(message).unwrap().caveat().unwrap();
-    let before = "the agent left it before Nook sent it back to its work";
-    assert_eq!(caveat("<nook-note>\na\n</nook-note>"), before);
-    let guess = caveat("<nook-note>\na");
-    assert!(guess.starts_with(&format!("{before}; ")), "{guess}");
-    assert!(guess.ends_with("this is a guess"), "{guess}");
-    // No log has the rest.
-    let cut = caveat(&format!(
-        "<nook-note>\n{}\n</nook-note>",
-        "x".repeat(NOTE_LIMIT + 1)
-    ));
-    assert_eq!(
-        cut,
-        format!("{before}; cut here, Nook did not keep the rest")
-    );
-}
-
-#[test]
-fn a_note_from_before_the_agent_was_sent_back_has_the_limits_of_every_note() {
-    let form = "Done.\n<nook-note>\na\u{1b}[1m\u{7}\n\tb\n</nook-note>";
-    let expected = AgentNote {
-        before_sent_back: true,
-        ..note("a\n    b")
-    };
-    assert_eq!(before_sent_back(form), Some(expected));
-    assert_eq!(before_sent_back("Done."), None);
-    let far = format!("{form}\n{}", "x".repeat(MESSAGE_LIMIT));
-    assert_eq!(before_sent_back(&far), None);
-}
-
-#[test]
-fn the_last_note_of_a_run_counts_and_one_that_was_kept_counts_without_another() {
-    let sent = |kept: Option<&str>| {
-        Event::AgentSentBack(AgentSentBack {
-            gates: vec!["fmt".to_owned()],
-            note: kept.map(note),
-        })
-    };
-    let left = |text: &str| Event::NoteLeft(note(text));
-    for (events, expected) in [
-        (vec![sent(Some("a")), sent(None)], "a"),
-        (vec![sent(Some("a")), sent(Some("b"))], "b"),
-        (vec![sent(Some("a")), left("c")], "c"),
-    ] {
-        let created = Event::TaskCreated(fixture::created("nook/1"));
-        let events = recorded([created].into_iter().chain(events));
-        // The board shows its first line.
-        let task = { events.iter() }.fold(None, Task::after);
-        assert_eq!(task.unwrap().note.as_deref(), Some(expected));
-        let history = History::read(events);
-        assert_eq!(history.unread_notes, [(1, note(expected))]);
-    }
+fn the_last_note_of_a_run_counts() {
+    let created = Event::TaskCreated(fixture::created("nook/1"));
+    let left = ["a", "b"].map(|text| Event::NoteLeft(note(text)));
+    let events = recorded([created].into_iter().chain(left));
+    // The board shows its first line.
+    let task = { events.iter() }.fold(None, Task::after);
+    assert_eq!(task.unwrap().note.as_deref(), Some("b"));
+    assert_eq!(History::read(events).unread_notes, [(1, note("b"))]);
 }
 
 #[test]

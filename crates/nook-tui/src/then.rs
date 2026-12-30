@@ -32,8 +32,6 @@ pub(crate) enum By {
     Act(Action),
     /// The conversation with the agent.
     Talk,
-    /// The dialog about the tasks behind one that was given up.
-    Behind,
     /// A merge that is not possible now.
     NoMerge,
     /// The page on GitHub.
@@ -56,7 +54,6 @@ impl By {
             ActionKind::RerunCi => Self::Act(Action::RerunCi),
             ActionKind::OpenPullRequest => Self::Act(Action::PullRequest),
             ActionKind::Change => Self::Act(Action::Change),
-            ActionKind::Behind => Self::Behind,
             ActionKind::Drop => Self::Act(Action::Drop),
             ActionKind::CorrectOther
             | ActionKind::CorrectSettings
@@ -75,7 +72,6 @@ impl By {
                 .filter(|it| it.is_possible(overview))
                 .map(Self::Act),
             Self::Talk => talk::is_possible(overview).then_some(self),
-            Self::Behind => (!overview.stuck_behind().is_empty()).then_some(self),
             Self::NoMerge | Self::Page | Self::Hand => Some(self),
         }
     }
@@ -98,14 +94,6 @@ impl By {
             Self::Talk => (
                 both(KeyAction::Talk, "Talk to the agent", "talk"),
                 Hue::Mauve,
-            ),
-            Self::Behind => (
-                both(
-                    KeyAction::Behind,
-                    "Plan what is stuck",
-                    "plan what is stuck",
-                ),
-                Hue::Blue,
             ),
             Self::NoMerge => {
                 let button = |is_small| Action::waiting_merge(overview, is_small, keys);

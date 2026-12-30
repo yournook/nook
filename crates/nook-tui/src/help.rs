@@ -139,12 +139,7 @@ const PROJECTS: Page = Page {
             says("●", "Needs you, and you have not looked."),
             says("+2", "Tasks that need you elsewhere."),
             colored("!", "No connection. The numbers are old.", Hue::Red),
-            // The page has no row left for a key that is only there after `□`.
-            colored(
-                "■ □",
-                "Stopped (<stop_project>), only its retries (<allow_retries>).",
-                Hue::Yellow,
-            ),
+            colored("■", "Stopped. <stop_project> starts it again.", Hue::Yellow),
         ],
         &[
             says(

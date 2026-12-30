@@ -150,7 +150,6 @@ The last column says in which tables a name can be besides `[keys.board]`, which
 | `asked` | `o` | what the task was asked | board, details, closed, talk |
 | `page` | `O` | open the pull request or the issue on GitHub | board, details, closed, talk |
 | `issue_from_note` | `I` | open an issue from the note | board, details, closed, talk |
-| `behind` | `B` | plan what is stuck behind the task | board, details, closed, talk |
 | `approve` | `a` | approve | board, details, closed, talk |
 | `reject` | `r` | reject | board, details, closed, talk |
 | `stop` | `s` | stop the run, or a planned resume | board, details, closed, talk |
@@ -173,7 +172,6 @@ The last column says in which tables a name can be besides `[keys.board]`, which
 | `add_project` | `n` | add a project | projects |
 | `edit_project` | `e` | change the name and the group | projects |
 | `stop_project` | `s` | stop the project, or start it again | projects |
-| `allow_retries` | `r` | allow the retries of the project again | projects |
 | `fold` | `z` | fold or unfold the group | projects |
 | `remove_project` | `D` | remove the project or the group | projects |
 

@@ -11,8 +11,8 @@ use crate::{history, status, terminal};
 
 /// Print when and why a project was stopped and started again.
 ///
-/// One line for each time that you or Nook stopped the project, that you started it,
-/// and that its automatic retries were stopped and allowed again, the oldest first.
+/// One line for each time that you or Nook stopped the project and that you started it,
+/// the oldest first.
 /// `nook status` shows whether the project is stopped now.
 ///
 /// The times are those of this machine. A line with the day comes first if that is

@@ -7,7 +7,7 @@ use std::time::SystemTime;
 use nook_client::text::{age, one_line};
 use nook_core::dependency::{self, Blocker, Holder};
 use nook_core::event::StartConflict;
-use nook_core::hold::{self, Hold};
+use nook_core::hold;
 use nook_core::pull_request::ClosedInQueue;
 use nook_core::queue::{Next, Priority};
 use nook_core::status::TaskReport;
@@ -51,9 +51,7 @@ pub(crate) fn by_closing(task: &TaskReport) -> Option<(ClosedInQueue, String)> {
 /// What keeps this one from starting when it is its turn, so that others start before it.
 fn held_by(task: &TaskReport) -> Option<String> {
     let closed = by_closing(task).map(|(_, why)| why);
-    let retries = task.starts.retry_stop.map(|_| Hold::Retries.to_string());
-    let held = closed.or(retries);
-    held.or_else(|| Some(task.turn.as_ref()?.same_files_hold()?.to_string()))
+    closed.or_else(|| Some(task.turn.as_ref()?.same_files_hold()?.to_string()))
 }
 
 /// Whether Nook could not drop the task by a rule, so that it never starts by itself.

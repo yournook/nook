@@ -32,7 +32,6 @@ pub(crate) fn agent_run(run: u32, agent: &str, prompt: &str, whole: &str) -> Age
         issue: None,
         session: None,
         operations: Operations::default(),
-        gates_during: None,
     }
 }
 

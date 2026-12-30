@@ -14,7 +14,6 @@ use serde::{Deserialize, Serialize};
 use crate::event::{StartFailed, unix_millis};
 use crate::limit_wait::NoResume;
 use crate::retry::auto::AutoRetryReport;
-use crate::retry_stop::RetryStop;
 use crate::task::Task;
 
 /// The next start of a task that Nook has planned.
@@ -54,11 +53,6 @@ pub struct StartReport {
     /// Why it let the task wait for its start, if it did so by itself and the task still waits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub queued_by: Option<StartReason>,
-    /// Why the automatic retry that comes next does not start, if those of the project are
-    /// stopped. The other fields are then as if they were not. It comes from the other tasks, so
-    /// it is [added](crate::scheduler::Scheduler::tell_why_now) to each answer of the daemon.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub retry_stop: Option<RetryStop>,
 }
 
 impl StartReport {
@@ -69,7 +63,6 @@ impl StartReport {
             start_failed: task.start_failed.clone(),
             no_resume: task.no_resume(),
             queued_by: task.queued_by(),
-            retry_stop: None,
         }
     }
 }
@@ -116,10 +109,10 @@ impl Task {
         self.retries.next(self.state_since).or(resume)
     }
 
-    /// Whether Nook began the last run of the task by itself, and no person has taken that over, or
-    /// whether a lead began the one that has not ended yet.
+    /// Whether Nook began the last run of the task by itself, or whether a lead began the one that
+    /// has not ended yet.
     pub(crate) fn is_begun_by_nook(&self) -> bool {
-        self.retries.began_last() || self.limit_wait.began_by_itself() || self.retries.by_lead()
+        self.retries.began_last() || self.limit_wait.began_last() || self.retries.by_lead()
     }
 
     /// Why Nook let the task wait for its start, if it did so by itself and the task still waits.

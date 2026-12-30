@@ -3,8 +3,6 @@
 //! [`recover_within`](crate::recovery::recover_within) decides that, and has recorded it. The task
 //! has had its slot all along, so nothing holds it back now.
 
-use std::future::pending;
-
 use super::Scheduler;
 use crate::Error;
 use crate::config::load_project;
@@ -49,8 +47,7 @@ impl Scheduler {
         let this = self.clone();
         let end = async move {
             let failure = "could not record that the checks did not start";
-            // Nothing runs that somebody could stop.
-            let recorded = this.end_with_error((&project, id), &why, failure, pending());
+            let recorded = this.end_with_error((&project, id), &why, failure);
             if let Err(error) = recorded.await {
                 tracing::error!(
                     project = project.as_str(),

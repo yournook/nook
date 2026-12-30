@@ -170,8 +170,7 @@ If the command fails, for example because the task does not exist, it prints not
   ],
   "next": null,
   "issues": null,
-  "stop": null,
-  "retry_stop": null
+  "stop": null
 }
 ```
 
@@ -188,7 +187,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `waiting_check` | object or null | The check of a `verifying` task that waits because [only one exclusive gate](terminal-ui/gates.md#exclusive-gates) runs at a time, or because [memory is short](task-model.md#space-and-memory), or null if none waits. The check that waits has not started, so it is not among the `checks` or `logs` of the task. |
 | `held_back_by` | array | The tasks that a `waiting` task needs and that are not `passed` or `merged`. Each has the ID of the `task` and the `state` that it is in now. A task that is `cleaned` never passes. Empty for every other task. |
 | [`blocked_by`](status-json/issues.md#what-blocks-an-issue) | array | The issues that block the issue of a task [from a label](terminal-ui/issues.md#tasks-from-a-label), as they were when it started, or as they are now if it has not. A task in `held_back_by` that is not in here is one that a person named. |
-| `about_earlier` | string or null | What the user has to know about the [earlier tasks that this one started from](task-model.md#when-an-earlier-task-changes): that one has another commit now, with both commits, that its last changes conflict, with the files, or that the pull request waits for their merge. Also that the last changes of the [base branch](task-model.md#the-base-branch-before-the-gates) conflict, or that a task that this one [took in](task-model.md#a-task-whose-pull-request-merges-by-itself) changed its mind. It is a sentence for a person, and its wording may change. Null if there is nothing to say, if `reason` says it already, and for a task that has not ended or is closed. |
+| `about_earlier` | string or null | What the user has to know about the [earlier tasks that this one started from](task-model.md#when-an-earlier-task-changes): that one has another commit now, with both commits, that its last changes conflict, with the files, or that the pull request waits for their merge. Also that the last changes of the [base branch](task-model.md#the-base-branch-before-the-gates) conflict. It is a sentence for a person, and its wording may change. Null if there is nothing to say, if `reason` says it already, and for a task that has not ended or is closed. |
 | `priority` | string | The priority that the user or [the labels of its issue](terminal-ui/issues.md#labels-for-the-priority) gave the task: `urgent`, `normal`, or `low`. |
 | [`turn`](status-json/turn.md) | object or null | Where a `waiting` or `queued` task is among those that are to start, and whether it needs the user first. Null for every other task. |
 | `activity` | object or null | What Nook sees of the agent or the check that runs now, or null if neither has started, also during the setup. |
@@ -203,7 +202,6 @@ If the command fails, for example because the task does not exist, it prints not
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`, the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
 | `stop` | object or null | Next to `tasks`, that the project is [stopped](terminal-ui/projects.md#stopping), or null if it is not. |
-| [`retry_stop`](status-json/next-start.md) | object or null | Next to `tasks`, that the [automatic retries of the project are stopped](terminal-ui/stopped-retries.md), or null if they are not. A task has a field of this name only if this holds back its next start. |
 
 `stop`:
 
@@ -410,8 +408,7 @@ If the command fails, for example because the task does not exist, it prints not
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -586,11 +583,6 @@ If the command fails, for example because the task does not exist, it prints not
     ],
     "pulled": [],
     "made_by_setup": [],
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -647,7 +639,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `back_in_run` | number or null | The run that `state`, `reason`, and the results of the task are from, if the last run was a conversation in which the user wrote nothing and nothing changed. Null if they are from the last run. |
 | `began_again` | array | Why Nook began the last run by itself, and then why it began the checks of that run again [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly). Each is a string for people, whose wording can change. Empty if neither happened. |
 | `stops` | number | How many times the task stopped in all its runs, as in [its history](status-json/history.md), which has when and why. |
-| `cannot_resume` | string or null | Why [`nook task resume`](resume.md) cannot let the agent go on in its last conversation now, for people. Null if it can, also for a task in the queue whose [automatic retry is held back](terminal-ui/stopped-retries.md#retrying-one-task). Nook looks for the record of the conversation and reads the present `nook.toml` each time, so this can change without a change of the task. |
+| `cannot_resume` | string or null | Why [`nook task resume`](resume.md) cannot let the agent go on in its last conversation now, for people. Null if it can. Nook looks for the record of the conversation and reads the present `nook.toml` each time, so this can change without a change of the task. |
 | [`checks`](status-json/checks.md) | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | [`unfinished_checks`](status-json/checks.md) | array | The checks that have no result in every run, ordered by run and then in the order they run, which is after the `checks` of the same run. A run has all of its checks from the moment when the first one is about to start, as they are in the configuration of that run. |
 | `limits` | array | The limits that the user gave gates of this task that did not finish, with `nook task recheck --more-time` or in the terminal UI. Each item has the `name` of the gate and its `timeout_ms`, the last one that the user gave it. They apply to the later runs of this task in place of `timeout` in `nook.toml`. Empty if the user gave none. |
@@ -668,7 +660,6 @@ If the command fails, for example because the task does not exist, it prints not
 | [`left_running`](status-json/left-running.md) | array | The steps of every run that left something running when they ended, in the order in which they ended. Empty if Nook noticed nothing. |
 | `pulled` | array | The branches that moved forward to what the remote has while the agent or the checks of a run went on, so that they are [no signal](security-model.md#what-nook-protects). Ordered by run and then by name. If a run had a second agent, because the conversation of the first one was gone, the branches that were pulled during the first one come first. Each item has the `name` of the ref, such as `refs/heads/main`, and the commits `old` and `new`. Empty if there are none. |
 | [`made_by_setup`](status-json/made-by-setup.md) | array | What the setup made and Git does not ignore, sorted by path. Empty if there is nothing. |
-| [`conflicts`](status-json/conflicts.md) | object or null | What is known about conflicts of the task with other tasks and with the base branch, or null if it has nothing that could conflict. |
 | `kept_output` | array | The paths of what Nook [took out of the worktree and does not delete](terminal-ui/kept-output.md), because it cannot tell whether you need it. It stays after the task is closed. Empty if there is nothing, also once you have moved it away or deleted it. |
 | `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`, and for a closed task once 20 more were closed. |
 

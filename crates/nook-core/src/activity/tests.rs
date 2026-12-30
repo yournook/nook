@@ -274,37 +274,8 @@ fn a_watch_tells_of_the_last_operation_only_while_an_agent_works_on_its_own() {
     watch.end_session();
     assert_eq!(last_operation(), Some(at(3)));
 
-    watch.wait_for_nook(true);
-    let asked = SystemTime::now();
-    assert!(last_operation() >= Some(asked), "it waits all the time");
-    watch.wait_for_nook(false);
-    let over = SystemTime::now();
-    assert!(last_operation() >= Some(asked) && last_operation() <= Some(over));
     fs::write(logs.join("check-1.stdout"), "").unwrap();
     assert_eq!(last_operation(), None, "a gate has no operations");
-}
-
-/// #644: Nook looks for conflicts again while an agent can change something.
-#[test]
-fn an_agent_rests_only_between_operations_that_it_tells_of() {
-    let watch = Watch::default();
-    assert_eq!(watch.rests_since(), None, "it has told of nothing");
-    let call = |name: &str| Some(name.to_owned());
-    watch.heard_operation(at(1));
-    watch.begin_operation(call("a"));
-    watch.begin_operation(call("b"));
-    watch.end_operation("a".to_owned());
-    assert_eq!(watch.rests_since(), None, "b goes on");
-    watch.heard_operation(at(2));
-    watch.end_operation("b".to_owned());
-    assert_eq!(watch.rests_since(), Some(at(2)));
-
-    watch.begin_session(true);
-    assert_eq!(watch.rests_since(), None, "a person talks to it");
-    watch.end_session();
-    watch.begin_operation(None);
-    watch.end_operation("c".to_owned());
-    assert_eq!(watch.rests_since(), None, "nobody can tell its end");
 }
 
 /// Whether what a client sent, in these parts, has a message in it.

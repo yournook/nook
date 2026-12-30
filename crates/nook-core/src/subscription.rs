@@ -20,9 +20,6 @@
 //! daemon knows of a try that failed before it records the merge, so a client never
 //! shows a task that needs a person only until the next try.
 //!
-//! What was found about conflicts between the tasks comes last of the messages at the start, also if
-//! nobody has looked yet, and again whenever somebody has looked.
-//!
 //! What the agents and the gates do is not in the store ([`crate::activity`]). While a
 //! task of the project is active, the subscription looks at it every [`INTERVAL`], and
 //! hands out what is new after everything else.
@@ -31,7 +28,6 @@ pub(crate) mod protocol;
 
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
-use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
@@ -39,13 +35,10 @@ use tokio::time::timeout;
 
 use crate::Error;
 use crate::activity::{Activity, INTERVAL};
-use crate::conflicts::FoundConflicts;
 use crate::hold::Hold;
 use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
 use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
-use crate::retry_stop::RetryStop;
-use crate::scheduler::conflicts::AllFound;
 use crate::scheduler::{Held, PutOffs, Scheduler, Unclosed};
 use crate::stop::Stop;
 use crate::store::EventStore;
@@ -81,19 +74,18 @@ pub struct LiveTasks {
     tasks: BTreeMap<TaskId, Task>,
     slots: Option<Slots>,
     stop: Option<Stop>,
-    retry_stop: Option<RetryStop>,
     issues: Option<IssueSync>,
     no_room: Option<Box<NoRoom>>,
     put_off: BTreeMap<TaskId, String>,
     /// Each with the event of the state that the task had.
     not_closed: BTreeMap<TaskId, (u64, NotClosed)>,
-    conflicts: Option<FoundConflicts>,
 }
 
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
     /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
-    /// `retry_stop`, `issue_sync`, `no_room`, `rules_put_off`, `tasks_not_closed`,
+    /// `issue_sync`, `no_room`, `rules_put_off`, `tasks_not_closed`, and `worktrees_disk`
+    /// replace what they are about. Any other message is ignored.
     /// and `conflicts` replace what they are about. Any other message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
@@ -103,7 +95,6 @@ impl LiveTasks {
             Response::Event(recorded) => fold(&mut self.tasks, &recorded),
             Response::Slots(slots) => self.slots = Some(slots),
             Response::ProjectStop { stop } => self.stop = stop,
-            Response::RetryStop { stop } => self.retry_stop = stop,
             Response::IssueSync { issues } => self.issues = issues,
             Response::Activity(TaskActivity { task, activity }) => {
                 if let Some(task) = self.tasks.get_mut(&task) {
@@ -120,25 +111,14 @@ impl LiveTasks {
                 let tasks = tasks.map(|it| (it.task, (it.state_event, NotClosed::from(it))));
                 self.not_closed = tasks.collect();
             }
-            Response::Conflicts(found) => self.conflicts = Some(found),
             _ => {}
         }
         let hold = self.hold_of_queue();
-        let mut conflicts =
-            { self.conflicts.as_ref() }.map_or_default(|found| found.of_all(&self.tasks));
         for task in self.tasks.values_mut() {
-            // One that only a person can go on with would not start without the stop either.
-            let is_held_retry = self.retry_stop.is_some()
-                && task.awaits_auto_retry()
-                && !task.is_left_in_the_queue();
-            // A conversation waits for no room, nor does a retry that would not start in it.
-            let waits = task.state == TaskState::Queued && !task.talks && !is_held_retry;
+            // A conversation waits for no room.
+            let waits = task.state == TaskState::Queued && !task.talks;
             task.no_room = self.no_room.clone().filter(|_| waits);
-            task.queue_hold = if is_held_retry {
-                Some(Box::new(Hold::Retries))
-            } else {
-                hold.clone().filter(|_| waits)
-            };
+            task.queue_hold = hold.clone().filter(|_| waits);
             // It can be from before a person decided. A conversation decides nothing.
             let put_off = self.put_off.get(&task.id);
             task.rule_put_off = put_off.filter(|_| task.closing.is_some()).cloned();
@@ -146,7 +126,6 @@ impl LiveTasks {
             let not_closed = self.not_closed.get(&task.id);
             let not_closed = not_closed.filter(|(state_event, _)| *state_event == task.state_event);
             task.not_closed = not_closed.map(|(_, why)| why.clone());
-            task.conflicts = conflicts.remove(&task.id).map(Box::new);
         }
     }
 
@@ -184,12 +163,6 @@ impl LiveTasks {
         self.stop.as_ref()
     }
 
-    /// Why its automatic retries are stopped, if the daemon has said that they are.
-    #[must_use]
-    pub fn retry_stop(&self) -> Option<RetryStop> {
-        self.retry_stop
-    }
-
     /// How far the issues are read, if the daemon has said that Nook reads them.
     #[must_use]
     pub fn issues(&self) -> Option<&IssueSync> {
@@ -211,8 +184,6 @@ pub struct Subscription {
     /// The message about the stop, or that there is none, that was handed out last. It is
     /// boxed, so that a subscription stays small.
     stop: Option<Box<Response>>,
-    /// The same about the stop of the automatic retries.
-    retry_stop: Option<Box<Response>>,
     /// The same about how far the issues are read.
     issues: Option<Box<Response>>,
     /// The projects whose queued tasks wait for room.
@@ -227,10 +198,6 @@ pub struct Subscription {
     unclosed: watch::Receiver<Unclosed>,
     /// The same as `stop` about those of this one.
     not_closed: Option<Box<Response>>,
-    /// What was found about conflicts between tasks, in every project.
-    found: watch::Receiver<AllFound>,
-    /// That of this one, as it was handed out last.
-    conflicts: Option<Arc<FoundConflicts>>,
     /// The activities that the client knows.
     activities: BTreeMap<TaskId, Activity>,
 }
@@ -246,19 +213,16 @@ impl Subscription {
             held: scheduler.held(),
             put_offs: scheduler.put_offs(),
             unclosed: scheduler.unclosed(),
-            found: scheduler.found_conflicts(),
             scheduler,
             project,
             recorded,
             after,
             slots: None,
             stop: None,
-            retry_stop: None,
             issues: None,
             no_room: None,
             rules_put_off: None,
             not_closed: None,
-            conflicts: None,
             activities: BTreeMap::new(),
         }
     }
@@ -312,10 +276,10 @@ impl Subscription {
                     messages.push(Response::Slots(slots));
                 }
             }
-            let (stop, retry_stop, issues) = self
+            let (stop, issues) = self
                 .scheduler
                 .with_store(&self.project, |store| {
-                    Ok((store.stop()?, store.retry_stop()?, store.issue_sync()?))
+                    Ok((store.stop()?, store.issue_sync()?))
                 })
                 .await?;
             let no_room = { self.held.borrow_and_update() }
@@ -324,10 +288,6 @@ impl Subscription {
             let tasks = self.put_offs.borrow_and_update().of(&self.project);
             for (message, last) in [
                 (Response::ProjectStop { stop }, &mut self.stop),
-                (
-                    Response::RetryStop { stop: retry_stop },
-                    &mut self.retry_stop,
-                ),
                 (Response::IssueSync { issues }, &mut self.issues),
                 (Response::NoRoom { no_room }, &mut self.no_room),
                 (Response::RulesPutOff { tasks }, &mut self.rules_put_off),
@@ -344,12 +304,6 @@ impl Subscription {
                 self.not_closed = Some(Box::new(message.clone()));
                 let has_events = matches!(messages.first(), Some(Response::Event(_)));
                 messages.insert(if has_events { 0 } else { messages.len() }, message);
-            }
-            let found = self.found.borrow_and_update().get(&self.project).cloned();
-            let found = found.unwrap_or_default();
-            if self.conflicts.as_ref() != Some(&found) {
-                messages.push(Response::Conflicts(FoundConflicts::clone(&found)));
-                self.conflicts = Some(found);
             }
             let activities = self.scheduler.activities(&self.project).await;
             for (&task, &activity) in &activities {
@@ -373,7 +327,6 @@ impl Subscription {
                 held = self.held.changed() => held,
                 put_off = self.put_offs.changed() => put_off,
                 tried = self.unclosed.changed() => tried,
-                looked = self.found.changed() => looked,
             };
             changed.expect("the scheduler keeps the senders");
         };

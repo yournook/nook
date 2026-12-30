@@ -9,9 +9,6 @@
 //! signals ([`crate::judgment`]), so it keeps a task from being Passed until a person has
 //! read it, and can do nothing else.
 //!
-//! An agent that Nook [sends back](crate::during) writes another last message, and what it printed
-//! has only that one. A note in the message before is kept, and counts if the last one has none.
-//!
 //! An agent that gets the form wrong still has something to say. What is doubtful
 //! therefore counts as a note that is not complete, and never as none.
 
@@ -81,22 +78,12 @@ impl AgentNote {
     #[must_use]
     pub fn caveat(&self) -> Option<String> {
         const GUESS: &str = "its beginning or end is not marked, so this is a guess";
-        let (before, cut) = if self.before_sent_back {
-            // The log has only the last message.
-            let before = "the agent left it before Nook sent it back to its work";
-            (Some(before), "cut here, Nook did not keep the rest")
-        } else {
-            (None, "cut here, the last message has more")
-        };
-        let form = match (self.is_complete, self.is_cut) {
+        const CUT: &str = "cut here, the last message has more";
+        match (self.is_complete, self.is_cut) {
             (true, false) => None,
-            (true, true) => Some(cut.to_owned()),
+            (true, true) => Some(CUT.to_owned()),
             (false, false) => Some(GUESS.to_owned()),
-            (false, true) => Some(format!("{GUESS}, and it is {cut}")),
-        };
-        match (before, form) {
-            (Some(before), Some(form)) => Some(format!("{before}; {form}")),
-            (before, form) => before.map(str::to_owned).or(form),
+            (false, true) => Some(format!("{GUESS}, and it is {CUT}")),
         }
     }
 }
@@ -134,15 +121,6 @@ pub(crate) fn read(
     let (printed, _) = read_end(stdout, JSON_LIMIT)?;
     let message = kind.last_message(&printed);
     Ok(message.and_then(|message| find_in(&message)))
-}
-
-/// The note in `message`, after which Nook sends the agent back.
-pub(crate) fn before_sent_back(message: &str) -> Option<AgentNote> {
-    let note = find_in(message)?;
-    Some(AgentNote {
-        before_sent_back: true,
-        ..note
-    })
 }
 
 /// The note in the whole `message` of an agent, of which only as much counts as of any other.
@@ -189,7 +167,6 @@ fn find(message: &str) -> Option<AgentNote> {
         text: note[..end].trim_end().to_owned(),
         is_cut: end < note.len(),
         is_complete,
-        before_sent_back: false,
     })
 }
 

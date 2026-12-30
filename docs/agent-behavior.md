@@ -205,10 +205,7 @@ Other events. **tried**, in one `--print` run, in this order: `SessionStart`,
 `MessageDisplay`, `Stop`, and `SessionEnd`.
 
 - `PostToolUse` adds `tool_response` and `duration_ms`. For a `Bash` with
-  `run_in_background`, it comes while the command goes on. Nook takes that field, a
-  `backgroundTaskId` in `tool_response`, a `Monitor`, and an `&` in the command as a
-  sign that something goes on. None of these was tried, so more can go on than Nook
-  knows.
+  `run_in_background`, it comes while the command goes on.
 - `PostToolBatch` has `tool_calls`, a list of `{tool_name, tool_input, tool_use_id, tool_response}`.
 - `SubagentStart` has `agent_id` and `agent_type`.
 - `SubagentStop` adds `stop_hook_active`, `agent_transcript_path`,
@@ -289,20 +286,6 @@ clean environment (`env -i HOME=... USER=... PATH=...`), with
   `PermissionRequest` hook can answer `{"decision": {"behavior": "allow"}}`.
   Orca does that (Orca `src/main/agent-hooks/server/claude-permission-hook-hold.ts:10,37-45`).
   **source**. Nook must not register for `PermissionRequest` with an answer.
-
-A `Stop` hook that exits with code 0 and prints `{"decision": "block", "reason": "..."}`
-keeps the agent from ending, and the agent gets the reason and goes on. **docs** (hooks),
-**tried** with 2.1.358 and Nook in a home of its own: a gate that did not pass sent the
-agent back, it corrected the file, and the task passed in the same run. A reason of about
-34 KB, from eight gates, arrived complete. The gates with `during = true` rest on this
-([Gates before the agent ends](terminal-ui/gates.md#gates-before-the-agent-ends)). If a
-version ignores the answer, the agent ends as it would have.
-
-`last_assistant_message` in the input of `Stop` is the message with which the agent is about
-to end. **tried** with 2.1.358:
-`{"hook_event_name": "Stop", "stop_hook_active": false, "last_assistant_message": "I could not decide. ...", ...}`.
-After the agent was sent back, `--print` prints only its next one. So Nook keeps a note that it
-finds there. If a version does not have the field, only the last message counts.
 
 `--permission-mode acceptEdits` lets `touch`, `mkdir`, and similar commands in the
 working directory run even when `--allowedTools` does not name them. **tried**:
@@ -2209,7 +2192,7 @@ These follow from the results above. They are not decisions of those issues.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook
   refuses.
-- Codex: what an answer to `Stop` does, so Nook does not send Codex back before it ends;
+- Codex: what an answer to `Stop` does;
   hooks in the interactive program, in subagents, and for MCP tools, a real
   login and real limits, `account/rateLimits/read` with a login, what it costs, and
   which files `codex app-server` leaves behind, whether hooks

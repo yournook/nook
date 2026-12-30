@@ -58,17 +58,6 @@ pub fn is_about_the_branch(event: &Event) -> bool {
     matches!(event, Event::BranchLeft(_) | Event::CommitsFound(_))
 }
 
-/// What `nook status <id> --json` printed, but for what the daemon finds out when it likes, so that it
-/// can be another a moment later: the conflicts with others.
-#[track_caller]
-pub fn all_but_what_is_looked_up(printed: &str) -> Value {
-    let mut status: Value = serde_json::from_str(printed).expect("the output is JSON");
-    let task = status["task"].as_object_mut().expect("it is about a task");
-    task.remove("conflicts")
-        .expect("it has the field, also if null");
-    status
-}
-
 /// Waits for `limit` until `is_so` holds for the `task` of `nook status <id> --json`, which `status`
 /// runs, and returns that.
 ///

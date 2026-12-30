@@ -40,13 +40,10 @@ use crate::error::describe;
 use crate::event::{BuiltOn, CommitRecorded, CommitsFound, DiffSummary, FileChange, StateChanged};
 use crate::prepared::made::LeftOut;
 use crate::private;
-use crate::retry_stop::with_daemon::settle;
 use crate::store::EventStore;
-use crate::supervisor::Supervisor;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
-use crate::task_git::sparse::staged::Expected;
 use crate::transition::Trigger;
 
 /// Without it, Git leaves out a submodule that has `ignore = all` in `.gitmodules`, which
@@ -66,9 +63,7 @@ pub(crate) const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 /// opened before the agent started.
 ///
 /// If a step fails, the task, which must be Verifying, moves to Error with the
-/// failure as the reason, and the failure is returned. After an automatic retry, that waits until it
-/// is known whether `supervisor` shuts down too, or until `cancel` completes. On success the state
-/// does not change.
+/// failure as the reason, and the failure is returned. On success the state does not change.
 ///
 /// # Errors
 ///
@@ -76,7 +71,6 @@ pub(crate) const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 /// the worktree, if git cannot be run or a git command fails, if the diff cannot be
 /// written, and if the store cannot record it.
 pub async fn run(
-    (supervisor, cancel): (&Supervisor, impl Future<Output = ()>),
     store: &mut EventStore,
     task: &Task,
     base_commit: &str,
@@ -101,7 +95,6 @@ pub async fn run(
             Trigger::CommitFailed,
             format!("could not {step}: {}", describe(error)),
         )?;
-        settle(supervisor, store, task.id, &change, cancel).await;
         store.change_state(task.id, change)?;
     }
     result
@@ -208,7 +201,7 @@ pub(crate) struct Comparison {
     history: History,
     base_commit: String,
     /// What is no part of the changes.
-    pub(crate) left_out: LeftOut,
+    left_out: LeftOut,
 }
 
 impl Comparison {
@@ -230,11 +223,6 @@ impl Comparison {
         })
     }
 
-    /// What the index of the worktree can have because of Nook.
-    pub(crate) fn expected(&self) -> Expected {
-        self.history.expected()
-    }
-
     /// The commit to compare the worktree of `git` with, and before it what the branch is built
     /// on by now, if that is not recorded yet.
     pub(crate) fn start(&self, git: &TaskGit) -> Result<(Option<BuiltOn>, String), Error> {
@@ -250,12 +238,7 @@ impl Comparison {
 
 /// Writes what changed between `base_commit` and `now`, a commit or a tree, to the file `diff`,
 /// which only its owner can read.
-pub(crate) fn write_diff(
-    git: &TaskGit,
-    base_commit: &str,
-    now: &str,
-    diff: &Path,
-) -> Result<(), Error> {
+fn write_diff(git: &TaskGit, base_commit: &str, now: &str, diff: &Path) -> Result<(), Error> {
     let patch = git.diff(base_commit, now)?;
     write_private(diff, &patch).map_err(|source| {
         Error::failed(
@@ -302,7 +285,7 @@ pub(crate) fn commit(
 }
 
 /// The message of a commit with what the last run of `task` changed. If it `solves` a conflict before
-/// the gates, it is the merge with the base branch, or with the task that was taken in.
+/// the gates, it is the merge with the base branch.
 fn message(task: &Task, solves: bool) -> String {
     let (title, id) = (task.title(), task.id);
     let later = if let Some(conflict) = task.base_conflict().filter(|_| solves) {

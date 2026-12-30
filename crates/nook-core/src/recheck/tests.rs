@@ -73,7 +73,6 @@ fn config(command: &str, copy: &str) -> Event {
             timeout: Duration::ZERO,
             on_fail: OnFail::Fail,
             exclusive: false,
-            during: false,
             file: ConfigFile::Project,
         }],
         protect: Vec::new(),

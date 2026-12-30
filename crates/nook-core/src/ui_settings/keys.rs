@@ -150,7 +150,6 @@ actions! {
     Asked "asked" ["o"], TASK, "what the task was asked";
     Page "page" ["O"], TASK, "open the pull request or the issue on GitHub";
     IssueFromNote "issue_from_note" ["I"], TASK, "open an issue from the note";
-    Behind "behind" ["B"], TASK, "plan what is stuck behind the task";
     Approve "approve" ["a"], RESULT, "approve";
     Reject "reject" ["r"], RESULT, "reject";
     Stop "stop" ["s"], TASK, "stop the run, or a planned resume";
@@ -174,7 +173,6 @@ actions! {
     AddProject "add_project" ["n"], &[Screen::Projects], "add a project";
     EditProject "edit_project" ["e"], &[Screen::Projects], "change the name and the group";
     StopProject "stop_project" ["s"], &[Screen::Projects], "stop the project, or start it again";
-    AllowRetries "allow_retries" ["r"], &[Screen::Projects], "allow the retries of the project again";
     Fold "fold" ["z"], &[Screen::Projects], "fold or unfold the group";
     RemoveProject "remove_project" ["D"], &[Screen::Projects], "remove the project or the group";
 }

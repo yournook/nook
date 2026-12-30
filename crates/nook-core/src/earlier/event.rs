@@ -58,9 +58,6 @@ pub struct UpdateConflict {
     /// asked for the newer changes of the earlier tasks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<BaseBranch>,
-    /// The other task, if Nook has this one [take it in](crate::taken_in) before the gates.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub taken_in: Option<TaskId>,
     /// If the branch has the merge already, but it is not solved in these files, the commit or the tree
     /// that has them so: with conflict markers, or as Git had left them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -78,16 +75,15 @@ impl UpdateConflict {
 
     /// Whether Nook found it before the gates, when it took something in by itself.
     pub(crate) fn is_before_gates(&self) -> bool {
-        self.base.is_some() || self.taken_in.is_some()
+        self.base.is_some()
     }
 
     /// Names whose changes conflict, such as `main` or `task 1`.
     #[must_use]
     pub fn whose(&self) -> String {
-        match (&self.base, self.taken_in) {
-            (Some(base), _) => base.to_string(),
-            (None, Some(task)) => format!("task {task}"),
-            (None, None) => self.built_on.tasks(),
+        match &self.base {
+            Some(base) => base.to_string(),
+            None => self.built_on.tasks(),
         }
     }
 
@@ -148,10 +144,6 @@ pub(crate) mod samples {
                 77,
                 Event::UpdateConflicted(Box::new(sample_base_conflict())),
             ),
-            sample_recorded(
-                81,
-                Event::UpdateConflicted(Box::new(sample_task_conflict())),
-            ),
         ]
     }
 
@@ -161,7 +153,6 @@ pub(crate) mod samples {
             built_on: sample_built_on(),
             files: vec!["src/lib.rs".to_owned()],
             base: None,
-            taken_in: None,
             left_in: None,
             not_asked: None,
         }
@@ -170,13 +161,6 @@ pub(crate) mod samples {
     pub(crate) fn sample_base_conflict() -> UpdateConflict {
         UpdateConflict {
             base: Some("main".into()),
-            ..sample_conflict()
-        }
-    }
-
-    pub(crate) fn sample_task_conflict() -> UpdateConflict {
-        UpdateConflict {
-            taken_in: TaskId::new(1),
             ..sample_conflict()
         }
     }

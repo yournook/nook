@@ -672,7 +672,6 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
         }],
         has_more: false,
         is_draft: false,
-        auto_merge: None,
         rules: Rules::Met,
         checks_registered: true,
     }
@@ -961,7 +960,6 @@ const JSON_DOCUMENT: &str = concat!(
     include_str!("../../../docs/status-json/asked.md"),
     include_str!("../../../docs/status-json/by-hand.md"),
     include_str!("../../../docs/status-json/checks.md"),
-    include_str!("../../../docs/status-json/conflicts.md"),
     include_str!("../../../docs/status-json/issues.md"),
     include_str!("../../../docs/status-json/judgment.md"),
     include_str!("../../../docs/status-json/left-running.md"),

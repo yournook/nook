@@ -6,7 +6,7 @@ These fields say what Nook does by itself about a task that failed or stopped at
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `had` | number | How many times Nook has retried the task by itself, counting one that is queued. Nothing sets it back, but a queued one [that you make your own](../terminal-ui/stopped-retries.md#retrying-one-task) does not count anymore. |
+| `had` | number | How many times Nook has retried the task by itself, counting one that is queued. Nothing sets it back. |
 | `left` | number | How many more the settings of the task allow. None of them starts if `same_gate` is not null, nor after you had [commits of your own](../terminal-ui/by-hand.md#what-starts-by-itself) checked, until you start the agent again. |
 | `same_gate` | string or null | The name of the gate that failed twice in a row, if that is why the task is not retried anymore. |
 
@@ -35,12 +35,5 @@ A task has the field `no_resume` only if its agent stopped at a usage limit, or 
 | `declined` | You turned it off, with `nook task no-resume` or `s`, or with `Ctrl-C` in `nook run --wait` just when the agent had stopped there. |
 
 There can be other values later.
-
-`retry_stop` is about the [stop of the automatic retries](../terminal-ui/stopped-retries.md) of the project. Next to `tasks`, it is null if they are not stopped. A task has the field only if its next start is an automatic retry and the stop holds that back, also if it is `queued` already. `next_start` stays as it was then, and the retry starts once you allow the retries again:
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `task` | number | The ID of the task whose automatic retry failed last, which stopped them. |
-| `at_ms` | number | When that was, in milliseconds since 1970 in UTC. |
 
 A task has the field `queued_by` only if it is `queued` or `waiting` and Nook began that run by itself. It has the same values as `why` in `next_start`.

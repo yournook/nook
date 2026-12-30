@@ -1,7 +1,8 @@
 use std::time::Duration;
 
-use crate::config::Failure;
-use crate::event::{Event, RefsRead, StateChanged};
+use crate::check::event::samples::sample_result;
+use crate::config::{Failure, OnFail};
+use crate::event::{CheckOutcome, CheckResult, Event, RefsRead, StateChanged};
 use crate::limit_wait::LimitStep;
 use crate::paths::NookDir;
 use crate::reach::compare;
@@ -213,11 +214,14 @@ fn nothing_follows_by_itself_after_an_end_that_is_recorded_after_a_stop_by_the_u
     // What a person had pushed during the gates would start them again.
     for trigger in [Trigger::CheckNotStarted, Trigger::CommitFailed] {
         let no_verdict = StateChanged {
-            run_end: None,
             ..StateChanged::new(Verifying, trigger, "no verdict".to_owned()).unwrap()
         };
-        assert_eq!(ends_after_stop(StopOf::Daemon, &no_verdict), no_verdict);
-        // It says still why there is no verdict, and does not count as a run that failed.
+        let by_the_daemon = StateChanged {
+            stopped_by: Some(StoppedBy::Daemon),
+            ..no_verdict.clone()
+        };
+        assert_eq!(ends_after_stop(StopOf::Daemon, &no_verdict), by_the_daemon);
+        // It says still why there is no verdict.
         let by_a_person = StateChanged {
             stopped_by: Some(StoppedBy::Person),
             ..no_verdict.clone()
@@ -402,4 +406,96 @@ fn a_stop_while_the_database_is_locked_says_whether_the_task_had_ended() {
     other.conn().execute_batch("ROLLBACK").unwrap();
     store.change_state(runs, fails(Preparing)).unwrap();
     assert_eq!(last(&store, runs).failure, None);
+}
+
+/// What a run stopped that ends with `trigger` after `before`. What is kept is all that another
+/// daemon knows of it.
+fn stopped_by(trigger: Trigger, before: impl Fn(&mut EventStore, TaskId)) -> Option<StoppedBy> {
+    let mut store = Fixture::new().open();
+    let [one, _] = two_tasks(&mut store);
+    before(&mut store, one);
+    store
+        .change_state(one, ends_with(trigger))
+        .unwrap()
+        .stopped_by
+}
+
+fn ends_with(trigger: Trigger) -> StateChanged {
+    StateChanged::new(Preparing, trigger, "end".to_owned()).unwrap()
+}
+
+#[test]
+fn a_run_that_fails_because_the_daemon_stops_was_stopped_by_that() {
+    use StoppedBy::{Daemon, Person, Preparation};
+    use Trigger::{Interrupted, PreparationFailed};
+
+    let stops = |store: &mut EventStore, by| assert!(store.keep_stop(by, |_| true));
+    let nothing = |_: &mut EventStore, _| {};
+    assert_eq!(stopped_by(PreparationFailed, nothing), Some(Preparation));
+    let with_daemon = |store: &mut EventStore, _| stops(store, StopOf::Daemon);
+    assert_eq!(stopped_by(PreparationFailed, with_daemon), Some(Daemon));
+    // The database cannot keep it, and this daemon knows it all the same.
+    let not_kept = |store: &mut EventStore, _| {
+        store.conn().execute_batch(REFUSES).unwrap();
+        store.keep_stop(StopOf::Daemon, |_| true);
+    };
+    assert_eq!(stopped_by(PreparationFailed, not_kept), Some(Daemon));
+    let failed_before = |store: &mut EventStore, id| {
+        store.keep_end(id, &ends_with(PreparationFailed));
+        stops(store, StopOf::Daemon);
+    };
+    let found = stopped_by(PreparationFailed, failed_before);
+    assert_eq!(found, Some(Preparation));
+    let by_user = |store: &mut EventStore, _| stops(store, StopOf::User);
+    assert_eq!(stopped_by(PreparationFailed, by_user), Some(Preparation));
+    // A person stopped it before the daemon did.
+    let by_both = |store: &mut EventStore, _| {
+        stops(store, StopOf::User);
+        stops(store, StopOf::Daemon);
+    };
+    assert_eq!(stopped_by(Interrupted, by_both), Some(Person));
+    assert_eq!(stopped_by(Interrupted, with_daemon), Some(Person));
+
+    // The daemon is killed after it kept how the step ended, and the next one records that.
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let [one, other] = two_tasks(&mut store);
+    stops(&mut store, StopOf::Daemon);
+    store.keep_end(one, &ends_with(PreparationFailed));
+    drop(store);
+    let mut next = fixture.open();
+    let kept = next.kept(one).unwrap().ended.unwrap();
+    assert_eq!(kept.stopped_by, Some(Daemon));
+    let recorded = next.change_state(one, kept).unwrap();
+    assert_eq!(recorded.stopped_by, Some(Daemon));
+    // Only the database is left of the daemon that stopped it.
+    let recorded = next.change_state(other, ends_with(PreparationFailed));
+    assert_eq!(recorded.unwrap().stopped_by, Some(Daemon));
+}
+
+/// The other gates could not end after the stop, and what failed the run is that gate.
+#[test]
+fn a_gate_that_failed_before_the_daemon_stopped_stays_what_stopped_the_run() {
+    for (outcome, on_fail, by) in [
+        (CheckOutcome::Failed, OnFail::Fail, StoppedBy::Gate),
+        // Nobody knows what the others would have said.
+        (CheckOutcome::Passed, OnFail::Fail, StoppedBy::Daemon),
+        (CheckOutcome::Failed, OnFail::Review, StoppedBy::Daemon),
+    ] {
+        let mut store = Fixture::new().open();
+        let [one, _] = two_tasks(&mut store);
+        for (from, to) in [(Preparing, Running), (Running, Verifying)] {
+            store.change_state(one, change(from, to, "moved")).unwrap();
+        }
+        let result = CheckResult {
+            on_fail,
+            outcome,
+            ..sample_result()
+        };
+        store.record(one, Event::CheckResult(result)).unwrap();
+        assert!(store.keep_stop(StopOf::Daemon, |_| true));
+        let end = StateChanged::new(Verifying, Trigger::CheckNotStarted, "end".to_owned());
+        let ended = store.change_state(one, end.unwrap()).unwrap();
+        assert_eq!(ended.stopped_by, Some(by), "{outcome:?} {on_fail:?}");
+    }
 }

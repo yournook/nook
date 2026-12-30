@@ -11,7 +11,7 @@ The tasks are in four groups.
 
 From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](closed-tasks.md).
 
-If the project is [stopped](projects.md#stopping), the second row says so after `■`, with the reason and the keys that start it again. If its [automatic retries are stopped](stopped-retries.md), a row says so after `□` in the same way, below the other one if both are true. Otherwise, if Nook reads [the issues with a label](issues.md#tasks-from-a-label), the row says when it did so last, or why it could not, and how many of them [wait for you](issues.md#the-issues-that-wait-for-you).
+If the project is [stopped](projects.md#stopping), the second row says so after `■`, with the reason and the keys that start it again. Otherwise, if Nook reads [the issues with a label](issues.md#tasks-from-a-label), the row says when it did so last, or why it could not, and how many of them [wait for you](issues.md#the-issues-that-wait-for-you).
 
 ### A task that waits for others
 
@@ -25,7 +25,7 @@ If you choose a task, the tasks directly before and after it say `before` or `af
 
 - **Needs review is not enough.** The task starts after you approve the other one.
 - **If the other task fails,** this one stays where it is, and every task that does not need it goes on. Once the other one runs again and passes, this one starts by itself.
-- **If you drop or clean the other task,** this one would wait forever, and so would the tasks behind it. They all move to Needs you, with the mark `?`, and Nook does nothing about them by itself. [`B`](stuck-tasks.md) is for all of them at once, and so is `nook task behind 12`: they do not wait for it anymore, wait for another task instead, or are dropped too. For one alone, [`C`](actions.md#when-a-task-starts) takes the dependency away or drops the task too, and so do `nook task change 14 --not-after 12` and `nook task drop 14`. A dropped task can also be retried: the others go back to the group Queued at once, and start after it passes.
+- **If you drop or clean the other task,** this one would wait forever, and so would the tasks behind it. They all move to Needs you, with the mark `?`, and Nook does nothing about them by itself. For each of them, [`C`](actions.md#when-a-task-starts) takes the dependency away or drops the task too, and so do `nook task change 14 --not-after 12` and `nook task drop 14`. A dropped task can also be retried: the others go back to the group Queued at once, and start after it passes.
 - **If the changes of the other tasks conflict,** this one cannot start, because [it starts with their changes](../task-model.md#where-a-task-starts). It moves to Needs you, and its card names the tasks and the files. Correct one of the tasks, for example in [a conversation](talking.md#a-conversation-about-a-task-that-has-stopped). This one starts by itself if that solved it.
 - **If an issue that blocks this one was closed as not planned** and has no task, nobody will do it. The task moves to Needs you, and its card says `#5 is not planned`. [Remove the blocker on GitHub, reopen it, or drop the task](issues.md#issues-that-block-each-other).
 
@@ -49,7 +49,7 @@ If somebody added commits to the branch of a task that has stopped, its card say
 
 If a task ran more than once, `run 2` follows, or the number of its last run: `4 ─ issue #176 ─ run 2`. Each retry, each fix, each recheck, and each [conversation about a task that has stopped](talking.md#a-conversation-about-a-task-that-has-stopped) is a run, also a conversation in which nothing happened, and a run that is still queued. It is the number that `nook status <task-id>` shows as `runs`. A narrow card leaves it out before the age and the number of the issue, and the list does not show it. The details show it too.
 
-If the changes of a task [conflict with those of another one or with the base branch](conflicts.md), the card says `conflicts with 23` or `conflicts with main`. If the task needs you or has new commits, that comes first, and the conflict is only there if there is room for both. Otherwise the conflict comes first, and what the task is doing is only there if there is room. While the agent [solves a conflict with the base branch](../task-model.md#a-conflict-with-the-base-branch) that Nook found before the gates, the card says `the agent solves the conflict with main`, or `with task 19` for [a task whose pull request merges by itself](../task-model.md#a-task-whose-pull-request-merges-by-itself). That is a run of its own too.
+While the agent [solves a conflict with the base branch](../task-model.md#a-conflict-with-the-base-branch) that Nook found before the gates, the card says `the agent solves the conflict with main`. That is a run of its own too.
 
 | Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |
 |---|---|---|

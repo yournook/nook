@@ -57,19 +57,6 @@ fn it_asks_before_it_ends_only_if_nook_wants_that_and_no_failure_keeps_it() {
     );
 }
 
-#[test]
-fn an_agent_that_is_sent_back_gets_the_reason_as_json_with_code_0() {
-    let refusal = Refusal {
-        reason: "\"fmt\" failed.\n> a\n".to_owned(),
-        instead: "Fix it.".to_owned(),
-    };
-    let told = HOOK.send_back.unwrap()(&refusal);
-    assert_eq!((told.code, told.stderr.as_str()), (0, ""));
-    let said: Value = serde_json::from_str(&told.stdout).unwrap();
-    let reason = "\"fmt\" failed.\n> a\n\nFix it.";
-    assert_eq!(said, json!({ "decision": "block", "reason": reason }));
-}
-
 /// The arguments of the user that are left, and the settings that Claude Code gets.
 #[track_caller]
 fn settings(args: &[&str], worktree: &Path) -> (Vec<String>, Value) {
@@ -193,7 +180,6 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
     let ended = |end| Said::Ended {
         call: "t1".to_owned(),
         end,
-        leaves_running: false,
     };
     let asks = Said::Asks {
         call: Some("t1".to_owned()),
@@ -207,8 +193,8 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
         ("PreToolUse", asks),
         ("PostToolUse", ended(OperationEnd::Succeeded)),
         ("PostToolUseFailure", ended(OperationEnd::Failed)),
-        ("Stop", Said::Ends { last_message: None }),
-        ("StopFailure", Said::Ends { last_message: None }),
+        ("Stop", Said::Ends),
+        ("StopFailure", Said::Ends),
         ("Interrupt", Said::Interrupted),
     ] {
         let input = json!({
@@ -247,70 +233,6 @@ fn a_message_goes_to_nook_only_with_its_beginning_and_also_without_a_text() {
     }
     let message = (HOOK.read)(br#"{"hook_event_name":"UserPromptSubmit"}"#).unwrap();
     assert_eq!((message.text, message.said), (None, Said::Prompted));
-}
-
-/// #644: such a command changes files after its call is over.
-#[test]
-fn a_call_that_is_over_says_whether_it_can_have_left_something_running() {
-    let command = |text: &str| json!({ "command": text });
-    let background = |value: bool| json!({ "command": "ls", "run_in_background": value });
-    let none = Value::Null;
-    for (tool, asked, response, expected) in [
-        ("Bash", command("ls"), json!({ "stdout": "" }), false),
-        ("Bash", background(false), none.clone(), false),
-        ("Bash", background(true), none.clone(), true),
-        (
-            "Agent",
-            json!({ "run_in_background": true }),
-            none.clone(),
-            true,
-        ),
-        (
-            "Bash",
-            command("ls"),
-            json!({ "backgroundTaskId": "b1" }),
-            true,
-        ),
-        (
-            "Bash",
-            command("ls"),
-            json!({ "backgroundTaskId": null }),
-            false,
-        ),
-        ("Monitor", command("ls"), none.clone(), true),
-        ("Read", none.clone(), json!("a & b"), false),
-        ("Bash", command("make && ls 2>&1 &> a"), none.clone(), false),
-        ("Bash", command("ls <&3 |& cat"), none.clone(), false),
-        ("Bash", command("make & ls"), none.clone(), true),
-        ("Bash", command("make&"), none.clone(), true),
-        ("Bash", command("& ls"), none.clone(), true),
-    ] {
-        for event in ["PostToolUse", "PostToolUseFailure"] {
-            let input = json!({
-                "session_id": "s", "hook_event_name": event, "tool_use_id": "t1",
-                "tool_name": tool, "tool_input": asked, "tool_response": response,
-            });
-            let said = (HOOK.read)(input.to_string().as_bytes()).unwrap().said;
-            let is_left = matches!(
-                said,
-                Said::Ended {
-                    leaves_running: true,
-                    ..
-                }
-            );
-            assert_eq!(is_left, expected, "{input}");
-        }
-    }
-    // What is missing says nothing.
-    let input = json!({ "hook_event_name": "PostToolUse", "tool_use_id": "t1" });
-    let said = (HOOK.read)(input.to_string().as_bytes()).unwrap().said;
-    assert!(matches!(
-        said,
-        Said::Ended {
-            leaves_running: false,
-            ..
-        }
-    ));
 }
 
 #[test]
@@ -357,33 +279,6 @@ fn only_a_notification_for_a_permission_says_that_an_answer_is_needed() {
         let needs_answer = false;
         assert_eq!(said(&input), Said::Notifies { needs_answer });
     }
-}
-
-#[test]
-fn an_agent_that_is_about_to_end_says_the_end_of_its_last_message() {
-    let said = |message: Value| {
-        let input = json!({
-            "session_id": "s", "hook_event_name": "Stop", "stop_hook_active": false,
-            "last_assistant_message": message,
-        });
-        match (HOOK.read)(input.to_string().as_bytes()).unwrap().said {
-            Said::Ends { last_message } => last_message,
-            said => panic!("it does not end: {said:?}"),
-        }
-    };
-    assert_eq!(said(json!("I am done.")).as_deref(), Some("I am done."));
-    // It is still sent back then.
-    for unknown in [json!(null), json!([{ "text": "a" }])] {
-        assert_eq!(said(unknown), None);
-    }
-    // The daemon refuses a request of more than 1 MiB.
-    let long = "\u{1}".repeat(128 * 1024);
-    let message = said(json!(format!("a{long}")));
-    assert_eq!(message.as_deref(), Some(&*long));
-    let sent = serde_json::to_string(&Said::Ends {
-        last_message: message,
-    });
-    assert!(sent.unwrap().len() < 1024 * 1024);
 }
 
 #[test]

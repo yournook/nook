@@ -5,8 +5,10 @@
 //! keep it open until the work is done, and every git [joins it](in_group). So the group is
 //! recorded, stopped, and after a crash found as that of a gate is.
 
+use std::fs;
 use std::io::Write as _;
-use std::path::PathBuf;
+use std::os::unix::ffi::OsStrExt as _;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -16,12 +18,13 @@ use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::git::in_group;
-use crate::recovery::event::Leader;
+use crate::paths::MERGE;
 use crate::spawn;
 use crate::step::{self, End, StepCommand};
 use crate::store::EventStore;
 use crate::supervisor::{ProcessGroup, Supervisor};
 use crate::task::TaskId;
+use crate::task_git::remove_dir;
 
 /// What the leader does: it reads its standard output, which is a pipe that Nook holds open, and
 /// ends with the line that comes once the work is done.
@@ -43,9 +46,9 @@ pub(crate) enum Worked<T> {
     GoesOn(Error),
 }
 
-/// Does `work` for the task `id` as `step`, beside the process group of `beside` if there is one,
-/// until `limit` has passed or `over` completes. It blocks, and git may print to files in the
-/// directory `printed`, which `work` has to create before it calls git.
+/// Does `work` for the task `id` as `step` until `limit` has passed or `over` completes. It blocks,
+/// and git may print to files in the directory `printed`, which `work` has to create before it calls
+/// git.
 ///
 /// But for [`Worked::GoesOn`], `work` has returned then and no process of it is left.
 ///
@@ -55,7 +58,7 @@ pub(crate) enum Worked<T> {
 pub(crate) async fn run<T: Send + 'static>(
     supervisor: &Supervisor,
     store: &mut EventStore,
-    (id, step, beside): (TaskId, &str, Option<Leader>),
+    (id, step): (TaskId, &str),
     limit: Duration,
     over: impl Future<Output = ()>,
     printed: PathBuf,
@@ -68,7 +71,6 @@ pub(crate) async fn run<T: Send + 'static>(
     let output = [read.into(), Stdio::null()];
     let (started, group) = oneshot::channel();
     let mut command = StepCommand::without_logs(step, leader, output);
-    command.beside = beside;
     command.started = Some(started);
     // A task of its own, because it is left alone if git cannot be stopped.
     let joining = supervisor.joining();
@@ -80,8 +82,8 @@ pub(crate) async fn run<T: Send + 'static>(
         let worked = spawn_blocking(move || in_group((joining, group), &printed, work)).await;
         // A filter can outlive git, and then only the leader still proves the group.
         if let Some(group) = ProcessGroup::orphan(group) {
-            // A git that is stopped fails. What one leaves that has done its work would hold up each
-            // gate, and is stopped once the leader has ended.
+            // A git that is stopped fails. What one leaves that has done its work would hold up the
+            // task, and is stopped once the leader has ended.
             let is_done = matches!(worked, Ok(Ok(_)));
             group.until_leader_is_alone(!is_done).await;
         }
@@ -103,6 +105,19 @@ pub(crate) async fn run<T: Send + 'static>(
             Worked::Done(worked.unwrap_or_else(not_begun))
         }
     })
+}
+
+/// Deletes what is left in `dir`, the directory of a project, from every run of an earlier daemon.
+/// A run whose Git could not be stopped can have left something although its task has ended.
+pub(crate) fn remove_left(dir: &Path) {
+    // There is none before the first task.
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        if entry.file_name().as_bytes().starts_with(MERGE.as_bytes())
+            && let Err(error) = remove_dir(&entry.path())
+        {
+            tracing::warn!(%error, "could not delete the files of a merge that an earlier daemon left");
+        }
+    }
 }
 
 #[cfg(test)]

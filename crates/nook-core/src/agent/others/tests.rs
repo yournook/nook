@@ -169,7 +169,6 @@ impl Case {
             refs: &RefWatch::default(),
             watch: &watch,
             accounts: &Accounts::new(nook.clone(), Environment::default()),
-            during: None,
             look: LOOK,
         };
         let supervisor = Supervisor::new();
@@ -500,7 +499,7 @@ async fn a_daemon_that_stops_looks_only_once_nothing_of_the_agent_is_left() {
         started: None,
         mark: None,
     };
-    let group = ProcessGroupStarted::new(leader, boot_id().unwrap(), None);
+    let group = ProcessGroupStarted::new(leader, boot_id().unwrap());
     store.record_process_group(id, group).unwrap();
     let supervisor = Supervisor::new();
     supervisor.shutdown().await.unwrap();

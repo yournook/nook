@@ -91,6 +91,10 @@ jobs:
     # request can use that cache, but not the one of another pull request.
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    # To get what an earlier run of the pull request found.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       shards: ${{ steps.shards.outputs.shards }}
     steps:
@@ -109,14 +113,26 @@ jobs:
         env:
           # The colors would be in the file.
           CARGO_TERM_COLOR: never
-        run: scripts/mutants.sh 'HEAD^1' --list > mutants.txt
+        run: mkdir mutants-list && scripts/mutants.sh 'HEAD^1' --list > mutants-list/mutants.txt
+      # The newest run that left something. If there is none, all mutants are tried, and also if
+      # somebody runs the jobs again: a mutant can have been caught by chance.
+      - name: Get what an earlier run found
+        if: github.event_name == 'pull_request' && github.run_attempt == 1
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+          FROM: ${{ github.event.pull_request.head.repo.full_name }}
+        run: bash scripts/mutants-ci.sh earlier before
+      - name: Choose the mutants to try
+        run: bash scripts/mutants-ci.sh keep mutants-list before
       - name: Choose the number of shards
         id: shards
-        run: bash scripts/mutants-ci.sh shards mutants.txt >> "$GITHUB_OUTPUT"
+        run: bash scripts/mutants-ci.sh shards mutants-list/to-try.txt >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v6
         with:
           name: mutants-list
-          path: mutants.txt
+          path: mutants-list
 
   # A test that fails on the unchanged code seems to catch every mutant. So "Mutants" passes
   # only if this job did. The jobs that try the mutants do not wait for it.
@@ -164,12 +180,17 @@ jobs:
       # The job "List mutants" left them in the cache.
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
-      # Round robin, because the mutants that make tests wait until their time is over are
-      # often next to each other, and one job would get them all.
+      - uses: actions/download-artifact@v7
+        with:
+          name: mutants-list
+          path: ${{ runner.temp }}/mutants-list
       - name: Try the mutants
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: scripts/mutants.sh 'HEAD^1' --skip-unchanged --in-place --shard "$SHARD" --sharding round-robin
+        run: bash scripts/mutants-ci.sh try 'HEAD^1' "$RUNNER_TEMP/mutants-list" "$SHARD"
+      - name: Name the test that noticed each mutant
+        if: ${{ !cancelled() }}
+        run: bash scripts/mutants-ci.sh caught-by mutants.out > mutants.out/caught-by.txt
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
@@ -205,6 +226,15 @@ jobs:
           UNCHANGED: ${{ needs.test-unchanged.result }}
           TRIED: ${{ needs.try-mutants.result }}
         run: bash scripts/mutants-ci.sh report results "$LISTED" "$UNCHANGED" "$TRIED" | tee "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        # It only makes the next run shorter.
+        continue-on-error: true
+        with:
+          name: mutants-result
+          path: results/mutants-result
+          if-no-files-found: ignore
+          overwrite: true
 
   msrv:
     name: MSRV

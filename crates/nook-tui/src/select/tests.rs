@@ -17,7 +17,7 @@ use ratatui::crossterm::event::{Event, KeyCode, MouseButton, MouseEventKind};
 use ratatui::style::Modifier;
 use unicode_segmentation::UnicodeSegmentation;
 
-const SIZE: (u16, u16) = (132, 40);
+const SIZE: (u16, u16) = (122, 38);
 const LEFT: MouseButton = MouseButton::Left;
 
 /// A task whose agent has printed `output` to its log.

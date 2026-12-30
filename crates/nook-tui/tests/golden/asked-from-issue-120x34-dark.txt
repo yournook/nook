@@ -1,105 +1,93 @@
  app                                                                                         6 need you  4 of 4 running
-                     │
-  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃h
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ issue #52 ─────────────────────────────────────────────────╮┃…
-    ┃│ asked  from GitHub                         │ │ #52 Login has no rate limit                                 │┃d
-    ┃│ ▸ #52 Login has no rate limit       claude │ │ https://github.com/yournook/app/issues/52                   │┃
-    ┃│ look at  ━━────────  1 of 5                │ │                                                             │┃d
-    ┃│ ○ protected file changed  Specs are appro… │ │ An attacker can try passwords as fast as the server         │┃…
-    ┃│   docs/spec/auth.md:20                     │ │ answers.                                                    │┃d
-    ┃│ ● protected file changed  Tests are not d… │ │                                                             │┃
-    ┃│   tests/legacy_login.rs                    │ │ Limit the attempts per email address. The spec in           │┃
-    ┃│ ● high risk  A dependency changed          │ │ docs/spec/auth.md says 5 attempts.                          │┃
-    ┃│   Cargo.lock                               │ │                                                             │┃
-    ┃│ ● gate not passed  mutation: exit code 2   │ │ the prompt                                                  │┃
-    ┃│   mutation                                 │ │ Add rate limiting to the login endpoint                     │┃
-    ┃│ ● result changed  test: exit code 101 bef… │ │                                                             │┃
-    ┃│   test                                     │ │ An attacker can try passwords as fast as the server         │┃
-    ┃│ gates                                      │ │ answers.                                                    │┃
-    ┃│   ✓ format                            2.3s │ │                                                             │┃
-    ┃│   ✓ lint                              2.3s │ │                                                             │┃
-    ┃│   ✓ test                              2.3s │ │                                                             │┃
-    ┃│   ✗ mutation  exit code 2             2.3s │ │                                                             │┃
-    ┃│ commits  3                                 │ │                                                             │┃
-    ┃│   ccccccc Limit the login attempts per em… │ │                                                             │┃
-    ┃╰──────────────────────────────── ↓ 12 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────╯┃
-    ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃
-    ┃        4 not looked at yet                                                                                   ┃
-    ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   a approve   r reject   i talk…   n new
---- looks
-wgggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaaaayaaaywtwttwtwtttttttw
-.....................b..................................................................................................
-..eeFF.G.GG.G..GGG.GGGG.GGGGGGGG.GG.GGG.GGGGG.GGGGGGGG.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.mmmm.mm.m.mmm.m.mmm.FAIAFABAFF.d..
-....F.p.ppppp.v.D.DDDDD.v.G.GGG.v.m.mm.............................................mmmmmmm.mmmm.mmm.mmmm.mmmm.mmmm.Fcc..
-uxuxFzHzHHHHHHHHHzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzFs...
-uxxyFFF.GGGG.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.vv.jjjjj.jjj.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvFf...
-....FF.jjjjj..jjjj.jjjjjj.........................F.v.............................................................vFs...
-....FFAkABBBABBBBBABBBABBABBBBABBBBBAAAAAAAooooooAF.v.............................................................vF....
-....FF.GGGG.GG..FFvvvvvvvv..m.mm.m................F.v.............................................................vFs...
-....FF.m.GGGGGGGGG.GGGG.GGGGGGG..mmmmm.mmm.mmmmmm.F.v.............................................................vFf...
-....FF............................................F.v.............................................................vFs...
-....FF.F.GGGGGGGGG.GGGG.GGGGGGG..mmmmm.mmm.mmm.mm.F.v.............................................................vF....
-....FF............................................F.v.............................................................vF....
-....FF.F.GGGG.GGGG..m.mmmmmmmmmm.mmmmmmm..........F.v.............................................................vF....
-....FF............................................F.v.............................................................vF....
-....FF.F.GGGG.GGG.GGGGGG..mmmmmmmmm.mmmm.mmmm.m...F.v.jjj.jjjjjj..................................................vF....
-....FF............................................F.v.............................................................vF....
-....FF.F.GGGGGG.GGGGGGG..mmmmm.mmmm.mmmm.mmm.mmmm.F.v.............................................................vF....
-....FF............................................F.v.............................................................vF....
-....FF.jjjjj......................................F.v.............................................................vF....
-....FF...q...................................mmmm.F.v.............................................................vF....
-....FF...q...................................mmmm.F.v.............................................................vF....
-....FF...q...................................mmmm.F.v.............................................................vF....
-....FF...D.CCCCCCCC..CCCC.CCCC.C.............mmmm.F.v.............................................................vF....
-....FF.jjjjjjj..j.................................F.v.............................................................vF....
-....FF............................................F.v.............................................................vF....
-....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.m.mm.mmmm.FF.vv.mmmm.F.lllllllll.llll.lllllll........................vvvvvvvF....
-....F..llll.AIArrrrrrrArrrArA..AIAEEEEEEA..mm..AIAAAAAAAAAAAAAAAAAAA..AIAAAAAAAAAAAAAAAA...........................F....
-....F........F.FFF.FFFFFF.FF.FFF...................................................................................F....
-....F..............................................................................................................F....
-....FzAIIIIIAAAAAAzAIAAAAAAAzAIIIAAAAAAzAIAAAAAAAAzAIAAAAAAAAAzAIAAAAAAzAIAAAAAAzznznznnnnnnzznnnnnnznnnnnnznnnnnnzF....
-....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF....
-..s.sss.s.sssssss....b..................................................................................................
-wxiiiiixhhhhxwxiiiiixhhhhxwxixhhhhhhhxwxixhhhhhhxwxixhhhhhxwxixhhhxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+ 1 of 6  Add rate limiting to the login endpoint                                            task 18 · #52 · 12m   ?   ✕
+ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                       approve goes on, talk goes back
+ ? undecided  5 reasons, 4 not looked at
+╭─ task ─────────────────────────────────────╮ ╭─ issue #52 ───────────────────────────────────────────────────────────╮
+│ asked  from GitHub                         │ │ #52 Login has no rate limit                                           │
+│ ▸ #52 Login has no rate limit       claude │ │ https://github.com/yournook/app/issues/52                             │
+│ look at  ━━────────  1 of 5                │ │                                                                       │
+│ ○ protected file changed  Specs are appro… │ │ An attacker can try passwords as fast as the server answers.          │
+│   docs/spec/auth.md:20                     │ │                                                                       │
+│ ● protected file changed  Tests are not d… │ │ Limit the attempts per email address. The spec in docs/spec/auth.md   │
+│   tests/legacy_login.rs                    │ │ says 5 attempts.                                                      │
+│ ● high risk  A dependency changed          │ │                                                                       │
+│   Cargo.lock                               │ │ the prompt                                                            │
+│ ● gate not passed  mutation: exit code 2   │ │ Add rate limiting to the login endpoint                               │
+│   mutation                                 │ │                                                                       │
+│ ● result changed  test: exit code 101 bef… │ │ An attacker can try passwords as fast as the server answers.          │
+│   test                                     │ │                                                                       │
+│ gates                                      │ │                                                                       │
+│   ✓ format                            2.3s │ │                                                                       │
+│   ✓ lint                              2.3s │ │                                                                       │
+│   ✓ test                              2.3s │ │                                                                       │
+│   ✗ mutation  exit code 2             2.3s │ │                                                                       │
+│ commits  3                                 │ │                                                                       │
+│   ccccccc Limit the login attempts per em… │ │                                                                       │
+│   ccccccc Update the spec to 10 attempts … │ │                                                                       │
+│   ccccccc Remove the old login form        │ │                                                                       │
+│ changes  6 files                           │ │                                                                       │
+│   docs/spec/auth.md                  +2 -2 │ │                                                                       │
+╰───────────────────────────────── ↓ 8 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ────────────────╯
+  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
+        4 not looked at yet
 
-a #191927 on #6b635b bold
-b #323345
-c #4e6356
-d #4e6356 bold
-e #5b4e74 bold
-f #5b5e73
-g #5b5e73 on #1c1c2b bold
-h #5b5e73 on #252536
-i #6b635b on #252536 bold
-j blue bold
-k blue on surface
-l bold
-m dim
-n dim on panel
-o dim on surface
-p green
-q green bold
-r green on surface bold
-s hover
-t hover on #1c1c2b
-u hover on #252536
-v line
-w on #1c1c2b
-x on #252536
-y on #6b635b
-z on panel
-A on surface
-B on surface bold
-C red
-D red bold
-E red on surface bold
-F yellow
-G yellow bold
-H yellow on panel bold
-I yellow on surface bold
+  space more   q close   tab next   t resume   c recheck   o task   D drop     j k reason  ctrl+d ctrl+u scroll  / find
+--- looks
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjpleleeleleeeeeeel
+.u.uu.u..uuu.uuuu.uuuuuuuu.uu.uuu.uuuuu.uuuuuuuu............................................dddd.dd.d.ddd.d.ddd..nwn.non
+.g.ggggg.k.r.rrrrr.k.u.uuu.k.d.dd.......................................................ddddddd.dddd.ddd.dddd.dddd.dddd.
+lvlvvvvvvvvvllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+tt.uuuu.tttttttttttttttttttttttttttttttttttttt.kk.aaaaa.aaa.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+t.aaaaa..aaaa.aaaaaa.........................t.k.......................................................................k
+tnbnooonooooonooonoonoooonooooonnnnnnnffffffnt.k.......................................................................k
+t.uuuu.uu..ttkkkkkkkk..d.dd.d................t.k.......................................................................k
+t.d.uuuuuuuuu.uuuu.uuuuuuu..ddddd.ddd.dddddd.t.k.......................................................................k
+t............................................t.k.......................................................................k
+t.t.uuuuuuuuu.uuuu.uuuuuuu..ddddd.ddd.ddd.dd.t.k.......................................................................k
+t............................................t.k.......................................................................k
+t.t.uuuu.uuuu..d.dddddddddd.ddddddd..........t.k.......................................................................k
+t............................................t.k.aaa.aaaaaa............................................................k
+t.t.uuuu.uuu.uuuuuu..ddddddddd.dddd.dddd.d...t.k.......................................................................k
+t............................................t.k.......................................................................k
+t.t.uuuuuu.uuuuuuu..ddddd.dddd.dddd.ddd.dddd.t.k.......................................................................k
+t............................................t.k.......................................................................k
+t.aaaaa......................................t.k.......................................................................k
+t...h...................................dddd.t.k.......................................................................k
+t...h...................................dddd.t.k.......................................................................k
+t...h...................................dddd.t.k.......................................................................k
+t...r.qqqqqqqq..qqqq.qqqq.q.............dddd.t.k.......................................................................k
+t.aaaaaaa..a.................................t.k.......................................................................k
+t............................................t.k.......................................................................k
+t............................................t.k.......................................................................k
+t............................................t.k.......................................................................k
+t.aaaaaaa..a.aaaaa...........................t.k.......................................................................k
+t......................................dd.dd.t.k.......................................................................k
+tttttttttttttttttttttttttttttttttt.d.d.dddd.tt.kk.dddd.t.ccccccccc.cccc.ccccccc........................kkkkkkkkkkkkkkkkk
+..cccc.nwniiiiiiiniiinin..nwnssssssn..dd..nwnnnnnnnnnnnnnnnnnnn..nwnnnnnnnnnnnnnnnn.....................................
+........t.ttt.tttttt.tt.ttt.............................................................................................
+........................................................................................................................
+lnwwwwwnnnnnnlnwnnnnnnnlnwwwnnnnnnlnwnnnnnnnnlnwnnnnnnnnnlnwnnnnnnlnwnnnnnnlllleleleeeeeelleeeeeeleeeeeeleeeeeelleleeeel
+
+a blue bold
+b blue on surface
+c bold
+d dim
+e dim on panel
+f dim on surface
+g green
+h green bold
+i green on surface bold
+j ink on yellow bold
+k line
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r red bold
+s red on surface bold
+t yellow
+u yellow bold
+v yellow on panel bold
+w yellow on surface bold

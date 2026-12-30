@@ -1,78 +1,73 @@
  app                                                 4 need you  3 of 4 running
- ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
- ┃ ✗ failed  test: exit code 101                               tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
- ┃│   Task number 21                                                  claude │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ a gate did not pass  test: exit code 101                               │┃
- ┃│   log of lint                                                            │┃
- ┃│   log of test                                                            │┃
- ┃│ gates                                                                    │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 9 more ─╯┃
- ┃╭─ log of lint, standard output ───────────────────────────────────────────╮┃
- ┃│ a gate did not pass: test: exit code 101                                 │┃
- ┃│ the output in /logs/check-1.stdout                                       │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃╰─ all looked at  then  f fix ─────────────────────────────────────────────╯┃
- ┃                                                                            ┃
- ┃  then  f fix   space more   q close   tab next   i talk   t resume         ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   t resume   T retry   n new
---- looks
-lbbbllllllllllllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
-.tt.u.uu.u..uuuu.uuuuuu.uu.ttttttttttttttttttttttttttt.gggg.gg.g.ggg.trBrtrsrtt.
-.t.i.iiiii.k.u.uuuuu.k.x.xxx.k.g.gg...........................................t.
-mtpvpvvvvvvppppppppppppppppppppppppppppppppppppppppppppppppppprBBBrrrrrrrrrrrptm
-.ttt.uuuu.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-.tt.eeeee....................................................................tt.
-.tt...................................................................gggggg.tt.
-.tt.xxxx.xx..ww..g.gg.g......................................................tt.
-.ttrArBrBBBBrBBBrBBBrBBBBrrhhhhhrhhhhrhhhhrhhhrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtt.
-.ttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtt.
-.tt..........................................................................tt.
-.tt.eeeee....................................................................tt.
-.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.g.g.gggg.ttt.
-.tkk.eee.ee.eeeee.eeeeeeee.eeeeee.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
-.tkoyoyyyyoyyyoyyyoyyyyyoyyyyyoyyyyoyyyyoyyyoooooooooooooooooooooooooooooooookt.
-.tk..........................................................................kt.
-.tk..........................................................................kt.
-.tk..........................................................................kt.
-.tk..........................................................................kt.
-.tkk.ggg.gggggg.gg..ffff..x.....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
-.t............................................................................t.
-.tppqqqqppzpppppprBBBBBrrrrrrprBrrrrrrrprBBBrrrrrrprBrrrrrrprBrrrrrrrrppppppppt.
-.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-lmdddddmccccmlmdddddmccccmlmdmcccmlmdmcccccmlmdmccccccmlmdmcccccmlmdmcccmlllllll
+ 2 of 4  Task number 21                                   task 21 · 25m   ?   ✕
+ ✓ agent ─ ✗ gates ─ ? you ─ · PR
+ ✗ failed  test: exit code 101                                   tab next task
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│ asked                                                                        │
+│   Task number 21                                                      claude │
+│ look at  ━━  1 of 1                                                          │
+│ ▸ a gate did not pass  test: exit code 101                                   │
+│   log of lint                                                                │
+│   log of test                                                                │
+│ gates                                                                        │
+╰─────────────────────────────────────────────────────────────────── ↓ 9 more ─╯
+╭─ log of lint, standard output ───────────────────────────────────────────────╮
+│ a gate did not pass: test: exit code 101                                     │
+│ the output in /logs/check-1.stdout                                           │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰─ all looked at  then  f fix ─────────────────────────────────────────────────╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue bold
-f bold
-g dim
-h dim on surface
-i green
-j hover on #1c1c2b
-k line
-l on #1c1c2b
-m on #252536
-n on #6b635b
-o on note
-p on panel
-q on panel bold
-r on surface
-s on surface bold
-t red
-u red bold
-v red on panel bold
-w yellow
-x yellow bold
-y yellow on note bold
-z yellow on panel bold
-A yellow on surface
-B yellow on surface bold
+  then  f fix   space more   q close   tab next   i talk   t resume   T retry
+--- looks
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjngnggggngggnjdjddjdjdddddddj
+.p.pp.p..pppp.pppppp.pp...................................cccc.cc.c.ccc..lwl.lml
+.f.fffff.h.p.ppppp.h.s.sss.h.c.cc...............................................
+jqjqqqqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlwwwlllllllllllj
+oo.pppp.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+o.aaaaa........................................................................o
+o.......................................................................cccccc.o
+o.ssss.ss..rr..c.cc.c..........................................................o
+olvlwlwwwwlwwwlwwwlwwwwlleeeeeleeeeleeeeleeelllllllllllllllllllllllllllllllllllo
+ollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllo
+o..............................................................................o
+o.aaaaa........................................................................o
+oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.c.c.cccc.oo
+hh.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+hitittttitttitttitttttitttttittttittttitttiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
+h..............................................................................h
+h..............................................................................h
+h..............................................................................h
+h..............................................................................h
+h..............................................................................h
+h..............................................................................h
+hh.ccc.cccccc.cc..bbbb..s.....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+................................................................................
+jjkkkkjjujjjjjjlwwwwwlllllljlwllllllljlwwwlllllljlwlllllljlwlllllllljlwllllllljj
+
+a blue bold
+b bold
+c dim
+d dim on panel
+e dim on surface
+f green
+g ink on yellow bold
+h line
+i on note
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q red on panel bold
+r yellow
+s yellow bold
+t yellow on note bold
+u yellow on panel bold
+v yellow on surface
+w yellow on surface bold

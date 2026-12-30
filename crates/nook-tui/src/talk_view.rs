@@ -10,7 +10,7 @@ use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK, THIN};
 use crate::card::standing;
 use crate::details::Status;
-use crate::dialog::{Head, frame_in, pager_rows, pane_border, still_in, window};
+use crate::dialog::{Head, pager_rows, pane_border, still_in, window, window_area};
 use crate::form::Known;
 use crate::keys::{Press, after_typing, goes_on, moving};
 use crate::motion::Mark;
@@ -31,19 +31,19 @@ const TERMINAL_PERCENT: u32 = 52;
 
 /// What was drawn of the conversation.
 pub(crate) struct Drawn {
-    /// The last row in the frame, with an empty one above it for a message.
+    /// The last row, with an empty one above it for a message.
     pub(crate) last: Rect,
     /// Where the cursor of the agent is, while the user types to it.
     pub(crate) cursor: Option<(u16, u16)>,
 }
 
-/// Draws the conversation of `app` over the faded `screen`. Draws nothing if there is
+/// Draws the conversation of `app` on `screen`. Draws nothing if there is
 /// no room or no conversation is open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn> {
+    let frame = window_area(app, screen)?;
     let talk = app.talk.as_ref()?;
     let space = app.spaces.shown();
     let overview = space.live.task(talk.task)?;
-    let frame = frame_in(screen, app.layout, &space.link)?;
     let (mark, hue) = standing(overview);
     let run = match app.known(talk.task) {
         Known::Results(results) => Some(results.details.runs).filter(|&runs| runs > 1),
@@ -85,7 +85,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
         let ui = &mut ui.within(body);
         draw_terminal(ui, terminal, &title, talk, selection, has_the_keys)
     };
-    // A frame without a body has its status in the last row.
+    // A window without a body has its status in the last row.
     if frame.height > 4 && !matches!(app.bottom, Bottom::Command(_)) {
         let (all, moves) = keys_of(app, overview, part);
         ui.hints(last, &all, &moves);

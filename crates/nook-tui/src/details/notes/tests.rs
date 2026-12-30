@@ -15,7 +15,7 @@ fn the_note_is_the_first_choice_and_shows_all_of_it() {
     let shown = screen(&mut app);
     assert!(shown.contains("▸ note left"), "{shown}");
     assert!(shown.contains("╭─ note of the agent ─"), "{shown}");
-    assert!(shown.contains("It needs an issue of its own."), "{shown}");
+    assert!(shown.contains("an issue of its own."), "{shown}");
     assert!(shown.contains("and it can be wrong."), "{shown}");
     assert!(shown.contains("1 reason, all looked at"), "{shown}");
     // It is there once, as a reason to look.
@@ -163,8 +163,8 @@ fn a_note_in_any_language_keeps_its_width() {
             // The right edge of the frame is in the same column in every row.
             let edges: Vec<usize> = shown
                 .lines()
-                .filter(|line| line.contains('┃'))
-                .map(|line| crate::text::width(&line[..line.rfind('┃').unwrap()]))
+                .filter(|line| line.ends_with(['│', '╯']))
+                .map(crate::text::width)
                 .collect();
             assert!(edges.len() > 5, "{shown}");
             assert!(

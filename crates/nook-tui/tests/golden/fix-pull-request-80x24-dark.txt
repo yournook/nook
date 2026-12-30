@@ -1,75 +1,71 @@
  app                                                 6 need you  4 of 4 running
- ┏━ 4 of 6  Delete accounts never confirmed ━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR    f lets the agent merge the base branch ┃
- ┃ ? undecided  PR #40 conflicts with main                     tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮┃
- ┃│ Conflict with main                                                       │┃
- ┃│   src/mailer.rs                                                          │┃
- ┃│ CI failed: test                                                          │┃
- ┃│   test login_locks_after_5_attempts ... FAILED                           │┃
- ┃│                                                                          │┃
- ┃│ The agent gets the files in conflict and the log of test and fixes all   │┃
- ┃│ of it in one run.                                                        │┃
- ┃│ Then all gates run.                                                      │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│  enter fix   e edit   i talk   esc cancel                                │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃│                                                                          │┃
- ┃╰─ next ● CI failed  pull request #40 ───────────────────────── 1-4 of 12 ─╯┃
- ┃                                                                            ┃
- ┃  then  f fix   space more   q close   tab next   i talk   t resume         ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   n new
---- looks
-nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnknkknknkkkkkkkn
-.vv.w.ww.w..wwwwww.wwwwwwww.wwwww.wwwwwwwww.vvvvv.hhhh.hh.h.hhh.h.hh.vtytvtutvv.
-.v.j.jjjjj.m.j.jjjjj.m.h.hhh.m.w.ww....h.hhhh.hhh.hhhhh.hhhhh.hhh.hhhh.hhhhhh.v.
-.vrxrxxxxxxxxxrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtyyytttttttttttrv.
-.vvv.wwww.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
-oveerfffrffrffffreeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeetuteevo
-.verssssssssrssssrssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
-.verrriiiiiiiiiiiiirrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
-.verssrsssssssrssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
-.verrriiiiriiiiiiiiiiiiiiiiiiiiiiiiiiiiriiiriiiiiirrrrrrrrrrrrrrrrrrrrrrrrrrrev.
-.verrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
-.verrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
-.verrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
-.verrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
-.verrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
-.verrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
-.verqlllllqlllqrtyttttttrtyttttttrtyyyttttttttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrev.
-.veeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeev.
-.vm..........................................................................mv.
-.vmm.hhhh.v.gg.gggggg...................mmmmmmmmmmmmmmmmmmmmmmmmm.hhh.hh.hh.mmv.
-.v............................................................................v.
-.vrrssssrrxrrrrrrtyyyyyttttttrtytttttttrtyyyttttttrtyttttttrtyttttttttrrrrrrrrv.
-.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
-nodddddocccconodddddocccconodoccconodoccccconodoccconnnnnnnnnnnnnnnnnnnnnnnnnnnn
+ 4 of 6  Delete accounts never confirmed             task 12 · #47 · 2h   ?   ✕
+ ✓ agent ─ ✓ gates ─ - you ─ ? PR        f lets the agent merge the base branch
+ ? undecided  PR #40 conflicts with main                         tab next task
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│ ╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮ │
+│ │ Conflict with main                                                       │ │
+│ │   src/mailer.rs                                                          │ │
+│ │ CI failed: test                                                          │ │
+│ │   test login_locks_after_5_attempts ... FAILED                           │ │
+│ │                                                                          │ │
+│ │ The agent gets the files in conflict and the log of test and fixes all   │ │
+╰─│ of it in one run.                                                        │─╯
+╭─│ Then all gates run.                                                      │─╮
+│ │                                                                          │ │
+│ │                                                                          │ │
+│ │  enter fix   e edit   i talk   esc cancel                                │ │
+│ ╰──────────────────────────────────────────────────────────────────────────╯ │
+│                                                                              │
+│ checks on GitHub  ✓ build  ✗ test  ▸ lint                                    │
+│   log of test  /logs/pull-request/test.log                                   │
+╰─ next ● CI failed  pull request #40 ───────────────────────────── 1-6 of 12 ─╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue on panel
-f blue on panel bold
-g bold
-h dim
-i dim on panel
-j green
-k hover on #1c1c2b
-l ink on blue bold
-m line
-n on #1c1c2b
-o on #252536
-p on #6b635b
-q on blue
-r on panel
-s on panel bold
-t on surface
-u on surface bold
-v yellow
-w yellow bold
-x yellow on panel bold
-y yellow on surface bold
+  then  f fix   space more   q close   tab next   i talk   t resume  j k reason
+--- looks
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhpleleeleleeeeeeel
+.s.ss.s..ssssss.ssssssss.sssss.sssssssss.............dddd.dd.d.ddd.d.dd..nun.non
+.f.fffff.i.f.fffff.i.d.ddd.i.s.ss........d.dddd.ddd.ddddd.ddddd.ddd.dddd.dddddd.
+ltltttttttttllllllllllllllllllllllllllllllllllllllllllllllllllllnuuunnnnnnnnnnnl
+rr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+r.aalbbblbblbbbblaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaanonaa.r
+r.almmmmmmmmlmmmmlmmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllla.r
+r.allleeeeeeeeeeeeelllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.r
+rnalmmlmmmmmmmlmmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllanr
+rnallleeeeleeeeeeeeeeeeeeeeeeeeeeeeeeeeleeeleeeeeelllllllllllllllllllllllllllanr
+r.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.r
+r.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.r
+rrallllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllarr
+iiallllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllaii
+ikallllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllaki
+i.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.i
+i.aljgggggjgggjlnunnnnnnlnunnnnnnlnuuunnnnnnnnllllllllllllllllllllllllllllllla.i
+i.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.i
+i..............................................................................i
+i.qqqqqq.qq.qqqqqq..q.qqqqq..q.qqqq..q.qqqq....................................i
+i...ddd.dd.dddd..ddddddddddddddddddddddddddd...................................i
+ii.dddd.r.cc.cccccc...................iiiiiiiiiiiiiiiiiiiiiiiiiiiii.ddd.dd.dd.ii
+................................................................................
+llmmmmlltllllllnuuuuunnnnnnlnunnnnnnnlnuuunnnnnnlnunnnnnnlnunnnnnnnnleleleeeeeel
+
+a blue on panel
+b blue on panel bold
+c bold
+d dim
+e dim on panel
+f green
+g ink on blue bold
+h ink on yellow bold
+i line
+j on blue
+k on note
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r yellow
+s yellow bold
+t yellow on panel bold
+u yellow on surface bold

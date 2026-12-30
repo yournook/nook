@@ -1,64 +1,65 @@
  a╭─ Resume task 21? ──────────────────────────────── ✕ ─╮g
- ┏│ Task number 21                                       │┓
- ┃│                                                      │┃
- ┃│ What the agent changed so far is kept.               │┃
- ┃│ Looking whether its conversation can go on…          │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│  Keep the old name                                   │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│ agent   …                                            │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┗│  enter resume   esc cancel   ctrl+j new line         │┛
+ 1│ Task number 21                                       │✕
+ ✓│                                                      │
+ ✗│ What the agent changed so far is kept.               │
+╭─│ Looking whether its conversation can go on…          │─╮
+│ │                                                      │ │
+│ │                                                      │ │
+│ │                                                      │ │
+│ │                                                      │ │
+│ │                                                      │ │
+│ │                                                      │ │
+│ │  Keep the old name                                   │ │
+╰─│                                                      │─╯
+╭─│                                                      │─╮
+│ │                                                      │ │
+│ │                                                      │ │
+│ │                                                      │ │
+│ │                                                      │ │
+│ │                                                      │ │
+│ │ agent   …                                            │ │
+│ │                                                      │ │
+╰─│                                                      │─╯
+  │  enter resume   esc cancel   ctrl+j new line         │
   ╰──────────────────────────────────────────────────────╯
 --- looks
-gabbicccccciccccicccibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbklkbbfg
-.mbijjjjijjjjjjijjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibm.
-hmbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibmh
-.mbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibm.
-.mbidddddddidddddddidddiddddddddddddidddiddidddiiiiiiiiiibm.
-.mbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibm.
-.mbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibm.
-.mbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibm.
-.mbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibm.
-.mbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibm.
-.mbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibm.
-.mbikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkibm.
-.mbikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkibm.
-.mbikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkibm.
-.mbikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkibm.
-.mbikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkibm.
-.mbikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkibm.
-.mbikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkibm.
-.mbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibm.
-.mbidddddiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibm.
-.mbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibm.
-.mbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibm.
-.mbikeeeeekeeeeeekiknnnkkkkkkkkiiddddddidddiddddiiiiiiiiibm.
-ghbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbgg
+hiaahbbbbbbhbbbbhbbbhaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaajkjaach
+.mahiiiihiiiiiihiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhakj
+.eahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+hnahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhahh
+llahccccccchccccccchccchcccccccccccchccchcchccchhhhhhhhhhall
+l.ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha.l
+l.ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha.l
+l.ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha.l
+ljahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhajl
+ljahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhajl
+l.ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha.l
+l.ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha.l
+llahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhall
+ffahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhaff
+fgahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhagf
+fgahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhagf
+f.ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha.f
+f.ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha.f
+f.ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha.f
+f.ahccccchhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha.f
+f.ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha.f
+ffahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhaff
+..ahjdddddjddddddjhjooojjjjjjjjhhcccccchccchcccchhhhhhhhha..
+hhaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaahh
 
-a #5b5e73 on #1c1c2b bold
-b blue on panel
-c blue on panel bold
-d dim on panel
-e dim on surface
-f hover on #1c1c2b
-g on #1c1c2b
-h on #252536
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m red
-n yellow on surface bold
+a blue on panel
+b blue on panel bold
+c dim on panel
+d dim on surface
+e green
+f line
+g on note
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l red
+m red bold
+n red on panel bold
+o yellow on surface bold

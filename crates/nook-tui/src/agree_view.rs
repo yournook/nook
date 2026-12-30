@@ -68,10 +68,8 @@ pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
         Button::of(keys, KeyAction::WaitingIssues, "look")
     };
     // The keys do something else there.
-    let is_behind = app.details.is_some()
-        || app.closed.is_some()
-        || app.list_has_keys()
-        || matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_));
+    let is_behind =
+        app.list_has_keys() || matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_));
     if !is_behind && columns(&count) + 1 + button.width() <= row.width {
         let at = row.take_right(button.width());
         ui.buttons(at, &[button]);

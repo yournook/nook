@@ -1,73 +1,68 @@
  app                                                 5 need you  5 of 4 running
- ┏━ ⠋  Add rate limiting to the login… ━━ task 18 · #52 · run 2 · 4s ━ ? ━ ✕ ━┓
- ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
- ┃ ✓ decided  3 files changed                          f end talk, run gates  ┃
- ┃╭─ the terminal of the agent, i to type ───────────────────────────────────╮┃
- ┃│> Keep the limit at 5 attempts, as the spec says.                         │┃
- ┃│                                                                          │┃
- ┃│● Done. The limit is 5, as the spec says. I restored                      │┃
- ┃│  docs/spec/auth.md and both tests, and they pass.                        │┃
- ┃│    Edit src/rate_limit.rs (+1 -1)                                        │┃
- ┃│    Restore docs/spec/auth.md, tests/legacy_login.rs                      │┃
- ┃│  The new dependency in Cargo.lock is still there. Is that fine?          │┃
- ┃│                                                                          │┃
- ┃│────────────────────────────────────────────────────────────              │┃
- ┃│>                                                                         │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃                                                                            ┃
- ┃  space more   i type   f end talk, run gates   q back   d changes          ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   s stop   n new
---- looks
-qbbbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsasaaaasaaasqmqmmqmqmmmmmmmq
-.oo.p..ppp.pppp.pppppppp.pp.ppp.pppppp.oo.kkkk.kk.k.kkk.k.kkk.k.k.kk.ouwuouvuoo.
-.o.j.jjjjj.n.k.kkkkk.n.k.kkk.n.k.kk...........................kkkkk.kkk.kkkkk.o.
-.otltlllllllttttttttttttttttttttttttttttttttttttttttttuwuuuuuuuuuuuuuuuuuuuuuto.
-.onn.ppp.pppppppp.pp.ppp.pppppp.p.pp.pppp.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnno.
-.ong.kkkk.kkk.kkkkk.kk.k.kkkkkkkkk.kk.kkk.kkkk.kkkkk.........................no.
-.on..........................................................................no.
-.ong.........................................................................no.
-.on..........................................................................no.
-.on............................ff.ee.........................................no.
-.on..........................................................................no.
-.on..........................................................................no.
-ron..........................................................................nor
-.oniiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..............no.
-.onh.........................................................................no.
-.on..........................................................................no.
-.on..........................................................................no.
-.on..........................................................................no.
-.on..........................................................................no.
-.onnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnno.
-.o............................................................................o.
-.otuwwwwwuuuuuutuwuuuuuutuwuuuuuuuuuuuuuuuuuuuuutuwuuuuuutuwuuuuuuuuuttttttttto.
-.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.
-qrdddddrccccrqrdddddrccccrqrdrcccccrqrdrccccrqrdrcccrqqqqqqqqqqqqqqqqqqqqqqqqqqq
+ ⠋  Add rate limiting to the login endpoint  task 18 · #52 · run 2 · 4s   ?   ✕
+ ⠋ agent ─ · gates ─ · you ─ · PR                               next: the gates
+ ✓ decided  3 files changed                              f end talk, run gates
+╭─ the terminal of the agent, i to type ───────────────────────────────────────╮
+│> Keep the limit at 5 attempts, as the spec says.                             │
+│                                                                              │
+│● Done. The limit is 5, as the spec says. I restored                          │
+│  docs/spec/auth.md and both tests, and they pass.                            │
+│    Edit src/rate_limit.rs (+1 -1)                                            │
+│    Restore docs/spec/auth.md, tests/legacy_login.rs                          │
+│  The new dependency in Cargo.lock is still there. Is that fine?              │
+│                                                                              │
+│────────────────────────────────────────────────────────────                  │
+│>                                                                             │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e 1
-f 2
-g 5
-h 5 bold
-i 8
-j blue bold
-k dim
-l green on panel bold
-m hover on #1c1c2b
-n line
-o mauve
-p mauve bold
-q on #1c1c2b
-r on #252536
-s on #6b635b
-t on panel
-u on surface
-v on surface bold
-w yellow on surface bold
+  space more   i type   f end talk, run gates   q back   d changes   s stop
+--- looks
+mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqjqjjjjqjjjqmhmhhmhmhhhhhhhm
+.l..lll.llll.llllllll.ll.lll.lllll.llllllll..gggg.gg.g.ggg.g.ggg.g.g.gg..oro.opo
+.f.fffff.k.g.ggggg.k.g.ggg.k.g.gg...............................ggggg.ggg.ggggg.
+mimiiiiiiimmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmorooooooooooooooooooooom
+kk.lll.llllllll.ll.lll.llllll.l.ll.llll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kc.gggg.ggg.ggggg.gg.g.ggggggggg.gg.ggg.gggg.ggggg.............................k
+k..............................................................................k
+kc.............................................................................k
+k..............................................................................k
+k............................bb.aa.............................................k
+k..............................................................................k
+k..............................................................................k
+k..............................................................................k
+keeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..................k
+kd.............................................................................k
+k..............................................................................k
+k..............................................................................k
+k..............................................................................k
+k..............................................................................k
+k..............................................................................k
+k..............................................................................k
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+................................................................................
+morrrrroooooomoroooooomorooooooooooooooooooooomoroooooomorooooooooomoroooooommmm
+
+a 1
+b 2
+c 5
+d 5 bold
+e 8
+f blue bold
+g dim
+h dim on panel
+i green on panel bold
+j ink on yellow bold
+k line
+l mauve bold
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r yellow on surface bold

@@ -223,7 +223,7 @@ fn the_buttons_of_the_last_row_do_what_they_say() {
 }
 
 #[test]
-fn what_a_lead_draws_and_asks_the_terminal_for_stays_inside_its_frame() {
+fn what_a_lead_draws_and_asks_the_terminal_for_stays_inside_its_place() {
     let mut app = talking();
     let before = shown(&mut app);
     // It moves far away, sets the title, changes the size, and has the clipboard written.
@@ -234,11 +234,13 @@ fn what_a_lead_draws_and_asks_the_terminal_for_stays_inside_its_frame() {
     );
     let after = shown(&mut app);
     assert!(after.contains("inside"), "{after}");
-    let frame = |screen: &str| -> Vec<String> {
-        let rows = screen.lines();
-        rows.map(|row| row.chars().take(5).collect()).collect()
+    let area = app.hits.text(Place::Agent).unwrap();
+    let around = |screen: &str| -> Vec<String> {
+        let rows = screen.lines().zip(0..);
+        let rows = rows.filter(|&(_, y)| !(area.y..area.bottom()).contains(&y));
+        rows.map(|(row, _)| row.to_owned()).collect()
     };
-    assert_eq!(frame(&before), frame(&after));
+    assert_eq!(around(&before), around(&after));
     assert_eq!(app.to_session, []);
     assert_eq!(app.bottom, Bottom::Keys, "nothing was copied");
 }
@@ -274,7 +276,7 @@ fn what_is_selected_in_a_lead_that_has_the_mouse_reaches_the_clipboard() {
 #[test]
 fn a_click_in_the_terminal_types_again_and_the_wheel_scrolls_it() {
     let mut app = beside();
-    let lines = numbered("printed", 99).replace('\n', "\r\n");
+    let lines = numbered("printed", 199).replace('\n', "\r\n");
     print_lead(&mut app, lines.trim_end());
     shown(&mut app);
     let area = app.hits.text(Place::Agent).unwrap();
@@ -317,7 +319,7 @@ fn the_text_of_the_terminal_can_be_selected() {
     app.clipboard.copies = true;
     print_lead(
         &mut app,
-        numbered("printed", 99).replace('\n', "\r\n").trim_end(),
+        numbered("printed", 199).replace('\n', "\r\n").trim_end(),
     );
     shown(&mut app);
     let area = app.hits.text(Place::Agent).unwrap();
@@ -375,7 +377,7 @@ fn a_click_beside_the_conversation_and_on_its_cross_leaves_it() {
         let at = if at_the_cross {
             (cross.x + 1, cross.y)
         } else {
-            (0, SIZE.1 - 1)
+            (0, 0)
         };
         click(&mut app, at);
         assert!(app.lead.is_none(), "{at:?}");
@@ -383,7 +385,7 @@ fn a_click_beside_the_conversation_and_on_its_cross_leaves_it() {
 }
 
 #[test]
-fn another_client_with_another_size_changes_only_what_is_inside_the_frame() {
+fn another_client_with_another_size_changes_only_the_place_of_the_terminal() {
     let mut app = talking();
     shown(&mut app);
     let area = app.hits.text(Place::Agent).unwrap();
@@ -397,7 +399,6 @@ fn another_client_with_another_size_changes_only_what_is_inside_the_frame() {
         let first = screen.lines().nth(usize::from(area.y)).unwrap();
         let drawn = first.matches('x').count();
         assert_eq!(drawn, usize::from(cols.min(area.width)), "{screen}");
-        assert!(first.contains('┃'), "{first}");
         // The size of the daemon is that of the client that asked last: this one asks for nothing.
         assert_eq!(app.to_session, []);
         assert_eq!(app.bottom, Bottom::Keys);
@@ -629,7 +630,7 @@ fn a_lead_that_is_gone_has_neither_the_mouse_nor_ctrl_g() {
 #[test]
 fn alt_with_a_letter_is_not_ctrl() {
     let mut app = beside();
-    print_lead(&mut app, &numbered("printed", 99).replace('\n', "\r\n"));
+    print_lead(&mut app, &numbered("printed", 199).replace('\n', "\r\n"));
     shown(&mut app);
     press(
         &mut app,
@@ -891,7 +892,7 @@ fn what_is_typed_before_the_lead_is_there_does_nothing() {
 #[test]
 fn the_keys_scroll_the_terminal() {
     let mut app = beside();
-    let lines = numbered("printed", 99).replace('\n', "\r\n");
+    let lines = numbered("printed", 199).replace('\n', "\r\n");
     print_lead(&mut app, lines.trim_end());
     shown(&mut app);
     let back = |app: &App| open_lead(app).parser.screen().scrollback();
@@ -905,7 +906,7 @@ fn the_keys_scroll_the_terminal() {
     press(&mut app, control('d'));
     assert_eq!(back(&app), 1);
     press(&mut app, KeyCode::Char('g'));
-    assert!(shown(&mut app).contains("printed 1 "));
+    assert!(shown(&mut app).contains("readyprinted 1\n"));
     press(&mut app, KeyCode::Char('G'));
     assert_eq!(back(&app), 0);
 }
@@ -964,12 +965,7 @@ fn a_long_name_leaves_the_buttons_in_view() {
     let label = "検索結果\u{1b}と a project with a name that is much too long for a frame of 80";
     app.lead.as_mut().unwrap().label = label.to_owned();
     let screen = screen(&mut app, size);
-    for wanted in [
-        "◆  the lead of 検索結果",
-        " ✕ ",
-        " ? ",
-        "ctrl+g stop typing",
-    ] {
+    for wanted in ["◆  the lead of 検索結果", " ?   ✕", "ctrl+g stop typing"] {
         assert!(screen.contains(wanted), "{wanted}: {screen}");
     }
     assert!(!screen.contains('\u{1b}'));

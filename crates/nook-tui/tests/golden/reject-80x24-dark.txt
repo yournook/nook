@@ -1,77 +1,74 @@
  app                                                 6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate limiting to the login e… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
- ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                                       │┃
- ┃╭─ Reject task 18 ───────────────────────────────────────────────────── ✕ ─╮┃
- ┃│ Add rate limiting to the login endpoint                                  │┃
- ┃│                                                                          │┃
- ┃│ What is wrong? You can run the task again afterwards.                    │┃
- ┃│  Keep the limit                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│  enter reject   esc cancel   ctrl+j new line                             │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃│                                                                          │┃
- ┃│  The answer never says whether the email address exists.                 │┃
- ┃╰─ next ● protected file changed  tests/legacy_login.rs ─────── 6-8 of 11 ─╯┃
- ┃                                                                            ┃
- ┃  then  a approve  r reject   space more   q close   tab next   i talk      ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…   n new
---- looks
-mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
-.xx.y.yy.y..yyy.yyyy.yyyyyyyy.yy.yyy.yyyyy.yy.xx.gggg.gg.g.ggg.g.ggg.xsAsxstsxx.
-nx.i.iiiii.l.u.uuuuu.l.y.yyy.l.g.gg...........ggggggg.gggg.ggg.gggg.gggg.gggg.xn
-.xpzpzzzzzzzzzppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppx.
-.xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
-.xx.eeeee..eeee.eeeeee.......................................................xx.
-.xvvpwwwwwwpwwwwpwwpvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvstsvvx.
-.xvpqqqpqqqqpqqqqqqqqpqqpqqqpqqqqqpqqqqqqqqppppppppppppppppppppppppppppppppppvx.
-.xvppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppvx.
-.xvppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppvx.
-.xvpsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssspvx.
-.xvpsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssspvx.
-.xvpsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssspvx.
-.xvppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppvx.
-.xvppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppvx.
-.xvprkkkkkrkkkkkkrpsAAAsssssssspphhhhhhphhhphhhhpppppppppppppppppppppppppppppvx.
-.xvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvx.
-.xl..........................................................................lx.
-.xl..........................................................................lx.
-.xll.gggg.x.fffffffff.ffff.fffffff........................lllllll.ggg.gg.gg.llx.
-.x............................................................................x.
-.xppqqqqppzppppppppppzpppppppppsAAAAAsssssspsAssssssspsAAAsssssspsAsssssspppppx.
-.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
-mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndncccnmmmmmmmmmmmmm
+ 1 of 6  Add rate limiting to the login endpoint    task 18 · #52 · 12m   ?   ✕
+ ✓ agent ─ ✗ gates ─ ? you ─ · PR               approve goes on, talk goes back
+ ? undecided  5 reasons, 4 not looked at
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│ asked  from GitHub                                                           │
+│ ╭─ Reject task 18 ───────────────────────────────────────────────────── ✕ ─╮ │
+│ │ Add rate limiting to the login endpoint                                  │ │
+│ │                                                                          │ │
+│ │ What is wrong? You can run the task again afterwards.                    │ │
+│ │  Keep the limit                                                          │ │
+│ │                                                                          │ │
+╰─│                                                                          │─╯
+╭─│                                                                          │─╮
+│ │                                                                          │ │
+│ │  enter reject   esc cancel   ctrl+j new line                             │ │
+│ ╰──────────────────────────────────────────────────────────────────────────╯ │
+│▸+After 10 failed attempts in a minute, further attempts are refused for a mi │
+│ nute.                                                                        │
+│                                                                              │
+│  The answer never says whether the email address exists.                     │
+╰─ next ● protected file changed  tests/legacy_login.rs ─────────── 5-8 of 11 ─╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue bold
-f bold
-g dim
-h dim on panel
-i green
-j hover on #1c1c2b
-k ink on red bold
-l line
-m on #1c1c2b
-n on #252536
-o on #6b635b
-p on panel
-q on panel bold
-r on red
-s on surface
-t on surface bold
-u red bold
-v red on panel
-w red on panel bold
-x yellow
-y yellow bold
-z yellow on panel bold
-A yellow on surface bold
+  then  a approve  r reject   space more   q close   tab next   i talk
+--- looks
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllqhqhhhhqhhhqldlddldldddddddl
+.v.vv.v..vvv.vvvv.vvvvvvvv.vv.vvv.vvvvv.vvvvvvvv....cccc.cc.c.ccc.c.ccc..oxo.opo
+.e.eeeee.i.r.rrrrr.i.v.vvv.i.c.cc...............ccccccc.cccc.ccc.cccc.cccc.cccc.
+lwlwwwwwwwwwllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+uu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+u.aaaaa..aaaa.aaaaaa...........................................................u
+u.sslttttttlttttlttlsssssssssssssssssssssssssssssssssssssssssssssssssssssoposs.u
+u.slmmmlmmmmlmmmmmmmmlmmlmmmlmmmmmlmmmmmmmmlllllllllllllllllllllllllllllllllls.u
+uosllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllsou
+uosllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllsou
+u.slooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooools.u
+u.slooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooools.u
+uusloooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooolsuu
+iisllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllsii
+iksllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllski
+i.slngggggnggggggnloxxxoooooooollddddddldddlddddllllllllllllllllllllllllllllls.i
+i.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.i
+ivffffffjffjffffffjffffffffjffjfjfffffffjfffffffjffffffffjfffjfffffffjfffjfjff.i
+i.fffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.i
+i..............................................................................i
+i..............................................................................i
+ii.cccc.u.bbbbbbbbb.bbbb.bbbbbbb........................iiiiiiiiiii.ccc.cc.cc.ii
+................................................................................
+llmmmmllwllllllllllwllllllllloxxxxxooooooloxoooooooloxxxooooooloxoooooolllllllll
+
+a blue bold
+b bold
+c dim
+d dim on panel
+e green
+f green on added
+g ink on red bold
+h ink on yellow bold
+i line
+j on added
+k on note
+l on panel
+m on panel bold
+n on red
+o on surface
+p on surface bold
+q on yellow
+r red bold
+s red on panel
+t red on panel bold
+u yellow
+v yellow bold
+w yellow on panel bold
+x yellow on surface bold

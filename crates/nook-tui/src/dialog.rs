@@ -1,4 +1,4 @@
-//! Drawing the details of a task, as a dialog over the board.
+//! Drawing the details of a task, in place of the board.
 
 use std::time::SystemTime;
 
@@ -9,13 +9,14 @@ use nook_protocol::task::Task;
 use nook_protocol::task::TaskState;
 
 use crate::action::Action;
-use crate::app::{App, Bottom, Layout, Link};
+use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THIN};
 use crate::card::{PROJECT_NAME, age, standing, steps};
 use crate::details::{Details, Item, LOOK_AT, Looked, Pane, Status, TextState, Tone, fit_about};
 use crate::doc::{LineKind, Pager, Row as TextRow};
 use crate::keys::{Press, label, moving, with_find};
 use crate::motion::{Mark, Motion};
+use crate::notice;
 use crate::parts::{Button, columns, scrolled};
 use crate::project_group::Card;
 use crate::select::{Place, Selection, Span, Spot};
@@ -48,10 +49,11 @@ fn place_of(card: Card, mark: Mark, waiting: &[Card], motion: Motion) -> String 
     }
 }
 
-/// Draws the details of `app` over the faded `screen`. Returns the last row in the
-/// frame, with an empty one above it for a message. Draws nothing if there is no
+/// Draws the details of `app` on `screen`. Returns the last row, with an empty one above it for a
+/// message. Draws nothing if there is no
 /// room or no details are open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect> {
+    let frame = window_area(app, screen)?;
     let board = app.board();
     let project = app.names(app.spaces.shown());
     let has_page = app.page().is_some();
@@ -59,7 +61,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let keys = &app.settings.keys().on(Window::Details);
     let details = app.details.as_mut()?;
     let overview = space.live.task(details.task)?;
-    let frame = frame_in(screen, app.layout, &space.link)?;
     let (mark, hue) = standing(overview);
     let waiting = board.column(Group::NeedsYou);
     let card = Card {
@@ -109,7 +110,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let goes_on = label(keys, KeyAction::Open);
     let edge = (goes_on.as_str(), hint.as_str());
     draw_next(parts, text, details, &space.looked, then.as_ref(), edge);
-    // A frame without a body has its status in the last row.
+    // A window without a body has its status in the last row.
     if frame.height > 4 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let (small, page_is_small) = if let Some(then) = &then {
             if has_room {
@@ -165,20 +166,12 @@ fn pull_request_is_open(overview: &Task) -> bool {
     status.is_none_or(|status| status.state == PullRequestState::Open)
 }
 
-/// Where the details are, if there is room for them.
-pub(crate) fn frame_in(screen: Rect, layout: Layout, link: &Link) -> Option<Rect> {
-    // The notice under the head stays in view.
-    let notice = !matches!(link, Link::Connecting | Link::Live);
-    let (side, top, bottom) = match layout {
-        Layout::List => (1, 1 + u16::from(notice), 1),
-        Layout::Columns => (4, 2, 2),
-    };
-    let mut frame = screen;
-    frame.take_left(side);
-    frame.take_right(side);
-    frame.take_top(top);
-    frame.take_bottom(bottom);
-    (frame.width >= 4 && frame.height >= 4).then_some(frame)
+/// Where a window is that is open in place of the board on `screen`, if there is room for it: below
+/// the first row and what is said under it.
+pub(crate) fn window_area(app: &App, screen: Rect) -> Option<Rect> {
+    let mut area = screen;
+    area.take_top(1 + u16::from(notice::is_there(app)));
+    (area.width >= 4 && area.height >= 4).then_some(area)
 }
 
 /// Where the list and the text are.
@@ -310,7 +303,7 @@ pub(crate) struct Head<'a> {
     pub(crate) place: String,
     /// Which run it is, if that is said.
     pub(crate) run: Option<u32>,
-    /// The color of the frame and the title.
+    /// The color of the title.
     pub(crate) hue: Hue,
     pub(crate) status: Status,
     pub(crate) status_hue: Hue,
@@ -319,7 +312,7 @@ pub(crate) struct Head<'a> {
 }
 
 /// Draws the window of a task in `frame`, with its `head`. Returns the area for its parts,
-/// and the last row in the frame, with an empty one above it for a message.
+/// and the last row, with an empty one above it for a message.
 pub(crate) fn window(
     ui: &mut Ui<'_>,
     screen: Rect,
@@ -327,8 +320,8 @@ pub(crate) fn window(
     head: &Head<'_>,
     now: SystemTime,
 ) -> (Rect, Rect) {
-    let mut body = ui.window(screen, frame, ("", head.hue));
-    top_line(ui, frame, head, now);
+    let title = format!("{}  {}", head.place, head.overview.title());
+    let mut body = ui.window(screen, frame, (&title, head.hue), &facts(head, now));
     let last = body.row(body.height - 1);
     let mut ui = ui.within(body);
     steps_line(&mut ui, body.take_top(1), head);
@@ -337,14 +330,9 @@ pub(crate) fn window(
     (body, last)
 }
 
-/// The title, the number, the issue, the run if it is given, and the age of the task, in the upper
-/// edge of `frame`.
-fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
-    let (theme, overview) = (ui.theme(), head.overview);
-    let mut row = frame.row(0);
-    row.take_left(2);
-    // The button of the help and the cross.
-    row.take_right(9);
+/// The number, the issue, the run if it is given, and the age of the task.
+fn facts(head: &Head<'_>, now: SystemTime) -> String {
+    let overview = head.overview;
     let age = age(overview.state_since, now);
     let run = head
         .run
@@ -355,19 +343,7 @@ fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
     let sync = if overview.by_label { "sync " } else { "" };
     let issue = overview.issue.as_ref();
     let issue = issue.map_or_default(|issue| format!("{sync}#{} · ", issue.number));
-    let right = format!(" task {} · {project}{issue}{run}{age} ", overview.id);
-    // The title keeps ten columns, and the line of the frame is seen around the rest.
-    if row.width >= columns(&right) + 15 {
-        row.take_right(1);
-        let at = row.take_right(columns(&right));
-        ui.canvas.put(at.x, at.y, &right, theme.fg(Hue::Dim));
-        row.take_right(2);
-    }
-    if row.width > 2 {
-        let heading = format!("{}  {}", head.place, overview.title());
-        let heading = format!(" {} ", fit(&heading, usize::from(row.width) - 2));
-        ui.canvas.put(row.x, row.y, &heading, theme.bold(head.hue));
-    }
+    format!("task {} · {project}{issue}{run}{age}", overview.id)
 }
 
 /// The steps of the task, and what comes next.

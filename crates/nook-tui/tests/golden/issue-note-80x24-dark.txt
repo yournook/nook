@@ -1,69 +1,69 @@
  app                                                 7 need you  4 of 4 running
- ┏╭─ Open an issue from the note of task 11? ──────────────────────────── ✕ ─╮┓
- ┃│ in        yournook/app                                                   │┃
- ┃│ Anyone who can read yournook/app can read it. Enter sends it.            │┃
- ┃│                                                                          │┃
- ┃│ title    A retry can hang in the mailer                                  │┃
- ┃│                                                                          │┃
- ┃│ The text, as it is sent. ↑ ↓ go through all of it.                       │┃
- ┃│  A retry can hang in the mailer                                          │┃
- ┃│                                                                          │┃
- ┃│  If the server closes the connection while send() waits, the loop in     │┃
- ┃│  src/mailer.rs never ends. I did not change it, because the task is      │┃
- ┃│  about the logger. It needs an issue of its own.                         │┃
- ┃│                                                                          │┃
- ┃│  ---                                                                     │┃
- ┃│  From a note that the agent of Nook task 11 left in run 1, on the        │┃
- ┃│  branch `nook/11`.                                                       │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│  enter open issue   esc cancel   tab next                                │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   i talk…   r reject   n new
---- looks
-jbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
-.qffnggggnggngggggnggggngggnggggnggnggggngggnffffffffffffffffffffffffffffopoffq.
-.qfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfq.
-.qfneeeeeeneeeneeeneeeeneeeeeeeeeeeeneeeneeeeneeeneeeeeneeeeeneeennnnnnnnnnnnfq.
-.qfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfq.
-.qfnrrrrrnnnoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooonfq.
-kqfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfqk
-.qfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfq.
-.qfnoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooonfq.
-.qfnoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooonfq.
-.qfnoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooonfq.
-.qfnoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooonfq.
-.qfnoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooonfq.
-.qfnoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooonfq.
-.qfnoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooonfq.
-.qfnoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooonfq.
-.qfnoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooonfq.
-.qfnoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooonfq.
-.qfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfq.
-.qfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfq.
-.qfnmiiiiimiiiimiiiiimnosssoooooooonneeeneeeennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfq.
-.qffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffq.
-.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
-jkdddddkcccckjkdddddkcccckjkdkccccccckjkdkccccckjkdkcccccckjkdkccckjjjjjjjjjjjjj
+ 5╭─ Open an issue from the note of task 11? ──────────────────────────── ✕ ─╮✕
+ ✓│ in        yournook/app                                                   │k
+ ?│ Anyone who can read yournook/app can read it. Enter sends it.            │
+╭─│                                                                          │─╮
+│ │ title    A retry can hang in the mailer                                  │ │
+│ │                                                                          │ │
+│ │ The text, as it is sent. ↑ ↓ go through all of it.                       │ │
+│ │  A retry can hang in the mailer                                          │ │
+│ │                                                                          │ │
+│ │  If the server closes the connection while send() waits, the loop in     │ │
+│ │  src/mailer.rs never ends. I did not change it, because the task is      │ │
+╰─│  about the logger. It needs an issue of its own.                         │─╯
+╭─│                                                                          │─╮
+│ │  ---                                                                     │ │
+│ │  From a note that the agent of Nook task 11 left in run 1, on the        │ │
+│ │  branch `nook/11`.                                                       │ │
+│ │                                                                          │ │
+│ │                                                                          │ │
+│ │                                                                          │ │
+│ │  enter open issue   esc cancel   tab next                                │ │
+╰─╰──────────────────────────────────────────────────────────────────────────╯─╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e dim on panel
-f green on panel
-g green on panel bold
-h hover on #1c1c2b
-i ink on green bold
-j on #1c1c2b
-k on #252536
-l on #6b635b
-m on green
-n on panel
-o on surface
-p on surface bold
-q yellow
+  then  a approve   space more   q close   tab next   i talk   t resume
+--- looks
+klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkogoggggogggokbkbbkbkbbbbbbbk
+.qddkeeeekeekeeeeekeeeekeeekeeeekeekeeeekeeekddddddddddddddddddddddddddddmnmddnm
+.cdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
+krdkbbbbbbkbbbkbbbkbbbbkbbbbbbbbbbbbkbbbkbbbbkbbbkbbbbbkbbbbbkbbbkkkkkkkkkkkkdkk
+ppdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkdpp
+p.dkrrrrrkkkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkd.p
+p.dkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.p
+p.dkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.p
+pmdkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkdmp
+pmdkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkdmp
+p.dkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkd.p
+p.dkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkd.p
+ppdkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkdpp
+hhdkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkdhh
+hjdkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkdjh
+h.dkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkd.h
+h.dkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkd.h
+h.dkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkd.h
+h.dkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.h
+h.dkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.h
+h.dkifffffiffffifffffikmsssmmmmmmmmkkbbbkbbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.h
+hhddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddhh
+................................................................................
+kkllllkkrkkkkkkkkkkmsssssmmmmmmkmsmmmmmmmkmsssmmmmmmkmsmmmmmmkmsmmmmmmmmkkkkkkkk
+
+a dim
+b dim on panel
+c green
+d green on panel
+e green on panel bold
+f ink on green bold
+g ink on yellow bold
+h line
+i on green
+j on note
+k on panel
+l on panel bold
+m on surface
+n on surface bold
+o on yellow
+p yellow
+q yellow bold
 r yellow on panel bold
 s yellow on surface bold

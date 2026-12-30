@@ -1,75 +1,70 @@
  app                                                 7 need you  4 of 4 running
- ┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
- ┃ ? undecided  1 reason, all looked at                                       ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃╭─ Approve task 11? ─────────────────────────────────────────────────── ✕ ─╮┃
- ┃│ Use the new logger in the mailer                                         │┃
- ┃│                                                                          │┃
- ┃│ ○ note left  A retry can hang in the mailer                              │┃
- ┃│ You have looked at every reason.                                         │┃
- ┃│ This says that you have read the note of the agent.                      │┃
- ┃│ Nothing is merged. Merging stays with you.                               │┃
- ┃│                                                                          │┃
- ┃│ Note, if you want to keep one                                            │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│  enter approve   esc cancel                                              │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╰─ all looked at  then  a approve ─────────────────────────────────────────╯┃
- ┃                                                                            ┃
- ┃  then  a approve   space more   q close   tab next   i talk   t resume     ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   i talk…   r reject   n new
---- looks
-nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnknkknknkkkkkkkn
-.vv.w.ww.w..www.www.www.wwwwww.ww.www.wwwwww.vvvvvvvvvv.ffff.ff.f.ff.vtytvtutvv.
-.v.h.hhhhh.m.h.hhhhh.m.w.www.m.f.ff...........fffffff.ffff.fff.ffff.ffff.ffff.v.
-.vrxrxxxxxxxxxrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrv.
-.vvv.wwww.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
-.viirjjjjjjjrjjjjrjjjriiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiitutiiv.
-ovirsssrsssrsssrssssssrssrsssrssssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrivo
-.virrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrriv.
-.virgrggggrggggrrgrgggggrgggrggggrggrgggrggggggrrrrrrrrrrrrrrrrrrrrrrrrrrrrrriv.
-.virrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrriv.
-.virrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrriv.
-.virgggggggrggrgggggggrgggggggrgggggrggggrggggrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrriv.
-.virrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrriv.
-.virrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrriv.
-.virttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttriv.
-.virrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrriv.
-.virrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrriv.
-.virqlllllqlllllllqrtyyyttttttttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrriv.
-.viiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiv.
-.vmm.fff.ffffff.ff..eeee..w.........mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmv.
-.v............................................................................v.
-.vrrssssrrxrrrrrrrrrrtyyyyyttttttrtytttttttrtyyyttttttrtyttttttrtyttttttttrrrrv.
-.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
-nodddddocccconodddddocccconodoccccccconodoccccconodocccccconodoccconnnnnnnnnnnnn
+ 5 of 7  Use the new logger in the mailer                  task 11 · 5h   ?   ✕
+ ✓ agent ─ ✓ gates ─ ? you ─ · PR               approve goes on, talk goes back
+ ? undecided  1 reason, all looked at
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│ ╭─ Approve task 11? ─────────────────────────────────────────────────── ✕ ─╮ │
+│ │ Use the new logger in the mailer                                         │ │
+│ │                                                                          │ │
+│ │ ○ note left  A retry can hang in the mailer                              │ │
+│ │ You have looked at every reason.                                         │ │
+│ │ This says that you have read the note of the agent.                      │ │
+│ │ Nothing is merged. Merging stays with you.                               │ │
+╰─│                                                                          │─╯
+╭─│ Note, if you want to keep one                                            │─╮
+│ │                                                                          │ │
+│ │                                                                          │ │
+│ │                                                                          │ │
+│ │  enter approve   esc cancel                                              │ │
+│ ╰──────────────────────────────────────────────────────────────────────────╯ │
+│ logger. It needs an issue of its own.                                        │
+│                                                                              │
+╰─ all looked at  then  a approve ─────────────────────────────────────────────╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e bold
-f dim
-g dim on panel
-h green
-i green on panel
-j green on panel bold
-k hover on #1c1c2b
-l ink on green bold
-m line
-n on #1c1c2b
-o on #252536
-p on #6b635b
-q on green
-r on panel
-s on panel bold
-t on surface
-u on surface bold
-v yellow
-w yellow bold
-x yellow on panel bold
-y yellow on surface bold
+  then  a approve   space more   q close   tab next   i talk   t resume
+--- looks
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhplclcclclcccccccl
+.r.rr.r..rrr.rrr.rrr.rrrrrr.rr.rrr.rrrrrr..................bbbb.bb.b.bb..ntn.non
+.d.ddddd.i.d.ddddd.i.r.rrr.i.b.bb...............bbbbbbb.bbbb.bbb.bbbb.bbbb.bbbb.
+lslsssssssssllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+q.eelffffffflfffflfffleeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeenonee.q
+q.elmmmlmmmlmmmlmmmmmmlmmlmmmlmmmmmmllllllllllllllllllllllllllllllllllllllllle.q
+q.elllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle.q
+qnelclcccclccccllclccccclccclcccclcclccclccccccllllllllllllllllllllllllllllllenq
+qnellllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllenq
+q.elllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle.q
+q.elccccccclcclccccccclccccccclccccclcccclccccllllllllllllllllllllllllllllllle.q
+qqelllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllleqq
+iielllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllleii
+ikelnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnleki
+i.elllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle.i
+i.elllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle.i
+i.eljgggggjgggggggjlntttnnnnnnnnllllllllllllllllllllllllllllllllllllllllllllle.i
+i.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.i
+i..............................................................................i
+i..............................................................................i
+ii.bbb.bbbbbb.bb..aaaa..r.........iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+................................................................................
+llmmmmllsllllllllllntttttnnnnnnlntnnnnnnnlntttnnnnnnlntnnnnnnlntnnnnnnnnllllllll
+
+a bold
+b dim
+c dim on panel
+d green
+e green on panel
+f green on panel bold
+g ink on green bold
+h ink on yellow bold
+i line
+j on green
+k on note
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q yellow
+r yellow bold
+s yellow on panel bold
+t yellow on surface bold

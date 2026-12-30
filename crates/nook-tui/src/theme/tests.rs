@@ -5,7 +5,7 @@ use ratatui::buffer::Cell;
 use ratatui::style::{Color, Modifier, Style};
 use terminal_colorsaurus::ThemeMode;
 
-use super::{BEHIND_A_TASK, DARK, Depth, Hue, LIGHT, Scheme, Theme, nearest};
+use super::{BESIDE_THE_LIST, DARK, Depth, Hue, LIGHT, Scheme, Theme, nearest};
 
 fn choose(no_color: Option<&str>, term: Option<&str>, answer: Option<ThemeMode>) -> Scheme {
     Scheme::choose(no_color.map(OsStr::new), term.map(OsStr::new), || answer)
@@ -140,7 +140,7 @@ fn table(theme: Theme) -> String {
             look(theme.edge(hue), 100),
             look(theme.ground(hue), 100),
             look(theme.filled(hue), 100),
-            look(theme.filled(hue), BEHIND_A_TASK),
+            look(theme.filled(hue), BESIDE_THE_LIST),
         ]);
     }
     out + "\nselected " + &look(theme.selected(), 100) + "\n"

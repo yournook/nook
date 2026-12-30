@@ -294,24 +294,6 @@ fn rows(app: &mut App, (width, height): (u16, u16)) -> Vec<String> {
     screen.lines().map(str::to_owned).collect()
 }
 
-/// The row with [`SAID`], and the columns before the window in which that is said.
-fn place_of_said(rows: &[String], is_window: bool) -> (usize, usize) {
-    let found = rows.iter().enumerate();
-    let mut found = found.filter_map(|(y, row)| Some((y, row.split_once(SAID)?.0)));
-    let (y, before) = found.next().expect("it is said");
-    let edge = before.trim_end().chars().count();
-    (y, if is_window { edge - 1 } else { 0 })
-}
-
-/// The rows without the `side` columns at the left and at the right.
-fn inside(rows: &[String], side: usize) -> Vec<String> {
-    let rows = rows.iter().map(|row| {
-        let all = row.chars().count();
-        row.chars().skip(side).take(all - 2 * side).collect()
-    });
-    rows.collect()
-}
-
 /// Has what `app` says in a row, so that it is found.
 const SAID: &str = "Something was said.";
 
@@ -372,33 +354,29 @@ fn talk(size: (u16, u16), has_hints: bool) -> App {
 /// has a row more, from which that row was taken. What is said is then in the last row.
 #[test]
 fn without_hints_every_screen_has_one_row_more_and_says_what_it_says_in_the_last() {
-    let screens: [(&str, Make, bool); 7] = [
-        ("board", board, false),
-        ("list", |size, on| after(board(size, on), "\u{10}"), false),
-        ("many", many, false),
-        ("details", |size, on| after(board(size, on), "\n"), true),
-        ("closed", |size, on| after(board(size, on), "v"), true),
-        ("no closed", |size, on| after(many(size, on), "v"), true),
-        ("talk", talk, true),
+    let screens: [(&str, Make); 7] = [
+        ("board", board),
+        ("list", |size, on| after(board(size, on), "\u{10}")),
+        ("many", many),
+        ("details", |size, on| after(board(size, on), "\n")),
+        ("closed", |size, on| after(board(size, on), "v")),
+        ("no closed", |size, on| after(many(size, on), "v")),
+        ("talk", talk),
     ];
-    for (name, make, is_window) in screens {
+    for (name, make) in screens {
         for (width, height) in [(120, 34), (80, 24), (60, 20)] {
             let more = (width, height + 1);
             let mut with = make(more, true);
             with.bottom = Bottom::Message(SAID.to_owned());
-            let with = rows(&mut with, more);
-            let (said, side) = place_of_said(&with, is_window);
-            let mut with = inside(&with, side);
-            let keys = with.remove(said + 1);
+            let mut with = rows(&mut with, more);
+            let keys = with.pop().unwrap();
             assert!(!keys.trim_matches(['│', ' ']).is_empty(), "{name}: {keys}");
+            assert!(with.last().unwrap().contains(SAID), "{name}: {with:?}");
 
             let mut without = make((width, height), false);
             without.bottom = Bottom::Message(SAID.to_owned());
-            let without = inside(&rows(&mut without, (width, height)), side);
-            // Below a window is the board, and the last row of that is not the same.
-            let end = if is_window { said + 2 } else { said + 1 };
-            let (with, without) = (with[..end].join("\n"), without[..end].join("\n"));
-            assert_eq!(without, with, "{name} at {width} x {height}");
+            let without = rows(&mut without, (width, height)).join("\n");
+            assert_eq!(without, with.join("\n"), "{name} at {width} x {height}");
         }
     }
 }

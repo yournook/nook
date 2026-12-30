@@ -7,7 +7,7 @@ use nook_protocol::pull_request::MergeMethod;
 use nook_protocol::queue::Priority;
 use nook_protocol::task::TaskId;
 
-use crate::canvas::{Border, Canvas, THICK, THIN};
+use crate::canvas::{Border, Canvas, THIN};
 use crate::details::Pane;
 use crate::form::Row;
 use crate::help::Topic;
@@ -366,13 +366,13 @@ impl Ui<'_> {
 
     /// Draws the cross that closes a dialog in the upper edge of `frame`. Returns where it is.
     fn cross(&mut self, frame: Rect) -> Rect {
+        let mut edge = frame.row(0);
+        edge.take_right(2);
+        self.cross_at(edge.take_right(3))
+    }
+
+    fn cross_at(&mut self, area: Rect) -> Rect {
         let theme = self.theme();
-        let area = Rect {
-            x: frame.right().saturating_sub(5).max(frame.x),
-            y: frame.y,
-            width: 3,
-            height: 1,
-        };
         let (ground, style) = if self.look.is_over(area) {
             (theme.filled(Hue::Red), theme.filled(Hue::Red))
         } else {
@@ -383,34 +383,61 @@ impl Ui<'_> {
         area
     }
 
-    /// Draws the `frame` of a screen that is open over the board, with the button of the
-    /// help, because it covers that of the first row. A click on its cross or beside it
-    /// closes it. Returns what is inside it.
-    pub(crate) fn window(&mut self, screen: Rect, frame: Rect, title: (&str, Hue)) -> Rect {
-        self.fill(frame, Hue::Ground);
-        let (inside, cross) = self.with_cross(screen, frame, &THICK, title);
-        let help = Rect {
-            x: cross.x.saturating_sub(4),
-            ..cross
+    /// Draws the first row of what is open in place of the board, in `area`: the `title`, the
+    /// `facts` if there is room beside ten columns of the title, a button for the help, and a cross.
+    /// A click on the cross or above the row closes it. Returns what is below the row.
+    pub(crate) fn window(
+        &mut self,
+        screen: Rect,
+        area: Rect,
+        (title, hue): (&str, Hue),
+        facts: &str,
+    ) -> Rect {
+        let mut inside = area;
+        let mut top = inside.take_top(1);
+        self.hits
+            .extend([(screen, Does::Close), (area, Does::Nothing)]);
+        let cross = self.cross_at(top.take_right(3));
+        self.hits.push((cross, Does::Close));
+        top.take_right(1);
+        let help = top.take_right(3);
+        let ground = if self.look.is_over(help) {
+            Hue::Hover
+        } else {
+            Hue::Surface
         };
-        if help.x > frame.x {
-            let ground = if self.look.is_over(help) {
-                Hue::Hover
-            } else {
-                Hue::Surface
-            };
-            self.fill(help, ground);
-            let style = self.theme().bold(Hue::Yellow);
-            self.canvas.put(help.x, help.y, " ? ", style);
-            self.hits.push((help, Does::Action(KeyAction::Help)));
+        self.fill(help, ground);
+        self.put(help, " ? ", self.theme().bold(Hue::Yellow));
+        self.hits.push((help, Does::Action(KeyAction::Help)));
+        top.take_left(1);
+        top.take_right(2);
+        if top.width >= columns(facts) + 12 {
+            self.put_last(&mut top, facts, self.theme().fg(Hue::Dim));
+            top.take_right(2);
         }
+        self.put(top, &fit(title, top.width.into()), self.theme().bold(hue));
         inside
     }
 
-    /// The same for a dialog, which is over everything else and has no button of the help.
+    /// Says in the row for messages of the window in `area` how much is out of view.
+    pub(crate) fn out_of_view(&mut self, area: Rect, says: &str) {
+        let row = area.row(area.height.saturating_sub(self.last_rows()));
+        self.put_last(&mut row.inset(), says, self.theme().fg(Hue::Dim));
+    }
+
+    /// Draws the frame of a dialog, which is over everything else. A click on its cross or beside it
+    /// closes it. Returns what is inside it.
     pub(crate) fn dialog(&mut self, screen: Rect, frame: Rect, title: (&str, Hue)) -> Rect {
         self.fill(frame, Hue::Panel);
-        self.with_cross(screen, frame, &THIN, title).0
+        let line = self.theme().edge(title.1);
+        let inside = self.titled(frame, (&THIN, line), title);
+        let cross = self.cross(frame);
+        self.hits.extend([
+            (screen, Does::Close),
+            (frame, Does::Nothing),
+            (cross, Does::Close),
+        ]);
+        inside
     }
 
     /// The same for a dialog with a field, which a click beside it closes only if the field
@@ -426,25 +453,6 @@ impl Ui<'_> {
             (cross, Does::Close),
         ]);
         inside
-    }
-
-    /// Returns what is inside the frame, and where its cross is.
-    fn with_cross(
-        &mut self,
-        screen: Rect,
-        frame: Rect,
-        border: &Border,
-        title: (&str, Hue),
-    ) -> (Rect, Rect) {
-        let line = self.theme().edge(title.1);
-        let inside = self.titled(frame, (border, line), title);
-        let cross = self.cross(frame);
-        self.hits.extend([
-            (screen, Does::Close),
-            (frame, Does::Nothing),
-            (cross, Does::Close),
-        ]);
-        (inside, cross)
     }
 
     /// Writes the address of the page that the window is about in the `rows` of `area`. A

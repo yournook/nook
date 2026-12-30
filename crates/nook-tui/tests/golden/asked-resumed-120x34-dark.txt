@@ -1,104 +1,90 @@
  app                                                                                         6 need you  4 of 4 running
-                     │
-  Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃h ┓
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ 3 runs, last one first · Nook told it more                  │┃d ┛
-    ┃│ ▸ Log the address of the receiver…  claude │ │ run 3, the last one  claude  resumed                        │┃
-    ┃│   the whole text for the agent             │ │ It was resumed without a text from you.                     │┃d
-    ┃│ gates  run 1 of 3                          │ │                                                             │┃…
-    ┃│   ✓ test                              2.3s │ │ The whole text that the agent got:                          │┃d
-    ┃│ commits  1                                 │ │ You go on with task 11, which had stopped. What you changed │┃
-    ┃│   ccccccc Use the new logger               │ │ is still here, in this worktree and on the branch nook/11.  │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
-    ┃│   src/mailer.rs                     +12 -5 │ │ ## Where the task stands                                    │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │ error: the agent was interrupted                            │┃
-    ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │ ## What the user asks for now                               │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │ Go on from where you stopped.                               │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │ run 2  claude  resumed                                      │┃
-    ┃│                                            │ │ Nook added before the prompt:                               │┃
-    ┃│                                            │ │ You go on with task 11, which had stopped. What you changed │┃
-    ┃│                                            │ │ is still here, in this worktree and on the branch nook/11.  │┃
-    ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-19 of 40 ─╯┃
-    ┃  p Open a pull request    i Talk to the agent                                                                ┃
-    ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   o task   D drop         j k move  ctrl+d ctrl+u scroll  / find ┃
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   p pull request   i talk…   n new
---- looks
-zhhhzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzuzuuzuzuuuuuuuz
-.....................b..................................................................................................
-..ffqq.r..rrr.rrr.rrr.rrrrrr.rr.rrr.rrrrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.nnnn.nn.n.nn.qFHFqFGFqq.d..
-....q.q.qqqqq.y.q.qqqqq.y.n.nnn.y.n.nn........................................................nnnnn.n.nnnn.nnnnnnn.qcc..
-vAvAqEsEsssssEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFHHHFFFFFFFFFFFEqvAe.
-vAABqqq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.yy.llll.lll.lllll.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyqjAe.
-....qq.lllll......................................q.y.n.nnnnn.nnnn.nnn.nnnnn.n.nnnn.nnnn.nn.nnnn..................yqvAe.
-....qqFmFGGGFGGGFGGGGGGGFGGFGGGFGGGGGGGGGFFppppppFq.y.lll.ll.lll.llll.lll..llllll..lllllll........................yq....
-....qq............................................q.y.nn.nnn.nnnnnnn.nnnnnnn.n.nnnn.nnnn.nnnn.....................yqt...
-....qq.lllll..lll.l.ll.l..........................q.y.............................................................yqg...
-....qq...r...................................nnnn.q.y.nnn.nnnnn.nnnn.nnnn.nnn.nnnnn.nnnn..........................yqt...
-....qq.lllllll..l.................................q.y.............................................................yq....
-....qq............................................q.y.............................................................yq....
-....qq.lllllll..l.llll............................q.y.............................................................yq....
-....qq.....................................nnn.nn.q.y.............................................................yq....
-....qq.llll.......................................q.y.............................................................yq....
-....qq............................................q.y.............................................................yq....
-....qq............................................q.y.............................................................yq....
-....qq............................................q.y.............................................................yq....
-....qq............................................q.y.............................................................yq....
-....qq............................................q.y.............................................................yq....
-....qq............................................q.y.............................................................yq....
-....qq............................................q.y.lll.l..llllll..lllllll......................................yq....
-....qq............................................q.y.nnnn.nnnnn.nnnnnn.nnn.nnnnnnn...............................yq....
-....qq............................................q.y.nnn.nn.nn.nnnn.nnnn.nnn.nnnnn.nnn.nnnnnnnn.nnnn.nnn.nnnnnnn.yq....
-....qq............................................q.y.nn.nnnnn.nnnnn.nn.nnnn.nnnnnnnn.nnn.nn.nnn.nnnnnn.nnnnnnnn..yq....
-....qq............................................q.y.............................................................yq....
-....qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.nnnn.nn.nn.yyq....
-....q.CwCwwwwCwCwwwwCwwwwwwwC..DxDxxxxDxxDxxxDxxxxxD...............................................................q....
-....q..............................................................................................................q....
-....qEFHHHHHFFFFFFEFHFFFFFFFEFHHHFFFFFFEFHFFFFFFFFEFHFFFFFFEFHFFFFFFEEEEEEEEoEoEooooEEooooooEooooooEooooooEEoEooooEq....
-....qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq....
-..t.ttt.t.ttttttt....b..................................................................................................
-zAkkkkkAiiiiAzAkkkkkAiiiiAzAkAiiiiAiiiiiiiAzAkAiiiiiAzAkAiiiAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
+ ✓  Use the new logger in the mailer                                                               task 11 · 5h   ?   ✕
+ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                                  next: a pull request
+ ✓ ready  every check passed                                                                             tab next task
+╭─ task ─────────────────────────────────────╮ ╭─ what was asked ──────────────────────────────────────────────────────╮
+│ asked                                      │ │ 3 runs, last one first · Nook told it more                            │
+│ ▸ Log the address of the receiver…  claude │ │ run 3, the last one  claude  resumed                                  │
+│   the whole text for the agent             │ │ It was resumed without a text from you.                               │
+│ gates  run 1 of 3                          │ │                                                                       │
+│   ✓ test                              2.3s │ │ The whole text that the agent got:                                    │
+│ commits  1                                 │ │ You go on with task 11, which had stopped. What you changed is still  │
+│   ccccccc Use the new logger               │ │ here, in this worktree and on the branch nook/11.                     │
+│ changes  1 file                            │ │                                                                       │
+│   src/mailer.rs                     +12 -5 │ │ ## Where the task stands                                              │
+│ logs                                       │ │                                                                       │
+│   setup                                    │ │ error: the agent was interrupted                                      │
+│   agent                                    │ │                                                                       │
+│                                            │ │ ## What the user asks for now                                         │
+│                                            │ │                                                                       │
+│                                            │ │ Go on from where you stopped.                                         │
+│                                            │ │                                                                       │
+│                                            │ │ run 2  claude  resumed                                                │
+│                                            │ │ Nook added before the prompt:                                         │
+│                                            │ │ You go on with task 11, which had stopped. What you changed is still  │
+│                                            │ │ here, in this worktree and on the branch nook/11.                     │
+│                                            │ │                                                                       │
+│                                            │ │ ## Where the task stands                                              │
+│                                            │ │                                                                       │
+│                                            │ │ error: the agent was interrupted                                      │
+│                                            │ │                                                                       │
+╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────── 1-23 of 40 ─╯
+  p Open a pull request    i Talk to the agent
 
-a #191927 on #6b635b bold
-b #323345
-c #4e6356
-d #4e6356 bold
-e #4e6356 on #252536
-f #5b4e74 bold
-g #5b5e73
-h #5b5e73 on #1c1c2b bold
-i #5b5e73 on #252536
-j #5b5e73 on #252536 bold
-k #6b635b on #252536 bold
-l blue bold
-m blue on surface
-n dim
-o dim on panel
-p dim on surface
-q green
-r green bold
-s green on panel bold
-t hover
-u hover on #1c1c2b
-v hover on #252536
-w ink on green bold
-x ink on mauve bold
-y line
-z on #1c1c2b
-A on #252536
-B on #6b635b
-C on green
-D on mauve
-E on panel
-F on surface
-G on surface bold
-H yellow on surface bold
+  space more   q close   tab next   t resume   o task   D drop                   j k move  ctrl+d ctrl+u scroll  / find
+--- looks
+opppooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooskskkkkskkksododdododddddddo
+.g..ggg.ggg.ggg.gggggg.gg.ggg.gggggg...............................................................cccc.cc.c.cc..qtq.qrq
+.f.fffff.l.f.fffff.l.c.ccc.l.c.cc..................................................................ccccc.c.cccc.ccccccc.
+ohohhhhhooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooqtttqqqqqqqqqqqo
+ff.gggg.ffffffffffffffffffffffffffffffffffffff.ll.aaaa.aaa.aaaaa.lllllllllllllllllllllllllllllllllllllllllllllllllllllll
+f.aaaaa......................................f.l.c.ccccc.cccc.ccc.ccccc.c.cccc.cccc.cc.cccc............................l
+fqbqrrrqrrrqrrrrrrrqrrqrrrqrrrrrrrrrqqeeeeeeqf.l.aaa.aa.aaa.aaaa.aaa..aaaaaa..aaaaaaa..................................l
+f............................................f.l.cc.ccc.ccccccc.ccccccc.c.cccc.cccc.cccc...............................l
+f.aaaaa..aaa.a.aa.a..........................f.l.......................................................................l
+f...g...................................cccc.f.l.ccc.ccccc.cccc.cccc.ccc.ccccc.cccc....................................l
+f.aaaaaaa..a.................................f.l.......................................................................l
+f............................................f.l.......................................................................l
+f.aaaaaaa..a.aaaa............................f.l.......................................................................l
+f.....................................ccc.cc.f.l.......................................................................l
+f.aaaa.......................................f.l.......................................................................l
+f............................................f.l.......................................................................l
+f............................................f.l.......................................................................l
+f............................................f.l.......................................................................l
+f............................................f.l.......................................................................l
+f............................................f.l.......................................................................l
+f............................................f.l.......................................................................l
+f............................................f.l.aaa.a..aaaaaa..aaaaaaa................................................l
+f............................................f.l.cccc.ccccc.cccccc.ccc.ccccccc.........................................l
+f............................................f.l.ccc.cc.cc.cccc.cccc.ccc.ccccc.ccc.cccccccc.cccc.ccc.ccccccc.cc.ccccc..l
+f............................................f.l.ccccc.cc.cccc.cccccccc.ccc.cc.ccc.cccccc.cccccccc.....................l
+f............................................f.l.......................................................................l
+f............................................f.l.cc.ccccc.ccc.cccc.cccccc..............................................l
+f............................................f.l.......................................................................l
+f............................................f.l.cccccc.ccc.ccccc.ccc.ccccccccccc......................................l
+f............................................f.l.......................................................................l
+ffffffffffffffffffffffffffffffffffffffffffffff.lllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.cccc.cc.cc.ll
+.mimiiiimimiiiimiiiiiiim..njnjjjjnjjnjjjnjjjjjn.........................................................................
+........................................................................................................................
+oqtttttqqqqqqoqtqqqqqqqoqtttqqqqqqoqtqqqqqqqqoqtqqqqqqoqtqqqqqqoooooooooooooooooodododdddooddddddoddddddoddddddoododdddo
+
+a blue bold
+b blue on surface
+c dim
+d dim on panel
+e dim on surface
+f green
+g green bold
+h green on panel bold
+i ink on green bold
+j ink on mauve bold
+k ink on yellow bold
+l line
+m on green
+n on mauve
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s on yellow
+t yellow on surface bold

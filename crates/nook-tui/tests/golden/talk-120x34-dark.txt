@@ -1,106 +1,94 @@
  app                                                                                         5 need you  5 of 4 running
-                     │
-  Pr┏━ ⠋  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · #52 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
-    ┃ ⠋ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
-▌ 1 ┃ ? undecided  your turn, 3 files changed                                              ctrl+g a it is decided  ┃h
-▌   ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭─ changes so far  3 files ────────────────────────╮┃…
-    ┃┃> Keep the limit at 5 attempts, as the spec says.      ┃ │ M docs/spec/auth.md  +2 -0                       │┃d
-    ┃┃                                                       ┃ │ @@ -41,3 +41,5 @@                                │┃
-    ┃┃● Done. The limit is 5, as the spec says. I restored   ┃ │  ## Failed logins                                │┃d
-    ┃┃  docs/spec/auth.md and both tests, and they pass.     ┃ │                                                  │┃…
-    ┃┃    Edit src/rate_limit.rs (+1 -1)                     ┃ │ +After 5 failed attempts within a minute, the ad │┃d
-    ┃┃    Restore docs/spec/auth.md, tests/legacy_login.rs   ┃ │ dress is refused                                 │┃
-    ┃┃  The new dependency in Cargo.lock is still there. Is t┃ │ +for 15 minutes.                                 │┃
-    ┃┃hat fine?                                              ┃ │  The answer does not say whether the account exi │┃
-    ┃┃                                                       ┃ │ sts.                                             │┃
-    ┃┃───────────────────────────────────────────────────────┃ │                                                  │┃
-    ┃┃─────                                                  ┃ │ M src/rate_limit.rs  +1 -1                       │┃
-    ┃┃>                                                      ┃ │ @@ -12,7 +12,7 @@ impl RateLimit {               │┃
-    ┃┃                                                       ┃ │      /// How often one address can try to log in │┃
-    ┃┃                                                       ┃ │ .                                                │┃
-    ┃┃                                                       ┃ │      pub fn attempts(&self) -> u32 {             │┃
-    ┃┃                                                       ┃ │ -        10                                      │┃
-    ┃┃                                                       ┃ │ +        5                                       │┃
-    ┃┃                                                       ┃ │      }                                           │┃
-    ┃┃                                                       ┃ │                                                  │┃
-    ┃┃                                                       ┃ │      /// How long it waits after the last one.   │┃
-    ┃┃                                                       ┃ │                                                  │┃
-    ┃┃                                                       ┃ │ A tests/legacy_login.rs  +9 -0                   │┃
-    ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰───────────────────────────────────── 1-19 of 31 ─╯┃
-    ┃                                                                                                              ┃
-    ┃  ctrl+g stop typing   type /exit end talk, run gates                              other keys go to the agent ┃
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
---- looks
-zgggzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzuzuuzuzuuuuuuuz
-.....................b..................................................................................................
-..eexx.y..yyy.yyyy.yyyyyyyy.yy.yyy.yyyyy.yyyyyyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxx.qqqq.qq.q.qqq.q.qqq.q.q.qq.xFJFxFGFxx.d..
-....x.o.ooooo.w.q.qqqqq.w.q.qqq.w.q.qq.............................................................qqqqq.qqq.qqqqq.xcc..
-vAvAxDIDIIIIIIIIIDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDFJJJJJJFJFFFFFFFFFFFFFFFDxt...
-vAABxxx.yyy.yyyyyyyy.yy.yyy.yyyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxx.ww.ooooooo.oo.ooo..o.ooooo.wwwwwwwwwwwwwwwwwwwwwwwwwxf...
-....xxl.qqqq.qqq.qqqqq.qq.q.qqqqqqqqq.qq.qqq.qqqq.qqqqq......x.w.o.ooooooooooooooooo..oo.oo.......................wxt...
-....xx.......................................................x.w.pp.ppppp.ppppp.pp................................wx....
-....xxl......................................................x.w..................................................wxt...
-....xx.......................................................x.w..................................................wxf...
-....xx............................kk.jj......................x.w.ssssssCsCssssssCssssssssCssssssCsCsssssssCsssCss.wxt...
-....xx.......................................................x.w.sssssCssCsssssssCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.wx....
-....xx.......................................................x.w.ssssCssCssssssssCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.wx....
-....xx.......................................................x.w..................................................wx....
-....xx.......................................................x.w..................................................wx....
-....xxnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnx.w..................................................wx....
-....xxnnnnn..................................................x.w.o.ooooooooooooooooo..oo.oo.......................wx....
-....xxm......................................................x.w.pp.ppppp.ppppp.pp.pppp.ppppppppp.p...............wx....
-....xx.......................................................x.w..................................................wx....
-....xx.......................................................x.w..................................................wx....
-....xx.......................................................x.w..................................................wx....
-....xx.......................................................x.w.HEEEEEEEEHHEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.wx....
-....xx.......................................................x.w.sCCCCCCCCsCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.wx....
-....xx.......................................................x.w..................................................wx....
-....xx.......................................................x.w..................................................wx....
-....xx.......................................................x.w..................................................wx....
-....xx.......................................................x.w..................................................wx....
-....xx.......................................................x.w.o.ooooooooooooooooooooo..oo.oo...................wx....
-....xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.qqqq.qq.qq.wwx....
-....x..............................................................................................................x....
-....xDFJJJJJJFFFFFFFFFFFFFDFJJJJFJJJJJFFFFFFFFFFFFFFFFFFFFFDDDDDDDDDDDDDDDDDDDDDDDDDDDDDrrrrrDrrrrDrrDrrDrrrDrrrrrDx....
-....xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx....
-..t.ttt.t.ttttttt....b..................................................................................................
-zAiiiiiAhhhhAzAiiiiiAhhhhAzAiAhhhhhAzAiAhhhhAzAiAhhhAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
+ ⠋  Add rate limiting to the login endpoint                                          task 18 · #52 · run 2 · 4s   ?   ✕
+ ⠋ agent ─ · gates ─ · you ─ · PR                                                                       next: the gates
+ ? undecided  your turn, 3 files changed                                                        ctrl+g a it is decided
+┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭─ changes so far  3 files ─────────────────────────────╮
+┃> Keep the limit at 5 attempts, as the spec says.           ┃ │ M docs/spec/auth.md  +2 -0                            │
+┃                                                            ┃ │ @@ -41,3 +41,5 @@                                     │
+┃● Done. The limit is 5, as the spec says. I restored        ┃ │  ## Failed logins                                     │
+┃  docs/spec/auth.md and both tests, and they pass.          ┃ │                                                       │
+┃    Edit src/rate_limit.rs (+1 -1)                          ┃ │ +After 5 failed attempts within a minute, the address │
+┃    Restore docs/spec/auth.md, tests/legacy_login.rs        ┃ │  is refused                                           │
+┃  The new dependency in Cargo.lock is still there. Is that f┃ │ +for 15 minutes.                                      │
+┃ine?                                                        ┃ │  The answer does not say whether the account exists.  │
+┃                                                            ┃ │                                                       │
+┃────────────────────────────────────────────────────────────┃ │ M src/rate_limit.rs  +1 -1                            │
+┃>                                                           ┃ │ @@ -12,7 +12,7 @@ impl RateLimit {                    │
+┃                                                            ┃ │      /// How often one address can try to log in.     │
+┃                                                            ┃ │      pub fn attempts(&self) -> u32 {                  │
+┃                                                            ┃ │ -        10                                           │
+┃                                                            ┃ │ +        5                                            │
+┃                                                            ┃ │      }                                                │
+┃                                                            ┃ │                                                       │
+┃                                                            ┃ │      /// How long it waits after the last one.        │
+┃                                                            ┃ │                                                       │
+┃                                                            ┃ │ A tests/legacy_login.rs  +9 -0                        │
+┃                                                            ┃ │ @@ -0,0 +1,9 @@                                       │
+┃                                                            ┃ │ +//! Clients from before version 2 log in without a t │
+┃                                                            ┃ │ oken.                                                 │
+┃                                                            ┃ │ +                                                     │
+┃                                                            ┃ │ +use app::login;                                      │
+┃                                                            ┃ │ +                                                     │
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰────────────────────────────────────────── 1-24 of 31 ─╯
 
-a #191927 on #6b635b bold
-b #323345
-c #4e6356
-d #4e6356 bold
-e #5b4e74 bold
-f #5b5e73
-g #5b5e73 on #1c1c2b bold
-h #5b5e73 on #252536
-i #6b635b on #252536 bold
-j 1
-k 2
-l 5
-m 5 bold
-n 8
-o blue bold
-p cyan
-q dim
-r dim on panel
-s green on added
-t hover
-u hover on #1c1c2b
-v hover on #252536
-w line
-x mauve
-y mauve bold
-z on #1c1c2b
-A on #252536
-B on #6b635b
-C on added
-D on panel
-E on removed
-F on surface
-G on surface bold
-H red on removed
-I yellow on panel bold
-J yellow on surface bold
+  ctrl+g stop typing   type /exit end talk, run gates                                        other keys go to the agent
+--- looks
+pqqqppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppukukkkkukkkupipiipipiiiiiiip
+.n..nnn.nnnn.nnnnnnnn.nn.nnn.nnnnn.nnnnnnnn..........................................hhhh.hh.h.hhh.h.hhh.h.h.hh..sxs.sts
+.f.fffff.l.h.hhhhh.l.h.hhh.l.h.hh.......................................................................hhhhh.hhh.hhhhh.
+pwpwwwwwwwwwpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppsxxxxxxsxsssssssssssssssp
+mm.nnn.nnnnnnnn.nn.nnn.nnnnn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.ll.fffffff.ff.fff..f.fffff.llllllllllllllllllllllllllllll
+mc.hhhh.hhh.hhhhh.hh.h.hhhhhhhhh.hh.hhh.hhhh.hhhhh...........m.l.f.fffffffffffffffff..ff.ff............................l
+m............................................................m.l.gg.ggggg.ggggg.gg.....................................l
+mc...........................................................m.l.......................................................l
+m............................................................m.l.......................................................l
+m............................bb.aa...........................m.l.jjjjjjojojjjjjjojjjjjjjjojjjjjjojojjjjjjjojjjojjjjjjj.l
+m............................................................m.l.ojjojjjjjjjoooooooooooooooooooooooooooooooooooooooooo.l
+m............................................................m.l.jjjjojjojjjjjjjjooooooooooooooooooooooooooooooooooooo.l
+m............................................................m.l.......................................................l
+m............................................................m.l.......................................................l
+meeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeem.l.f.fffffffffffffffff..ff.ff............................l
+md...........................................................m.l.gg.ggggg.ggggg.gg.gggg.ggggggggg.g....................l
+m............................................................m.l.......................................................l
+m............................................................m.l.......................................................l
+m............................................................m.l.vrrrrrrrrvvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.l
+m............................................................m.l.joooooooojooooooooooooooooooooooooooooooooooooooooooo.l
+m............................................................m.l.......................................................l
+m............................................................m.l.......................................................l
+m............................................................m.l.......................................................l
+m............................................................m.l.......................................................l
+m............................................................m.l.f.fffffffffffffffffffff..ff.ff........................l
+m............................................................m.l.gg.gggg.gggg.gg.......................................l
+m............................................................m.l.jjjjojjjjjjjojjjjojjjjjjojjjjjjjojojjjojjojjjjjjjojoj.l
+m............................................................m.l.jjjjjoooooooooooooooooooooooooooooooooooooooooooooooo.l
+m............................................................m.l.joooooooooooooooooooooooooooooooooooooooooooooooooooo.l
+m............................................................m.l.jjjjojjjjjjjjjjjooooooooooooooooooooooooooooooooooooo.l
+m............................................................m.l.joooooooooooooooooooooooooooooooooooooooooooooooooooo.l
+mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.lllllllllllllllllllllllllllllllllllllllllll.hhhh.hh.hh.ll
+........................................................................................................................
+psxxxxxxssssssssssssspsxxxxsxxxxxssssssssssssssssssssspppppppppppppppppppppppppppppppppppppppiiiiipiiiipiipiipiiipiiiiip
+
+a 1
+b 2
+c 5
+d 5 bold
+e 8
+f blue bold
+g cyan
+h dim
+i dim on panel
+j green on added
+k ink on yellow bold
+l line
+m mauve
+n mauve bold
+o on added
+p on panel
+q on panel bold
+r on removed
+s on surface
+t on surface bold
+u on yellow
+v red on removed
+w yellow on panel bold
+x yellow on surface bold

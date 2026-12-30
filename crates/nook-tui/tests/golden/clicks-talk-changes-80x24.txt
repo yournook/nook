@@ -1,27 +1,27 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-a.....................................................................bbb.aaa..a
-a..............................................................................a
-a..............................................................................a
-a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
-a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
-a..............................................................................a
-a..eeeeeeeeeeee.ffffffff.ggggggggggggggggggggggg.aaaaaaaa.hhhhhhhhhhhh.........a
-a..............................................................................a
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+.........................................................................bbb.aaa
+................................................................................
+................................................................................
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+................................................................................
+.eeeeeeeeeeee.ffffffff.ggggggggggggggggggggggg.aaaaaaaa.hhhhhhhhhhhh.iiiiiiii...
 
 a click: bottom Message("The agent of task 18 is still there. i goes on talking."); no talk; tells the session 1
   wheel: 
@@ -38,4 +38,6 @@ f click: talk with 18, Typing; part Terminal
 g click: asks for ["Finish"]; talk with 18, Finishing
   wheel: 
 h click: part Terminal
+  wheel: 
+i click: form Some(Act(Stop, TaskId(18)))
   wheel: 

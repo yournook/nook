@@ -1,67 +1,66 @@
  a╭─ Open an issue from the note of task 11? ──────── ✕ ─╮g
- ┏│ in        yournook/app                               │┓
- ┃│ Anyone who can read yournook/app can read it. Enter  │┃
- ┃│ sends it.                                            │┃
- ┃│                                                      │┃
- ┃│ title    A retry can hang in the mailer              │┃
- ┃│                                                      │┃
- ┃│ The text, as it is sent. ↑ ↓ go through all of it.   │┃
- ┃│  A retry can hang in the mailer                      │┃
- ┃│                                                      │┃
- ┃│  If the server closes the connection while send()    │┃
- ┃│  waits, the loop in src/mailer.rs never ends. I      │┃
- ┃│  did not change it, because the task is about the    │┃
- ┃│  logger. It needs an issue of its own.               │┃
- ┃│                                                      │┃
- ┃│  ---                                                 │┃
- ┃│  From a note that the agent of Nook task 11 left     │┃
- ┃│  in run 1, on the branch `nook/11`.                  │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│  enter open issue   esc cancel   tab next            │┃
- ┗╰──────────────────────────────────────────────────────╯┛
-  space more   enter open   a approve   i talk…   r reject
+ 1│ in        yournook/app                               │✕
+ ✓│ Anyone who can read yournook/app can read it. Enter  │
+ ?│ sends it.                                            │
+╭─│                                                      │─╮
+│ │ title    A retry can hang in the mailer              │ │
+│ │                                                      │ │
+│ │ The text, as it is sent. ↑ ↓ go through all of it.   │ │
+│ │  A retry can hang in the mailer                      │ │
+│ │                                                      │ │
+│ │  If the server closes the connection while send()    │ │
+│ │  waits, the loop in src/mailer.rs never ends. I      │ │
+╰─│  did not change it, because the task is about the    │─╯
+╭─│  logger. It needs an issue of its own.               │─╮
+│ │                                                      │ │
+│ │  ---                                                 │ │
+│ │  From a note that the agent of Nook task 11 left     │ │
+│ │  in run 1, on the branch `nook/11`.                  │ │
+│ │                                                      │ │
+│ │                                                      │ │
+│ │                                                      │ │
+╰─│  enter open issue   esc cancel   tab next            │─╯
+  ╰──────────────────────────────────────────────────────╯
+  then  a approve   space more   q close   i talk
 --- looks
-iaeelfffflfflffffflfffflffflfffflfflfffflfffleeeeeeeemnmeegi
-.oelllllllllllllllllllllllllllllllllllllllllllllllllllllleo.
-joelddddddldddldddlddddlddddddddddddldddlddddldddldddddlleoj
-.oeldddddldddlllllllllllllllllllllllllllllllllllllllllllleo.
-.oelllllllllllllllllllllllllllllllllllllllllllllllllllllleo.
-.oelppppplllmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmleo.
-.oelllllllllllllllllllllllllllllllllllllllllllllllllllllleo.
-.oelllllllllllllllllllllllllllllllllllllllllllllllllllllleo.
-.oelmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmleo.
-.oelmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmleo.
-.oelmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmleo.
-.oelmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmleo.
-.oelmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmleo.
-.oelmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmleo.
-.oelmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmleo.
-.oelmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmleo.
-.oelmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmleo.
-.oelmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmleo.
-.oelmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmleo.
-.oelllllllllllllllllllllllllllllllllllllllllllllllllllllleo.
-.oelllllllllllllllllllllllllllllllllllllllllllllllllllllleo.
-.oelkhhhhhkhhhhkhhhhhklmqqqmmmmmmmmlldddlddddlllllllllllleo.
-.oeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeo.
-ijcccccjbbbbjijcccccjbbbbjijcjbbbbbbbjijcjbbbbbjijcjbbbbbbji
+ijcciddddiddidddddiddddidddiddddiddiddddidddiccccccccklkccai
+.nciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiclk
+.bciaaaaaaiaaaiaaaiaaaaiaaaaaaaaaaaaiaaaiaaaaiaaaiaaaaaiic..
+iociaaaaaiaaaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiicii
+mmciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiicmm
+m.cioooooiiikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkic.m
+m.ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic.m
+m.ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic.m
+mkcikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkickm
+mkcikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkickm
+m.cikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkic.m
+m.cikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkic.m
+mmcikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkicmm
+ffcikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkicff
+fhcikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkichf
+f.cikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkic.f
+f.cikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkic.f
+f.cikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkic.f
+f.cikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkic.f
+f.ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic.f
+f.ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic.f
+ffcigeeeeegeeeegeeeeegikpppkkkkkkkkiiaaaiaaaaiiiiiiiiiiiicff
+..cccccccccccccccccccccccccccccccccccccccccccccccccccccccc..
+iijjjjiioiiiiiiiiiikpppppkkkkkkikpkkkkkkkikpkkkkkkiiiiiiiiii
 
-a #5b5e73 on #1c1c2b bold
-b #5b5e73 on #252536
-c #6b635b on #252536 bold
-d dim on panel
-e green on panel
-f green on panel bold
-g hover on #1c1c2b
-h ink on green bold
-i on #1c1c2b
-j on #252536
-k on green
-l on panel
-m on surface
-n on surface bold
-o yellow
-p yellow on panel bold
-q yellow on surface bold
+a dim on panel
+b green
+c green on panel
+d green on panel bold
+e ink on green bold
+f line
+g on green
+h on note
+i on panel
+j on panel bold
+k on surface
+l on surface bold
+m yellow
+n yellow bold
+o yellow on panel bold
+p yellow on surface bold

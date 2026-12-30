@@ -1,71 +1,67 @@
  app                                                 3 need you  3 of 4 running
- ┏━ ✓  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                   it cannot be merged yet ┃
- ┃ ✓ ready  PR #40 ▸ waits for GitHub                          tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
- ┃│   Task number 11                                                  claude │┃
- ┃│ pull request                                                             │┃
- ┃│ ▸ #40 Task number 11                                                     │┃
- ┃│ commits  1                                                               │┃
- ┃│   ccccccc Use the new logger                                             │┃
- ┃│ changes  1 file                                                          │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 4 more ─╯┃
- ┃╭─ pull request #40 ───────────────────────────────────────────────────────╮┃
- ┃│ Task number 11                                                           │┃
- ┃│                                                                          │┃
- ┃│ GitHub was not asked yet                                                 │┃
- ┃│                                                                          │┃
- ┃│ https://github.com/yournook/app/pull/40                                  │┃
- ┃╰─────────────────────────────────────────────────────────────── 1-5 of 6 ─╯┃
- ┃                                                                            ┃
- ┃  space more   q close   tab next   i talk   m no merge   X close PR        ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   n new
---- looks
-obbbooooooooooooooooooooooooooooooooooooooooooooooooqaqaaaaqaaaqomommomommmmmmmo
-.jj.k..kkkk.kkkkkk.kk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.hhhh.hh.h.hh.jsusjstsjj.
-.j.j.jjjjj.n.j.jjjjj.n.h.hhh.n.e.ee...................hh.hhhhhh.hh.hhhhhh.hhh.j.
-.jrlrlllllrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsuuusssssssssssrj.
-.jjj.kkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
-.jj.fffff....................................................................jj.
-.jj...................................................................hhhhhh.jj.
-.jj.ffff.fffffff.............................................................jj.
-.jjsgstttsttttsttttttsttsssssssssssssssssssssssssssssssssssssssssssssssssssssjj.
-.jj.fffffff..f...............................................................jj.
-.jj..........................................................................jj.
-.jj.fffffff..f.ffff..........................................................jj.
-pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.h.h.hhhh.jjjp
-.jnn.ffff.fffffff.fff.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnj.
-.jn..........................................................................nj.
-.jn..........................................................................nj.
-.jn.hhhhhh.hhh.hhh.hhhhh.hhh.................................................nj.
-.jn..........................................................................nj.
-.jn.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..................................nj.
-.jnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.hhh.hh.h.nnj.
-.j............................................................................j.
-.jrsuuuuussssssrsusssssssrsuuussssssrsussssssrsisiisiiiiisrsussssssssssrrrrrrrj.
-.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
-opdddddpccccpopdddddpccccpopdpcccccpopdpcccpoooooooooooooooooooooooooooooooooooo
+ ✓  Task number 11                                         task 11 · 5m   ?   ✕
+ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                       it cannot be merged yet
+ ✓ ready  PR #40 ▸ waits for GitHub                              tab next task
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│ asked                                                                        │
+│   Task number 11                                                      claude │
+│ pull request                                                                 │
+│ ▸ #40 Task number 11                                                         │
+│ commits  1                                                                   │
+│   ccccccc Use the new logger                                                 │
+│ changes  1 file                                                              │
+╰─────────────────────────────────────────────────────────────────── ↓ 4 more ─╯
+╭─ pull request #40 ───────────────────────────────────────────────────────────╮
+│ Task number 11                                                               │
+│                                                                              │
+│ GitHub was not asked yet                                                     │
+│                                                                              │
+│ https://github.com/yournook/app/pull/40                                      │
+│ pushed  c0de                                                                 │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue
-f blue bold
-g blue on surface
-h dim
-i dim on surface
-j green
-k green bold
-l green on panel bold
-m hover on #1c1c2b
-n line
-o on #1c1c2b
-p on #252536
-q on #6b635b
-r on panel
-s on surface
-t on surface bold
-u yellow on surface bold
+  space more   q close   tab next   i talk   m no merge   X close PR   j k move
+--- looks
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjpleleeleleeeeeeel
+.h..hhhh.hhhhhh.hh.........................................dddd.dd.d.dd..nqn.non
+.g.ggggg.k.g.ggggg.k.d.ddd.k.a.aa.......................dd.dddddd.dd.dddddd.ddd.
+liliiiiillllllllllllllllllllllllllllllllllllllllllllllllllllllllnqqqnnnnnnnnnnnl
+gg.hhhh.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
+g.bbbbb........................................................................g
+g.......................................................................dddddd.g
+g.bbbb.bbbbbbb.................................................................g
+gncnooonoooonoooooonoonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnng
+g.bbbbbbb..b...................................................................g
+g..............................................................................g
+g.bbbbbbb..b.bbbb..............................................................g
+gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.d.d.dddd.gg
+kk.bbbb.bbbbbbb.bbb.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+k..............................................................................k
+k..............................................................................k
+k.dddddd.ddd.ddd.ddddd.ddd.....................................................k
+k..............................................................................k
+k.ddddddddddddddddddddddddddddddddddddddd......................................k
+k.dddddd..dddd.................................................................k
+k..............................................................................k
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+................................................................................
+lnqqqqqnnnnnnlnqnnnnnnnlnqqqnnnnnnlnqnnnnnnlnfnffnfffffnlnqnnnnnnnnnnlleleleeeel
+
+a blue
+b blue bold
+c blue on surface
+d dim
+e dim on panel
+f dim on surface
+g green
+h green bold
+i green on panel bold
+j ink on yellow bold
+k line
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q yellow on surface bold

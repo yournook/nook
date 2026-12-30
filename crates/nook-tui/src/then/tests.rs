@@ -37,23 +37,21 @@ fn screen(app: &mut App, size: (u16, u16)) -> String {
 /// The row of large buttons, or the one of the keys, from `then` on.
 fn row_of(screen: &str) -> &str {
     let mut lines = screen.lines().rev();
-    let row = lines.find_map(|line| line.split_once("┃  then  ")?.1.split('┃').next());
+    let row = lines.find_map(|line| line.strip_prefix("  then  "));
     row.unwrap_or_else(|| panic!("no row of buttons on:\n{screen}"))
 }
 
 /// The line below the large buttons.
 fn below(screen: &str) -> &str {
     let mut lines = screen.lines();
-    lines.find(|line| line.contains("┃  then  ")).unwrap();
-    let mut parts = lines.next().unwrap().split('┃');
-    parts.nth(1).unwrap().trim()
+    lines.find(|line| line.starts_with("  then  ")).unwrap();
+    lines.next().unwrap().trim()
 }
 
 /// What the state line says comes next.
 fn next(screen: &str) -> &str {
     let line = screen.lines().find(|line| line.contains(" you ─")).unwrap();
-    let after = line.split(" PR ").nth(1).unwrap();
-    after.split('┃').next().unwrap().trim()
+    line.split(" PR").nth(1).unwrap().trim()
 }
 
 /// What a key opens.
@@ -341,13 +339,10 @@ fn at_no_width_a_button_is_cut_or_or_stands_alone() {
         "O Open on GitHub",
     ];
     let small = ["a approve", "r reject"];
-    for width in 24..110 {
+    for width in 40..110 {
         let mut app = six_reasons(Scheme::Dark);
         let shown = screen(&mut app, (width, 30));
-        let Some((_, row)) = shown.split_once("  then  ") else {
-            continue;
-        };
-        let row = row.split('┃').next().unwrap().replace("  or   ", "  ");
+        let row = row_of(&shown).replace("  or   ", "  ");
         let parts = row
             .split("  ")
             .map(str::trim)
@@ -584,7 +579,7 @@ fn the_lower_edge_has_no_then_without_what_comes_after_it() {
         (elsewhere("frees the disk", None), "frees the disk"),
     ] {
         let mut ends = Vec::new();
-        for width in 80..150 {
+        for width in 37..150 {
             let mut app = with_a_long_log(vec![first.clone()]);
             screen(&mut app, (width, 34));
             let shown = screen(&mut app, (width, 34));
@@ -698,9 +693,9 @@ fn what_the_core_does_not_name_says_below_what_it_does() {
 fn what_comes_instead_is_there_as_soon_as_it_fits() {
     let spare = |width| {
         let shown = screen(&mut six_reasons(Scheme::Dark), (width, 30));
-        let (_, row) = shown.split_once("  then  ")?;
-        let (_, instead) = row.split('┃').next()?.split_once("  or   ")?;
-        Some(columns(instead) - columns(instead.trim_end()))
+        row_of(&shown).split_once("  or   ")?;
+        // What is before it on the screen has eight columns.
+        Some(width - 8 - columns(row_of(&shown)))
     };
     let first = (60..110).find_map(spare);
     assert_eq!(first, Some(2));
@@ -709,8 +704,7 @@ fn what_comes_instead_is_there_as_soon_as_it_fits() {
 #[test]
 fn a_window_without_room_for_more_says_how_the_task_is() {
     let shown = screen(&mut six_reasons(Scheme::Dark), (80, 6));
-    let mut inside = shown.lines().filter(|line| line.contains('┃'));
-    assert!(inside.next_back().unwrap().contains("undecided"), "{shown}");
+    assert!(shown.contains("undecided"), "{shown}");
 }
 
 /// The last row of the board, and the list of keys behind `space`.

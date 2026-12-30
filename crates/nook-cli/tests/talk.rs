@@ -165,11 +165,11 @@ fn the_agent_draws_in_the_ui_and_gets_every_key_and_the_pasted_text() {
     let terminal = fixture.talk();
 
     terminal.wait_for_text(LONG, "red 検索");
-    // The area of the agent begins in the cell (6, 6).
+    // The area of the agent begins in the cell (1, 5).
     terminal.wait_for(LONG, |screen| {
-        let cell = screen.cell(6 + 2, 6 + 4)?;
+        let cell = screen.cell(5 + 2, 1 + 4)?;
         let is_there = cell.contents() == "r" && cell.fgcolor() == vt100::Color::Rgb(1, 2, 3);
-        (is_there && screen.cursor_position() == (6 + 5, 6 + 6)).then_some(())
+        (is_there && screen.cursor_position() == (5 + 5, 1 + 6)).then_some(())
     });
     terminal.send(keys.as_bytes());
     terminal.send(b"\x1b[200~one\ntwo\x1b[201~");
@@ -223,13 +223,13 @@ fn the_agent_has_the_size_of_its_area_in_the_ui() {
     let _stop = fixture.daemon();
     let terminal = fixture.talk();
 
-    // Its area is 12 rows lower than the screen and has half of the columns.
-    terminal.wait_for_text(LONG, "size 28 61");
+    // Its area is 8 rows lower than the screen and has half of the columns.
+    terminal.wait_for_text(LONG, "size 32 66");
     terminal.resize(30, 104);
-    terminal.wait_for_text(LONG, "size 18 46");
-    // Below 100 columns the frame is larger, and the changes are not beside it.
+    terminal.wait_for_text(LONG, "size 22 52");
+    // Below 100 columns, the changes are not beside it.
     terminal.resize(24, 80);
-    terminal.wait_for_text(LONG, "size 14 74");
+    terminal.wait_for_text(LONG, "size 16 78");
     fixture.release("end");
 }
 
@@ -315,7 +315,7 @@ fn d_switches_to_the_changes_on_a_narrow_screen() {
     let terminal = fixture.talk();
     terminal.resize(24, 80);
     // The agent gets this size once the UI has drawn the narrow screen.
-    terminal.wait_for_text(LONG, "size 14 74");
+    terminal.wait_for_text(LONG, "size 16 78");
     assert!(!terminal.screen_text().contains("+hello"));
 
     terminal.send(b"\x07d");
@@ -323,10 +323,10 @@ fn d_switches_to_the_changes_on_a_narrow_screen() {
     terminal.wait_for_text(LONG, "A added  +1 -0");
     terminal.wait_for_text(LONG, "+hello");
     terminal.wait_for(LONG, |screen| {
-        (!screen.contents().contains("size 14 74")).then_some(())
+        (!screen.contents().contains("size 16 78")).then_some(())
     });
     terminal.send(b"d");
-    terminal.wait_for_text(LONG, "size 14 74");
+    terminal.wait_for_text(LONG, "size 16 78");
     fixture.release("end");
 }
 
@@ -382,8 +382,8 @@ fn an_agent_that_is_killed_with_a_changed_terminal_leaves_that_of_the_user_intac
 
 /// What the mouse does at the cell (`x`, `y`) of the area of the agent.
 fn mouse(button: u8, (x, y): (u16, u16), end: char) -> Vec<u8> {
-    // The area begins in the cell (6, 6), and the terminal counts from 1.
-    format!("\x1b[<{button};{};{}{end}", x + 7, y + 7).into_bytes()
+    // The area begins in the cell (1, 5), and the terminal counts from 1.
+    format!("\x1b[<{button};{};{}{end}", x + 2, y + 6).into_bytes()
 }
 
 /// How often `terminal` was told to write its clipboard.

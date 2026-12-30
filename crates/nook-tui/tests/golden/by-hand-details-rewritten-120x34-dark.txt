@@ -1,105 +1,94 @@
  app                                                                                         1 need you  0 of 4 running
-                     │
-  Pr┏━ 1 of 1  Task number 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 3m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ! gates ─ ? you ─ · PR                                  t lets the agent go on in its conversation ┃──
-▌ 1 ┃ ! stopped  the branch was rewritten · the check "test" was interrupted by the user                           ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
-    ┃│ asked                                      │ │ Nook does not know for sure what stopped it: the check      │┃
-    ┃│   Task number 12                    claude │ │ "test" was interrupted by the user                          │┃
-    ┃│ the branch was rewritten                   │ │ running 3 tests                                             │┃
-    ┃│   0f3c5a7 Keep the limit of the user (Ada) │ │ test login_is_limited ... ok                                │┃
-    ┃│ not in the branch anymore                  │ │ test export_has_a_header ... FAILED                         │┃
-    ┃│   6f3c5a7 Keep the limit of the user (Ada) │ │ test login_works ... ok                                     │┃
-    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
-    ┃│ ▸ Nook does not know for sure what stoppe… │ │ error: test failed, to rerun pass `--lib`                   │┃
-    ┃│   log of test                              │ │                                                             │┃
-    ┃│ gates                                      │ │                                                             │┃
-    ┃│   ✓ test                              2.3s │ │                                                             │┃
-    ┃│ commits  2                                 │ │                                                             │┃
-    ┃│   ccccccc Add the limit       by the agent │ │                                                             │┃
-    ┃│   ccccccc Correct the limit         by you │ │                                                             │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
-    ┃│   src/limit.rs                      +12 -5 │ │                                                             │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃
-    ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃
-    ┃                                                                                                              ┃
-    ┃                                                                                                              ┃
-    ┃  space more   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   t resume   i talk…   T retry   n new
---- looks
-tfffttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
-.....................b..................................................................................................
-..eeBB.C.CC.C..CCCC.CCCCCC.CC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.kkkk.kk.k.kk.BzIzBzAzBB.d..
-....B.m.mmmmm.s.C.CCCCC.s.F.FFF.s.k.kk..................................k.kkkk.kkk.kkkkk.kk.kk.kk.kkk.kkkkkkkkkkkk.Bcc..
-ququByDyDDDDDDDyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyB....
-quuvBBB.CCCC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.ss.iii.ii.iiiii.iiiiiiii.iiiiii.sssssssssssssssssssssssssssssssB....
-....BB.iiiii......................................B.sxGGGGxGGGGxGGGxGGGGxGGGxGGGGxGGGGxGGGGGGGxGGGxGGGxGGGGGxxxxxxsB....
-....BB.....................................kkkkkk.B.sxGGGGGGxGGGxGGGGGGGGGGGxGGxGGGxGGGGxxxxxxxxxxxxxxxxxxxxxxxxxxsB....
-....BB.FFF.FFFFFF.FFF.FFFFFFFFF...................B.s.............................................................sB....
-....BB............................................B.s.............................................................sB....
-....BB.CCC.CC.CCC.CCCCCC.CCCCCCC..................B.s.BBBB.BBBBBBBBBBBBBBBBBBB.BBB.BBBBBB.........................sB....
-....BB............................................B.s.............................................................sB....
-....BB.FFFF.FF..EE..k.kk.k........................B.s.............................................................sB....
-....BBzHzIIIIzIIIIzIIIzIIIIzIIIzIIIIzIIIIzIIIIIIIzB.s.BBBBBB.BBBB.BBBBBBB.BB.BBBBB.BBBB.BBBBBBB...................sB....
-....BBzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzB.s.............................................................sB....
-....BB.iiiii......................................B.s.............................................................sB....
-....BB...n...................................kkkk.B.s.............................................................sB....
-....BB.iiiiiii..i.................................B.s.............................................................sB....
-....BB...............................kk.kkk.kkkkk.B.s.............................................................sB....
-....BB.....................................kk.kkk.B.s.............................................................sB....
-....BB.iiiiiii..i.iiii............................B.s.............................................................sB....
-....BB.....................................kkk.kk.B.s.............................................................sB....
-....BB.iiii.......................................B.s.............................................................sB....
-....BB............................................B.s.............................................................sB....
-....BB............................................B.s.............................................................sB....
-....BB............................................B.s.............................................................sB....
-....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.ss.kkk.kkkkkk.kk..jjjj..F........ssssssssssssssssssssssssssssssB....
-....B..jjjj.wrwrrrrrrw..kk..zIzzzzzzzzzzzzzzzzzzz..zIzzzzzzz.......................................................B....
-....B..............................................................................................................B....
-....B..............................................................................................................B....
-....ByzIIIIIzzzzzzyzIzzzzzzzyzIzzzzzzzzzyzIzzzzzzyzIzzzzzzyyyyyyyyyyyyyyyylylyllllllyyllllllyllllllyllllllyylyllllyB....
-....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....
-..o.ooo.o.ooooooo....b..................................................................................................
-tuhhhhhuggggutuhhhhhuggggutuhuggggggutuhugggggutuhugggggutuhuggguttttttttttttttttttttttttttttttttttttttttttttttttttttttt
+ 1 of 1  Task number 12                                                                            task 12 · 3m   ?   ✕
+ ✓ agent ─ ! gates ─ ? you ─ · PR                                            t lets the agent go on in its conversation
+ ! stopped  the branch was rewritten · the check "test" was interrupted by the user
+╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ────────────────────────────────────────╮
+│ asked                                      │ │ Nook does not know for sure what stopped it: the check "test" was     │
+│   Task number 12                    claude │ │ interrupted by the user                                               │
+│ the branch was rewritten                   │ │ running 3 tests                                                       │
+│   0f3c5a7 Keep the limit of the user (Ada) │ │ test login_is_limited ... ok                                          │
+│ not in the branch anymore                  │ │ test export_has_a_header ... FAILED                                   │
+│   6f3c5a7 Keep the limit of the user (Ada) │ │ test login_works ... ok                                               │
+│ look at  ━━  1 of 1                        │ │                                                                       │
+│ ▸ Nook does not know for sure what stoppe… │ │ error: test failed, to rerun pass `--lib`                             │
+│   log of test                              │ │                                                                       │
+│ gates                                      │ │                                                                       │
+│   ✓ test                              2.3s │ │                                                                       │
+│ commits  2                                 │ │                                                                       │
+│   ccccccc Add the limit       by the agent │ │                                                                       │
+│   ccccccc Correct the limit         by you │ │                                                                       │
+│ changes  1 file                            │ │                                                                       │
+│   src/limit.rs                      +12 -5 │ │                                                                       │
+│ logs                                       │ │                                                                       │
+│   setup                                    │ │                                                                       │
+│   agent                                    │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ───────────────────────────────────────╯
+  then  t Resume   or   i Talk to the agent    T Retry
 
-a #191927 on #6b635b bold
-b #323345
-c #4e6356
-d #4e6356 bold
-e #5b4e74 bold
-f #5b5e73 on #1c1c2b bold
-g #5b5e73 on #252536
-h #6b635b on #252536 bold
-i blue bold
-j bold
-k dim
-l dim on panel
-m green
-n green bold
-o hover
-p hover on #1c1c2b
-q hover on #252536
-r ink on blue bold
-s line
-t on #1c1c2b
-u on #252536
-v on #6b635b
-w on blue
-x on note
-y on panel
-z on surface
-A on surface bold
-B red
-C red bold
-D red on panel bold
-E yellow
-F yellow bold
-G yellow on note bold
-H yellow on surface
-I yellow on surface bold
+
+  space more   q close   c recheck   o task   D drop                           j k reason  ctrl+d ctrl+u scroll  / find
+--- looks
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhpldlddldldddddddl
+.r.rr.r..rrrr.rrrrrr.rr............................................................................cccc.cc.c.cc..nxn.non
+.e.eeeee.i.r.rrrrr.i.u.uuu.i.c.cc............................................c.cccc.ccc.ccccc.cc.cc.cc.ccc.cccccccccccc.
+lslsssssssllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.ii.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+q.aaaaa......................................q.ikvvvvkvvvvkvvvkvvvvkvvvkvvvvkvvvvkvvvvvvvkvvvkvvvkvvvvvkvvvvvvkvvvkkkkki
+q.....................................cccccc.q.ikvvvvvvvvvvvkvvkvvvkvvvvkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkki
+q.uuu.uuuuuu.uuu.uuuuuuuuu...................q.i.......................................................................i
+q............................................q.i.......................................................................i
+q.rrr.rr.rrr.rrrrrr.rrrrrrr..................q.i.qqqq.qqqqqqqqqqqqqqqqqqq.qqq.qqqqqq...................................i
+q............................................q.i.......................................................................i
+q.uuuu.uu..tt..c.cc.c........................q.i.......................................................................i
+qnwnxxxxnxxxxnxxxnxxxxnxxxnxxxxnxxxxnxxxxxxxnq.i.qqqqqq.qqqq.qqqqqqq.qq.qqqqq.qqqq.qqqqqqq.............................i
+qnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq.i.......................................................................i
+q.aaaaa......................................q.i.......................................................................i
+q...f...................................cccc.q.i.......................................................................i
+q.aaaaaaa..a.................................q.i.......................................................................i
+q...............................cc.ccc.ccccc.q.i.......................................................................i
+q.....................................cc.ccc.q.i.......................................................................i
+q.aaaaaaa..a.aaaa............................q.i.......................................................................i
+q.....................................ccc.cc.q.i.......................................................................i
+q.aaaa.......................................q.i.......................................................................i
+q............................................q.i.......................................................................i
+q............................................q.i.......................................................................i
+q............................................q.i.......................................................................i
+q............................................q.i.......................................................................i
+q............................................q.i.......................................................................i
+q............................................q.i.......................................................................i
+q............................................q.i.......................................................................i
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.ii.ccc.cccccc.cc..bbbb..u........iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+..bbbb.jgjggggggj..cc..nxnnnnnnnnnnnnnnnnnnn..nxnnnnnnn.................................................................
+........................................................................................................................
+........................................................................................................................
+lnxxxxxnnnnnnlnxnnnnnnnlnxnnnnnnnnnlnxnnnnnnlnxnnnnnnlllllllllllllllllllllllllldldlddddddllddddddlddddddlddddddlldlddddl
+
+a blue bold
+b bold
+c dim
+d dim on panel
+e green
+f green bold
+g ink on blue bold
+h ink on yellow bold
+i line
+j on blue
+k on note
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r red bold
+s red on panel bold
+t yellow
+u yellow bold
+v yellow on note bold
+w yellow on surface
+x yellow on surface bold

@@ -1,101 +1,90 @@
  app                                                                                         1 need you  1 of 4 running
-                     │
-  Pr┏━ ⠋  Parse the new config ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 2 · 4m ━ ? ━ ✕ ━┓ 0
-    ┃ ⠋ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
-▌ 1 ┃ ⠋ working  the agent works                                                                    tab next task  ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ task 4 ────────────────────────────────────────────────────╮┃
-    ┃│ asked                                      │ │ Write the manual                                            │┃
-    ┃│   Parse the new config              claude │ │                                                             │┃
-    ┃│ where it started                           │ │ waiting: waits for task 2 (running)                         │┃
-    ┃│   1f3c5a7 with the changes of task 1       │ │                                                             │┃
-    ┃│ logs                                       │ │ enter opens task 4.                                         │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
-    ┃│ Depends on                                 │ │                                                             │┃
-    ┃│   ✓ task 1  Read the old config     merged │ │                                                             │┃
-    ┃│ Needed by                                  │ │                                                             │┃
-    ┃│   · task 3  Move the settings      waiting │ │                                                             │┃
-    ┃│ ▸ · task 4  Write the manual       waiting │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
-    ┃  s Stop                                                                                                      ┃
-    ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   o task                             j k move  ctrl+d ctrl+u scroll  / find ┃
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
---- looks
-xfffxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxzazaaaazaaazxtxttxtxtttttttx
-.....................b..................................................................................................
-..eeii.j..jjjjj.jjj.jjj.jjjjjj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.mmmm.m.m.mm.iCECiCDCii.d..
-....i.j.jjjjj.w.m.mmmmm.w.m.mmm.w.m.mm.............................................................mmmmm.mmm.mmmmm.icc..
-uyuyiAkAkkkkkkkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACEEECCCCCCCCCCCAi....
-uyyziii.jjjj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.ww.jjjj.j.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwi....
-....ii.jjjjj......................................i.w.............................................................wi....
-....ii.....................................mmmmmm.i.w.............................................................wi....
-....ii.jjjjj.jj.jjjjjjj...........................i.w.............................................................wi....
-....ii............................................i.w.............................................................wi....
-....ii.jjjj.......................................i.w.............................................................wi....
-....ii............................................i.w.............................................................wi....
-....ii............................................i.w.............................................................wi....
-....ii.jjjjjjj.jj.................................i.w.............................................................wi....
-....ii...r.................................mmmmmm.i.w.............................................................wi....
-....ii.jjjjjj.jj..................................i.w.............................................................wi....
-....ii...n................................mmmmmmm.i.w.............................................................wi....
-....iiClCqCDDDDCDCCDDDDDCDDDCDDDDDDCCCCCCCpppppppCi.w.............................................................wi....
-....ii............................................i.w.............................................................wi....
-....ii............................................i.w.............................................................wi....
-....ii............................................i.w.............................................................wi....
-....ii............................................i.w.............................................................wi....
-....ii............................................i.w.............................................................wi....
-....ii............................................i.w.............................................................wi....
-....ii............................................i.w.............................................................wi....
-....ii............................................i.w.............................................................wi....
-....ii............................................i.w.............................................................wi....
-....iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwi....
-....i.BvBvvvvB.....................................................................................................i....
-....i..............................................................................................................i....
-....iACEEEEECCCCCCACECCCCCCCACEEECCCCCCACECCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAoAoAooooAAooooooAooooooAooooooAAoAooooAi....
-....iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii....
-..s.sss.s.sssssss....b..................................................................................................
-xyhhhhhyggggyxyhhhhhyggggyxyhygggggyxyhyggggyxyhygggyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ ⠋  Parse the new config                                                                            task 2 · 4m   ?   ✕
+ ⠋ agent ─ · gates ─ · you ─ · PR                                                                       next: the gates
+ ⠋ working  the agent works                                                                              tab next task
+╭─ task ─────────────────────────────────────╮ ╭─ task 4 ──────────────────────────────────────────────────────────────╮
+│ asked                                      │ │ Write the manual                                                      │
+│   Parse the new config              claude │ │                                                                       │
+│ where it started                           │ │ waiting: waits for task 2 (running)                                   │
+│   1f3c5a7 with the changes of task 1       │ │                                                                       │
+│ logs                                       │ │ enter opens task 4.                                                   │
+│   setup                                    │ │                                                                       │
+│   agent                                    │ │                                                                       │
+│ Depends on                                 │ │                                                                       │
+│   ✓ task 1  Read the old config     merged │ │                                                                       │
+│ Needed by                                  │ │                                                                       │
+│   · task 3  Move the settings      waiting │ │                                                                       │
+│ ▸ · task 4  Write the manual       waiting │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+╰────────────────────────────────────────────╯ ╰───────────────────────────────────────────────────────────────────────╯
+  s Stop
 
-a #191927 on #6b635b bold
-b #323345
-c #4e6356
-d #4e6356 bold
-e #5b4e74 bold
-f #5b5e73 on #1c1c2b bold
-g #5b5e73 on #252536
-h #6b635b on #252536 bold
-i blue
-j blue bold
-k blue on panel bold
-l blue on surface
-m dim
-n dim bold
-o dim on panel
-p dim on surface
-q dim on surface bold
-r green bold
-s hover
-t hover on #1c1c2b
-u hover on #252536
-v ink on red bold
-w line
-x on #1c1c2b
-y on #252536
-z on #6b635b
-A on panel
-B on red
-C on surface
-D on surface bold
-E yellow on surface bold
+  space more   q close   tab next   o task                                       j k move  ctrl+d ctrl+u scroll  / find
+--- looks
+nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnslsllllslllsngnggngngggggggn
+.b..bbbbb.bbb.bbb.bbbbbb............................................................................eeee.e.e.ee..qtq.qrq
+.b.bbbbb.m.e.eeeee.m.e.eee.m.e.ee.......................................................................eeeee.eee.eeeee.
+ncncccccccnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnqtttqqqqqqqqqqqn
+aa.bbbb.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mm.bbbb.b.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+a.bbbbb......................................a.m.......................................................................m
+a.....................................eeeeee.a.m.......................................................................m
+a.bbbbb.bb.bbbbbbb...........................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a.bbbb.......................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a.bbbbbbb.bb.................................a.m.......................................................................m
+a...j.................................eeeeee.a.m.......................................................................m
+a.bbbbbb.bb..................................a.m.......................................................................m
+a...f................................eeeeeee.a.m.......................................................................m
+aqdqiqrrrrqrqqrrrrrqrrrqrrrrrrqqqqqqqhhhhhhhqa.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+a............................................a.m.......................................................................m
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+.pkpkkkkp...............................................................................................................
+........................................................................................................................
+nqtttttqqqqqqnqtqqqqqqqnqtttqqqqqqnqtqqqqqqnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngngnggggnnggggggnggggggnggggggnngnggggn
+
+a blue
+b blue bold
+c blue on panel bold
+d blue on surface
+e dim
+f dim bold
+g dim on panel
+h dim on surface
+i dim on surface bold
+j green bold
+k ink on red bold
+l ink on yellow bold
+m line
+n on panel
+o on panel bold
+p on red
+q on surface
+r on surface bold
+s on yellow
+t yellow on surface bold

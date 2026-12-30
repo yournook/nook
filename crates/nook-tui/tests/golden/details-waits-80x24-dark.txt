@@ -1,71 +1,66 @@
  app                                                 4 need you  4 of 4 running
- ┏━ 1 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 10m ━ ? ━ ✕ ━┓
- ┃ ? agent ─ · gates ─ · you ─ · PR                                           ┃
- ┃ ? waits for you  quiet 4m                                   tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
- ┃│   Task number 21                                                  claude │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ the agent waits for your answer                                        │┃
- ┃│ logs                                                                     │┃
- ┃│   setup                                                                  │┃
- ┃│   agent                                                                  │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╭─ the agent waits for your answer ────────────────────────────────────────╮┃
- ┃│ the agent waits for your answer                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃╰─ all looked at  then  i go on talking ───────────────────────────────────╯┃
- ┃                                                                            ┃
- ┃  then  i go on talking   space more   q close   tab next   s stop          ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   s stop   n new
---- looks
-jbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
-.qq.r.rr.r..rrrr.rrrrrr.rr.qqqqqqqqqqqqqqqqqqqqqqqqqqq.gggg.gg.g.ggg.qouoqopoqq.
-kq.r.rrrrr.i.g.ggggg.i.g.ggg.i.g.gg...........................................qk
-.qmsmsssssmsssmsssmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmouuuooooooooooomq.
-.qqq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
-.qq.eeeee....................................................................qq.
-.qq...................................................................gggggg.qq.
-.qq.rrrr.rr..qq..g.gg.g......................................................qq.
-.qqotouuuouuuuuouuuuuouuuouuuuouuuuuuooooooooooooooooooooooooooooooooooooooooqq.
-.qq.eeee.....................................................................qq.
-.qq..........................................................................qq.
-.qq..........................................................................qq.
-.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
-.qii.eee.eeeee.eeeee.eee.eeee.eeeeee.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiq.
-.qi..........................................................................iq.
-.qi..........................................................................iq.
-.qi..........................................................................iq.
-.qi..........................................................................iq.
-.qi..........................................................................iq.
-.qii.ggg.gggggg.gg..ffff..r...............iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiq.
-.q............................................................................q.
-.qmmnnnnmmsmmmmmmmmmmmmmmmmouuuuuoooooomouooooooomouuuoooooomouoooooommmmmmmmmq.
-.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
-jkdddddkcccckjkdddddkcccckjkdkccccckjkdkcccckjkdkccckjjjjjjjjjjjjjjjjjjjjjjjjjjj
+ 1 of 4  Task number 21                                   task 21 · 10m   ?   ✕
+ ? agent ─ · gates ─ · you ─ · PR  i shows the agent, so that you can answer it
+ ? waits for you  quiet 4m                                       tab next task
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│ asked                                                                        │
+│   Task number 21                                                      claude │
+│ look at  ━━  1 of 1                                                          │
+│ ▸ the agent waits for your answer                                            │
+│ logs                                                                         │
+│   setup                                                                      │
+│   agent                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ the agent waits for your answer ────────────────────────────────────────────╮
+│ the agent waits for your answer                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰─ all looked at  then  i go on talking ───────────────────────────────────────╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue bold
-f bold
-g dim
-h hover on #1c1c2b
-i line
-j on #1c1c2b
-k on #252536
-l on #6b635b
-m on panel
-n on panel bold
-o on surface
-p on surface bold
-q yellow
-r yellow bold
-s yellow on panel bold
-t yellow on surface
-u yellow on surface bold
+  then  i go on talking   space more   q close   tab next   s stop   o task
+--- looks
+ghhhggggggggggggggggggggggggggggggggggggggggggggggggkekeeeekeeekgdgddgdgdddddddg
+.m.mm.m..mmmm.mmmmmm.mm...................................cccc.cc.c.ccc..ipi.iji
+.m.mmmmm.f.c.ccccc.f.c.ccc.f.c.cc..c.ccccc.ccc.cccccc.cc.cccc.ccc.ccc.cccccc.cc.
+gngnnnnngnnngnnnggggggggggggggggggggggggggggggggggggggggggggggggipppiiiiiiiiiiig
+ll.mmmm.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+l.aaaaa........................................................................l
+l.......................................................................cccccc.l
+l.mmmm.mm..ll..c.cc.c..........................................................l
+lioipppipppppipppppipppippppippppppiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiil
+l.aaaa.........................................................................l
+l..............................................................................l
+l..............................................................................l
+llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+ff.aaa.aaaaa.aaaaa.aaa.aaaa.aaaaaa.fffffffffffffffffffffffffffffffffffffffffffff
+f..............................................................................f
+f..............................................................................f
+f..............................................................................f
+f..............................................................................f
+f..............................................................................f
+f..............................................................................f
+f..............................................................................f
+ff.ccc.cccccc.cc..bbbb..m...............ffffffffffffffffffffffffffffffffffffffff
+................................................................................
+gghhhhggnggggggggggggggggipppppiiiiiigipiiiiiiigipppiiiiiigipiiiiiigipiiiiiigggg
+
+a blue bold
+b bold
+c dim
+d dim on panel
+e ink on yellow bold
+f line
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k on yellow
+l yellow
+m yellow bold
+n yellow on panel bold
+o yellow on surface
+p yellow on surface bold

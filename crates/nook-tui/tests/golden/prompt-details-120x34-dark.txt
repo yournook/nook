@@ -1,101 +1,90 @@
  app                                                                                  nothing needs you  0 of 4 running
-                     │
-  Pr┏━ ✗  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 1 · 20s ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ✗ gates ─ · you ─ · PR                                                  next: the agent, by itself ┃──
-▌ 1 ┃ ✗ failed  test: exit code 1 · retry in 40s                                                                   ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
-    ┃│ asked                                      │ │ the output in /logs/check-1.stdout                          │┃
-    ┃│   Keep ties in the order of their…  claude │ │                                                             │┃
-    ┃│ why it stopped                             │ │                                                             │┃
-    ┃│   test: exit code 1                        │ │                                                             │┃
-    ┃│ gates                                      │ │                                                             │┃
-    ┃│ ▸ ✗ test  exit code 1                 2.3s │ │                                                             │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
-    ┃  f Fix    t Resume    T Retry    i Talk to the agent                                                         ┃
-    ┃                                                                                                              ┃
-    ┃  space more   q close   E add   c recheck   e stderr   o task   D drop        j k move  ctrl+d ctrl+u scroll ┃
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   f fix   i talk…   t resume   T retry   n new
---- looks
-teeettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttoooooootoooootooottotoototooooooot
-.....................a..................................................................................................
-..ddAA.B..BBBB.BBB.BBBBBB.BBBBBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.jjjj.j.j.jjj.AyEyAyzyAA.c..
-....A.m.mmmmm.s.B.BBBBB.s.j.jjj.s.j.jj..................................................jjjjj.jjj.jjjjjj.jj.jjjjjj.Abb..
-pupuAxCxCCCCCCxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxA....
-puuuAAA.BBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.ss.hhh.hh.hhhhh.hhhhhhhh.hhhhhh.sssssssssssssssssssssssssssssssA....
-....AA.hhhhh......................................A.s.............................................................sA....
-....AA.....................................jjjjjj.A.s.............................................................sA....
-....AA.BBB.BB.BBBBBBB.............................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA.hhhhh......................................A.s.............................................................sA....
-....AAyiyDyDDDDyyDDDDyDDDDyDyyyyyyyyyyyyyyyyyllllyA.s.............................................................sA....
-....AA.hhhh.......................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AA............................................A.s.............................................................sA....
-....AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssA....
-....A.vqvqqqv..vqvqqqqqqv..vqvqqqqqv..wrwrrrrwrrwrrrwrrrrrw........................................................A....
-....A..............................................................................................................A....
-....AxyEEEEEyyyyyyxyEyyyyyyyxyEyyyyyxyEyyyyyyyyyxyEyyyyyyyyxyEyyyyyyxyEyyyyyyxxxxxxxkxkxkkkkxxkkkkkkxkkkkkkxkkkkkkxA....
-....AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA....
-..n.nnn.n.nnnnnnn....a..................................................................................................
-tuggggguffffutuggggguffffutugufffutugufffffutuguffffffutugufffffutugufffuttttttttttttttttttttttttttttttttttttttttttttttt
+ ✗  Sort the search results                                                                        task 1 · 20s   ?   ✕
+ ✓ agent ─ ✗ gates ─ · you ─ · PR                                                            next: the agent, by itself
+ ✗ failed  test: exit code 1 · retry in 40s
+╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ────────────────────────────────────────╮
+│ asked                                      │ │ the output in /logs/check-1.stdout                                    │
+│   Keep ties in the order of their…  claude │ │                                                                       │
+│ why it stopped                             │ │                                                                       │
+│   test: exit code 1                        │ │                                                                       │
+│ gates                                      │ │                                                                       │
+│ ▸ ✗ test  exit code 1                 2.3s │ │                                                                       │
+│ logs                                       │ │                                                                       │
+│   setup                                    │ │                                                                       │
+│   agent                                    │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+╰────────────────────────────────────────────╯ ╰───────────────────────────────────────────────────────────────────────╯
+  f Fix    t Resume    T Retry    i Talk to the agent
 
-a #323345
-b #4e6356
-c #4e6356 bold
-d #5b4e74 bold
-e #5b5e73 on #1c1c2b bold
-f #5b5e73 on #252536
-g #6b635b on #252536 bold
-h blue bold
-i blue on surface
-j dim
-k dim on panel
-l dim on surface
-m green
-n hover
-o hover on #1c1c2b
-p hover on #252536
-q ink on blue bold
-r ink on mauve bold
-s line
-t on #1c1c2b
-u on #252536
-v on blue
-w on mauve
-x on panel
-y on surface
-z on surface bold
-A red
-B red bold
-C red on panel bold
-D red on surface bold
-E yellow on surface bold
+  space more   q close   E add   c recheck   e stderr   o task   D drop          j k move  ctrl+d ctrl+u scroll  / find
+--- looks
+lmmmlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldddddddldddddldddlldlddldldddddddl
+.q..qqqq.qqq.qqqqqq.qqqqqqq........................................................................cccc.c.c.ccc..ntn.non
+.f.fffff.i.q.qqqqq.i.c.ccc.i.c.cc............................................................ccccc.ccc.cccccc.cc.cccccc.
+lrlrrrrrrlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+pp.qqqq.pppppppppppppppppppppppppppppppppppppp.ii.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+p.aaaaa......................................p.i.......................................................................i
+p.....................................cccccc.p.i.......................................................................i
+p.qqq.qq.qqqqqqq.............................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p.aaaaa......................................p.i.......................................................................i
+pnbnsnssssnnssssnssssnsnnnnnnnnnnnnnnnnneeeenp.i.......................................................................i
+p.aaaa.......................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+p............................................p.i.......................................................................i
+pppppppppppppppppppppppppppppppppppppppppppppp.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+.jgjgggj..jgjggggggj..jgjgggggj..khkhhhhkhhkhhhkhhhhhk..................................................................
+........................................................................................................................
+lntttttnnnnnnlntnnnnnnnlntnnnnnlntnnnnnnnnnlntnnnnnnnnlntnnnnnnlntnnnnnnllllllllldldlddddllddddddlddddddlddddddlldlddddl
+
+a blue bold
+b blue on surface
+c dim
+d dim on panel
+e dim on surface
+f green
+g ink on blue bold
+h ink on mauve bold
+i line
+j on blue
+k on mauve
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p red
+q red bold
+r red on panel bold
+s red on surface bold
+t yellow on surface bold

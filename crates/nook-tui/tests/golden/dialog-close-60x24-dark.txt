@@ -1,73 +1,68 @@
  app                             5 need you  4 of 4 running
- ┏━ ✓  Delete accounts ne… ━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR           m merges it ┃
- ┃ ✓ ready  PR #40 ✓ ready to merge        tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                   │┃
- ┃╭─ Close pull request #40 ───────────────────────── ✕ ─╮┃
- ┃│ Delete accounts never confirmed                      │┃
- ┃│                                                      │┃
- ┃│ It is closed on GitHub and not merged.               │┃
- ┃│ The task, its worktree, and its branches stay.       │┃
- ┃│                                                      │┃
- ┃│ Why, if you want a comment there that says so        │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│  enter close it   esc cancel                         │┃
- ┃╰──────────────────────────────────────────────────────╯┃
- ┃│ checks on GitHub  none                               │┃
- ┃╰─────────────────────────────────────────── 1-5 of 9 ─╯┃
- ┃                                                        ┃
- ┃  space more   q close   tab next   m merge   i talk    ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   m merge   i talk…   n new
---- looks
-mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
-.gg.h..hhhhhh.hhhhhhhh.hhh.gg.ffff.ff.f.fff.f.ff.gswsgstsgg.
-.g.g.ggggg.l.g.ggggg.l.f.fff.l.g.gg...........f.ffffff.ff.g.
-.gpipiiiiippppppppppppppppppppppppppppppppswwwssssssssssspg.
-.ggg.hhhh.ggggggggggggggggggggggggggggggggggggggggggggggggg.
-.gg.eeeee..eeee.eeeeee...................................gg.
-.guupvvvvvpvvvvpvvvvvvvpvvvpuuuuuuuuuuuuuuuuuuuuuuuuustsuug.
-.gupqqqqqqpqqqqqqqqpqqqqqpqqqqqqqqqppppppppppppppppppppppug.
-.guppppppppppppppppppppppppppppppppppppppppppppppppppppppug.
-.guppppppppppppppppppppppppppppppppppppppppppppppppppppppug.
-.guppppppppppppppppppppppppppppppppppppppppppppppppppppppug.
-.guppppppppppppppppppppppppppppppppppppppppppppppppppppppug.
-.guppppppppppppppppppppppppppppppppppppppppppppppppppppppug.
-.gupsssssssssssssssssssssssssssssssssssssssssssssssssssspug.
-.guppppppppppppppppppppppppppppppppppppppppppppppppppppppug.
-nguppppppppppppppppppppppppppppppppppppppppppppppppppppppugn
-.guprkkkkkrkkkkkrkkrpswwwssssssssppppppppppppppppppppppppug.
-.guuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuug.
-.gl......................................................lg.
-.gllllllllllllllllllllllllllllllllllllllllllll.fff.ff.f.llg.
-.g........................................................g.
-.gpswwwwwsssssspswssssssspswwwsssssspswssssssspswsssssspppg.
-.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
-mndddddnccccnmndddddnccccnmndncccccnmndncccccnmndncccnmmmmmm
+ ✓  Delete accounts never conf…  task 12 · #47 · 2h   ?   ✕
+ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR               m merges it
+ ✓ ready  PR #40 ✓ ready to merge            tab next task
+╭─ task ───────────────────────────────────────────────────╮
+│ asked  from GitHub                                       │
+│ ╭─ Close pull request #40 ───────────────────────── ✕ ─╮ │
+│ │ Delete accounts never confirmed                      │ │
+│ │                                                      │ │
+│ │ It is closed on GitHub and not merged.               │ │
+│ │ The task, its worktree, and its branches stay.       │ │
+│ │                                                      │ │
+╰─│ Why, if you want a comment there that says so        │─╯
+╭─│                                                      │─╮
+│ │                                                      │ │
+│ │                                                      │ │
+│ │  enter close it   esc cancel                         │ │
+│ ╰──────────────────────────────────────────────────────╯ │
+│ checks on GitHub  none                                   │
+│ review            approved by mika                       │
+│                                                          │
+╰─────────────────────────────────────────────── 1-7 of 9 ─╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue bold
-f dim
-g green
-h green bold
-i green on panel bold
-j hover on #1c1c2b
-k ink on red bold
-l line
-m on #1c1c2b
-n on #252536
-o on #6b635b
-p on panel
-q on panel bold
-r on red
-s on surface
-t on surface bold
-u red on panel
-v red on panel bold
-w yellow on surface bold
+  space more   q close   tab next   m merge   i talk
+--- looks
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjohohhhhohhhojcjccjcjcccccccj
+.e..eeeeee.eeeeeeee.eeeee.eeeee..bbbb.bb.b.bbb.b.bb..mrm.mnm
+.d.ddddd.i.d.ddddd.i.b.bbb.i.d.dd...............b.bbbbbb.bb.
+jfjfffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjmrrrmmmmmmmmmmmj
+dd.eeee.dddddddddddddddddddddddddddddddddddddddddddddddddddd
+d.aaaaa..aaaa.aaaaaa.......................................d
+d.ppjqqqqqjqqqqjqqqqqqqjqqqjpppppppppppppppppppppppppmnmpp.d
+d.pjkkkkkkjkkkkkkkkjkkkkkjkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjp.d
+dmpjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpmd
+d.pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.d
+d.pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.d
+d.pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.d
+ddpjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpdd
+iipjmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmjpii
+i.pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.i
+i.pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.i
+i.pjlggggglggggglggljmrrrmmmmmmmmjjjjjjjjjjjjjjjjjjjjjjjjp.i
+i.pppppppppppppppppppppppppppppppppppppppppppppppppppppppp.i
+i..........................................................i
+i..........................................................i
+i..........................................................i
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.bbb.bb.b.ii
+............................................................
+jmrrrrrmmmmmmjmrmmmmmmmjmrrrmmmmmmjmrmmmmmmmjmrmmmmmmjjjjjjj
+
+a blue bold
+b dim
+c dim on panel
+d green
+e green bold
+f green on panel bold
+g ink on red bold
+h ink on yellow bold
+i line
+j on panel
+k on panel bold
+l on red
+m on surface
+n on surface bold
+o on yellow
+p red on panel
+q red on panel bold
+r yellow on surface bold

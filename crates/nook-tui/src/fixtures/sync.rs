@@ -374,18 +374,20 @@ fn nothing_is_said_while_the_setting_is_off_and_a_lost_connection_matters_more()
 
 #[test]
 fn the_line_has_keys_only_where_they_work() {
-    for (keys, has_keys) in [
-        ("", true),
-        ("\n", false),
-        ("v", false),
-        ("\u{10}", false),
-        ("/", false),
-    ] {
+    for (keys, has_keys) in [("", true), ("\u{10}", false), ("/", false)] {
         let mut app = synced(Scheme::Plain, WIDE);
         type_keys(&mut app, keys);
         let shown = screen(&mut app, WIDE);
         assert!(shown.contains("3 issues wait"), "{keys}: {shown}");
         assert_eq!(shown.contains("A look"), has_keys, "{keys}: {shown}");
+    }
+    // What is open in place of the board is not about them, and has the row.
+    for keys in ["\n", "v"] {
+        let mut app = synced(Scheme::Plain, NARROW);
+        type_keys(&mut app, keys);
+        let shown = screen(&mut app, NARROW);
+        assert!(!shown.contains("3 issues wait"), "{keys}: {shown}");
+        assert!(app.hits.window().0.y == 1, "{keys}: {shown}");
     }
 }
 
@@ -972,11 +974,10 @@ fn a_card_says_what_changed_on_github_and_the_details_that_nook_made_the_task() 
         let mut app = synced(Scheme::Plain, size);
         let shown = screen(&mut app, size);
         assert!(shown.contains("issue: closed"), "{shown}");
+        press(&mut app, KeyCode::Enter);
+        let shown = screen(&mut app, size);
+        assert!(shown.contains(" task 18 · sync #52 · "), "{shown}");
     }
-    let mut app = synced(Scheme::Plain, WIDE);
-    press(&mut app, KeyCode::Enter);
-    let shown = screen(&mut app, WIDE);
-    assert!(shown.contains(" task 18 · sync #52 · "), "{shown}");
     let change = |change: IssueChange| {
         let task = Task {
             issue_change: change,

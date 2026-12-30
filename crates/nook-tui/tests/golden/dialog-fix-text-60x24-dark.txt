@@ -1,75 +1,72 @@
  app                             1 need you  0 of 4 running
- ┏━ 1 of 1  Task number 21 ━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
- ┃╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮┃
- ┃│ Gate did not pass: test                              │┃
- ┃│                                                      │┃
- ┃│ What the agent is told                               │┃
- ┃│  Fix what is wrong with task 21.                     │┃
- ┃│                                                      │┃
- ┃│  ## What the user asked for                          │┃
- ┃│  More                                                │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│ agent    claude   codex   tests                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│  enter fix   esc cancel   ctrl+j new line  tab next  │┃
- ┃╰──────────────────────────────────────────────────────╯┃
- ┃                                                        ┃
- ┃  then  f fix   space more   q close   i talk           ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   t resume
---- looks
-mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
-.uu.v.vv.v..vvvv.vvvvvv.vv.uuuuuuu.gggg.gg.g.ggg.usysustsuu.
-nu.i.iiiii.l.v.vvvvv.l.w.www.l.g.gg.......................un
-.ueeqfffqffffqfffqeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeestseeu.
-.ueqrrrrqrrrqrrrqrrrrrqrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqqqqqqqqqpkkkkkkpqsssssssqsssssssqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqpkkkkkpkkkpqsyyyssssssssqqhhhhhhqhhhqhhhhqqhhhqhhhhqqeu.
-.ueeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeu.
-.u........................................................u.
-.uqqrrrrqqxqqqqqqsyyyyyssssssqsysssssssqsyssssssqqqqqqqqqqu.
-.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
-mndddddnccccnmndddddnccccnmndncccnmndncccccnmndnccccccnmmmmm
+ 1 of 1  Task number 21               task 21 · 50m   ?   ✕
+ ✓ agent ─ ✗ gates ─ ? you ─ · PR
+ ✗╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮
+╭─│ Gate did not pass: test                              │─╮
+│ │                                                      │ │
+│ │ What the agent is told                               │ │
+│ │  Fix what is wrong with task 21.                     │ │
+│ │                                                      │ │
+│ │  ## What the user asked for                          │ │
+│ │  More                                                │ │
+│ │                                                      │ │
+╰─│                                                      │─╯
+╭─│                                                      │─╮
+│ │                                                      │ │
+│ │ agent    claude   codex   tests                      │ │
+│ │                                                      │ │
+│ │                                                      │ │
+│ │  enter fix   esc cancel   ctrl+j new line  tab next  │ │
+│ ╰──────────────────────────────────────────────────────╯ │
+│                                                          │
+╰─ all looked at  then  f fix ─────────────────────────────╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue on panel
-f blue on panel bold
-g dim
-h dim on panel
-i green
-j hover on #1c1c2b
-k ink on blue bold
-l line
-m on #1c1c2b
-n on #252536
-o on #6b635b
-p on blue
-q on panel
-r on panel bold
-s on surface
-t on surface bold
-u red
-v red bold
-w yellow bold
-x yellow on panel bold
-y yellow on surface bold
+  then  f fix   space more   q close   i talk   t resume
+--- looks
+lmmmllllllllllllllllllllllllllllphphhhhphhhpleleeleleeeeeeel
+.r.rr.r..rrrr.rrrrrr.rr...............dddd.dd.d.ddd..nvn.non
+.f.fffff.i.r.rrrrr.i.t.ttt.i.d.dd...........................
+lsaalbbblbbbblbbblaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaanonaall
+qqalmmmmlmmmlmmmlmmmmmlmmmmllllllllllllllllllllllllllllllaqq
+q.alllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
+q.alllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
+q.alnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnla.q
+qnalnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlanq
+qnalnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlanq
+q.alnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnla.q
+q.alnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnla.q
+qqalnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlaqq
+iialnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlaii
+ikallllllllllllllllllllllllllllllllllllllllllllllllllllllaki
+ikallllllllljggggggjlnnnnnnnlnnnnnnnlllllllllllllllllllllaki
+i.alllllllllllllllllllllllllllllllllllllllllllllllllllllla.i
+i.alllllllllllllllllllllllllllllllllllllllllllllllllllllla.i
+i.aljgggggjgggjlnvvvnnnnnnnnlleeeeeeleeeleeeelleeeleeeella.i
+i.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.i
+i..........................................................i
+ii.ddd.dddddd.dd..cccc..t.....iiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+............................................................
+llmmmmllullllllnvvvvvnnnnnnlnvnnnnnnnlnvnnnnnnlnvnnnnnnnnlll
+
+a blue on panel
+b blue on panel bold
+c bold
+d dim
+e dim on panel
+f green
+g ink on blue bold
+h ink on yellow bold
+i line
+j on blue
+k on note
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r red bold
+s red on panel bold
+t yellow bold
+u yellow on panel bold
+v yellow on surface bold

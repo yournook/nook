@@ -1,99 +1,88 @@
  app                                                                                  nothing needs you  1 of 4 running
-                     │
-  Pr┏━ ·  Sort the results by date ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 2m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ · gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
-▌ 1 ┃ · the gates wait  mutants waits for memory                                                                   ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ mutants waits for memory ──────────────────────────────────╮┃
-    ┃│ asked                                      │ │ mutants waits for memory                                    │┃
-    ┃│   Sort the results by date          claude │ │                                                             │┃
-    ┃│ gates                                      │ │ Memory is short. The gate starts when there is enough       │┃
-    ┃│   ✓ format                            2.3s │ │ again,                                                      │┃
-    ┃│   ✓ lint                              2.3s │ │ or when nothing else of Nook works.                         │┃
-    ┃│   ✓ test                              2.3s │ │ Its time limit counts from its start.                       │┃
-    ┃│ ▸ · mutants waits for memory               │ │                                                             │┃
-    ┃│ commits  1                                 │ │                                                             │┃
-    ┃│   ccccccc Sort the results                 │ │                                                             │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
-    ┃│   src/search.rs                     +12 -4 │ │                                                             │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
-    ┃  s Stop                                                                                                      ┃
-    ┃                                                                                                              ┃
-    ┃  space more   q close   o task                                        j k move  ctrl+d ctrl+u scroll  / find ┃
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
---- looks
-weeewwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwssssssswssssswssswwswsswswsssssssw
-.....................a..................................................................................................
-..ddjj.k..kkkk.kkk.kkkkkkk.kk.kkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.mmmm.mm.m.mm.jACAjABAjj.c..
-....j.p.ppppp.v.m.mmmmm.v.m.mmm.v.m.mm.............................................mmmmm.mmmm.mm.mmmmmmmm.mm.mmmmm.jbb..
-txtxjylylllylllllyllllyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyj....
-txxxjjj.kkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.vv.hhhhhhh.hhhhh.hhh.hhhhhh.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvj....
-....jj.hhhhh......................................j.v.............................................................vj....
-....jj.....................................mmmmmm.j.v.............................................................vj....
-....jj.hhhhh......................................j.v.............................................................vj....
-....jj...q...................................mmmm.j.v.............................................................vj....
-....jj...q...................................mmmm.j.v.............................................................vj....
-....jj...q...................................mmmm.j.v.............................................................vj....
-....jjAiAoABBBBBBBABBBBBABBBABBBBBBAAAAAAAAAAAAAAAj.v.............................................................vj....
-....jj.hhhhhhh..h.................................j.v.............................................................vj....
-....jj............................................j.v.............................................................vj....
-....jj.hhhhhhh..h.hhhh............................j.v.............................................................vj....
-....jj.....................................mmm.mm.j.v.............................................................vj....
-....jj.hhhh.......................................j.v.............................................................vj....
-....jj............................................j.v.............................................................vj....
-....jj............................................j.v.............................................................vj....
-....jj............................................j.v.............................................................vj....
-....jj............................................j.v.............................................................vj....
-....jj............................................j.v.............................................................vj....
-....jj............................................j.v.............................................................vj....
-....jj............................................j.v.............................................................vj....
-....jj............................................j.v.............................................................vj....
-....jj............................................j.v.............................................................vj....
-....jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvj....
-....j.zuzuuuuz.....................................................................................................j....
-....j..............................................................................................................j....
-....jyACCCCCAAAAAAyACAAAAAAAyACAAAAAAyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyynynynnnnyynnnnnnynnnnnnynnnnnnyynynnnnyj....
-....jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj....
-..r.rrr.r.rrrrrrr....a..................................................................................................
-wxgggggxffffxwxgggggxffffxwxgxfffffxwxgxffffxwxgxfffxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+ ·  Sort the results by date                                                                       task 21 · 2m   ?   ✕
+ ✓ agent ─ · gates ─ · you ─ · PR                                                       next: you, if anything is found
+ · the gates wait  mutants waits for memory
+╭─ task ─────────────────────────────────────╮ ╭─ mutants waits for memory ────────────────────────────────────────────╮
+│ asked                                      │ │ mutants waits for memory                                              │
+│   Sort the results by date          claude │ │                                                                       │
+│ gates                                      │ │ Memory is short. The gate starts when there is enough again,          │
+│   ✓ format                            2.3s │ │ or when nothing else of Nook works.                                   │
+│   ✓ lint                              2.3s │ │ Its time limit counts from its start.                                 │
+│   ✓ test                              2.3s │ │                                                                       │
+│ ▸ · mutants waits for memory               │ │                                                                       │
+│ commits  1                                 │ │                                                                       │
+│   ccccccc Sort the results                 │ │                                                                       │
+│ changes  1 file                            │ │                                                                       │
+│   src/search.rs                     +12 -4 │ │                                                                       │
+│ logs                                       │ │                                                                       │
+│   setup                                    │ │                                                                       │
+│   agent                                    │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+╰────────────────────────────────────────────╯ ╰───────────────────────────────────────────────────────────────────────╯
+  s Stop
 
-a #323345
-b #4e6356
-c #4e6356 bold
-d #5b4e74 bold
-e #5b5e73 on #1c1c2b bold
-f #5b5e73 on #252536
-g #6b635b on #252536 bold
-h blue bold
-i blue on surface
-j cyan
-k cyan bold
-l cyan on panel bold
-m dim
-n dim on panel
-o dim on surface bold
-p green
-q green bold
-r hover
-s hover on #1c1c2b
-t hover on #252536
-u ink on red bold
-v line
-w on #1c1c2b
-x on #252536
-y on panel
-z on red
-A on surface
-B on surface bold
-C yellow on surface bold
+  space more   q close   o task                                                  j k move  ctrl+d ctrl+u scroll  / find
+--- looks
+mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgggggggmgggggmgggmmgmggmgmgggggggm
+.d..dddd.ddd.ddddddd.dd.dddd.......................................................................ffff.ff.f.ff..prp.pqp
+.i.iiiii.l.f.fffff.l.f.fff.l.f.ff.......................................................fffff.ffff.ff.ffffffff.ff.fffff.
+memeeemeeeeemeeeemmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+cc.dddd.cccccccccccccccccccccccccccccccccccccc.ll.aaaaaaa.aaaaa.aaa.aaaaaa.lllllllllllllllllllllllllllllllllllllllllllll
+c.aaaaa......................................c.l.......................................................................l
+c.....................................ffffff.c.l.......................................................................l
+c.aaaaa......................................c.l.......................................................................l
+c...j...................................ffff.c.l.......................................................................l
+c...j...................................ffff.c.l.......................................................................l
+c...j...................................ffff.c.l.......................................................................l
+cpbphpqqqqqqqpqqqqqpqqqpqqqqqqpppppppppppppppc.l.......................................................................l
+c.aaaaaaa..a.................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c.aaaaaaa..a.aaaa............................c.l.......................................................................l
+c.....................................fff.ff.c.l.......................................................................l
+c.aaaa.......................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+c............................................c.l.......................................................................l
+cccccccccccccccccccccccccccccccccccccccccccccc.lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+.okokkkko...............................................................................................................
+........................................................................................................................
+mprrrrrppppppmprpppppppmprppppppmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgmgmggggmmggggggmggggggmggggggmmgmggggm
+
+a blue bold
+b blue on surface
+c cyan
+d cyan bold
+e cyan on panel bold
+f dim
+g dim on panel
+h dim on surface bold
+i green
+j green bold
+k ink on red bold
+l line
+m on panel
+n on panel bold
+o on red
+p on surface
+q on surface bold
+r yellow on surface bold

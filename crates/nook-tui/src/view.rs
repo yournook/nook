@@ -10,11 +10,11 @@ use crate::canvas::Canvas;
 use crate::form_view::{self, centered};
 use crate::keys::fill;
 use crate::motion::{Mark, Motion};
-use crate::parts::{Button, Look, columns};
+use crate::parts::{Button, columns};
 use crate::project_group::Card;
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::text::fit;
-use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
+use crate::theme::{BESIDE_THE_LIST, Hue};
 use crate::ui::{Area as _, Does, Hits, Ui};
 use crate::ui_settings::KeyAction;
 use crate::{
@@ -45,69 +45,34 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let board = app.board();
     let theme = app.theme;
     let look = app.look();
-    let is_covered = app.details.is_some() || app.closed.is_some() || app.lead.is_some();
     let mut places = Vec::new();
     let mut ui = Ui {
         canvas: Canvas::new(frame.buffer_mut()),
-        look: Look {
-            // The board behind an open task or list cannot be clicked.
-            pointer: look.pointer.filter(|_| !is_covered),
-            ..look
-        },
+        look,
         hits: &mut places,
     };
     ui.fill(area, Hue::Ground);
     head(app, &board, &mut ui, area.row(0));
-    let field_is_open = app.bottom.asks();
-    let mut beside = area;
-    if app.is_docked() {
-        beside.take_left(LIST_WIDTH);
-    }
-    match app.layout {
-        _ if board.is_empty() => empty(app, &mut ui, beside),
-        Layout::Columns => board_of(app, &board, &mut ui, beside),
-        Layout::List => list(app, &board, &mut ui, beside),
-    }
-    // Without a project, nothing is on the board that could step back.
-    if app.list_has_keys() && !app.spaces.is_empty() {
-        let mut behind = beside;
-        behind.take_top(1);
-        behind.take_bottom(1);
-        ui.canvas.within(behind).fade(theme, BESIDE_THE_LIST);
-    }
-    let shows_list = app.shows_the_list();
-    if shows_list {
-        projects_view::draw(app, &mut ui, area);
-    }
     let mut last = area.row(area.height.saturating_sub(1));
-    if is_covered || !field_is_open {
-        foot_of(app, &board, &mut ui, last);
-    }
     let mut in_the_terminal = None;
-    if is_covered {
-        ui.hits.push((area, Does::Nothing));
-        ui.canvas.fade(theme, BEHIND_A_TASK);
-        ui.look = look;
-        if app.lead.is_some() {
-            if let Some(drawn) = lead_view::draw(app, &mut ui, area) {
-                (last, in_the_terminal) = (drawn.last, drawn.cursor);
-            }
-        } else if app.details.is_none() {
-            last = closed::draw(app, &mut ui, area).unwrap_or(last);
-        } else if app.talk.is_some() {
-            if let Some(drawn) = talk_view::draw(app, &mut ui, area) {
-                (last, in_the_terminal) = (drawn.last, drawn.cursor);
-            }
-        } else {
-            last = dialog::draw(app, &mut ui, area).unwrap_or(last);
+    // How far what is said about the board is from the left, so that it does not cover the list that
+    // stands beside it.
+    let mut said = 0;
+    if app.shows_the_board() {
+        said = the_board(app, &board, &mut ui, area);
+    } else if app.lead.is_some() {
+        if let Some(drawn) = lead_view::draw(app, &mut ui, area) {
+            (last, in_the_terminal) = (drawn.last, drawn.cursor);
         }
-    }
-    // What is said about the board does not cover the list that stands beside it.
-    let said = if shows_list && !is_covered {
-        LIST_WIDTH
+    } else if app.details.is_none() {
+        last = closed::draw(app, &mut ui, area).unwrap_or(last);
+    } else if app.talk.is_some() {
+        if let Some(drawn) = talk_view::draw(app, &mut ui, area) {
+            (last, in_the_terminal) = (drawn.last, drawn.cursor);
+        }
     } else {
-        0
-    };
+        last = dialog::draw(app, &mut ui, area).unwrap_or(last);
+    }
     let mut second = area.row(1);
     second.take_left(said);
     notice::draw(app, &mut ui, second);
@@ -124,6 +89,36 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     if let Some((x, y)) = cursor {
         frame.set_cursor_position((x, y));
     }
+}
+
+/// Draws the board on the screen `area`, or the list in its place, with the projects and the last
+/// row. Returns how wide the list of projects is.
+fn the_board(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, area: Rect) -> u16 {
+    let mut beside = area;
+    if app.is_docked() {
+        beside.take_left(LIST_WIDTH);
+    }
+    match app.layout {
+        _ if board.is_empty() => empty(app, ui, beside),
+        Layout::Columns => board_of(app, board, ui, beside),
+        Layout::List => list(app, board, ui, beside),
+    }
+    // Without a project, nothing is on the board that could step back.
+    if app.list_has_keys() && !app.spaces.is_empty() {
+        let mut behind = beside;
+        behind.take_top(1);
+        behind.take_bottom(1);
+        ui.canvas.within(behind).fade(app.theme, BESIDE_THE_LIST);
+    }
+    let shows_list = app.shows_the_list();
+    if shows_list {
+        projects_view::draw(app, ui, area);
+    }
+    if !app.bottom.asks() {
+        let last = area.row(area.height.saturating_sub(1));
+        foot_of(app, board, ui, last);
+    }
+    if shows_list { LIST_WIDTH } else { 0 }
 }
 
 /// Draws the dialogs that are over everything else. Returns where the cursor belongs, if

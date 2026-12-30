@@ -1,73 +1,68 @@
  app                             5 need you  4 of 4 running
- ┏━ ✓  Delete accounts ne… ━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR           m merges it ┃
- ┃ ✓ ready  PR #40 ✓ ready to merge        tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                   │┃
- ┃│   #47 Delete accounts that were never confi…  claude │┃
- ┃│ pull request                                         │┃
- ┃│ ▸ #40 Delete accounts never confirmed                │┃
- ┃╭─ Merge the pull request of task 12? ───────────── ✕ ─╮┃
- ┃│ Asking GitHub…                                       │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│  enter merge   esc cancel                            │┃
- ┃╰──────────────────────────────────────────────────────╯┃
- ┃│ ✓ ready to merge, nook/12 into main, 1 commit        │┃
- ┃│ closes issue #47                                     │┃
- ┃│                                                      │┃
- ┃│ checks on GitHub  none                               │┃
- ┃╰─────────────────────────────────────────── 1-5 of 9 ─╯┃
- ┃                                                        ┃
- ┃  space more   q close   tab next   m merge   i talk    ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   m merge   i talk…   n new
---- looks
-pbbbppppppppppppppppppppppppppppraraaaaraaarpmpmmpmpmmmmmmmp
-.ii.j..jjjjjj.jjjjjjjj.jjj.ii.gggg.gg.g.ggg.g.gg.iuwuiuvuii.
-.i.i.iiiii.o.i.iiiii.o.g.ggg.o.i.ii...........g.gggggg.gg.i.
-.itltlllllttttttttttttttttttttttttttttttttuwwwuuuuuuuuuuuti.
-.iii.jjjj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
-.ii.eeeee..eeee.eeeeee...................................ii.
-.ii...............................................gggggg.ii.
-.ii.eeee.eeeeeee.........................................ii.
-.iiufuvvvuvvvvvvuvvvvvvvvuvvvvvuvvvvvvvvvuuuuuuuuuuuuuuuuii.
-.ikktllllltllltlllltllllllltlltlllltllltkkkkkkkkkkkkkuvukki.
-.ikthhhhhhthhhhhhhtttttttttttttttttttttttttttttttttttttttki.
-.ikttttttttttttttttttttttttttttttttttttttttttttttttttttttki.
-.ikttttttttttttttttttttttttttttttttttttttttttttttttttttttki.
-.iktsnnnnnsnnnnnstuwwwuuuuuuuutttttttttttttttttttttttttttki.
-.ikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkki.
-qio......................................................oiq
-.io......................................................oi.
-.io......................................................oi.
-.io......................................................oi.
-.ioooooooooooooooooooooooooooooooooooooooooooo.ggg.gg.g.ooi.
-.i........................................................i.
-.ituwwwwwuuuuuutuwuuuuuuutuwwwuuuuuutuwuuuuuuutuwuuuuuuttti.
-.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
-pqdddddqccccqpqdddddqccccqpqdqcccccqpqdqcccccqpqdqcccqpppppp
+ ✓  Delete accounts never conf…  task 12 · #47 · 2h   ?   ✕
+ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR               m merges it
+ ✓ ready  PR #40 ✓ ready to merge            tab next task
+╭─ task ───────────────────────────────────────────────────╮
+│ asked  from GitHub                                       │
+│   #47 Delete accounts that were never confirmed   claude │
+│ pull request                                             │
+│ ▸ #40 Delete accounts never confirmed                    │
+│ ╭─ Merge the pull request of task 12? ───────────── ✕ ─╮ │
+│ │ Asking GitHub…                                       │ │
+│ │                                                      │ │
+╰─│                                                      │─╯
+╭─│  enter merge   esc cancel                            │─╮
+│ ╰──────────────────────────────────────────────────────╯ │
+│ ✓ ready to merge, nook/12 into main, 1 commit            │
+│ closes issue #47                                         │
+│                                                          │
+│ checks on GitHub  none                                   │
+│ review            approved by mika                       │
+│                                                          │
+╰─────────────────────────────────────────────── 1-7 of 9 ─╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue bold
-f blue on surface
-g dim
-h dim on panel
-i green
-j green bold
-k green on panel
-l green on panel bold
-m hover on #1c1c2b
-n ink on green bold
-o line
-p on #1c1c2b
-q on #252536
-r on #6b635b
-s on green
-t on panel
-u on surface
-v on surface bold
-w yellow on surface bold
+  space more   q close   tab next   m merge   i talk
+--- looks
+mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmqjqjjjjqjjjqmdmddmdmdddddddm
+.f..ffffff.ffffffff.fffff.fffff..cccc.cc.c.ccc.c.cc..oro.opo
+.e.eeeee.k.e.eeeee.k.c.ccc.k.e.ee...............c.cccccc.cc.
+mhmhhhhhmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmorrrooooooooooom
+ee.ffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+e.aaaaa..aaaa.aaaaaa.......................................e
+e...................................................cccccc.e
+e.aaaa.aaaaaaa.............................................e
+eobopppoppppppoppppppppopppppopppppppppooooooooooooooooooooe
+e.ggmhhhhhmhhhmhhhhmhhhhhhhmhhmhhhhmhhhmgggggggggggggopogg.e
+e.gmddddddmdddddddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg.e
+e.gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg.e
+eegmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgee
+kkgmliiiiiliiiiilmorrroooooooommmmmmmmmmmmmmmmmmmmmmmmmmmgkk
+k.gggggggggggggggggggggggggggggggggggggggggggggggggggggggg.k
+k..........................................................k
+k..........................................................k
+k..........................................................k
+k..........................................................k
+k..........................................................k
+k..........................................................k
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.ccc.cc.c.kk
+............................................................
+morrrrroooooomorooooooomorrroooooomorooooooomoroooooommmmmmm
+
+a blue bold
+b blue on surface
+c dim
+d dim on panel
+e green
+f green bold
+g green on panel
+h green on panel bold
+i ink on green bold
+j ink on yellow bold
+k line
+l on green
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r yellow on surface bold

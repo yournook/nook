@@ -1,16 +1,15 @@
-//! Drawing the conversation with a lead: one frame, with the terminal of the lead between the rows
+//! Drawing the conversation with a lead: the terminal of the lead between the rows
 //! of Nook.
 
 use nook_client::text::one_line;
 
 use crate::app::App;
-use crate::dialog::frame_in;
+use crate::dialog::window_area;
 use crate::keys::moving;
 use crate::lead_talk::{LeadTalk, Phase};
 use crate::parts::{Button, control};
 use crate::select::{Place, Selection};
 use crate::talk_view::{Drawn, draw_screen};
-use crate::text::fit;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 use crate::ui_settings::{KeyAction, Keys, Window};
@@ -18,18 +17,15 @@ use crate::ui_settings::{KeyAction, Keys, Window};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
-/// Draws the conversation with a lead over the faded `screen`. Draws nothing if there is no room or
+/// Draws the conversation with a lead on `screen`. Draws nothing if there is no room or
 /// none is open.
 pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Drawn> {
-    let link = app.spaces.shown().link.clone();
+    let frame = window_area(app, screen)?;
     let lead = app.lead.as_deref()?;
-    let frame = frame_in(screen, app.layout, &link)?;
     let keys = &app.settings.keys().on(Window::Lead);
     let label = one_line(&lead.label);
-    // The mark, the line of the frame, the help, and the cross keep their places.
     let title = format!("◆  the lead of {label}");
-    let title = fit(&title, usize::from(frame.width).saturating_sub(16));
-    let mut body = outer.window(screen, frame, (&title, Hue::Mauve));
+    let mut body = outer.window(screen, frame, (&title, Hue::Mauve), "");
     let last = body.row(body.height - 1);
     let mut ui = outer.within(body);
     let (text, hue) = stands(lead);
@@ -39,13 +35,12 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
     body.take_bottom(ui.last_rows());
     ui.hits.push((body, Does::Text(Place::Agent)));
     let (cursor, more) = draw_terminal(&mut ui, body, lead, app.selection.as_mut());
-    // A frame without a body has how it stands in the last row.
+    // A window without a body has how it stands in the last row.
     if frame.height > 4 {
         let (all, moves) = keys_of(lead, keys);
         ui.hints(last, &all, &moves);
     }
-    // This is on the frame, and not inside it.
-    outer.hint(frame, &more);
+    outer.out_of_view(frame, &more);
     Some(Drawn { last, cursor })
 }
 

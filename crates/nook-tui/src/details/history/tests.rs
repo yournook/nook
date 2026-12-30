@@ -145,9 +145,12 @@ fn who_reads_an_entry_stays_at_it_and_who_is_at_the_end_sees_a_new_one() {
     longer.entries.push(new);
 
     let mut app = with_many();
-    assert_eq!(rows(&mut app, SIZE)[4], " 12:01  ↻ rechecked   by you");
+    assert_eq!(
+        rows(&mut app, SIZE).last().unwrap(),
+        " 12:01  ↻ rechecked   by you"
+    );
     give_history(&mut app, Ok(longer.clone()));
-    assert_eq!(rows(&mut app, SIZE)[4], " 13:00  ✓ merged");
+    assert_eq!(rows(&mut app, SIZE).last().unwrap(), " 13:00  ✓ merged");
 
     let mut app = with_many();
     press_keys(&mut app, "lkkkkk");
@@ -162,21 +165,24 @@ fn who_reads_an_entry_stays_at_it_and_who_is_at_the_end_sees_a_new_one() {
 fn a_terminal_of_another_width_shows_the_same_entry_with_its_reason_beside_or_below() {
     let mut app = with_many();
     // Up to a line that begins an entry.
-    press_keys(&mut app, "l");
+    press_keys(&mut app, "lk");
     while !rows(&mut app, SIZE)[0].contains("↻ rechecked   by you") {
         press_keys(&mut app, "k");
     }
     let time = rows(&mut app, SIZE)[0][..6].to_owned();
-    let narrow = rows(&mut app, (60, 24));
+    let narrow = rows(&mut app, (56, 24));
     assert_eq!(narrow[0], format!("{time}  ↻ rechecked"));
     assert_eq!(narrow[1], "        by you");
     // One column more is enough to have it beside.
-    let wide = rows(&mut app, (61, 24));
+    let wide = rows(&mut app, (57, 24));
     assert_eq!(wide[0], format!("{time}  ↻ rechecked   by you"));
 
     press_keys(&mut app, "G");
-    assert_eq!(rows(&mut app, SIZE)[4], " 12:01  ↻ rechecked   by you");
-    assert_eq!(rows(&mut app, (60, 24))[4], "        by you");
+    assert_eq!(
+        rows(&mut app, SIZE).last().unwrap(),
+        " 12:01  ↻ rechecked   by you"
+    );
+    assert_eq!(rows(&mut app, (56, 24)).last().unwrap(), "        by you");
 }
 
 #[test]

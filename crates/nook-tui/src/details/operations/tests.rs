@@ -12,7 +12,7 @@ use ratatui::buffer::Buffer;
 use ratatui::style::Modifier;
 use unicode_segmentation::UnicodeSegmentation;
 
-const SIZE: (u16, u16) = (132, 40);
+const SIZE: (u16, u16) = (122, 40);
 
 fn screen(app: &mut App) -> String {
     text(&render(app, SIZE.0, SIZE.1))
@@ -261,8 +261,7 @@ fn a_list_grows_while_the_agent_works_and_its_end_stays_in_view() {
     assert_eq!(ended.wanted().unwrap().counts, None);
 }
 
-/// Checks that nothing in `buffer` controls the terminal, and that the frame of the
-/// window is whole.
+/// Checks that nothing in `buffer` controls the terminal, and that the frame of the text is whole.
 #[track_caller]
 fn assert_whole(app: &App, buffer: &Buffer) {
     for cell in &buffer.content {
@@ -270,11 +269,13 @@ fn assert_whole(app: &App, buffer: &Buffer) {
         assert!(!symbol.chars().any(controls), "{symbol:?}");
         assert!(symbol.graphemes(true).count() <= 1, "{symbol:?}");
     }
-    let window = app.hits.window().0;
-    for y in window.y + 1..window.bottom() - 1 {
-        for x in [window.x, window.right() - 1] {
+    let Some(inside) = app.hits.text(crate::select::Place::Text) else {
+        return;
+    };
+    for y in inside.y..inside.bottom() {
+        for x in [inside.x - 2, buffer.area.width - 1] {
             let symbol = buffer[(x, y)].symbol();
-            assert_eq!(symbol, "┃", "{x}, {y} in\n{}", text(buffer));
+            assert_eq!(symbol, "│", "{x}, {y} in\n{}", text(buffer));
         }
     }
 }
@@ -296,7 +297,7 @@ fn no_command_breaks_the_screen_or_takes_more_than_a_row() {
     };
     lines += &logged(count, after, Answer::Allow);
     let run = heard_run(1, count, &commands);
-    for size in [(132, 40), (80, 24), (60, 20)] {
+    for size in [SIZE, (80, 24), (60, 20)] {
         let overview = task(11, TaskState::Error, "agent: exit code 1", 300);
         let mut app = open_runs(Scheme::Plain, size, &overview, vec![run.clone()]);
         let mut after = |keys: &str| {

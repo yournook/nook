@@ -1,71 +1,67 @@
  app                                                 5 need you  4 of 4 running
- ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                   it cannot be merged yet ┃
- ┃ ✓ ready  PR #40 ▸ checks run                                tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                                       │┃
- ┃│   #47 Delete accounts that were never confirmed                   claude │┃
- ┃│ pull request                                                             │┃
- ┃│ ▸ #40 Delete accounts never confirmed                                    │┃
- ┃│ gates                                                                    │┃
- ┃│   ✓ test                                                            2.3s │┃
- ┃│   ✓ mutation                                                        2.3s │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 8 more ─╯┃
- ┃╭─ pull request #40 ───────────────────────────────────────────────────────╮┃
- ┃│ Delete accounts never confirmed                                          │┃
- ┃│ ▸ checks run, nook/12 into main, 1 commit                                │┃
- ┃│ closes issue #47                                                         │┃
- ┃│                                                                          │┃
- ┃│ checks on GitHub  ▸ lint                                                 │┃
- ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
- ┃                                                                            ┃
- ┃  space more   q close   tab next   i talk   m no merge   X close PR        ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   n new
---- looks
-obbbooooooooooooooooooooooooooooooooooooooooooooooooqaqaaaaqaaaqomommomommmmmmmo
-.jj.k..kkkkkk.kkkkkkkk.kkkkk.kkkkkkkkk.jjjjjjjjjj.hhhh.hh.h.hhh.h.hh.jsusjstsjj.
-.j.j.jjjjj.n.j.jjjjj.n.h.hhh.n.e.ee...................hh.hhhhhh.hh.hhhhhh.hhh.j.
-.jrlrlllllrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsuuusssssssssssrj.
-.jjj.kkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
-.jj.fffff..ffff.ffffff.......................................................jj.
-.jj...................................................................hhhhhh.jj.
-.jj.ffff.fffffff.............................................................jj.
-.jjsgstttsttttttsttttttttstttttstttttttttssssssssssssssssssssssssssssssssssssjj.
-.jj.fffff....................................................................jj.
-.jj...k.................................................................hhhh.jj.
-.jj...k.................................................................hhhh.jj.
-.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.h.h.hhhh.jjj.
-.jnn.ffff.fffffff.fff.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnj.
-.jn..........................................................................nj.
-pjn..........................................................................njp
-.jn..........................................................................nj.
-.jn..........................................................................nj.
-.jn..........................................................................nj.
-.jnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.hhh.hh.h.nnj.
-.j............................................................................j.
-.jrsuuuuussssssrsusssssssrsuuussssssrsussssssrsisiisiiiiisrsussssssssssrrrrrrrj.
-.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
-opdddddpccccpopdddddpccccpopdpcccccpopdpcccpoooooooooooooooooooooooooooooooooooo
+ ✓  Delete accounts never confirmed                  task 12 · #47 · 2h   ?   ✕
+ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                       it cannot be merged yet
+ ✓ ready  PR #40 ▸ checks run                                    tab next task
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│ asked  from GitHub                                                           │
+│   #47 Delete accounts that were never confirmed                       claude │
+│ pull request                                                                 │
+│ ▸ #40 Delete accounts never confirmed                                        │
+│ gates                                                                        │
+│   ✓ test                                                                2.3s │
+│   ✓ mutation                                                            2.3s │
+╰─────────────────────────────────────────────────────────────────── ↓ 8 more ─╯
+╭─ pull request #40 ───────────────────────────────────────────────────────────╮
+│ Delete accounts never confirmed                                              │
+│ ▸ checks run, nook/12 into main, 1 commit                                    │
+│ closes issue #47                                                             │
+│                                                                              │
+│ checks on GitHub  ▸ lint                                                     │
+│ review            none yet                                                   │
+│                                                                              │
+╰─────────────────────────────────────────────────────────────────── 1-7 of 9 ─╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue
-f blue bold
-g blue on surface
-h dim
-i dim on surface
-j green
-k green bold
-l green on panel bold
-m hover on #1c1c2b
-n line
-o on #1c1c2b
-p on #252536
-q on #6b635b
-r on panel
-s on surface
-t on surface bold
-u yellow on surface bold
+  space more   q close   tab next   i talk   m no merge   X close PR   j k move
+--- looks
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjpleleeleleeeeeeel
+.h..hhhhhh.hhhhhhhh.hhhhh.hhhhhhhhh..................dddd.dd.d.ddd.d.dd..nqn.non
+.g.ggggg.k.g.ggggg.k.d.ddd.k.a.aa.......................dd.dddddd.dd.dddddd.ddd.
+liliiiiillllllllllllllllllllllllllllllllllllllllllllllllllllllllnqqqnnnnnnnnnnnl
+gg.hhhh.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
+g.bbbbb..bbbb.bbbbbb...........................................................g
+g.......................................................................dddddd.g
+g.bbbb.bbbbbbb.................................................................g
+gncnooonoooooonoooooooonooooonooooooooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnng
+g.bbbbb........................................................................g
+g...h.....................................................................dddd.g
+g...h.....................................................................dddd.g
+gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.d.d.dddd.gg
+kk.bbbb.bbbbbbb.bbb.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+k..............................................................................k
+k..............................................................................k
+k..............................................................................k
+k..............................................................................k
+k..............................................................................k
+k..............................................................................k
+k..............................................................................k
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.ddd.dd.d.kk
+................................................................................
+lnqqqqqnnnnnnlnqnnnnnnnlnqqqnnnnnnlnqnnnnnnlnfnffnfffffnlnqnnnnnnnnnnlleleleeeel
+
+a blue
+b blue bold
+c blue on surface
+d dim
+e dim on panel
+f dim on surface
+g green
+h green bold
+i green on panel bold
+j ink on yellow bold
+k line
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q yellow on surface bold

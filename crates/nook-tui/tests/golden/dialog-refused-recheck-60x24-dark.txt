@@ -1,78 +1,76 @@
  app                             6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate lim… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
- ┃ ? undecided  5 reasons, 4 not looked at                ┃
- ┃╭─ task ───────────────────────────────────────────────╮┃
- ┃╭─ Check task 18 again? ─────────────────────────── ✕ ─╮┃
- ┃│ Add rate limiting to the login endpoint              │┃
- ┃│                                                      │┃
- ┃│ The gates run again on the same commit.              │┃
- ┃│ The agent does not run.                              │┃
- ┃│                                                      │┃
- ┃│ the task was changed by another client while this di │┃
- ┃│ alog was open, so nothing was done; close it with es │┃
- ┃│ c, look at the task again in its details, and then d │┃
- ┃│ ecide whether you still want to do this, because the │┃
- ┃│  answer may be another one                           │┃
- ┃│  enter recheck   esc cancel                          │┃
- ┃╰──────────────────────────────────────────────────────╯┃
- ┃│ -the old line                                        │┃
- ┃╰─ next ● protected file changed  …ogin.rs ─ 1-4 of 5 ─╯┃
- ┃                                                        ┃
- ┃  then  a approve  r reject   space more   q close      ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…
---- looks
-mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
-.yy.z.zz.z..zzz.zzzz.zzzz.yy.hhhh.hh.h.hhh.h.hhh.ytBtytutyy.
-ny.i.iiiii.l.v.vvvvv.l.z.zzz.l.h.hh.......................yn
-.yqAqAAAAAAAAAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqy.
-.yyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
-.yeeqfffffqffffqffqffffffqeeeeeeeeeeeeeeeeeeeeeeeeeeetuteey.
-.yeqrrrqrrrrqrrrrrrrrqrrqrrrqrrrrrqrrrrrrrrqqqqqqqqqqqqqqey.
-.yeqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqey.
-.yeqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqey.
-.yeqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqey.
-.yeqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqey.
-.yeqwwwqwwwwqwwwqwwwwwwwqwwqwwwwwwwqwwwwwwqwwwwwqwwwwqwwqey.
-.yeqwwwwqwwwqwwwwwqwwqwwwwwwwqwwwqwwwwwqwwwwwqwwqwwwwqwwqey.
-.yeqwwqwwwwqwwqwwwqwwwwqwwwwwqwwqwwwqwwwwwwwwqwwwqwwwwqwqey.
-.yeqwwwwwqwwwwwwwqwwwqwwwwwqwwwwqwwqwwqwwwwwqwwwwwwwqwwwqey.
-.yeqqwwwwwwqwwwqwwqwwwwwwwqwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqey.
-.yeqpkkkkkpkkkkkkkpqtBBBttttttttqqqqqqqqqqqqqqqqqqqqqqqqqey.
-.yeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeey.
-.yl.xxxxsxxxsxxxxsssssssssssssssssssssssssssssssssssssss.ly.
-.yll.hhhh.y.ggggggggg.gggg.ggggggg...........l.hhh.hh.h.lly.
-.y........................................................y.
-.yqqrrrrqqAqqqqqqqqqqAqqqqqqqqqtBBBBBttttttqtBtttttttqqqqqy.
-.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
-mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnm
+ 1 of 6  Add rate limiting to…  task 18 · #52 · 12m   ?   ✕
+ ✓ agent ─ ✗ gates ─ ? you ─ · PR
+ ? undecided  5 reasons, 4 not looked at
+╭─ task ───────────────────────────────────────────────────╮
+│ ╭─ Check task 18 again? ─────────────────────────── ✕ ─╮ │
+│ │ Add rate limiting to the login endpoint              │ │
+│ │                                                      │ │
+│ │ The gates run again on the same commit.              │ │
+│ │ The agent does not run.                              │ │
+│ │                                                      │ │
+│ │ the task was changed by another client while this di │ │
+╰─│ alog was open, so nothing was done; close it with es │─╯
+╭─│ c, look at the task again in its details, and then d │─╮
+│ │ ecide whether you still want to do this, because the │ │
+│ │  answer may be another one                           │ │
+│ │  enter recheck   esc cancel                          │ │
+│ ╰──────────────────────────────────────────────────────╯ │
+│ -the old line                                            │
+│ +the new line                                            │
+│                                                          │
+╰─ next ● protected file changed  tests/legacy_login.rs ───╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue on panel
-f blue on panel bold
-g bold
-h dim
-i green
-j hover on #1c1c2b
-k ink on blue bold
-l line
-m on #1c1c2b
-n on #252536
-o on #6b635b
-p on blue
-q on panel
-r on panel bold
-s on removed
-t on surface
-u on surface bold
-v red bold
-w red on panel bold
-x red on removed
-y yellow
-z yellow bold
-A yellow on panel bold
-B yellow on surface bold
+  then  a approve  r reject   space more   q close
+--- looks
+nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnsisiiiisiiisneneeneneeeeeeen
+.x.xx.x..xxx.xxxx.xxxxxxxx.xxx..dddd.dd.d.ddd.d.ddd..qzq.qrq
+.f.fffff.j.t.ttttt.j.x.xxx.j.d.dd...........................
+nynyyyyyyyyynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+ww.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+w.aanbbbbbnbbbbnbbnbbbbbbnaaaaaaaaaaaaaaaaaaaaaaaaaaaqrqaa.w
+w.anooonoooonoooooooonoonooonooooonoooooooonnnnnnnnnnnnnna.w
+w.annnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnna.w
+wqannnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnaqw
+wqannnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnaqw
+w.annnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnna.w
+w.anuuunuuuunuuunuuuuuuunuunuuuuuuunuuuuuunuuuuunuuuunuuna.w
+wwanuuuunuuunuuuuunuunuuuuuuunuuunuuuuunuuuuunuunuuuunuunaww
+jjanuunuuuunuunuuunuuuunuuuuunuunuuunuuuuuuuunuuunuuuununajj
+jmanuuuuunuuuuuuunuuunuuuuunuuuunuunuunuuuuunuuuuuuunuuunamj
+j.annuuuuuunuuunuunuuuuuuunuuunnnnnnnnnnnnnnnnnnnnnnnnnnna.j
+j.anlhhhhhlhhhhhhhlnqzzzqqqqqqqqnnnnnnnnnnnnnnnnnnnnnnnnna.j
+j.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.j
+j.vvvvpvvvpvvvvppppppppppppppppppppppppppppppppppppppppppp.j
+j.ggggkgggkggggkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.j
+j..........................................................j
+jj.dddd.w.ccccccccc.cccc.ccccccc........................jjjj
+............................................................
+nnoooonnynnnnnnnnnnynnnnnnnnnqzzzzzqqqqqqnqzqqqqqqqnnnnnnnnn
+
+a blue on panel
+b blue on panel bold
+c bold
+d dim
+e dim on panel
+f green
+g green on added
+h ink on blue bold
+i ink on yellow bold
+j line
+k on added
+l on blue
+m on note
+n on panel
+o on panel bold
+p on removed
+q on surface
+r on surface bold
+s on yellow
+t red bold
+u red on panel bold
+v red on removed
+w yellow
+x yellow bold
+y yellow on panel bold
+z yellow on surface bold

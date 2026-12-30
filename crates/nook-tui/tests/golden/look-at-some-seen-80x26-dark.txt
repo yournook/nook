@@ -1,83 +1,81 @@
  app                                                 6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate limiting to the login e… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
- ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                                       │┃
- ┃│   #52 Login has no rate limit                                     claude │┃
- ┃│ look at  ━━────────  1 of 5                                              │┃
- ┃│ ▸ protected file changed  Specs are approved by humans                   │┃
- ┃│   docs/spec/auth.md:20                                                   │┃
- ┃│ ● protected file changed  Tests are not deleted                          │┃
- ┃│   tests/legacy_login.rs                                                  │┃
- ┃╰────────────────────────────────────────────────────────────── ↓ 25 more ─╯┃
- ┃╭─ docs/spec/auth.md ──────────────────────────────────────────────────────╮┃
- ┃│ protected file changed: Specs are approved by humans                     │┃
- ┃│▸+After 10 failed attempts in a minute, further attempts are refused for  │┃
- ┃│ a minute.                                                                │┃
- ┃│                                                                          │┃
- ┃│  The answer never says whether the email address exists.                 │┃
- ┃╰─ next ● protected file changed  tests/legacy_login.rs ─────── 6-8 of 11 ─╯┃
- ┃  then  a Approve all 5    r Reject   or   i Talk to the agent              ┃
- ┃        4 not looked at yet                                                 ┃
- ┃                                                                            ┃
- ┃  space more   q close   tab next   t resume   c recheck   o task   D drop  ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…   n new
---- looks
-nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
-.xx.y.yy.y..yyy.yyyy.yyyyyyyy.yy.yyy.yyyyy.yy.xx.gggg.gg.g.ggg.g.ggg.xtCtxtutxx.
-ox.i.iiiii.m.v.vvvvv.m.y.yyy.m.g.gg...........ggggggg.gggg.ggg.gggg.gggg.gggg.xo
-.xsAsAAAAAAAAAssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssx.
-.xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
-.xx.eeeee..eeee.eeeeee.......................................................xx.
-.xx...................................................................gggggg.xx.
-.xx.yyyy.yy..xxmmmmmmmm..g.gg.g..............................................xx.
-.xxtBtCCCCCCCCCtCCCCtCCCCCCCtthhhhhthhhthhhhhhhhthhthhhhhhtttttttttttttttttttxx.
-.xxttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttxx.
-.xx.x.yyyyyyyyy.yyyy.yyyyyyy..ggggg.ggg.ggg.ggggggg..........................xx.
-.xx..........................................................................xx.
-.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.g.gg.gggg.xxx.
-.xmm.eeeeeeeeeeeeeeeee.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmx.
-.xmrzzzzzzzzzrzzzzrzzzzzzzzrzzzzzrzzzrzzzzzzzzrzzrzzzzzzrrrrrrrrrrrrrrrrrrrrrmx.
-.xmyjjjjjjqjjqjjjjjjqjjjjjjjjqjjqjqjjjjjjjqjjjjjjjqjjjjjjjjqjjjqjjjjjjjqjjjq.mx.
-.xm.jqjjjjjjjqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.mx.
-.xm..........................................................................mx.
-.xm..........................................................................mx.
-.xmm.gggg.x.fffffffff.ffff.fffffff........................mmmmmmm.ggg.gg.gg.mmx.
-.x..ffff.tCtkkkkkkktkkktkt..tCtwwwwwwt..gg..tCttttttttttttttttttt.............x.
-.x........x.xxx.xxxxxx.xx.xxx.................................................x.
-.x............................................................................x.
-.xstCCCCCttttttstCtttttttstCCCttttttstCttttttttstCtttttttttstCttttttstCttttttsx.
-.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
-nodddddocccconodddddocccconodoccccccconodocccccconodoccccconodoccconnnnnnnnnnnnn
+ 1 of 6  Add rate limiting to the login endpoint    task 18 · #52 · 12m   ?   ✕
+ ✓ agent ─ ✗ gates ─ ? you ─ · PR               approve goes on, talk goes back
+ ? undecided  5 reasons, 4 not looked at
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│ asked  from GitHub                                                           │
+│   #52 Login has no rate limit                                         claude │
+│ look at  ━━────────  1 of 5                                                  │
+│ ▸ protected file changed  Specs are approved by humans                       │
+│   docs/spec/auth.md:20                                                       │
+│ ● protected file changed  Tests are not deleted                              │
+│   tests/legacy_login.rs                                                      │
+╰────────────────────────────────────────────────────────────────── ↓ 25 more ─╯
+╭─ docs/spec/auth.md ──────────────────────────────────────────────────────────╮
+│ protected file changed: Specs are approved by humans                         │
+│ -After 5 failed attempts the account is locked for 15 minutes, and an email  │
+│ is sent.                                                                     │
+│▸+After 10 failed attempts in a minute, further attempts are refused for a mi │
+│ nute.                                                                        │
+│                                                                              │
+│  The answer never says whether the email address exists.                     │
+╰─ next ● protected file changed  tests/legacy_login.rs ─────────── 5-8 of 11 ─╯
+  then  a Approve all 5    r Reject   or   i Talk to the agent
+        4 not looked at yet
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue bold
-f bold
-g dim
-h dim on surface
-i green
-j green on added
-k green on surface bold
-l hover on #1c1c2b
-m line
-n on #1c1c2b
-o on #252536
-p on #6b635b
-q on added
-r on note
-s on panel
-t on surface
-u on surface bold
-v red bold
-w red on surface bold
-x yellow
-y yellow bold
-z yellow on note bold
-A yellow on panel bold
-B yellow on surface
-C yellow on surface bold
+  space more   q close   tab next   t resume   c recheck   o task   D drop
+--- looks
+mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmririiiiriiirmdmddmdmdddddddm
+.w.ww.w..www.wwww.wwwwwwww.ww.www.wwwww.wwwwwwww....cccc.cc.c.ccc.c.ccc..pAp.pqp
+.f.fffff.j.s.sssss.j.w.www.j.c.cc...............ccccccc.cccc.ccc.cccc.cccc.cccc.
+mymyyyyyyyyymmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+vv.wwww.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+v.aaaaa..aaaa.aaaaaa...........................................................v
+v.......................................................................cccccc.v
+v.wwww.ww..vvjjjjjjjj..c.cc.c..................................................v
+vpzpAAAAAAAAApAAAApAAAAAAAppeeeeepeeepeeeeeeeepeepeeeeeepppppppppppppppppppppppv
+vppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppv
+v.v.wwwwwwwww.wwww.wwwwwww..ccccc.ccc.ccc.ccccccc..............................v
+v..............................................................................v
+vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.c.cc.cccc.vv
+jj.aaaaaaaaaaaaaaaaa.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+jlxxxxxxxxxlxxxxlxxxxxxxxlxxxxxlxxxlxxxxxxxxlxxlxxxxxxlllllllllllllllllllllllllj
+j.ttttttotottttttottttttttotttotttttttottottttttotttottottttttttotttottottttto.j
+j.ttotttttoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.j
+jwggggggkggkggggggkggggggggkggkgkgggggggkgggggggkggggggggkgggkgggggggkgggkgkgg.j
+j.gggggkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.j
+j..............................................................................j
+j..............................................................................j
+jj.cccc.v.bbbbbbbbb.bbbb.bbbbbbb........................jjjjjjjjjjj.ccc.cc.cc.jj
+..bbbb.pAphhhhhhhphhhphp..pApuuuuuup..cc..pAppppppppppppppppppp.................
+........v.vvv.vvvvvv.vv.vvv.....................................................
+................................................................................
+mpAAAAAppppppmpApppppppmpAAAppppppmpAppppppppmpApppppppppmpAppppppmpAppppppmmmmm
+
+a blue bold
+b bold
+c dim
+d dim on panel
+e dim on surface
+f green
+g green on added
+h green on surface bold
+i ink on yellow bold
+j line
+k on added
+l on note
+m on panel
+n on panel bold
+o on removed
+p on surface
+q on surface bold
+r on yellow
+s red bold
+t red on removed
+u red on surface bold
+v yellow
+w yellow bold
+x yellow on note bold
+y yellow on panel bold
+z yellow on surface
+A yellow on surface bold

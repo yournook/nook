@@ -1,77 +1,72 @@
  app                                                 1 need you  0 of 4 running
- ┏━ 1 of 1  Sort the search results ━━━━━━━━━━━━━━━━━━━━ task 1 · 1m ━ ? ━ ✕ ━┓
- ┃ ! agent ─ · gates ─ ? you ─ · PR                                           ┃
- ┃ ! stopped  no resume by itself: the end of the limit is not known · usage… ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
- ┃│   Sort the search results                                         claude │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ the agent reached a limit of its plan  usage limit                     │┃
- ┃│   log of agent                                                           │┃
- ┃│ logs                                                                     │┃
- ┃│   setup                                                                  │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 1 more ─╯┃
- ┃╭─ log of agent, standard output ──────────────────────────────────────────╮┃
- ┃│ the agent reached a limit of its plan: usage limit                       │┃
- ┃│ the output in /logs/agent.stdout                                         │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃╰─ all looked at  then  t resume ──────────────────────────────────────────╯┃
- ┃                                                                            ┃
- ┃  then  t resume   space more   q close   i talk   T retry   c recheck      ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   t resume   i talk…   T retry   n new
---- looks
-kbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
-.ss.t.tt.t..tttt.ttt.tttttt.ttttttt.ssssssssssssssssssss.gggg.g.g.gg.sqAqsqrqss.
-ls.t.ttttt.j.g.ggggg.j.w.www.j.g.gg...........................................sl
-.sououuuuuuuoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooos.
-.sss.tttt.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
-.ss.eeeee....................................................................ss.
-.ss...................................................................gggggg.ss.
-.ss.wwww.ww..vv..g.gg.g......................................................ss.
-.ssqzqAAAqAAAAAqAAAAAAAqAqAAAAAqAAqAAAqAAAAqqhhhhhqhhhhhqqqqqqqqqqqqqqqqqqqqqss.
-.ssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqss.
-.ss.eeee.....................................................................ss.
-.ss..........................................................................ss.
-.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.g.g.gggg.sss.
-.sjj.eee.ee.eeeeee.eeeeeeee.eeeeee.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjs.
-.sjnxxxnxxxxxnxxxxxxxnxnxxxxxnxxnxxxnxxxxxnxxxxxnxxxxxnnnnnnnnnnnnnnnnnnnnnnnjs.
-.sj..........................................................................js.
-.sj..........................................................................js.
-.sj..........................................................................js.
-.sj..........................................................................js.
-.sjj.ggg.gggggg.gg..ffff..w........jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjs.
-.s............................................................................s.
-.sooppppooyoooooooooqAAAAAqqqqqqoqAqqqqqqqoqAqqqqqqoqAqqqqqqqoqAqqqqqqqqqooooos.
-.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
-kldddddlcccclkldddddlcccclkldlcccccclkldlccccclkldlccccclkldlccclkkkkkkkkkkkkkkk
+ 1 of 1  Sort the search results                            task 1 · 1m   ?   ✕
+ ! agent ─ · gates ─ ? you ─ · PR
+ ! stopped  no resume by itself: the end of the limit is not known · usage lim…
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│ asked                                                                        │
+│   Sort the search results                                             claude │
+│ look at  ━━  1 of 1                                                          │
+│ ▸ the agent reached a limit of its plan  usage limit                         │
+│   log of agent                                                               │
+│ logs                                                                         │
+│   setup                                                                      │
+╰─────────────────────────────────────────────────────────────────── ↓ 1 more ─╯
+╭─ log of agent, standard output ──────────────────────────────────────────────╮
+│ the agent reached a limit of its plan: usage limit                           │
+│ the output in /logs/agent.stdout                                             │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰─ all looked at  then  t resume ──────────────────────────────────────────────╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue bold
-f bold
-g dim
-h dim on surface
-i hover on #1c1c2b
-j line
-k on #1c1c2b
-l on #252536
-m on #6b635b
-n on note
-o on panel
-p on panel bold
-q on surface
-r on surface bold
-s red
-t red bold
-u red on panel bold
-v yellow
-w yellow bold
-x yellow on note bold
-y yellow on panel bold
-z yellow on surface
-A yellow on surface bold
+  then  t resume   space more   q close   i talk   T retry   c recheck
+--- looks
+ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimfmffffmfffmididdididddddddi
+.o.oo.o..oooo.ooo.oooooo.ooooooo............................cccc.c.c.cc..kvk.klk
+.o.ooooo.g.c.ccccc.g.r.rrr.g.c.cc...............................................
+ipipppppppiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+nn.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+n.aaaaa........................................................................n
+n.......................................................................cccccc.n
+n.rrrr.rr..qq..c.cc.c..........................................................n
+nkukvvvkvvvvvkvvvvvvvkvkvvvvvkvvkvvvkvvvvkkeeeeekeeeeekkkkkkkkkkkkkkkkkkkkkkkkkn
+nkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkn
+n.aaaa.........................................................................n
+n..............................................................................n
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.c.c.cccc.nn
+gg.aaa.aa.aaaaaa.aaaaaaaa.aaaaaa.ggggggggggggggggggggggggggggggggggggggggggggggg
+ghssshssssshssssssshshssssshsshssshssssshssssshssssshhhhhhhhhhhhhhhhhhhhhhhhhhhg
+g..............................................................................g
+g..............................................................................g
+g..............................................................................g
+g..............................................................................g
+g..............................................................................g
+g..............................................................................g
+gg.ccc.cccccc.cc..bbbb..r........ggggggggggggggggggggggggggggggggggggggggggggggg
+................................................................................
+iijjjjiitiiiiiiiiikvvvvvkkkkkkikvkkkkkkkikvkkkkkkikvkkkkkkkikvkkkkkkkkkiiiiiiiii
+
+a blue bold
+b bold
+c dim
+d dim on panel
+e dim on surface
+f ink on yellow bold
+g line
+h on note
+i on panel
+j on panel bold
+k on surface
+l on surface bold
+m on yellow
+n red
+o red bold
+p red on panel bold
+q yellow
+r yellow bold
+s yellow on note bold
+t yellow on panel bold
+u yellow on surface
+v yellow on surface bold

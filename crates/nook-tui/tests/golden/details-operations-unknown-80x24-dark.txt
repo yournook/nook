@@ -1,74 +1,69 @@
  app                                                 1 need you  0 of 4 running
- ┏━ 1 of 1  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓
- ┃ ! agent ─ · gates ─ ? you ─ · PR                                           ┃
- ┃ ! stopped  agent: exit code 1                                              ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
- ┃│   Fix it                                                          claude │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
- ┃│ ○ Nook does not know for sure what stopped it  agent: exit code 1        │┃
- ┃│   log of agent                                                           │┃
- ┃│ what the agent did  not known                                            │┃
- ┃│ ▸ not known, it has no kind                                              │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 3 more ─╯┃
- ┃╭─ not known, it has no kind ──────────────────────────────────────────────╮┃
- ┃│ Nook does not know what the agent claude did, because it has no `kind`   │┃
- ┃│ in nook.toml. Nook can ask only an agent whose kind it knows.            │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃╰─ all looked at  then  t resume ──────────────────────────────────────────╯┃
- ┃                                                                            ┃
- ┃  then  t resume   space more   q close   i talk   T retry   c recheck      ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   t resume   i talk…   T retry   n new
---- looks
-kbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
-.rr.s.ss.s..ssss.ssssss.ss.rrrrrrrrrrrrrrrrrrrrrrrrrrrr.hhhh.hh.h.hh.rpxprpqprr.
-lr.s.sssss.j.h.hhhhh.j.v.vvv.j.h.hh...........................................rl
-.rntntttttttnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnr.
-.rrr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
-.rr.eeeee....................................................................rr.
-.rr...................................................................hhhhhh.rr.
-.rr.vvvv.vv..uu..h.hh.h......................................................rr.
-.rr.h.vvvv.vvvv.vvv.vvvv.vvv.vvvv.vvvv.vvvvvvv.vv..hhhhhh.hhhh.hhhh.h........rr.
-.rr..........................................................................rr.
-.rr.eeee.eee.eeeee.eee..eee.eeeee............................................rr.
-.rrpfpqqqpqqqqqqpqqpqqqpqqpqqqqpppppppppppppppppppppppppppppppppppppppppppppprr.
-.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.h.h.hhhh.rrr.
-.rjj.eee.eeeeee.ee.eee.ee.eeee.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjr.
-.rj..........................................................................jr.
-.rj..........................................................................jr.
-.rj..........................................................................jr.
-.rj..........................................................................jr.
-.rj..........................................................................jr.
-.rjj.hhh.hhhhhh.hh..gggg..v........jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjr.
-.r............................................................................r.
-.rnnoooonnwnnnnnnnnnpxxxxxppppppnpxpppppppnpxppppppnpxpppppppnpxpppppppppnnnnnr.
-.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
-kldddddlcccclkldddddlcccclkldlcccccclkldlccccclkldlccccclkldlccclkkkkkkkkkkkkkkk
+ 1 of 1  Task number 11                                    task 11 · 5m   ?   ✕
+ ! agent ─ · gates ─ ? you ─ · PR    t lets the agent go on in its conversation
+ ! stopped  agent: exit code 1
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│ asked                                                                        │
+│   Fix it                                                              claude │
+│ look at  ━━  1 of 1                                                          │
+│ ○ Nook does not know for sure what stopped it  agent: exit code 1            │
+│   log of agent                                                               │
+│ what the agent did  not known                                                │
+│ ▸ not known, it has no kind                                                  │
+╰─────────────────────────────────────────────────────────────────── ↓ 3 more ─╯
+╭─ not known, it has no kind ──────────────────────────────────────────────────╮
+│ Nook does not know what the agent claude did, because it has no `kind` in    │
+│ nook.toml. Nook can ask only an agent whose kind it knows.                   │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰─ all looked at  then  t resume ──────────────────────────────────────────────╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue bold
-f blue on surface
-g bold
-h dim
-i hover on #1c1c2b
-j line
-k on #1c1c2b
-l on #252536
-m on #6b635b
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r red
-s red bold
-t red on panel bold
-u yellow
-v yellow bold
-w yellow on panel bold
-x yellow on surface bold
+  then  t resume   space more   q close   i talk   T retry   c recheck
+--- looks
+hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflheheeheheeeeeeeh
+.n.nn.n..nnnn.nnnnnn.nn....................................dddd.dd.d.dd..jsj.jkj
+.n.nnnnn.g.d.ddddd.g.q.qqq.g.d.dd....d.dddd.ddd.ddddd.dd.dd.dd.ddd.dddddddddddd.
+hohooooooohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+mm.nnnn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+m.aaaaa........................................................................m
+m.......................................................................dddddd.m
+m.qqqq.qq..pp..d.dd.d..........................................................m
+m.d.qqqq.qqqq.qqq.qqqq.qqq.qqqq.qqqq.qqqqqqq.qq..dddddd.dddd.dddd.d............m
+m..............................................................................m
+m.aaaa.aaa.aaaaa.aaa..aaa.aaaaa................................................m
+mjbjkkkjkkkkkkjkkjkkkjkkjkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjm
+mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.d.d.dddd.mm
+gg.aaa.aaaaaa.aa.aaa.aa.aaaa.ggggggggggggggggggggggggggggggggggggggggggggggggggg
+g..............................................................................g
+g..............................................................................g
+g..............................................................................g
+g..............................................................................g
+g..............................................................................g
+g..............................................................................g
+g..............................................................................g
+gg.ddd.dddddd.dd..cccc..q........ggggggggggggggggggggggggggggggggggggggggggggggg
+................................................................................
+hhiiiihhrhhhhhhhhhjsssssjjjjjjhjsjjjjjjjhjsjjjjjjhjsjjjjjjjhjsjjjjjjjjjhhhhhhhhh
+
+a blue bold
+b blue on surface
+c bold
+d dim
+e dim on panel
+f ink on yellow bold
+g line
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l on yellow
+m red
+n red bold
+o red on panel bold
+p yellow
+q yellow bold
+r yellow on panel bold
+s yellow on surface bold

@@ -1,109 +1,97 @@
  app                                                                                         6 need you  4 of 4 running
-                     │
-  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  5 reasons, all looked at                                                                        ┃h
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃…
-    ┃│ asked  from GitHub                         │ │ result changed: test: exit code 101 before, passed now      │┃d
-    ┃│   #52 Login has no rate limit       claude │ │ running 3 tests                                             │┃
-    ┃│ look at  ━━━━━━━━━━  5 of 5                │ │ test login_is_limited ... ok                                │┃d
-    ┃│ ○ protected file changed  Specs are appro… │ │ test export_has_a_header ... FAILED                         │┃…
-    ┃│   docs/spec/auth.md:20                     │ │ test login_works ... ok                                     │┃d
-    ┃│ ○ protected file changed  Tests are not d… │ │                                                             │┃
-    ┃│   tests/legacy_login.rs                    │ │ error: test failed, to rerun pass `--lib`                   │┃
-    ┃│ ○ high risk  A dependency changed          │ │ running 3 tests                                             │┃
-    ┃│   Cargo.lock                               │ │ test login_is_limited ... ok                                │┃
-    ┃│ ○ gate not passed  mutation: exit code 2   │ │ test export_has_a_header ... FAILED                         │┃
-    ┃│   mutation                                 │ │ test login_works ... ok                                     │┃
-    ┃│ ▸ result changed  test: exit code 101 bef… │ │                                                             │┃
-    ┃│   test                                     │ │ error: test failed, to rerun pass `--lib`                   │┃
-    ┃│ gates                                      │ │ running 3 tests                                             │┃
-    ┃│   ✓ format                            2.3s │ │ test login_is_limited ... ok                                │┃
-    ┃│   ✓ lint                              2.3s │ │ test export_has_a_header ... FAILED                         │┃
-    ┃│   ✓ test                              2.3s │ │ test login_works ... ok                                     │┃
-    ┃│   ✗ mutation  exit code 2             2.3s │ │                                                             │┃
-    ┃│ commits  3                                 │ │ error: test failed, to rerun pass `--lib`                   │┃
-    ┃│   ccccccc Limit the login attempts per em… │ │                                                             │┃
-    ┃╰──────────────────────────────── ↓ 12 more ─╯ ╰─ all looked at  then  a approve  r reject ──────────────────╯┃
-    ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃
-    ┃                                                                                                              ┃
-    ┃                                                                                                              ┃
-    ┃  space more   q back   tab next   t resume   c recheck   o task   D drop         j k scroll  g G first, last ┃
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   a approve   r reject   i talk…   n new
---- looks
-wgggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaaaayaaaywswsswswsssssssw
-.....................b..................................................................................................
-..eeHH.I.II.I..III.IIII.IIIIIIII.II.III.IIIII.IIIIIIII.HHHHHHHHHHHHHHHHHHHHHHHHHHHHHH.mmmm.mm.m.mmm.m.mmm.HCMCHCDCHH.d..
-....H.p.ppppp.v.F.FFFFF.v.I.III.v.m.mm.............................................mmmmmmm.mmmm.mmm.mmmm.mmmm.mmmm.Hcc..
-txtxHBKBKKKKKKKKKBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBHr...
-txxyHvv.IIII.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.jj.kkk.kk.kkkkk.kkkkkkkk.kkkkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjHf...
-....Hv.kkkkk..kkkk.kkkkkk.........................v.jAJJJJJJAJJJJJJJJAJJJJJAJJJJAJJJJAJJJAJJJJJJJAJJJJJJAJJJAAAAAAjHr...
-....Hv.....................................mmmmmm.v.j.............................................................jH....
-....Hv.IIII.II..HHHHHHHHHH..m.mm.m................v.j.............................................................jHr...
-....Hv.m.IIIIIIIII.IIII.IIIIIII..mmmmm.mmm.mmmmmm.v.j.EEEE.EEEEEEEEEEEEEEEEEEE.EEE.EEEEEE.........................jHf...
-....Hv............................................v.j.............................................................jHr...
-....Hv.m.IIIIIIIII.IIII.IIIIIII..mmmmm.mmm.mmm.mm.v.j.............................................................jH....
-....Hv............................................v.j.EEEEEE.EEEE.EEEEEEE.EE.EEEEE.EEEE.EEEEEEE...................jH....
-....Hv.m.IIII.IIII..m.mmmmmmmmmm.mmmmmmm..........v.j.............................................................jH....
-....Hv............................................v.j.............................................................jH....
-....Hv.m.IIII.III.IIIIII..mmmmmmmmm.mmmm.mmmm.m...v.j.EEEE.EEEEEEEEEEEEEEEEEEE.EEE.EEEEEE.........................jH....
-....Hv............................................v.j.............................................................jH....
-....HvCLCMMMMMMCMMMMMMMCCoooooCooooCooooCoooCooooCv.j.............................................................jH....
-....HvCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCv.j.EEEEEE.EEEE.EEEEEEE.EE.EEEEE.EEEE.EEEEEEE...................jH....
-....Hv.kkkkk......................................v.j.............................................................jH....
-....Hv...q...................................mmmm.v.j.............................................................jH....
-....Hv...q...................................mmmm.v.j.EEEE.EEEEEEEEEEEEEEEEEEE.EEE.EEEEEE.........................jH....
-....Hv...q...................................mmmm.v.j.............................................................jH....
-....Hv...F.EEEEEEEE..EEEE.EEEE.E.............mmmm.v.j.............................................................jH....
-....Hv.kkkkkkk..k.................................v.j.EEEEEE.EEEE.EEEEEEE.EE.EEEEE.EEEE.EEEEEEE...................jH....
-....Hv............................................v.j.............................................................jH....
-....Hvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.m.mm.mmmm.vv.jj.mmm.mmmmmm.mm..llll..I..........I........jjjjjjjjjjjjjjjjjjjH....
-....H..llll.zuzuuuuuuuzuuuzuz..CMCGGGGGGC..mm..CMCCCCCCCCCCCCCCCCCCC..CMCCCCCCCCCCCCCCCC...........................H....
-....H..............................................................................................................H....
-....H..............................................................................................................H....
-....HBCMMMMMCCCCCCBCMCCCCCCBCMMMCCCCCCBCMCCCCCCCCBCMCCCCCCCCCBCMCCCCCCBCMCCCCCCBBBBBBBBnBnBnnnnnnBBnBnBnnnnnnBnnnnBH....
-....HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH....
-..r.rrr.r.rrrrrrr....b..................................................................................................
-wxiiiiixhhhhxwxiiiiixhhhhxwxixhhhhhhhxwxixhhhhhhxwxixhhhhhxwxixhhhxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+ 1 of 6  Add rate limiting to the login endpoint                                            task 18 · #52 · 12m   ?   ✕
+ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                       approve goes on, talk goes back
+ ? undecided  5 reasons, all looked at
+╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ────────────────────────────────────────╮
+│ asked  from GitHub                         │ │ result changed: test: exit code 101 before, passed now                │
+│   #52 Login has no rate limit       claude │ │ running 3 tests                                                       │
+│ look at  ━━━━━━━━━━  5 of 5                │ │ test login_is_limited ... ok                                          │
+│ ○ protected file changed  Specs are appro… │ │ test export_has_a_header ... FAILED                                   │
+│   docs/spec/auth.md:20                     │ │ test login_works ... ok                                               │
+│ ○ protected file changed  Tests are not d… │ │                                                                       │
+│   tests/legacy_login.rs                    │ │ error: test failed, to rerun pass `--lib`                             │
+│ ○ high risk  A dependency changed          │ │ running 3 tests                                                       │
+│   Cargo.lock                               │ │ test login_is_limited ... ok                                          │
+│ ○ gate not passed  mutation: exit code 2   │ │ test export_has_a_header ... FAILED                                   │
+│   mutation                                 │ │ test login_works ... ok                                               │
+│ ▸ result changed  test: exit code 101 bef… │ │                                                                       │
+│   test                                     │ │ error: test failed, to rerun pass `--lib`                             │
+│ gates                                      │ │ running 3 tests                                                       │
+│   ✓ format                            2.3s │ │ test login_is_limited ... ok                                          │
+│   ✓ lint                              2.3s │ │ test export_has_a_header ... FAILED                                   │
+│   ✓ test                              2.3s │ │ test login_works ... ok                                               │
+│   ✗ mutation  exit code 2             2.3s │ │                                                                       │
+│ commits  3                                 │ │ error: test failed, to rerun pass `--lib`                             │
+│   ccccccc Limit the login attempts per em… │ │                                                                       │
+│   ccccccc Update the spec to 10 attempts … │ │                                                                       │
+│   ccccccc Remove the old login form        │ │                                                                       │
+│ changes  6 files                           │ │                                                                       │
+│   docs/spec/auth.md                  +2 -2 │ │                                                                       │
+╰───────────────────────────────── ↓ 8 more ─╯ ╰─ all looked at  then  a approve  r reject ────────────────────────────╯
+  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
 
-a #191927 on #6b635b bold
-b #323345
-c #4e6356
-d #4e6356 bold
-e #5b4e74 bold
-f #5b5e73
-g #5b5e73 on #1c1c2b bold
-h #5b5e73 on #252536
-i #6b635b on #252536 bold
-j blue
-k blue bold
-l bold
-m dim
-n dim on panel
-o dim on surface
-p green
-q green bold
-r hover
-s hover on #1c1c2b
-t hover on #252536
-u ink on green bold
-v line
-w on #1c1c2b
-x on #252536
-y on #6b635b
-z on green
-A on note
-B on panel
-C on surface
-D on surface bold
-E red
-F red bold
-G red on surface bold
-H yellow
-I yellow bold
-J yellow on note bold
-K yellow on panel bold
-L yellow on surface
-M yellow on surface bold
+
+  space more   q back   tab next   t resume   c recheck   o task   D drop           j k scroll  g G first, last  / find
+--- looks
+nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrjrjjjjrjjjrneneeneneeeeeeen
+.w.ww.w..www.wwww.wwwwwwww.ww.www.wwwww.wwwwwwww............................................dddd.dd.d.ddd.d.ddd..pAp.pqp
+.g.ggggg.k.t.ttttt.k.w.www.k.d.dd.......................................................ddddddd.dddd.ddd.dddd.dddd.dddd.
+nynyyyyyyyyynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+kk.wwww.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.aa.bbb.bb.bbbbb.bbbbbbbb.bbbbbb.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+k.bbbbb..bbbb.bbbbbb.........................k.amxxxxxxmxxxxxxxxmxxxxxmxxxxmxxxxmxxxmxxxxxxxmxxxxxxmxxxmmmmmmmmmmmmmmmma
+k.....................................dddddd.k.a.......................................................................a
+k.wwww.ww..vvvvvvvvvv..d.dd.d................k.a.......................................................................a
+k.d.wwwwwwwww.wwww.wwwwwww..ddddd.ddd.dddddd.k.a.ssss.sssssssssssssssssss.sss.ssssss...................................a
+k............................................k.a.......................................................................a
+k.d.wwwwwwwww.wwww.wwwwwww..ddddd.ddd.ddd.dd.k.a.......................................................................a
+k............................................k.a.ssssss.ssss.sssssss.ss.sssss.ssss.sssssss.............................a
+k.d.wwww.wwww..d.dddddddddd.ddddddd..........k.a.......................................................................a
+k............................................k.a.......................................................................a
+k.d.wwww.www.wwwwww..ddddddddd.dddd.dddd.d...k.a.ssss.sssssssssssssssssss.sss.ssssss...................................a
+k............................................k.a.......................................................................a
+kpzpAAAAAApAAAAAAAppfffffpffffpffffpfffpffffpk.a.......................................................................a
+kppppppppppppppppppppppppppppppppppppppppppppk.a.ssssss.ssss.sssssss.ss.sssss.ssss.sssssss.............................a
+k.bbbbb......................................k.a.......................................................................a
+k...h...................................dddd.k.a.......................................................................a
+k...h...................................dddd.k.a.ssss.sssssssssssssssssss.sss.ssssss...................................a
+k...h...................................dddd.k.a.......................................................................a
+k...t.ssssssss..ssss.ssss.s.............dddd.k.a.......................................................................a
+k.bbbbbbb..b.................................k.a.ssssss.ssss.sssssss.ss.sssss.ssss.sssssss.............................a
+k............................................k.a.......................................................................a
+k............................................k.a.......................................................................a
+k............................................k.a.......................................................................a
+k.bbbbbbb..b.bbbbb...........................k.a.......................................................................a
+k......................................dd.dd.k.a.......................................................................a
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.d.d.dddd.kk.aa.ddd.dddddd.dd..cccc..w..........w........aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+..cccc.liliiiiiiiliiilil..pApuuuuuup..dd..pAppppppppppppppppppp..pApppppppppppppppp.....................................
+........................................................................................................................
+........................................................................................................................
+npAAAAAppppppnpAppppppnpAAAppppppnpAppppppppnpApppppppppnpAppppppnpAppppppnnnnnnnnnneneneeeeeenneneneeeeeeneeeenneneeeen
+
+a blue
+b blue bold
+c bold
+d dim
+e dim on panel
+f dim on surface
+g green
+h green bold
+i ink on green bold
+j ink on yellow bold
+k line
+l on green
+m on note
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s red
+t red bold
+u red on surface bold
+v yellow
+w yellow bold
+x yellow on note bold
+y yellow on panel bold
+z yellow on surface
+A yellow on surface bold

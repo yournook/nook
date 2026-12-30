@@ -1,4 +1,4 @@
-//! The list of the closed tasks, as a dialog over the board.
+//! The list of the closed tasks, in place of the board.
 
 use nook_client::clock::Now;
 use nook_protocol::task::{Task, TaskId};
@@ -6,7 +6,7 @@ use nook_protocol::task::{Task, TaskId};
 use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::card::{age, reason, standing};
-use crate::dialog::frame_in;
+use crate::dialog::window_area;
 use crate::keys;
 use crate::parts::{Button, out_of_view, scrolled};
 use crate::project_group::Card;
@@ -33,7 +33,7 @@ pub(crate) struct Closed {
 }
 
 impl App {
-    /// Shows the list in place of what is open over the board.
+    /// Shows the list in place of what is open.
     pub(crate) fn open_closed(&mut self) {
         self.details = None;
         self.close_talk();
@@ -119,17 +119,16 @@ impl App {
     }
 }
 
-/// Draws the list over the faded `screen`. Returns the last row in the frame, with an
-/// empty one above it for a message. Draws nothing if there is no room or the list is
+/// Draws the list on `screen`. Returns the last row, with an empty one above it for a message. Draws nothing if there is no room or the list is
 /// not open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect> {
-    let (closed, space) = (app.closed.as_mut()?, app.spaces.shown());
-    let frame = frame_in(screen, app.layout, &space.link)?;
+    let frame = window_area(app, screen)?;
+    let closed = app.closed.as_mut()?;
     let theme = ui.theme();
     let tasks = app.spaces.closed();
     let plural = if tasks.len() == 1 { "" } else { "s" };
     let heading = format!("closed  {} task{plural}", tasks.len());
-    let mut inner = ui.window(screen, frame, (&heading, Hue::Blue));
+    let mut inner = ui.window(screen, frame, (&heading, Hue::Blue), "");
     // Above the last row is an empty one for a message, and one is below the note.
     let last = inner.row(inner.height.saturating_sub(1));
     inner.take_bottom(ui.last_rows());
@@ -162,7 +161,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         let project = (project, name_width);
         closed_row(ui, row, (overview, project), is_chosen, widths, now);
     }
-    ui.hint(frame, &out_of_view(first, closed.room, tasks.len()));
+    ui.out_of_view(frame, &out_of_view(first, closed.room, tasks.len()));
 
     if !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let mut all = vec![

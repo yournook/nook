@@ -1,101 +1,89 @@
  app                                                                                         3 need you  3 of 4 running
-                     │
-  Pr┏━ ✓  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                                                     it cannot be merged yet ┃──
-▌ 1 ┃ ✓ ready  PR #40 ▸ waits for GitHub                                                            tab next task  ┃m ┓
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ Task number 11                                              │┃b ┛
-    ┃│   Task number 11                    claude │ │                                                             │┃
-    ┃│ pull request                               │ │ GitHub was not asked yet                                    │┃h
-    ┃│ ▸ #40 Task number 11                       │ │                                                             │┃
-    ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃
-    ┃│   ccccccc Use the new logger               │ │ pushed  c0de                                                │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
-    ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
-    ┃  m Merge, not yet    i Talk to the agent                                                                     ┃
-    ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   X close PR   t resume   O GitHub   o task   D drop               j k move ┃
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   n new
---- looks
-xgggxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxzazaaaazaaazxtxttxtxtttttttx
-.....................b..................................................................................................
-..ffpp.q..qqqq.qqqqqq.qq.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.mmmm.mm.m.mm.pCECpCDCpp.d..
-....p.p.ppppp.w.p.ppppp.w.m.mmm.w.j.jj.....................................................mm.mmmmmm.mm.mmmmmm.mmm.pcc..
-uyuypBrBrrrrrBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCEEECCCCCCCCCCCBpuye.
-uyyzppp.qqqq.pppppppppppppppppppppppppppppppppppppp.ww.kkkk.kkkkkkk.kkk.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwpyye.
-....pp.kkkkk......................................p.w.............................................................wpuye.
-....pp.....................................mmmmmm.p.w.............................................................wp....
-....pp.kkkk.kkkkkkk...............................p.w.mmmmmm.mmm.mmm.mmmmm.mmm....................................wps...
-....ppClCDDDCDDDDCDDDDDDCDDCCCCCCCCCCCCCCCCCCCCCCCp.w.............................................................wp....
-....pp.kkkkkkk..k.................................p.w.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.....................wp....
-....pp............................................p.w.mmmmmm..mmmm................................................wp....
-....pp.kkkkkkk..k.kkkk............................p.w.............................................................wp....
-....pp.....................................mmm.mm.p.w.............................................................wp....
-....pp.kkkk.......................................p.w.............................................................wp....
-....pp............................................p.w.............................................................wp....
-....pp............................................p.w.............................................................wp....
-....pp............................................p.w.............................................................wp....
-....pp............................................p.w.............................................................wp....
-....pp............................................p.w.............................................................wp....
-....pp............................................p.w.............................................................wp....
-....pp............................................p.w.............................................................wp....
-....pp............................................p.w.............................................................wp....
-....pp............................................p.w.............................................................wp....
-....pp............................................p.w.............................................................wp....
-....pp............................................p.w.............................................................wp....
-....pp............................................p.w.............................................................wp....
-....ppppppppppppppppppppppppppppppppppppppppppppppp.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwp....
-....p.CoCooooooCoooCoooC..AvAvvvvAvvAvvvAvvvvvA....................................................................p....
-....p..............................................................................................................p....
-....pBCEEEEECCCCCCBCECCCCCCCBCEEECCCCCCBCECCCCCCCCCCBCECCCCCCCCBCECCCCCCCCBCECCCCCCBCECCCCCCBBBBBBBBBBBBBBnBnBnnnnBp....
-....pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp....
-..s.sss.s.sssssss....b..................................................................................................
-xyiiiiiyhhhhyxyiiiiiyhhhhyxyiyhhhhhyxyiyhhhyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ ✓  Task number 11                                                                                 task 11 · 5m   ?   ✕
+ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                                                               it cannot be merged yet
+ ✓ ready  PR #40 ▸ waits for GitHub                                                                      tab next task
+╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ────────────────────────────────────────────────────╮
+│ asked                                      │ │ Task number 11                                                        │
+│   Task number 11                    claude │ │                                                                       │
+│ pull request                               │ │ GitHub was not asked yet                                              │
+│ ▸ #40 Task number 11                       │ │                                                                       │
+│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                               │
+│   ccccccc Use the new logger               │ │ pushed  c0de                                                          │
+│ changes  1 file                            │ │                                                                       │
+│   src/mailer.rs                     +12 -5 │ │                                                                       │
+│ logs                                       │ │                                                                       │
+│   setup                                    │ │                                                                       │
+│   agent                                    │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+╰────────────────────────────────────────────╯ ╰───────────────────────────────────────────────────────────────────────╯
+  m Merge, not yet    i Talk to the agent
 
-a #191927 on #6b635b bold
-b #323345
-c #4e6356
-d #4e6356 bold
-e #4e6356 on #252536
-f #5b4e74 bold
-g #5b5e73 on #1c1c2b bold
-h #5b5e73 on #252536
-i #6b635b on #252536 bold
-j blue
-k blue bold
-l blue on surface
-m dim
-n dim on panel
-o dim on surface
-p green
-q green bold
-r green on panel bold
-s hover
-t hover on #1c1c2b
-u hover on #252536
-v ink on mauve bold
-w line
-x on #1c1c2b
-y on #252536
-z on #6b635b
-A on mauve
-B on panel
-C on surface
-D on surface bold
-E yellow on surface bold
+  space more   q close   tab next   X close PR   t resume   O GitHub   o task   D drop   j k move  ctrl+d ctrl+u scroll
+--- looks
+nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrkrkkkkrkkkrneneeneneeeeeeen
+.h..hhhh.hhhhhh.hh.................................................................................dddd.dd.d.dd..psp.pqp
+.g.ggggg.l.g.ggggg.l.d.ddd.l.a.aa...............................................................dd.dddddd.dd.dddddd.ddd.
+niniiiiinnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpssspppppppppppn
+gg.hhhh.gggggggggggggggggggggggggggggggggggggg.ll.bbbb.bbbbbbb.bbb.lllllllllllllllllllllllllllllllllllllllllllllllllllll
+g.bbbbb......................................g.l.......................................................................l
+g.....................................dddddd.g.l.......................................................................l
+g.bbbb.bbbbbbb...............................g.l.dddddd.ddd.ddd.ddddd.ddd..............................................l
+gpcpqqqpqqqqpqqqqqqpqqpppppppppppppppppppppppg.l.......................................................................l
+g.bbbbbbb..b.................................g.l.ddddddddddddddddddddddddddddddddddddddd...............................l
+g............................................g.l.dddddd..dddd..........................................................l
+g.bbbbbbb..b.bbbb............................g.l.......................................................................l
+g.....................................ddd.dd.g.l.......................................................................l
+g.bbbb.......................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+g............................................g.l.......................................................................l
+gggggggggggggggggggggggggggggggggggggggggggggg.lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+.pfpffffffpfffpfffp..mjmjjjjmjjmjjjmjjjjjm..............................................................................
+........................................................................................................................
+npsssssppppppnpspppppppnpsssppppppnpsppppppppppnpsppppppppnpsppppppppnpsppppppnpsppppppnneneneeeenneeeeeeneeeeeeneeeeeen
+
+a blue
+b blue bold
+c blue on surface
+d dim
+e dim on panel
+f dim on surface
+g green
+h green bold
+i green on panel bold
+j ink on mauve bold
+k ink on yellow bold
+l line
+m on mauve
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s yellow on surface bold

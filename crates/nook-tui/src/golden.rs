@@ -146,7 +146,7 @@ fn describe(buffer: &Buffer, theme: Theme) -> String {
 fn frame_on_top(app: &App, buffer: &Buffer) -> Option<Rect> {
     let mut from_above = app.hits.places.iter().rev();
     let (frame, _) = from_above.find(|(_, does)| *does == Does::Nothing)?;
-    let is_framed = !frame.is_empty() && ["╭", "┏"].contains(&buffer[*frame].symbol());
+    let is_framed = !frame.is_empty() && buffer[*frame].symbol() == "╭";
     is_framed.then_some(*frame)
 }
 
@@ -155,7 +155,7 @@ fn frame_on_top(app: &App, buffer: &Buffer) -> Option<Rect> {
 /// with a thick frame and what is as wide as the screen are no dialogs.
 fn said_in_dialog(app: &App, buffer: &Buffer) -> Option<Vec<(String, String)>> {
     let frame = frame_on_top(app, buffer)?;
-    if buffer[frame].symbol() != "╭" || frame.width == buffer.area.width {
+    if frame.width == buffer.area.width {
         return None;
     }
     let looks = looks_in(buffer, frame, app.theme);
@@ -991,8 +991,7 @@ fn the_state_line_names_each_state_and_the_keys_that_come_next() {
             let screen = text(&render(&mut app, size.0, size.1));
             let top = app.hits.window().0.y;
             let line = screen.lines().nth(usize::from(top) + 2).unwrap();
-            let inside = line.split('┃').nth(1).unwrap().trim_end();
-            let _ = writeln!(lines, "{inside}");
+            let _ = writeln!(lines, "{}", line.trim_end());
         }
     }
     let file = format!(

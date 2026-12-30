@@ -1,71 +1,66 @@
  app                             5 need you  4 of 4 running
- ┏━ ✓  Delete accounts ne… ━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR           m merges it ┃
- ┃ ✓ ready  PR #40 ✓ ready to merge        tab next task  ┃
- ┃╭─ Merge pull request #40? ──────────────────────── ✕ ─╮┃
- ┃│ Use the new logger in the mailer                     │┃
- ┃│                                                      │┃
- ┃│ into    main of yournook/app                         │┃
- ┃│ commit  c0de                                         │┃
- ┃│ checks  ✓ 3 checks passed                            │┃
- ┃│ review  approved by mika                             │┃
- ┃│ how     squash                                       │┃
- ┃│                                                      │┃
- ┃│ A merge cannot be undone.                            │┃
- ┃│ Nook then closes task 12. It removes the worktree    │┃
- ┃│ and deletes the branch here. The logs are kept.      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│  enter merge   esc cancel                            │┃
- ┃╰──────────────────────────────────────────────────────╯┃
- ┃                                                        ┃
- ┃  space more   q close   tab next   m merge   i talk    ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   m merge   i talk…   n new
---- looks
-mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
-.ff.g..gggggg.gggggggg.ggg.ff.eeee.ee.e.eee.e.ee.fsusfstsff.
-.f.f.fffff.l.f.fffff.l.e.eee.l.f.ff...........e.eeeeee.ee.f.
-.fqiqiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsuuusssssssssssqf.
-.fhhqiiiiiqiiiiqiiiiiiiqiiiiqhhhhhhhhhhhhhhhhhhhhhhhhstshhf.
-.fhqrrrqrrrqrrrqrrrrrrqrrqrrrqrrrrrrqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqrqrrrrrqrrrrrrqrrqrrrrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-nfhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhfn
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqpkkkkkpkkkkkpqsuuussssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.
-.f........................................................f.
-.fqsuuuuussssssqsusssssssqsuuussssssqsusssssssqsussssssqqqf.
-.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-mndddddnccccnmndddddnccccnmndncccccnmndncccccnmndncccnmmmmmm
+ ✓  Delete accounts never conf…  task 12 · #47 · 2h   ?   ✕
+ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR               m merges it
+ ✓ ready  PR #40 ✓ ready to merge            tab next task
+╭─╭─ Merge pull request #40? ──────────────────────── ✕ ─╮─╮
+│ │ Use the new logger in the mailer                     │ │
+│ │                                                      │ │
+│ │ into    main of yournook/app                         │ │
+│ │ commit  c0de                                         │ │
+│ │ checks  ✓ 3 checks passed                            │ │
+│ │ review  approved by mika                             │ │
+│ │ how     squash                                       │ │
+╰─│                                                      │─╯
+╭─│ A merge cannot be undone.                            │─╮
+│ │ Nook then closes task 12. It removes the worktree    │ │
+│ │ and deletes the branch here. The logs are kept.      │ │
+│ │                                                      │ │
+│ │                                                      │ │
+│ │  enter merge   esc cancel                            │ │
+│ ╰──────────────────────────────────────────────────────╯ │
+│                                                          │
+╰─────────────────────────────────────────────── 1-7 of 9 ─╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e dim
-f green
-g green bold
-h green on panel
-i green on panel bold
-j hover on #1c1c2b
-k ink on green bold
-l line
-m on #1c1c2b
-n on #252536
-o on #6b635b
-p on green
-q on panel
-r on panel bold
-s on surface
-t on surface bold
-u yellow on surface bold
+  space more   q close   tab next   m merge   i talk
+--- looks
+klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkohohhhhohhhokbkbbkbkbbbbbbbk
+.d..dddddd.dddddddd.ddddd.ddddd..aaaa.aa.a.aaa.a.aa..mpm.mnm
+.c.ccccc.i.c.ccccc.i.a.aaa.i.c.cc...............a.aaaaaa.aa.
+kfkfffffkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmpppmmmmmmmmmmmk
+cceekfffffkffffkfffffffkffffkeeeeeeeeeeeeeeeeeeeeeeeemnmeecc
+c.eklllklllklllkllllllkllklllkllllllkkkkkkkkkkkkkkkkkkkkke.c
+c.ekkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkke.c
+c.ekkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkke.c
+cmekkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkemc
+c.ekkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkke.c
+c.ekkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkke.c
+c.ekkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkke.c
+ccekkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkecc
+iieklklllllkllllllkllklllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkeii
+i.ekkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkke.i
+i.ekkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkke.i
+i.ekkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkke.i
+i.ekkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkke.i
+i.ekjgggggjgggggjkmpppmmmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkke.i
+i.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.i
+i..........................................................i
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaa.aa.a.ii
+............................................................
+kmpppppmmmmmmkmpmmmmmmmkmpppmmmmmmkmpmmmmmmmkmpmmmmmmkkkkkkk
+
+a dim
+b dim on panel
+c green
+d green bold
+e green on panel
+f green on panel bold
+g ink on green bold
+h ink on yellow bold
+i line
+j on green
+k on panel
+l on panel bold
+m on surface
+n on surface bold
+o on yellow
+p yellow on surface bold

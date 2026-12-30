@@ -1,74 +1,70 @@
  app                                                 6 need you  4 of 4 running
- ┏━ 4 of 6  Delete accounts never confirmed ━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR    f lets the agent merge the base branch ┃
- ┃╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮┃
- ┃│ Conflict with main                                                       │┃
- ┃│ CI failed: test                                                          │┃
- ┃│                                                                          │┃
- ┃│ What the agent is told                                                   │┃
- ┃│  Fix what is wrong with task 12.                                         │┃
- ┃│                                                                          │┃
- ┃│  ## What the user asked for                                              │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│ agent    claude   codex   tests                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│  enter fix   esc cancel   ctrl+j new line  tab next                      │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃  then  f fix   space more   q close   tab next   i talk   t resume         ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   n new
---- looks
-mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
-.uu.v.vv.v..vvvvvv.vvvvvvvv.vvvvv.vvvvvvvvv.uuuuu.gggg.gg.g.ggg.g.gg.usxsustsuu.
-.u.i.iiiii.l.i.iiiii.l.g.ggg.l.v.vv....g.gggg.ggg.ggggg.ggggg.ggg.gggg.gggggg.u.
-.ueeqfffqffqffffqeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeestseeu.
-.ueqrrrrrrrrqrrrrqrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-nueqrrqrrrrrrrqrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeun
-.ueqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqeu.
-.ueqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqqqqqqqqqpkkkkkkpqsssssssqsssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueqpkkkkkpkkkpqsxxxssssssssqqhhhhhhqhhhqhhhhqqhhhqhhhhqqqqqqqqqqqqqqqqqqqqqqeu.
-.ueeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeu.
-.uqqrrrrqqwqqqqqqsxxxxxssssssqsxsssssssqsxxxssssssqsxssssssqsxssssssssqqqqqqqqu.
-.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
-mndddddnccccnmndddddnccccnmndncccnmndncccccnmndncccnmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+ 4 of 6  Delete accounts never confirmed             task 12 · #47 · 2h   ?   ✕
+ ✓ agent ─ ✓ gates ─ - you ─ ? PR        f lets the agent merge the base branch
+ ?╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮
+╭─│ Conflict with main                                                       │─╮
+│ │ CI failed: test                                                          │ │
+│ │                                                                          │ │
+│ │ What the agent is told                                                   │ │
+│ │  Fix what is wrong with task 12.                                         │ │
+│ │                                                                          │ │
+│ │  ## What the user asked for                                              │ │
+│ │                                                                          │ │
+╰─│                                                                          │─╯
+╭─│                                                                          │─╮
+│ │                                                                          │ │
+│ │                                                                          │ │
+│ │ agent    claude   codex   tests                                          │ │
+│ │                                                                          │ │
+│ │                                                                          │ │
+│ │  enter fix   esc cancel   ctrl+j new line  tab next                      │ │
+│ ╰──────────────────────────────────────────────────────────────────────────╯ │
+╰─ next ● CI failed  pull request #40 ───────────────────────────── 1-6 of 12 ─╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue on panel
-f blue on panel bold
-g dim
-h dim on panel
-i green
-j hover on #1c1c2b
-k ink on blue bold
-l line
-m on #1c1c2b
-n on #252536
-o on #6b635b
-p on blue
-q on panel
-r on panel bold
-s on surface
-t on surface bold
-u yellow
-v yellow bold
-w yellow on panel bold
-x yellow on surface bold
+  then  f fix   space more   q close   tab next   i talk   t resume  j k reason
+--- looks
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhpleleeleleeeeeeel
+.r.rr.r..rrrrrr.rrrrrrrr.rrrrr.rrrrrrrrr.............dddd.dd.d.ddd.d.dd..ntn.non
+.f.fffff.i.f.fffff.i.d.ddd.i.r.rr........d.dddd.ddd.ddddd.ddddd.ddd.dddd.dddddd.
+lsaalbbblbblbbbblaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaanonaanl
+qqalmmmmmmmmlmmmmlmmmmlllllllllllllllllllllllllllllllllllllllllllllllllllllllaqq
+q.almmlmmmmmmmlmmmmlllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
+q.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
+q.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
+qnalnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlanq
+qnalnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlanq
+q.alnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnla.q
+q.alnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnla.q
+qqalnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlaqq
+iialnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlaii
+ikalnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlaki
+i.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.i
+i.allllllllljggggggjlnnnnnnnlnnnnnnnllllllllllllllllllllllllllllllllllllllllla.i
+i.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.i
+i.alllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllla.i
+i.aljgggggjgggjlntttnnnnnnnnlleeeeeeleeeleeeelleeeleeeelllllllllllllllllllllla.i
+i.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.i
+ii.dddd.q.cc.cccccc...................iiiiiiiiiiiiiiiiiiiiiiiiiiiii.ddd.dd.dd.ii
+................................................................................
+llmmmmllsllllllntttttnnnnnnlntnnnnnnnlntttnnnnnnlntnnnnnnlntnnnnnnnnleleleeeeeel
+
+a blue on panel
+b blue on panel bold
+c bold
+d dim
+e dim on panel
+f green
+g ink on blue bold
+h ink on yellow bold
+i line
+j on blue
+k on note
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q yellow
+r yellow bold
+s yellow on panel bold
+t yellow on surface bold

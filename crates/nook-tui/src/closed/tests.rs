@@ -298,7 +298,7 @@ fn a_merged_task_is_in_the_list_with_its_pull_request() {
 
         assert!(shown.contains("closed  1 task"), "{shown}");
         let row = shown.lines().find(|line| line.contains("Add a dark mode"));
-        let row = row.unwrap().split('┃').nth(1).unwrap().trim();
+        let row = row.unwrap().trim();
         assert!(row.starts_with("▌✓ 9  Add a dark mode"), "{row}");
         assert!(row.contains("merged   PR #38"), "{row}");
         assert!(row.ends_with("2d"), "{row}");

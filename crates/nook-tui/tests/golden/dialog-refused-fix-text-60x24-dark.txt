@@ -1,70 +1,69 @@
  app                             1 need you  0 of 4 running
- ┏╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮┓
- ┃│ Gate did not pass: test                              │┃
- ┃│                                                      │┃
- ┃│ What the agent is told                               │┃
- ┃│  Fix what is wrong with task 21.                     │┃
- ┃│                                                      │┃
- ┃│  ## What the user asked for                          │┃
- ┃│  More                                                │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│ agent    claude   codex   tests                      │┃
- ┃│                                                      │┃
- ┃│ the task was changed by another client while this di │┃
- ┃│ alog was open, so nothing was done; close it with es │┃
- ┃│ c, look at the task again in its details, and then d │┃
- ┃│ ecide whether you still want to do this, because the │┃
- ┃│  answer may be another one                           │┃
- ┃│  enter fix   esc cancel   ctrl+j new line  tab next  │┃
- ┃╰──────────────────────────────────────────────────────╯┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   t resume
---- looks
-jbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
-.reenfffnffffnfffneeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeepqpeer.
-krenoooonooonooonooooonoooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnerk
-.rennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnner.
-.rennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnner.
-.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
-.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
-.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
-.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
-.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
-.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
-.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
-.rennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnner.
-.rennnnnnnnnmiiiiiimnpppppppnpppppppnnnnnnnnnnnnnnnnnnnnner.
-.rennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnner.
-.rensssnssssnsssnsssssssnssnsssssssnssssssnsssssnssssnssner.
-.renssssnsssnsssssnssnsssssssnsssnsssssnsssssnssnssssnssner.
-.renssnssssnssnsssnssssnsssssnssnsssnssssssssnsssnssssnsner.
-.rensssssnsssssssnsssnsssssnssssnssnssnsssssnsssssssnsssner.
-.rennssssssnsssnssnsssssssnsssnnnnnnnnnnnnnnnnnnnnnnnnnnner.
-.renmiiiiimiiimnptttppppppppnnggggggngggnggggnngggnggggnner.
-.reeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeer.
-.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
-jkdddddkcccckjkdddddkcccckjkdkccckjkdkccccckjkdkcccccckjjjjj
+ 1╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮✕
+ ✓│ Gate did not pass: test                              │
+ ✗│                                                      │
+╭─│ What the agent is told                               │─╮
+│ │  Fix what is wrong with task 21.                     │ │
+│ │                                                      │ │
+│ │  ## What the user asked for                          │ │
+│ │  More                                                │ │
+│ │                                                      │ │
+│ │                                                      │ │
+│ │                                                      │ │
+╰─│                                                      │─╯
+╭─│ agent    claude   codex   tests                      │─╮
+│ │                                                      │ │
+│ │ the task was changed by another client while this di │ │
+│ │ alog was open, so nothing was done; close it with es │ │
+│ │ c, look at the task again in its details, and then d │ │
+│ │ ecide whether you still want to do this, because the │ │
+│ │  answer may be another one                           │ │
+│ │  enter fix   esc cancel   ctrl+j new line  tab next  │ │
+╰─╰──────────────────────────────────────────────────────╯─╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue on panel
-f blue on panel bold
-g dim on panel
-h hover on #1c1c2b
-i ink on blue bold
-j on #1c1c2b
-k on #252536
-l on #6b635b
-m on blue
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r red
-s red on panel bold
-t yellow on surface bold
+  then  f fix   space more   q close   i talk   t resume
+--- looks
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjnfnffffnfffnjcjccjcjcccccccj
+.paajbbbjbbbbjbbbjaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaalmlaaml
+.dajkkkkjkkkjkkkjkkkkkjkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjja..
+jqajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjajj
+ooajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjaoo
+o.ajllllllllllllllllllllllllllllllllllllllllllllllllllllja.o
+o.ajllllllllllllllllllllllllllllllllllllllllllllllllllllja.o
+o.ajllllllllllllllllllllllllllllllllllllllllllllllllllllja.o
+olajlllllllllllllllllllllllllllllllllllllllllllllllllllljalo
+olajlllllllllllllllllllllllllllllllllllllllllllllllllllljalo
+o.ajllllllllllllllllllllllllllllllllllllllllllllllllllllja.o
+o.ajllllllllllllllllllllllllllllllllllllllllllllllllllllja.o
+ooajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjaoo
+ggajjjjjjjjjheeeeeehjllllllljllllllljjjjjjjjjjjjjjjjjjjjjagg
+giajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjaig
+giajqqqjqqqqjqqqjqqqqqqqjqqjqqqqqqqjqqqqqqjqqqqqjqqqqjqqjaig
+g.ajqqqqjqqqjqqqqqjqqjqqqqqqqjqqqjqqqqqjqqqqqjqqjqqqqjqqja.g
+g.ajqqjqqqqjqqjqqqjqqqqjqqqqqjqqjqqqjqqqqqqqqjqqqjqqqqjqja.g
+g.ajqqqqqjqqqqqqqjqqqjqqqqqjqqqqjqqjqqjqqqqqjqqqqqqqjqqqja.g
+g.ajjqqqqqqjqqqjqqjqqqqqqqjqqqjjjjjjjjjjjjjjjjjjjjjjjjjjja.g
+g.ajheeeeeheeehjlssslllllllljjccccccjcccjccccjjcccjccccjja.g
+ggaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaagg
+............................................................
+jjkkkkjjrjjjjjjlssssslllllljlsllllllljlslllllljlslllllllljjj
+
+a blue on panel
+b blue on panel bold
+c dim on panel
+d green
+e ink on blue bold
+f ink on yellow bold
+g line
+h on blue
+i on note
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q red on panel bold
+r yellow on panel bold
+s yellow on surface bold

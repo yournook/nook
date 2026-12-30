@@ -1,65 +1,65 @@
  a╭─ Open a pull request for task 3 all the same? ─────────────────────── ✕ ─╮g
- ┏│ push      nook/3 to yournook/app, 2 commits                              │┓
- ┃│ into      main                                                           │┃
- ┃│                                                                          │┃
- ┃│ It is too early: task 1 has commit c0de0002 now, and this one has its    │┃
- ┃│ commit c0de0001.                                                         │┃
- ┃│                                                                          │┃
- ┃│ Nook writes into it:                                                     │┃
- ┃│   Use the new logger in the mailer.                                      │┃
- ┃│                                                                          │┃
- ┃│   Keep the messages as they are.                                         │┃
- ┃│                                                                          │┃
- ┃│   Checked by Nook:                                                       │┃
- ┃│                                                                          │┃
- ┃│   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │┃
- ┃│                                                                          │┃
- ┃│ Title                                                                    │┃
- ┃│  Use the new logger in the mailer                                        │┃
- ┃│                                                                          │┃
- ┃│ [ ] Open it as a draft                                                   │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┗│  enter push and open   esc cancel   tab next                             │┛
+ 1│ push      nook/3 to yournook/app, 2 commits                              │✕
+ ✓│ into      main                                                           │
+ ?│                                                                          │…
+╭─│ It is too early: task 1 has commit c0de0002 now, and this one has its    │─╮
+│ │ commit c0de0001.                                                         │ │
+│ │                                                                          │ │
+│ │ Nook writes into it:                                                     │ │
+│ │   Use the new logger in the mailer.                                      │ │
+│ │                                                                          │ │
+│ │   Keep the messages as they are.                                         │ │
+│ │                                                                          │ │
+╰─│   Checked by Nook:                                                       │─╯
+╭─│                                                                          │─╮
+│ │   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │ │
+│ │                                                                          │ │
+│ │ Title                                                                    │ │
+│ │  Use the new logger in the mailer                                        │ │
+│ │                                                                          │ │
+│ │ [ ] Open it as a draft                                                   │ │
+│ │                                                                          │ │
+╰─│                                                                          │─╯
+  │  enter push and open   esc cancel   tab next                             │
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 1 more ─╯
 --- looks
-gaccjddddjdjddddjdddddddjdddjddddjdjdddjdddjdddddjcccccccccccccccccccccccklkcceg
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-hmcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcmh
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjnnjnnjnnnjnnnnnnjnnnnjnjnnnjnnnnnnjnnnnnnnnjnnnnjnnnjnnnnjnnnjnnnjnnnjjjjcm.
-.mcjnnnnnnjnnnnnnnnnjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjbbbjbbbjbbbjbbbbbbjbbjbbbjbbbbbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjbbbbjbbbjbbbbbbbbjbbjbbbbjbbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjbbbbbbbjbbjbbbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjbjbbbbbbjbjbbbbbbjbjbbbbjbjbbbbjbjbbbbbbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkjcm.
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-.mcjifffffiffffifffiffffijkoookkkkkkkkjjbbbjbbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcm.
-ghcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccjbjbjjbjbjbbbbjccgg
+hicchddddhdhddddhdddddddhdddhddddhdhdddhdddhdddddhcccccccccccccccccccccccjkjccah
+.mchhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhckj
+.bchhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc..
+hnchhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhchh
+llchnnhnnhnnnhnnnnnnhnnnnhnhnnnhnnnnnnhnnnnnnnnhnnnnhnnnhnnnnhnnnhnnnhnnnhhhhcll
+l.chnnnnnnhnnnnnnnnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.l
+l.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.l
+l.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.l
+ljchhhaaahaaahaaahaaaaaahaahaaahaaaaaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhcjl
+ljchhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhcjl
+l.chhhaaaahaaahaaaaaaaahaahaaaahaaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.l
+l.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.l
+llchhhaaaaaaahaahaaaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhcll
+ffchhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhcff
+f.chhhahaaaaaahahaaaaaahahaaaahahaaaahahaaaaaaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.f
+f.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.f
+f.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.f
+f.chjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhc.f
+f.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.f
+f.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.f
+f.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.f
+ffchhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhcff
+..chgeeeeegeeeegeeegeeeeghjooojjjjjjjjhhaaahaaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhc..
+hhccccccccccccccccccccccccccccccccccccccccccccccccccccccccccchahahhahahaaaahcchh
 
-a #5b5e73 on #1c1c2b bold
-b dim on panel
+a dim on panel
+b green
 c green on panel
 d green on panel bold
-e hover on #1c1c2b
-f ink on green bold
-g on #1c1c2b
-h on #252536
-i on green
-j on panel
-k on surface
-l on surface bold
-m yellow
+e ink on green bold
+f line
+g on green
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l yellow
+m yellow bold
 n yellow on panel bold
 o yellow on surface bold

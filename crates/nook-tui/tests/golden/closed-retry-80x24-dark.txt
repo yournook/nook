@@ -1,70 +1,65 @@
  app                                                 6 need you  4 of 4 running
- ┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
- ┃╭─ Retry task 9? ────────────────────────────────────────────────────── ✕ ─╮┃
- ┃│ Try another HTML sanitizer                                               │┃
- ┃│                                                                          │┃
- ┃│ What the agent changed is kept on the branch nook/9.                     │┃
- ┃│ A new conversation starts, so it remembers nothing.                      │┃
- ┃│ It gets what you asked before, then what you write.                      │┃
- ┃│ An empty field gives it the first prompt, or what no agent got yet.      │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│ agent    claude   codex   tests                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│  enter retry   esc cancel   ctrl+j new line  tab next                    │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   n new
---- looks
-lbbbllllllllllllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
-.ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeertrersree.
-meggphhhhhphhhhphhpggggggggggggggggggggggggggggggggggggggggggggggggggggggrsrggem
-.egpqqqpqqqqqqqpqqqqpqqqqqqqqqpppppppppppppppppppppppppppppppppppppppppppppppge.
-.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
-.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
-.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
-.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
-.egpiipiiiiipiiiiipiiiiipiipiiipiiiiipiiiiiiipiipiiiipiipiiiiipiiipiiiippppppge.
-.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
-.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
-.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
-.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
-.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
-.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
-.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
-.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
-.egppppppppprrrrrrrrprrrrrrrprrrrrrrpppppppppppppppppppppppppppppppppppppppppge.
-.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
-.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
-.egpokkkkkokkkkkoprtttrrrrrrrrppiiiiiipiiipiiiippiiipiiiippppppppppppppppppppge.
-.egggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggge.
-.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
-lmdddddmccccmlmdddddmccccmlmdmcccccmlmdmcccmllllllllllllllllllllllllllllllllllll
+ closed  3 tasks                                                          ?   ✕
+ T╭─ Retry task 9? ────────────────────────────────────────────────────── ✕ ─╮
+  │ Try another HTML sanitizer                                               │
+ ▌│                                                                          │d
+  │ What the agent changed is kept on the branch nook/9.                     │d
+  │ A new conversation starts, so it remembers nothing.                      │d
+  │ It gets what you asked before, then what you write.                      │
+  │ An empty field gives it the first prompt, or what no agent got yet.      │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │ agent    claude   codex   tests                                          │
+  │                                                                          │
+  │                                                                          │
+  │  enter retry   esc cancel   ctrl+j new line  tab next                    │
+  ╰──────────────────────────────────────────────────────────────────────────╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue
-f blue bold
-g blue on panel
-h blue on panel bold
-i dim on panel
-j hover on #1c1c2b
-k ink on blue bold
-l on #1c1c2b
-m on #252536
-n on #6b635b
-o on blue
-p on panel
-q on panel bold
-r on surface
-s on surface bold
-t yellow on surface bold
+  space more   q close   enter open   t resume   T retry       j k move  / find
+--- looks
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjejeejejeeeeeeej
+.aaaaaa..a.aaaaa.........................................................lol.lml
+.dbbjcccccjccccjccjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbblmlbb..
+..bjkkkjkkkkkkkjkkkkjkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
+lfbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbfl
+..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbd.
+..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbd.
+..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
+..bjeejeeeeejeeeeejeeeeejeejeeejeeeeejeeeeeeejeejeeeejeejeeeeejeeejeeeejjjjjjb..
+..bjlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljb..
+..bjlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljb..
+..bjlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljb..
+..bjlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljb..
+..bjlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljb..
+..bjlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljb..
+..bjlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljb..
+..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
+..bjjjjjjjjjlllllllljllllllljllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
+..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
+..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
+..bjigggggigggggijlooolllllllljjeeeeeejeeejeeeejjeeejeeeejjjjjjjjjjjjjjjjjjjjb..
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
+................................................................................
+jlooooolllllljlollllllljlooooolllllljlolllllllljlollllllljjjjjjejejeeeejjejeeeej
+
+a blue bold
+b blue on panel
+c blue on panel bold
+d dim
+e dim on panel
+f dim on surface
+g ink on blue bold
+h ink on yellow bold
+i on blue
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o yellow on surface bold

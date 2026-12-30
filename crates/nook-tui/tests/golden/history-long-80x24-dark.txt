@@ -1,69 +1,65 @@
  app                                          nothing needs you  0 of 4 running
- ┏━ ✓  Task number 24 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 24 · 5m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ ✓ you ─ · PR                      next: a pull request ┃
- ┃ ✓ ready  approved by you                                                   ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│   ✓ test                                                            2.3s │┃
- ┃│ commits  1                                                               │┃
- ┃│   ccccccc Add the limit                                                  │┃
- ┃│ changes  1 file                                                          │┃
- ┃│   src/limit.rs                                                    +12 -5 │┃
- ┃│ history  stopped 30 times                                                │┃
- ┃│ ▸ every stop and start                                                   │┃
- ┃╰────────────────────────────────────────────────────────── ↑ 3  ↓ 3 more ─╯┃
- ┃╭─ every stop and start ───────────────────────────────────────────────────╮┃
- ┃│                      on Linux: did not finish in 45m                     │┃
- ┃│ 10:01  ↻ rechecked   by you                                              │┃
- ┃│ 11:00  ✗ stopped     test: exit code 101, lint: exit code 1, end to end  │┃
- ┃│                      on Linux: did not finish in 45m                     │┃
- ┃│ 11:01  ↻ rechecked   by you                                              │┃
- ┃╰──────────────────────────────────────────────────────────── 57-60 of 62 ─╯┃
- ┃                                                                            ┃
- ┃  space more   q back   p pull request   i talk   t resume   o task         ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   p pull request   i talk…   n new
---- looks
-maaammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkkkkkkkmkkkkkmkkkmmkmkkmkmkkkkkkkm
-.hh.i..iiii.iiiiii.ii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.gggg.gg.g.gg.hpsphpqphh.
-nh.h.hhhhh.l.h.hhhhh.l.h.hhh.l.g.gg......................ggggg.g.gggg.ggggggg.hn
-.hojojjjjjooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooh.
-.hll.iiii.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllh.
-.hl...i.................................................................gggg.lh.
-.hl.eeeeeee..e...............................................................lh.
-.hl..........................................................................lh.
-.hl.eeeeeee..e.eeee..........................................................lh.
-.hl...................................................................ggg.gg.lh.
-.hl.eeeeeee..eeeeeee.ee.eeeee................................................lh.
-.hlpfpqqqqqpqqqqpqqqpqqqqqppppppppppppppppppppppppppppppppppppppppppppppppppplh.
-.hlllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.g.g..g.g.gggg.llh.
-.hdd.eeeee.eeee.eee.eeeee.ddddddddddddddddddddddddddddddddddddddddddddddddddddh.
-.hd......................rr.rrrrrr.rrr.rrr.rrrrrr.rr.rrr.....................dh.
-.hd..........................................................................dh.
-.hd.rrrrr..r.rrrrrrr.....rrrrr.rrrr.rrrr.rrrr.rrrrr.rrrr.rrrr.rr.rrr.rr.rrr..dh.
-.hd......................rr.rrrrrr.rrr.rrr.rrrrrr.rr.rrr.....................dh.
-.hd..........................................................................dh.
-.hddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ggggg.gg.gg.ddh.
-.h............................................................................h.
-.hopsssssppppppopsppppppopsppppppppppppppopsppppppopsppppppppopsppppppooooooooh.
-.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
-mncccccnbbbbnmncccccnbbbbnmncnbbbbnbbbbbbbnmncnbbbbbnmncnbbbnmmmmmmmmmmmmmmmmmmm
+ ✓  Task number 24                                         task 24 · 5m   ?   ✕
+ ✓ agent ─ ✓ gates ─ ✓ you ─ · PR                          next: a pull request
+ ✓ ready  approved by you
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│   ✓ test                                                                2.3s │
+│ commits  1                                                                   │
+│   ccccccc Add the limit                                                      │
+│ changes  1 file                                                              │
+│   src/limit.rs                                                        +12 -5 │
+│ history  stopped 30 times                                                    │
+│ ▸ every stop and start                                                       │
+╰────────────────────────────────────────────────────────────── ↑ 3  ↓ 3 more ─╯
+╭─ every stop and start ───────────────────────────────────────────────────────╮
+│ 09:01  ↻ rechecked   by you                                                  │
+│ 10:00  ✗ stopped     test: exit code 101, lint: exit code 1, end to end on   │
+│                      Linux: did not finish in 45m                            │
+│ 10:01  ↻ rechecked   by you                                                  │
+│ 11:00  ✗ stopped     test: exit code 101, lint: exit code 1, end to end on   │
+│                      Linux: did not finish in 45m                            │
+│ 11:01  ↻ rechecked   by you                                                  │
+╰──────────────────────────────────────────────────────────────── 56-60 of 62 ─╯
 
-a #5b5e73 on #1c1c2b bold
-b #5b5e73 on #252536
-c #6b635b on #252536 bold
-d blue
-e blue bold
-f blue on surface
-g dim
-h green
-i green bold
-j green on panel bold
-k hover on #1c1c2b
-l line
-m on #1c1c2b
-n on #252536
-o on panel
-p on surface
-q on surface bold
-r red
-s yellow on surface bold
+  space more   q back   p pull request   i talk   t resume   o task   D drop
+--- looks
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjeeeeeeejeeeeejeeejjejeejejeeeeeeej
+.g..gggg.gggggg.gg.........................................dddd.dd.d.dd..lol.lml
+.f.fffff.i.f.fffff.i.f.fff.i.d.dd..........................ddddd.d.dddd.ddddddd.
+jhjhhhhhjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+ii.gggg.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+i...g.....................................................................dddd.i
+i.bbbbbbb..b...................................................................i
+i..............................................................................i
+i.bbbbbbb..b.bbbb..............................................................i
+i.......................................................................ddd.dd.i
+i.bbbbbbb..bbbbbbb.bb.bbbbb....................................................i
+ilclmmmmmlmmmmlmmmlmmmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllli
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.d.d..d.d.dddd.ii
+aa.bbbbb.bbbb.bbb.bbbbb.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+a..............................................................................a
+a.nnnnn..n.nnnnnnn.....nnnnn.nnnn.nnnn.nnnn.nnnnn.nnnn.nnnn.nn.nnn.nn.nnn.nn...a
+a......................nnnnnn.nnn.nnn.nnnnnn.nn.nnn............................a
+a..............................................................................a
+a.nnnnn..n.nnnnnnn.....nnnnn.nnnn.nnnn.nnnn.nnnnn.nnnn.nnnn.nn.nnn.nn.nnn.nn...a
+a......................nnnnnn.nnn.nnn.nnnnnn.nn.nnn............................a
+a..............................................................................a
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.ddddd.dd.dd.aa
+................................................................................
+jlooooolllllljlolllllljlolllllllllllllljlolllllljlolllllllljlolllllljlolllllljjj
+
+a blue
+b blue bold
+c blue on surface
+d dim
+e dim on panel
+f green
+g green bold
+h green on panel bold
+i line
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n red
+o yellow on surface bold

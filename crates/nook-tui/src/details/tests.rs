@@ -660,13 +660,13 @@ pub(super) fn of_pull_request(overview: Task) -> App {
     opened(overview, results, &named)
 }
 
-/// The row with the steps and the one with the state, without the frame.
+/// The row with the steps and the one with the state.
 pub(super) fn header(app: &mut App) -> [String; 2] {
     let screen = screen(app);
     let top = usize::from(app.hits.window().0.y);
     let row = |at: usize| {
         let line = screen.lines().nth(top + at).unwrap();
-        line.split('┃').nth(1).unwrap().trim().to_owned()
+        line.trim().to_owned()
     };
     [row(1), row(2)]
 }

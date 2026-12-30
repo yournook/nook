@@ -9,7 +9,7 @@ If the text of an issue is newer than this page, change this page with it.
 - What needs a person is the loudest thing on the screen. It is yellow, or red if something did not pass. Everything else is calm.
 - A color has one meaning on every screen.
 - Nothing is said by color alone. A mark, a word, bold text, or a thicker line says the same.
-- A task opens over the board, and the board stays visible around it.
+- One thing at a time: an open task has the whole screen, and nothing of the board is around it.
 - Every action that is possible now is on the screen with its key, and can be clicked.
 
 ## Colors
@@ -120,7 +120,7 @@ A word that is wider than a row fills it and goes on in the next one. So does a 
 | | Lines | Color |
 |---|---|---|
 | A box, a dialog | `╭ ─ ╮ │ ╰ ╯` | `line`, or what the part says |
-| The chosen card, an open task, the terminal that gets the keys | `┏ ━ ┓ ┃ ┗ ┛` | The color of the state, or `mauve` for the terminal |
+| The chosen card, the terminal that gets the keys | `┏ ━ ┓ ┃ ┗ ┛` | The color of the state, or `mauve` for the terminal |
 
 A title is in the top line from the third cell on, in bold, with a space on each side. `↓ 9 more` or `1-4 of 10` is at the right end of the bottom line, in `dim`.
 
@@ -130,7 +130,6 @@ A chosen row of a list has the background `surface` over its whole width. In the
 
 ### Fading
 
-- Behind an open task, every color goes 65% of the way to `ground`.
 - While the list of projects has the keys, the board goes 50% of the way.
 - Behind a dialog, nothing fades.
 
@@ -193,10 +192,10 @@ In 80 columns, with the group folded:
 
 ## An open task
 
-- **Place.** It leaves four columns and two rows of the board free on each side, or one column and one row below 100 columns. The thick border has the color of the state. The top line has the place among the tasks that need you (`1 of 6`) and the title, and at the right the number, the issue, the age, `?`, and `✕`. The issue is `#52`, or `sync #52` if Nook made the task because of its label.
-- **Steps.** The first row has the steps with ` ─ ` between them, and at the right, in `dim`, what comes next: `approve goes on, talk goes back`.
+- **Place.** It takes the place of the board and has no frame of its own. The first row of the screen stays. The one below it has the place among the tasks that need you (`1 of 6`) and the title in the color of the state, and at the right the number, the issue, the age, `?`, and `✕`. The issue is `#52`, or `sync #52` if Nook made the task because of its label.
+- **Steps.** The next row has the steps with ` ─ ` between them, and at the right, in `dim`, what comes next: `approve goes on, talk goes back`.
 - **The step `PR`.** `✓ PR` in `green` if the pull request can be merged now or was merged, `▸ PR` in `blue` while a check runs or GitHub has not decided, `? PR` in bold `yellow` if it needs the user, `· PR` in `yellow` if a rule of GitHub or a commit that Nook did not push stops the merge, and `· PR` in `dim` if there is none with the last commit, also while the task works again.
-- **Status.** The second row has the background `panel`. It says in bold where the task stands, in the color of the state, and then why. At the right are the buttons that come next, unless the row of actions below has them.
+- **Status.** The row after it has the background `panel`. It says in bold where the task stands, in the color of the state, and then why. At the right are the buttons that come next, unless the row of actions below has them.
 - **List.** It is 46 cells wide. Its border has the color of the state while it has the keys, and `line` otherwise. Headings are bold `blue`, and bold `yellow` above the signals. A signal has `●` in `yellow` or `○` in `dim`, its kind in bold `yellow`, and why in `dim`, and what it is about in the next row. A gate that did not pass is `red`. How long a gate took is at the right end of its row in `dim`, and for the one that runs, how long it has been running. For one that did not run, `did not run` is there.
 - **Text.** The border is `blue` while it has the keys. The title is bold `blue`. The reason is in the first row, in bold `yellow` on `note`, and `▸` points at the line that it is about.
 - **Diff.** An added line is `green` on `added`, a removed line `red` on `removed`, and an `@@` line `cyan`. The background goes over the whole width, not only behind the text.
@@ -206,7 +205,7 @@ In 80 columns, with the group folded:
   - **80x24.** Only five rows of the text are in view, and the start of the last prompt is one of them, unless the task is from an issue. So a text before the prompt of the last run that does not fit into one row is cut: `Nook added before the prompt, see the whole text: You work in the repos…`. The item of the list has the rest. The row `Nook wrote this prompt to fix: conflict with main` is cut there too, and takes the place of the empty row. In an earlier run nothing is cut.
   - **Scrolling.** Nothing is folded, so the keys that scroll and `/` reach every run.
 - **Log.** Text in `text`, and lines that report a failure in `red`. What was found with `/` is `ink` on `yellow`.
-- **Actions.** From 26 rows inside the frame on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Fix`, `Resume`, `Retry`, `Open a pull request`, `Merge`, or `Stop`. With fewer rows, they are small buttons in the last row.
+- **Actions.** From 26 rows on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Fix`, `Resume`, `Retry`, `Open a pull request`, `Merge`, or `Stop`. With fewer rows, they are small buttons in the last row.
 
 A failed task looks the same in `red`.
 
@@ -218,7 +217,7 @@ Below 100 columns, the list is above the text and has nine rows.
 
 - The terminal of the agent takes 52% of the width, and the changes take the rest. Below 100 columns only one of them is shown, and `d` switches.
 - **Status.** The row below the steps says where the conversation stands: `⠹ working` in `mauve`, `? undecided` in `yellow`, or `✓ decided` in `green`, and the number of changed files. At its right is the button for the next step: `it is decided`, and then `end talk, run gates`. While the keys go to the agent, its key is `ctrl+g a` or `ctrl+g f`.
-- **After the end.** The frame has the color of the state, and the status row says what that of the details says. What the agent printed last stays.
+- **After the end.** The title has the color of the state, and the status row says what that of the details says. What the agent printed last stays.
 - While the keys go to the agent, its border is thick and `mauve`, and the last row shows only how to stop typing and how to end the conversation: `type /exit end talk, run gates`. At its right is `other keys go to the agent`, or `keys go to the agent` below 100 columns. Otherwise its border is thin and `line`, and that of the changes is `blue`.
 - What the agent draws keeps its own colors.
 
@@ -297,7 +296,7 @@ Every mark and every key of the list above has a place in a topic, and all of a 
 
 ## Closed tasks
 
-`v` opens the list of merged and dropped tasks in a frame like that of an open task, in `blue`.
+`v` opens the list of merged and dropped tasks in place of the board, like an open task. Its title is `blue`.
 
 ## A screen that is not here
 

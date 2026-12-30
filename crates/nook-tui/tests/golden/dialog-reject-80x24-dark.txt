@@ -1,79 +1,76 @@
  app                                                 6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate limiting to the login e… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
- ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                                       │┃
- ┃╭─ Reject task 18 ───────────────────────────────────────────────────── ✕ ─╮┃
- ┃│ Add rate limiting to the login endpoint                                  │┃
- ┃│                                                                          │┃
- ┃│ What is wrong? You can run the task again afterwards.                    │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│  enter reject   esc cancel   ctrl+j new line                             │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃│  a line                                                                  │┃
- ┃│ -the old line                                                            │┃
- ┃╰─ next ● protected file changed  tests/legacy_login.rs ──────── 1-4 of 5 ─╯┃
- ┃                                                                            ┃
- ┃  then  a approve  r reject   space more   q close   tab next   i talk      ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…   n new
---- looks
-mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
-.zz.A.AA.A..AAA.AAAA.AAAAAAAA.AA.AAA.AAAAA.AA.zz.gggg.gg.g.ggg.g.ggg.ztCtztutzz.
-nz.i.iiiii.l.v.vvvvv.l.A.AAA.l.g.gg...........ggggggg.gggg.ggg.gggg.gggg.gggg.zn
-.zpBpBBBBBBBBBppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppz.
-.zzz.AAAA.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.
-.zz.eeeee..eeee.eeeeee.......................................................zz.
-.zwwpxxxxxxpxxxxpxxpwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwtutwwz.
-.zwpqqqpqqqqpqqqqqqqqpqqpqqqpqqqqqpqqqqqqqqppppppppppppppppppppppppppppppppppwz.
-.zwppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppwz.
-.zwppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppwz.
-.zwpttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttpwz.
-.zwpttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttpwz.
-.zwpttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttpwz.
-.zwppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppwz.
-.zwppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppwz.
-.zwprkkkkkrkkkkkkrptCCCttttttttpphhhhhhphhhphhhhpppppppppppppppppppppppppppppwz.
-.zwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwz.
-.zl..........................................................................lz.
-.zl.yyyysyyysyyyysssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.lz.
-.zll.gggg.z.fffffffff.ffff.fffffff........................llllllll.ggg.gg.g.llz.
-.z............................................................................z.
-.zppqqqqppBppppppppppBppppppppptCCCCCttttttptCtttttttptCCCttttttptCttttttpppppz.
-.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.
-mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndncccnmmmmmmmmmmmmm
+ 1 of 6  Add rate limiting to the login endpoint    task 18 · #52 · 12m   ?   ✕
+ ✓ agent ─ ✗ gates ─ ? you ─ · PR               approve goes on, talk goes back
+ ? undecided  5 reasons, 4 not looked at
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│ asked  from GitHub                                                           │
+│ ╭─ Reject task 18 ───────────────────────────────────────────────────── ✕ ─╮ │
+│ │ Add rate limiting to the login endpoint                                  │ │
+│ │                                                                          │ │
+│ │ What is wrong? You can run the task again afterwards.                    │ │
+│ │                                                                          │ │
+│ │                                                                          │ │
+╰─│                                                                          │─╯
+╭─│                                                                          │─╮
+│ │                                                                          │ │
+│ │  enter reject   esc cancel   ctrl+j new line                             │ │
+│ ╰──────────────────────────────────────────────────────────────────────────╯ │
+│  a line                                                                      │
+│ -the old line                                                                │
+│ +the new line                                                                │
+│                                                                              │
+╰─ next ● protected file changed  tests/legacy_login.rs ───────────────────────╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue bold
-f bold
-g dim
-h dim on panel
-i green
-j hover on #1c1c2b
-k ink on red bold
-l line
-m on #1c1c2b
-n on #252536
-o on #6b635b
-p on panel
-q on panel bold
-r on red
-s on removed
-t on surface
-u on surface bold
-v red bold
-w red on panel
-x red on panel bold
-y red on removed
-z yellow
-A yellow bold
-B yellow on panel bold
-C yellow on surface bold
+  then  a approve  r reject   space more   q close   tab next   i talk
+--- looks
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllrhrhhhhrhhhrldlddldldddddddl
+.x.xx.x..xxx.xxxx.xxxxxxxx.xx.xxx.xxxxx.xxxxxxxx....cccc.cc.c.ccc.c.ccc..pzp.pqp
+.e.eeeee.i.s.sssss.i.x.xxx.i.c.cc...............ccccccc.cccc.ccc.cccc.cccc.cccc.
+lylyyyyyyyyyllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+ww.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+w.aaaaa..aaaa.aaaaaa...........................................................w
+w.ttluuuuuuluuuuluultttttttttttttttttttttttttttttttttttttttttttttttttttttpqptt.w
+w.tlmmmlmmmmlmmmmmmmmlmmlmmmlmmmmmlmmmmmmmmllllllllllllllllllllllllllllllllllt.w
+wptlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllltpw
+wptlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllltpw
+w.tlpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppplt.w
+w.tlpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppplt.w
+wwtlppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppltww
+iitlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllltii
+iktlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllltki
+i.tlngggggnggggggnlpzzzppppppppllddddddldddlddddlllllllllllllllllllllllllllllt.i
+i.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.i
+i..............................................................................i
+i.vvvvovvvovvvvooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.i
+i.ffffjfffjffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.i
+i..............................................................................i
+ii.cccc.w.bbbbbbbbb.bbbb.bbbbbbb........................iiiiiiiiiiiiiiiiiiiiiiii
+................................................................................
+llmmmmllyllllllllllylllllllllpzzzzzpppppplpzppppppplpzzzpppppplpzpppppplllllllll
+
+a blue bold
+b bold
+c dim
+d dim on panel
+e green
+f green on added
+g ink on red bold
+h ink on yellow bold
+i line
+j on added
+k on note
+l on panel
+m on panel bold
+n on red
+o on removed
+p on surface
+q on surface bold
+r on yellow
+s red bold
+t red on panel
+u red on panel bold
+v red on removed
+w yellow
+x yellow bold
+y yellow on panel bold
+z yellow on surface bold

@@ -1,71 +1,70 @@
  app                             6 need you  4 of 4 running
- ┏╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮┓
- ┃│ Add rate limiting to the login endpoint              │┃
- ┃│                                                      │┃
- ┃│ ○ protected file changed  docs/spec/auth.md:20       │┃
- ┃│ ● protected file changed  tests/legacy_login.rs      │┃
- ┃│ ● high risk               Cargo.lock                 │┃
- ┃│ ● gate not passed         mutation                   │┃
- ┃│ ● result changed          test                       │┃
- ┃│ You have not looked at 4 of 5 (●).                   │┃
- ┃│ Nothing is merged. Merging stays with you.           │┃
- ┃│                                                      │┃
- ┃│ Note, if you want to keep one                        │┃
- ┃│                                                      │┃
- ┃│                                                      │┃
- ┃│ the task was changed by another client while this di │┃
- ┃│ alog was open, so nothing was done; close it with es │┃
- ┃│ c, look at the task again in its details, and then d │┃
- ┃│ ecide whether you still want to do this, because the │┃
- ┃│  answer may be another one                           │┃
- ┃│  enter approve   esc cancel                          │┃
- ┃╰──────────────────────────────────────────────────────╯┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…
---- looks
-jbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
-.sffngggggggnggggnggnggggngggngnggggggggnffffffffffffpqpffs.
-ksfnooonoooonoooooooonoonooonooooonoooooooonnnnnnnnnnnnnnfsk
-.sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
-.sfneneeeeeeeeeneeeeneeeeeeenneeeeeeeeeeeeeeeeeeeennnnnnnfs.
-.sfntntttttttttnttttntttttttnntttttttttttttttttttttnnnnnnfs.
-.sfntnttttnttttnnnnnnnnnnnnnnnttttttttttnnnnnnnnnnnnnnnnnfs.
-.sfntnttttntttnttttttnnnnnnnnnttttttttnnnnnnnnnnnnnnnnnnnfs.
-.sfntnttttttntttttttnnnnnnnnnnttttnnnnnnnnnnnnnnnnnnnnnnnfs.
-.sfnooonoooonooonoooooonoononoononoooonnnnnnnnnnnnnnnnnnnfs.
-.sfneeeeeeeneeneeeeeeeneeeeeeeneeeeeneeeeneeeennnnnnnnnnnfs.
-.sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
-.sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
-.sfnppppppppppppppppppppppppppppppppppppppppppppppppppppnfs.
-.sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
-.sfnrrrnrrrrnrrrnrrrrrrrnrrnrrrrrrrnrrrrrrnrrrrrnrrrrnrrnfs.
-.sfnrrrrnrrrnrrrrrnrrnrrrrrrrnrrrnrrrrrnrrrrrnrrnrrrrnrrnfs.
-.sfnrrnrrrrnrrnrrrnrrrrnrrrrrnrrnrrrnrrrrrrrrnrrrnrrrrnrnfs.
-.sfnrrrrrnrrrrrrrnrrrnrrrrrnrrrrnrrnrrnrrrrrnrrrrrrrnrrrnfs.
-.sfnnrrrrrrnrrrnrrnrrrrrrrnrrrnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
-.sfnmiiiiimiiiiiiimnpuuuppppppppnnnnnnnnnnnnnnnnnnnnnnnnnfs.
-.sffffffffffffffffffffffffffffffffffffffffffffffffffffffffs.
-.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
-jkdddddkcccckjkdddddkcccckjkdkccccccckjkdkcccccckjkdkccccckj
+ 1╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮✕
+ ✓│ Add rate limiting to the login endpoint              │
+ ?│                                                      │
+╭─│ ○ protected file changed  docs/spec/auth.md:20       │─╮
+│ │ ● protected file changed  tests/legacy_login.rs      │ │
+│ │ ● high risk               Cargo.lock                 │ │
+│ │ ● gate not passed         mutation                   │ │
+│ │ ● result changed          test                       │ │
+│ │ You have not looked at 4 of 5 (●).                   │ │
+│ │ Nothing is merged. Merging stays with you.           │ │
+│ │                                                      │ │
+╰─│ Note, if you want to keep one                        │─╯
+╭─│                                                      │─╮
+│ │                                                      │ │
+│ │ the task was changed by another client while this di │ │
+│ │ alog was open, so nothing was done; close it with es │ │
+│ │ c, look at the task again in its details, and then d │ │
+│ │ ecide whether you still want to do this, because the │ │
+│ │  answer may be another one                           │ │
+│ │  enter approve   esc cancel                          │ │
+╰─╰──────────────────────────────────────────────────────╯─╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e dim on panel
-f green on panel
-g green on panel bold
-h hover on #1c1c2b
-i ink on green bold
-j on #1c1c2b
-k on #252536
-l on #6b635b
-m on green
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r red on panel bold
-s yellow
-t yellow on panel
-u yellow on surface bold
+  then  a approve  r reject   space more   q close
+--- looks
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjnfnffffnfffnjajaajajaaaaaaaj
+.qccjdddddddjddddjddjddddjdddjdjddddddddjcccccccccccclmlccml
+.bcjkkkjkkkkjkkkkkkkkjkkjkkkjkkkkkjkkkkkkkkjjjjjjjjjjjjjjc..
+jscjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcjj
+ppcjajaaaaaaaaajaaaajaaaaaaajjaaaaaaaaaaaaaaaaaaaajjjjjjjcpp
+p.cjrjrrrrrrrrrjrrrrjrrrrrrrjjrrrrrrrrrrrrrrrrrrrrrjjjjjjc.p
+p.cjrjrrrrjrrrrjjjjjjjjjjjjjjjrrrrrrrrrrjjjjjjjjjjjjjjjjjc.p
+p.cjrjrrrrjrrrjrrrrrrjjjjjjjjjrrrrrrrrjjjjjjjjjjjjjjjjjjjc.p
+plcjrjrrrrrrjrrrrrrrjjjjjjjjjjrrrrjjjjjjjjjjjjjjjjjjjjjjjclp
+plcjkkkjkkkkjkkkjkkkkkkjkkjkjkkjkjkkkkjjjjjjjjjjjjjjjjjjjclp
+p.cjaaaaaaajaajaaaaaaajaaaaaaajaaaaajaaaajaaaajjjjjjjjjjjc.p
+p.cjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjc.p
+ppcjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcpp
+ggcjlllllllllllllllllllllllllllllllllllllllllllllllllllljcgg
+gicjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjcig
+g.cjooojoooojooojooooooojoojooooooojoooooojooooojoooojoojc.g
+g.cjoooojooojooooojoojooooooojooojooooojooooojoojoooojoojc.g
+g.cjoojoooojoojooojoooojooooojoojooojoooooooojooojoooojojc.g
+g.cjooooojooooooojooojooooojoooojoojoojooooojooooooojooojc.g
+g.cjjoooooojooojoojooooooojooojjjjjjjjjjjjjjjjjjjjjjjjjjjc.g
+g.cjheeeeeheeeeeeehjltttlllllllljjjjjjjjjjjjjjjjjjjjjjjjjc.g
+ggccccccccccccccccccccccccccccccccccccccccccccccccccccccccgg
+............................................................
+jjkkkkjjsjjjjjjjjjjsjjjjjjjjjltttttlllllljltllllllljjjjjjjjj
+
+a dim on panel
+b green
+c green on panel
+d green on panel bold
+e ink on green bold
+f ink on yellow bold
+g line
+h on green
+i on note
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red on panel bold
+p yellow
+q yellow bold
+r yellow on panel
+s yellow on panel bold
+t yellow on surface bold

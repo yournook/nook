@@ -1,103 +1,89 @@
  app                                                                                         6 need you  4 of 4 running
-                     │
-  Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃h ┓
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what setup left running ───────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ something that Nook could not find                          │┃d ┛
-    ┃│   Use the new logger in the mailer  claude │ │                                                             │┃
-    ┃│ gates                                      │ │ Nook did not stop this, because build tools leave some      │┃d
-    ┃│   ✓ test                              2.3s │ │ processes on purpose. It can have ended since. If you do    │┃…
-    ┃│ still ran afterwards                       │ │ not need it, stop it yourself.                              │┃d
-    ┃│   teardown                       1 process │ │                                                             │┃
-    ┃│   test                         2 processes │ │                                                             │┃
-    ┃│ ▸ setup                                    │ │                                                             │┃
-    ┃│ commits  1                                 │ │                                                             │┃
-    ┃│   ccccccc Use the new logger               │ │                                                             │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
-    ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
-    ┃  p Open a pull request    i Talk to the agent                                                                ┃
-    ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   o task   D drop         j k move  ctrl+d ctrl+u scroll  / find ┃
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   p pull request   i talk…   n new
---- looks
-yhhhyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAytyttytyttttttty
-.....................b..................................................................................................
-..ffpp.q..qqq.qqq.qqq.qqqqqq.qq.qqq.qqqqqq.ppppppppppppppppppppppppppppppppppppppppppppppppp.nnnn.nn.n.nn.pEGEpEFEpp.d..
-....p.p.ppppp.x.p.ppppp.x.n.nnn.x.n.nn........................................................nnnnn.n.nnnn.nnnnnnn.pcc..
-uzuzpDrDrrrrrDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDEGGGEEEEEEEEEEEDpuze.
-uzzAppp.qqqq.pppppppppppppppppppppppppppppppppppppp.xx.llll.lllll.llll.lllllll.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpjze.
-....pp.lllll......................................p.x.............................................................xpuze.
-....pp.....................................nnnnnn.p.x.............................................................xp....
-....pp.lllll......................................p.x.............................................................xps...
-....pp...q...................................nnnn.p.x.............................................................xpg...
-....pp.lllll.lll.llllllllll.......................p.x.............................................................xps...
-....pp..................................n.nnnnnnn.p.x.............................................................xp....
-....pp................................n.nnnnnnnnn.p.x.............................................................xp....
-....ppEmEFFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEp.x.............................................................xp....
-....pp.lllllll..l.................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp.lllllll..l.llll............................p.x.............................................................xp....
-....pp.....................................nnn.nn.p.x.............................................................xp....
-....pp.llll.......................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....ppppppppppppppppppppppppppppppppppppppppppppppp.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxp....
-....p.BvBvvvvBvBvvvvBvvvvvvvB..CwCwwwwCwwCwwwCwwwwwC...............................................................p....
-....p..............................................................................................................p....
-....pDEGGGGGEEEEEEDEGEEEEEEEDEGGGEEEEEEDEGEEEEEEEEDEGEEEEEEDEGEEEEEEDDDDDDDDoDoDooooDDooooooDooooooDooooooDDoDooooDp....
-....pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp....
-..s.sss.s.sssssss....b..................................................................................................
-yzkkkkkziiiizyzkkkkkziiiizyzkziiiiziiiiiiizyzkziiiiizyzkziiizyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+ ✓  Use the new logger in the mailer                                                               task 11 · 5h   ?   ✕
+ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                                  next: a pull request
+ ✓ ready  every check passed                                                                             tab next task
+╭─ task ─────────────────────────────────────╮ ╭─ what setup left running ─────────────────────────────────────────────╮
+│ asked                                      │ │ something that Nook could not find                                    │
+│   Use the new logger in the mailer  claude │ │                                                                       │
+│ gates                                      │ │ Nook did not stop this, because build tools leave some processes on   │
+│   ✓ test                              2.3s │ │ purpose. It can have ended since. If you do not need it, stop it      │
+│ still ran afterwards                       │ │ yourself.                                                             │
+│   teardown                       1 process │ │                                                                       │
+│   test                         2 processes │ │                                                                       │
+│ ▸ setup                                    │ │                                                                       │
+│ commits  1                                 │ │                                                                       │
+│   ccccccc Use the new logger               │ │                                                                       │
+│ changes  1 file                            │ │                                                                       │
+│   src/mailer.rs                     +12 -5 │ │                                                                       │
+│ logs                                       │ │                                                                       │
+│   setup                                    │ │                                                                       │
+│   agent                                    │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+│                                            │ │                                                                       │
+╰────────────────────────────────────────────╯ ╰───────────────────────────────────────────────────────────────────────╯
+  p Open a pull request    i Talk to the agent
 
-a #191927 on #6b635b bold
-b #323345
-c #4e6356
-d #4e6356 bold
-e #4e6356 on #252536
-f #5b4e74 bold
-g #5b5e73
-h #5b5e73 on #1c1c2b bold
-i #5b5e73 on #252536
-j #5b5e73 on #252536 bold
-k #6b635b on #252536 bold
-l blue bold
-m blue on surface
-n dim
-o dim on panel
-p green
-q green bold
-r green on panel bold
-s hover
-t hover on #1c1c2b
-u hover on #252536
-v ink on green bold
-w ink on mauve bold
-x line
-y on #1c1c2b
-z on #252536
-A on #6b635b
-B on green
-C on mauve
-D on panel
-E on surface
-F on surface bold
-G yellow on surface bold
+  space more   q close   tab next   t resume   o task   D drop                   j k move  ctrl+d ctrl+u scroll  / find
+--- looks
+nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrjrjjjjrjjjrndnddndndddddddn
+.f..fff.fff.fff.ffffff.ff.fff.ffffff...............................................................cccc.cc.c.cc..psp.pqp
+.e.eeeee.k.e.eeeee.k.c.ccc.k.c.cc..................................................................ccccc.c.cccc.ccccccc.
+ngngggggnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpssspppppppppppn
+ee.ffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.kk.aaaa.aaaaa.aaaa.aaaaaaa.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+e.aaaaa......................................e.k.......................................................................k
+e.....................................cccccc.e.k.......................................................................k
+e.aaaaa......................................e.k.......................................................................k
+e...f...................................cccc.e.k.......................................................................k
+e.aaaaa.aaa.aaaaaaaaaa.......................e.k.......................................................................k
+e..................................c.ccccccc.e.k.......................................................................k
+e................................c.ccccccccc.e.k.......................................................................k
+epbpqqqqqppppppppppppppppppppppppppppppppppppe.k.......................................................................k
+e.aaaaaaa..a.................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+e.aaaaaaa..a.aaaa............................e.k.......................................................................k
+e.....................................ccc.cc.e.k.......................................................................k
+e.aaaa.......................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+e............................................e.k.......................................................................k
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+.lhlhhhhlhlhhhhlhhhhhhhl..mimiiiimiimiiimiiiiim.........................................................................
+........................................................................................................................
+npsssssppppppnpspppppppnpsssppppppnpsppppppppnpsppppppnpsppppppnnnnnnnnnnnnnnnnnndndnddddnnddddddnddddddnddddddnndnddddn
+
+a blue bold
+b blue on surface
+c dim
+d dim on panel
+e green
+f green bold
+g green on panel bold
+h ink on green bold
+i ink on mauve bold
+j ink on yellow bold
+k line
+l on green
+m on mauve
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s yellow on surface bold

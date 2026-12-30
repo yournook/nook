@@ -35,7 +35,8 @@ fn notice(app: &App) -> Option<Notice<'_>> {
     let no_link = { spaces.iter() }.find(has_no_link);
     let no_link = no_link.map(|space| Notice::NoLink(space));
     let stop = { spaces.iter() }.find_map(|space| Some(Notice::Stop(space, space.live.stop()?)));
-    let issues = agree_view::has_news(app).then_some(Notice::Issues);
+    // What is open in place of the board is not about them.
+    let issues = (app.shows_the_board() && agree_view::has_news(app)).then_some(Notice::Issues);
     { no_link.or(app.waits.map(Notice::Waits)) }
         .or(stop)
         .or(issues)

@@ -1,78 +1,73 @@
  app                                                 1 need you  0 of 4 running
- ┏━ 1 of 1  Task number 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 3m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ! gates ─ ? you ─ · PR                                           ┃
- ┃ ! stopped  the branch was rewritten · the check "test" was interrupted by… ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ the branch was rewritten                                                 │┃
- ┃│   0f3c5a7 Keep the limit of the user (Ada)                               │┃
- ┃│ not in the branch anymore                                                │┃
- ┃│   6f3c5a7 Keep the limit of the user (Ada)                               │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ Nook does not know for sure what stopped it  the check "test" was int… │┃
- ┃│   log of test                                                            │┃
- ┃╰───────────────────────────────────────────────────────── ↑ 2  ↓ 10 more ─╯┃
- ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
- ┃│ Nook does not know for sure what stopped it: the check "test" was        │┃
- ┃│ interrupted by the user                                                  │┃
- ┃│ test login_works ... ok                                                  │┃
- ┃│                                                                          │┃
- ┃│ error: test failed, to rerun pass `--lib`                                │┃
- ┃╰─ all looked at  then  t resume ─────────────────────────────── 4-6 of 6 ─╯┃
- ┃                                                                            ┃
- ┃  then  t resume   space more   q close   i talk   T retry   c recheck      ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   t resume   i talk…   T retry   n new
---- looks
-lbbbllllllllllllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
-.tt.u.uu.u..uuuu.uuuuuu.uu.tttttttttttttttttttttttttttt.gggg.gg.g.gg.trBrtrsrtt.
-mt.i.iiiii.k.u.uuuuu.k.x.xxx.k.g.gg...........................................tm
-.tpvpvvvvvvvppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppt.
-.ttt.uuuu.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-.tt.xxx.xxxxxx.xxx.xxxxxxxxx.................................................tt.
-.tt..........................................................................tt.
-.tt.uuu.uu.uuu.uuuuuu.uuuuuuu................................................tt.
-.tt..........................................................................tt.
-.tt.xxxx.xx..ww..g.gg.g......................................................tt.
-.ttrArBBBBrBBBBrBBBrBBBBrBBBrBBBBrBBBBrBBBBBBBrBBrrhhhrhhhhhrhhhhhhrhhhrhhhhrtt.
-.ttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtt.
-.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.g.g..g.gg.gggg.ttt.
-.tkk.eee.ee.eeeee.eeeeeeee.eeeeee.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
-.tkoyyyyoyyyyoyyyoyyyyoyyyoyyyyoyyyyoyyyyyyyoyyyoyyyoyyyyyoyyyyyyoyyyooooooookt.
-.tkoyyyyyyyyyyyoyyoyyyoyyyyooooooooooooooooooooooooooooooooooooooooooooooooookt.
-.tk..........................................................................kt.
-.tk..........................................................................kt.
-.tk.tttttt.tttt.ttttttt.tt.ttttt.tttt.ttttttt................................kt.
-.tkk.ggg.gggggg.gg..ffff..x........kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.ggg.gg.g.kkt.
-.t............................................................................t.
-.tppqqqqppzppppppppprBBBBBrrrrrrprBrrrrrrrprBrrrrrrprBrrrrrrrprBrrrrrrrrrpppppt.
-.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-lmdddddmccccmlmdddddmccccmlmdmccccccmlmdmcccccmlmdmcccccmlmdmcccmlllllllllllllll
+ 1 of 1  Task number 12                                    task 12 · 3m   ?   ✕
+ ✓ agent ─ ! gates ─ ? you ─ · PR    t lets the agent go on in its conversation
+ ! stopped  the branch was rewritten · the check "test" was interrupted by the…
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│ the branch was rewritten                                                     │
+│   0f3c5a7 Keep the limit of the user (Ada)                                   │
+│ not in the branch anymore                                                    │
+│   6f3c5a7 Keep the limit of the user (Ada)                                   │
+│ look at  ━━  1 of 1                                                          │
+│ ▸ Nook does not know for sure what stopped it  the check "test" was interru… │
+│   log of test                                                                │
+╰───────────────────────────────────────────────────────────── ↑ 2  ↓ 10 more ─╯
+╭─ log of test, standard output ───────────────────────────────────────────────╮
+│ Nook does not know for sure what stopped it: the check "test" was            │
+│ interrupted by the user                                                      │
+│ test login_is_limited ... ok                                                 │
+│ test export_has_a_header ... FAILED                                          │
+│ test login_works ... ok                                                      │
+│                                                                              │
+│ error: test failed, to rerun pass `--lib`                                    │
+╰─ all looked at  then  t resume ─────────────────────────────────── 2-6 of 6 ─╯
 
-a #191927 on #6b635b bold
-b #5b5e73 on #1c1c2b bold
-c #5b5e73 on #252536
-d #6b635b on #252536 bold
-e blue bold
-f bold
-g dim
-h dim on surface
-i green
-j hover on #1c1c2b
-k line
-l on #1c1c2b
-m on #252536
-n on #6b635b
-o on note
-p on panel
-q on panel bold
-r on surface
-s on surface bold
-t red
-u red bold
-v red on panel bold
-w yellow
-x yellow bold
-y yellow on note bold
-z yellow on panel bold
-A yellow on surface
-B yellow on surface bold
+  then  t resume   space more   q close   i talk   T retry   c recheck
+--- looks
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjngnggggngggnjdjddjdjdddddddj
+.p.pp.p..pppp.pppppp.pp....................................cccc.cc.c.cc..lwl.lml
+.f.fffff.h.p.ppppp.h.s.sss.h.c.cc....c.cccc.ccc.ccccc.cc.cc.cc.ccc.cccccccccccc.
+jqjqqqqqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+oo.pppp.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+o.sss.ssssss.sss.sssssssss.....................................................o
+o..............................................................................o
+o.ppp.pp.ppp.pppppp.ppppppp....................................................o
+o..............................................................................o
+o.ssss.ss..rr..c.cc.c..........................................................o
+olvlwwwwlwwwwlwwwlwwwwlwwwlwwwwlwwwwlwwwwwwwlwwlleeeleeeeeleeeeeeleeeleeeeeeeelo
+ollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllo
+oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.c.c..c.cc.cccc.oo
+hh.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+hittttittttitttittttitttittttittttitttttttitttitttitttttittttttitttiiiiiiiiiiiih
+hitttttttttttittitttittttiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
+h..............................................................................h
+h.oooo.ooooooooooooooooooo.ooo.oooooo..........................................h
+h..............................................................................h
+h..............................................................................h
+h.oooooo.oooo.ooooooo.oo.ooooo.oooo.ooooooo....................................h
+hh.ccc.cccccc.cc..bbbb..s........hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.ccc.cc.c.hh
+................................................................................
+jjkkkkjjujjjjjjjjjlwwwwwlllllljlwllllllljlwlllllljlwllllllljlwllllllllljjjjjjjjj
+
+a blue bold
+b bold
+c dim
+d dim on panel
+e dim on surface
+f green
+g ink on yellow bold
+h line
+i on note
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q red on panel bold
+r yellow
+s yellow bold
+t yellow on note bold
+u yellow on panel bold
+v yellow on surface
+w yellow on surface bold

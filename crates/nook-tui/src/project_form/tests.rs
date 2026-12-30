@@ -280,6 +280,33 @@ fn the_rename_dialog_has_the_name_and_not_the_label_and_a_path_below() {
 }
 
 #[test]
+fn the_arrows_move_in_the_name_while_it_has_the_keys() {
+    let mut app = about('e');
+    let name = written(&app);
+    for code in [KeyCode::Left, KeyCode::Left, KeyCode::Right] {
+        press(&mut app, code);
+    }
+    type_keys(&mut app, "x");
+    let (before, last) = name.split_at(name.len() - 1);
+    assert_eq!(written(&app), format!("{before}x{last}"));
+}
+
+/// The lines that the dialog can do without leave it only while there is no room for them.
+#[test]
+fn the_dialog_of_a_project_has_the_whole_height_until_all_of_it_fits() {
+    let rows = |height| {
+        let mut app = about('e');
+        let screen = text(&render(&mut app, 120, height));
+        let row = |part: &str| screen.lines().position(|line| line.contains(part)).unwrap();
+        row(&format!("╰{}╯", "─".repeat(62))) - row("─ Project app ─") + 1
+    };
+    let whole = rows(40);
+    for height in 12..=24 {
+        assert_eq!(rows(height), whole.min(height.into()), "{height}");
+    }
+}
+
+#[test]
 fn a_name_that_is_refused_shows_why_and_the_same_name_just_closes() {
     let mut app = about('e');
     for _ in 0..3 {

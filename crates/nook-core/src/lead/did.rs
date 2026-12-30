@@ -191,7 +191,12 @@ mod tests {
         record.keep_did(did(1, 1, "a", 7));
         record.keep_did(did(2, 1, "a", 8));
         record.keep_did(did(3, 1, "a", 9));
+        assert!(record.is_new(at(1)), "nobody has looked");
         record.see_did(at(2));
+        assert_eq!(
+            [1, 2, 3].map(|it| record.is_new(at(it))),
+            [false, false, true]
+        );
         let seen = [("1 a #7", false), ("1 a #8", false), ("1 a #9", true)];
         assert_eq!(texts(&record.all_did(1)), seen);
         assert_eq!(record.all_did(1)[2].at, at(3));

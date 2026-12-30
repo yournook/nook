@@ -1,3 +1,5 @@
+use std::fs;
+
 use nook_agent::{Kind, Limit, LimitKind, Report};
 use nook_test_support::{CountedIssue, FakeGitHub};
 use tokio::time::timeout;
@@ -390,6 +392,20 @@ async fn what_keeps_nook_from_beginning_a_conversation_is_in_the_status() {
 
 /// The lead is not given the text of one that is too long, and cannot name it in a list.
 /// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
+async fn nobody_is_woken_while_nook_cannot_read_what_the_lead_was_told() {
+    let (it, _github) = with(FromIssues::Suggest, &TWO).await;
+    let run = wakes(&it).await;
+    leaves_out(&it, &run, &[3, 4]).await;
+    exits(&it, &run).await;
+    let file = it.app.nook.lead_woken(&it.lead, 1);
+    fs::write(&file, "{").unwrap();
+    wakes_nobody(&it).await;
+    let says = troubles(&it).join("\n");
+    let expected = "Nook cannot look now for what is new: could not read ";
+    assert!(says.starts_with(expected), "{says}");
+}
+
 #[tokio::test]
 async fn an_issue_that_no_list_names_does_not_wake_the_lead_for_ever() {
     let long = CountedIssue {

@@ -151,6 +151,9 @@ fn the_marks_of_other_reasons_stay_and_a_file_that_nobody_understands_is_no_empt
     }
     let names: Vec<_> = read_marks(&file).unwrap().into_keys().collect();
     assert_eq!(names, ["issues", "stopped"]);
+    let directory = home.path().join("lead");
+    let error = read_marks(&directory).unwrap_err().to_string();
+    assert!(error.starts_with("could not read "), "{error}");
     fs::write(&file, "{").unwrap();
     let error = read_marks(&file).unwrap_err().to_string();
     assert!(error.contains("woken.json"), "{error}");

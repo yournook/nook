@@ -1,5 +1,5 @@
  app                                                 6 need you  4 of 4 running
- ? 3 issues wait for you · all read 40s ago                A look   S read now
+ ? 3 issues wait                                                        A look
  Needs you 6
  ▌? 18  Add rate limiting to the login e… Specs are app… +4 · issue: closed 12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
@@ -24,7 +24,7 @@
   space keys   enter open   i talk…   n new   o task
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjniniiiiniiinjfjffjfjfffffffj
-.r.r.rrrrrr.rrrr.rrr.rrr.d.ddd.dddd.ddd.ddd...............ltllllll.ltllllllllll.
+.r.r.rrrrrr.rrrr.......................................................ltllllll.
 .rrrrr.rrr.d....................................................................
 lstlggllmmmlmmmmlmmmmmmmmlmmlmmmlmmmmmlmmlssssslssslsssslsslslsssssslsssssslgggl
 ..r.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.qqqqq.qqqqqq.qqqqqqq.qqqq.qqqq.qq.ddd.

@@ -1,5 +1,5 @@
  on build · app                  6 need you  4 of 4 running
- ? 3 issues wait for you · all read …  A look   S read now
+ ? 3 issues wait                                    A look
  Needs you 6
  ▌? 18  Add rate limiting to t… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
@@ -24,7 +24,7 @@
   space keys   enter open   i talk…   n new   o task
 --- looks
 pggpbbbbbpgpqqqppppppppppppppppptmtmmmmtmmmtpgpggpgpgggggggp
-.v.v.vvvvvv.vvvv.vvv.vvv.e.eee.eeee.e.ryrrrrrr.ryrrrrrrrrrr.
+.v.v.vvvvvv.vvvv...................................ryrrrrrr.
 .vvvvv.vvv.e................................................
 rxyrhhrrsssrssssrssssssssrssrssrxxxxxrxxxrxxxxxxxxrxrxxrhhhr
 ..v.ee..dddddddddd.ddd.ddd.dddd.uuuuu.uuuuuu.uuuuuuu.uu.eee.

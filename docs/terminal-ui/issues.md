@@ -42,7 +42,7 @@ What happens on GitHub decides about the task:
 
 `nook status <task-id>` shows the change as `issue now`, the details have it under `the issue changed`, and [the card](board.md#the-marks-on-a-card) says it in a few words, such as `issue: closed`.
 
-While `sync` is on, the second row of the board says when the issues were read last, or why not. If they were read but Git is [too old](../install.md#where-it-runs) for a task, it says that. `S` reads them now.
+If the issues could not be read, the second row of the board says why, and when they were read last. If Git is [too old](../install.md#where-it-runs) for a task, it says that. `S` reads them now, and says when it is done.
 
 - Without `label`, it is `nook`. Where both files have a key, the one of the repository counts.
 - **Only the issues of an owner, a member, or a collaborator of the repository get a task on their own.** Anyone can write an issue in a public repository, and the agent does what it says. Any other waits until you [agree to its text](#an-issue-of-somebody-else), also with the label.
@@ -131,7 +131,7 @@ It prints the title and the text that the agent would get, and asks. Only `y` or
 
 ### The issues that wait for you
 
-`? 3 issues wait for you` in the second row of the board counts the issues of others that need your agreement, and the circles. `A` lists them. `enter` on an issue reads it on GitHub and shows who wrote it and its whole text.
+`? 3 issues wait` in the second row of the board counts the issues of others that need your agreement, and the circles. `A` lists them. `enter` on an issue reads it on GitHub and shows who wrote it and its whole text.
 
 | Key | What it does |
 | --- | --- |

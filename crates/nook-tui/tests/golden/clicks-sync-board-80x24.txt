@@ -1,67 +1,65 @@
 .aaa............................................................................
-..........................................................bbbbbbbb.cccccccccccc.
+.......................................................................bbbbbbbb.
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
 llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
-qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 ................................................................................
-.rrrrrrrrrrrr.ssssssssssss.ttttttttt.uuuuuuu.ssssssss...........................
+.qqqqqqqqqqqq.rrrrrrrrrrrr.sssssssss.ttttttt.rrrrrrrr...........................
 
 a click: projects have keys: true
   wheel: 
 b click: issues that wait list at 0
   wheel: 
-c click: bottom Message("Reading the issues…"); asks for ["Sync"]
+c click: 
+  wheel: chosen Some(TaskId(16))
+d click: details of 18; pane List; item None; text from None
+  wheel: chosen Some(TaskId(16))
+e click: chosen Some(TaskId(16))
+  wheel: chosen Some(TaskId(16))
+f click: chosen Some(TaskId(14))
+  wheel: chosen Some(TaskId(16))
+g click: chosen Some(TaskId(12))
+  wheel: chosen Some(TaskId(16))
+h click: chosen Some(TaskId(17))
+  wheel: chosen Some(TaskId(16))
+i click: chosen Some(TaskId(15))
+  wheel: chosen Some(TaskId(16))
+j click: chosen Some(TaskId(22))
+  wheel: chosen Some(TaskId(16))
+k click: chosen Some(TaskId(21))
+  wheel: chosen Some(TaskId(16))
+l click: chosen Some(TaskId(20))
+  wheel: chosen Some(TaskId(16))
+m click: chosen Some(TaskId(19))
+  wheel: chosen Some(TaskId(16))
+n click: chosen Some(TaskId(23))
+  wheel: chosen Some(TaskId(16))
+o click: chosen Some(TaskId(11))
+  wheel: chosen Some(TaskId(16))
+p click: chosen Some(TaskId(10))
+  wheel: chosen Some(TaskId(16))
+q click: menu Some(0)
   wheel: 
-d click: 
-  wheel: chosen Some(TaskId(16))
-e click: details of 18; pane List; item None; text from None
-  wheel: chosen Some(TaskId(16))
-f click: chosen Some(TaskId(16))
-  wheel: chosen Some(TaskId(16))
-g click: chosen Some(TaskId(14))
-  wheel: chosen Some(TaskId(16))
-h click: chosen Some(TaskId(12))
-  wheel: chosen Some(TaskId(16))
-i click: chosen Some(TaskId(17))
-  wheel: chosen Some(TaskId(16))
-j click: chosen Some(TaskId(15))
-  wheel: chosen Some(TaskId(16))
-k click: chosen Some(TaskId(22))
-  wheel: chosen Some(TaskId(16))
-l click: chosen Some(TaskId(21))
-  wheel: chosen Some(TaskId(16))
-m click: chosen Some(TaskId(20))
-  wheel: chosen Some(TaskId(16))
-n click: chosen Some(TaskId(19))
-  wheel: chosen Some(TaskId(16))
-o click: chosen Some(TaskId(23))
-  wheel: chosen Some(TaskId(16))
-p click: chosen Some(TaskId(11))
-  wheel: chosen Some(TaskId(16))
-q click: chosen Some(TaskId(10))
-  wheel: chosen Some(TaskId(16))
-r click: menu Some(0)
+r click: details of 18; pane List; item None; text from None
   wheel: 
-s click: details of 18; pane List; item None; text from None
+s click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(18) }), shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")) }), leaves: false })
   wheel: 
-t click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(18) }), shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")) }), leaves: false })
-  wheel: 
-u click: form Some(New); asks for ["Agents"]
+t click: form Some(New); asks for ["Agents"]
   wheel: 

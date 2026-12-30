@@ -23,7 +23,7 @@ enum Notice<'a> {
     /// The daemon has not answered for this long.
     Waits(Duration),
     Stop(&'a Space, &'a Stop),
-    /// How far the issues are read.
+    /// The issues that wait, or why they are not read.
     Issues,
 }
 
@@ -35,8 +35,7 @@ fn notice(app: &App) -> Option<Notice<'_>> {
     let no_link = { spaces.iter() }.find(has_no_link);
     let no_link = no_link.map(|space| Notice::NoLink(space));
     let stop = { spaces.iter() }.find_map(|space| Some(Notice::Stop(space, space.live.stop()?)));
-    let reads_issues = app.space_with_issues().live.issues().is_some();
-    let issues = reads_issues.then_some(Notice::Issues);
+    let issues = agree_view::has_news(app).then_some(Notice::Issues);
     { no_link.or(app.waits.map(Notice::Waits)) }
         .or(stop)
         .or(issues)

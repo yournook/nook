@@ -217,31 +217,14 @@ fn group_with(all: [Option<u64>; 3]) -> App {
 #[test]
 fn the_board_of_a_group_says_first_in_which_project_an_issue_waits() {
     for (all, api_fails, says) in [
-        (
-            [Some(0), Some(0), Some(1)],
-            true,
-            "? 1 issue waits for you in web · all read 40s ago",
-        ),
-        (
-            [Some(1), Some(0), Some(1)],
-            true,
-            "? 1 issue waits for you in app · all read 40s ago",
-        ),
+        ([Some(0), Some(0), Some(1)], true, "? 1 issue waits in web"),
+        ([Some(1), Some(0), Some(1)], true, "? 1 issue waits in app"),
         (
             [Some(0), Some(0), None],
             true,
             "! issues in api last read 40s ago: no gh",
         ),
-        (
-            [None, Some(0), Some(0)],
-            false,
-            "issues in api read 40s ago",
-        ),
-        (
-            [None, None, Some(3)],
-            false,
-            "? 3 issues wait for you in web",
-        ),
+        ([None, None, Some(3)], false, "? 3 issues wait in web"),
     ] {
         let mut app = group_with(all);
         if api_fails {
@@ -258,7 +241,7 @@ fn the_board_of_a_group_says_first_in_which_project_an_issue_waits() {
     let issues = Some(no_tasks("Git is too old"));
     app.daemon(2, Update::Message(Response::IssueSync { issues }));
     let shown = screen(&mut app, WIDE);
-    let says = "! issues in api read 40s ago, but none gets a task: Git is too old";
+    let says = "! no issue in api gets a task: Git is too old";
     assert!(shown.contains(says), "{shown}");
     let shown = screen(&mut group_with([None, None, None]), WIDE);
     assert!(!shown.contains("S read now"), "{shown}");
@@ -298,7 +281,7 @@ fn second_row(issues: IssueSync, width: u16) -> String {
 }
 
 #[test]
-fn the_board_says_when_the_issues_were_read_or_why_not_and_how_many_wait() {
+fn the_board_says_how_many_issues_wait_and_what_is_wrong_and_otherwise_nothing() {
     let one = || vec![left_out(53, "A", true)];
     let quiet = |last_read, problem: Option<&str>| IssueSync {
         last_read,
@@ -306,69 +289,57 @@ fn the_board_says_when_the_issues_were_read_or_why_not_and_how_many_wait() {
         ..sync(vec![], &[])
     };
     let read = sync(vec![], &[]).last_read;
-    for (issues, says) in [
-        (quiet(read, None), "issues read 40s ago"),
-        (quiet(None, None), "issues not read yet"),
-        (quiet(None, Some("no gh")), "! issues not read: no gh"),
+    let also = |problem: &str| IssueSync {
+        problem: Some(problem.to_owned()),
+        ..sync(one(), &[])
+    };
+    for (issues, says, key) in [
+        (quiet(None, Some("no gh")), "! issues not read: no gh", "S"),
         (
             quiet(read, Some("no\ngh")),
             "! issues last read 40s ago: no gh",
+            "S",
         ),
-        (
-            no_tasks("old\nGit"),
-            "! issues read 40s ago, but none gets a task: old Git",
-        ),
+        (no_tasks("old\nGit"), "! no issue gets a task: old Git", "S"),
         (
             IssueSync {
                 problem: Some("no gh".to_owned()),
                 ..no_tasks("old Git")
             },
             "! issues last read 40s ago: no gh",
+            "S",
         ),
+        (sync(one(), &[]), "? 1 issue waits", "A"),
+        (sync(vec![], &["#1 needs #1"]), "? 1 issue waits", "A"),
+        (sync_of_three(), "? 3 issues wait", "A"),
         (
-            sync(one(), &[]),
-            "? 1 issue waits for you · all read 40s ago",
-        ),
-        (
-            sync(vec![], &["#1 needs #1"]),
-            "? 1 issue waits for you · all read 40s ago",
-        ),
-        (
-            sync_of_three(),
-            "? 3 issues wait for you · all read 40s ago",
-        ),
-        // What waits without a person is not counted.
-        (
-            sync(vec![left_out(7, "A", false)], &[]),
-            "issues read 40s ago",
+            also("no gh"),
+            "? 1 issue waits  ! issues last read 40s ago: no gh",
+            "A",
         ),
     ] {
         let row = second_row(issues, 80);
-        let (said, keys) = row.split_once("   ").unwrap();
+        let (said, button) = row.split_once("   ").unwrap();
         assert_eq!(said, says);
-        let has_look = says.starts_with('?');
-        let expected = if has_look {
-            "A look   S read now"
-        } else {
-            "S read now"
-        };
-        assert_eq!(keys.trim(), expected);
+        let name = if key == "A" { "look" } else { "read now" };
+        assert_eq!(button.trim(), format!("{key} {name}"));
+    }
+    // What waits without a person is no news, and neither is that the issues were read.
+    for issues in [
+        quiet(read, None),
+        quiet(None, None),
+        sync(vec![left_out(7, "A", false)], &[]),
+    ] {
+        assert_eq!(second_row(issues, 80), "");
     }
 }
 
 #[test]
-fn the_keys_go_before_what_waits_is_cut() {
-    // The text has 23 columns, the keys with the cell between them have 22, and one cell is
-    // before the keys and at each side of the row.
-    let waits = "? 3 issues wait for you";
+fn the_key_goes_before_what_waits_is_cut() {
+    // The text has 15 columns, the key 8, and one cell is between them and at each side.
     let at = |width| second_row(sync_of_three(), width);
-    let all = at(48);
-    assert!(
-        all.starts_with(waits) && all.ends_with("S read now"),
-        "{all}"
-    );
-    let few = at(47);
-    assert!(few.starts_with(waits) && !few.contains("read now"), "{few}");
+    assert_eq!(at(26), "? 3 issues wait  A look");
+    assert_eq!(at(25), "? 3 issues wait");
 }
 
 #[test]
@@ -381,17 +352,17 @@ fn nothing_is_said_while_the_setting_is_off_and_a_lost_connection_matters_more()
         assert_eq!(screen(&mut app, size), before);
         tell_sync(&mut app, Some(sync_of_three()));
         let with_line = screen(&mut app, size);
-        assert!(with_line.contains("3 issues wait for you"), "{with_line}");
+        assert!(with_line.contains("3 issues wait"), "{with_line}");
         // The list begins below the line, and nothing of it is covered.
         assert!(with_line.contains("Needs you"), "{with_line}");
         from_daemon(&mut app, Update::Lost("gone".to_owned()));
         let lost = screen(&mut app, size);
         assert!(lost.contains("Connection lost"), "{lost}");
-        assert!(!lost.contains("wait for you"), "{lost}");
+        assert!(!lost.contains("issues wait"), "{lost}");
 
         let mut app = synced(Scheme::Plain, size);
         tell_sync(&mut app, None);
-        assert!(!screen(&mut app, size).contains("wait for you"));
+        assert!(!screen(&mut app, size).contains("issues wait"));
         for key in ["A", "S"] {
             type_keys(&mut app, key);
             let said = screen(&mut app, size);
@@ -413,8 +384,8 @@ fn the_line_has_keys_only_where_they_work() {
         let mut app = synced(Scheme::Plain, WIDE);
         type_keys(&mut app, keys);
         let shown = screen(&mut app, WIDE);
-        assert!(shown.contains("3 issues wait for you"), "{keys}: {shown}");
-        assert_eq!(shown.contains("S read now"), has_keys, "{keys}: {shown}");
+        assert!(shown.contains("3 issues wait"), "{keys}: {shown}");
+        assert_eq!(shown.contains("A look"), has_keys, "{keys}: {shown}");
     }
 }
 

@@ -144,10 +144,10 @@ A chosen row of a list has the background `surface` over its whole width. In the
 - **What is only sometimes so.** `urgent`, `1 waits for this`, and `issue: closed` are in the row of the reason: before it for a task in the queue, and after it otherwise. The words get shorter, `1 waits`, and are left out if the reason would keep fewer than 10 cells. `before` and `after` take the place of the age, because in a queue of 15 cells they would push out the reason.
 - **Quiet.** After a minute without output or an operation, ` · quiet 4m` follows the reason of a card in Working, in the same `dim`, because it is no warning. If there is no room, the text before it is cut: `the agen… · quiet 4m`.
 - **Waits for you.** A conversation in which the agent waits is a card of Needs you: the mark `?` and the reason `waits for you`, all in `yellow`.
-- **The sync in the second row.** The background is `ground`. `? 3 issues wait for you` is bold `yellow`, and the rest is `dim`: `all read 40s ago`. If the issues could not be read, it is `red` after `!`, with the reason. The buttons `A look` and `S read now` are at the right end while the board has the keys, and go first if there is no room. A lost connection and a stopped project take the row in its place, and without `sync` the row is not there:
+- **The issues in the second row.** The row is there only while an issue waits for you or something is wrong. The background is `ground`. `? 3 issues wait` is bold `yellow`. If the issues could not be read, or none gets a task, that is `red` after `!`, with the reason. At the right end is one button while the board has the keys, `A look`, or `S read now` if no issue waits. It goes first if there is no room. A lost connection and a stopped project take the row in its place:
 
   ```
-   ? 3 issues wait for you · all read 40s ago                A look   S read now
+   ? 3 issues wait                                                       A look
    ! issues last read 4m ago: gh: could not resolve host             S read now
   ```
 

@@ -1,5 +1,5 @@
  app                                                 6 need you  4 of 4 running
- ? 3 issues wait for you · all read 40s ago                A look   S read now
+ ? 3 issues wait                                                        A look
  Needs you 6
  ▌? 18  Add rate limiting to the login e… Specs are app… +4 · issue: closed 12m
   ╭─ issue #53 ────────────────────────────────────────────────────────── ✕ ─╮m
@@ -24,7 +24,7 @@
   space keys   enter open   i talk…   n new   o task
 --- looks
 mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqjqjjjjqjjjqmdmddmdmdddddddm
-.s.s.ssssss.ssss.sss.sss.b.bbb.bbbb.bbb.bbb...............ovoooooo.ovoooooooooo.
+.s.s.ssssss.ssss.......................................................ovoooooo.
 .sssss.sss.b....................................................................
 ouvoeeoopppoppppoppppppppoppopppopppppoppouuuuuouuuouuuuouuououuuuuuouuuuuuoeeeo
 ..ggmhhhhhmhhhmggggggggggggggggggggggggggggggggggggggggggggggggggggggggggopoggb.

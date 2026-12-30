@@ -1,5 +1,5 @@
  app                                                                                         6 need you  4 of 4 running
-                     │ ? 3 issues wait for you · all read 40s ago                                  A look   S read now
+                     │ ? 3 issues wait                                                                          A look
   Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
 ▌ 1 app              │  · 23        1m     ⠋ 22              0s   ┏ ? 18                   12m ┓   ✓ 11            5h
@@ -34,7 +34,7 @@
   space keys   enter open   i talk…   n new   o task
 --- looks
 pqqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
-.....................n.x.x.xxxxxx.xxxx.xxx.xxx.f.fff.ffff.fff.fff.................................rzrrrrrr.rzrrrrrrrrrr.
+.....................n.x.x.xxxxxx.xxxx.........................................................................rzrrrrrr.
 ..oooooooo...........n.gggggg.........g...bbbbbbb..............b...xxxxx.xxx..................x...kkkkk..............k..
 .....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaaaaaaa...wwwwwwwwwwwwwwwwwwwwwwwwwwww...jjjjjjjjjjjjjjjjjjjj..
 irirsssrrrrrrrrrrrrrrn..g.ff........ff.....b.ff..............ff...yrzriirrrrrrrrrrrrrrrrrrriiiry...k.ff............ff...

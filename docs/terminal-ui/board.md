@@ -11,7 +11,7 @@ The tasks are in four groups.
 
 From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board, and `v` [lists it](closed-tasks.md).
 
-If the project is [stopped](projects.md#stopping), the second row says so after `■`, with the reason and the keys that start it again. Otherwise, if Nook reads [the issues with a label](issues.md#tasks-from-a-label), the row says when it did so last, or why it could not, and how many of them [wait for you](issues.md#the-issues-that-wait-for-you).
+If the project is [stopped](projects.md#stopping), the second row says so after `■`, with the reason and the keys that start it again. Otherwise, if Nook reads [the issues with a label](issues.md#tasks-from-a-label), the row says how many of them [wait for you](issues.md#the-issues-that-wait-for-you), and why it could not read them. If there is nothing of this to say, the row is not there.
 
 ### A task that waits for others
 

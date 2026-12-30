@@ -14,13 +14,13 @@
 #
 # `keep` chooses the mutants to try. The directory NOW has the list of all mutants in
 # mutants.txt, and BEFORE is what an earlier run left in mutants-result/, if there is one. A
-# mutant that was noticed then, or that did not build, is not tried again if only tests have
-# changed since, and if each of the tests of then is still there. So nobody waits an hour for
-# hundreds of mutants after adding a test for one. If a test is changed so that it no longer
-# notices a mutant, that is not seen. `keep` writes these lists into NOW:
-# - to-try.txt has the mutants to try, which are all of them if anything else has changed.
+# mutant that was noticed then, or that did not build, is not tried again if lines were added
+# to files with tests since, and nothing else has changed. So nobody waits an hour for hundreds
+# of mutants after adding a test for one, and a test that notices less is always seen. `keep`
+# writes these lists into NOW:
+# - to-try.txt has the mutants to try, which are all of them after any other change.
 # - caught.txt and unviable.txt have the others.
-# - source.txt and tests.txt say what the code and the tests are now.
+# - commit.txt has the commit that is checked out.
 #
 # `shards` prints the output `shards` of a job: the numbers of the shards for the mutants
 # in the file LIST, as a JSON array. It is empty if there are none.
@@ -55,39 +55,34 @@ most_shards=15
 most_to_choose=300
 
 # The files with nothing but tests and what they need.
-test_files='(^|/)(tests/.*|tests\.rs|[^/]*_tests\.rs)$'
+test_files='(^|/)tests(/|\.rs$)'
 
-# Prints what is not a test, as one line that is another one if any of it changes.
-source_now() {
-    git -c core.quotePath=false ls-tree -r HEAD |
-        awk -F '\t' -v tests="$test_files" '$2 !~ tests' | git hash-object --stdin
-}
-
-# Prints each test in the files with tests, as the file and its name.
-tests_now() {
-    git -c core.quotePath=false ls-files '*.rs' | { grep -E "$test_files" || true; } |
-        while IFS= read -r file; do
-            awk -v file="$file" '
-                /^[[:space:]]*#\[((tokio::)?test|test_case)[](]/ { is_test = 1 }
-                is_test && match($0, /fn [A-Za-z0-9_]+/) {
-                    print file, substr($0, RSTART + 3, RLENGTH - 3)
-                    is_test = 0
-                }' "$file"
-        done | sort
+# Whether lines were added to files with tests since the commit $1, and nothing else has changed.
+only_adds_tests() {
+    local changed deleted path
+    [[ $1 =~ ^[0-9a-f]{40,64}$ ]] || return 1
+    git cat-file -e "$1^{commit}" 2>/dev/null || git fetch -q --depth 1 origin "$1" || return 1
+    changed="$(git -c core.quotePath=false diff --no-ext-diff --no-textconv --no-renames --numstat "$1" HEAD)" || return 1
+    while IFS=$'\t' read -r _ deleted path; do
+        [ -n "$path" ] || continue
+        # A binary file has `-`.
+        [ "$deleted" = 0 ] && [[ $path =~ $test_files ]] || return 1
+    done <<< "$changed"
+    # Such a line can take away a test that is there, or a part of it.
+    changed="$(git diff --no-ext-diff --no-textconv --no-color "$1" HEAD)" || return 1
+    [[ ! $changed =~ $'\n+'[^$'\n']*(ignore|cfg|macro_rules|return) ]]
 }
 
 keep() {
     local now="$1" before="$2" list
-    source_now > "$now/source.txt"
-    tests_now > "$now/tests.txt"
+    git rev-parse HEAD > "$now/commit.txt"
     sort "$now/mutants.txt" > "$now/to-try.txt"
     : > "$now/caught.txt"
     : > "$now/unviable.txt"
-    for list in source tests caught unviable; do
+    for list in commit caught unviable; do
         [ -f "$before/$list.txt" ] || return 0
     done
-    cmp -s "$now/source.txt" "$before/source.txt" || return 0
-    [ -z "$(comm -13 "$now/tests.txt" "$before/tests.txt")" ] || return 0
+    only_adds_tests "$(cat "$before/commit.txt")" || return 0
     sort "$before/caught.txt" "$before/unviable.txt" | comm -23 "$now/to-try.txt" - > "$now/left.txt"
     if [ "$(wc -l < "$now/left.txt")" -le "$most_to_choose" ]; then
         for list in caught unviable; do
@@ -218,11 +213,11 @@ report() {
     done
     echo "|"
     if [ "$kept" -gt 0 ]; then
-        printf '\n%d of them were tried in an earlier run. Only tests were added since then.\n' "$kept"
+        printf '\n%d of them were tried in an earlier run. Only tests were added since.\n' "$kept"
     fi
-    if [ "$unchanged" = success ] && [ -f "$directory/mutants-list/source.txt" ]; then
+    if [ "$unchanged" = success ] && [ -f "$directory/mutants-list/commit.txt" ]; then
         mkdir -p "$directory/mutants-result"
-        cp "$directory/mutants-list/"{source,tests}.txt "$directory/mutants-result/"
+        cp "$directory/mutants-list/commit.txt" "$directory/mutants-result/"
         for list in caught unviable; do
             cp "$lists/$list" "$directory/mutants-result/$list.txt"
         done

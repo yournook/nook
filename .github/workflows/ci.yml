@@ -114,9 +114,10 @@ jobs:
           # The colors would be in the file.
           CARGO_TERM_COLOR: never
         run: mkdir mutants-list && scripts/mutants.sh 'HEAD^1' --list > mutants-list/mutants.txt
-      # The newest run that left something. If there is none, all mutants are tried.
+      # The newest run that left something. If there is none, all mutants are tried, and also if
+      # somebody runs the jobs again: a mutant can have been caught by chance.
       - name: Get what an earlier run found
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.run_attempt == 1
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

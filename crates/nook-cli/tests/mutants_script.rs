@@ -668,35 +668,51 @@ fn only_what_no_test_noticed_is_tried_again_if_only_tests_were_added() {
     assert_eq!(checkout.keep(&nothing), all);
 
     // What the first run leaves.
-    let before = checkout.lists(
-        "before",
-        &[("caught", &[THREE, "gone"]), ("unviable", &[ONE])],
-    );
-    for list in ["source.txt", "tests.txt"] {
-        let now = checkout.home.path().join("now").join(list);
-        fs::copy(now, before.join(list)).expect("the list should be copied");
-    }
+    let caught: (&str, &[&str]) = ("caught", &[THREE, "gone"]);
+    let before = checkout.lists("before", &[caught, ("unviable", &[ONE])]);
+    let commit = checkout.repo.head();
+    fs::write(before.join("commit.txt"), format!("{commit}\n")).expect("it should be written");
     let rest = [vec![TWO], vec![THREE], vec![ONE]];
     assert_eq!(checkout.keep(&before), rest);
 
     let tests = "crates/nook-core/src/old/tests.rs";
-    let both = "#[test]\nfn first() {}\n#[tokio::test]\nasync fn second() {}\n";
+    let both = "#[test]\nfn first() {}\n\n#[tokio::test]\nasync fn second() {}\n";
+    let third = "#[test]\nfn third() {}\n";
     for (path, text, expected) in [
-        (tests, format!("{both}#[test]\nfn third() {{}}\n"), &rest),
-        ("crates/nook-core/tests/all/main.rs", both.to_owned(), &rest),
-        // A test is gone, and it can have been the one that noticed a mutant.
+        (tests, format!("{both}{third}"), &rest),
+        (
+            "crates/nook-core/tests/all/main.rs",
+            third.to_owned(),
+            &rest,
+        ),
+        // Each of these can be why a test no longer notices a mutant.
+        (tests, both.replace("{}", "{ }"), &all),
         (tests, "#[test]\nfn first() {}\n".to_owned(), &all),
-        (tests, both.to_owned(), &rest),
+        (tests, format!("#[ignore]\n{both}"), &all),
+        (tests, format!("#[cfg(windows)]\n{both}"), &all),
+        // It is no test in spite of its name.
+        ("crates/nook-core/src/rust_tests.rs", third.to_owned(), &all),
         (
             "crates/nook-core/src/old.rs",
-            "fn new() {}\n".to_owned(),
+            "fn old() {}\nfn new() {}\n".to_owned(),
             &all,
         ),
+        ("Cargo.toml", "[workspace]\n".to_owned(), &all),
     ] {
+        checkout
+            .repo
+            .git(&["checkout", "-q", "-B", "change", &commit]);
         checkout.repo.write(path, &text);
         checkout.repo.commit("a change");
         assert_eq!(checkout.keep(&before), *expected, "{path}: {text}");
     }
+
+    // The commit of then is nowhere to be found.
+    checkout
+        .repo
+        .git(&["checkout", "-q", "-B", "change", &commit]);
+    fs::write(before.join("commit.txt"), "0".repeat(40)).expect("it should be written");
+    assert_eq!(checkout.keep(&before), all);
 }
 
 #[test]
@@ -710,13 +726,12 @@ fn the_report_counts_what_an_earlier_run_found_and_leaves_it_for_the_next_one() 
         (output.status.success(), stdout_of(&output))
     };
     let list = |to_try: &[&str]| {
-        let lists: [(&str, &[&str]); 6] = [
+        let lists: [(&str, &[&str]); 5] = [
             ("mutants", &[ONE, TWO, THREE]),
             ("to-try", to_try),
             ("caught", &[THREE]),
             ("unviable", &[ONE]),
-            ("source", &["the code"]),
-            ("tests", &["the tests"]),
+            ("commit", &["a commit"]),
         ];
         checkout.lists("results/mutants-list", &lists);
     };
@@ -755,8 +770,7 @@ fn the_report_counts_what_an_earlier_run_found_and_leaves_it_for_the_next_one() 
     );
     assert_eq!(left("caught.txt"), Some(format!("{TWO}\n{THREE}\n")));
     assert_eq!(left("unviable.txt"), Some(format!("{ONE}\n")));
-    assert_eq!(left("source.txt"), Some("the code\n".to_owned()));
-    assert_eq!(left("tests.txt"), Some("the tests\n".to_owned()));
+    assert_eq!(left("commit.txt"), Some("a commit\n".to_owned()));
 
     // Nothing is left to try, so the jobs for that did not run.
     fs::remove_dir_all(results.join("mutants-shard-0")).expect("it should be deleted");

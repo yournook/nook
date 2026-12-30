@@ -11,7 +11,7 @@ For a project of your own, read [The first task in your own project](first-task.
    cargo install --path crates/nook-cli --locked
    ```
 
-3. Install [cargo-nextest](https://nexte.st), which runs the tests of the gate `test`, in the version that `CARGO_NEXTEST_VERSION` names in [ci.yml](../.github/workflows/ci.yml). Without it, the gate fails and prints this command.
+3. Install [cargo-nextest](https://nexte.st), which runs the tests of the gate `test`, in the version that `CARGO_NEXTEST_VERSION` names in [ci.yml](../.github/workflows/ci.yml). Without it, the gate fails and prints this command. If a task changes only the code of `nook-cli`, `nook-client`, or `nook-tui`, the gate leaves out the unit tests of `nook-core`, which that cannot affect. CI always runs every test.
 
    ```sh
    cargo install cargo-nextest@<version> --locked

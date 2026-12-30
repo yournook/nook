@@ -29,6 +29,19 @@ if ! HOME="$unwritable_home" cargo nextest --version > /dev/null; then
     exit 1
 fi
 
+# Nook names the diff of the task to a gate. The unit tests of nook-core are half of the time, and
+# no code of the clients is in them, which a test in crates/nook-core/tests/repository_config.rs
+# keeps so. A Cargo.toml can change what others are built with, so it counts as something else.
+if [ $# = 0 ] && [ -n "${NOOK_DIFF:-}" ]; then
+    changed="$(sed -n 's/^diff --git //p' "$NOOK_DIFF")"
+    client='crates/nook-(cli|client|tui)/(src|tests)/[^ "]*'
+    others="$(grep -vE "^a/$client b/$client\$" <<< "$changed" || true)"
+    if [ -n "$changed" ] && [ -z "$others" ]; then
+        echo "Only nook-cli, nook-client, or nook-tui changed, so the unit tests of nook-core do not run."
+        set -- -E 'not (package(nook-core) and kind(lib))'
+    fi
+fi
+
 # - --config-file ignores a .config/nextest.toml, with which an agent could leave out
 #   tests or repeat those that fail.
 # - --no-fail-fast runs the other tests after one has failed, so that one run names all

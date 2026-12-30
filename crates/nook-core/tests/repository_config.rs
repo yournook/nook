@@ -377,6 +377,10 @@ fn no_client_depends_on_the_daemon() {
     for client in clients {
         assert_eq!(way_to(&all, client, &forbidden), None);
     }
+    // `scripts/test-with-unwritable-home.sh` leaves out the unit tests of nook-core for a change of
+    // these alone.
+    let of_the_core = ["nook-cli", "nook-client", "nook-tui"];
+    assert_eq!(way_to(&all, "nook-core", &of_the_core), None);
     let own = &all["nook-protocol"];
     for name in REACHES_THE_SYSTEM {
         assert!(!own.iter().any(|on| on == name), "nook-protocol has {name}");

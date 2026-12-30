@@ -827,6 +827,12 @@ fn with_much_beside_it(size: (u16, u16)) -> App {
 #[test]
 fn the_details_have_what_is_seldom_needed() {
     golden_of("details-more", &SIZES, with_much_beside_it);
+    golden_of("details-more-open", &SIZES, |size| {
+        let mut app = with_much_beside_it(size);
+        open_more(&mut app);
+        answer(&mut app, &named);
+        app
+    });
 }
 
 #[test]

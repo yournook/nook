@@ -17,7 +17,7 @@ cjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 ckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
 cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
 cllllllllllllllllllllllllllllllllllllllllllllc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
-cmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
 cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
 cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
 cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
@@ -31,7 +31,7 @@ cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
 cccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ........................................................................................................................
-.nnnnnnnnnnnn.aaaaaaaaa.ooooooooo.pppppppp.qqqqqqqqqq.rrrrrrrrrr........................................................
+.mmmmmmmmmmmm.aaaaaaaaa.nnnnnnnnn.oooooooo.pppppppppp.qqqqqqqqqq........................................................
 
 a click: no details
   wheel: 
@@ -57,15 +57,13 @@ k click: item Some(6); text from None
   wheel: item Some(2); text from None
 l click: item Some(7); text from None
   wheel: item Some(2); text from None
-m click: item Some(8); text from None
-  wheel: item Some(2); text from None
-n click: menu Some(0)
+m click: menu Some(0)
   wheel: 
-o click: form Some(Act(Merge, TaskId(12))); asks for ["MergePlan"]
+n click: form Some(Act(Merge, TaskId(12))); asks for ["MergePlan"]
   wheel: 
-p click: bottom Message("Starting a conversation about task 12."); asks for ["Talk"]
+o click: bottom Message("Starting a conversation about task 12."); asks for ["Talk"]
   wheel: 
-q click: bottom Done { text: "Opening PR #40 in the browser.", since: None }; asks for ["Open"]
+p click: bottom Done { text: "Opening PR #40 in the browser.", since: None }; asks for ["Open"]
   wheel: 
-r click: chosen Some(TaskId(18)); details of 18; item None; text from None
+q click: chosen Some(TaskId(18)); details of 18; item None; text from None
   wheel: 

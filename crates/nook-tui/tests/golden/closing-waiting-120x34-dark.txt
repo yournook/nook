@@ -9,9 +9,9 @@
 │ ▸ the pull request was closed without a m… │ │                                                                       │
 │ pull request  closed                       │ │                                                                       │
 │   #40 Task number 12                       │ │                                                                       │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

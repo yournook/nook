@@ -8,9 +8,9 @@
 │ look at  ━━  1 of 1                        │ │                                                                       │
 │ ▸ Nook does not know for sure what stoppe… │ │                                                                       │
 │   log of agent                             │ │                                                                       │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

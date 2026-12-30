@@ -8,9 +8,9 @@
 │ look at  ━━  1 of 1                                                          │
 │ ▸ the agent reached a limit of its plan  usage limit                         │
 │   log of agent                                                               │
-│ logs                                                                         │
-│   setup                                                                      │
-╰─────────────────────────────────────────────────────────────────── ↓ 1 more ─╯
+│ more                                                                         │
+│   logs                                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ log of agent, standard output ──────────────────────────────────────────────╮
 │ the agent reached a limit of its plan: usage limit                           │
 │ the output in /logs/agent.stdout                                             │
@@ -35,7 +35,7 @@ olulvvvlvvvvvlvvvvvvvlvlvvvvvlvvlvvvlvvvvlldddddldddddlllllllllllllllllllllllllo
 ollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllo
 o.aaaa.........................................................................o
 o..............................................................................o
-oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.b.b.bbbb.oo
+oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
 gg.aaa.aa.aaaaaa.aaaaaaaa.aaaaaa.ggggggggggggggggggggggggggggggggggggggggggggggg
 gitttitttttitttttttititttttittitttitttttitttttitttttiiiiiiiiiiiiiiiiiiiiiiiiiiig
 g..............................................................................g

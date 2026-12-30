@@ -21,7 +21,7 @@
 │   ✓ lint                              2.3s │ │                                                                       │
 │   ✓ test                              2.3s │ │                                                                       │
 │   ✗ mutation  exit code 2             2.3s │ │                                                                       │
-╰──────────────────────────────── ↓ 14 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ────────────────╯
+╰──────────────────────────────── ↓ 13 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ────────────────╯
 
   space more   q close   a approve all 5, 4 not looked at   r reject   i talk   O GitHub   tab next          j k reason
 --- looks

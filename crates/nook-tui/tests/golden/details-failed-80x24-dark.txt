@@ -10,7 +10,7 @@
 │   log of lint                                                                │
 │   log of test                                                                │
 │ gates                                                                        │
-╰─────────────────────────────────────────────────────────────────── ↓ 9 more ─╯
+╰─────────────────────────────────────────────────────────────────── ↓ 8 more ─╯
 ╭─ log of lint, standard output ───────────────────────────────────────────────╮
 │ a gate did not pass: test: exit code 101                                     │
 │ the output in /logs/check-1.stdout                                           │

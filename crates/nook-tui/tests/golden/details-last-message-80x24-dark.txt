@@ -8,18 +8,18 @@
 │   A retry can hang in the mailer                                             │
 │ gates                                                                        │
 │   ✓ test                                                                2.3s │
-│ what the agent said                                                          │
-│ ▸ last message                                                               │
-╰────────────────────────────────────────────────────────────── ↑ 2  ↓ 7 more ─╯
-╭─ last message ───────────────────────────────────────────────────────────────╮
-│ The mailer uses the new logger now, and every test passes.                   │
+│ commits  1                                                                   │
+│ ▸ ccccccc Use the new logger                                                 │
+╰────────────────────────────────────────────────────────────── ↑ 2  ↓ 4 more ─╯
+╭─ commit ccccccc ─────────────────────────────────────────────────────────────╮
+│ Reading…                                                                     │
 │                                                                              │
-│ <nook-note>                                                                  │
-│ A retry can hang in the mailer                                               │
 │                                                                              │
-│ If the server closes the connection while send() waits, the loop in          │
-│ src/mailer.rs never ends. I did not change it, because the task is about the │
-╰─ all looked at ─────────────────────────────────────────────────── 1-6 of 7 ─╯
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰─ all looked at ──────────────────────────────────────────────────────────────╯
 
   space more   q close   a approve   i talk   r reject   tab next    j k reason
 --- looks
@@ -33,18 +33,18 @@ p.c.qqqq.qqqq..................................................................p
 p..............................................................................p
 p.aaaaa........................................................................p
 p...f.....................................................................cccc.p
-p.aaaa.aaa.aaaaa.aaaa..........................................................p
-pmbmnnnnmnnnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
+p.aaaaaaa..a...................................................................p
+pmbmnnnnnnnmnnnmnnnmnnnmnnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
 ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.c.c..c.c.cccc.pp
-ii.aaaa.aaaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+ii.aaaaaa.aaaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+i.cccccccc.....................................................................i
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i
-i..............................................................................i
-ii.ccc.cccccc.cc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.ccc.cc.c.ii
+ii.ccc.cccccc.cc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 ................................................................................
 kmsssssmmmmmmkmsmmmmmmmkjgjgggggggjkmsmmmmmmkmsmmmmmmmmkmsssmmmmmmkkkdkdkddddddk
 

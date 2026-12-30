@@ -8,9 +8,9 @@
 │ look at  ━━  1 of 1 │                                                                          │                     │
 │ ▸ an earlier task ha│ It is too early: task 1 has commit c0de0002 now, and this one has its    │                     │
 │   task 1 has commit │ commit c0de0001.                                                         │                     │
-│ logs                │                                                                          │                     │
-│   setup             │ Nook writes into it:                                                     │                     │
-│   agent             │   Use the new logger in the mailer.                                      │                     │
+│ more                │                                                                          │                     │
+│   logs              │ Nook writes into it:                                                     │                     │
+│                     │   Use the new logger in the mailer.                                      │                     │
 │                     │                                                                          │                     │
 │                     │   Keep the messages as they are.                                         │                     │
 │                     │                                                                          │                     │

@@ -314,7 +314,7 @@ fn draw_list(ui: &mut Ui<'_>, area: Rect, details: &mut Details, looked: &Looked
     let chosen = details.at();
     let mut rows = Vec::new();
     let mut at = 0;
-    for section in &details.sections {
+    for section in details.shown() {
         rows.push(Row::Heading(&section.title, section.tone));
         for item in &section.items {
             rows.push(Row::Item(at, item));

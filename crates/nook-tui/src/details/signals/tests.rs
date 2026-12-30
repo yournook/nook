@@ -106,6 +106,8 @@ fn after_a_recheck_the_signal_shows_the_log_of_the_last_run() {
 
     let shown = screen(&mut app);
     assert!(shown.contains("/logs/run-2/check-2.stdout"), "{shown}");
+    open_more(&mut app);
+    let shown = screen(&mut app);
     let (_, last) = place(&shown, "gates  run 2 of 2");
     let (_, earlier) = place(&shown, "gates  run 1 of 2");
     assert!(last < earlier, "{shown}");

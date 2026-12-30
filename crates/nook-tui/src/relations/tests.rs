@@ -282,10 +282,10 @@ fn the_details_list_what_a_task_depends_on_and_what_needs_it() {
 fn the_text_about_another_task_says_why_it_is_where_it_is() {
     for (keys, says) in [
         (
-            "G",
+            "G\nG",
             ["Write the manual", "waiting: waits for task 2 (running)"],
         ),
-        ("Gkk", ["Read the old config", "merged: merged"]),
+        ("G\nGkk", ["Read the old config", "merged: merged"]),
     ] {
         let mut app = related_details(Scheme::Plain, 2);
         press_keys(&mut app, keys);
@@ -314,7 +314,7 @@ fn the_details_say_where_the_branch_started_if_that_is_known() {
             contains: contains.iter().map(|&task| id(task)).collect(),
         });
         give_results(&mut app, results);
-        press_keys(&mut app, "j");
+        press_keys(&mut app, "G\n");
         screen(&mut app)
     };
     let shown = says(Some(&[1, 9]));
@@ -353,7 +353,7 @@ fn enter_goes_through_a_chain_of_three_tasks_and_esc_all_the_way_back() {
     for back in [KeyCode::Esc, KeyCode::Char('q')] {
         let mut app = related_details(Scheme::Plain, 5);
         // The last one is merged, so it is not on the board.
-        for (keys, task) in [("j\n", 3), ("j\n", 2), ("Gkk\n", 1)] {
+        for (keys, task) in [("j\n", 3), ("j\n", 2), ("G\nGkk\n", 1)] {
             press_keys(&mut app, keys);
             assert_eq!(open_task(&app), Some(task));
             assert_eq!(app.wanted().unwrap().task, id(task));

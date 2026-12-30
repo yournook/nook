@@ -29,7 +29,7 @@ fn reading(output: &str) -> App {
     let read = |_: &_| [output.to_owned(), String::new()];
     open(&mut app, results(&overview), &read);
     // The log of the agent is the last one in the list.
-    app.event(Event::Key(KeyCode::Char('G').into()));
+    press_keys(&mut app, "G\nG");
     answer(&mut app, &read);
     draw(&mut app);
     app
@@ -170,7 +170,7 @@ fn a_diff_is_copied_without_what_is_drawn_around_it() {
     let patch = "@@ -1,2 +1,2 @@\n-\told(1)\n+\tnew(1)\n   end\n";
     let results = changed(results(&overview), &[], &[("a.rs", Some((1, 1)))]);
     open(&mut app, results, &|_| [patch.to_owned(), String::new()]);
-    app.event(Event::Key(KeyCode::Char('G').into()));
+    press_keys(&mut app, "Gk");
     answer(&mut app, &|_| [patch.to_owned(), String::new()]);
 
     let (from, to) = (place(&mut app, "@@ -1,2"), end_of(&mut app, "  end"));

@@ -10,7 +10,7 @@
 │   A retry can hang in the mailer                                             │
 │ gates                                                                        │
 │   ✓ test                                                                2.3s │
-╰─────────────────────────────────────────────────────────────────── ↓ 9 more ─╯
+╰─────────────────────────────────────────────────────────────────── ↓ 6 more ─╯
 ╭─ note of the agent ──────────────────────────────────────────────────────────╮
 │ The agent wrote this, and it can be wrong.                                   │
 │ A retry can hang in the mailer                                               │

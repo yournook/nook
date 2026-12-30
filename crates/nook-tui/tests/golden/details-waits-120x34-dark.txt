@@ -7,9 +7,9 @@
 │   Task number 21                    claude │ │                                                                       │
 │ look at  ━━  1 of 1                        │ │                                                                       │
 │ ▸ the agent waits for your answer          │ │                                                                       │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

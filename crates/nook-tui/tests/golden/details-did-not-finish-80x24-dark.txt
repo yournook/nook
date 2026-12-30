@@ -10,7 +10,7 @@
 │   log of mutants                                                             │
 │ gates                                                                        │
 │   ✓ lint                                                                2.3s │
-╰─────────────────────────────────────────────────────────────────── ↓ 8 more ─╯
+╰─────────────────────────────────────────────────────────────────── ↓ 7 more ─╯
 ╭─ log of mutants, standard output ────────────────────────────────────────────╮
 │ a gate ran out of time: checks failed: "mutants" did not finish in 45m       │
 │ the output in /logs/check-2.stdout                                           │

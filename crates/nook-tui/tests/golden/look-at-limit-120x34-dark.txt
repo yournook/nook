@@ -8,9 +8,9 @@
 │ look at  ━━  1 of 1                        │ │                                                                       │
 │ ▸ the agent reached a limit of its plan  … │ │                                                                       │
 │   log of agent                             │ │                                                                       │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

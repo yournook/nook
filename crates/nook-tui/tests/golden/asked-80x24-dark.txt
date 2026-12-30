@@ -10,7 +10,7 @@
 │   ✓ test                                                                2.3s │
 │ commits  1                                                                   │
 │   ccccccc Use the new logger                                                 │
-╰─────────────────────────────────────────────────────────────────── ↓ 5 more ─╯
+╰─────────────────────────────────────────────────────────────────── ↓ 4 more ─╯
 ╭─ what was asked ─────────────────────────────────────────────────────────────╮
 │ Nook added text after the prompt. See below.                                 │
 │ Nook added before the prompt: /pstack:poteto-mode                            │

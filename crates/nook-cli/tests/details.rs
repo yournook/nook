@@ -101,9 +101,8 @@ fn each_commit_of_a_task_shows_its_own_changes() {
 
     // Nothing more is added to the list after this.
     terminal.wait_for_text(LONG, "Nook could not push the task");
-    // From the top past what was asked, the whole text, the reason, and the gate, to what the
-    // agent did.
-    terminal.send(b"gjjjj");
+    // From the top past what was asked, the whole text, and the reason, to the gate.
+    terminal.send(b"gjjj");
     for name in ["first", "second", "third"] {
         terminal.send(b"j");
         terminal.wait_for_text(LONG, &format!("+text of the {name}"));
@@ -131,7 +130,7 @@ fn the_log_of_the_agent_is_followed_while_it_runs() {
     open_gate(&gates[0]);
     terminal.wait_for_text(LONG, "the second line");
     // The choice of the user stays when the task goes on.
-    terminal.send(b"G");
+    terminal.send(b"kj");
     open_gate(&gates[1]);
     terminal.wait_for_text(LONG, "the last line");
     terminal.wait_for_text(LONG, "✓ ready");

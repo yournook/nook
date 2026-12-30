@@ -9,8 +9,8 @@
 │   test: exit code 1                                                          │
 │ gates                                                                        │
 │   ✗ test  exit code 1                                                   2.3s │
-│ logs                                                                         │
-╰─────────────────────────────────────────────────────────────────── ↓ 2 more ─╯
+│ more                                                                         │
+╰─────────────────────────────────────────────────────────────────── ↓ 1 more ─╯
 ╭─ what was asked ─────────────────────────────────────────────────────────────╮
 │ from the user, for the next run                                              │
 │ Keep ties in the order of their names.                                       │

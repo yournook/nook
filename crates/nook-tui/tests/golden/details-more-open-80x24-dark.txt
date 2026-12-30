@@ -1,0 +1,69 @@
+ app                                                 1 need you  0 of 4 running
+ 1 of 1  Task number 21                                   task 21 · 25m   ?   ✕
+ ✓ agent ─ ✗ gates ─ ? you ─ · PR
+ ✗ failed  test: exit code 101
+╭─ task ───────────────────────────────────────────────────────────────────────╮
+│   ✗ test  exit code 101                                                 2.3s │
+│ commits  1                                                                   │
+│   ccccccc Sort the results                                                   │
+│ changes  1 file                                                              │
+│   src/search.rs                                                       +12 -4 │
+│ what the agent said                                                          │
+│ ▸ last message                                                               │
+╰───────────────────────────────────────────────────────────── ↑ 6  ↓ 11 more ─╯
+╭─ last message ───────────────────────────────────────────────────────────────╮
+│ The newest result comes first now.                                           │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰─ all looked at ──────────────────────────────────────────────────────────────╯
+
+  space more   q close   f fix   i talk   t resume   T retry         j k reason
+--- looks
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjngnggggngggnjdjddjdjdddddddj
+.p.pp.p..pppp.pppppp.pp...................................cccc.cc.c.ccc..lsl.lml
+.e.eeeee.h.p.ppppp.h.r.rrr.h.c.cc...............................................
+jqjqqqqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+oo.pppp.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+o...p.oooo..oooo.oooo.ooo.................................................cccc.o
+o.aaaaaaa..a...................................................................o
+o..............................................................................o
+o.aaaaaaa..a.aaaa..............................................................o
+o.......................................................................ccc.cc.o
+o.aaaa.aaa.aaaaa.aaaa..........................................................o
+olblmmmmlmmmmmmmlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllo
+oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.c.c..c.cc.cccc.oo
+hh.aaaa.aaaaaaa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+h..............................................................................h
+h..............................................................................h
+h..............................................................................h
+h..............................................................................h
+h..............................................................................h
+h..............................................................................h
+h..............................................................................h
+hh.ccc.cccccc.cc.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+................................................................................
+jlssssslllllljlsllllllljififffijlslllllljlslllllllljlsllllllljjjjjjjjdjdjddddddj
+
+a blue bold
+b blue on surface
+c dim
+d dim on panel
+e green
+f ink on blue bold
+g ink on yellow bold
+h line
+i on blue
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q red on panel bold
+r yellow bold
+s yellow on surface bold

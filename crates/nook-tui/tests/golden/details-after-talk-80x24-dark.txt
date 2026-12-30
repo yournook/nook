@@ -10,7 +10,7 @@
 │   tests/login.rs                                                             │
 │ ● high risk  Signing in                                                      │
 │   crates/server/src/authentication/session/login.rs                          │
-╰────────────────────────────────────────────────────────────────── ↓ 22 more ─╯
+╰────────────────────────────────────────────────────────────────── ↓ 18 more ─╯
 ╭─ what was asked ─────────────────────────────────────────────────────────────╮
 │ Task number 18                                                               │
 │ with a second line                                                           │

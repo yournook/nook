@@ -8,9 +8,9 @@
 │ look at  ━━  1 of 1                                                          │
 │ ▸ an earlier task has other changes now                                      │
 │   task 1 has commit c0de0002 now, and this one has its commit c0de0001       │
-│ logs                                                                         │
-│   setup                                                                      │
-╰─────────────────────────────────────────────────────────────────── ↓ 1 more ─╯
+│ more                                                                         │
+│   logs                                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ an earlier task has other changes now ──────────────────────────────────────╮
 │ task 1 has commit c0de0002 now, and this one has its commit c0de0001         │
 │                                                                              │
@@ -35,7 +35,7 @@ nkqkrrkrrrrrrrkrrrrkrrrkrrrrrkrrrrrrrkrrrkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkn
 nkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkn
 n.aaaa.........................................................................n
 n..............................................................................n
-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.b.b.bbbb.nn
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
 gg.aa.aaaaaaa.aaaa.aaa.aaaaa.aaaaaaa.aaa.ggggggggggggggggggggggggggggggggggggggg
 g..............................................................................g
 g..............................................................................g

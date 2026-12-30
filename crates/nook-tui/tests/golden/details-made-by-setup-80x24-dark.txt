@@ -7,60 +7,59 @@
 │   Use the new logger in the mailer                                    claude │
 │ gates                                                                        │
 │   ✓ test                                                                2.3s │
-│ made by the setup                                                            │
-│ ▸ left out of the change                                                   3 │
 │ commits  1                                                                   │
-╰─────────────────────────────────────────────────────────────────── ↓ 6 more ─╯
-╭─ what the setup made and Git does not ignore ────────────────────────────────╮
-│ /mailer.egg-info/                                                            │
-│   left out, except for files that change later                               │
-│ /node_modules/                                                               │
-│   left out, with everything that changes in it                               │
-│ /odd\u{1b}[31mname                                                           │
-│   left out, except for files that change later                               │
+│ ▸ ccccccc Use the new logger                                                 │
+│ changes  1 file                                                              │
+╰─────────────────────────────────────────────────────────────────── ↓ 3 more ─╯
+╭─ commit ccccccc ─────────────────────────────────────────────────────────────╮
+│ Reading…                                                                     │
 │                                                                              │
-╰─────────────────────────────────────────────────────────────────── 1-7 of 8 ─╯
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
 
   space more   q close   p pull request   i talk   tab next            j k move
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkoioiiiioiiiokdkddkdkdddddddk
-.g..ggg.ggg.ggg.gggggg.gg.ggg.gggggg.......................cccc.cc.c.cc..mpm.mnm
-.f.fffff.j.f.fffff.j.c.ccc.j.c.cc..........................ccccc.c.cccc.ccccccc.
-khkhhhhhkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-ff.gggg.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-f.aaaaa........................................................................f
-f.......................................................................cccccc.f
-f.aaaaa........................................................................f
-f...g.....................................................................cccc.f
-f.aaaa.aa.aaa.aaaaa............................................................f
-fmbmnnnnmnnnmnnmnnnmnnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmemf
-f.aaaaaaa..a...................................................................f
-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.c.c.cccc.ff
-jj.aaaa.aaa.aaaaa.aaaa.aaa.aaa.aaaa.aaa.aaaaaa.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.ccc.cc.c.jj
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjdjddjdjdddddddj
+.f..fff.fff.fff.ffffff.ff.fff.ffffff.......................cccc.cc.c.cc..lol.lml
+.e.eeeee.i.e.eeeee.i.c.ccc.i.c.cc..........................ccccc.c.cccc.ccccccc.
+jgjgggggjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+ee.ffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+e.aaaaa........................................................................e
+e.......................................................................cccccc.e
+e.aaaaa........................................................................e
+e...f.....................................................................cccc.e
+e.aaaaaaa..a...................................................................e
+elblmmmmmmmlmmmlmmmlmmmlmmmmmmllllllllllllllllllllllllllllllllllllllllllllllllle
+e.aaaaaaa..a.aaaa..............................................................e
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.c.c.cccc.ee
+ii.aaaaaa.aaaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+i.cccccccc.....................................................................i
+i..............................................................................i
+i..............................................................................i
+i..............................................................................i
+i..............................................................................i
+i..............................................................................i
+i..............................................................................i
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 ................................................................................
-kmpppppmmmmmmkmpmmmmmmmkmpmmmmmmmmmmmmmmkmpmmmmmmkmpppmmmmmmkkkkkkkkkkkdkdkddddk
+jlooooolllllljlollllllljlolllllllllllllljlolllllljlooolllllljjjjjjjjjjjdjdjddddj
 
 a blue bold
 b blue on surface
 c dim
 d dim on panel
-e dim on surface
-f green
-g green bold
-h green on panel bold
-i ink on yellow bold
-j line
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p yellow on surface bold
+e green
+f green bold
+g green on panel bold
+h ink on yellow bold
+i line
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o yellow on surface bold

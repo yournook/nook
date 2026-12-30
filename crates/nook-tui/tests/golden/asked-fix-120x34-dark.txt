@@ -12,9 +12,9 @@
 │   ccccccc Use the new logger               │ │                                                                       │
 │ changes  1 file                            │ │ ## The pull request conflicts with main                               │
 │   src/mailer.rs                     +12 -5 │ │                                                                       │
-│ logs                                       │ │ Merge origin/main.                                                    │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │ Nook added after the prompt:                                          │
+│ more                                       │ │ Merge origin/main.                                                    │
+│   logs                                     │ │                                                                       │
+│                                            │ │ Nook added after the prompt:                                          │
 │                                            │ │ Nook, which started you, adds this: nobody can answer you while you   │
 │                                            │ │ work. If you found something outside this task that a person has to   │
 │                                            │ │ deal with, or could not make a decision that is theirs, end your last │

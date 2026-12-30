@@ -29,7 +29,7 @@
 │   docs/spec/auth.md                  +2 -2 │ │                                                                       │
 │   src/auth/limit.rs                 +84 -0 │ │                                                                       │
 │   src/auth/login.rs                 +12 -5 │ │                                                                       │
-╰───────────────────────────────── ↓ 6 more ─╯ ╰─ all looked at ───────────────────────────────────────────────────────╯
+╰───────────────────────────────── ↓ 5 more ─╯ ╰─ all looked at ───────────────────────────────────────────────────────╯
 
   space more   q back   a approve all 5   r reject   i talk   O GitHub   tab next   j k scroll  g G first, last  / find
 --- looks

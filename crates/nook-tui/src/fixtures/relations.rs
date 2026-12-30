@@ -129,7 +129,7 @@ pub(crate) fn related_details(scheme: Scheme, id: u64) -> App {
 /// details of one that waits and of one that runs.
 pub(crate) fn relations_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static str, App)> {
     let mut runs = related_details(scheme, 2);
-    press_keys(&mut runs, "G");
+    press_keys(&mut runs, "G\nG");
     vec![
         ("relations", related(scheme, 3)),
         ("relations_held", related(scheme, 7)),

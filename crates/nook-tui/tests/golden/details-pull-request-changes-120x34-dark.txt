@@ -15,9 +15,9 @@
 │ changes  2 files                           │ │   Two things before this can go in.                                   │
 │   src/export.ts                      +4 -1 │ │                                                                       │
 │   src/main.ts                        +1 -0 │ │ mika  src/export.ts:73                                                │
-│ logs                                       │ │   trim() also removes spaces that belong to the name.                 │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │ mika  src/main.ts:15                                                  │
+│ more                                       │ │   trim() also removes spaces that belong to the name.                 │
+│   logs                                     │ │                                                                       │
+│                                            │ │ mika  src/main.ts:15                                                  │
 │                                            │ │   Please add a line to the help text.                                 │
 │                                            │ │                                                                       │
 │                                            │ │ https://github.com/yournook/app/pull/40                               │

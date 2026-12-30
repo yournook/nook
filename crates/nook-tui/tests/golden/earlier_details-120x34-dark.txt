@@ -8,9 +8,9 @@
 │ look at  ━━  1 of 1                        │ │                                                                       │
 │ ▸ an earlier task has other changes now    │ │                                                                       │
 │   task 1 has commit c0de0002 now, and thi… │ │                                                                       │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

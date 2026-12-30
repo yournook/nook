@@ -266,6 +266,8 @@ fn the_gates_that_have_not_run_are_listed_with_those_of_their_run() {
     let mut results = unfinished(results, &[("fresh", UnfinishedState::ToCome)]);
     results.details.unfinished_checks.extend(old);
     let mut app = opened(overview, results, &named);
+    assert!(!screen(&mut app).contains("run 1 of 2"));
+    open_more(&mut app);
 
     let shown = screen(&mut app);
 

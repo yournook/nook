@@ -85,6 +85,7 @@ mod waits;
 
 mod features;
 
+pub(crate) use by_hand::with_new_commits;
 pub(crate) use features::*;
 
 /// Text that is hard to draw, cut, and edit, by the name of its language. Its

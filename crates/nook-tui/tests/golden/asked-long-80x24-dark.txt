@@ -10,7 +10,7 @@
 │   ✓ test                                                                2.3s │
 │ commits  1                                                                   │
 │   ccccccc Use the new logger                                                 │
-╰─────────────────────────────────────────────────────────────────── ↓ 5 more ─╯
+╰─────────────────────────────────────────────────────────────────── ↓ 4 more ─╯
 ╭─ what was asked ─────────────────────────────────────────────────────────────╮
 │ 2 runs, last one first · Nook added text after the prompt                    │
 │ run 2, the last one  claude-rules                                            │

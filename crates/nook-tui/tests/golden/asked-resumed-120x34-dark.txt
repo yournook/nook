@@ -12,9 +12,9 @@
 │   ccccccc Use the new logger               │ │ here, in this worktree and on the branch nook/11.                     │
 │ changes  1 file                            │ │                                                                       │
 │   src/mailer.rs                     +12 -5 │ │ ## Where the task stands                                              │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │ error: the agent was interrupted                                      │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │ error: the agent was interrupted                                      │
+│                                            │ │                                                                       │
 │                                            │ │ ## What the user asks for now                                         │
 │                                            │ │                                                                       │
 │                                            │ │ Go on from where you stopped.                                         │

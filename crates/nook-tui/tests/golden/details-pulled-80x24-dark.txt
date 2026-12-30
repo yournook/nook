@@ -7,15 +7,15 @@
 │   Use the new logger in the mailer                                    claude │
 │ gates                                                                        │
 │   ✓ test                                                                2.3s │
-│ pulled while it ran                                                          │
-│ ▸ main                                                                       │
 │ commits  1                                                                   │
-╰─────────────────────────────────────────────────────────────────── ↓ 6 more ─╯
-╭─ main was pulled ────────────────────────────────────────────────────────────╮
-│ refs/heads/main moved from ba5e to c0ffee                                    │
+│ ▸ ccccccc Use the new logger                                                 │
+│ changes  1 file                                                              │
+╰─────────────────────────────────────────────────────────────────── ↓ 3 more ─╯
+╭─ commit ccccccc ─────────────────────────────────────────────────────────────╮
+│ Reading…                                                                     │
 │                                                                              │
-│ The remote has this commit on the same branch, so it is no reason to look at │
-│ the task.                                                                    │
+│                                                                              │
+│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -32,12 +32,12 @@ e.aaaaa........................................................................e
 e.......................................................................cccccc.e
 e.aaaaa........................................................................e
 e...f.....................................................................cccc.e
-e.aaaaaa.aaaaa.aa.aaa..........................................................e
-elblmmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllle
 e.aaaaaaa..a...................................................................e
+elblmmmmmmmlmmmlmmmlmmmlmmmmmmllllllllllllllllllllllllllllllllllllllllllllllllle
+e.aaaaaaa..a.aaaa..............................................................e
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.c.c.cccc.ee
-ii.aaaa.aaa.aaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-i..............................................................................i
+ii.aaaaaa.aaaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+i.cccccccc.....................................................................i
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i

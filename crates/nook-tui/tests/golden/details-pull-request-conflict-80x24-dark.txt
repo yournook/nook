@@ -10,7 +10,7 @@
 │   pull request #40                                                           │
 │ gates                                                                        │
 │   ✓ test                                                                2.3s │
-╰─────────────────────────────────────────────────────────────────── ↓ 9 more ─╯
+╰─────────────────────────────────────────────────────────────────── ↓ 8 more ─╯
 ╭─ pull request #40 ───────────────────────────────────────────────────────────╮
 │ the pull request conflicts with its base branch: main                        │
 │ Delete accounts never confirmed                                              │

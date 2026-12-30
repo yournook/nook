@@ -34,7 +34,7 @@ impl Item {
 impl Details {
     /// Shows the tasks that this one depends on and those that need it as they are now.
     /// Other tasks change without this one, so they are not in its results. They matter most
-    /// before the task has started, and are at the end afterwards.
+    /// before the task has started, and are seldom needed afterwards.
     pub(crate) fn relate(&mut self, live: &LiveTasks, now: Now<'_>, keys: &Keys) {
         let key = &name(keys, KeyAction::Open);
         let Some(task) = live.task(self.task) else {
@@ -62,13 +62,13 @@ impl Details {
         ];
         let lists = lists.into_iter().filter(|(_, items)| !items.is_empty());
         let lists = lists.map(|(title, items)| section(title, Tone::Busy, items));
-        // What was asked is always first.
-        let at = if task.state.is_pending() {
-            1
+        if task.state.is_pending() {
+            // What was asked is always first.
+            self.sections.splice(1..1, lists);
         } else {
-            self.sections.len()
-        };
-        self.sections.splice(at..at, lists);
+            self.sections.extend(lists.map(Section::seldom));
+        }
+        self.fold();
     }
 
     /// The same details, opened from those `before`.

@@ -223,9 +223,12 @@ impl App {
         true
     }
 
-    /// Opens the task or the page that the chosen item of the details is about.
-    /// Returns whether it is about one.
+    /// Opens the task or the page that the chosen item of the details is about, or what is seldom
+    /// needed. Returns whether it is about one of them.
     pub(crate) fn follow_item(&mut self) -> bool {
+        if self.details.as_mut().is_some_and(Details::show_more) {
+            return true;
+        }
         let item = self.details.as_ref().and_then(Details::current);
         match item.and_then(Item::leads_to) {
             Some(LeadsTo::Task(id)) => self.open_related(id),

@@ -16,9 +16,9 @@
 │   ccccccc Sort the results                 │ │                                                                       │
 │ changes  1 file                            │ │                                                                       │
 │   src/search.rs                     +12 -4 │ │                                                                       │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

@@ -12,9 +12,9 @@
 │   ccccccc Use the new logger               │ │                                                                       │
 │ changes  1 file                            │ │ Support needs it to find a lost mail.                                 │
 │   src/mailer.rs                     +12 -5 │ │                                                                       │
-│ logs                                       │ │ Nook added after the prompt:                                          │
-│   setup                                    │ │ Nook, which started you, adds this: nobody can answer you while you   │
-│   agent                                    │ │ work. If you found something outside this task that a person has to   │
+│ more                                       │ │ Nook added after the prompt:                                          │
+│   logs                                     │ │ Nook, which started you, adds this: nobody can answer you while you   │
+│                                            │ │ work. If you found something outside this task that a person has to   │
 │                                            │ │ deal with, or could not make a decision that is theirs, end your last │
 │                                            │ │ message with a note: a line with <nook-note>, then what they have to  │
 │                                            │ │ know, then a line with </nook-note>. A report of what you did is no   │

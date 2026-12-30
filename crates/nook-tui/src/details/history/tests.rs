@@ -51,6 +51,9 @@ fn nothing_asks_for_the_history_unless_its_item_is_chosen() {
         let mut app = app(Scheme::Plain, vec![overview]);
         screen(&mut app, SIZE);
         open(&mut app, results, &named);
+        if stops > 0 {
+            open_more(&mut app);
+        }
         press_keys(&mut app, "g");
         let mut asked = Vec::new();
         let count = app.details.as_ref().unwrap().items().count();

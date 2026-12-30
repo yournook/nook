@@ -17,9 +17,9 @@
 │   ccccccc Export the customer list         │ │                                                                       │
 │ changes  1 file                            │ │                                                                       │
 │   src/export.rs                     +48 -3 │ │                                                                       │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

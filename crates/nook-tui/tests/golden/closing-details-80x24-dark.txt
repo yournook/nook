@@ -8,9 +8,9 @@
 │ look at  ━━  1 of 1                                                          │
 │ ▸ the pull request was closed without a merge                                │
 │   pull request #40                                                           │
-│ logs                                                                         │
-│   setup                                                                      │
-╰─────────────────────────────────────────────────────────────────── ↓ 1 more ─╯
+│ more                                                                         │
+│   logs                                                                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ pull request #40 ───────────────────────────────────────────────────────────╮
 │ the pull request was closed without a merge                                  │
 │ Task number 12                                                               │
@@ -35,7 +35,7 @@ olsltttlttttltttttttltttlttttttltttttttltltttttllllllllllllllllllllllllllllllllo
 ollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllo
 o.aaaa.........................................................................o
 o..............................................................................o
-oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.b.b.bbbb.oo
+oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
 gg.aaaa.aaaaaaa.aaa.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 giqqqiqqqqiqqqqqqqiqqqiqqqqqqiqqqqqqqiqiqqqqqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiig
 g..............................................................................g

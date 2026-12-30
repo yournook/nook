@@ -93,6 +93,8 @@ pub(super) enum ItemId {
     KeptOutput,
     /// Every stop and start.
     History,
+    /// What stands for all that is seldom needed.
+    More,
 }
 
 /// What is shown of a chosen item.

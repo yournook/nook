@@ -11,9 +11,9 @@
 │   reopen the pull request on GitHub        │ │                                                                       │
 │ pull request  closed                       │ │                                                                       │
 │   #40 Task number 12                       │ │                                                                       │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

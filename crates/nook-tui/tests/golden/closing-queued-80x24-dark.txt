@@ -10,7 +10,7 @@
 │ to do yourself                                                               │
 │   reopen the pull request on GitHub                                          │
 │ pull request  closed                                                         │
-╰─────────────────────────────────────────────────────────────────── ↓ 4 more ─╯
+╰─────────────────────────────────────────────────────────────────── ↓ 3 more ─╯
 ╭─ the pull request was closed without a merge ────────────────────────────────╮
 │ the pull request was closed without a merge                                  │
 │                                                                              │

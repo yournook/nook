@@ -10,7 +10,7 @@
 │   pull request #40                                                           │
 │   the whole reason                                                           │
 │   worktree                                                                   │
-╰─────────────────────────────────────────────────────────────────── ↓ 5 more ─╯
+╰─────────────────────────────────────────────────────────────────── ↓ 4 more ─╯
 ╭─ pull request #40 ───────────────────────────────────────────────────────────╮
 │ the pull request was merged, but Nook cannot close the task and tries again: │
 │ the worktree has changes that nobody committed: notes.txt                    │

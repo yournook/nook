@@ -9,9 +9,9 @@
 │   test: exit code 1                        │ │                                                                       │
 │ gates                                      │ │ Sort the search results                                               │
 │   ✗ test  exit code 1                 2.3s │ │                                                                       │
-│ logs                                       │ │ The newest one is first.                                              │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │ in the order it was asked                                             │
+│ more                                       │ │ The newest one is first.                                              │
+│   logs                                     │ │                                                                       │
+│                                            │ │ in the order it was asked                                             │
 │                                            │ │ 1  the user, for run 1: Sort the search results                       │
 │                                            │ │ 2  the user, for the next run: Keep ties in the order of their names. │
 │                                            │ │                                                                       │

@@ -25,6 +25,7 @@ mod history;
 mod item;
 mod kept_output;
 mod look_at;
+mod more;
 mod notes;
 pub(crate) mod operations;
 mod pull_request;
@@ -67,6 +68,8 @@ pub(crate) struct Section {
     pub(crate) title: String,
     pub(crate) tone: Tone,
     pub(crate) items: Vec<Item>,
+    /// Whether it is [behind `more`](Details::shown) until the user opens that.
+    is_seldom: bool,
 }
 
 /// Which part of the details the keys move in.
@@ -81,7 +84,12 @@ pub(crate) enum Pane {
 pub(crate) struct Details {
     pub(crate) task: TaskId,
     pub(crate) reading: Reading,
+    /// All of them. Those that are seldom needed come last.
     pub(crate) sections: Vec<Section>,
+    /// What stands for those that are seldom needed, while they are not shown.
+    more: Option<Section>,
+    /// Whether the user opened that.
+    shows_more: bool,
     /// What the user chose. Until then, the first thing to look at is chosen,
     /// which can be another one when the task goes on.
     chosen: Option<ItemId>,
@@ -99,12 +107,12 @@ pub(crate) struct Details {
 impl Details {
     pub(crate) fn new(reading: Reading) -> Self {
         let told = Told::default();
-        Self {
+        let sections = { reading.results.as_ref() }.map(|it| sections(it, &told));
+        let mut new = Self {
             task: reading.task,
-            sections: reading
-                .results
-                .as_ref()
-                .map_or_else(Vec::new, |it| sections(it, &told)),
+            sections: sections.unwrap_or_default(),
+            more: None,
+            shows_more: false,
             told,
             reading,
             chosen: None,
@@ -113,7 +121,9 @@ impl Details {
             scroll: 0,
             search: None,
             before: None,
-        }
+        };
+        new.fold();
+        new
     }
 
     pub(crate) fn wanted(&self, project: ProjectName) -> Wanted {
@@ -139,6 +149,7 @@ impl Details {
         if let Some(results) = &mut self.reading.results {
             operations::count(&mut results.details, run, count);
             self.sections = sections(results, &self.told);
+            self.fold();
         }
     }
 
@@ -148,6 +159,7 @@ impl Details {
             self.told = told;
             if let Some(results) = &self.reading.results {
                 self.sections = sections(results, &self.told);
+                self.fold();
             }
         }
     }
@@ -161,6 +173,7 @@ impl Details {
                 .current()
                 .map(|item| (item.id.clone(), item.is_pull_request));
             self.sections = sections(results, &self.told);
+            self.fold();
             let is_here = |id: &ItemId| self.items().any(|item| item.id == *id);
             if let Some((gone, was_pull_request)) = before.filter(|(id, _)| !is_here(id)) {
                 let next = after.into_iter().find(is_here);
@@ -188,10 +201,14 @@ impl Details {
             return;
         };
         let (id, mut show) = (item.id.clone(), item.show.clone());
-        if let (Some(_), Show::Text(text)) = (&item.page, &mut show) {
-            // With the keys in the text, it goes to the next reason.
-            let opens = fill(keys, "\n\n<open> in the list opens it in the browser.");
-            text.push_str(&opens);
+        // With the keys in the text, it goes to the next reason.
+        let opens = match (&item.page, &item.id) {
+            (Some(_), _) => "\n\n<open> in the list opens it in the browser.",
+            (None, ItemId::More) => "\n<open> in the list shows all of this there.",
+            _ => "",
+        };
+        if let Show::Text(text) = &mut show {
+            text.push_str(&fill(keys, opens));
         }
         if let Some(text) = &mut self.text
             && text.item == id
@@ -228,7 +245,7 @@ impl Details {
     }
 
     fn items(&self) -> impl Iterator<Item = &Item> {
-        self.sections.iter().flat_map(|section| &section.items)
+        self.shown().flat_map(|section| &section.items)
     }
 
     /// The place of the chosen item among all of them.
@@ -378,22 +395,33 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     all.extend(details.risk.as_ref().map(risk));
     let last = details.checked_run();
     all.extend(gates(results, last));
-    all.extend(beside_the_task(details));
-    all.extend(made_by_setup(&details.made_by_setup));
-    all.extend(decision(details));
-    all.extend(operations::operations(details));
-    let messages = last_messages(details);
-    all.extend(section_of_any("what the agent said", Tone::Busy, messages));
     if let Some(diff) = &details.diff {
         all.push(commits(results, details, fixed.len()));
         all.push(changes(details, diff));
     }
-    all.extend(relations::start(details));
-    all.extend(history::section(details.stops));
+    let messages = last_messages(details);
+    let mut seldom = Vec::new();
+    seldom.extend(section_of_any("what the agent said", Tone::Busy, messages));
+    seldom.extend(operations::operations(details));
+    seldom.extend(decision(details));
+    seldom.extend(history::section(details.stops));
+    seldom.extend(relations::start(details));
+    seldom.extend(beside_the_task(details));
+    seldom.extend(made_by_setup(&details.made_by_setup));
     let before = details.logs.iter().filter(|log| !log.is_gate());
-    all.extend(section_of_any(LOGS, Tone::Busy, before.map(step).collect()));
+    let logs = section_of_any(LOGS, Tone::Busy, before.map(step).collect());
+    // One that is being written is what there is to see of a task that works.
+    let is_written = logs.iter().flat_map(|it| &it.items).any(Item::grows);
+    let (now, before) = if is_written {
+        (logs, None)
+    } else {
+        (None, logs)
+    };
+    all.extend(now);
+    seldom.extend(before);
     let earlier = (1..details.runs).rev().filter(|&run| run != last);
-    all.extend(earlier.filter_map(|run| gates(results, run)));
+    seldom.extend(earlier.filter_map(|run| gates(results, run)));
+    all.extend(seldom.into_iter().map(Section::seldom));
     all
 }
 
@@ -407,6 +435,7 @@ fn section(title: &str, tone: Tone, items: Vec<Item>) -> Section {
         title: title.to_owned(),
         tone,
         items,
+        is_seldom: false,
     }
 }
 

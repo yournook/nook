@@ -201,6 +201,7 @@ fn what_was_written_in_sentences_is_broken_between_words_in_120_and_80_columns()
     });
     for (columns, rows) in [(120, 34), (80, 24)] {
         let mut app = opened(overview.clone(), results.clone(), &named);
+        open_more(&mut app);
         let mut broken = Vec::new();
         let count = app.details.as_ref().unwrap().items().count();
         for at in 0..count {
@@ -404,6 +405,7 @@ fn after_a_retry_the_logs_of_the_agent_say_which_run_they_are_of() {
     });
 
     let mut app = opened(overview, results, &named);
+    open_more(&mut app);
 
     assert!(screen(&mut app).contains("agent  run 2"));
 }
@@ -470,7 +472,6 @@ fn the_end_of_a_long_file_name_can_be_read_on_a_small_screen() {
         if at_the_end {
             press(&mut app, KeyCode::Char('G'));
             press(&mut app, KeyCode::Char('k'));
-            press(&mut app, KeyCode::Char('k'));
             answer(&mut app, &named);
         }
         let screen = text(&render(&mut app, 80, 24));
@@ -511,7 +512,7 @@ fn a_long_reason_of_a_decision_shows_its_end_in_the_list() {
         },
     });
     let mut app = opened(overview, results, &named);
-    press(&mut app, KeyCode::Char('j'));
+    open_more(&mut app);
     for (width, height) in [(120, 34), (80, 24)] {
         let screen = text(&render(&mut app, width, height));
         assert!(screen.contains("the end of the reason │"), "{screen}");
@@ -887,4 +888,106 @@ fn a_task_behind_a_dropped_one_says_how_to_free_it_and_another_one_what_comes_ne
         assert!(shown.contains(says), "no {says:?} on:\n{shown}");
         assert!(!shown.contains(not), "{not:?} is on:\n{shown}");
     }
+}
+
+/// The titles of the lists of the details, as they are shown.
+fn titles(app: &App) -> Vec<String> {
+    let shown = app.details.as_ref().unwrap().shown();
+    shown.map(|section| section.title.clone()).collect()
+}
+
+/// A task that ran twice, needs a decision, and has a message of each run.
+fn with_much_beside_it() -> App {
+    let (overview, results) = several_signals();
+    let runs = [1, 2].map(|run| said(run, Some("Done."), None));
+    let mut results = asked_in(results, runs.to_vec());
+    results.details.stops = 1;
+    opened(overview, results, &named)
+}
+
+#[test]
+fn what_is_seldom_needed_is_behind_one_item_that_enter_and_a_click_open() {
+    let mut by_key = with_much_beside_it();
+    let folded = titles(&by_key);
+    assert_eq!(folded.last().unwrap(), "more");
+    let shown = screen(&mut by_key);
+    assert!(shown.contains("what the agent said, "), "{shown}");
+    let mut by_mouse = by_key.clone();
+
+    press_keys(&mut by_key, "G");
+    let shown = screen(&mut by_key);
+    let says = "enter in the list shows all of this there.";
+    assert!(shown.contains(says), "{shown}");
+    press(&mut by_key, KeyCode::Enter);
+    let at = place(&screen(&mut by_mouse), "what the agent said, ");
+    click(&mut by_mouse, at);
+    for app in [&by_key, &by_mouse] {
+        let opened = titles(app);
+        let kept = folded.len() - 1;
+        assert_eq!(opened[..kept], folded[..kept], "nothing else moves");
+        assert_eq!(opened[kept], "what the agent said");
+        assert!(opened.contains(&"history  stopped 1 time".to_owned()));
+        assert!(!opened.contains(&"more".to_owned()));
+        // The first of it is chosen.
+        let chosen = app.details.as_ref().unwrap().current().unwrap();
+        assert_eq!(chosen.title, "last message  run 2");
+    }
+}
+
+/// The last thing that a person has to know may never be behind an item.
+#[test]
+fn what_decides_about_a_task_is_never_behind_more() {
+    let (overview, _) = several_signals();
+    let overview = with_new_commits(Task {
+        push_failed: Some(PushFailed {
+            commit: "c0de".to_owned(),
+            detail: "no room".to_owned(),
+            in_update: false,
+        }),
+        ..overview
+    });
+    let results = asked_in(
+        checked(results(&overview), "lint", 1, OnFail::Review),
+        vec![said(1, Some("Done."), None)],
+    );
+    let mut app = opened(overview, results, &named);
+    let shown = screen(&mut app);
+    assert_eq!(titles(&app).last().unwrap(), "more", "{shown}");
+    for says in ["look at  ", "by you", "no pull request", "✗ lint"] {
+        assert!(shown.contains(says), "{says:?} is not in\n{shown}");
+    }
+}
+
+/// The log of a step that runs is there at once, and stays for who reads it once it has ended.
+#[test]
+fn a_log_that_somebody_reads_does_not_go_behind_more_when_it_ends() {
+    let overview = task(1, TaskState::Running, "setup finished", 60);
+    let mut results = asked_in(results(&overview), vec![said(1, Some("Done."), None)]);
+    results.details.stops = 1;
+    results.details.logs[1].ended = false;
+    let ended = {
+        let mut results = results.clone();
+        results.details.logs[1].ended = true;
+        results
+    };
+    let mut app = opened(overview, results, &named);
+    let chosen = |app: &App| {
+        app.details
+            .as_ref()
+            .unwrap()
+            .current()
+            .unwrap()
+            .title
+            .clone()
+    };
+    let log = chosen(&app);
+    assert_eq!(log, "log of agent");
+
+    let mut unread = app.clone();
+    give_results(&mut unread, ended.clone());
+    assert_eq!(titles(&unread).last().unwrap(), "more");
+
+    press_keys(&mut app, "kj");
+    give_results(&mut app, ended);
+    assert_eq!(chosen(&app), log);
 }

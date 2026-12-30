@@ -5,7 +5,7 @@ The details open in place of the board. The list has everything there is to look
 | Key | What it does |
 |---|---|
 | `j`, `k`, `down`, `up` | Moves in the list, or scrolls the text if it has the keys |
-| `l`, `right`, `enter` | Gives the keys to the text. On [another task or an issue](#what-a-task-depends-on), `enter` opens that, and on a check of GitHub its page in the browser |
+| `l`, `right`, `enter` | Gives the keys to the text. On [another task or an issue](#what-a-task-depends-on) and on `more`, `enter` opens that, and on a check of GitHub its page in the browser |
 | `enter` in the text | Goes to [the next reason to look at](#why-a-task-needs-you) |
 | `h`, `left` | Gives the keys back to the list |
 | `g`, `G`, `home`, `end` | Goes to the first or the last item or line |
@@ -22,15 +22,16 @@ The details open in place of the board. The list has everything there is to look
 | `space`, `?`, `:` | As on the board |
 | `q`, `esc` | Goes one step back: from the text to the list, and from the list to the task that you came from, or else to the board or the closed tasks |
 
-A click on an item chooses it, and also opens it if it is another task or an issue. A click on the text gives it the keys, and a click on `✕` closes the details. The wheel moves what is under the pointer.
+A click on an item chooses it, and also opens it if it is another task, an issue, or `more`. A click on the text gives it the keys, and a click on `✕` closes the details. The wheel moves what is under the pointer.
 
 A drag over the text or over the reason above it [copies it](copying.md).
 
-- After a recheck, a retry, or a conversation, the gates of the last run are shown first, and those of the earlier runs at the end. If no gate ran because a conversation [changed nothing](talking.md#a-conversation-about-a-task-that-has-stopped), the gates of the run before are first.
+- After a recheck, a retry, or a conversation, the gates of the last run are shown first, and those of the earlier runs are under `more`. If no gate ran because a conversation [changed nothing](talking.md#a-conversation-about-a-task-that-has-stopped), the gates of the run before are first.
 - `▸` in front of a line of the text marks the line that was found, or the one that the chosen signal is about.
 - If a log has only a standard error, that is shown.
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
 - Of a patch over 64 MiB, only the beginning is shown.
+- `more` stands for what is seldom needed. `enter` or a click shows it at the end of the list: [what the agent did](#what-the-agent-did) and said, your decision, [the history](history.md), [what it depends on](#what-a-task-depends-on) and where it started, [what still ran](left-running.md), what was pulled, [what the setup made](made-by-setup.md), the logs, and the gates of earlier runs. The log of a step that runs is always in the list.
 - `pulled while it ran` lists the branches that moved forward to what GitHub has, such as a `main` that you pulled, each with its old and new commit. They are [no reason to look at the task](../security-model.md#what-nook-protects).
 - `2 commits by you` lists [the commits that you added](by-hand.md) and that the gates have not seen. `in the worktree` says what is not committed, and what else is in the way.
 - `history  stopped 2 times` has [every stop and start](history.md) of the task. It is missing if the task has never stopped.
@@ -76,7 +77,7 @@ If a task needs you, `look at` lists the reasons, and [the last row](actions.md#
 
 ## What a task depends on
 
-`Depends on` lists the tasks that have to be done before this one, and `Needed by` those that need this one, each with its number, its title, and its state. They are right after what was asked until the task starts, and at the end of the list afterwards, where `G` finds them.
+`Depends on` lists the tasks that have to be done before this one, and `Needed by` those that need this one, each with its number, its title, and its state. They are right after what was asked until the task starts, and under `more` afterwards.
 
 - **Go to another task** with `enter` or a click. This also works for a task that is closed. `esc` goes back to the task before, with the same item chosen, through as many tasks as you opened. `✕` closes all of them, and `tab` goes to a task that needs you without a way back.
 - **An issue that blocks the one of the task** and has no task is in `Depends on` as `issue #9`.
@@ -84,7 +85,7 @@ If a task needs you, `look at` lists the reasons, and [the last row](actions.md#
 
 ## What the agent did
 
-The heading says how many operations Nook refused and how many others there were, in all runs together, such as `what the agent did  2 refused, 148 others`. With `148+ others` there were more than the lists have, and with `? others` Nook does not know how many. If the agent ran more than once, each line says to which run it belongs.
+`what the agent did` is under `more`. Its heading says how many operations Nook refused and how many others there were, in all runs together, such as `what the agent did  2 refused, 148 others`. With `148+ others` there were more than the lists have, and with `? others` Nook does not know how many. If the agent ran more than once, each line says to which run it belongs.
 
 - **What Nook refused comes first,** with `✗`, and with the rule and the reason below it. Choose one to read what the agent was told. Of each run, the last 20 are there. They stay when the logs are deleted.
 - **`every operation` has the list of a run,** one line for each: `✗` if Nook refused it, its kind, and what it was about. Give it the keys with `l` to scroll, and find something in it with `/`. A line that is too long is cut off. `nook task log <id> --operations` prints the whole one, and how each operation ended.

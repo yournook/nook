@@ -9,9 +9,9 @@
 │   test: exit code 1                        │ │                                                                       │
 │ gates                                      │ │                                                                       │
 │ ▸ ✗ test  exit code 1                 2.3s │ │                                                                       │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

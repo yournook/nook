@@ -12,9 +12,9 @@
 │   ccccccc Use the new logger               │ │                                                                       │
 │ changes  1 file                            │ │ Nook added after the prompt:                                          │
 │   src/mailer.rs                     +12 -5 │ │ Nook, which started you, adds this: nobody can answer you while you   │
-│ logs                                       │ │ work. If you found something outside this task that a person has to   │
-│   setup                                    │ │ deal with, or could not make a decision that is theirs, end your last │
-│   agent                                    │ │ message with a note: a line with <nook-note>, then what they have to  │
+│ more                                       │ │ work. If you found something outside this task that a person has to   │
+│   logs                                     │ │ deal with, or could not make a decision that is theirs, end your last │
+│                                            │ │ message with a note: a line with <nook-note>, then what they have to  │
 │                                            │ │ know, then a line with </nook-note>. A report of what you did is no   │
 │                                            │ │ note. Most tasks need none, so leave it out then.                     │
 │                                            │ │                                                                       │

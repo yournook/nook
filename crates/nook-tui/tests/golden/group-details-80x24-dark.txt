@@ -10,7 +10,7 @@
 │   docs/spec/auth.md:20                                                       │
 │ ● protected file changed  Tests are not deleted                              │
 │   tests/legacy_login.rs                                                      │
-╰────────────────────────────────────────────────────────────────── ↓ 25 more ─╯
+╰────────────────────────────────────────────────────────────────── ↓ 24 more ─╯
 ╭─ docs/spec/auth.md ──────────────────────────────────────────────────────────╮
 │ protected file changed: Specs are approved by humans                         │
 │ -After 5 failed attempts the account is locked for 15 minutes, and an email  │

@@ -10,7 +10,7 @@
 │   log of test                                                                │
 │ gates                                                                        │
 │   ✗ test  exit code 101                                                 2.3s │
-╰────────────────────────────────────────────────────────────────── ↓ 17 more ─╯
+╰─────────────────────────────────────────────────────────────────── ↓ 6 more ─╯
 ╭─ log of test, standard output ───────────────────────────────────────────────╮
 │ a gate did not pass: test: exit code 101                                     │
 │ the output in /logs/check-1.stdout                                           │
@@ -35,7 +35,7 @@ pmvmwmwwwwmwwwmwwwmwwwwmmdddddmddddmddddmdddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
 pmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
 p.aaaaa........................................................................p
 p...q.pppp..pppp.pppp.ppp.................................................bbbb.p
-ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.b.bb.bbbb.pp
+pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.b.b.bbbb.pp
 hh.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 hjujuuuujuuujuuujuuuuujuuuuujuuuujuuuujuuujjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjh
 h..............................................................................h

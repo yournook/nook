@@ -10,9 +10,9 @@
 │   log of test                              │ │ test login_works ... ok                                               │
 │ gates                                      │ │                                                                       │
 │   ✗ test  exit code 101               2.3s │ │ error: test failed, to rerun pass `--lib`                             │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

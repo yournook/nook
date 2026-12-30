@@ -16,9 +16,9 @@
 │ changes  2 files                           │ │                                                                       │
 │   src/export.ts                      +4 -1 │ │ https://github.com/yournook/app/pull/40                               │
 │   src/main.ts                        +1 -0 │ │ pushed  c0de                                                          │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

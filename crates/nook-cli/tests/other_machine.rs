@@ -356,14 +356,13 @@ fn the_details_of_a_task_are_shown_on_another_machine() {
 
     terminal.wait_for_text(LONG, "one warning");
     terminal.wait_for_text(LONG, "commits  2");
-    for (row, text) in [
-        ("every operation", "git commit -qm 'Add one'"),
-        ("Add two", "+two"),
-        ("one.txt", "+one"),
-    ] {
+    for (row, text) in [("Add two", "+two"), ("one.txt", "+one")] {
         go_down_to(&terminal, row);
         terminal.wait_for_text(LONG, text);
     }
+    // The last item opens what is seldom needed, which begins with what the agent did.
+    terminal.send(b"G\r");
+    terminal.wait_for_text(LONG, "git commit -qm 'Add one'");
 }
 
 /// Goes down in the details of a task until the row with `text` is chosen.

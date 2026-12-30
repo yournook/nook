@@ -1,6 +1,6 @@
 # What the setup made
 
-If the setup of a task left files that Git does not ignore, the details of the task have a section `made by the setup`. Its item shows the lines that make Git ignore them:
+If the setup of a task left files that Git does not ignore, the details of the task have a section `made by the setup` under `more`. Its item shows the lines that make Git ignore them:
 
 ```
 /shelf.egg-info/

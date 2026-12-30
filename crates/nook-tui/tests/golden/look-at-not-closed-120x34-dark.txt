@@ -12,9 +12,9 @@
 │   worktree                                 │ │ review            none yet                                            │
 │ to do yourself                             │ │                                                                       │
 │   `nook task clean 12` tries at once to c… │ │ https://github.com/yournook/app/pull/40                               │
-│ logs                                       │ │ pushed  c0de                                                          │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │ pushed  c0de                                                          │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

@@ -1230,9 +1230,12 @@ fn the_details_show_the_operations_and_go_on_while_the_agent_works() {
     terminal.wait_for_text(LONG, "the agent works");
 
     terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "what the agent did, ");
+    // The last item opens what is seldom needed.
+    terminal.send(b"G\r");
     terminal.wait_for_text(LONG, "what the agent did  1 refused, 2 others");
-    // Below what was asked, the whole text for the agent, and the one that was refused.
-    terminal.send(b"gjj");
+    // Below what was asked, the whole text for the agent, and its log is the one that was refused.
+    terminal.send(b"gjjj");
     terminal.wait_for_text(LONG, "The agent was told: Go on without it");
     terminal.send(b"j");
     terminal.wait_for_text(LONG, "─ every operation ─");

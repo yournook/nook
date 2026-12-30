@@ -10,7 +10,7 @@
 │ look at  ━━  1 of 1                                                          │
 │ ▸ Nook does not know for sure what stopped it  the check "test" was interru… │
 │   log of test                                                                │
-╰───────────────────────────────────────────────────────────── ↑ 3  ↓ 10 more ─╯
+╰────────────────────────────────────────────────────────────── ↑ 3  ↓ 9 more ─╯
 ╭─ log of test, standard output ───────────────────────────────────────────────╮
 │ Nook does not know for sure what stopped it: the check "test" was            │
 │ interrupted by the user                                                      │
@@ -35,7 +35,7 @@ p..............................................................................p
 p.tttt.tt..ss..b.bb.b..........................................................p
 pmvmwwwwmwwwwmwwwmwwwwmwwwmwwwwmwwwwmwwwwwwwmwwmmdddmdddddmddddddmdddmddddddddmp
 pmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
-pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.b.b..b.bb.bbbb.pp
+ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.b.b..b.b.bbbb.pp
 hh.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 hjuuuujuuuujuuujuuuujuuujuuuujuuuujuuuuuuujuuujuuujuuuuujuuuuuujuuujjjjjjjjjjjjh
 hjuuuuuuuuuuujuujuuujuuuujjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjh

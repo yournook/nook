@@ -16,9 +16,9 @@
 │ changes  2 files                           │ │ pushed  c0de                                                          │
 │   src/export.ts                      +4 -1 │ │                                                                       │
 │   src/main.ts                        +1 -0 │ │                                                                       │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

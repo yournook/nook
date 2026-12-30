@@ -10,7 +10,7 @@
 │   tests/login.rs                                                             │
 │ ● high risk  Signing in                                                      │
 │   crates/server/src/authentication/session/login.rs                          │
-╰────────────────────────────────────────────────────────────────── ↓ 19 more ─╯
+╰────────────────────────────────────────────────────────────────── ↓ 18 more ─╯
 ╭─ tests/login.rs ─────────────────────────────────────────────────────────────╮
 │ protected file changed: The tests are protected                              │
 │ file tests/login.rs                                                          │

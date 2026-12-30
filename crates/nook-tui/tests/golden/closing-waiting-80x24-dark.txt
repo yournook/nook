@@ -9,8 +9,8 @@
 │ ▸ the pull request was closed without a merge                                │
 │ pull request  closed                                                         │
 │   #40 Task number 12                                                         │
-│ logs                                                                         │
-╰─────────────────────────────────────────────────────────────────── ↓ 2 more ─╯
+│ more                                                                         │
+╰─────────────────────────────────────────────────────────────────── ↓ 1 more ─╯
 ╭─ the pull request was closed without a merge ────────────────────────────────╮
 │ the pull request was closed without a merge                                  │
 │                                                                              │

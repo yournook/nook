@@ -10,7 +10,7 @@
 │   log of lint                                                                │
 │ gates                                                                        │
 │   ✓ format                                                              2.3s │
-╰────────────────────────────────────────────────────────────────── ↓ 10 more ─╯
+╰─────────────────────────────────────────────────────────────────── ↓ 9 more ─╯
 ╭─ log of lint, standard output ───────────────────────────────────────────────╮
 │ a gate did not pass: lint: exit code 1                                       │
 │ the output in /logs/check-2.stdout                                           │
@@ -35,7 +35,7 @@ qnwnxnxxxxnxxxnxxxnxxxxnndddddnddddnddddndnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq
 qnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq
 q.aaaaa........................................................................q
 q...f.....................................................................bbbb.q
-qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.b.bb.bbbb.qq
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.b.b.bbbb.qq
 ii.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 ikvkvvvvkvvvkvvvkvvvvvkvvvvvkvvvvkvvvvkvkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkki
 i..............................................................................i

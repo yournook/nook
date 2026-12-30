@@ -10,7 +10,7 @@
 │   pull request #40                                                           │
 │ gates                                                                        │
 │   ✓ test                                                                2.3s │
-╰─────────────────────────────────────────────────────────────────── ↓ 9 more ─╯
+╰─────────────────────────────────────────────────────────────────── ↓ 8 more ─╯
 ╭─ pull request #40 ───────────────────────────────────────────────────────────╮
 │ GitHub took it out of the merge queue: failed checks                         │
 │ Delete accounts never confirmed                                              │

@@ -77,6 +77,7 @@ fn the_last_message_of_every_run_can_be_read_the_last_one_first() {
     ];
     let results = asked_in(results(&overview), runs);
     let mut app = opened(overview.clone(), results, &named);
+    open_more(&mut app);
     let shown = screen(&mut app);
     let (_, last) = place(&shown, "last message  run 3");
     let first = place(&shown, "last message  run 1");
@@ -94,6 +95,7 @@ fn the_last_message_of_every_run_can_be_read_the_last_one_first() {
     only.last_message.as_mut().unwrap().is_cut = true;
     let results = asked_in(crate::fixtures::results(&overview), vec![only]);
     let mut app = opened(overview, results, &named);
+    open_more(&mut app);
     let shown = screen(&mut app);
     assert!(!shown.contains("last message  run"), "{shown}");
     click(&mut app, place(&shown, "last message"));

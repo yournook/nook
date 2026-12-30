@@ -50,6 +50,7 @@ fn refused_operations_come_first_with_the_rule_and_the_reason() {
         "every operation  run 1",
         "logs",
     ];
+    open_more(&mut app);
     assert_in_order(&screen(&mut app), &list);
 
     go_down_to(&mut app, "refused by Nook  run 2");
@@ -65,6 +66,7 @@ fn refused_operations_come_first_with_the_rule_and_the_reason() {
     }
 
     let mut one = stopped(vec![heard_run(1, 2, &["git push"])]);
+    open_more(&mut one);
     let shown = screen(&mut one);
     assert!(shown.contains("1 refused, 1 other "), "{shown}");
     assert!(!shown.contains("run 1"), "there is only one: {shown}");
@@ -76,7 +78,7 @@ fn more_refused_operations_than_are_sent_are_counted() {
     let commands: Vec<&str> = commands.iter().map(String::as_str).collect();
     let mut run = heard_run(1, 100, &commands);
     let mut all = stopped(vec![run.clone()]);
-    press_keys(&mut all, "G");
+    open_more(&mut all);
     assert!(!screen(&mut all).contains("more before these"));
     run.operations.refused += 5;
     let mut app = stopped(vec![run]);
@@ -187,11 +189,16 @@ fn a_run_without_a_list_says_why_and_never_looks_like_an_agent_that_did_nothing(
     // What is known of one run is not the number of all.
     let known = heard_run(2, 4, &[]);
     let runs = vec![unknown_run(1, OperationsSource::NoKind), known.clone()];
-    let shown = screen(&mut stopped(runs));
+    let with_more = |runs| {
+        let mut app = stopped(runs);
+        open_more(&mut app);
+        screen(&mut app)
+    };
+    let shown = with_more(runs);
     assert!(shown.contains("0 refused, 4+ others"), "{shown}");
     let mut cut = known;
     cut.operations.log.as_mut().unwrap().is_cut = true;
-    let shown = screen(&mut stopped(vec![cut]));
+    let shown = with_more(vec![cut]);
     assert!(shown.contains("0 refused, 4+ others"), "{shown}");
 }
 
@@ -306,8 +313,8 @@ fn no_command_breaks_the_screen_or_takes_more_than_a_row() {
             assert_whole(&app, &buffer);
             text(&buffer)
         };
-        // Below what was asked and the reason are the refused ones, then the list.
-        assert!(after("gjj").contains("command  evil\\u{1b}[2J"));
+        // What is seldom needed begins with the refused ones, and then has the list.
+        assert!(after("G\n").contains("command  evil\\u{1b}[2J"));
         for _ in &commands[1..] {
             after("j");
         }

@@ -113,17 +113,29 @@ pub(crate) fn open_runs(
     app
 }
 
-/// Chooses the item with this `title` by going down to it.
+/// Opens what is seldom needed, whose first item is chosen then.
+pub(crate) fn open_more(app: &mut App) {
+    press_keys(app, "G");
+    assert_eq!(chosen_title(app), "more");
+    press_keys(app, "\n");
+}
+
+fn chosen_title(app: &App) -> String {
+    let details = app.details.as_ref().expect("the details are open");
+    details.current().unwrap().title.clone()
+}
+
+/// Chooses the item with this `title` by going down to it, also into what is seldom needed.
 pub(crate) fn go_down_to(app: &mut App, title: &str) {
-    let mut before = None;
-    loop {
-        let details = app.details.as_ref().expect("the details are open");
-        if details.current().unwrap().title == title {
-            return;
+    while chosen_title(app) != title {
+        let at = |app: &App| app.details.as_ref().unwrap().at();
+        let before = at(app);
+        if chosen_title(app) == "more" {
+            press_keys(app, "\n");
+        } else {
+            press_keys(app, "j");
+            assert!(at(app) > before, "there is no {title:?}");
         }
-        assert!(details.at() > before, "there is no {title:?}");
-        before = details.at();
-        press_keys(app, "j");
     }
 }
 

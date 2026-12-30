@@ -7,9 +7,9 @@
 │   Sort the search results           claude │ │                                                                       │
 │ why it stopped                             │ │                                                                       │
 │ ▸ usage limit                              │ │                                                                       │
-│ logs                                       │ │                                                                       │
-│   setup                                    │ │                                                                       │
-│   agent                                    │ │                                                                       │
+│ more                                       │ │                                                                       │
+│   logs                                     │ │                                                                       │
+│                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │

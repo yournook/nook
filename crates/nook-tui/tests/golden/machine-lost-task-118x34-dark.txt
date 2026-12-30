@@ -29,7 +29,7 @@
 │ changes  6 files                           │ │                                                                     │
 │   docs/spec/auth.md                  +2 -2 │ │                                                                     │
 │   src/auth/limit.rs                 +84 -0 │ │                                                                     │
-╰───────────────────────────────── ↓ 7 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────────────╯
+╰───────────────────────────────── ↓ 6 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────────────╯
 
   space more   q close   a approve all 5, 4 not looked at   r reject   i talk   O GitHub   tab next        j k reason
 --- looks

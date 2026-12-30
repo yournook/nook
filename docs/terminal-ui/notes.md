@@ -1,6 +1,6 @@
 # What the agent tells you
 
-Nobody can answer an agent that works alone, so what it found out is in its last message. The details have that message for every run, the last one first, under `what the agent said`. `nook task message <task-id>` prints it, and `--run 1` that of the first run.
+Nobody can answer an agent that works alone, so what it found out is in its last message. The details have that message for every run, the last one first, in `more` under `what the agent said`. `nook task message <task-id>` prints it, and `--run 1` that of the first run.
 
 If the agent has something that needs a person, it can leave a **note** in that message: something that it found outside its task, or a decision that it could not make. The task then needs you, also if every gate passed. The card says `note:` with the first line of the note, and the details show all of it.
 

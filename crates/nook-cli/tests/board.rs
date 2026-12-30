@@ -762,7 +762,7 @@ fn after_a_group_is_gone_the_project_of_the_card_that_was_chosen_there_is_first(
     // The search chooses the card of the second project.
     let choose_other_and_leave = |terminal: Terminal| {
         terminal.send(b"/of other\r");
-        terminal.wait_for_text(LONG, "┏ ✓ 1 · other");
+        terminal.wait_for_text(LONG, "┏━ ✓ 1 · other");
         leave_and_wait(terminal);
     };
     choose_other_and_leave(terminal);
@@ -1103,7 +1103,7 @@ fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_st
     assert_eq!(second["held_back_by"][0]["task"], 1, "{second}");
 
     // The new task is chosen.
-    terminal.wait_for_text(LONG, "┏ · 2");
+    terminal.wait_for_text(LONG, "┏━ · 2");
     terminal.send(b"C");
     terminal.wait_for_text(LONG, "Change when task 2 starts");
     terminal.send(b"\x1b[C");

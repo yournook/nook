@@ -1472,8 +1472,10 @@ fn a_changed_key_is_typed_in_a_field_and_a_button_is_not_pressed_behind_it() {
 fn the_wheel_over_a_button_is_for_what_is_behind_it() {
     let app = &mut board();
     render(app, SIZE.0, SIZE.1);
-    let button = app.hits.place(&Does::Action(KeyAction::Approve)).unwrap();
-    let found = app.hits.at(Position::new(button.x, button.y), true);
+    let place = app.hits.place(&Does::Action(KeyAction::Closed));
+    let help = app.hits.place(&Does::Action(KeyAction::Help)).unwrap();
+    assert!(place.is_none(), "no task is closed");
+    let found = app.hits.at(Position::new(help.x, help.y), true);
     assert!(!matches!(found, Some((_, Does::Action(_)))), "{found:?}");
 }
 

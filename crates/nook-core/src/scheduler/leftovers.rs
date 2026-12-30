@@ -93,6 +93,7 @@ impl Scheduler {
                 tracing::warn!(%project, error, "could not look for what was left behind");
             };
             let _ = self.remove_left_by_trial(&project).inspect_err(log);
+            let _ = self.delete_old_logs(&project).inspect_err(log);
             done.extend(
                 self.done_tasks(&project)
                     .inspect_err(log)

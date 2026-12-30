@@ -284,7 +284,7 @@ pub enum TaskCommand {
     /// The branch is deleted only if it is merged into the base branch. A
     /// worktree with uncommitted changes is not removed, and a task that is
     /// active or being pushed cannot be cleaned. The logs of the task are kept until
-    /// `nook task delete-logs` deletes them.
+    /// `nook task delete-logs` deletes them, or 20 more tasks are closed.
     ///
     /// A task whose pull request was merged is closed as merged, as Nook does by itself, unless
     /// its last checked commit is not the one that was pushed, or it ended in an error. Changes

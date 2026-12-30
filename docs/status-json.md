@@ -681,7 +681,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`disk`](status-json/disk.md) | object or null | What the worktree of the task took on the disk when Nook measured it last, or null if it has none or was not measured yet, also not since Nook removed output from it. |
 | [`conflicts`](status-json/conflicts.md) | object or null | What is known about conflicts of the task with other tasks and with the base branch, or null if it has nothing that could conflict. |
 | `kept_output` | array | The paths of what Nook [took out of the worktree and does not delete](terminal-ui/disk.md#what-nook-took-out-and-keeps), because it cannot tell whether you need it. It stays after the task is closed. Empty if there is nothing, also once you have moved it away or deleted it. |
-| `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`. |
+| `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`, and for a closed task once 20 more were closed. |
 
 `start`:
 

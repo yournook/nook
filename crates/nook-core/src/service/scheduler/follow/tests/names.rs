@@ -157,6 +157,7 @@ async fn each_check_of_the_same_name_has_its_own_log() {
     let github = &fixture.github;
     // The second one has the same name only after the cleaning.
     let checks = [
+        (99, "build a", Some("SUCCESS")),
         (100, "build a", Some("FAILURE")),
         (101, "build \n\u{1b}[1ma", Some("FAILURE")),
         (102, "lint", Some("SUCCESS")),

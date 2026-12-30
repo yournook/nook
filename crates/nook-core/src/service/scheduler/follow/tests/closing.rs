@@ -333,6 +333,13 @@ async fn nothing_happens_to_a_closed_task_and_one_that_was_opened_again_is_follo
         assert_eq!(fixture.events(), events);
         assert_eq!(fixture.problems(), ["was closed without a merge"]);
     }
+    // Nook asks less often if GitHub does not answer, also if it asks only about a closed one.
+    fixture.github.fail(Some("gh: Bad Gateway (HTTP 502)"));
+    fixture.round().await;
+    let pace = &fixture.memory.as_ref().unwrap().paces[&project()];
+    assert_eq!((pace.failures, pace.pause), (1, 1));
+    fixture.github.fail(None);
+    fixture.round().await;
 
     fixture.github.reopen(1);
     fixture.github.set_checks(1, &[("test", Some("FAILURE"))]);

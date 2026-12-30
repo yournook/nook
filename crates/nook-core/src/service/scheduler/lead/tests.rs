@@ -264,6 +264,30 @@ async fn a_project_is_removed_with_its_lead_unless_that_works() {
     assert!(!talks.app.nook.lead(&talks.app.project).exists());
 }
 
+/// A daemon that is to start again waits until no lead does something.
+#[tokio::test]
+async fn a_restart_ends_only_a_lead_that_does_nothing() {
+    let talks = Talks::claude();
+    let leads = &talks.app.scheduler.0.leads;
+    talks.start(1).await;
+    talks.types(&keep_printing("x", 1000)).await;
+    let seat = leads.seat(&talks.app.project);
+    until("it works", || seat.works()).await;
+    assert!(!leads.close_unless_busy());
+    assert!(!seat.program().unwrap().is_ending());
+
+    assert!(talks.clear().await);
+    talks.start(2).await;
+    let program = seat.program().unwrap();
+    program.terminal.watch.in_session(|session, now| {
+        *session = Session::new(now - Duration::from_mins(2), false);
+    });
+    assert!(leads.close_unless_busy());
+    // Nobody gets into a conversation that is about to end.
+    assert!(program.attach(TerminalSize::DEFAULT).is_none());
+    talks.until_over().await;
+}
+
 /// Whoever stops the daemon does not wait for the person.
 #[tokio::test]
 async fn a_lead_ends_with_the_daemon() {

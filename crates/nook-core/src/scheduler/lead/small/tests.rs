@@ -740,9 +740,18 @@ async fn a_task_that_stopped_wakes_the_lead_until_the_lead_has_dealt_with_it() {
     assert!(!told.contains("issue"), "{told}");
     deals.reads(Some(1)).await.unwrap();
     deals.takes("call-1", Leave).await.unwrap();
-    let did = deals.it.show().await.did;
-    let of_it: Vec<_> = did.iter().map(|it| (it.text.as_str(), it.is_new)).collect();
-    assert_eq!(of_it, [("left task 1 to you: because of call-1", true)]);
+    // It stays in the conversation once a person has seen it.
+    for is_new in [true, false] {
+        let did = deals.it.show().await.did;
+        let of_it: Vec<_> = did.iter().map(|it| (it.text.as_str(), it.is_new)).collect();
+        assert_eq!(of_it, [("left task 1 to you: because of call-1", is_new)]);
+        let talk = deals.it.app.scheduler.start_lead(deals.it.lead.clone());
+        talk.await.unwrap();
+        let here = deals.it.attach().await;
+        let is_recorded = || !deals.it.record().is_new(std::time::UNIX_EPOCH);
+        crate::scheduler::fixture::until("that is recorded", is_recorded).await;
+        drop(here);
+    }
     deals.it.ends_turn(&deals.run).await;
     exits(&deals.it, &deals.run).await;
     wakes_nobody(&deals.it).await;

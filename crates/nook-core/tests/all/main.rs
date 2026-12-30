@@ -23,6 +23,8 @@ mod daemon_shutdown;
 mod decisions;
 #[path = "../environment.rs"]
 mod environment;
+#[path = "../layers.rs"]
+mod layers;
 #[path = "../logs.rs"]
 mod logs;
 #[path = "../prepare.rs"]

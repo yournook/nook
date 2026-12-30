@@ -63,6 +63,20 @@ The first sample of a request or a response of a feature needs its file in `crat
 
 The JSON of all samples of a feature is in `crates/nook-protocol/tests/golden/protocol/<feature>.jsonl`, with each field on a line of its own, so that Git can merge two features that add one to the same message. On the wire, a message is one line. `UPDATE_GOLDEN=1 cargo test -p nook-protocol --lib protocol::` writes it. A test fails if a request, a response, or an event has no sample.
 
+## The layers of nook-core
+
+The modules of `crates/nook-core/src` are in one directory for each layer. The code of a layer uses only itself and the layers below it, so a change can only break its own layer and those above. From the top down:
+
+| Layer | What is in it |
+| --- | --- |
+| `service` | The daemon: the scheduler, which decides what runs when, and the answers to the clients. |
+| `run` | The run of a task: its worktree, the agent, the checks, the judgment, and the commit, also after a crash of the daemon. |
+| `records` | What Nook knows: the settings, and the event store with all that is read from it about tasks, issues, and pull requests. |
+| `repository` | The repositories of the user: Git, GitHub, which projects are registered, and what differs in a worktree. |
+| `system` | What Nook needs from the machine: directories and files, locks, processes, and room on the disk and in the memory. |
+
+A new module goes into the lowest layer that has everything it uses, and its `mod` line into the file of that layer, such as `crates/nook-core/src/run.rs`. If a layer needs something small from a higher one, move that down or pass it as an argument. A type of `nook-protocol` is there for every layer, as `nook_protocol::task::TaskId`. `crates/nook-core/tests/layers.rs` fails if a layer uses a higher one. Unit tests may do that, and so may the documentation.
+
 ## Tests and the decisions that they protect
 
 **A test that protects a written rule names it,** in a comment or in the message of its failure. Whoever sees the test fail can then read what was decided, and tell whether the test or the code is wrong.

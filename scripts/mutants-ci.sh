@@ -10,16 +10,16 @@
 #     scripts/mutants-ci.sh report DIRECTORY LISTED UNCHANGED TRIED
 #
 # `earlier` downloads what the newest run of this pull request that left something left, into
-# DIRECTORY. The branch BRANCH of the repository FROM is that of the pull request.
+# DIRECTORY, and names the head of that run in head.txt. The branch BRANCH of the repository FROM is that of the pull request.
 #
 # `keep` chooses the mutants to try. The directory NOW has the list of all mutants in
 # mutants.txt, and BEFORE is what an earlier run left in mutants-result/, if there is one. A
-# mutant that was noticed then, or that did not build, is not tried again if lines were added
-# to files with tests since, and nothing else has changed. So nobody waits an hour for hundreds
-# of mutants after adding a test for one, and a test that notices less is always seen. `keep`
-# writes these lists into NOW:
+# mutant that was noticed then is not tried again if lines were added to files with tests
+# since, and nothing else has changed. So nobody waits an hour for hundreds of mutants after
+# adding a test for one. A line that is added to a test can still make it notice less, which
+# only a run with all mutants shows. `keep` writes these lists into NOW:
 # - to-try.txt has the mutants to try, which are all of them after any other change.
-# - caught.txt and unviable.txt have the others.
+# - caught.txt has the others.
 # - commit.txt has the commit that is checked out.
 #
 # `shards` prints the output `shards` of a job: the numbers of the shards for the mutants
@@ -70,36 +70,42 @@ only_adds_tests() {
     done <<< "$changed"
     # Such a line can take away a test that is there, or a part of it.
     changed="$(git diff --no-ext-diff --no-textconv --no-color "$1" HEAD)" || return 1
-    [[ ! $changed =~ $'\n+'[^$'\n']*(ignore|cfg|macro_rules|return) ]]
+    [[ ! $changed =~ $'\n+'[^$'\n']*(ignore|should_panic|cfg|macro_rules|return|continue|break|exit|'/*') ]]
 }
 
 keep() {
-    local now="$1" before="$2" list
+    local now="$1" before="$2" list commit
     git rev-parse HEAD > "$now/commit.txt"
     sort "$now/mutants.txt" > "$now/to-try.txt"
     : > "$now/caught.txt"
-    : > "$now/unviable.txt"
-    for list in commit caught unviable; do
+    for list in head commit caught; do
         [ -f "$before/$list.txt" ] || return 0
     done
-    only_adds_tests "$(cat "$before/commit.txt")" || return 0
-    sort "$before/caught.txt" "$before/unviable.txt" | comm -23 "$now/to-try.txt" - > "$now/left.txt"
+    commit="$(cat "$before/commit.txt")"
+    only_adds_tests "$commit" || return 0
+    # The jobs of then can have been other ones, which say what they like. If the commit is what
+    # GitHub made of the head of that run, the comparison has shown that.
+    git cat-file -p "$commit" | sed '/^$/q' | grep -qx "parent $(cat "$before/head.txt")" || return 0
+    # cargo-mutants 27.1 tries those that delete a field whatever `try` names, so they need
+    # their share of the shards.
+    { grep -v ': delete field ' "$before/caught.txt" || true; } | sort |
+        comm -12 "$now/to-try.txt" - > "$now/kept.txt"
+    comm -23 "$now/to-try.txt" "$now/kept.txt" > "$now/left.txt"
     if [ "$(wc -l < "$now/left.txt")" -le "$most_to_choose" ]; then
-        for list in caught unviable; do
-            sort "$before/$list.txt" | comm -12 "$now/to-try.txt" - > "$now/$list.txt"
-        done
+        mv "$now/kept.txt" "$now/caught.txt"
         mv "$now/left.txt" "$now/to-try.txt"
     fi
-    rm -f "$now/left.txt"
+    rm -f "$now/kept.txt" "$now/left.txt"
 }
 
 earlier() {
-    local run
+    local run head
     gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
         -f event=pull_request -f branch="$BRANCH" -F per_page=10 \
-        --jq '.workflow_runs[] | select(.head_repository.full_name == env.FROM) | .id' |
-        while IFS= read -r run; do
+        --jq '.workflow_runs[] | select(.head_repository.full_name == env.FROM) | "\(.id) \(.head_sha)"' |
+        while read -r run head; do
             if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name mutants-result --dir "$1" </dev/null; then
+                echo "$head" > "$1/head.txt"
                 echo "The run $run left something."
                 break
             fi
@@ -108,7 +114,7 @@ earlier() {
 
 try() {
     local only=()
-    if [ -s "$2/caught.txt" ] || [ -s "$2/unviable.txt" ]; then
+    if [ -s "$2/caught.txt" ]; then
         only=(--re "$(expression "$2/to-try.txt")")
     fi
     # Round robin, because the mutants that make tests wait until their time is over are often
@@ -191,15 +197,13 @@ report() {
         cat "$lists/$list" >> "$lists/unsorted"
     done
     sort -u "$lists/unsorted" > "$lists/tried-now"
-    # cargo-mutants 27.1 also tries some mutants that `try` does not name. What it finds now
-    # counts, and not what it found then.
-    for list in caught unviable; do
-        [ -f "$directory/mutants-list/$list.txt" ] || continue
-        sort "$directory/mutants-list/$list.txt" | comm -23 - "$lists/tried-now" > "$lists/kept"
-        kept=$((kept + $(wc -l < "$lists/kept")))
+    # If one was tried again all the same, what was found now counts.
+    if [ -f "$directory/mutants-list/caught.txt" ]; then
+        sort "$directory/mutants-list/caught.txt" | comm -23 - "$lists/tried-now" > "$lists/kept"
+        kept="$(wc -l < "$lists/kept")"
         cat "$lists/kept" >> "$lists/unsorted"
-        sort -o "$lists/$list" "$lists/$list" "$lists/kept"
-    done
+        sort -o "$lists/caught" "$lists/caught" "$lists/kept"
+    fi
     sort "$lists/unsorted" > "$lists/tried"
     sort "$all" > "$lists/all"
     comm -23 "$lists/all" "$lists/tried" > "$lists/not-tried"
@@ -213,14 +217,14 @@ report() {
     done
     echo "|"
     if [ "$kept" -gt 0 ]; then
-        printf '\n%d of them were tried in an earlier run. Only tests were added since.\n' "$kept"
+        printf '\n%d of them were noticed in an earlier run. Only tests were added since.\n' "$kept"
     fi
+    # Also if there is nothing to keep, because this replaces what an earlier attempt left.
+    rm -rf "$directory/mutants-result"
+    mkdir "$directory/mutants-result"
+    cp "$lists/caught" "$directory/mutants-result/caught.txt"
     if [ "$unchanged" = success ] && [ -f "$directory/mutants-list/commit.txt" ]; then
-        mkdir -p "$directory/mutants-result"
         cp "$directory/mutants-list/commit.txt" "$directory/mutants-result/"
-        for list in caught unviable; do
-            cp "$lists/$list" "$directory/mutants-result/$list.txt"
-        done
     fi
     none_in "Missed: no test notices these changes" "$lists/missed" || code=1
     none_in "Timed out: the build or the tests did not end in time" "$lists/timeout" || code=1

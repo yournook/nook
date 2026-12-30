@@ -410,6 +410,7 @@ fn up_to_15_shards_share_the_mutants() {
 
 const ONE: &str = "crates/nook-core/src/a.rs:1:1: replace one -> bool with true";
 const TWO: &str = "crates/nook-core/src/a.rs:2:1: replace two with ()";
+const FIELD: &str = "crates/nook-core/src/c.rs:4:1: delete field x from struct Rect expression";
 const THREE: &str = "crates/nook-tui/src/b.rs:3:9: replace && with || in three";
 
 /// A list of cargo-mutants for one shard, and what is in it.
@@ -642,9 +643,9 @@ impl Checkout {
         directory
     }
 
-    /// The lists of what to try, was caught, and was unviable, if the last run left `before`.
-    fn keep(&self, before: &Path) -> [Vec<String>; 3] {
-        let now = self.lists("now", &[("mutants", &[TWO, ONE, THREE])]);
+    /// The lists of what to try and of what was caught, if the last run left `before`.
+    fn keep(&self, before: &Path) -> [Vec<String>; 2] {
+        let now = self.lists("now", &[("mutants", &[TWO, FIELD, ONE, THREE])]);
         let output = Command::new("bash")
             .args([CI_SCRIPT, "keep"])
             .args([&now, before])
@@ -652,7 +653,7 @@ impl Checkout {
             .output()
             .expect("the script should run");
         assert!(output.status.success(), "{}", stderr_of(&output));
-        ["to-try", "caught", "unviable"].map(|list| {
+        ["to-try", "caught"].map(|list| {
             let text = fs::read_to_string(now.join(format!("{list}.txt")));
             let text = text.expect("the list is there");
             text.lines().map(str::to_owned).collect()
@@ -664,15 +665,17 @@ impl Checkout {
 fn only_what_no_test_noticed_is_tried_again_if_only_tests_were_added() {
     let checkout = Checkout::new();
     let nothing = checkout.home.path().join("nothing");
-    let all = [vec![ONE, TWO, THREE], vec![], vec![]];
+    let all = [vec![ONE, TWO, FIELD, THREE], vec![]];
     assert_eq!(checkout.keep(&nothing), all);
 
     // What the first run leaves.
-    let caught: (&str, &[&str]) = ("caught", &[THREE, "gone"]);
-    let before = checkout.lists("before", &[caught, ("unviable", &[ONE])]);
+    let before = checkout.lists("before", &[("caught", &[THREE, FIELD, ONE, "gone"])]);
     let commit = checkout.repo.head();
+    let head = checkout.repo.git(&["rev-parse", "HEAD~1"]);
+    fs::write(before.join("head.txt"), &head).expect("it should be written");
     fs::write(before.join("commit.txt"), format!("{commit}\n")).expect("it should be written");
-    let rest = [vec![TWO], vec![THREE], vec![ONE]];
+    // cargo-mutants would try the one for the field anyway.
+    let rest = [vec![TWO, FIELD], vec![ONE, THREE]];
     assert_eq!(checkout.keep(&before), rest);
 
     let tests = "crates/nook-core/src/old/tests.rs";
@@ -690,6 +693,7 @@ fn only_what_no_test_noticed_is_tried_again_if_only_tests_were_added() {
         (tests, "#[test]\nfn first() {}\n".to_owned(), &all),
         (tests, format!("#[ignore]\n{both}"), &all),
         (tests, format!("#[cfg(windows)]\n{both}"), &all),
+        (tests, format!("/*\n{both}*/\n"), &all),
         // It is no test in spite of its name.
         ("crates/nook-core/src/rust_tests.rs", third.to_owned(), &all),
         (
@@ -726,11 +730,10 @@ fn the_report_counts_what_an_earlier_run_found_and_leaves_it_for_the_next_one() 
         (output.status.success(), stdout_of(&output))
     };
     let list = |to_try: &[&str]| {
-        let lists: [(&str, &[&str]); 5] = [
+        let lists: [(&str, &[&str]); 4] = [
             ("mutants", &[ONE, TWO, THREE]),
             ("to-try", to_try),
-            ("caught", &[THREE]),
-            ("unviable", &[ONE]),
+            ("caught", &[ONE, THREE]),
             ("commit", &["a commit"]),
         ];
         checkout.lists("results/mutants-list", &lists);
@@ -738,49 +741,46 @@ fn the_report_counts_what_an_earlier_run_found_and_leaves_it_for_the_next_one() 
     let left = |name: &str| fs::read_to_string(results.join("mutants-result").join(name)).ok();
 
     list(&[TWO]);
-    // Nobody knows what happened to the rest.
+    // Nobody knows what happened to the rest, and nothing is kept.
     let (passed, shown) = report("skipped", "skipped");
     assert!(!passed && shown.contains("### Not tried"), "{shown}");
-    assert_eq!(left("caught.txt"), None);
+    assert_eq!(left("commit.txt"), None);
 
-    // cargo-mutants also tried one that was kept, and what it finds now counts.
-    checkout.lists(
-        "results/mutants-shard-0",
-        &[("caught", &[TWO]), ("missed", &[THREE])],
-    );
+    // One that was kept was tried again, and what was found now counts.
+    let both: [(&str, &[&str]); 2] = [("caught", &[TWO]), ("missed", &[THREE])];
+    checkout.lists("results/mutants-shard-0", &both);
     let (passed, shown) = report("success", "failure");
     assert!(
-        !passed && shown.contains("| 3 | 1 | 1 | 0 | 1 | 0 |"),
+        !passed && shown.contains("| 3 | 2 | 1 | 0 | 0 | 0 |"),
         "{shown}"
     );
-    assert_eq!(left("caught.txt"), Some(format!("{TWO}\n")));
+    assert_eq!(left("caught.txt"), Some(format!("{ONE}\n{TWO}\n")));
 
-    checkout.lists(
-        "results/mutants-shard-0",
-        &[("caught", &[TWO]), ("missed", &[])],
-    );
+    checkout.lists("results/mutants-shard-0", &[("missed", &[])]);
     let (passed, shown) = report("success", "success");
     assert!(
-        passed && shown.contains("| 3 | 2 | 0 | 0 | 1 | 0 |"),
+        passed && shown.contains("| 3 | 3 | 0 | 0 | 0 | 0 |"),
         "{shown}"
     );
     assert!(
-        shown.contains("2 of them were tried in an earlier run."),
+        shown.contains("2 of them were noticed in an earlier run."),
         "{shown}"
     );
-    assert_eq!(left("caught.txt"), Some(format!("{TWO}\n{THREE}\n")));
-    assert_eq!(left("unviable.txt"), Some(format!("{ONE}\n")));
+    let all = format!("{ONE}\n{TWO}\n{THREE}\n");
+    assert_eq!(left("caught.txt"), Some(all));
     assert_eq!(left("commit.txt"), Some("a commit\n".to_owned()));
+
+    // The next attempt fails on the unchanged code, and takes back what this one left.
+    assert!(!report("failure", "success").0);
+    assert_eq!(left("commit.txt"), None);
 
     // Nothing is left to try, so the jobs for that did not run.
     fs::remove_dir_all(results.join("mutants-shard-0")).expect("it should be deleted");
-    checkout.lists(
-        "results/mutants-list",
-        &[("to-try", &[]), ("caught", &[TWO, THREE])],
-    );
+    let kept: [(&str, &[&str]); 2] = [("to-try", &[]), ("caught", &[ONE, TWO, THREE])];
+    checkout.lists("results/mutants-list", &kept);
     let (passed, shown) = report("skipped", "skipped");
     assert!(
-        passed && shown.contains("| 3 | 2 | 0 | 0 | 1 | 0 |"),
+        passed && shown.contains("| 3 | 3 | 0 | 0 | 0 | 0 |"),
         "{shown}"
     );
     assert!(!report("failure", "skipped").0);

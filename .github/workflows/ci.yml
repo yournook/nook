@@ -228,6 +228,8 @@ jobs:
         run: bash scripts/mutants-ci.sh report results "$LISTED" "$UNCHANGED" "$TRIED" | tee "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
+        # It only makes the next run shorter.
+        continue-on-error: true
         with:
           name: mutants-result
           path: results/mutants-result

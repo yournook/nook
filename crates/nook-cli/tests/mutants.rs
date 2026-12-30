@@ -204,6 +204,11 @@ fn run_ci(home: &TempHome, repo: &TestRepo, base: &str) -> Ci {
 
     let now = results.join("mutants-list");
     let now = now.to_str().expect("the path is UTF-8");
+    if before.exists() {
+        // A run for a pull request has the merge of its head checked out.
+        let head = repo.git(&["rev-parse", "HEAD~2"]);
+        fs::write(before.join("head.txt"), head).expect("the head should be written");
+    }
     let before = before.to_str().expect("the path is UTF-8");
     let keeps = run_script(home, repo, "mutants-ci.sh", &["keep", now, before]);
     assert!(keeps.status.success(), "{}", stderr_of(&keeps));
@@ -337,7 +342,10 @@ fn the_shards_try_every_mutant_once_and_the_report_names_what_no_package_notices
     let mut tried = ci.tried.concat();
     tried.sort();
     assert_eq!(tried, forgotten, "{report}");
-    assert!(report.contains("were tried in an earlier run"), "{report}");
+    assert!(
+        report.contains("were noticed in an earlier run"),
+        "{report}"
+    );
 }
 
 /// The test is in a package without a mutant, and seems to catch the mutants of the other one.

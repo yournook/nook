@@ -137,20 +137,33 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
 /// A lead may give a file of tasks, but only the person can agree that tasks of it are dropped.
 #[test]
 fn a_file_needs_the_person_only_if_tasks_are_dropped() {
-    let mut tried = BTreeSet::new();
-    for request in sample_requests() {
-        if let Request::RunAll {
+    let mut tried = 0;
+    for mut request in sample_requests() {
+        let Request::RunAll {
             file: Some(file), ..
         } = &request
-        {
-            let mut steps = file.seen.iter().flatten();
-            let drops = steps.any(|step| step.what == What::Drop);
-            let needs_yes = matches!(request.allowed(), Allowed::WithYes(_));
-            assert_eq!(needs_yes, drops, "{file:?}");
-            tried.insert(drops);
+        else {
+            continue;
+        };
+        if !{ file.seen.iter().flatten() }.any(|step| step.what == What::Drop) {
+            assert_eq!(request.allowed(), Allowed::ToLeads);
+            continue;
         }
+        assert!(matches!(request.allowed(), Allowed::WithYes(_)));
+        // The same difference without them, which still changes something.
+        let Request::RunAll {
+            file: Some(file), ..
+        } = &mut request
+        else {
+            unreachable!()
+        };
+        let steps = file.seen.as_mut().unwrap();
+        steps.retain(|step| step.what != What::Drop);
+        assert_ne!(steps.as_slice(), []);
+        assert_eq!(request.allowed(), Allowed::ToLeads);
+        tried += 1;
     }
-    assert_eq!(tried, [false, true].into());
+    assert!(tried > 0);
 }
 
 #[test]

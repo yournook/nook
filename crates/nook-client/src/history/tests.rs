@@ -144,3 +144,11 @@ fn each_line_knows_its_entry_and_what_it_is() {
     ];
     assert_eq!(lines, expected.map(line));
 }
+
+#[test]
+fn a_line_may_be_as_wide_as_the_columns_and_no_wider() {
+    let at = |columns| super::broken("- ", "one two", Some(columns));
+
+    assert_eq!(at("- one two".len()), ["- one two"]);
+    assert_eq!(at("- one two".len() - 1), ["- one", "  two"]);
+}

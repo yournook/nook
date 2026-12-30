@@ -21,15 +21,15 @@ use crate::Error;
 use crate::bases::is_ancestor;
 use crate::branch::resolve_branch;
 use crate::error::describe;
-use crate::event::{StateChanged, WorktreePrepared};
+use crate::event::StateChanged;
 use crate::git::{git, listed, untracked_path};
 use crate::lock::ProjectLock;
-use crate::prepared::{self, Comparison, made::is_below};
+use crate::prepared::{self, made::is_below};
 use crate::start::unrecorded;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
-use crate::task_git::{TaskGit, Uncommitted, dir_of, read_if_exists};
+use crate::task_git::{TaskGit, dir_of, read_if_exists};
 use crate::transition::Trigger;
 
 /// Why a worktree stays that Git does not take for one of the repository.
@@ -316,26 +316,8 @@ pub(super) fn check_no_changes(
     git: &TaskGit,
     prepared: &HashSet<PathBuf>,
 ) -> Result<Vec<PathBuf>, Error> {
-    refuse_changes(git, git.uncommitted(), prepared, None)
-}
-
-/// Like [`check_no_changes`], but for what would still be there after a commit of what the index
-/// of `git` has. What was `placed` and cannot be read now is not certain to be a change.
-pub(super) fn check_nothing_remains(
-    git: &TaskGit,
-    prepared: &HashSet<PathBuf>,
-    placed: Option<&WorktreePrepared>,
-) -> Result<Vec<PathBuf>, Error> {
-    refuse_changes(git, git.uncommitted_after_commit(), prepared, placed)
-}
-
-fn refuse_changes(
-    git: &TaskGit,
-    found: Result<Uncommitted, Error>,
-    prepared: &HashSet<PathBuf>,
-    placed: Option<&WorktreePrepared>,
-) -> Result<Vec<PathBuf>, Error> {
     let worktree = git.worktree();
+    let found = git.uncommitted();
     let found = found.map_err(|error| not_removed(worktree, &describe(&error)))?;
     let mut ours = Vec::new();
     let mut changes = Vec::new();
@@ -353,7 +335,6 @@ fn refuse_changes(
         // After two letters and a space.
         let path = Path::new(change.get(3..).unwrap_or_default());
         { found.submodules.iter() }.any(|submodule| path.starts_with(submodule))
-            && prepared::compare(placed, worktree, path) == Comparison::Edited
             && can_be_read(worktree, change)
     };
     let needs_a_person = !why.is_empty() || changes.iter().any(is_certain_in_submodule);

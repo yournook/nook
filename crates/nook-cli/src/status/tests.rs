@@ -27,8 +27,8 @@ use nook_client::Address;
 use nook_client::clock::{Now, TimeZone};
 
 use super::{
-    CloseRule, DropRule, activity, after_limit, agent_sections, issues_text, not_started,
-    operations, pull_request_line, retries, rows, short_reason, stop_text,
+    activity, after_limit, agent_sections, issues_text, not_started, operations, pull_request_line,
+    retries, rows, short_reason, stop_text,
 };
 
 #[test]
@@ -427,39 +427,6 @@ fn the_number_of_operations_says_what_is_not_known() {
         counted(Some((12, true)), 1).as_deref(),
         Some("at least 12, 1 refused")
     );
-}
-
-#[test]
-fn only_the_rules_whose_drop_was_refused_are_named_with_what_drops_the_task_instead() {
-    let nook = NookDir::new("/home/me/.nook");
-    let there = Host::new("build", &nook).unwrap().into();
-    let shown = |refused: [bool; 2]| {
-        let rules = [CloseRule::Label, CloseRule::IssueNotPlanned { issue: 7 }];
-        let rules = rules.into_iter().zip(refused);
-        let rules: Vec<_> = rules
-            .map(|(rule, refused)| DropRule { rule, refused })
-            .collect();
-        super::refused(&there, &rules, TaskId::new(3).unwrap())
-    };
-    let refused_for = |what: &str| {
-        Some(format!(
-            "Nook does not try again to drop the task for {what}, but `nook --host build \
-             task drop 3` drops it"
-        ))
-    };
-    assert_eq!(shown([false, false]), None);
-    let label = "the label \"nook: wontfix\"";
-    assert_eq!(shown([true, false]), refused_for(label));
-    assert_eq!(shown([false, true]), refused_for("issue #7"));
-    let both = format!("{label} or issue #7");
-    assert_eq!(shown([true, true]), refused_for(&both));
-
-    let retry = DropRule {
-        rule: CloseRule::Retry,
-        refused: true,
-    };
-    let refused = super::refused(&there, &[retry], TaskId::new(3).unwrap());
-    assert_eq!(refused, None, "it drops nothing");
 }
 
 #[test]

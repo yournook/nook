@@ -10,11 +10,11 @@ These fields say what Nook does by itself about a task that failed or stopped at
 | `left` | number | How many more the settings of the task allow. None of them starts if `same_gate` is not null, nor after you had [commits of your own](../terminal-ui/by-hand.md#what-starts-by-itself) checked, until you start the agent again. |
 | `same_gate` | string or null | The name of the gate that failed twice in a row, if that is why the task is not retried anymore. |
 
-`next_start` is a field of every task, and null if Nook does not start it by itself. That is so too after Nook had to leave [the drop by a rule](../terminal-ui/closed-pull-requests.md#what-only-you-can-solve) to you, and while the branch has [commits from after the run](by-hand.md). While a task has it, it waits for nobody:
+`next_start` is a field of every task, and null if Nook does not start it by itself. That is so too after [its pull request was closed](../terminal-ui/pull-requests.md#a-pull-request-that-was-closed), until you decide, and while the branch has [commits from after the run](by-hand.md). While a task has it, it waits for nobody:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `at_ms` | number | When it starts, or begins to wait for a slot, in milliseconds since 1970 in UTC. It can be over, for example while the project is stopped, while Nook waits to hear from GitHub whether a rule about its closed pull request asks for its drop, or while Nook [puts that drop off](../terminal-ui/closed-pull-requests.md#when-nook-does-not-drop-the-task). |
+| `at_ms` | number | When it starts, or begins to wait for a slot, in milliseconds since 1970 in UTC. It can be over, for example while the project is stopped. |
 | `why` | string | `auto_retry`, or `limit_over` if the agent stopped at a usage limit and Nook resumes the task one minute after its end, or later if a resume failed before the agent started. There can be other values later. |
 
 `start_failed` is a field of every task, and null unless such a start was due and did not come about. `next_start` is null then, because the task may need you. Nook still tries again about once a minute, and the field is null again once the task has started:

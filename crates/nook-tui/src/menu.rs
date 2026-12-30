@@ -14,7 +14,6 @@ use crate::lead_talk::{LeadTalk, Phase};
 use crate::no_resume;
 use crate::parts::control;
 use crate::prompt_form;
-use crate::rerun_ci::in_the_menu;
 use crate::talk::{END, is_open, place_among};
 use crate::terminal::Keyboard;
 use crate::text::fit;
@@ -253,7 +252,7 @@ impl App {
                     },
                     Action::Change => "priority, earlier tasks".to_owned(),
                     Action::Fix => "let the agent fix it".to_owned(),
-                    Action::RerunCi | Action::Recheck => in_the_menu(action, overview).to_owned(),
+                    Action::Recheck => "run the gates again".to_owned(),
                     Action::Resume => "resume the conversation".to_owned(),
                     Action::Retry => "retry in a new one".to_owned(),
                     Action::Prompt => prompt_form::about(overview).to_owned(),

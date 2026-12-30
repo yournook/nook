@@ -14,8 +14,6 @@ struct Read {
 
 #[derive(Deserialize)]
 struct Nullable {
-    #[serde(deserialize_with = "some_name")]
-    name: Option<String>,
     #[serde(deserialize_with = "some_exact")]
     exact: Option<String>,
     #[serde(deserialize_with = "some_files")]
@@ -46,12 +44,11 @@ fn a_name_is_one_line_and_not_too_long_and_a_branch_or_file_keeps_the_rest() {
 fn a_field_that_can_be_null_is_read_the_same_way() {
     let read = |value: Value| serde_json::from_value::<Nullable>(value).unwrap();
     let raw = "a\n\n\u{1b}[31mb";
-    let found = read(json!({ "name": raw, "exact": raw, "files": [raw, "\n"] }));
-    assert_eq!(found.name.as_deref(), Some("a b"));
+    let found = read(json!({ "exact": raw, "files": [raw, "\n"] }));
     assert_eq!(found.exact.as_deref(), Some("a  b"));
     assert_eq!(found.files.unwrap(), ["a  b", "(no name)"]);
-    let found = read(json!({ "name": null, "exact": null, "files": null }));
-    assert_eq!((found.name, found.exact, found.files), (None, None, None));
+    let found = read(json!({ "exact": null, "files": null }));
+    assert_eq!((found.exact, found.files), (None, None));
 }
 
 #[test]

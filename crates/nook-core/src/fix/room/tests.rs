@@ -31,10 +31,6 @@ fn a_list_has_what_fits_and_the_number_of_the_others() {
 #[test]
 fn what_matters_most_is_told_in_full_and_a_smaller_one_can_still_fit() {
     let name = || "a".to_owned();
-    let cut_off = Fault::CheckCutOff {
-        name: name(),
-        times: 1,
-    };
     let failed = Fault::CheckFailed { name: name() };
     let gate = Fault::GateNotPassed { name: name() };
     let people = [
@@ -45,18 +41,18 @@ fn what_matters_most_is_told_in_full_and_a_smaller_one_can_still_fit() {
         Fault::Closed,
     ];
     for first in &people {
-        let parts = [(&cut_off, 900), (&failed, 900), (&gate, 900), (first, 900)];
-        assert_eq!(that_fit(&parts, 3600), [true; 4]);
-        assert_eq!(that_fit(&parts, 3599), [false, false, true, true]);
-        assert_eq!(that_fit(&parts, NAMES + 900), [false, false, false, true]);
+        let parts = [(&failed, 900), (&gate, 900), (first, 900)];
+        assert_eq!(that_fit(&parts, 2700), [true; 3]);
+        assert_eq!(that_fit(&parts, 2699), [false, false, true]);
+        assert_eq!(that_fit(&parts, NAMES + 900), [false, false, true]);
     }
-    let parts = [(&cut_off, 2000), (&failed, 100), (&gate, 100), (&gate, 90)];
+    let parts = [(&failed, 2000), (&gate, 100), (&gate, 90)];
     let fits = |room| that_fit(&parts, NAMES + room);
-    assert_eq!(fits(100), [false, false, true, false]);
-    assert_eq!(fits(165), [false, false, true, false]);
-    assert_eq!(fits(190), [false, false, true, true]);
-    assert_eq!(that_fit(&parts, 0), [false; 4]);
-    let parts = [(&cut_off, 90), (&failed, 2000), (&gate, 100)];
+    assert_eq!(fits(100), [false, true, false]);
+    assert_eq!(fits(165), [false, true, false]);
+    assert_eq!(fits(190), [false, true, true]);
+    assert_eq!(that_fit(&parts, 0), [false; 3]);
+    let parts = [(&failed, 90), (&gate, 2000), (&people[0], 100)];
     assert_eq!(that_fit(&parts, NAMES + 190), [true, false, true]);
 }
 

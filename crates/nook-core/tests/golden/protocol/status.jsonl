@@ -575,8 +575,7 @@
     ],
     "more": 1,
     "in_the_way": "a merge is not finished in the worktree",
-    "not_known": "reading the worktree takes too long",
-    "push_waits": "the worktree has changes that are not committed"
+    "not_known": "reading the worktree takes too long"
   },
   "runs": 2,
   "back_in_run": 1,
@@ -825,13 +824,6 @@
         "url": "https://github.com/yournook/app/actions/runs/1/job/2",
         "job": null,
         "log": null
-      },
-      {
-        "name": "docs",
-        "outcome": "running_again",
-        "url": "https://github.com/yournook/app/actions/runs/1/job/2",
-        "job": null,
-        "log": null
       }
     ],
     "reviews": [
@@ -873,64 +865,6 @@
     "last_answer_ms": 1700000000456,
     "detail": "no answer after 60 seconds"
   },
-  "ci_reruns": [
-    {
-      "commit": "c0ffee",
-      "by": "user",
-      "checks": [
-        {
-          "name": "test",
-          "job": 2,
-          "run": 1,
-          "was_cut_off": true
-        }
-      ],
-      "asked_at_ms": 1700000000123,
-      "refused": null
-    }
-  ],
-  "closing_rules": [
-    {
-      "pull_request": 40,
-      "rule": "issue_not_planned",
-      "issue": 52,
-      "by": null,
-      "at_ms": 1700000000000,
-      "not_dropped": "GitHub does not say who closed it"
-    },
-    {
-      "pull_request": 40,
-      "rule": "label",
-      "by": "mika",
-      "at_ms": 1700000060000,
-      "not_dropped": null
-    },
-    {
-      "pull_request": 40,
-      "rule": "retry",
-      "by": "mika",
-      "comment": {
-        "id": "IC_7",
-        "url": "https://github.com/yournook/app/pull/40#issuecomment-7",
-        "reason": "Use a table"
-      },
-      "at_ms": 1700000120000,
-      "not_dropped": null
-    }
-  ],
-  "drop_rules": [
-    {
-      "rule": "label",
-      "refused": false
-    },
-    {
-      "rule": "issue_not_planned",
-      "issue": 52,
-      "refused": true
-    }
-  ],
-  "takes_a_comment": true,
-  "rule_put_off": "Nook could not drop the task yet, and tries again",
   "push_failed": {
     "commit": "c0ffee",
     "detail": "the repository has no remote",

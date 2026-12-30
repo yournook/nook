@@ -70,7 +70,6 @@ mod pull_request;
 mod pulled;
 mod queue;
 mod relations;
-mod rerun_ci;
 mod resume;
 mod retry;
 mod room;
@@ -173,9 +172,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         pull_request_status: None,
         pull_request_unreachable: None,
         push_failed: None,
-        closing: None,
-        dropped_by: None,
-        rule_retries: Box::default(),
+        closed_undecided: false,
         issue: None,
         by_label: false,
         issue_change: IssueChange::default(),
@@ -192,7 +189,6 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         activity: None,
         no_room: None,
         queue_hold: None,
-        rule_put_off: None,
         stopped_by: None,
         not_closed: None,
     }
@@ -427,11 +423,6 @@ pub(crate) fn results(overview: &Task) -> Results {
         pull_request: overview.pull_request.clone(),
         pull_request_status: overview.pull_request_status.clone(),
         pull_request_unreachable: overview.pull_request_unreachable.clone(),
-        ci_reruns: Vec::new(),
-        closing_rules: Vec::new(),
-        drop_rules: overview.drop_rules(),
-        takes_a_comment: overview.takes_a_comment(),
-        rule_put_off: None,
         push_failed: overview.push_failed.clone(),
         issue_write_failed: None,
         issue: overview.issue.clone(),

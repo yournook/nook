@@ -239,18 +239,16 @@ async fn something_else_that_is_staged_in_the_merge_needs_a_person_in_a_sparse_c
     }
 }
 
-/// Nook commits none of it, so no later try would do it.
 #[tokio::test]
-async fn a_change_outside_the_patterns_leaves_a_drop_by_a_rule_to_a_person_and_nothing_changes() {
+async fn a_change_outside_the_patterns_keeps_a_task_from_being_dropped() {
     for mode in MODES {
         for (is_staged, why) in [
             (true, "a change of other/same is staged but not committed"),
             (false, "other/same is outside the patterns"),
         ] {
             let script = "echo mine > code";
-            let mut fixture = Fixture::sparse_with_pull_request(mode, script).await;
+            let fixture = Fixture::sparse_with_pull_request(mode, script).await;
             let task = fixture.task();
-            fixture.close_on_github().await;
             fixture.leave_something();
             let other = task.worktree.join("other");
             fs::create_dir(&other).unwrap();
@@ -259,7 +257,14 @@ async fn a_change_outside_the_patterns_leaves_a_drop_by_a_rule_to_a_person_and_n
                 git(&task.worktree, &["add", "--sparse", "other/same"]);
                 fs::remove_dir_all(&other).unwrap();
             }
-            fixture.assert_refused_and_untouched(why).await;
+            let error = fixture.drop_refused().await;
+            assert!(error.contains(why), "{error}");
+            let kept = if is_staged {
+                git(&task.worktree, &["show", ":other/same"])
+            } else {
+                fs::read_to_string(other.join("same")).unwrap()
+            };
+            assert_eq!(kept.trim(), "mine");
         }
     }
 }

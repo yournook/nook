@@ -32,10 +32,7 @@ use crate::issue::Issue;
 use crate::limit_wait::LimitWait;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
-use crate::pull_request::{
-    self, AppliedRule, Closing, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
-    RuleRetries,
-};
+use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, PrioritySource, Turn};
 use crate::retry::auto::AutoRetries;
 
@@ -389,16 +386,10 @@ pub struct Task {
     /// Why Nook did not push the commit on its own, if it tried and failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub push_failed: Option<PushFailed>,
-    /// That its pull request was closed without a merge, until somebody decides what becomes of
-    /// the task.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub closing: Option<Box<Closing>>,
-    /// The rule about its closed pull request that dropped the task, while it is dropped.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dropped_by: Option<Box<AppliedRule>>,
-    /// Which comments on a closed pull request had the task done again.
-    #[serde(default, skip_serializing_if = "RuleRetries::is_empty")]
-    pub rule_retries: Box<RuleRetries>,
+    /// Whether its pull request was closed without a merge, and no person has decided yet what
+    /// becomes of the task.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub closed_undecided: bool,
     /// The issue that the task was made from, as the agent gets it.
     pub issue: Option<Issue>,
     /// Whether the label of the issue made the task.
@@ -450,10 +441,6 @@ pub struct Task {
     /// it is that those of the project are stopped. Only such a client knows it too.
     #[serde(skip)]
     pub queue_hold: Option<Box<Hold>>,
-    /// What keeps the rules about its closed pull request from deciding now, if something does.
-    /// Nook tries again. Only such a client knows it too.
-    #[serde(skip)]
-    pub rule_put_off: Option<String>,
     /// That its pull request was merged and Nook could not close it, but tries again. Only such a
     /// client knows it too.
     #[serde(skip)]
@@ -637,9 +624,7 @@ pub(crate) mod samples {
             pull_request_status: None,
             pull_request_unreachable: None,
             push_failed: None,
-            closing: None,
-            dropped_by: None,
-            rule_retries: Box::default(),
+            closed_undecided: false,
             interactive: false,
             talks: false,
             scope: Vec::new(),
@@ -666,7 +651,6 @@ pub(crate) mod samples {
             activity: None,
             no_room: None,
             queue_hold: None,
-            rule_put_off: None,
             stopped_by: None,
             not_closed: None,
         }

@@ -15,7 +15,6 @@ use crate::hold::although;
 use crate::limit::GateLimit;
 use crate::prepared::made::LeftOut;
 use crate::project::{Project, ProjectName, Registry};
-use crate::pull_request::AppliedRule;
 use crate::recheck;
 use crate::recovery::ensure_over;
 use crate::store::EventStore;
@@ -29,9 +28,6 @@ use crate::worktree::has_worktree;
 pub(super) struct Again {
     pub(super) reason: String,
     pub(super) runs: Runs,
-    /// The rule about a closed pull request that lets the agent run, if no person in Nook does. It
-    /// is in the same event as the run.
-    pub(super) rule: Option<Box<AppliedRule>>,
 }
 
 /// Whether an agent goes on in the conversation that it had.
@@ -197,7 +193,7 @@ impl Scheduler {
         // They come with the change of the state, or not at all.
         let recorded = store.task(id)?;
         let mut found = look.map_or_else(Vec::new, |look| look.events(&recorded));
-        let Again { reason, runs, rule } = again;
+        let Again { reason, runs } = again;
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);
         let task = match runs {
             Runs::Agent(retry, (starts, waits), goes_on) => {
@@ -213,9 +209,7 @@ impl Scheduler {
                     };
                     let resumes = matches!(goes_on, GoesOn::Yes | GoesOn::OrAnew);
                     let or_anew = matches!(goes_on, GoesOn::Anew | GoesOn::OrAnew);
-                    let mut change = change?.with_retry(retry).resuming(resumes, or_anew);
-                    change.rule = rule;
-                    Ok(change)
+                    Ok(change?.with_retry(retry).resuming(resumes, or_anew))
                 })?
             }
             Runs::Conversation(retry) => {

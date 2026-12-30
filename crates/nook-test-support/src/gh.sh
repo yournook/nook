@@ -90,6 +90,7 @@ hole() {
         errors="$errors${errors:+,}{\"type\":\"INTERNAL\",\"message\":\"A part is missing\",\"path\":$3}"
     fi
 }
+# Those that the part $2 of the request asks for, under the name $1.
 pulls() {
     none='{"pageInfo":{"hasNextPage":false,"hasPreviousPage":false},"nodes":[]}'
     separator=''
@@ -98,11 +99,11 @@ pulls() {
     for pull in "$dir"/pulls/*.json; do
         pull=${pull%.json}
         number=${pull##*/}
-        case "$request" in
+        case "$2" in
         *"p$number: pullRequest(number: $number)"*)
             printf '%s"p%s":{%s}' "$separator" "$number" "$(status)"
             separator=','
-            hole pull "$number" "[\"repository\",\"p$number\",\"reviews\"]"
+            hole pull "$number" "[\"$1\",\"p$number\",\"reviews\"]"
             ;;
         esac
     done
@@ -141,40 +142,6 @@ named() {
             errors="$errors${errors:+,}$missing"
         fi
     done
-}
-# The labels of closed pull requests, what was said on them, and the issues that their tasks are
-# from.
-closed() {
-    for number in $(printf '%s' "$request" | grep -o 'pull[0-9]*: pullRequest(' | tr -dc '0-9\n'); do
-        pull="$dir/pulls/$number"
-        part state OPEN
-        printf ',"pull%s":{"state":"%s",' "$number" "$part"
-        part labels '{"nodes":[]}'
-        printf '"labels":%s,' "$part"
-        part labeled '{"nodes":[]}'
-        printf '"timelineItems":%s}' "$part"
-        hole pull "$number" "[\"closed\",\"pull$number\",\"labels\"]"
-        part said null
-        printf ',"said%s":%s' "$number" "$part"
-        hole said "$number" "[\"closed\",\"said$number\",\"timelineItems\",\"nodes\",1]"
-    done
-    for number in $(printf '%s' "$request" | grep -o 'task[0-9]*: issue(' | tr -dc '0-9\n' | sort -u); do
-        issue="$dir/labeled/$number.json"
-        why=NOT_FOUND
-        if [ -e "$dir/forbidden-issues" ]; then why=FORBIDDEN; fi
-        if [ -e "$issue" ] && [ $why = NOT_FOUND ]; then
-            printf ',"task%s":%s' "$number" "$(cat "$issue")"
-            hole task "$number" "[\"closed\",\"task$number\",\"timelineItems\",\"nodes\",0]"
-        else
-            printf ',"task%s":null' "$number"
-            missing=$(printf '{"type":"%s","path":["closed","task%s"]}' "$why" "$number")
-            errors="$errors${errors:+,}$missing"
-        fi
-    done
-    if [ -e "$dir/broken-closed" ]; then
-        broken='{"type":"FORBIDDEN","path":["closed"]}'
-        errors="$errors${errors:+,}$broken"
-    fi
 }
 # The comments of an issue that has a page of its own, two at once. A cursor is the ID that
 # they come after.
@@ -337,7 +304,7 @@ graphql)
     case "$request" in
     *'repository: repository('*)
         printf '%s"repository":{' "$before"
-        pulls
+        pulls repository "${request%%closed: repository(*}"
         printf '}'
         before=','
         ;;
@@ -345,10 +312,13 @@ graphql)
     esac
     case "$request" in
     *'closed: repository('*)
-        printf '%s"closed":{"nameWithOwner":"%s"' "$before" "$repository"
-        closed
+        printf '%s"closed":{' "$before"
+        pulls closed "${request#*closed: repository(}"
         printf '}'
+        before=','
         ;;
+    esac
+    case "$request" in
     esac
     if [ -z "$errors" ]; then
         printf '}}'
@@ -378,25 +348,6 @@ graphql)
     fi
     cat "$log"
     hold_answer
-    ;;
-'repos/yournook/app/actions/runs/'*'/rerun-failed-jobs')
-    [ "$5 $6" = '--method POST' ]
-    run=${4%/rerun-failed-jobs}
-    run=${run##*/}
-    unless_refused "refuses-rerun-$run"
-    echo "$run" >> "$dir/reruns"
-    lose_answer
-    echo '{}'
-    ;;
-'repos/yournook/app/actions/'*)
-    [ "$#" = 4 ]
-    if [ -e "$dir/hangs-jobs" ]; then
-        touch "$dir/hanging-jobs"
-        {wait_while_jobs_hang}
-    fi
-    file="$dir/actions/$(printf '%s' "${4#repos/yournook/app/actions/}" | tr '/?&' '...')"
-    [ -e "$file" ] || missing
-    cat "$file"
     ;;
 'repos/yournook/app/pulls?state=all&head=yournook%3A'*)
     branch="${4##*%3A}"

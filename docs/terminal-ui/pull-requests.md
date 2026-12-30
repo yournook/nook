@@ -15,7 +15,7 @@ To push only with `p` or `nook task pr`, turn this off in `~/.nook/nook.toml` fo
 auto = false
 ```
 
-If either file turns it off, it is off. Turning it on again pushes only tasks that run after that. If you push the branch and open the pull request yourself, Nook [follows it all the same](by-hand.md#push-your-commits).
+If either file turns it off, it is off. Turning it on again pushes only tasks that run after that. If you push the branch and open the pull request yourself, press `p`, and Nook [follows it all the same](by-hand.md#if-you-pushed-your-commits).
 
 `p` asks GitHub and then shows the repository, the branch, the number of commits, and the text that Nook writes: the gates, who approved the task, and [what you asked for](#what-the-pull-request-says). You can change the title, and open the pull request as a draft. `enter` pushes the branch and opens it. The title and the text are those that Nook uses on its own, and it opens no drafts.
 
@@ -66,20 +66,25 @@ The task stays Passed whatever GitHub says, but it moves to Needs you if somethi
 |---|---|
 | `PR #40 conflicts with main` | `f`: the agent merges the base branch into the branch of the task and solves the conflict |
 | `PR #40 changes requested` | `f`: the agent does what the comments that are not resolved ask for |
-| `PR #40 CI failed: test` | `f`: the agent gets the log of the failed check and fixes it. Or `c`: GitHub [runs the check again](rerun-ci.md) |
-| `PR #40 CI cut off, no result: test` | The machine of the check was stopped or never came, which does not say why. `c`: GitHub [runs the check again](rerun-ci.md). Or `f`: the agent looks for a reason in the code |
-| `PR #40 CI cut off 2 times, maybe by the code: test` | The same, but `f` is offered first |
-| `PR #40 was closed without a merge` | `f`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task. [A label or its issue](closed-pull-requests.md) can drop it too, and a comment can have it done again |
+| `PR #40 CI failed: test` | `f`: the agent gets the log of the failed check and fixes it. A check that was cancelled or cut off counts as failed too. If its machine was the reason, run it again on GitHub |
+| `PR #40 was closed without a merge` | `f`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task. See [below](#a-pull-request-that-was-closed) |
 | `PR #40 was merged, but the task is open` | Mostly, the task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task. If Nook [could not close it](#a-merged-task-that-stays-open), the details say why, and that Nook tries again |
 
 - **`f` is [a fix](fix.md)** that the agent does alone. With `i` in the details, or `i` and then `t` on the board, you talk with the agent about the same things.
-- **After both,** all gates run again. If the task is Passed, its new commit goes to the same pull request. Nothing is fixed until you ask, with one exception: on a closed pull request, [a comment `/nook retry`](closed-pull-requests.md#do-the-task-again-with-a-comment) starts the agent once.
-- **It goes back to Ready on its own** when nothing is wrong anymore, for example after a check passed that was run again. Until then it stays where it is, also while that check runs, unless you had it run again [with `c`](rerun-ci.md#after-you-asked), or while GitHub has not decided about a conflict. A request for changes is answered by a push, and counts again with the next review.
-- **Several checks can have one name,** such as those of a workflow that runs for the push and for the pull request. Each then has its job after the name, such as `test (job 41)`. A check that runs again gets another job, and GitHub does not say which new job runs for which. So a failure never moves to another job. A failed check that GitHub does not list anymore stays in the list as `runs again` while a check of its name and workflow runs. If only one stays so, and GitHub lists only one check of that name and workflow, a new one that runs, you see one entry for both, `test runs again`, and its page and log are those of the job that failed. The task can wait in Needs you until another check of the same name and workflow has ended, although the rerun has passed. A fix gets only the checks that did fail.
-- **Every check counts,** also one that GitHub does not require. One that timed out or could not start has failed, and one that was skipped has passed. One that was [cut off](rerun-ci.md#failed-or-cut-off) has no result, and stops a merge too. Only people who can write to the repository can request changes.
+- **After both,** all gates run again. If the task is Passed, its new commit goes to the same pull request. Nothing is fixed until you ask.
+- **It goes back to Ready on its own** when nothing is wrong anymore, for example after a check passed that was run again. While that check runs, the card says `▸ checks run`. The task stays where it is while GitHub has not decided about a conflict. A request for changes is answered by a push, and counts again with the next review.
+- **Every check counts,** also one that GitHub does not require. One that timed out, was cancelled, was cut off, or could not start has failed, and one that was skipped has passed. Only people who can write to the repository can request changes.
 - **When the pull request is merged,** the task is closed as merged and leaves the board. Its worktree and its local branch are removed, and its logs stay. Changes that were not committed are committed to the branch first. Ignored files, such as build output, are deleted with the worktree, and nobody asks you. The branch stays if its last commit is not the one that GitHub merged, for example because of such changes, if another worktree has it checked out, or if Git cannot delete it. [The list of closed tasks](closed-tasks.md) then says why. It does not matter whether your local base branch has the merge, or whether it was a squash or a rebase. Neither does it matter who pushed the commit of the task, nor whether its gates failed. If somebody pushed more on top before the merge, Nook gets that from GitHub to see that your commit is in it. Some merged tasks [stay open](#a-merged-task-that-stays-open).
 - **If GitHub does not answer,** the card keeps its last mark and says how old it is, such as `PR #40 ✓ ready to merge, as of 5m ago`, and the details show what GitHub said last. No task moves because of it, and Nook asks less often until there is an answer.
-- **A pull request that was closed and opened again on GitHub** is followed as before. If you let the agent do the task again in between, it is followed again only after `p`.
+
+### A pull request that was closed
+
+When the pull request of a task is closed without a merge, the task moves to Needs you, and you decide: `f` lets the agent [do the task again](fix.md), `p` opens another pull request, and `D` drops the task.
+
+- **Until you have decided, nothing starts by itself:** no [automatic retry](../resume.md#automatic-retries), and no resume at [the end of a usage limit](usage.md#a-task-that-waits-for-its-limit).
+- **That is so too for a task that Nook had already let wait** for a slot or for another task. It has no place in the order anymore, and the tasks that need it have none either. Drop it with `D`, and retry it from [the list of closed tasks](closed-tasks.md) if you still want it. A task that you let wait yourself after the close starts as always.
+- **A conversation and a recheck decide nothing.**
+- **If the pull request is opened again on GitHub,** Nook follows it as before, and what was planned goes on. If you let the agent do the task again in between, it is followed again only after `p`.
 
 ### A merged task that stays open
 

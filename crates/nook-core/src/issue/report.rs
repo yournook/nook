@@ -26,7 +26,7 @@ use super::Issue;
 use crate::Error;
 use crate::event::SignalKind;
 use crate::github::{Failure, GitHub, Part, nullable, parse_url, query_value, unreadable};
-use crate::pull_request::{CloseRule, Problem, repository_with};
+use crate::pull_request::{Problem, repository_with};
 use crate::task::{Need, Task, TaskId, TaskState};
 
 /// A label that Nook sets on the issue of a task.
@@ -87,18 +87,6 @@ impl Change {
             says(task.state)
         };
         let mut text = format!("**Nook, task {}:** {says}", task.id);
-        if let Some(dropped) = &task.dropped_by {
-            text += match dropped.rule {
-                CloseRule::Label => {
-                    ", because the pull request was closed and has the label `nook: wontfix`"
-                }
-                CloseRule::IssueNotPlanned { .. } => {
-                    ", because the pull request and this issue were closed, the issue as not planned"
-                }
-                // It drops nothing.
-                CloseRule::Retry => "",
-            };
-        }
         if task.next_start().is_some() {
             text += ", and Nook starts it again by itself";
         }
@@ -186,9 +174,6 @@ fn needs_care(need: &Need<'_>) -> &'static str {
             Problem::Conflict(_) => "the pull request has a conflict",
             Problem::ChangesRequested(_) => "a review of the pull request asks for changes",
             Problem::ChecksFailed(_) => "a check of the pull request failed",
-            Problem::ChecksCutOff(..) => {
-                "a check of the pull request was cut off, without a result"
-            }
         },
     }
 }

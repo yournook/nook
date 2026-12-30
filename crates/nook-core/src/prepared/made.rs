@@ -198,12 +198,6 @@ impl LeftOut {
         &self.placed
     }
 
-    /// The directories that the setup made and of which Nook did not record every file. One can be
-    /// a repository of its own.
-    pub(crate) fn directories(&self) -> &[PathBuf] {
-        &self.made.directories
-    }
-
     /// The paths of what the setup made and nobody has changed in `worktree` since.
     pub(crate) fn made_in(&self, worktree: &Path) -> HashSet<PathBuf> {
         self.made.unchanged(worktree)

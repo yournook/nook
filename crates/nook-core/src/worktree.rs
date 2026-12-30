@@ -54,14 +54,12 @@ use crate::task::Task;
 
 mod around;
 mod away;
-mod by_rule;
 mod clean;
 mod commits;
 mod drop_task;
 mod entry;
 pub(crate) mod event;
 mod gone;
-mod inventory;
 mod prepare;
 pub(crate) mod protocol;
 pub(crate) mod reclaim;
@@ -72,7 +70,6 @@ mod tracked;
 pub(crate) mod walk;
 
 pub use around::worktree_around;
-pub(crate) use by_rule::drop_by_rule;
 pub use clean::{KeptBecause, Outcome, clean};
 pub(crate) use clean::{
     branch_commit, canonical, delete_branch, has_worktree, is_locked, is_on_another_branch,

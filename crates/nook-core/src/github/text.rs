@@ -20,13 +20,6 @@ pub(crate) fn name<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String,
     String::deserialize(deserializer).map(|raw| short(&raw))
 }
 
-/// [`name`] for a field that can be `null`.
-pub(crate) fn some_name<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<String>, D::Error> {
-    Option::<String>::deserialize(deserializer).map(|raw| raw.map(|raw| short(&raw)))
-}
-
 fn short(raw: &str) -> String {
     // The cut can leave a blank at the end.
     seen(short_line(raw).trim_end().to_owned())

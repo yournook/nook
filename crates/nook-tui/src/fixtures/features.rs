@@ -4,7 +4,6 @@
 pub(crate) use super::accounts::*;
 pub(crate) use super::activity::*;
 pub(crate) use super::asked::*;
-pub(crate) use super::by_hand::*;
 pub(crate) use super::closing::*;
 pub(crate) use super::daemon::*;
 pub(crate) use super::design::*;
@@ -28,7 +27,6 @@ pub(crate) use super::prompt::*;
 pub(crate) use super::pull_request::*;
 pub(crate) use super::queue::*;
 pub(crate) use super::relations::*;
-pub(crate) use super::rerun_ci::*;
 pub(crate) use super::resume::*;
 pub(crate) use super::retry::*;
 pub(crate) use super::room::*;

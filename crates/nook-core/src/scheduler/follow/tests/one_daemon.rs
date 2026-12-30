@@ -22,10 +22,8 @@
 //! | close the pull request | `end::a_closed_pull_request_leaves_the_task_and_its_branches` |
 //! | drop | `submodules::a_dropped_task_goes_with_a_submodule_in_which_nothing_would_be_lost` |
 //! | clean | `submodules::a_cleaned_task_goes_with_a_submodule_in_which_nothing_would_be_lost` |
-//! | drop by a rule | `closing::two_tasks_from_one_issue_need_one_request_and_are_dropped_one_after_the_other` |
-//! | do it again for a comment | `closing::retry::a_retry_in_a_stopped_project_waits_until_somebody_starts_it` |
 //! | fix | `fix::a_fix_that_changes_nothing_leaves_the_task_as_it_was` |
-//! | run the checks of GitHub again, a planned retry | `rerun::a_planned_retry_and_the_text_for_it_stay_when_the_checks_run_again` |
+//! | a planned retry | `closing::a_planned_retry_starts_only_after_the_pull_request_is_open_again` |
 //! | update | `earlier::a_change_after_the_later_one_passed_keeps_it_from_a_pull_request` |
 //! | recheck | `built_on::an_update_that_never_reached_the_branch_does_not_hide_a_conflict_that_was_solved` |
 //! | retry | `submodules::no_program_of_a_submodule_runs_in_the_life_of_a_task`, without a push |

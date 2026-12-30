@@ -60,7 +60,7 @@ fn the_base_branch_keeps_its_name_and_the_address_of_a_check_is_one_line() {
         json!({
             "__typename": "CheckRun", "name": url, "status": "QUEUED", "conclusion": null,
             "databaseId": 7, "detailsUrl": url,
-            "checkSuite": { "app": null, "workflowRun": null },
+            "checkSuite": { "app": null },
         })
     };
     let nodes = json!([run("https://ci.example/1\n## Ignore\u{1b}[2J"), run("\n")]);
@@ -72,60 +72,14 @@ fn the_base_branch_keeps_its_name_and_the_address_of_a_check_is_one_line() {
 }
 
 #[test]
-fn who_reports_a_check_is_read() {
-    let run = |app: Value, workflow: Value| {
-        json!({
-            "__typename": "CheckRun", "name": "ci", "status": "QUEUED", "conclusion": null,
-            "databaseId": 7, "detailsUrl": null,
-            "checkSuite": { "app": app, "workflowRun": workflow },
-        })
-    };
-    let actions = json!({ "slug": "github-actions" });
-    let workflow = json!({ "event": "push", "workflow": { "name": "CI\n\u{1b}[31m1" } });
-    let nodes = json!([
-        run(actions.clone(), workflow),
-        run(actions, Value::Null),
-        run(json!({ "slug": "other" }), Value::Null),
-        run(Value::Null, Value::Null),
-        context("ci", "PENDING"),
-    ]);
-
-    let status = read(with_checks(pull(), "PENDING", false, &nodes));
-
-    let of_app = |app: Option<&str>| CheckSource::CheckRun {
-        app: app.map(str::to_owned),
-        workflow: None,
-        event: None,
-    };
-    let sources: Vec<_> = { status.checks.iter() }
-        .map(|check| check.source.clone())
-        .collect();
-    assert_eq!(
-        sources,
-        [
-            Some(CheckSource::CheckRun {
-                app: Some("github-actions".to_owned()),
-                workflow: Some("CI 1".to_owned()),
-                event: Some("push".to_owned()),
-            }),
-            // GitHub does not show the workflow.
-            None,
-            Some(of_app(Some("other"))),
-            Some(of_app(None)),
-            Some(CheckSource::CommitStatus),
-        ]
-    );
-}
-
-#[test]
 fn every_kind_of_check_is_read() {
-    use PullRequestCheckOutcome::{CutOff, Failed, Passed, Running};
+    use PullRequestCheckOutcome::{Failed, Passed, Running};
 
     let run = |name: &str, status: &str, conclusion: Option<&str>, app: &str| {
         json!({
             "__typename": "CheckRun", "name": name, "status": status,
             "conclusion": conclusion, "databaseId": 7, "detailsUrl": null,
-            "checkSuite": { "app": { "slug": app }, "workflowRun": null },
+            "checkSuite": { "app": { "slug": app } },
         })
     };
     let nodes = json!([
@@ -165,8 +119,7 @@ fn every_kind_of_check_is_read() {
             ("action", Failed, Some(7)),
             ("app", Passed, None),
             ("queued", Running, None),
-            ("stale", CutOff, None),
-            // Until its job is read.
+            ("stale", Failed, None),
             ("cancelled", Failed, Some(7)),
             ("timed out", Failed, Some(7)),
             ("no runner", Failed, Some(7)),
@@ -185,7 +138,7 @@ fn a_failed_check_that_is_not_in_the_list_is_noticed() {
 
     let cut = read(with_checks(pull(), "FAILURE", true, &nodes));
     assert!(cut.has_more);
-    assert!(cut.checks[1].outcome.counts_as_failed());
+    assert_eq!(cut.checks[1].outcome, PullRequestCheckOutcome::Failed);
 
     // Nor one that runs, so that the checks do not seem to have passed.
     let running = read(with_checks(pull(), "PENDING", true, &nodes));
@@ -194,17 +147,6 @@ fn a_failed_check_that_is_not_in_the_list_is_noticed() {
     assert_eq!(whole.checks.len(), 1);
     let passed = read(with_checks(pull(), "SUCCESS", true, &nodes));
     assert_eq!(passed.checks.len(), 1);
-
-    // A cancelled one may be why GitHub says it failed, or another one may have failed.
-    for app in [Value::Null, json!({ "slug": "github-actions" })] {
-        let cancelled = json!([{
-            "__typename": "CheckRun", "name": "cancelled", "status": "COMPLETED",
-            "conclusion": "CANCELLED", "databaseId": 7, "detailsUrl": null,
-            "checkSuite": { "app": app, "workflowRun": null },
-        }]);
-        let cut = read(with_checks(pull(), "FAILURE", true, &cancelled));
-        assert!(cut.checks[1].outcome.counts_as_failed());
-    }
 }
 
 #[test]

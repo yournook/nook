@@ -207,7 +207,6 @@ pub(crate) fn name_of(action: Action, overview: &Task, reasons: usize) -> String
         Action::Prompt => "Edit".to_owned(),
         Action::NoResume => "Do not resume".to_owned(),
         Action::Fix => "Fix".to_owned(),
-        Action::RerunCi => "Run CI again".to_owned(),
         Action::Resume => "Resume".to_owned(),
         Action::Retry => "Retry".to_owned(),
         Action::Update => "Update".to_owned(),

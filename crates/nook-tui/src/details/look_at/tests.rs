@@ -5,7 +5,7 @@ use nook_core::config::OnFail;
 use nook_core::event::{AgentNote, SignalKind, StartFailed, Subject};
 use nook_core::next_start::StartReason;
 use nook_core::note::LastMessage;
-use nook_core::pull_request::ReviewVerdict;
+use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
 use nook_core::status::AgentReport;
 use nook_core::task::TaskState;
 use nook_core::ui_settings::Look;
@@ -584,18 +584,9 @@ fn a_check_that_fails_again_and_another_review_are_new() {
         test.job = Some(job);
         status
     };
-    let cut_off = |job: u64| {
-        let mut status = cut_off_on_github(1);
-        status.checks.retain(|check| check.times_cut_off() > 0);
-        status.checks[0].job = Some(job);
-        status
-    };
-    let passed_beside_cut_off = |job: u64| {
-        let mut status = cut_off_on_github(1);
-        status.checks.retain(|check| check.name != "Mutants");
-        let mut checks = status.checks.iter_mut();
-        let passed = checks.find(|check| check.times_cut_off() == 0).unwrap();
-        passed.job = Some(job);
+    let passed_too = |job: u64| {
+        let mut status = with_check(failed(1), "build", PullRequestCheckOutcome::Passed);
+        status.checks.last_mut().unwrap().job = Some(job);
         status
     };
     let asked = |id: &str| {
@@ -609,16 +600,9 @@ fn a_check_that_fails_again_and_another_review_are_new() {
         ("the same job", failed(1), failed(1), true),
         ("another job", failed(1), failed(2), false),
         (
-            "the same job that was cut off",
-            cut_off(1),
-            cut_off(1),
-            true,
-        ),
-        ("another job cut off", cut_off(1), cut_off(2), false),
-        (
             "another job that passed",
-            passed_beside_cut_off(1),
-            passed_beside_cut_off(2),
+            passed_too(1),
+            passed_too(2),
             true,
         ),
         ("the same review", asked("one"), asked("one"), true),

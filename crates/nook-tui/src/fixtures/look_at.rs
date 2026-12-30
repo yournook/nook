@@ -65,16 +65,15 @@ pub(crate) fn with_needs(overview: &Task, details: &mut TaskDetails) {
         cause.kind = known(cause.kind, details);
         cause.look_at = places(cause.kind, details);
         let is_it = |it: &&Cause| it.kind == cause.kind;
-        // The best one has it as its first cause, runs CI again first if this one does, has no
-        // gate that needs more time, and has the most that this one accepts.
+        // The best one has it as its first cause, has no gate that needs more time, and has the
+        // most that this one accepts.
         let alike = ways().iter().filter_map(|way| {
             let like_it = way.needs_you().causes.iter().find(is_it)?;
             let is_first = way.needs_you().causes[0].kind == cause.kind;
-            let runs_ci = way.task.runs_ci_again_first() == overview.runs_ci_again_first();
             let actions = &way.needs_you().actions;
             let is_slow = actions.iter().any(|it| it.kind == ActionKind::MoreTime);
             let by = actions.iter().map(|it| By::of(it.kind));
-            let accepted = by.filter(|by| *by != By::Hand && by.now(overview, None).is_some());
+            let accepted = by.filter(|by| *by != By::Hand && by.now(overview).is_some());
             let most = std::cmp::Reverse(accepted.count());
             // The same keeps both from being closed.
             let fails = matches!(overview.not_closed, Some(NotClosed::Fails(_)));
@@ -82,14 +81,14 @@ pub(crate) fn with_needs(overview: &Task, details: &mut TaskDetails) {
             let is_same = fails == other_fails && way.task.state == overview.state;
             // What a fix does is said for all causes together.
             let others = way.needs_you().causes.len();
-            let rank = (!is_first, !runs_ci, is_slow, !is_same, most, others);
+            let rank = (!is_first, is_slow, !is_same, most, others);
             Some((rank, way, like_it.text.clone()))
         });
         let (_, way, text) = { alike.min_by_key(|(rank, ..)| *rank) }.expect("a way with it");
         cause.text = text;
         for action in &way.needs_you().actions {
             let is_there = actions.iter().any(|it| it.kind == action.kind);
-            if !is_there && By::of(action.kind).now(overview, None).is_some() {
+            if !is_there && By::of(action.kind).now(overview).is_some() {
                 let id = overview.id.to_string();
                 let words = |command: &String| {
                     let words = command.split(' ');

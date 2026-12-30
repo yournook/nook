@@ -53,14 +53,7 @@ pub fn in_the_way(now: &WorktreeNow) -> Vec<String> {
     let way = way.map(|what| format!("The gates cannot start: {what}"));
     let not_known = now.not_known.as_ref();
     let not_known = not_known.map(|why| format!("Nook could not look at the worktree: {why}"));
-    let waits = now.push_waits.as_ref();
-    let waits = waits.map(|why| {
-        format!(
-            "The commits are pushed, but the gates could not start yet, and Nook tries again: {why}"
-        )
-    });
-    let all = [files, way, not_known, waits];
-    all.into_iter().flatten().collect()
+    [files, way, not_known].into_iter().flatten().collect()
 }
 
 fn capitalized(text: &str) -> String {
@@ -150,13 +143,10 @@ mod tests {
         now.uncommitted = vec!["a".to_owned()];
         now.in_the_way = Some("a merge is not finished in the worktree".to_owned());
         now.not_known = Some("no disk".to_owned());
-        now.push_waits = Some("project app is stopped".to_owned());
         let expected = [
             "Not committed, so the gates cannot start: a",
             "The gates cannot start: a merge is not finished in the worktree",
             "Nook could not look at the worktree: no disk",
-            "The commits are pushed, but the gates could not start yet, and Nook tries again: \
-             project app is stopped",
         ];
         assert_eq!(in_the_way(&now), expected);
     }

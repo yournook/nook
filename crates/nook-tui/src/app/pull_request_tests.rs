@@ -52,9 +52,9 @@ fn a_pull_request_that_needs_the_user_sorts_with_the_decisions_before_what_faile
 }
 
 #[test]
-fn a_task_whose_drop_was_refused_sorts_with_the_decisions_while_it_waits_or_is_queued() {
-    let [_, queued] = queued_and_closed();
-    let [_, waiting] = waiting_and_closed();
+fn a_task_whose_pull_request_was_closed_sorts_with_the_decisions_while_it_waits_or_is_queued() {
+    let queued = queued_and_closed();
+    let waiting = waiting_and_closed();
     let tasks = vec![
         Task {
             id: id(3),

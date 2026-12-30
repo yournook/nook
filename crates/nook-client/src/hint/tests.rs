@@ -35,7 +35,7 @@ const REPORTS: [(&str, usize); 5] = [
 ];
 
 /// Where Nook names commands in an answer, and in how many of [`ANSWERS`].
-const SAID: [(&str, usize); 25] = [
+const SAID: [(&str, usize); 24] = [
     ("/needs_you/actions/1/does", 2),
     ("/task/needs_you/actions/1/does", 12),
     ("/tasks/0/needs_you/actions/1/does", 3),
@@ -46,8 +46,8 @@ const SAID: [(&str, usize); 25] = [
     ("/tasks/0/start_failed/detail", 4),
     ("/created/0/start_failed/detail", 1),
     ("/changed/0/start_failed/detail", 1),
-    // A task that could not be dropped by a rule, and a merged one that could not be closed.
-    ("/tasks/0/why", 2),
+    // A merged task that could not be closed.
+    ("/tasks/0/why", 1),
     ("/message", 8),
     ("/mistakes/0/message", 2),
     ("/data/detail", 3),
@@ -57,7 +57,6 @@ const SAID: [(&str, usize); 25] = [
     ("/hints/0", 1),
     ("/kind_hints/0", 5),
     ("/cannot_resume", 1),
-    ("/rule_put_off", 1),
     ("/push_failed/detail", 1),
     ("/pull_request_unreachable/detail", 1),
     ("/tasks/0/push_failed/detail", 1),
@@ -267,7 +266,6 @@ fn a_cause_names_the_commands_for_the_other_machine_only_in_what_nook_wrote() {
         CauseKind::PullRequestConflict,
         CauseKind::ChangesRequested,
         CauseKind::CiFailed,
-        CauseKind::CiCutOff,
     ] {
         assert_eq!(details(kind), [HERE, HERE], "{kind:?}");
     }

@@ -12,7 +12,6 @@ use crate::app::{App, Bottom, LeaveKey};
 use crate::field::Field;
 use crate::form::Purpose;
 use crate::input::Top;
-use crate::then::of_key;
 
 /// How many cards `half_down` and `half_up` move.
 const CARDS: isize = 3;
@@ -361,8 +360,7 @@ impl App {
             | KeyAction::Drop => {
                 let live = &self.spaces.shown().live;
                 let overview = self.current().and_then(|id| live.task(id));
-                let needs_you = overview.and_then(|it| self.needs_you(it));
-                if let Some(action) = of_key(action, overview, needs_you) {
+                if let Some(action) = Action::of_key(action, overview) {
                     self.act(action, "");
                 }
             }

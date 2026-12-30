@@ -135,8 +135,7 @@ impl Host {
             | CauseKind::PullRequestMerged
             | CauseKind::PullRequestConflict
             | CauseKind::ChangesRequested
-            | CauseKind::CiFailed
-            | CauseKind::CiCutOff => {}
+            | CauseKind::CiFailed => {}
         }
     }
 
@@ -174,7 +173,6 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
             Event::StartFailed(failed) => vec![&mut failed.detail],
             _ => Vec::new(),
         },
-        Response::RulesPutOff { tasks } => tasks.iter_mut().map(|it| &mut it.why).collect(),
         Response::TasksNotClosed { tasks } => {
             tasks.iter_mut().filter_map(|it| it.why.as_mut()).collect()
         }
@@ -187,7 +185,6 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
             let no_gate = signals.filter(|signal| signal.kind == SignalKind::NoGate);
             let texts = failed.into_iter().chain(unreachable);
             let texts = texts.chain(details.cannot_resume.as_mut());
-            let texts = texts.chain(details.rule_put_off.as_mut());
             texts.chain(no_gate.map(|it| &mut it.detail)).collect()
         }
         Response::TasksRefused { mistakes } | Response::FileRefused { mistakes } => {

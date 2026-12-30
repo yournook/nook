@@ -8,7 +8,6 @@ use std::path::Path;
 use crate::config::Failure;
 use crate::conversation::{self, BeforeRun};
 use crate::event::{Event, RecordedEvent, StateChanged};
-use crate::fix::comment_cut_at;
 use crate::prompt::LONGEST_TEXT;
 use crate::prompt::parts::GATES;
 use crate::requests::Requests;
@@ -121,15 +120,11 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     })
 }
 
-/// `text`, or only its end if it has more than `room` bytes. A comment from GitHub at the end is
-/// there as a whole, or only who wrote it and where.
+/// `text`, or only its end if it has more than `room` bytes.
 fn end_of(text: &str, room: usize) -> String {
     let Some(cut) = text.len().checked_sub(room).filter(|cut| *cut > 0) else {
         return text.to_owned();
     };
-    if let Some(comment) = comment_cut_at(text, cut) {
-        return format!("It was too long to repeat, with the comment at its end. {comment}");
-    }
     let start = (cut..text.len()).find(|&at| text.is_char_boundary(at));
     let end = start.map_or("", |start| &text[start..]);
     format!("It was too long to repeat. This is its end:\n\n{end}")

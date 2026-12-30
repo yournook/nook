@@ -13,7 +13,6 @@ use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::limit_wait::LimitStep;
 use crate::pattern::PathPattern;
-use crate::pull_request::AppliedRule;
 use crate::queue::Priority;
 use crate::task::{StoppedBy, TaskId, TaskState, TaskTitle};
 
@@ -137,9 +136,6 @@ pub struct StateChanged {
     /// that is finished says how the run ended.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_retry: bool,
-    /// The rule about its closed pull request that dropped the task, if one did.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rule: Option<Box<AppliedRule>>,
     /// Whether the task waits for the end of `usage_limit` from this change on, Nook started this
     /// run by itself because a limit was over, or that run ended before its agent started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -147,10 +143,6 @@ pub struct StateChanged {
     /// What stopped the task, if it is in Error since this change. An older Nook did not record it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped_by: Option<StoppedBy>,
-    /// Whether a person decided with this change while Nook could not tell which commits the branch
-    /// has. What it finds there next can be from before that, so only a person lets its gates run.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub branch_unread: bool,
 }
 
 /// Follows the reason of a run that ended before the user could stop it.
@@ -210,15 +202,6 @@ impl StateChanged {
         (self.failure, self.limit_step) = (None, None);
         self.interrupted = true;
         self.reason.push_str(STOPPED_TOO);
-    }
-
-    /// Whether only a person lets the gates run on what was pushed before this end of a run: they
-    /// stopped it, or something in it changed the settings of Git, so that Nook cannot tell what else
-    /// that did.
-    pub(crate) fn leaves_pushes_to_person(&self) -> bool {
-        // A gate can have failed before the stop. Then only `interrupted` says it.
-        let by_what = [StoppedBy::Person, StoppedBy::GitSettings].map(Some);
-        self.interrupted || by_what.contains(&self.stopped_by)
     }
 
     /// Why the run ended by itself, if the user stopped the task [only before that was
@@ -328,10 +311,8 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
-                    rule: None,
                     limit_step: None,
                     stopped_by: None,
-                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -373,10 +354,8 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
-                    rule: None,
                     limit_step: None,
                     stopped_by: None,
-                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -401,10 +380,8 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
-                    rule: None,
                     limit_step: None,
                     stopped_by: None,
-                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -432,10 +409,8 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
-                    rule: None,
                     limit_step: None,
                     stopped_by: None,
-                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -462,10 +437,8 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
-                    rule: None,
                     limit_step: None,
                     stopped_by: None,
-                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -492,10 +465,8 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
-                    rule: None,
                     limit_step: None,
                     stopped_by: None,
-                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -517,10 +488,8 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
-                    rule: None,
                     limit_step: None,
                     stopped_by: None,
-                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -542,10 +511,8 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
-                    rule: None,
                     limit_step: None,
                     stopped_by: None,
-                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -567,10 +534,8 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
-                    rule: None,
                     limit_step: None,
                     stopped_by: None,
-                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -597,10 +562,8 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
-                    rule: None,
                     limit_step: None,
                     stopped_by: None,
-                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -622,10 +585,8 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
-                    rule: None,
                     limit_step: None,
                     stopped_by: None,
-                    branch_unread: false,
                 }),
             ),
             sample_recorded(
@@ -647,10 +608,8 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
-                    rule: None,
                     limit_step: None,
                     stopped_by: None,
-                    branch_unread: false,
                 }),
             ),
             sample_recorded(

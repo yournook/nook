@@ -9,7 +9,7 @@ use nook_client::text::{WAITS_FOR_YOU, next_start, next_start_within, quiet};
 use nook_core::dependency;
 use nook_core::hold;
 use nook_core::note::NOTE_LEFT;
-use nook_core::pull_request::{ClosedInQueue, Readiness};
+use nook_core::pull_request::{Readiness, YOU_DECIDE};
 use nook_core::queue::Turn;
 use nook_core::task::{Task, TaskState};
 use ratatui::layout::Rect;
@@ -195,8 +195,8 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
         let quiet = quiet(overview.activity, now.at);
         quiet.map_or_else(String::new, |quiet| format!(" · {quiet}"))
     };
-    if let Some(closed) = closed_in_queue(overview) {
-        return (why_closed(overview, closed), String::new());
+    if overview.is_left_in_the_queue() {
+        return (YOU_DECIDE.to_owned(), String::new());
     }
     let text = match overview.state {
         TaskState::Preparing => "setup".to_owned(),
@@ -273,7 +273,7 @@ pub(crate) fn fit_reason(
 ) -> String {
     let (mut text, end) = match overview.state {
         TaskState::Waiting
-            if closed_in_queue(overview).is_none() && overview.open_conflict().is_none() =>
+            if !overview.is_left_in_the_queue() && overview.open_conflict().is_none() =>
         {
             (why_it_waits(overview), String::new())
         }
@@ -282,7 +282,6 @@ pub(crate) fn fit_reason(
     if let Some(no_room) = &overview.no_room
         && width(&text) > room
     {
-        // More can follow, such as what a closed pull request means.
         text = text.replacen(&no_room.reason, &no_room.short, 1);
     }
     let before = room.saturating_sub(width(&end));
@@ -308,38 +307,6 @@ fn note_first(note: &str, reason: &str) -> String {
     } else {
         format!("note: {note} · {other}")
     }
-}
-
-/// What the closed pull request of a task means for its start, if that is what a person has to
-/// read about it. Something else that needs them comes before a rule that may drop it.
-pub(crate) fn closed_in_queue(overview: &Task) -> Option<ClosedInQueue> {
-    { overview.closed_in_queue() }
-        .filter(|closed| *closed == ClosedInQueue::Refused || !overview.needs_person())
-}
-
-/// What a task says that Nook lets wait by itself, and whose pull request was `closed` since.
-fn why_closed(overview: &Task, closed: ClosedInQueue) -> String {
-    let number = { overview.pull_request.as_ref() }
-        .map_or_else(String::new, |known| format!(" #{}", known.number));
-    let then = match closed {
-        ClosedInQueue::Held => "it starts only if no rule drops the task",
-        ClosedInQueue::Refused => "Nook could not drop the task",
-    };
-    let why = format!("PR{number} was closed, and {then}");
-    let waits_too = match (closed, overview.state) {
-        (ClosedInQueue::Refused, _) => None,
-        (ClosedInQueue::Held, TaskState::Waiting) => Some(why_it_waits(overview)),
-        (ClosedInQueue::Held, _) => what_holds_it_too(overview),
-    };
-    waits_too.map_or_else(|| why.clone(), |waits| format!("{waits} · {why}"))
-}
-
-/// What holds back a queued task now, as far as the app knows. The recorded reason can be over: it
-/// is from when the task was queued, and one that a rule may drop does not start as soon as it can.
-fn what_holds_it_too(overview: &Task) -> Option<String> {
-    let queue = overview.queue_hold.as_ref().map(ToString::to_string);
-    let no_room = || Some(overview.no_room.as_ref()?.reason.clone());
-    queue.or_else(no_room).or_else(|| same_files(overview))
 }
 
 /// Which tasks that run may change the same files, if some do.

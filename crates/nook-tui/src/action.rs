@@ -26,8 +26,6 @@ pub(crate) enum Action {
     Change,
     /// Let the agent fix what is wrong with the task or its pull request.
     Fix,
-    /// Run the checks of its pull request on GitHub again that did not succeed.
-    RerunCi,
     /// Let the agent go on in its last conversation, or retry if it cannot.
     Resume,
     /// Run the agent again in a new conversation.
@@ -51,13 +49,12 @@ pub(crate) enum Action {
 
 impl Action {
     /// In the order in which they are offered.
-    pub(crate) const ALL: [Self; 16] = [
+    pub(crate) const ALL: [Self; 15] = [
         Self::Approve,
         Self::Reject,
         Self::Stop,
         Self::Change,
         Self::Fix,
-        Self::RerunCi,
         Self::Resume,
         Self::Retry,
         Self::Prompt,
@@ -82,7 +79,6 @@ impl Action {
             Self::Update => &[Trigger::Update],
             Self::Recheck => &[Trigger::Recheck],
             Self::Change
-            | Self::RerunCi
             | Self::Prompt
             | Self::NoResume
             | Self::PullRequest
@@ -108,7 +104,6 @@ impl Action {
             Self::Merge => overview.pull_request_to_merge().is_ok(),
             Self::Close => overview.pull_request_to_close().is_ok(),
             Self::Fix => overview.can_be_fixed(),
-            Self::RerunCi => overview.checks_to_run_again().is_ok(),
             // What the task is was said about other commits.
             Self::Recheck if overview.by_hand.is_some() => true,
             // The table allows it for those.
@@ -126,19 +121,6 @@ impl Action {
     pub(crate) fn offered(overview: &Task) -> Vec<Self> {
         let mut all = Self::ALL.to_vec();
         all.retain(|action| action.is_possible(overview));
-        if overview.by_hand.is_some() {
-            // What GitHub checked is not what the branch has.
-            all.retain(|action| *action != Self::RerunCi);
-        } else if all.contains(&Self::RerunCi) {
-            // They have the same key, and the dialog of the first leads to the other.
-            all.retain(|action| *action != Self::Recheck);
-        }
-        let both = [Self::Fix, Self::RerunCi];
-        if overview.runs_ci_again_first()
-            && let Some(fix) = all.windows(2).position(|two| two == both)
-        {
-            all.swap(fix, fix + 1);
-        }
         if Self::Resume.is_beside_a_decision(overview) {
             // In 80 columns the last ones have no room, and what decides about the result needs it.
             all.retain(|action| *action != Self::Resume);
@@ -170,26 +152,14 @@ impl Action {
         )
     }
 
-    /// What `key` does to the task `overview`, or would do if the task allowed it. The checks
-    /// on GitHub and the gates run again with the same key. If the branch has new commits, that is
-    /// about them. Otherwise the gates of a task that passed never run again, so it says what there
-    /// is to say about the checks. What stops a task that works also stops the plan to resume one.
+    /// What `key` does to the task `overview`, or would do if the task allowed it. What stops a
+    /// task that works also stops the plan to resume one.
     pub(crate) fn of_key(key: KeyAction, overview: Option<&Task>) -> Option<Self> {
         let action = Self::ALL.into_iter().find(|action| action.key() == key)?;
         if action == Self::Stop && overview.is_some_and(|it| Self::NoResume.is_possible(it)) {
             return Some(Self::NoResume);
         }
-        let is_about_ci = |overview: &Task| {
-            let has_checks = Self::RerunCi.is_possible(overview)
-                || overview.state == TaskState::Passed && overview.pull_request.is_some();
-            has_checks && overview.by_hand.is_none()
-        };
-        let is_about_gates = action == Self::RerunCi && !overview.is_some_and(is_about_ci);
-        Some(if is_about_gates {
-            Self::Recheck
-        } else {
-            action
-        })
+        Some(action)
     }
 
     /// What has its key.
@@ -205,7 +175,7 @@ impl Action {
             Self::Retry => KeyAction::Retry,
             Self::Prompt => KeyAction::Prompt,
             Self::Update => KeyAction::Update,
-            Self::RerunCi | Self::Recheck => KeyAction::Recheck,
+            Self::Recheck => KeyAction::Recheck,
             Self::PullRequest => KeyAction::PullRequest,
             Self::Merge => KeyAction::Merge,
             Self::Close => KeyAction::ClosePullRequest,
@@ -221,7 +191,6 @@ impl Action {
             Self::Stop => "stop",
             Self::Change => "change",
             Self::Fix => "fix",
-            Self::RerunCi => "rerun-ci",
             Self::Resume => "resume",
             Self::Retry => "retry",
             Self::Prompt => "prompt",
@@ -239,7 +208,6 @@ impl Action {
     /// A small button for it, for the task `overview`.
     pub(crate) fn button(self, overview: &Task, keys: &Keys) -> Button {
         let name = match self {
-            Self::RerunCi => "run CI again",
             Self::Prompt => prompt_form::verb(overview.prompt_edit()),
             Self::NoResume => "no resume",
             Self::PullRequest => "pull request",
@@ -276,7 +244,6 @@ impl Action {
             Self::Stop => "stopped",
             Self::Change => "changed",
             Self::Fix => "fixed",
-            Self::RerunCi => "run again on GitHub",
             Self::Resume => "resumed",
             Self::Retry => "run again",
             Self::Prompt => "given your text",
@@ -297,7 +264,6 @@ impl Action {
             Self::Reject | Self::Stop | Self::NoResume | Self::Close | Self::Drop => Hue::Red,
             Self::Change
             | Self::Fix
-            | Self::RerunCi
             | Self::Resume
             | Self::Retry
             | Self::Prompt

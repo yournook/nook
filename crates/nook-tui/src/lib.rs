@@ -62,7 +62,6 @@ mod projects_view;
 mod prompt_form;
 mod reader;
 mod relations;
-mod rerun_ci;
 mod resume;
 mod resume_view;
 mod said;

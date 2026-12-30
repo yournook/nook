@@ -1,7 +1,7 @@
 //! Following the pull requests of the tasks on GitHub until they are merged.
 //!
 //! GitHub is asked for every open pull request of a project, and for every closed one that
-//! nobody has decided about, in one request, once per [`INTERVAL`] and after each push. Its
+//! nobody has decided about, because it can be opened again, in one request, once per [`INTERVAL`] and after each push. Its
 //! request limit is therefore far away, however many tasks there are. While GitHub does not
 //! answer, it is asked less and less often, and the last answer stays. The same request asks for
 //! the [`issues`] of a project that wants them, which become tasks by their [`label`], and whose
@@ -10,20 +10,18 @@
 //!
 //! Only what changed is recorded. What GitHub says changes no verdict: what of it needs
 //! the user is derived from the last answer, see
-//! [`problems`](crate::pull_request::problems). Only a merge and [a rule](closing) about a
-//! closed pull request change the state of a task, which is then closed.
+//! [`problems`](crate::pull_request::problems). Only a merge changes the state of
+//! a task, which is then closed.
 //!
 //! Nothing here is remembered over a restart but what is in the event store, and every
 //! step can be done again.
 
 mod answers;
 mod blockers;
-mod closing;
 mod issues;
 mod label;
 mod not_closed;
 mod priority;
-mod put_off;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -35,10 +33,8 @@ use tokio::time::sleep;
 
 pub(super) use self::answers::Questions;
 use self::answers::{Answer, Question};
-use self::closing::{ToFollow, Waiting};
 use self::issues::Reading;
 pub(crate) use self::not_closed::Unclosed;
-pub(crate) use self::put_off::PutOffs;
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
@@ -48,9 +44,7 @@ use crate::event::{Event, PullRequest};
 use crate::github::{GitHub, line};
 use crate::private;
 use crate::project::{ProjectName, Registry};
-use crate::pull_request::closing::{self as rules, Asked};
 use crate::pull_request::merged::unknown;
-use crate::pull_request::rerun::Reruns;
 use crate::pull_request::{
     self, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     PullRequestUnreachable,
@@ -78,9 +72,8 @@ const LOG_LIMIT: usize = 4 * 1024 * 1024;
 #[derive(Debug, Default)]
 struct Memory {
     paces: HashMap<ProjectName, Pace>,
-    /// How often the log of each job was asked for, apart while its check runs again. A job
-    /// that still runs has none, and that says nothing about it once it has failed.
-    log_tries: HashMap<(ProjectName, u64, bool), u32>,
+    /// How often the log of each job was asked for.
+    log_tries: HashMap<(ProjectName, u64), u32>,
 }
 
 /// How well GitHub answers about a project.
@@ -100,15 +93,17 @@ struct Round<'a> {
     /// Any path inside the repository.
     repo: &'a Path,
     store: EventStore,
-    log_tries: &'a mut HashMap<(ProjectName, u64, bool), u32>,
-    to_follow: Vec<ToFollow>,
+    log_tries: &'a mut HashMap<(ProjectName, u64), u32>,
 }
 
-/// The tasks with a pull request in one repository.
+/// Tasks with their pull requests, by the repository of these.
+type Followed = BTreeMap<String, Pulls>;
+
+/// Those that are open or that GitHub was not asked about yet, and those that were closed.
 #[derive(Default)]
-struct Followed {
+struct Pulls {
     open: Vec<(Task, PullRequest)>,
-    closed: Vec<Waiting>,
+    closed: Vec<(Task, PullRequest)>,
 }
 
 impl Scheduler {
@@ -172,11 +167,8 @@ impl Scheduler {
                     repo: &project.git_dir,
                     store,
                     log_tries: &mut memory.log_tries,
-                    to_follow: Vec::new(),
                 };
-                round.ask(pace, labels)?;
-                round.follow_one();
-                round.start_queued_by_nook()
+                round.ask(pace, labels)
             });
             if let Err(error) = asked {
                 tracing::error!(
@@ -189,25 +181,11 @@ impl Scheduler {
     }
 
     /// Asks GitHub about the pull request of the task `id` now, if it has one that was not
-    /// merged. One that was closed can be open again, or its reason may have come later.
+    /// merged. One that was closed can be open again.
     ///
     /// What is recorded then is this answer, or one that was asked for later. So the caller
     /// can decide by it.
     pub(super) fn ask_about(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
-        self.ask_for_status(project, id)?;
-        // A check is one that failed as long as nothing says more about its job.
-        if let Err(error) = self.read_job_ends(project, id) {
-            tracing::warn!(
-                task = %id,
-                error = describe(&error),
-                "could not read how the jobs of a pull request ended"
-            );
-        }
-        Ok(())
-    }
-
-    /// Does [`Self::ask_about`] without the jobs of the checks.
-    pub(super) fn ask_for_status(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
         let registry = Registry::load(&self.0.nook)?;
         let registered = registry.find_by_name(project)?;
         let store = self.open_store(project)?;
@@ -237,7 +215,6 @@ impl Scheduler {
             repo: &registered.git_dir,
             store,
             log_tries: &mut HashMap::new(),
-            to_follow: Vec::new(),
         };
         round.observe(&github, id, &pull_request, &Answer { to, status })
     }
@@ -286,9 +263,9 @@ impl Scheduler {
 }
 
 impl Round<'_> {
-    /// The tasks to ask about, by the repository of their pull requests. Closes the merged ones.
-    fn followed(&self) -> Result<BTreeMap<String, Followed>, Error> {
-        let mut followed: BTreeMap<String, Followed> = BTreeMap::new();
+    /// The tasks to ask about. Closes the merged ones.
+    fn followed(&self) -> Result<Followed, Error> {
+        let mut followed = Followed::new();
         // Before the tasks are read, because a task can become known as merged at any moment.
         let mut closed = self.scheduler.tried_to_close(self.project);
         for task in self.store.tasks()? {
@@ -301,22 +278,18 @@ impl Round<'_> {
             closed.retain(|id| *id != task.id);
             let known = task.pull_request_status.as_ref();
             match known.map(|known| (known.state, &known.commit)) {
-                Some((PullRequestState::Closed, _)) => {
-                    if let Some(asked) = Asked::of(&task)
-                        && let Some(repository) = pull_request::repository_with(&pull_request)
-                    {
-                        let waiting = Waiting {
-                            task,
-                            pull_request,
-                            asked,
-                        };
-                        followed.entry(repository).or_default().closed.push(waiting);
-                    }
-                }
-                None | Some((PullRequestState::Open, _)) => {
+                Some((PullRequestState::Closed, _)) if !task.closed_undecided => {}
+                None | Some((PullRequestState::Open | PullRequestState::Closed, _)) => {
                     if let Some(repository) = pull_request::repository_with(&pull_request) {
-                        let tasks = followed.entry(repository).or_default();
-                        tasks.open.push((task, pull_request));
+                        let pulls = followed.entry(repository).or_default();
+                        let was_closed =
+                            known.is_some_and(|known| known.state == PullRequestState::Closed);
+                        let tasks = if was_closed {
+                            &mut pulls.closed
+                        } else {
+                            &mut pulls.open
+                        };
+                        tasks.push((task, pull_request));
                     }
                 }
                 // The task ran when it was merged, or it could not be closed.
@@ -339,9 +312,7 @@ impl Round<'_> {
         labels: Result<Option<IssueLabels>, Error>,
     ) -> Result<(), Error> {
         let last_answer = pace.last_answer;
-        self.record_refusals();
         let mut followed = self.followed()?;
-        self.forget_put_offs(followed.values().flat_map(|tasks| &tasks.closed));
         let _alone = self.scheduler.follow_issues_alone();
         let mut reading = self.start_reading(labels)?;
         if followed.is_empty() && reading.is_none() {
@@ -355,32 +326,32 @@ impl Round<'_> {
         if let Some(Reading { repository, .. }) = &reading
             && !followed.keys().any(|known| is_same(known, repository))
         {
-            followed.insert(repository.clone(), Followed::default());
+            followed.insert(repository.clone(), Pulls::default());
         }
         let mut has_failed = false;
-        for (repository, tasks) in &followed {
+        for (repository, pulls) in &followed {
             let github = GitHub {
                 environment: &self.scheduler.0.environment,
                 repository,
             };
             let mut reading =
                 { reading.as_mut() }.filter(|reading| is_same(&reading.repository, repository));
-            let mut open_chunks = tasks.open.chunks(BATCH);
-            let mut closed_chunks = tasks.closed.chunks(BATCH);
+            let mut open_chunks = pulls.open.chunks(BATCH);
+            let mut closed_chunks = pulls.closed.chunks(BATCH);
             loop {
-                let open = open_chunks.next().unwrap_or_default();
-                let numbers: Vec<u64> = open.iter().map(|(_, open)| open.number).collect();
-                let closed = closed_chunks.next().unwrap_or_default();
-                let asked: Vec<Asked> = closed.iter().map(|closed| closed.asked).collect();
+                let asked = [
+                    (pull_request::PULLS, &mut open_chunks),
+                    (pull_request::CLOSED_PULLS, &mut closed_chunks),
+                ];
+                let asked = asked.map(|(name, chunks)| {
+                    let tasks = chunks.next().unwrap_or_default();
+                    let numbers = tasks.iter().map(|(_, it)| it.number);
+                    (name, tasks, numbers.collect::<Vec<u64>>())
+                });
                 let mut parts = reading.as_ref().map_or_default(|reading| reading.parts());
                 let asks_for_issues = !parts.is_empty();
-                if !numbers.is_empty() {
-                    parts.push(pull_request::statuses(&numbers));
-                }
-                // In a part of its own, so that what is wrong with a closed one is no reason to
-                // know nothing of an open one.
-                if !asked.is_empty() {
-                    parts.push(rules::ask(&asked));
+                for (name, _, numbers) in asked.iter().filter(|(.., numbers)| !numbers.is_empty()) {
+                    parts.push(pull_request::statuses(name, numbers));
                 }
                 if parts.is_empty() {
                     break;
@@ -394,25 +365,19 @@ impl Round<'_> {
                         Err(detail) => reading.fail(detail.clone()),
                     }
                 }
-                let mut answers = answers.as_mut().map_err(|detail| detail.clone());
-                if !numbers.is_empty() {
+                for (name, tasks, numbers) in asked {
+                    if numbers.is_empty() {
+                        continue;
+                    }
                     let statuses = answers.as_mut().map_err(|detail| detail.clone());
                     let statuses = statuses.and_then(|answers| {
-                        pull_request::read_statuses(answers, &numbers).map_err(detail_of)
+                        pull_request::read_statuses(answers, name, &numbers).map_err(detail_of)
                     });
                     match &statuses {
                         Ok(_) => pace.last_answer = Some(SystemTime::now()),
-                        Err(_) => has_failed = true,
+                        Err(_) => has_failed |= name == pull_request::PULLS,
                     }
-                    self.take_statuses(&github, open, question, statuses, last_answer)?;
-                }
-                if !asked.is_empty() {
-                    let heard =
-                        answers.and_then(|answers| rules::read(answers, &asked).map_err(detail_of));
-                    if heard.is_ok() {
-                        pace.last_answer = Some(SystemTime::now());
-                    }
-                    self.follow_closed(closed, question, heard, last_answer)?;
+                    self.take_statuses(&github, tasks, question, statuses, last_answer)?;
                 }
             }
         }
@@ -448,7 +413,6 @@ impl Round<'_> {
             if let Some(status) = statuses.remove(&pull_request.number) {
                 let to = question;
                 self.observe(github, task.id, pull_request, &Answer { to, status })?;
-                self.scheduler.read_job_ends_later(self.project, task.id)?;
             } else {
                 let detail = "GitHub does not show this pull request";
                 self.lost(task, pull_request, last_answer, detail)?;
@@ -541,10 +505,6 @@ impl Round<'_> {
         }
         if let Some(known) = known {
             status = status.after(known);
-            if status.may_follow_reruns(known) {
-                let reruns = Reruns::on(&status.commit, &self.store.events(task.id)?);
-                status.follow_reruns(known, &reruns, SystemTime::now());
-            }
         }
         if !status.checks_registered {
             let now = SystemTime::now();
@@ -572,7 +532,13 @@ impl Round<'_> {
         let known = task.pull_request_status.as_ref();
         let is_known = known == Some(&status) && task.pull_request_unreachable.is_none();
         if status.state != PullRequestState::Merged {
-            return self.record_status(task, status, is_known, question);
+            let is_open_again =
+                status.state == PullRequestState::Open && task.is_left_in_the_queue();
+            let is_up_to_date = self.record_status(task, status, is_known, question)?;
+            if is_open_again {
+                self.scheduler.start_queued_of_now(self.project);
+            }
+            return Ok(is_up_to_date);
         }
         let recorded = {
             // A task that needs this one starts at the commit of the base branch that is
@@ -682,8 +648,7 @@ impl Round<'_> {
         }
     }
 
-    /// Keeps the log of every job that did not succeed, next to the logs of the task, also of
-    /// one that is listed as running again.
+    /// Keeps the log of every job that did not succeed, next to the logs of the task.
     fn keep_logs(
         &mut self,
         github: &GitHub<'_>,
@@ -695,12 +660,7 @@ impl Round<'_> {
         let dir = dir.join("pull-request");
         for check in &mut status.checks {
             let Some(job) = check.job else { continue };
-            let runs_again = check.runs_again();
-            if !matches!(
-                check.outcome,
-                PullRequestCheckOutcome::Failed | PullRequestCheckOutcome::CutOff
-            ) && !runs_again
-            {
+            if check.outcome != PullRequestCheckOutcome::Failed {
                 continue;
             }
             let mut before = known.into_iter().flat_map(|known| &known.checks);
@@ -709,7 +669,7 @@ impl Round<'_> {
                 .and_then(|before| before.log.clone());
             let tries = self
                 .log_tries
-                .entry((self.project.clone(), job, runs_again))
+                .entry((self.project.clone(), job))
                 .or_default();
             if let Some(log) = &check.log {
                 // An older Nook kept what the job wrote.

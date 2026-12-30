@@ -51,7 +51,6 @@ impl Request {
             | Self::PlanMerge { project, .. }
             | Self::MergePullRequest { project, .. }
             | Self::ClosePullRequest { project, .. }
-            | Self::RerunCi { project, .. }
             | Self::DraftIssue { project, .. }
             | Self::OpenIssue { project, .. }
             | Self::Subscribe { project, .. }

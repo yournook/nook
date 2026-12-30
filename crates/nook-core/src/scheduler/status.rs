@@ -229,10 +229,6 @@ impl Scheduler {
         let check_runs = checks.any(|check| check.state == UnfinishedState::Running);
         let runs = details.task.state == TaskState::Running || check_runs;
         details.task.activity = activity.filter(|_| runs);
-        // It can be from before a person decided. A conversation decides nothing.
-        if task.closing.is_some() {
-            details.rule_put_off = self.why_put_off(project, id);
-        }
         task.tell(activity);
         task.not_closed = self.why_not_closed(project, &task);
         details.task.needs_you = needs_you(&task, &accepted, &details).map(Box::new);

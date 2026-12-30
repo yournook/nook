@@ -443,7 +443,6 @@ fn no_text_of_the_code_says_what_the_letter_of_an_action_does() {
     let own = [
         ("accounts.rs", "D deletes what is"),
         ("agree.rs", "G goes there."),
-        ("rerun_ci.rs", "g runs the gates on this machine"),
     ];
     let mut found = 0;
     for (file, text) in texts_of_the_code() {

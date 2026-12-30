@@ -43,8 +43,6 @@ Each feature has a page of its own:
 - [Talking with the agent](terminal-ui/talking.md): conversations, their keys, and the changes beside them
 - [Talking with the lead](terminal-ui/lead.md): an agent in the project that belongs to no task, and its keys
 - [Pull requests](terminal-ui/pull-requests.md): how they are opened, followed, merged, and closed
-- [Closed pull requests](terminal-ui/closed-pull-requests.md): what drops the task of one that was closed without a merge, and what has it done again
-- [Run the checks on GitHub again](terminal-ui/rerun-ci.md): checks that failed or were cut off, without the agent
 - [Gates](terminal-ui/gates.md): the commands that judge a change
 - [What a step leaves running](terminal-ui/left-running.md): processes that go on after the setup, the agent, or a gate has ended
 - [What the setup made](terminal-ui/made-by-setup.md): files that are left out of the change, and what to add to the `.gitignore`
@@ -70,7 +68,7 @@ A click on `✕` or outside closes it too. The screen behind it is as it was. In
 
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `change`, `prompt`, `fix`, `rerun-ci`, `resume`, `no-resume`, `retry`, `recheck`, `update`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` talks to the agent of the chosen task, as `i` `t` on the board does. `:issue` does the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `change`, `prompt`, `fix`, `resume`, `no-resume`, `retry`, `recheck`, `update`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` talks to the agent of the chosen task, as `i` `t` on the board does. `:issue` does the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
 
 - Text after `new`, `approve`, `prompt`, `resume`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once, and `:close-pr <reason>` closes its pull request at once. If another task was chosen while you typed, nothing happens.

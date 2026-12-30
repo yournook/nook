@@ -11,8 +11,7 @@ use crate::config::{Failure, OnFail};
 use crate::event::{
     AgentPrompted, AgentStarted, CheckOutcome, CheckResult, Event, Retry, StateChanged,
 };
-use crate::fix::{Fault, said};
-use crate::pull_request::closing::samples::sample_retry;
+use crate::fix::Fault;
 use crate::spawn;
 use crate::store::fixture::{Fixture, created, recorded};
 use crate::task::TaskState;
@@ -323,39 +322,6 @@ fn a_long_fix_leaves_room_for_what_the_user_asked_for_and_keeps_its_end() {
         assert_eq!(starts_anew.contains(&text), !is_cut);
         let len = starts_anew.len();
         assert!(len < LONGEST_TEXT + 1024, "{len}");
-    }
-}
-
-/// Half of a quote would look like words of Nook.
-#[test]
-fn a_comment_from_github_is_repeated_as_a_whole_or_only_named() {
-    let asked = "y".repeat(LONGEST_TEXT / 2);
-    let of_nook = "The pull request was closed. ".repeat(100);
-    for (reason, is_whole) in [
-        (LONGEST_TEXT / 2 - 1000, true),
-        (LONGEST_TEXT / 2 + 100, false),
-    ] {
-        let comment = said(&sample_retry(Some(&"z".repeat(reason))));
-        let mut events = begun();
-        if let Event::TaskCreated(created) = &mut events[0] {
-            created.prompt = Some(asked.clone());
-        }
-        events.push(failed(None));
-        let text = of_nook.clone() + &comment;
-        let start = step(TaskState::Error, Trigger::Retry);
-        let start = start.with_retry(retry(Some(&text), vec![Fault::Closed]));
-        events.push(Event::StateChanged(start));
-        events.extend(started());
-        events.push(failed(None));
-
-        let [_, starts_anew] = told(events, |_| {});
-
-        assert_eq!(starts_anew.contains(&comment), is_whole);
-        assert_eq!(starts_anew.contains("zz"), is_whole);
-        assert!(starts_anew.contains("It was too long to repeat"));
-        let by = "mika, who belongs to the repository, wants the task to be done again, and wrote \
-                  that in a comment on the closed pull request: https://github.com/yournook/";
-        assert!(starts_anew.contains(by));
     }
 }
 

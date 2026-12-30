@@ -10,10 +10,7 @@ use std::time::{Duration, SystemTime};
 use serde::{Deserialize, Serialize};
 
 use crate::event::{Event, PullRequest, RecordedEvent, unix_millis};
-use crate::pull_request::alike::tell_apart;
 use crate::pull_request::base::BaseBranch;
-use crate::pull_request::job::JobEnd;
-use crate::pull_request::succession::{CheckSource, followed};
 use crate::task::TaskState;
 
 /// A pull request as GitHub told it last.
@@ -115,22 +112,11 @@ pub struct Conflict {
 /// A check of a pull request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullRequestCheck {
-    /// Its name, on one line and not too long. No other check of the commit has the same.
+    /// Its name, on one line and not too long.
     #[serde(deserialize_with = "crate::github::name")]
     pub name: String,
-    /// The name that GitHub has for it, cleaned as `name` is, if another check of the commit
-    /// has it too. `name` then also says which of them this is.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub alike: Option<String>,
-    /// Who reports it, or `None` if that is not known.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<CheckSource>,
     /// How it ended, if it did.
     pub outcome: PullRequestCheckOutcome,
-    /// Whether GitHub does not list it anymore, and it stays because it failed, see
-    /// [`succession`](super::succession).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub kept: bool,
     /// Its page, if it has one.
     #[serde(default, deserialize_with = "crate::github::address")]
     pub url: Option<String>,
@@ -138,41 +124,6 @@ pub struct PullRequestCheck {
     pub job: Option<u64>,
     /// The file with the log of a job that did not succeed, once Nook has it.
     pub log: Option<PathBuf>,
-    /// How the job ended if it did not succeed, once GitHub has told it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub job_end: Option<JobEnd>,
-}
-
-impl PullRequestCheck {
-    /// Whether it failed on this commit before and runs again.
-    pub(crate) fn runs_again(&self) -> bool {
-        self.outcome == PullRequestCheckOutcome::RunningAgain
-    }
-
-    /// Whether it did not succeed, and its job can say more about that.
-    pub(crate) fn lacks_job_end(&self) -> bool {
-        self.outcome.counts_as_failed() && self.job.is_some() && self.job_end.is_none()
-    }
-
-    /// What is known about how it ended besides that it failed, or that this is not known.
-    /// `None` if there is nothing to say.
-    #[must_use]
-    pub fn about_end(&self) -> Option<String> {
-        if self.lacks_job_end() {
-            return Some("Nook knows nothing more about how it ended".to_owned());
-        }
-        self.job_end.as_ref().and_then(JobEnd::told)
-    }
-
-    /// How often it was cut off on this commit, or 0 if it has another result now.
-    #[must_use]
-    pub fn times_cut_off(&self) -> usize {
-        if self.outcome != PullRequestCheckOutcome::CutOff {
-            return 0;
-        }
-        let before = self.job_end.as_ref();
-        1 + before.map_or(0, |end| end.cut_off_before.len())
-    }
 }
 
 /// How a check of a pull request ended.
@@ -181,27 +132,11 @@ impl PullRequestCheck {
 pub enum PullRequestCheckOutcome {
     /// It waits or runs.
     Running,
-    /// It failed on this commit before and runs again.
-    RunningAgain,
     /// It passed, was skipped, or does not say.
     Passed,
-    /// It failed, timed out, could not start, or needs an action.
+    /// It ended in any other way: it failed, timed out, was cancelled, could not start, or needs an
+    /// action.
     Failed,
-    /// It ended without a result: its machine was stopped or never came, or another app than
-    /// GitHub Actions says that it was cancelled or went stale. That does not say whose fault
-    /// it is.
-    #[serde(alias = "cancelled")]
-    CutOff,
-    /// The user had it run again, and GitHub does not show that yet.
-    AskedAgain,
-}
-
-impl PullRequestCheckOutcome {
-    /// Whether it failed and has not passed since.
-    #[must_use]
-    pub fn counts_as_failed(self) -> bool {
-        matches!(self, Self::Failed | Self::RunningAgain)
-    }
 }
 
 /// What a person thinks of a pull request.
@@ -307,22 +242,6 @@ impl PullRequestStatus {
             self.rules = before.rules;
         }
         self.checks_registered |= before.checks_registered;
-        self.checks = followed(&before.checks, self.checks);
-        // The end of a job does not change, so it is asked for once.
-        for check in &mut self.checks {
-            if check.lacks_job_end()
-                && let Some(end) = { before.checks.iter() }
-                    .find(|known| known.job == check.job)
-                    .and_then(|known| known.job_end.clone())
-            {
-                // As in `take_job_ends`.
-                if check.outcome == PullRequestCheckOutcome::Failed {
-                    check.outcome = end.outcome();
-                }
-                check.job_end = Some(end);
-            }
-        }
-        tell_apart(&mut self.checks);
         self
     }
 
@@ -383,10 +302,9 @@ pub enum Problem<'a> {
     Conflict(&'a BaseBranch),
     /// These people request changes.
     ChangesRequested(Vec<&'a str>),
-    /// These checks failed.
+    /// These checks failed. Several workflows can have a check of one name, which is then there for
+    /// each of them.
     ChecksFailed(Vec<&'a str>),
-    /// These checks ended without a result, each this many times on this commit.
-    ChecksCutOff(Vec<&'a str>, usize),
 }
 
 /// What the card of a task says after the number of the pull request.
@@ -398,21 +316,7 @@ impl fmt::Display for Problem<'_> {
             Self::Conflict(base) => write!(f, "conflicts with {base}"),
             Self::ChangesRequested(_) => f.write_str("changes requested"),
             Self::ChecksFailed(names) => write!(f, "CI failed: {}", names.join(", ")),
-            Self::ChecksCutOff(names, times) => {
-                write!(f, "CI {}: {}", cut_off(*times), names.join(", "))
-            }
         }
-    }
-}
-
-/// What is said of a check that was cut off this many `times` on one commit. Only the second
-/// time is a reason to think of the code.
-#[must_use]
-pub fn cut_off(times: usize) -> String {
-    if times < 2 {
-        "cut off, no result".to_owned()
-    } else {
-        format!("cut off {times} times, maybe by the code")
     }
 }
 
@@ -449,27 +353,10 @@ pub(crate) fn problems<'a>(
     if !by.is_empty() {
         found.push(Problem::ChangesRequested(by));
     }
-    let shown = status.shown_checks();
-    let names = |is: &dyn Fn(&PullRequestCheck) -> bool| {
-        let mut names: Vec<&str> = Vec::new();
-        for &(name, _) in shown.iter().filter(|(_, check)| is(check)) {
-            if !names.contains(&name) {
-                names.push(name);
-            }
-        }
-        names
-    };
-    // Those that failed may only have failed because of one that was cut off, so they come
-    // last. What was cut off most often is the most likely to be cut off again.
-    let times = status.checks.iter().map(PullRequestCheck::times_cut_off);
-    let mut times: Vec<usize> = times.collect();
-    times.sort_unstable_by(|one, other| other.cmp(one));
-    times.dedup();
-    for times in times.into_iter().filter(|&times| times > 0) {
-        let cut_off = names(&|check| check.times_cut_off() == times);
-        found.push(Problem::ChecksCutOff(cut_off, times));
-    }
-    let failed = names(&|check| check.outcome.counts_as_failed());
+    let failed = { status.checks.iter() }
+        .filter(|check| check.outcome == PullRequestCheckOutcome::Failed)
+        .map(|check| check.name.as_str());
+    let failed: Vec<&str> = failed.collect();
     if !failed.is_empty() {
         found.push(Problem::ChecksFailed(failed));
     }

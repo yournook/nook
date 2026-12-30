@@ -301,16 +301,14 @@ fn the_programs_of_a_copied_github_are_those_of_the_test_that_has_it() {
 fn nothing_waits_for_github_once_the_test_is_over() {
     let Fixture { home, github, .. } = Fixture::new();
     github.hang(true);
-    github.hang_jobs(true);
     github.hold_pushes(true);
-    assert!(!github.a_job_hangs(), "nobody has asked yet");
     fs::write(github.held("late"), "").unwrap();
-    let waits_for = ["hangs", "hangs-jobs", "holds-pushes", "held-late"];
+    let waits_for = ["hangs", "holds-pushes", "held-late"];
     let there = || waits_for.map(|name| home.path().join("github").join(name).exists());
-    assert_eq!(there(), [true; 4]);
+    assert_eq!(there(), [true; 3]);
 
     drop(github);
-    assert_eq!(there(), [false; 4]);
+    assert_eq!(there(), [false; 3]);
 }
 
 /// Tests name the job of a check by this number.

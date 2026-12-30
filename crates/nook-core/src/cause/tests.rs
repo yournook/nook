@@ -24,11 +24,9 @@ use crate::event::{
 use crate::issue::known::IssueRef;
 use crate::next_start::event::samples::sample_start_failed;
 use crate::protocol::TaskNotClosed;
-use crate::pull_request::closing::samples::queued_and_closed;
+use crate::pull_request::closing::samples::left_in_the_queue;
 use crate::pull_request::event::samples::{sample_pull_request, sample_push_failed, sample_status};
-use crate::pull_request::{
-    JobEnd, JobEnded, Mergeability, PullRequestCheckOutcome, PullRequestState,
-};
+use crate::pull_request::{Mergeability, PullRequestCheckOutcome, PullRequestState};
 use crate::queue::Turn;
 use crate::start::event::samples::sample_conflict as sample_start_conflict;
 use crate::status::{IfResumed, StepLog, TaskDetails, outline};
@@ -336,7 +334,7 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
     };
     let earlier_changed = || Shown::passed().with(|task| task.earlier = changed_earlier());
     let merged = || Shown::on_github(|status| status.state = PullRequestState::Merged);
-    let [_, refused] = queued_and_closed();
+    let left = left_in_the_queue();
     vec![
         (
             not_passed(&[Failed]),
@@ -638,7 +636,7 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
         // It waits in the queue for a retry that never comes.
         (
             Shown {
-                task: refused,
+                task: left,
                 resumes: false,
                 ..Shown::of(vec![Event::TaskCreated(created("nook/1"))])
             },
@@ -714,7 +712,7 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
         (
             Shown::on_github(|_| {}),
             "pull_request_conflict, changes_requested, ci_failed",
-            "fix, resume, rerun_ci, drop",
+            "fix, resume, drop",
         ),
         (
             Shown::on_github(|status| status.checks.clear()),
@@ -737,51 +735,7 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "changes_requested",
             "fix, resume, drop",
         ),
-        (
-            ci(&[Ci::Failed]),
-            "ci_failed",
-            "fix, rerun_ci, resume, drop",
-        ),
-        (
-            ci(&[Ci::CutOff]),
-            "ci_cut_off",
-            "rerun_ci, fix, resume, drop",
-        ),
-        (
-            ci(&[Ci::CutOff, Ci::Failed]),
-            "ci_cut_off, ci_failed",
-            "rerun_ci, fix, resume, drop",
-        ),
-        // After the second time, the code can be the reason.
-        (
-            ci(&[Ci::CutOff]).with(|task| {
-                let status = task.pull_request_status.as_mut().unwrap();
-                status.checks[0].job_end = Some(JobEnd {
-                    run: 1,
-                    how: JobEnded::CutOff,
-                    step: None,
-                    seconds: Some(90),
-                    cut_off_before: vec![Some(60)],
-                });
-            }),
-            "ci_cut_off",
-            "fix, rerun_ci, resume, drop",
-        ),
-        // One was cut off more often than the other, which are two causes of the same kind.
-        (
-            ci(&[Ci::CutOff, Ci::CutOff]).with(|task| {
-                let status = task.pull_request_status.as_mut().unwrap();
-                status.checks[1].job_end = Some(JobEnd {
-                    run: 1,
-                    how: JobEnded::CutOff,
-                    step: None,
-                    seconds: Some(90),
-                    cut_off_before: vec![Some(60)],
-                });
-            }),
-            "ci_cut_off, ci_cut_off",
-            "fix, rerun_ci, resume, drop",
-        ),
+        (ci(&[Ci::Failed]), "ci_failed", "fix, resume, drop"),
     ]
 }
 
@@ -903,7 +857,6 @@ fn trigger_of(kind: ActionKind) -> Option<Trigger> {
         ActionKind::Clean => Some(Trigger::Clean),
         ActionKind::Drop => Some(Trigger::Drop),
         ActionKind::Attach
-        | ActionKind::RerunCi
         | ActionKind::OpenPullRequest
         | ActionKind::Change
         | ActionKind::CorrectOther
@@ -1038,9 +991,7 @@ fn a_cause_says_what_was_recorded_as_it_is() {
     let details: Vec<_> = { on_github.causes.iter() }
         .map(|cause| cause.detail.as_deref())
         .collect();
-    assert_eq!(details, [Some("main"), Some("by mika"), Some("test, docs")]);
-    let cut_off = detail(&ci(&[PullRequestCheckOutcome::CutOff]));
-    assert_eq!(cut_off.as_deref(), Some("cut off, no result: job 1"));
+    assert_eq!(details, [Some("main"), Some("by mika"), Some("test")]);
 
     let stuck = Shown::waiting().with(|task| {
         task.held_back_by = vec![given_up(2)];
@@ -1168,7 +1119,6 @@ fn what_a_fix_gives_the_agent_fits_the_cause() {
         ("gate_failed, start_failed", logs),
         ("gate_timed_out", logs),
         ("ci_failed", logs),
-        ("ci_cut_off", logs),
         ("changes_requested", "gives the review to the agent"),
         (
             "pull_request_conflict",
@@ -1195,7 +1145,7 @@ fn what_a_fix_gives_the_agent_fits_the_cause() {
 fn what_refuses_a_command_now_is_said_instead_of_it() {
     use ActionKind::{
         Approve, Attach, Clean, CorrectSettings, Drop, Fix, MoreTime, OpenPullRequest, Recheck,
-        Reject, RerunCi, Resume, Retry, Update, Wait,
+        Reject, Resume, Retry, Update, Wait,
     };
     let kinds = [
         Attach,
@@ -1207,7 +1157,6 @@ fn what_refuses_a_command_now_is_said_instead_of_it() {
         Recheck,
         MoreTime,
         Update,
-        RerunCi,
         OpenPullRequest,
         Clean,
         Drop,
@@ -1303,7 +1252,6 @@ fn a_command_names_the_task_and_no_other_one() {
             "nook task recheck 1",
             "nook task recheck 1 --more-time",
             "nook task reject 1 --reason TEXT",
-            "nook task rerun-ci 1",
             "nook task resume 1",
             "nook task retry 1",
             "nook task update 1",
@@ -1385,31 +1333,13 @@ fn a_cause_leads_to_where_it_can_be_seen() {
         files: vec!["/n/projects/app/logs/7/pull-request/2.log".into()],
     };
     let told = Shown::on_github(|_| {}).told().unwrap();
-    // The other check has no log yet, so its page is there.
-    let docs = Place::Page {
-        url: "https://github.com/yournook/app/actions/runs/1/job/2".to_owned(),
-    };
     let expected = [
         vec![page.clone()],
         vec![page.clone()],
-        vec![ci_log, docs, page.clone()],
+        vec![ci_log, page.clone()],
     ];
     let found: Vec<_> = told.causes.into_iter().map(|cause| cause.look_at).collect();
     assert_eq!(found, expected);
-    let cut_off = ci(&[
-        PullRequestCheckOutcome::CutOff,
-        PullRequestCheckOutcome::Failed,
-    ]);
-    let [of_cut_off, of_failed] = [0, 1].map(|at| {
-        let look_at = cut_off.told().unwrap().causes[at].look_at.clone();
-        let Place::Log { name, .. } = look_at[0].clone() else {
-            panic!("{look_at:?}")
-        };
-        (name, look_at.len())
-    });
-    assert_eq!(of_cut_off, ("job 1".to_owned(), 2));
-    assert_eq!(of_failed, ("job 2".to_owned(), 2));
-
     let not_closed = Shown::on_github(|status| status.state = PullRequestState::Merged)
         .with(|task| task.not_closed = Some(NotClosed::Fails("busy".to_owned())));
     assert_eq!(places(&not_closed), [worktree, page]);

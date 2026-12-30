@@ -8,14 +8,9 @@
 //! has to know it. It is tried again after a while, at most [`FOLLOW_INTERVAL`]: no error says for
 //! sure that it stays, and a `nook.toml` that is being edited must not end the retries of a task.
 //!
-//! A task that [a rule](crate::pull_request::closing) is about to drop does not start either, nor
-//! one of which this daemon has not heard yet whether a rule drops it. If no rule asks for that, the
-//! next look finds the task still due.
-//!
 //! The due tasks of a project start one after the other, so nothing here waits for a single one of
 //! them. The last run of one can hang, for example on a disk that does not answer.
 
-use std::cell::Cell;
 use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::future::pending;
@@ -139,26 +134,7 @@ impl Scheduler {
         planned: NextStart,
         now: SystemTime,
     ) {
-        match self.is_to_be_dropped(project, id) {
-            Ok(false) => {}
-            Ok(true) => {
-                tracing::debug!(task = %id, "a rule may drop the task, so it does not start");
-                return;
-            }
-            Err(error) => {
-                // The next look asks again. Without the store, nothing could be recorded either.
-                let error = describe(&error);
-                tracing::warn!(task = %id, error, "could not tell whether a rule drops the task");
-                return;
-            }
-        }
-        let rule_comes_first = Cell::new(false);
         let started = self.run_again_if_over(project, id, |task, history, _, config| {
-            // Again, because this can have waited for the project lock for minutes.
-            rule_comes_first.set(self.is_to_be_dropped(project, id)?);
-            if rule_comes_first.get() {
-                return Err(Error::other("a rule may drop the task"));
-            }
             // This is asked again after new commits were found in the branch, which end the plan.
             if task.planned_start() != Some(planned) {
                 return Err(Error::other(
@@ -174,10 +150,6 @@ impl Scheduler {
         let Err(error) = started else {
             return;
         };
-        if rule_comes_first.get() {
-            // As above, it is nothing that a person has to solve.
-            return;
-        }
         let detail = describe(&error);
         tracing::warn!(
             project = project.as_str(),
@@ -279,7 +251,6 @@ fn auto_retry(
     Ok(Again {
         reason: "nook retried the task by itself".to_owned(),
         runs: Runs::Agent(retry, triggers, goes_on),
-        rule: None,
     })
 }
 
@@ -310,7 +281,6 @@ fn after_limit(
     Ok(Again {
         reason,
         runs: Runs::Agent(retry, triggers, goes_on),
-        rule: None,
     })
 }
 

@@ -88,9 +88,9 @@ If the command fails, for example because the task does not exist, it prints not
             ]
           },
           {
-            "kind": "ci_cut_off",
-            "text": "CI did not finish",
-            "detail": "cut off 2 times, maybe by the code: test",
+            "kind": "ci_failed",
+            "text": "CI failed",
+            "detail": "test",
             "over_at_ms": null,
             "look_at": [
               {
@@ -131,12 +131,6 @@ If the command fails, for example because the task does not exist, it prints not
             "kind": "recheck",
             "command": "nook task recheck 1",
             "does": "runs the gates again, without the agent",
-            "goes_on": false
-          },
-          {
-            "kind": "rerun_ci",
-            "command": "nook task rerun-ci 1",
-            "does": "runs the checks on GitHub again",
             "goes_on": false
           },
           {
@@ -304,9 +298,9 @@ If the command fails, for example because the task does not exist, it prints not
           ]
         },
         {
-          "kind": "ci_cut_off",
-          "text": "CI did not finish",
-          "detail": "cut off 2 times, maybe by the code: test",
+          "kind": "ci_failed",
+          "text": "CI failed",
+          "detail": "test",
           "over_at_ms": null,
           "look_at": [
             {
@@ -347,12 +341,6 @@ If the command fails, for example because the task does not exist, it prints not
           "kind": "recheck",
           "command": "nook task recheck 1",
           "does": "runs the gates again, without the agent",
-          "goes_on": false
-        },
-        {
-          "kind": "rerun_ci",
-          "command": "nook task rerun-ci 1",
-          "does": "runs the checks on GitHub again",
           "goes_on": false
         },
         {
@@ -425,8 +413,7 @@ If the command fails, for example because the task does not exist, it prints not
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
@@ -518,19 +505,10 @@ If the command fails, for example because the task does not exist, it prints not
         },
         {
           "name": "test",
-          "outcome": "cut_off",
+          "outcome": "failed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
-          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log",
-          "job_end": {
-            "run": 1,
-            "how": "cut_off",
-            "step": "Run the tests",
-            "seconds": 754,
-            "cut_off_before": [
-              731
-            ]
-          }
+          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
         }
       ],
       "reviews": [
@@ -556,11 +534,6 @@ If the command fails, for example because the task does not exist, it prints not
       "checks_registered": true
     },
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [
@@ -644,11 +617,6 @@ If the command fails, for example because the task does not exist, it prints not
 | [`pull_request`](status-json/pull-request.md) | object or null | The pull request that Nook opened or pushed to last, or null if there is none. |
 | [`pull_request_status`](status-json/pull-request.md) | object or null | What GitHub said about `pull_request` last, or null if it has not answered yet. A problem of the pull request does not change `state`. |
 | [`pull_request_unreachable`](status-json/pull-request.md) | object or null | Why GitHub does not say anything new about `pull_request`, or null if it answered the last time that Nook asked. |
-| [`ci_reruns`](status-json/pull-request.md) | array | Each time that the user had checks of the pull request [run again on GitHub](terminal-ui/rerun-ci.md), the first one first. It stays when the checks have passed since, and after a later commit. Empty if that never happened. |
-| [`closing_rules`](status-json/pull-request.md) | array | What [the rules about a closed pull request](terminal-ui/closed-pull-requests.md) did, the first one first: each time that one dropped the task or had it done again, or would have and left it to a person. It stays after a retry and after the task is closed. Empty if that never happened. |
-| [`drop_rules`](status-json/pull-request.md) | array | The rules that Nook looks for because the pull request was closed, nobody has decided about it, and nothing runs in the task. One with `refused` true cannot drop the task anymore. Empty if that is not so. |
-| `takes_a_comment` | boolean | Whether Nook does the task again if somebody with rights writes [`/nook retry`](terminal-ui/closed-pull-requests.md#do-the-task-again-with-a-comment) on the closed pull request now. False if a comment did that before, or if a person has to decide first. |
-| `rule_put_off` | string or null | What keeps the rules about a closed pull request from deciding now, for people: GitHub could not say something, a drop or a retry did not work or would have had to wait, or Nook could not record that a drop was refused. Nook tries again. It can also be there while something runs in the task and `drop_rules` is empty. Null if nothing does. |
 | [`push_failed`](status-json/pull-request.md) | object or null | Why Nook could not push the task or open its pull request [on its own](terminal-ui/pull-requests.md), or null if that did not happen. Null again after the next push to a pull request and after the next run. |
 | `issue_write_failed` | string or null | Why Nook could not write the state of the task [to its issue](terminal-ui/issues.md#the-state-of-a-task-on-its-issue), or null if it could or if it does not write there. It can be about an earlier issue that the task has left, and then names it. Nook tries again, and `state` does not change. |
 | [`left_running`](status-json/left-running.md) | array | The steps of every run that left something running when they ended, in the order in which they ended. Empty if Nook noticed nothing. |

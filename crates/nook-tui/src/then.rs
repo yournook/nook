@@ -51,7 +51,6 @@ impl By {
             ActionKind::Retry => Self::Act(Action::Retry),
             ActionKind::Recheck | ActionKind::MoreTime => Self::Act(Action::Recheck),
             ActionKind::Update => Self::Act(Action::Update),
-            ActionKind::RerunCi => Self::Act(Action::RerunCi),
             ActionKind::OpenPullRequest => Self::Act(Action::PullRequest),
             ActionKind::Change => Self::Act(Action::Change),
             ActionKind::Drop => Self::Act(Action::Drop),
@@ -63,14 +62,10 @@ impl By {
         }
     }
 
-    /// What its key does to the task as it is now, for which `needs_you` says what helps. `None` if
-    /// that would refuse it.
-    pub(crate) fn now(self, overview: &Task, needs_you: Option<&NeedsYou>) -> Option<Self> {
+    /// This if the task allows it as it is now. `None` if its key would refuse it.
+    pub(crate) fn now(self, overview: &Task) -> Option<Self> {
         match self {
-            // The key of the gates is also that of the checks on GitHub.
-            Self::Act(action) => { of_key(action.key(), Some(overview), needs_you) }
-                .filter(|it| it.is_possible(overview))
-                .map(Self::Act),
+            Self::Act(action) => action.is_possible(overview).then_some(self),
             Self::Talk => talk::is_possible(overview).then_some(self),
             Self::NoMerge | Self::Page | Self::Hand => Some(self),
         }
@@ -140,32 +135,6 @@ fn does(action: Action) -> &'static str {
     }
 }
 
-/// Whether the gates help before the checks on GitHub, so that their key is about the gates.
-fn gates_come_first(needs_you: &NeedsYou) -> bool {
-    let mut helps = needs_you.actions.iter();
-    let first = helps.find_map(|it| match By::of(it.kind) {
-        By::Act(it @ (Action::RerunCi | Action::Recheck)) => Some(it),
-        _ => None,
-    });
-    first == Some(Action::Recheck)
-}
-
-/// What `key` does to the task `overview`, for which `needs_you` says what helps. If that has the
-/// gates before the checks on GitHub, their key is about the gates.
-pub(crate) fn of_key(
-    key: KeyAction,
-    overview: Option<&Task>,
-    needs_you: Option<&NeedsYou>,
-) -> Option<Action> {
-    let action = Action::of_key(key, overview)?;
-    let gates_first = needs_you.is_some_and(gates_come_first);
-    Some(if action == Action::RerunCi && gates_first {
-        Action::Recheck
-    } else {
-        action
-    })
-}
-
 /// The actions that are offered for the task `overview`, for which `needs_you` says what helps.
 /// What the core knows and does not name there is left out, because it would be refused or does not
 /// help. Only a change also sets the priority, which the core does not speak of. Without any name,
@@ -173,45 +142,21 @@ pub(crate) fn of_key(
 pub(crate) fn offered(overview: &Task, needs_you: Option<&NeedsYou>) -> Vec<Action> {
     let mut all = Action::offered(overview);
     if let Some(needs_you) = needs_you.filter(|it| !it.actions.is_empty()) {
-        // One key can be about two actions, of which only one is offered.
-        let has_key = |by, key| matches!(by, By::Act(named) if named.key() == key);
         let is_named = |action: Action| {
             let mut named = needs_you.actions.iter().map(|it| By::of(it.kind));
-            named.any(|by| has_key(by, action.key()))
+            named.any(|by| by == By::Act(action))
         };
         all.retain(|&action| {
             !action.is_known_to_the_core() || action == Action::Change || is_named(action)
         });
     }
-    let now = |action: Action| of_key(action.key(), Some(overview), needs_you).unwrap_or(action);
-    all.into_iter().map(now).collect()
+    all
 }
 
 /// Whether nothing keeps a conversation from starting. It reads the settings as a resume does.
 fn can_talk(needs_you: &NeedsYou) -> bool {
     let helps = |kind| needs_you.actions.iter().any(|it| it.kind == kind);
     !helps(ActionKind::CorrectSettings) || helps(ActionKind::Resume)
-}
-
-/// What does `action`, which `needs_you` has for the task `overview`, and what it does. `None` if
-/// its key would refuse it now.
-fn step(action: &cause::Action, overview: &Task, needs_you: &NeedsYou) -> Option<(By, String)> {
-    let by = By::of(action.kind).now(overview, Some(needs_you))?;
-    Some(match (action.kind, by) {
-        // The key is about the new commits then, and GitHub has not checked those.
-        (ActionKind::RerunCi, By::Act(Action::Recheck)) if overview.by_hand.is_some() => {
-            let does = "runs the gates on the commits that a person made";
-            (by, does.to_owned())
-        }
-        // The gates have the key, and their dialog does not lead to the checks.
-        (ActionKind::RerunCi, By::Act(Action::Recheck)) => (By::Hand, runs_ci(action)),
-        _ => (by, said(action)),
-    })
-}
-
-/// How the checks on GitHub run again while the gates have their key.
-fn runs_ci(action: &cause::Action) -> String {
-    format!("`:{}` {}", Action::RerunCi.name(), said(action))
 }
 
 impl<'a> Then<'a> {
@@ -239,9 +184,11 @@ impl<'a> Then<'a> {
         let needs_you = results.needs_you(overview)?;
         let mut steps: Vec<Step> = Vec::new();
         for action in &needs_you.actions {
-            let Some((by, does)) = step(action, overview, needs_you) else {
+            // Its key would refuse it now.
+            let Some(by) = By::of(action.kind).now(overview) else {
                 continue;
             };
+            let does = said(action);
             let same = |it: &&mut Step| by != By::Hand && it.by == by;
             // Its dialog has both.
             match steps.iter_mut().find(same) {
@@ -266,7 +213,7 @@ impl<'a> Then<'a> {
             steps.insert(at, instead(By::Talk, does));
         }
         for action in offered(overview, Some(needs_you)) {
-            let by = By::Act(action).now(overview, Some(needs_you));
+            let by = By::Act(action).now(overview);
             if let Some(by) = by.filter(|&by| !has(&steps, by)) {
                 steps.push(instead(by, does(action)));
             }
@@ -576,13 +523,8 @@ pub(crate) fn sentences(task: &TaskReport) -> Vec<String> {
     let Some(needs_you) = task.needs_you.as_deref() else {
         return Vec::new();
     };
-    let has_no_key = task.by_hand.is_none() && gates_come_first(needs_you);
-    let sentence = |action: &cause::Action| match By::of(action.kind) {
-        By::Hand => Some(said(action)),
-        By::Act(Action::RerunCi) => has_no_key.then(|| runs_ci(action)),
-        _ => None,
-    };
-    needs_you.actions.iter().filter_map(sentence).collect()
+    let by_hand = { needs_you.actions.iter() }.filter(|it| By::of(it.kind) == By::Hand);
+    by_hand.map(said).collect()
 }
 
 #[cfg(test)]

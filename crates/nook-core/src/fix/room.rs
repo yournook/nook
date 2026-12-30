@@ -76,16 +76,14 @@ pub(super) fn that_fit(parts: &[(&Fault, usize)], room: usize) -> Vec<bool> {
 pub(super) fn named(faults: &[String]) -> String {
     let body = format!(
         "There is no room here to say more about these, so find out yourself why. The pull request \
-         shows its checks. If a check was cut off and you find no reason for that in the code, \
-         change nothing about it.\n\n- {}",
+         shows its checks.\n\n- {}",
         listed(faults, NAMES_ALONE).join("\n- ")
     );
     part("What else is wrong", &body)
 }
 
 /// The faults with the lowest come first if there is no room for all. How to merge is only in the
-/// text, and what people want only there and on GitHub. A gate can be run, and a check that was
-/// cut off may have nothing to do with the code.
+/// text, and what people want only there and on GitHub. A gate can be run.
 fn rank(fault: &Fault) -> u8 {
     match fault {
         Fault::EarlierConflict { .. }
@@ -95,7 +93,6 @@ fn rank(fault: &Fault) -> u8 {
         | Fault::Closed => 0,
         Fault::GateNotPassed { .. } => 1,
         Fault::CheckFailed { .. } => 2,
-        Fault::CheckCutOff { .. } => 3,
     }
 }
 

@@ -245,7 +245,6 @@ fn the_list_says_what_the_reason_of_the_task_does_not() {
         CauseKind::PullRequestConflict,
         CauseKind::ChangesRequested,
         CauseKind::CiFailed,
-        CauseKind::CiCutOff,
         CauseKind::PushFailed,
     ] {
         assert_eq!(listed(&[new]).as_deref(), Some("it: a b"), "{new:?}");

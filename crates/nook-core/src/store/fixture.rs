@@ -141,10 +141,8 @@ pub(crate) fn change(from: TaskState, to: TaskState, reason: &str) -> StateChang
         unused: None,
         failure: None,
         auto_retry: false,
-        rule: None,
         limit_step: None,
         stopped_by: None,
-        branch_unread: false,
     }
 }
 

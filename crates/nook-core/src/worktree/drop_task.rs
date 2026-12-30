@@ -24,8 +24,8 @@ use crate::event::{PullRequest, StateChanged};
 use crate::git::{STATUS, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, Comparison, made::LeftOut};
+use crate::pull_request::PullRequestStatus;
 use crate::pull_request::merged::was_merged_with;
-use crate::pull_request::{AppliedRule, PullRequestStatus};
 use crate::retry::Opened;
 use crate::start::unrecorded;
 use crate::store::EventStore;
@@ -119,27 +119,14 @@ pub(crate) fn drop_task(
         ))
     })?;
     let note = note.unwrap_or_else(|| "dropped by the user".to_owned());
-    give_up(store, place, &task, note, None)
-}
-
-/// Removes the worktree of `task`, and records that it was dropped, with the reason `note` and
-/// the `rule` that did it. The caller holds the [`ProjectLock`].
-pub(super) fn give_up(
-    store: &mut EventStore,
-    place: &Place<'_>,
-    task: &Task,
-    note: String,
-    rule: Option<AppliedRule>,
-) -> Result<Ended<DropOutcome>, Error> {
     let (outcome, problems) = if task.never_ran() {
         (DropOutcome::Cancelled, Problems::default())
     } else {
-        close_worktree(store, place, task)?
+        close_worktree(store, place, &task)?
     };
     let details = outcome.saved().into_iter().chain(problems.details());
-    let mut change = StateChanged::new(task.state, Trigger::Drop, with_details(note, details))?;
-    change.rule = rule.map(Box::new);
-    let task = store.change_state(task.id, change)?;
+    let change = StateChanged::new(task.state, Trigger::Drop, with_details(note, details))?;
+    let task = store.change_state(id, change)?;
     Ok(Ended::new(task, outcome, problems))
 }
 
@@ -304,7 +291,7 @@ fn close_worktree(
 }
 
 /// What a drop finds of the worktree of a task.
-pub(super) enum There {
+enum There {
     /// None, or one that is not of this task.
     Nothing,
     /// Git knows it, and its directory is gone.
@@ -317,7 +304,7 @@ pub(super) enum There {
 
 /// Finds out what there is of the worktree of `task`, without looking into it. The caller holds
 /// the [`ProjectLock`].
-pub(super) fn what_is_there(repo: &Path, task: &Task, history: &History) -> Result<There, Error> {
+fn what_is_there(repo: &Path, task: &Task, history: &History) -> Result<There, Error> {
     let is_listed = has_worktree(repo, task)?;
     if !is_listed && !history.has_recorded_worktree() {
         // What is there now is not of this task.

@@ -13,7 +13,7 @@ use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
 use nook_core::prompt::Expected;
 use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::{ClosedInQueue, MergeMethod, MergePlan, Plan};
+use nook_core::pull_request::{MergeMethod, MergePlan, Plan, YOU_DECIDE};
 use nook_core::queue::Turn;
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
@@ -36,7 +36,6 @@ use crate::preview::Preview;
 use crate::project_group::{Card, Entry};
 use crate::prompt_form;
 use crate::reader::Reading;
-use crate::rerun_ci;
 use crate::resume::{ForResume, text_for_retry};
 use crate::schedule::Schedule;
 use crate::ui::Does;
@@ -339,7 +338,6 @@ impl Form {
             Purpose::Act(
                 Action::Stop
                 | Action::Fix
-                | Action::RerunCi
                 | Action::Resume
                 | Action::NoResume
                 | Action::Update
@@ -615,7 +613,6 @@ impl App {
             let what_is_missing = match action {
                 Action::PullRequest => overview.commit_to_push().err(),
                 Action::Merge => overview.pull_request_to_merge().err(),
-                Action::RerunCi => overview.checks_to_run_again().err(),
                 Action::Close => overview.pull_request_to_close().err(),
                 _ => None,
             };
@@ -921,8 +918,8 @@ impl App {
                     KeyCode::Char('x') if !self.given_up(&form).is_empty() => {
                         self.take_given_up_away(&mut form);
                     }
-                    KeyCode::Char(letter) if let Some(other) = self.leads_to(&form, letter) => {
-                        return self.act(other, "");
+                    KeyCode::Char('D') if !self.given_up(&form).is_empty() => {
+                        return self.act(Action::Drop, "");
                     }
                     KeyCode::Char(' ') if form.row == Some(Row::Draft) => {
                         form.pull_request.draft = !form.pull_request.draft;
@@ -1070,7 +1067,6 @@ impl App {
                 task,
                 change: form.schedule.change().ok_or("Nothing is changed yet.")?,
             },
-            Action::RerunCi => Request::RerunCi { project, task },
             Action::Update => Request::UpdateTask { project, task },
             Action::Recheck => {
                 self.ensure_seen(form, task, "results")?;
@@ -1291,8 +1287,6 @@ impl App {
             Purpose::Act(action @ (Action::Merge | Action::Close), task) => {
                 format!("The pull request of task {task} was not {}", action.done())
             }
-            // They may run, if only the answer was lost.
-            Purpose::Act(Action::RerunCi, task) => format!("The checks of task {task} on GitHub"),
             Purpose::Act(action, task) => format!("Task {task} was not {}", action.done()),
             Purpose::Issue(task) => format!("No issue was opened from task {task}"),
         };
@@ -1637,15 +1631,12 @@ fn more_time(text: &str) -> Result<Vec<GateLimit>, String> {
 /// `for_what`.
 fn why_it_waits(task: &TaskReport, for_what: &str) -> String {
     let same_files = task.turn.as_deref().and_then(Turn::same_files_hold);
-    match (hold::by_closing(&task.reason), same_files) {
-        // The others come first, and then a rule can still drop it.
-        (Some((ClosedInQueue::Held, why)), _) if task.state == TaskState::Waiting => {
-            format!("for {for_what}; {why}")
-        }
-        // It also says what else holds the task back.
-        (Some((_, why)), _) => format!("because {why}"),
-        (None, Some(hold)) => format!("because {hold}"),
-        (None, None) => format!("for {for_what}"),
+    if task.is_left_in_the_queue() {
+        format!("because {YOU_DECIDE}")
+    } else if let Some(hold) = same_files {
+        format!("because {hold}")
+    } else {
+        format!("for {for_what}")
     }
 }
 
@@ -1714,7 +1705,6 @@ fn unexpected(response: &Response) -> Bottom {
 /// can get a pull request.
 fn said(purpose: Purpose, response: &Response, goes_on: bool, keys: &Keys) -> Bottom {
     let (task, dropped) = match response {
-        Response::ChecksRunAgain(answer) => return rerun_ci::said(purpose, answer),
         Response::Task(task) => (task, None),
         Response::TaskDecided { task, .. } => (task.as_ref(), None),
         Response::PullRequest { task, pull_request } => {
@@ -1739,8 +1729,8 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool, keys: &Keys) -> Bo
     let for_what = what_it_waits_for(task);
     let why = why_it_waits(task, for_what);
     let text = match purpose {
-        // They have an answer of their own.
-        Purpose::Issue(_) | Purpose::Act(Action::RerunCi, _) => return unexpected(response),
+        // It has an answer of its own.
+        Purpose::Issue(_) => return unexpected(response),
         Purpose::New if waits => {
             format!("Created task {id} on {}. It waits {why}.", task.branch)
         }

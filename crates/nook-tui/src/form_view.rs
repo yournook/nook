@@ -25,7 +25,6 @@ use crate::keys::fill;
 use crate::no_resume;
 use crate::parts::{Button, Look, buttons, columns, edge_hint, out_of_view};
 use crate::prompt_form;
-use crate::rerun_ci;
 use crate::resume_view::{self, Drawn};
 use crate::schedule_view;
 use crate::text::{fit, fit_end, width, wrap, wrap_words};
@@ -275,7 +274,6 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
             Action::Stop
             | Action::Change
             | Action::Fix
-            | Action::RerunCi
             | Action::Resume
             | Action::Retry
             | Action::NoResume
@@ -404,7 +402,6 @@ fn last_row(
             Purpose::Act(Action::PullRequest, _) => "Pushing…",
             Purpose::Act(Action::Merge, _) => "Merging…",
             Purpose::Act(Action::Close, _) => "Closing…",
-            Purpose::Act(Action::RerunCi, _) => "Asking GitHub…",
             Purpose::Issue(_) => "Opening the issue…",
             _ => "Asking the daemon…",
         };
@@ -422,9 +419,6 @@ fn last_row(
         };
         if matches!(form.purpose, Purpose::Act(Action::Fix, _)) && !form.fix.edits {
             all.extend(fix_buttons(app, form));
-        }
-        if app.leads_to_recheck(form) {
-            all.push(Button::new(KeyCode::Char('g'), "g", "the gates instead"));
         }
         if !app.given_up(form).is_empty() {
             all.push(Button::new(KeyCode::Char('x'), "x", "do not wait"));
@@ -466,7 +460,6 @@ fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
                     "try again"
                 }
                 Action::Close => "close it",
-                Action::RerunCi => "run CI again",
                 Action::Prompt => prompt_form::main_verb(form),
                 Action::NoResume => "do not resume",
                 Action::Fix if form.is_about_closed() => "do it again",
@@ -792,12 +785,6 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             let drawn = overview.map(drawn);
             says.before
                 .extend(drawn.into_iter().flat_map(|it| it.resume(form)));
-        }
-        Action::RerunCi => {
-            says.title = format!("Run the checks of task {task} on GitHub again?");
-            for said in overview.map_or_default(rerun_ci::says) {
-                line(&said, text);
-            }
         }
         Action::Update => {
             says.title = format!("Bring the new changes into task {task}?");

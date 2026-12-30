@@ -10,7 +10,6 @@
 
 #[cfg(test)]
 pub(crate) mod fixture;
-mod inventory;
 mod moved;
 pub(crate) mod sparse;
 mod submodules;
@@ -28,7 +27,6 @@ use std::path::{Path, PathBuf};
 
 use rustix::fs::OFlags;
 
-pub(crate) use self::uncommitted::Uncommitted;
 use crate::Error;
 use crate::error::describe;
 use crate::git::{
@@ -259,30 +257,13 @@ impl TaskGit {
     /// itself. It can also be a tree.
     pub(crate) fn submodules_in(&self, commit: &str) -> Result<Vec<PathBuf>, Error> {
         let entries = self.git(LIST_TREE).args([commit]).text()?;
-        let found = self.submodules_among(Path::new(""), &entries);
-        // Whoever looks into one that cannot be read hears of it then.
-        self.with_inner(found, |path| Ok(self.entries_in(path).unwrap_or_default()))
-    }
-
-    /// The `repositories` at these paths in the worktree, and the submodules in them that are
-    /// filled in. Fails if one cannot be read, because it could have more of them.
-    pub(crate) fn with_submodules(
-        &self,
-        repositories: Vec<PathBuf>,
-    ) -> Result<Vec<PathBuf>, Error> {
-        self.with_inner(repositories, |path| self.entries_in(path))
-    }
-
-    /// The `found` repositories and the submodules that are filled in in what each one has.
-    fn with_inner(
-        &self,
-        mut found: Vec<PathBuf>,
-        entries_in: impl Fn(&Path) -> Result<String, Error>,
-    ) -> Result<Vec<PathBuf>, Error> {
+        let mut found = self.submodules_among(Path::new(""), &entries);
         let mut searched = 0;
-        while let Some(repository) = found.get(searched) {
-            // One in which nothing is checked out has no submodules either.
-            let inner = self.submodules_among(repository, &entries_in(repository)?);
+        while let Some(submodule) = found.get(searched) {
+            // One in which nothing is checked out has no submodules either. Whoever looks into one
+            // that cannot be read hears of it then.
+            let entries = self.entries_in(submodule).unwrap_or_default();
+            let inner = self.submodules_among(submodule, &entries);
             found.extend(inner);
             searched += 1;
         }

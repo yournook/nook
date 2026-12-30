@@ -157,7 +157,7 @@ The last column says in which tables a name can be besides `[keys.board]`, which
 | `retry` | `T` | retry in a new conversation | board, details, closed, talk |
 | `prompt` | `E` | change what the task is asked | board, details, closed, talk |
 | `update` | `U` | bring in what the earlier tasks have now | board, details, closed, talk |
-| `recheck` | `c` | run the gates or the checks on GitHub again | board, details, closed, talk |
+| `recheck` | `c` | run the gates again | board, details, closed, talk |
 | `pull_request` | `p` | open a pull request, or push to it | board, details, closed, talk |
 | `merge` | `m` | merge the pull request | board, details, closed, talk |
 | `close_pull_request` | `X` | close the pull request | board, details, closed, talk |

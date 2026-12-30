@@ -40,9 +40,6 @@ use crate::task_git::{TaskGit, dir_of, file_error, read_if_exists};
 /// Where the repositories of submodules are in the Git directory of a worktree.
 const MODULES: &str = "modules";
 
-/// What a submodule is called in an error, before its path.
-const SUBMODULE: &str = "submodule";
-
 /// The file with the objects of a repository that names other directories with some.
 const ALTERNATES: &str = "info/alternates";
 
@@ -99,20 +96,7 @@ pub(super) fn check(
     keeper: Option<Keeper<'_>>,
 ) -> Result<(), Error> {
     let dirs = (git.git_dir(), git.common_dir());
-    let submodules = (SUBMODULE, submodules);
     check_in(git.worktree(), dirs, submodules, before, keeper)
-}
-
-/// Like [`check`], but for other `repositories` in the worktree, such as one that the setup cloned.
-pub(super) fn check_repositories(
-    git: &TaskGit,
-    repositories: &[PathBuf],
-    before: &[String],
-    keeper: Keeper<'_>,
-) -> Result<(), Error> {
-    let dirs = (git.git_dir(), git.common_dir());
-    let repositories = ("repository", repositories);
-    check_in(git.worktree(), dirs, repositories, before, Some(keeper))
 }
 
 /// The repositories of the submodules of a worktree at one time.
@@ -139,7 +123,7 @@ impl Seen {
         let git = TaskGit::open(worktree, index)?;
         let git_dir = canonical(git.git_dir());
         let submodules = git.submodules()?;
-        let repositories = repositories_of(worktree, &git_dir, (SUBMODULE, &submodules));
+        let repositories = repositories_of(worktree, &git_dir, &submodules);
         let repositories = repositories.map_err(Error::other)?;
         let modules = git_dir.join(MODULES);
         let going = [canonical(worktree), git_dir, canonical(nook.root())];
@@ -195,8 +179,7 @@ pub(super) fn remove_gone(
 ) -> Result<Option<String>, Error> {
     let common_dir = dir_of(repo, "--git-common-dir")?;
     if let Some(git_dir) = git_dir_of(&common_dir, worktree)? {
-        let none = (SUBMODULE, &[][..]);
-        check_in(worktree, (&git_dir, &common_dir), none, before, keeper)?;
+        check_in(worktree, (&git_dir, &common_dir), &[], before, keeper)?;
     }
     remove_listed(repo, &[], worktree, keeper)
 }
@@ -204,7 +187,7 @@ pub(super) fn remove_gone(
 fn check_in(
     worktree: &Path,
     (git_dir, common_dir): (&Path, &Path),
-    filled_in: (&str, &[PathBuf]),
+    submodules: &[PathBuf],
     before: &[String],
     keeper: Option<Keeper<'_>>,
 ) -> Result<(), Error> {
@@ -221,7 +204,7 @@ fn check_in(
              merge --quit or git rebase --quit in the worktree"
         )));
     }
-    let repositories = repositories_of(worktree, &git_dir, filled_in).map_err(unclear)?;
+    let repositories = repositories_of(worktree, &git_dir, submodules).map_err(unclear)?;
     let mut going = vec![canonical(worktree), git_dir];
     let with_worktree = going.clone();
     going.extend(keeper.map(|keeper| canonical(keeper.nook.root())));
@@ -281,13 +264,13 @@ fn cannot_tell(name: &str, error: &Error) -> String {
     format!("nobody can tell whether everything in {name} is somewhere else too: {error}")
 }
 
-/// The repositories at the paths `filled_in` in `worktree`, after the word for one, and those of
+/// The repositories of the `filled_in` submodules of `worktree`, by their paths, and those of
 /// submodules whose files are gone, each with what it is called in an error. `git_dir` is the
 /// canonical Git directory of the worktree. Fails with the reason if nobody can tell.
 fn repositories_of(
     worktree: &Path,
     git_dir: &Path,
-    (word, filled_in): (&str, &[PathBuf]),
+    filled_in: &[PathBuf],
 ) -> Result<BTreeMap<PathBuf, String>, String> {
     let inner_of = |git_dir: &Path, name: &str| {
         let inner = repositories_in(&git_dir.join(MODULES));
@@ -302,7 +285,7 @@ fn repositories_of(
         if pointer.is_err_and(|error| error.kind() == ErrorKind::NotFound) {
             continue;
         }
-        let name = format!("the {word} {}", path.display());
+        let name = format!("the submodule {}", path.display());
         // Git would take the repository around it if this did not name it.
         let own = ["--git-dir=.git", "rev-parse", "--absolute-git-dir"];
         let own = git(&dir, own).env(PROTOCOLS, "").path();
@@ -602,7 +585,7 @@ pub(super) fn dirs_in(dir: &Path) -> Result<Vec<PathBuf>, Error> {
 }
 
 /// What is in `dir`, each with whether it is a directory and no link. Nothing if there is no `dir`.
-pub(super) fn entries_in(dir: &Path) -> Result<Vec<(PathBuf, bool)>, Error> {
+fn entries_in(dir: &Path) -> Result<Vec<(PathBuf, bool)>, Error> {
     let failed = |error| file_error(dir, &error);
     let entries = match fs::read_dir(dir) {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),

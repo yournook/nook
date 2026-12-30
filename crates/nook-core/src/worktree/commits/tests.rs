@@ -1,5 +1,4 @@
-//! Which commits would be lost with a worktree, see
-//! `docs/terminal-ui/closed-pull-requests.md#what-only-you-can-solve`.
+//! Which commits would be lost with a worktree, see `docs/security-model.md#what-nook-protects`.
 
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
@@ -48,9 +47,12 @@ impl Fixture {
         [common.join("worktrees/worktree"), common]
     }
 
+    /// What only the Git directory of the worktree names, as the error for a damaged note says it.
     fn look(&self) -> Result<Vec<String>, Error> {
         let [git_dir, common_dir] = self.dirs();
-        only_in(&git_dir, &common_dir, "task")
+        let names = [&PUT_ASIDE[..], &[ORIG_HEAD]].concat();
+        let noted = Notes::read(&names, &git_dir, &common_dir)?.commits;
+        named_only_in(&git_dir, &common_dir, noted)
     }
 }
 
@@ -198,7 +200,6 @@ fn a_damaged_note_of_git_is_for_a_person_who_hears_how_to_find_the_commit() {
         "MERGE_AUTOSTASH",
         "rebase-merge/autostash",
         "rebase-apply/autostash",
-        "ORIG_HEAD",
     ] {
         let fixture = with_conflict();
         let [git_dir, common_dir] = fixture.dirs();
@@ -224,26 +225,17 @@ fn a_damaged_note_of_git_is_for_a_person_who_hears_how_to_find_the_commit() {
             "ref: refs/heads/task\n",
         ] {
             fs::write(&file, content).unwrap();
-            let mut errors = vec![fixture.look().unwrap_err()];
-            // That one is no change that Git put aside.
-            if name == "ORIG_HEAD" {
-                assert_eq!(put_aside(&git_dir, &common_dir).unwrap(), None);
-            } else {
-                errors.push(put_aside(&git_dir, &common_dir).unwrap_err());
-            }
-            for error in errors {
-                assert!(matches!(error, Error::Refused { .. }), "{content:?}");
-                let error = error.to_string();
-                let path = file.display();
-                let git = format!("git --git-dir='{}' --work-tree=.", common_dir.display());
-                let says = format!(
-                    "the file {path} is empty or damaged, so nobody can tell which commit Git \
-                     noted in it; look at each dangling commit that {git} fsck --no-reflogs \
-                     lists, with {git} show <commit>, keep what you need with {git} branch <name> \
-                     <commit>, and then delete the file"
-                );
-                assert_eq!(error, says);
-            }
+            let error = put_aside(&git_dir, &common_dir).unwrap_err();
+            assert!(matches!(error, Error::Refused { .. }), "{content:?}");
+            let path = file.display();
+            let git = format!("git --git-dir='{}' --work-tree=.", common_dir.display());
+            let says = format!(
+                "the file {path} is empty or damaged, so nobody can tell which commit Git \
+                 noted in it; look at each dangling commit that {git} fsck --no-reflogs \
+                 lists, with {git} show <commit>, keep what you need with {git} branch <name> \
+                 <commit>, and then delete the file"
+            );
+            assert_eq!(error.to_string(), says);
         }
 
         // What it says helps.
@@ -266,7 +258,7 @@ fn a_damaged_note_of_git_is_for_a_person_who_hears_how_to_find_the_commit() {
     }
 }
 
-/// After the file is deleted, a drop by a person does not look for the others.
+/// After the file is deleted, a drop does not look for the others.
 #[test]
 fn a_damaged_note_does_not_hide_the_commits_that_only_the_git_directory_names() {
     let fixture = Fixture::new();
@@ -297,8 +289,8 @@ fn a_damaged_note_does_not_hide_the_commits_that_only_the_git_directory_names() 
         assert_eq!(named, commits, "{error}");
         assert!(rest.ends_with("and then delete the file"), "{error}");
     };
+    // That one is no change that Git put aside.
     fs::write(&orig_head, "").unwrap();
-    names(fixture.look().unwrap_err(), &[&aside, &own, &left]);
     assert_eq!(
         put_aside(&git_dir, &common_dir).unwrap(),
         Some(aside.clone())
@@ -309,7 +301,6 @@ fn a_damaged_note_does_not_hide_the_commits_that_only_the_git_directory_names() 
     fs::create_dir(damaged.parent().unwrap()).unwrap();
     fs::write(damaged, "").unwrap();
     let all = [&before, &aside, &own, &left];
-    names(fixture.look().unwrap_err(), &all);
     names(put_aside(&git_dir, &common_dir).unwrap_err(), &all);
     // It names them also if the other one is damaged as well.
     fs::write(&orig_head, "").unwrap();
@@ -335,13 +326,8 @@ fn a_commit_that_is_lost_is_named_however_many_others_are() {
 
     let [git_dir, common_dir] = fixture.dirs();
     fs::write(git_dir.join("MERGE_AUTOSTASH"), "").unwrap();
-    let damaged = [
-        fixture.look().unwrap_err(),
-        put_aside(&git_dir, &common_dir).unwrap_err(),
-    ];
-    for error in damaged.map(|error| error.to_string()) {
-        assert!(error.contains(&older) && error.contains(&newest), "{error}");
-    }
+    let error = put_aside(&git_dir, &common_dir).unwrap_err().to_string();
+    assert!(error.contains(&older) && error.contains(&newest), "{error}");
 }
 
 /// What damaged the note can have damaged a ref too.
@@ -355,22 +341,14 @@ fn a_damaged_note_is_named_also_if_nobody_can_tell_what_else_would_be_lost() {
     let refs = git_dir.join("refs");
     let _ = fs::remove_dir_all(&refs);
     symlink("refs", &refs).unwrap();
-    for error in [
-        fixture.look().unwrap_err(),
-        put_aside(&git_dir, &common_dir).unwrap_err(),
-    ] {
-        assert!(matches!(error, Error::Refused { .. }), "{error}");
-        let error = error.to_string();
-        let file = format!("the file {} is empty or damaged", note.display());
-        assert!(error.starts_with(&file), "{error}");
-        assert!(error.contains("which could not be listed ("), "{error}");
-        assert!(error.contains(&refs.display().to_string()), "{error}");
-        assert!(error.ends_with("and then delete the file"), "{error}");
-    }
-    // Without a damaged one, it is the error itself.
-    fs::remove_file(&note).unwrap();
-    let error = fixture.look().unwrap_err();
-    assert!(!matches!(error, Error::Refused { .. }), "{error}");
+    let error = put_aside(&git_dir, &common_dir).unwrap_err();
+    assert!(matches!(error, Error::Refused { .. }), "{error}");
+    let error = error.to_string();
+    let file = format!("the file {} is empty or damaged", note.display());
+    assert!(error.starts_with(&file), "{error}");
+    assert!(error.contains("which could not be listed ("), "{error}");
+    assert!(error.contains(&refs.display().to_string()), "{error}");
+    assert!(error.ends_with("and then delete the file"), "{error}");
 }
 
 /// The next try can read it.
@@ -494,7 +472,7 @@ fn what_a_repository_with_reftable_notes_counts_too() {
 fn what_cannot_be_read_is_not_taken_for_nothing() {
     let fixture = Fixture::new();
     fixture.git(&["update-ref", "refs/worktree/mine", "HEAD"]);
-    let [git_dir, common_dir] = fixture.dirs();
+    let [git_dir, _] = fixture.dirs();
     // In the other format, everything is in there.
     fs::create_dir(git_dir.join("reftable")).unwrap();
     fs::write(git_dir.join("reftable/tables.list"), "").unwrap();
@@ -502,7 +480,6 @@ fn what_cannot_be_read_is_not_taken_for_nothing() {
         git_dir.join("logs/HEAD"),
         git_dir.join("refs/worktree/mine"),
         git_dir.join("reftable/tables.list"),
-        common_dir.join("logs/refs/heads/task"),
     ] {
         let content = fs::read(&file).unwrap();
         fs::remove_file(&file).unwrap();

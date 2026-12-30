@@ -3,8 +3,6 @@
 
 use std::iter::empty;
 
-use nook_test_support::FakeJob;
-
 use super::*;
 use crate::Error;
 use crate::earlier::event::samples::sample_conflict;
@@ -137,14 +135,11 @@ async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
     let github = &fixture.github;
     let names = (100..140).map(|job| (job, format!("test on machine {job}").leak()));
     let checks: Vec<(u64, &'static str)> = names.map(|(job, name)| (job, &*name)).collect();
-    let jobs = { checks.iter() }.map(|(job, name)| FakeJob::cut_off(*job, 1, name));
-    let jobs: Vec<FakeJob> = jobs.collect();
     for (job, _) in &checks {
         github.set_job_log(*job, &"it goes on\n".repeat(1000));
     }
     let shown = { checks.iter() }.map(|(job, name)| (*job, *name, Some("FAILURE")));
     github.set_checks_of_jobs(1, &shown.collect::<Vec<_>>());
-    github.set_run(1, true, &jobs);
     github.set_reviews(1, &[("R1", "mika", "CHANGES_REQUESTED")]);
     github.set_comments(1, &[("noor", "OWNER", &*"Please do.\n".repeat(400))]);
     fixture.round().await;
@@ -178,7 +173,9 @@ async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
         assert_eq!(plan.faults[0].details.len(), 60);
         // How to merge is only in this text.
         assert!(whole.contains(&merge), "{adds}: {}", plan.prompt);
-        let told = whole.matches("\n## Find out why a check on GitHub").count();
+        let told = whole
+            .matches("\n## Fix the check that failed on GitHub")
+            .count();
         assert_eq!(told == 40, tells_all, "{adds}: {told}");
         let is_named = whole.contains("\n## What else is wrong\n");
         assert_eq!(is_named, !tells_all, "{adds}: {}", plan.prompt);

@@ -55,7 +55,6 @@ There can be other values of `kind` later:
 | `pull_request_conflict` | The pull request conflicts with its base branch. |
 | `changes_requested` | Somebody requested changes on the pull request. |
 | `ci_failed` | Checks of the pull request failed. |
-| `ci_cut_off` | Checks of the pull request were cut off and have no result. |
 | `push_failed` | Nook could not push the task or open its pull request. The task stays `passed`, and nothing else is wrong with it. |
 
 Each item of `look_at` has a `type`, which says what else it has. There can be other types later:
@@ -88,7 +87,6 @@ Each item of `actions`:
 | `recheck` | `nook task recheck` |
 | `more_time` | `nook task recheck --more-time` |
 | `update` | `nook task update` |
-| `rerun_ci` | `nook task rerun-ci` |
 | `open_pull_request` | `nook task pr` |
 | `change` | `nook task change`, with what the task no longer waits for |
 | `attach` | `nook task attach` |

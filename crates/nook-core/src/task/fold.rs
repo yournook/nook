@@ -56,9 +56,8 @@ pub(crate) fn fold_unarranged(
             | Event::BlockersChanged(_)
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
-            // They say whether a closed pull request keeps a task from its start for good.
+            // It says whether a closed pull request keeps a task from its start.
             | Event::PullRequestObserved(_)
-            | Event::NotDropped(_)
     )
 }
 
@@ -114,9 +113,7 @@ impl Task {
             pull_request_status: None,
             pull_request_unreachable: None,
             push_failed: None,
-            closing: None,
-            dropped_by: None,
-            rule_retries: Box::default(),
+            closed_undecided: false,
             issue: created.issue,
             by_label: created.by_label,
             issue_change: IssueChange::default(),
@@ -132,7 +129,6 @@ impl Task {
             activity: None,
             no_room: None,
             queue_hold: None,
-            rule_put_off: None,
             stopped_by: None,
             not_closed: None,
         }
@@ -171,9 +167,6 @@ impl Task {
             Event::PullRequestUnreachable(unreachable) => {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
-            Event::NotDropped(left) => self.note_not_dropped(left),
-            Event::ChecksRunAgain(asked) => self.ask_checks_again(asked),
-            Event::ChecksNotRunAgain(refused) => self.refuse_checks_again(refused),
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
             Event::ConfigRecorded(config) => self.retries.keep_rule(&config.retry),
             Event::StartFailed(failed) => self.start_failed = Some(failed.clone()),
@@ -232,6 +225,7 @@ impl Task {
     fn take_changes(&mut self, built_on: &BuiltOn) {
         self.earlier = { built_on.of.iter().cloned() }.map(Earlier::from).collect();
         self.update_conflict = None;
+        self.closed_undecided = false;
     }
 
     fn find_commits(&mut self, found: &CommitsFound) {
@@ -257,7 +251,7 @@ impl Task {
         self.pull_request_status = None;
         self.pull_request_unreachable = None;
         self.push_failed = None;
-        self.closing = None;
+        self.closed_undecided = false;
     }
 
     fn observe_pull_request(&mut self, status: &PullRequestStatus) {
@@ -323,8 +317,6 @@ impl Task {
         self.leave_check();
         self.keep_before_resume(change);
         self.end_closing(change);
-        self.rule_retries.change_state(change);
-        self.dropped_by = { change.rule.clone() }.filter(|_| change.to == TaskState::Dropped);
         self.held_back_by.clear();
         self.runs += u32::from(change.starts_run());
         self.interactive = change.interactive().unwrap_or(self.interactive);

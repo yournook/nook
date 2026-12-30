@@ -11,12 +11,9 @@ use crate::event::{PullRequest, PushFailed, SignalKind, StartConflict};
 use crate::issue::Issue;
 use crate::issue::known::IssueRef;
 use crate::limit_wait::samples::waits_for_limit;
-use crate::pull_request::closing::samples::{queued_and_closed, sample_label, sample_retry};
+use crate::pull_request::closing::samples::left_in_the_queue;
 use crate::pull_request::event::samples::{sample_pull_request, sample_push_failed, sample_status};
-use crate::pull_request::{
-    AppliedRule, CloseRule, Mergeability, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus,
-};
+use crate::pull_request::{PullRequestState, PullRequestStatus};
 use crate::queue::Turn;
 use crate::retry::auto::samples::will_be_retried;
 use crate::task::BeforeResume;
@@ -62,44 +59,8 @@ fn only_a_task_that_runs_or_needs_a_person_has_a_label() {
 }
 
 #[test]
-fn a_task_that_a_rule_dropped_names_the_rule_but_nobody() {
-    let label = sample_label();
-    let issue = AppliedRule {
-        rule: CloseRule::IssueNotPlanned { issue: 52 },
-        ..label.clone()
-    };
-    for (rule, why) in [
-        (
-            label,
-            "the pull request was closed and has the label `nook: wontfix`",
-        ),
-        (
-            issue,
-            "the pull request and this issue were closed, the issue as not planned",
-        ),
-    ] {
-        let dropped = Task {
-            dropped_by: Some(Box::new(rule)),
-            ..task(TaskState::Dropped)
-        };
-        let expected = format!("given up, because {why}");
-        assert_eq!(said(&dropped, &[]), (expected, None));
-    }
-    // A comment that has the task done again is no reason to give it up.
-    let again = Task {
-        dropped_by: Some(Box::new(sample_retry(None))),
-        ..task(TaskState::Dropped)
-    };
-    assert_eq!(said(&again, &[]), ("given up".to_owned(), None));
-}
-
-#[test]
-fn a_queued_task_whose_drop_was_refused_waits_for_a_person_and_not_for_its_turn() {
-    let [held, refused] = queued_and_closed();
-    let turn = "waits for its turn";
-    assert!(said(&held, &[]).0.starts_with(turn));
-    assert_eq!(said(&held, &[]).1, None);
-    let (text, label) = said(&refused, &[]);
+fn a_queued_task_whose_pull_request_was_closed_waits_for_a_person_and_not_for_its_turn() {
+    let (text, label) = said(&left_in_the_queue(), &[]);
     let expected = "does not go on by itself\n\nIt waits for a person:\n- the pull request was \
                     closed without a merge";
     assert!(text.starts_with(expected), "{text}");
@@ -332,11 +293,6 @@ fn a_passed_task_that_cannot_go_on_waits_for_a_person() {
         state,
         ..open.clone()
     };
-    let mut cut_off = open.clone();
-    cut_off.mergeability = Mergeability::Clean;
-    cut_off.reviews.clear();
-    cut_off.checks.truncate(1);
-    cut_off.checks[0].outcome = PullRequestCheckOutcome::CutOff;
     let link = "\n\nPull request: https://github.com/yournook/app/pull/40";
     for (status, needs) in [
         (
@@ -344,10 +300,6 @@ fn a_passed_task_that_cannot_go_on_waits_for_a_person() {
             "the pull request has a conflict\n\
              - a review of the pull request asks for changes\n\
              - a check of the pull request failed",
-        ),
-        (
-            cut_off,
-            "a check of the pull request was cut off, without a result",
         ),
         (
             of_state(PullRequestState::Closed),

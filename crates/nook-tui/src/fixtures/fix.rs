@@ -40,10 +40,6 @@ pub(crate) fn fix_plan(app: &App) -> FixPlan {
                 let line = "test login_locks_after_5_attempts ... FAILED";
                 report(Fault::CheckFailed { name }, &[line])
             }
-            Problem::ChecksCutOff(names, times) => {
-                let name = names.join(", ");
-                report(Fault::CheckCutOff { name, times }, &[])
-            }
             Problem::Merged => continue,
         });
     }

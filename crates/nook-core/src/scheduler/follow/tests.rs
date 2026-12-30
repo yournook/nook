@@ -41,6 +41,7 @@ mod built_on;
 mod by_hand;
 mod closing;
 mod copied;
+mod dropped_by_a_person;
 mod earlier;
 mod end;
 mod fix;
@@ -52,7 +53,6 @@ mod not_closed;
 mod one_daemon;
 mod priority;
 mod read_text;
-mod rerun;
 mod solve;
 mod sparse;
 mod start;
@@ -190,17 +190,8 @@ impl Fixture {
         fixture
     }
 
-    /// Asks GitHub once, and waits until it was also asked how the jobs ended.
+    /// Asks GitHub once.
     async fn round(&mut self) {
-        self.round_beside_the_jobs().await;
-        let scheduler = self.scheduler.clone();
-        let read = move || (!scheduler.reads_job_ends()).then_some(()).ok_or(());
-        let read = spawn_blocking(move || wait_until(LONG, read));
-        read.await.unwrap();
-    }
-
-    /// Asks GitHub once, and leaves the jobs to the thread that reads them.
-    async fn round_beside_the_jobs(&mut self) {
         let mut memory = self.memory.take().unwrap();
         let scheduler = self.scheduler.clone();
         let round = spawn_blocking(move || {
@@ -380,7 +371,7 @@ fn id(id: u64) -> TaskId {
 
 #[tokio::test]
 async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() {
-    use PullRequestCheckOutcome::{Failed, Passed, Running, RunningAgain};
+    use PullRequestCheckOutcome::{Failed, Passed, Running};
 
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
     let verdict = |fixture: &Fixture| {
@@ -414,14 +405,11 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
     let kept = fs::read_dir(dir).unwrap().count();
     assert_eq!(kept, 1, "nothing is left of writing it");
 
-    // Nothing is decided while the check runs again.
     let again = [("build", Some("SUCCESS")), ("test", None)];
     fixture.github.set_checks(1, &again);
     fixture.round().await;
-    assert_eq!(fixture.problems(), ["CI failed: test"]);
-    assert_eq!(verdict(&fixture), [Passed, RunningAgain]);
-    fixture.round().await;
-    assert_eq!(fixture.problems(), ["CI failed: test"]);
+    assert_eq!(fixture.problems(), Vec::<String>::new());
+    assert_eq!(verdict(&fixture), [Passed, Running]);
 
     let passed = [("build", Some("SUCCESS")), ("test", Some("SKIPPED"))];
     fixture.github.set_checks(1, &passed);

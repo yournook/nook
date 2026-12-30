@@ -1,7 +1,6 @@
 //! Tests of what GitHub is asked by a command and by a round at once. The fake GitHub holds
 //! its answers back, so each test decides which one arrives first.
 
-use nook_test_support::FakeJob;
 use tokio::task::JoinHandle;
 
 use super::*;
@@ -11,7 +10,6 @@ use crate::pull_request::MergeMethod;
 const PASSED: &[(&str, Option<&str>)] = &[("test", Some("SUCCESS"))];
 const FAILED: &[(&str, Option<&str>)] = &[("test", Some("FAILURE"))];
 const CI_FAILED: &str = "CI failed: test";
-const CUT_OFF: &str = "CI cut off, no result: test";
 const NONE: [&str; 0] = [];
 
 impl Fixture {
@@ -47,18 +45,6 @@ impl Fixture {
     async fn wait_for(&self, is_there: impl Fn() -> bool + Send + 'static) {
         let wait = move || wait_until(LONG, || is_there().then_some(()).ok_or(()));
         spawn_blocking(wait).await.unwrap();
-    }
-
-    async fn wait_for_the_jobs(&self) {
-        let scheduler = self.scheduler.clone();
-        self.wait_for(move || !scheduler.reads_job_ends()).await;
-    }
-
-    /// Lets GitHub show that the job 100 of the only check was cut off.
-    fn cut_the_check_off(&self) {
-        self.github.set_checks(1, FAILED);
-        let jobs = [FakeJob::cut_off(100, 1, "test")];
-        self.github.set_run(1, true, &jobs);
     }
 
     fn comment(&self) {
@@ -190,50 +176,6 @@ async fn a_command_goes_by_the_answer_to_a_later_round_if_that_arrives_first() {
     let expected = "pull request #1 cannot be merged now: CI failed: test";
     assert_eq!(refused.unwrap_err().to_string(), expected);
     assert_eq!(fixture.problems(), [CI_FAILED]);
-}
-
-#[tokio::test]
-async fn an_answer_that_did_not_know_of_a_rerun_does_not_end_the_waiting_for_it() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-    fixture.cut_the_check_off();
-    fixture.round().await;
-    assert_eq!(fixture.problems(), [CUT_OFF]);
-    // The rerun has its answer about the pull request, and asks whether the run has ended.
-    fixture.github.hang_jobs(true);
-    let scheduler = fixture.scheduler.clone();
-    let rerun = tokio::spawn(async move { scheduler.rerun_ci(project(), id(1)).await });
-    let hangs = fixture.home.path().join("github/hanging-jobs");
-    fixture.wait_for(move || hangs.exists()).await;
-    fixture.comment();
-    let round = fixture.hold("newer", fixture.another_round()).await;
-
-    fixture.github.hang_jobs(false);
-    rerun.await.unwrap().unwrap();
-    fixture.hand_out("newer", round).await;
-
-    assert_eq!(fixture.problems(), NONE);
-    assert_eq!(fixture.readiness(), "▸ checks run");
-    // What else it said is not lost.
-    assert_eq!(fixture.status().comments.len(), 1);
-}
-
-#[tokio::test]
-async fn an_answer_that_did_not_know_how_a_job_ended_does_not_overwrite_that() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-    fixture.cut_the_check_off();
-    fixture.github.hang_jobs(true);
-    fixture.round_beside_the_jobs().await;
-    assert_eq!(fixture.problems(), [CI_FAILED]);
-    fixture.comment();
-    let round = fixture.hold("newer", fixture.another_round()).await;
-
-    fixture.github.hang_jobs(false);
-    fixture.wait_for_the_jobs().await;
-    assert_eq!(fixture.problems(), [CUT_OFF]);
-    fixture.hand_out("newer", round).await;
-
-    assert_eq!(fixture.problems(), [CUT_OFF]);
-    assert_eq!(fixture.status().comments.len(), 1);
 }
 
 #[tokio::test]

@@ -245,19 +245,13 @@ fn of_c(overview: &Task) -> (bool, Option<Action>) {
 #[test]
 fn a_task_that_passed_or_was_rejected_is_checked_again_only_with_new_commits() {
     let passed = task(12, TaskState::Passed, "every check passed", 60);
-    let with_checks = with_status(12, cut_off_on_github(1), 60);
     let mut rejected = task(12, TaskState::Failed, "wrong", 60);
     rejected.previous_state = Some(TaskState::NeedsReview);
     assert!(rejected.rejection().is_some());
-    for (overview, before) in [
-        (passed, None),
-        (with_checks, Some(Action::RerunCi)),
-        (rejected, None),
-    ] {
-        assert_eq!(of_c(&overview), (false, before));
+    for overview in [passed, rejected] {
+        assert_eq!(of_c(&overview), (false, None));
         let new = with(overview, found(&[Person], 0));
         assert_eq!(of_c(&new), (true, Some(Action::Recheck)));
-        assert!(!Action::offered(&new).contains(&Action::RerunCi));
     }
 }
 

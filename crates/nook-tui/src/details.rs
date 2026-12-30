@@ -22,9 +22,8 @@ use nook_core::limit;
 use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
-    CiRerun, ClosedInQueue, Comment, DropRule, Mergeability, NotDropped, Problem, PullRequestCheck,
-    PullRequestCheckOutcome, PullRequestState, PullRequestStatus, PullRequestUnreachable,
-    Readiness, ReviewVerdict, cut_off, reviews_said,
+    Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
+    PullRequestStatus, PullRequestUnreachable, Readiness, ReviewVerdict, reviews_said,
 };
 use nook_core::status::{
     CheckReport, LeftRunning, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState,
@@ -34,7 +33,7 @@ use nook_core::ui_settings::Keys;
 
 use crate::asked;
 use crate::by_hand::{NEXT, note};
-use crate::card::{Standing, closed_in_queue, has_other_commits, reason, waits_on_pull_request};
+use crate::card::{Standing, has_other_commits, reason, waits_on_pull_request};
 use crate::dialog::silence;
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::keys::fill;
@@ -42,13 +41,11 @@ use crate::machine::Machine;
 use crate::motion::Mark;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Reading, Results, Source, Wanted};
-use crate::rerun_ci;
 use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
 use crate::then::Then;
 
 mod by_hand;
-mod closing;
 mod history;
 mod kept_output;
 mod look_at;
@@ -149,10 +146,6 @@ enum ItemId {
     Related(TaskId),
     /// An issue without a task that blocks that of the task.
     Blocker(IssueRef),
-    /// What keeps the rules about a closed pull request from deciding now.
-    RulePutOff,
-    /// What a rule did about a closed pull request, by its place among them.
-    Rule(usize),
     /// Where the branch of the task started.
     Start,
     /// What Nook has moved out of the worktree and does not delete.
@@ -895,13 +888,8 @@ fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
     } else {
         ""
     };
-    let closed = closed_in_queue(overview);
     match overview.state {
-        _ if closed == Some(ClosedInQueue::Refused) => ("stuck", ""),
-        TaskState::Waiting if closed.is_some() => {
-            ("waiting", "next: the agent, or a rule drops it")
-        }
-        TaskState::Queued if closed.is_some() => ("queued", "next: the agent, or a rule drops it"),
+        _ if overview.is_left_in_the_queue() => ("stuck", ""),
         TaskState::Waiting if overview.needs_person() => ("stuck", ""),
         TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
         TaskState::Queued => ("queued", "next: the agent"),
@@ -1018,7 +1006,6 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
         all.push(section("the agent left a note", Tone::Waits, notes));
     }
     all.extend(not_pushed(details).filter(|_| !has_the_push));
-    all.extend(closing::rules(details));
     all.extend(kept_output::kept(&details.kept_output));
     let fixed = fixed(results);
     if !fixed.is_empty() {
@@ -1201,7 +1188,6 @@ fn short(problem: &Problem<'_>) -> &'static str {
         Problem::Conflict(_) => "conflict",
         Problem::ChangesRequested(_) => "changes requested",
         Problem::ChecksFailed(_) => "check failed",
-        Problem::ChecksCutOff(..) => "check cut off",
     }
 }
 
@@ -1219,12 +1205,6 @@ fn pull_request(results: &Results, open: &PullRequest) -> Section {
         problems,
         readiness: details.pull_request_readiness(),
         other_commits: details.about_other_commits(),
-        reruns: &details.ci_reruns,
-        drop_rules: details.drop_rules.clone(),
-        takes_a_comment: details.takes_a_comment,
-        // These have a section of their own here.
-        put_off: None,
-        left: &[],
         issue: details.issue.as_ref(),
         branch: &details.task.branch,
         commits: results.commits.as_ref().map_or(0, Vec::len),
@@ -1251,16 +1231,6 @@ pub(crate) struct KnownPullRequest<'a> {
     pub(crate) readiness: Readiness<'a>,
     /// What the user has to know about commits that Nook did not push.
     pub(crate) other_commits: Option<&'static str>,
-    /// Each time that the user had its checks run again, if that was read.
-    pub(crate) reruns: &'a [CiRerun],
-    /// The rules that Nook looks for because it was closed.
-    pub(crate) drop_rules: Vec<DropRule>,
-    /// Whether a comment can have the task done again.
-    pub(crate) takes_a_comment: bool,
-    /// What keeps them from deciding now, unless that is shown elsewhere.
-    pub(crate) put_off: Option<&'a str>,
-    /// What the rules left to the user, unless that is shown elsewhere.
-    pub(crate) left: &'a [NotDropped],
     /// The issue that it closes.
     pub(crate) issue: Option<&'a Issue>,
     pub(crate) branch: &'a str,
@@ -1283,20 +1253,7 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
         lines.push(state_line(known, status));
         lines.extend(closes);
         lines.push(blank());
-        if !known.drop_rules.is_empty() {
-            let how = closing::how_to_drop(&known.drop_rules).into_iter();
-            lines.extend(how.map(|line| (Plain, line)));
-            if known.takes_a_comment {
-                lines.extend(closing::how_to_do_again().map(|line| (Plain, line)));
-            }
-            lines.push(blank());
-            let left = known.left.iter().map(ToString::to_string);
-            for said in known.put_off.map(str::to_owned).into_iter().chain(left) {
-                lines.push((LineKind::Waits, one_line(&said)));
-                lines.push(blank());
-            }
-        }
-        lines.extend(review_lines(status, known.other_commits, known.reruns));
+        lines.extend(review_lines(status, known.other_commits));
         for comment in &status.comments {
             lines.push(blank());
             lines.extend(comment_lines(comment));
@@ -1342,47 +1299,30 @@ fn state_line(known: &KnownPullRequest<'_>, status: &PullRequestStatus) -> (Line
 fn review_lines(
     status: &PullRequestStatus,
     other_commits: Option<&str>,
-    reruns: &[CiRerun],
 ) -> Vec<(LineKind, String)> {
     use LineKind::{Failure, Plain, Quiet, Waits};
     // The names are in a column of their own.
     let row = |name: &str, text: &str| format!("{name:<18}{text}");
-    let shown = status.shown_checks();
-    let checks = shown.iter().map(|&(name, check)| check_text(name, check));
-    let checks: Vec<String> = checks.collect();
+    let checks: Vec<String> = status.checks.iter().map(check_text).collect();
     let checks = if checks.is_empty() {
         "none".to_owned()
     } else {
         checks.join("  ")
     };
-    let has_failed = status
-        .checks
-        .iter()
-        .any(|check| check.outcome.counts_as_failed());
-    let was_cut_off = |check: &PullRequestCheck| check.times_cut_off() > 0;
+    let failed = |check: &&PullRequestCheck| check.outcome == PullRequestCheckOutcome::Failed;
+    let has_failed = status.checks.iter().any(|check| failed(&check));
     let other = other_commits.map(|said| (Plain, row("other commits", said)));
     let mut lines: Vec<_> = other.into_iter().collect();
     lines.push((
-        if has_failed {
-            Failure
-        } else if status.checks.iter().any(was_cut_off) {
-            Waits
-        } else {
-            Plain
-        },
+        if has_failed { Failure } else { Plain },
         row("checks on GitHub", &checks),
     ));
-    for (name, check) in shown
-        .into_iter()
-        .filter(|(_, check)| check.outcome.counts_as_failed() || was_cut_off(check))
-    {
+    for check in status.checks.iter().filter(failed) {
         if let Some(log) = &check.log {
-            let name = one_line(name);
+            let name = one_line(&check.name);
             lines.push((Quiet, format!("  log of {name}  {}", log.display())));
         }
     }
-    let about = rerun_ci::about(status, reruns).into_iter();
-    lines.extend(about.map(|line| (Plain, line)));
     let (review, is_waiting) = review_text(status);
     lines.push((
         if is_waiting { Waits } else { Plain },
@@ -1406,17 +1346,12 @@ fn review_lines(
 }
 
 /// A check with its mark.
-fn check_text(name: &str, check: &PullRequestCheck) -> String {
-    let name = one_line(name);
+fn check_text(check: &PullRequestCheck) -> String {
+    let name = one_line(&check.name);
     match check.outcome {
         PullRequestCheckOutcome::Passed => format!("✓ {name}"),
         PullRequestCheckOutcome::Failed => format!("✗ {name}"),
         PullRequestCheckOutcome::Running => format!("▸ {name}"),
-        PullRequestCheckOutcome::RunningAgain => format!("▸ {name} runs again"),
-        PullRequestCheckOutcome::CutOff => {
-            format!("○ {name} {}", cut_off(check.times_cut_off()))
-        }
-        PullRequestCheckOutcome::AskedAgain => format!("▸ {name} is to run again"),
     }
 }
 

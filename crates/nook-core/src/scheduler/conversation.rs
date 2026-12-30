@@ -60,7 +60,6 @@ impl Scheduler {
                 Ok(Again {
                     reason: "the user started a conversation".to_owned(),
                     runs: Runs::Conversation(retry),
-                    rule: None,
                 })
             })
         })

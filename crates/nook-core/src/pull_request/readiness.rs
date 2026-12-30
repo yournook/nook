@@ -121,12 +121,8 @@ pub(crate) fn readiness<'a>(
             stops: Vec::new(),
         });
     };
-    let runs = status.checks.iter().any(|check| {
-        matches!(
-            check.outcome,
-            PullRequestCheckOutcome::Running | PullRequestCheckOutcome::AskedAgain
-        )
-    });
+    let mut checks = status.checks.iter();
+    let runs = checks.any(|check| check.outcome == PullRequestCheckOutcome::Running);
     let is_decided = status.checks_registered
         && status.mergeability != Mergeability::Unknown
         && status.rules != Rules::Unknown;

@@ -13,7 +13,7 @@ use crate::task::{Task, TaskId, TaskState};
 ///
 /// The data of [`Event::PullRequestRecorded`]. The commit of the task was pushed and is in an
 /// open pull request. Recorded after each push, once GitHub has told which pull request it
-/// is, and once a commit has passed that a person [pushed](crate::by_hand::pushed).
+/// is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullRequest {
     /// Its number in the repository.
@@ -22,7 +22,7 @@ pub struct PullRequest {
     pub url: String,
     /// Its title when it was recorded.
     pub title: String,
-    /// The last commit of the task that Nook pushed to it, or that passed after a person did.
+    /// The last commit of the task that Nook pushed to it.
     pub commit: String,
 }
 
@@ -167,14 +167,10 @@ pub(crate) mod samples {
     pub(crate) fn sample_status() -> PullRequestStatus {
         let check = |name: &str, outcome, job: Option<u64>| PullRequestCheck {
             name: name.to_owned(),
-            alike: None,
-            source: None,
             outcome,
-            kept: false,
             url: Some("https://github.com/yournook/app/actions/runs/1/job/2".to_owned()),
             job,
             log: job.map(|job| format!("/n/projects/app/logs/7/pull-request/{job}.log").into()),
-            job_end: None,
         };
         PullRequestStatus {
             state: PullRequestState::Open,
@@ -189,7 +185,6 @@ pub(crate) mod samples {
                 check("build", PullRequestCheckOutcome::Passed, None),
                 check("test", PullRequestCheckOutcome::Failed, Some(2)),
                 check("lint", PullRequestCheckOutcome::Running, None),
-                check("docs", PullRequestCheckOutcome::RunningAgain, None),
             ],
             reviews: vec![
                 Review {

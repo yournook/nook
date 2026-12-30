@@ -416,7 +416,7 @@ task 14 passed
   resume        no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit        c0ffee
   pull request  https://github.com/yournook/app/pull/40
-  on GitHub     conflicts with main, changes requested, CI cut off 2 times, maybe by the code: test
+  on GitHub     conflicts with main, changes requested, CI failed: test
   no answer     gh: Bad \u{1b}[31mGateway (HTTP 502)
 
 why it needs you
@@ -424,20 +424,16 @@ why it needs you
     see https://github.com/yournook/app/pull/40
   changes were requested on the pull request: by mika
     see https://github.com/yournook/app/pull/40
-  CI did not finish: cut off 2 times, maybe by the code: test
+  CI failed: test
     see test: /home/dev/.nook/projects/app/logs/1/pull-request/2.log
     see https://github.com/yournook/app/pull/40
 
 what you can do, with what helps best first
-  nook task fix 14       gives the agent what is wrong, with the end of the logs
-  nook task rerun-ci 14  runs the checks on GitHub again
-  nook task drop 14      gives the task up, and keeps its branch
+  nook task fix 14   gives the agent what is wrong, with the end of the logs
+  nook task drop 14  gives the task up, and keeps its branch
 
 in the worktree now
   Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
-
-checks on GitHub
-  test  cut off during the step Run the tests; it ran for 12m 34s, and before that it ran for 12m 11s
 
 changed files (2)
   +10 -2  src/lib.rs
@@ -451,9 +447,6 @@ task 15 merged
   commit        c0ffee
   pull request  https://github.com/yournook/app/pull/40
   on GitHub     merged
-
-checks on GitHub
-  test  cut off during the step Run the tests; it ran for 12m 34s, and before that it ran for 12m 11s
 
 changed files (2)
   +10 -2  src/lib.rs

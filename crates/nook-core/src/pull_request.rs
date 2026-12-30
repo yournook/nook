@@ -16,21 +16,16 @@
 //! missing, and a pull request that is open for the branch is used and not opened
 //! twice.
 
-mod alike;
 mod answer;
 mod base;
-mod by_hand;
 pub(crate) mod closing;
 mod end;
 pub(crate) mod event;
-mod job;
 #[cfg(test)]
 mod malformed;
 pub(crate) mod merged;
 mod readiness;
-pub(crate) mod rerun;
 mod status;
-mod succession;
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -55,27 +50,19 @@ use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 use crate::text::plain;
 
-pub(crate) use answer::{BATCH, kept_of_comment, read_statuses, statuses};
+pub(crate) use answer::{BATCH, CLOSED_PULLS, PULLS, kept_of_comment, read_statuses, statuses};
 pub use base::BaseBranch;
-pub(crate) use by_hand::{is_as_before, opened_by_hand};
-pub use closing::{
-    AppliedRule, CloseRule, ClosedInQueue, Closing, DropRule, NotDropped, RETRY, RetryComment,
-    RuleReport, RuleRetries, WONTFIX,
-};
+pub use closing::YOU_DECIDE;
 pub use end::{MergeMethod, MergePlan, MergeTarget};
 pub(crate) use end::{merge_target, no_open_pull_request};
-pub(crate) use job::{Job, take_job_ends};
-pub use job::{JobEnd, JobEnded};
 pub use readiness::{Checks, Open, Readiness};
 pub(crate) use readiness::{about_other_commits, readiness, was_there_before_the_last_push};
-pub use rerun::{CiRerun, RerunAnswer};
 pub(crate) use status::problems;
 pub use status::{
     Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
     PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
-    cut_off, reviews_said,
+    reviews_said,
 };
-pub use succession::CheckSource;
 
 /// How long a push may take. A hook of the repository can run meanwhile.
 const PUSH_TIMEOUT: Duration = Duration::from_mins(10);
@@ -727,6 +714,14 @@ fn added_to<'a>(issue: &Issue, prompt: &'a str) -> &'a str {
         .trim()
 }
 
+/// Whether the task that is so `now` has neither another verdict nor another pull request than
+/// `before`, and nothing new is known about that. GitHub can have taken a while to answer.
+fn is_as_before(now: &Task, before: &Task) -> bool {
+    now.state_event == before.state_event
+        && now.pull_request == before.pull_request
+        && now.pull_request_status == before.pull_request_status
+}
+
 /// A pull request as GitHub tells it.
 #[derive(Debug, Deserialize)]
 struct Opened {
@@ -753,14 +748,6 @@ enum Found {
     Open(Opened),
     /// It was merged and has the commit that was asked for, so there is nothing to push.
     Merged(Opened),
-}
-
-impl Found {
-    fn into_opened(self) -> Opened {
-        match self {
-            Self::Open(opened) | Self::Merged(opened) => opened,
-        }
-    }
 }
 
 /// One of the pull requests of a branch, as GitHub lists them.

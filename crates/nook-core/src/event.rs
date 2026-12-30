@@ -48,9 +48,7 @@ pub use crate::note_issue::event::*;
 pub use crate::operation::event::*;
 pub use crate::prepared::event::*;
 pub use crate::prompt::event::*;
-pub use crate::pull_request::closing::NotDropped;
 pub use crate::pull_request::event::*;
-pub use crate::pull_request::rerun::{AskedBy, CheckAgain, ChecksNotRunAgain, ChecksRunAgain};
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
 pub use crate::queue::event::*;
 pub use crate::recovery::event::*;
@@ -106,14 +104,11 @@ pub enum Event {
     UpdatePrepared(Box<Update>),
     UpdateConflicted(Box<UpdateConflict>),
     StartFailed(StartFailed),
-    ChecksRunAgain(ChecksRunAgain),
-    ChecksNotRunAgain(ChecksNotRunAgain),
     AccountTaken(AccountTaken),
     Replanned(Box<Replanned>),
     ConversationLeft(ConversationLeft),
     PromptChanged(PromptChanged),
     PromptAdded(PromptAdded),
-    NotDropped(NotDropped),
     AgentStarted(AgentStarted),
     ResumeDeclined(ResumeDeclined),
     BranchLeft(BranchLeft),

@@ -2,7 +2,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use super::*;
 use crate::pull_request::event::samples::sample_pull_request;
-use crate::pull_request::{Conflict, JobEnd, JobEnded, PullRequestCheck, Review, ReviewVerdict};
+use crate::pull_request::{Conflict, PullRequestCheck, Review, ReviewVerdict};
 use crate::store::fixture::recorded;
 
 fn pull_request() -> PullRequest {
@@ -37,14 +37,10 @@ fn with_check(
 ) -> PullRequestStatus {
     status.checks.push(PullRequestCheck {
         name: "test".to_owned(),
-        alike: None,
-        source: None,
         outcome,
-        kept: false,
         url: None,
         job: None,
         log: None,
-        job_end: None,
     });
     status
 }
@@ -355,53 +351,6 @@ fn commits_from_elsewhere_are_named_first_and_stop_the_merge() {
     // Another stop is no such commit.
     assert!(!open(&rules(Rules::Behind)).has_other_commits);
     assert!(!open(&decided()).has_other_commits);
-}
-
-#[test]
-fn a_check_that_was_cut_off_comes_before_one_that_failed() {
-    let words = |status: &PullRequestStatus| -> Vec<String> {
-        match of(status) {
-            Readiness::NeedsYou(problems) => problems.iter().map(ToString::to_string).collect(),
-            other => panic!("{other:?}"),
-        }
-    };
-    let once = with_check(decided(), PullRequestCheckOutcome::CutOff);
-    assert_eq!(words(&once), ["CI cut off, no result: test"]);
-
-    let mut both = with_check(once, PullRequestCheckOutcome::Failed);
-    both.checks[1].name = "lint".to_owned();
-    assert_eq!(
-        words(&both),
-        ["CI cut off, no result: test", "CI failed: lint"]
-    );
-
-    // The one that was cut off most often is the first of all.
-    let mut three = with_check(both, PullRequestCheckOutcome::CutOff);
-    three.checks[2].name = "mutants".to_owned();
-    three.checks[2].job_end = Some(JobEnd {
-        run: 1,
-        how: JobEnded::CutOff,
-        step: None,
-        seconds: None,
-        cut_off_before: vec![None],
-    });
-    assert_eq!(
-        words(&three),
-        [
-            "CI cut off 2 times, maybe by the code: mutants",
-            "CI cut off, no result: test",
-            "CI failed: lint"
-        ]
-    );
-}
-
-#[test]
-fn a_check_that_was_asked_for_again_counts_as_running() {
-    let asked = with_check(decided(), PullRequestCheckOutcome::AskedAgain);
-    let Readiness::Open(open) = of(&asked) else {
-        panic!("{:?}", of(&asked))
-    };
-    assert_eq!(open.to_string(), "▸ checks run");
 }
 
 #[test]

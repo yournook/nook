@@ -1123,7 +1123,7 @@ EOF
 # directory, which the daemon asks often. The fake is the one of the tests in Rust.
 fake_github() {
     local dir="$HOME/github"
-    mkdir -p "$dir"/{pulls,issues,opened,logs,actions,labeled}
+    mkdir -p "$dir"/{pulls,issues,opened,logs,labeled}
     # No case holds an answer back, so nothing has to wait.
     sed -e "s|{dir}|$dir|g" -e 's/{wait_while_[a-z_]*}/:/' \
         "$repo/crates/nook-test-support/src/gh.sh" >"$HOME/bin/gh"
@@ -1163,88 +1163,46 @@ merge_pull() {
     wait_for is_task "$1" '.state == "merged"'
 }
 
-# close_pull <number> [comment]: somebody closes it on the fake GitHub, and then comments.
-close_pull() {
-    jq -n -c --argjson number "$1" --arg comment "${2-}" '
-        { __typename: "User", login: "noor" } as $noor | {
-            authorAssociation: "MEMBER", author: { login: "mika" },
-            timelineItems: {
-                pageInfo: { hasNextPage: false, hasPreviousPage: false },
-                nodes: ([{ __typename: "ClosedEvent", actor: $noor }, {
-                    __typename: "IssueComment", id: "IC_1", body: $comment, author: $noor,
-                    url: "https://github.com/yournook/app/pull/\($number)#issuecomment-IC_1",
-                    authorAssociation: "MEMBER", lastEditedAt: null, editor: null
-                }] | map(select(.body != ""))),
-            },
-        }' | write_whole "$HOME/github/pulls/$1.said"
-    echo CLOSED | write_whole "$HOME/github/pulls/$1.state"
-}
+# close_pull <number>: somebody closes it on the fake GitHub.
+close_pull() { echo CLOSED | write_whole "$HOME/github/pulls/$1.state"; }
 
 case_closed_pull_request() {
     simple_project </dev/null
     fake_github
     local commit worktree pulls="$HOME/github/pulls"
     run_task 0 "Is not wanted"
-    run_task 0 "Has to be done in another way"
     nook task pr 1
-    nook task pr 2
     commit="$(git rev-parse nook/1)"
-    expect_same "GitHub got the branch of each task" \
-        "$(git -C "$HOME/github/app.git" rev-parse nook/1 nook/2)" \
-        "$(git rev-parse nook/1 nook/2)"
-    expect_same "and a pull request for each" \
-        "$(jq -r '[.head, .base] | join(" ")' "$pulls/1.request" "$pulls/2.request")" \
-        $'nook/1 main\nnook/2 main'
+    expect_same "GitHub got the branch of the task" \
+        "$(git -C "$HOME/github/app.git" rev-parse nook/1)" "$commit"
+    expect_same "and a pull request for it" \
+        "$(jq -r '[.head, .base] | join(" ")' "$pulls/1.request")" "nook/1 main"
 
     worktree="$(worktree_of 1)"
     echo "not committed" >"$worktree/left"
-    echo '{"nodes":[{"name":"nook: wontfix"}]}' | write_whole "$pulls/1.labels"
-    echo '{"nodes":[{"label":{"name":"nook: wontfix"},"actor":{"__typename":"User","login":"mika"}}]}' |
-        write_whole "$pulls/1.labeled"
     close_pull 1
-    wait_for is_task 1 '.state == "dropped"'
-    expect_json "the label dropped the task, and the reason says who set it" '
-        .reason | startswith("dropped by a rule: PR #1 was closed, and it has the label \"nook: wontfix\" from mika")'
-    expect_json "the rule is recorded" \
-        '.closing_rules | map([.pull_request, .rule, .by, .not_dropped]) == [[1, "label", "mika", null]]'
+    wait_for is_task 1 '.needs_you.causes | map(.kind) == ["pull_request_closed"]'
+    expect_json "the task waits for a person" '.state == "passed"'
+    nook task drop 1
+    look 1
+    expect_json "who dropped it" '.state == "dropped"'
     expect "the worktree is gone" test ! -e "$worktree"
     expect "the branch still has the commit" git merge-base --is-ancestor "$commit" nook/1
     expect_same "and what was not committed" "$(git show nook/1:left)" "not committed"
-
-    close_pull 2 "/nook retry Use a table"
-    wait_for is_task 2 '.runs == 2 and .state == "passed"'
-    expect_json "the comment had the task done again" '
-        .closing_rules | map([.pull_request, .rule, .by, .comment.reason])
-            == [[2, "retry", "noor", "Use a table"]]'
-    expect_json "the agent was told what the comment says" \
-        '.agent_runs[1].agent_prompt | contains("Use a table")'
-    nook status 2 >"$HOME/status"
-    expect "nook status says why it ran again" grep -F \
-        'done again by a rule: PR #2 was closed, and noor wrote "/nook retry Use a table"' \
-        "$HOME/status"
-    nook task pr 2
-    expect_same "the new commits are in another pull request" \
-        "$(jq -r .head "$pulls/3.request") $(git -C "$HOME/github/app.git" rev-parse nook/2)" \
-        "nook/2 $(git rev-parse nook/2)"
-    look 2
-    expect_json "which is that of the task now" '.state == "passed" and .pull_request.number == 3'
 }
 
-# github_issue <OPEN or CLOSED>: the issue 7 on the fake GitHub. A closed one was closed as not
-# planned.
+# github_issue: the issue 7 on the fake GitHub.
 github_issue() {
     jq -n -c '{
         number: 7, html_url: "https://github.com/yournook/app/issues/7",
         title: "Write the guide", body: "It has no text.", labels: [], state: "open",
     }' | write_whole "$HOME/github/issues/issue-7.json"
-    jq -n -c --arg state "$1" '
+    jq -n -c '
         def whole: { pageInfo: { hasNextPage: false }, nodes: . };
-        (if $state == "CLOSED" then "NOT_PLANNED" else null end) as $why | {
+        {
             number: 7, title: "Write the guide", body: "It has no text.",
             url: "https://github.com/yournook/app/issues/7",
-            state: $state, stateReason: $why, authorAssociation: "MEMBER",
-            timelineItems: { nodes: [$why | values |
-                { stateReason: ., actor: { __typename: "User", login: "noor" } }] },
+            state: "OPEN", stateReason: null, authorAssociation: "MEMBER",
             author: { login: "mika" }, updatedAt: "2026-01-01T00:00:00Z",
             repository: { nameWithOwner: "yournook/app" },
             labels: ([] | whole), blockedBy: ([] | whole),
@@ -1264,7 +1222,7 @@ write = true
 write_labels = true
 EOF
     fake_github
-    github_issue OPEN
+    github_issue
     # The issue has one comment all the time, and Nook changes it.
     says() { [[ "$(ls "$on_issue" | wc -l)" -eq 1 ]] && jq -e "$1" "$on_issue"/*.body; }
     has_labels() { [[ "$(ls "$labels")" = "$1" ]]; }
@@ -1293,11 +1251,8 @@ EOF
     close_pull 1
     wait_for has_labels "nook: needs review"
     wait_for says 'contains("\n- the pull request was closed without a merge")'
-    github_issue CLOSED
-    wait_for is_task 1 '.state == "dropped"'
-    expect_json "closing the issue as not planned as well dropped the task" \
-        '.closing_rules | map([.rule, .by]) == [["issue_not_planned", "noor"]]'
-    wait_for says 'contains("**Nook, task 1:** given up, because the pull request and this issue were closed, the issue as not planned")'
+    nook task drop 1
+    wait_for says 'contains("**Nook, task 1:** given up")'
     wait_for has_labels ""
     expect_same "the branch still has the work" \
         "$(git show write-the-guide:added-write-the-guide)" write-the-guide

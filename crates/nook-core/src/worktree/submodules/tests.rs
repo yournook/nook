@@ -1355,7 +1355,6 @@ fn the_worktree_stays_if_nobody_can_tell_and_the_reason_says_why() {
     }
 }
 
-/// A rule about a closed pull request is given up for good then.
 #[test]
 fn only_what_is_certain_is_for_a_person() {
     let fixture = Fixture::new();

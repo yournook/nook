@@ -146,7 +146,6 @@ fn is_in_the_line(kind: CauseKind) -> bool {
         | CauseKind::PullRequestConflict
         | CauseKind::ChangesRequested
         | CauseKind::CiFailed
-        | CauseKind::CiCutOff
         | CauseKind::PushFailed => false,
     }
 }

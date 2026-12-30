@@ -32,12 +32,9 @@ use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::samples::project::sample_stop;
 use crate::protocol::samples::queue::sample_turn;
 use crate::protocol::{Request, Response};
-use crate::pull_request::closing::samples::sample_reports;
 use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
-use crate::pull_request::rerun::samples::sample_rerun;
-use crate::pull_request::{CloseRule, DropRule};
 use crate::queue::{Next, Priority};
 use crate::requests::{AskedBy, AskedPart};
 use crate::retry::auto::AutoRetryReport;
@@ -144,7 +141,6 @@ fn sample_details() -> TaskDetails {
             more: 1,
             in_the_way: Some("a merge is not finished in the worktree".to_owned()),
             not_known: Some("reading the worktree takes too long".to_owned()),
-            push_waits: Some("the worktree has changes that are not committed".to_owned()),
         }),
         runs: 2,
         back_in_run: Some(1),
@@ -191,20 +187,6 @@ fn sample_details() -> TaskDetails {
         pull_request: Some(sample_pull_request()),
         pull_request_status: Some(sample_status()),
         pull_request_unreachable: Some(sample_unreachable()),
-        ci_reruns: vec![sample_rerun()],
-        closing_rules: sample_reports(),
-        drop_rules: vec![
-            DropRule {
-                rule: CloseRule::Label,
-                refused: false,
-            },
-            DropRule {
-                rule: CloseRule::IssueNotPlanned { issue: 52 },
-                refused: true,
-            },
-        ],
-        takes_a_comment: true,
-        rule_put_off: Some("Nook could not drop the task yet, and tries again".to_owned()),
         push_failed: Some(sample_push_failed()),
         issue_write_failed: Some("the issue is locked (HTTP 403)".to_owned()),
         update_conflict: None,

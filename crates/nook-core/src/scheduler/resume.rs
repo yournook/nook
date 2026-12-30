@@ -95,7 +95,6 @@ fn by_the_user(
     Ok(retry.map(|retry| Again {
         reason: "the user resumed the task".to_owned(),
         runs: Runs::Agent(retry, triggers, goes_on),
-        rule: None,
     }))
 }
 

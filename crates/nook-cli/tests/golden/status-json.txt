@@ -579,9 +579,9 @@ $ nook status --json
             ]
           },
           {
-            "kind": "ci_cut_off",
-            "text": "CI did not finish",
-            "detail": "cut off 2 times, maybe by the code: test",
+            "kind": "ci_failed",
+            "text": "CI failed",
+            "detail": "test",
             "over_at_ms": null,
             "look_at": [
               {
@@ -605,12 +605,6 @@ $ nook status --json
             "command": "nook task fix 14",
             "does": "gives the agent what is wrong, with the end of the logs",
             "goes_on": true
-          },
-          {
-            "kind": "rerun_ci",
-            "command": "nook task rerun-ci 14",
-            "does": "runs the checks on GitHub again",
-            "goes_on": false
           },
           {
             "kind": "drop",
@@ -1025,11 +1019,6 @@ $ nook status 1 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -1123,11 +1112,6 @@ $ nook status 2 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -1236,11 +1220,6 @@ $ nook status 3 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -1384,11 +1363,6 @@ $ nook status 4 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -1504,8 +1478,7 @@ $ nook status 5 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
@@ -1542,11 +1515,6 @@ $ nook status 5 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -1724,8 +1692,7 @@ $ nook status 6 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
@@ -1811,11 +1778,6 @@ $ nook status 6 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -1998,11 +1960,6 @@ $ nook status 7 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -2124,11 +2081,6 @@ $ nook status 8 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -2279,8 +2231,7 @@ $ nook status 9 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
@@ -2393,11 +2344,6 @@ $ nook status 9 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -2499,8 +2445,7 @@ $ nook status 10 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
@@ -2618,11 +2563,6 @@ $ nook status 10 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -2758,8 +2698,7 @@ $ nook status 11 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
@@ -2877,11 +2816,6 @@ $ nook status 11 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -3029,8 +2963,7 @@ $ nook status 12 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
@@ -3099,11 +3032,6 @@ $ nook status 12 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -3255,8 +3183,7 @@ $ nook status 13 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
@@ -3331,11 +3258,6 @@ $ nook status 13 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -3412,9 +3334,9 @@ $ nook status 14 --json
           ]
         },
         {
-          "kind": "ci_cut_off",
-          "text": "CI did not finish",
-          "detail": "cut off 2 times, maybe by the code: test",
+          "kind": "ci_failed",
+          "text": "CI failed",
+          "detail": "test",
           "over_at_ms": null,
           "look_at": [
             {
@@ -3438,12 +3360,6 @@ $ nook status 14 --json
           "command": "nook task fix 14",
           "does": "gives the agent what is wrong, with the end of the logs",
           "goes_on": true
-        },
-        {
-          "kind": "rerun_ci",
-          "command": "nook task rerun-ci 14",
-          "does": "runs the checks on GitHub again",
-          "goes_on": false
         },
         {
           "kind": "drop",
@@ -3504,8 +3420,7 @@ $ nook status 14 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
@@ -3563,19 +3478,10 @@ $ nook status 14 --json
         },
         {
           "name": "test",
-          "outcome": "cut_off",
+          "outcome": "failed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
-          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log",
-          "job_end": {
-            "run": 1,
-            "how": "cut_off",
-            "step": "Run the tests",
-            "seconds": 754,
-            "cut_off_before": [
-              731
-            ]
-          }
+          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
         }
       ],
       "reviews": [
@@ -3604,11 +3510,6 @@ $ nook status 14 --json
       "last_answer_ms": 1700000000000,
       "detail": "gh: Bad \u001b[31mGateway (HTTP 502)"
     },
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -3746,19 +3647,10 @@ $ nook status 15 --json
         },
         {
           "name": "test",
-          "outcome": "cut_off",
+          "outcome": "failed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
-          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log",
-          "job_end": {
-            "run": 1,
-            "how": "cut_off",
-            "step": "Run the tests",
-            "seconds": 754,
-            "cut_off_before": [
-              731
-            ]
-          }
+          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
         }
       ],
       "reviews": [
@@ -3784,11 +3676,6 @@ $ nook status 15 --json
       "checks_registered": true
     },
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -3936,11 +3823,6 @@ $ nook status 16 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -4105,11 +3987,6 @@ $ nook status 17 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -4279,11 +4156,6 @@ $ nook status 18 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -4447,8 +4319,7 @@ $ nook status 19 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
@@ -4521,11 +4392,6 @@ $ nook status 19 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -4695,8 +4561,7 @@ $ nook status 20 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
@@ -4776,11 +4641,6 @@ $ nook status 20 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
@@ -4898,8 +4758,7 @@ $ nook status 21 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
@@ -4959,11 +4818,6 @@ $ nook status 21 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [
@@ -5155,11 +5009,6 @@ $ nook status 22 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],

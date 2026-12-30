@@ -55,8 +55,6 @@
         "went_on": true
       }
     ],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -71,7 +69,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -198,7 +195,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -206,7 +202,6 @@
     "start_failed": null,
     "state": "failed",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -325,8 +320,6 @@
         "went_on": true
       }
     ],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -341,7 +334,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -474,7 +466,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -482,7 +473,6 @@
     "start_failed": null,
     "state": "failed",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -615,8 +605,6 @@
         "went_on": true
       }
     ],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -631,7 +619,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -773,7 +760,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -781,7 +767,6 @@
     "start_failed": null,
     "state": "failed",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -915,8 +900,6 @@
         "went_on": true
       }
     ],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -931,7 +914,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -1073,7 +1055,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -1081,7 +1062,6 @@
     "start_failed": null,
     "state": "failed",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -1201,8 +1181,6 @@
         "went_on": true
       }
     ],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -1217,7 +1195,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -1333,7 +1310,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -1341,7 +1317,6 @@
     "start_failed": null,
     "state": "failed",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -1460,8 +1435,6 @@
         "went_on": true
       }
     ],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -1476,7 +1449,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -1610,7 +1582,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -1621,7 +1592,6 @@
     },
     "state": "failed",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -1729,8 +1699,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": {
@@ -1750,7 +1718,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -1859,7 +1826,6 @@
     "push_failed": null,
     "reason": "no",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -1867,7 +1833,6 @@
     "start_failed": null,
     "state": "failed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -1949,8 +1914,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -1965,7 +1928,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -2086,7 +2048,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -2094,7 +2055,6 @@
     "start_failed": null,
     "state": "failed",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -2201,8 +2161,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -2217,7 +2175,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -2338,7 +2295,6 @@
     "push_failed": null,
     "reason": "limit",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -2346,7 +2302,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -2436,8 +2391,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -2452,7 +2405,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -2567,7 +2519,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -2575,7 +2526,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -2658,8 +2608,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -2674,7 +2622,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -2795,7 +2742,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -2803,7 +2749,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -2886,8 +2831,6 @@
     "by_hand": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -2902,7 +2845,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -3012,7 +2954,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -3020,7 +2961,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -3103,13 +3043,10 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": null,
     "commits_by_hand": [],
     "decision": null,
     "diff": null,
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -3224,7 +3161,6 @@
     "push_failed": null,
     "reason": "x",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -3232,7 +3168,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -3315,8 +3250,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -3331,7 +3264,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -3452,7 +3384,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -3460,7 +3391,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -3543,8 +3473,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -3559,7 +3487,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -3680,7 +3607,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -3688,7 +3614,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -3771,8 +3696,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -3787,7 +3710,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -3908,7 +3830,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -3916,7 +3837,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -3999,8 +3919,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -4015,7 +3933,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -4140,7 +4057,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -4148,7 +4064,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -4231,8 +4146,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -4247,7 +4160,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -4368,7 +4280,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -4376,7 +4287,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -4459,8 +4369,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -4475,7 +4383,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -4596,7 +4503,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -4604,7 +4510,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -4687,8 +4592,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -4703,7 +4606,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -4824,7 +4726,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -4832,7 +4733,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -4914,8 +4814,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -4930,7 +4828,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -5051,7 +4948,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -5068,7 +4964,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -5150,8 +5045,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -5166,7 +5059,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -5283,7 +5175,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -5291,7 +5182,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -5373,8 +5263,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -5389,7 +5277,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -5504,7 +5391,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -5517,7 +5403,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -5599,8 +5484,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -5615,7 +5498,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -5734,7 +5616,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -5751,7 +5632,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -5833,8 +5713,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -5849,7 +5727,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -5974,7 +5851,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -5991,7 +5867,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -6088,8 +5963,6 @@
         "went_on": true
       }
     ],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -6104,7 +5977,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -6231,7 +6103,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -6244,7 +6115,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -6326,8 +6196,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -6342,7 +6210,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -6465,7 +6332,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -6478,7 +6344,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -6567,8 +6432,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -6583,7 +6446,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -6706,7 +6568,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -6719,7 +6580,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -6844,8 +6704,6 @@
     },
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -6860,7 +6718,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -6969,7 +6826,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -6982,7 +6838,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -7120,8 +6975,6 @@
         "went_on": true
       }
     ],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -7136,7 +6989,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -7263,7 +7115,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -7271,7 +7122,6 @@
     "start_failed": null,
     "state": "failed",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -7431,8 +7281,6 @@
         "went_on": true
       }
     ],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -7447,7 +7295,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -7568,7 +7415,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -7576,7 +7422,6 @@
     "start_failed": null,
     "state": "failed",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -7701,13 +7546,10 @@
     "by_hand": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": null,
     "commits_by_hand": [],
     "decision": null,
     "diff": null,
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [
@@ -7806,7 +7648,6 @@
     "push_failed": null,
     "reason": "started",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -7814,7 +7655,6 @@
     "start_failed": null,
     "state": "waiting",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": {
       "conflict": null,
       "place": null,
@@ -7936,13 +7776,10 @@
     "by_hand": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": null,
     "commits_by_hand": [],
     "decision": null,
     "diff": null,
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [
@@ -8041,7 +7878,6 @@
     "push_failed": null,
     "reason": "started",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -8049,7 +7885,6 @@
     "start_failed": null,
     "state": "waiting",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": {
       "conflict": null,
       "place": null,
@@ -8169,13 +8004,10 @@
     "by_hand": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": null,
     "commits_by_hand": [],
     "decision": null,
     "diff": null,
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [
@@ -8274,7 +8106,6 @@
     "push_failed": null,
     "reason": "started",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -8282,7 +8113,6 @@
     "start_failed": null,
     "state": "waiting",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": {
       "conflict": null,
       "place": null,
@@ -8397,13 +8227,10 @@
     "by_hand": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": null,
     "commits_by_hand": [],
     "decision": null,
     "diff": null,
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -8509,7 +8336,6 @@
     "push_failed": null,
     "reason": "started",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -8517,7 +8343,6 @@
     "start_failed": null,
     "state": "waiting",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": {
       "conflict": {
         "files": [
@@ -8649,13 +8474,10 @@
     "by_hand": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": null,
     "commits_by_hand": [],
     "decision": null,
     "diff": null,
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -8755,7 +8577,6 @@
     "push_failed": null,
     "reason": "started",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -8763,7 +8584,6 @@
     "start_failed": null,
     "state": "waiting",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": {
       "conflict": {
         "files": [
@@ -8900,13 +8720,10 @@
     "by_hand": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": null,
     "commits_by_hand": [],
     "decision": null,
     "diff": null,
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -9000,7 +8817,6 @@
     "push_failed": null,
     "reason": "started",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -9008,7 +8824,6 @@
     "start_failed": null,
     "state": "waiting",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -9101,13 +8916,10 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": null,
     "commits_by_hand": [],
     "decision": null,
     "diff": null,
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -9200,7 +9012,6 @@
     "push_failed": null,
     "reason": "started",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -9208,7 +9019,6 @@
     "start_failed": null,
     "state": "running",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -9295,8 +9105,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -9311,7 +9119,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -9434,7 +9241,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -9447,7 +9253,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -9552,8 +9357,6 @@
         "went_on": true
       }
     ],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -9568,7 +9371,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -9701,7 +9503,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -9709,7 +9510,6 @@
     "start_failed": null,
     "state": "failed",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -9820,8 +9620,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -9836,7 +9634,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -9963,7 +9760,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -9976,7 +9772,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -10065,8 +9860,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -10081,7 +9874,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -10202,7 +9994,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -10215,7 +10006,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -10304,8 +10094,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -10320,7 +10108,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -10441,7 +10228,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -10454,7 +10240,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -10544,8 +10329,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -10560,7 +10343,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -10665,7 +10447,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -10673,7 +10454,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -10762,8 +10542,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -10778,7 +10556,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -10883,7 +10660,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -10891,7 +10667,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -10980,8 +10755,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -10996,7 +10769,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -11095,7 +10867,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -11103,7 +10874,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -11212,8 +10982,6 @@
     },
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -11228,7 +10996,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -11333,7 +11100,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -11341,7 +11107,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -11451,8 +11216,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -11467,7 +11230,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -11572,7 +11334,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -11580,7 +11341,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -11678,8 +11438,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -11694,7 +11452,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -11843,7 +11600,6 @@
     },
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -11851,7 +11607,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -11981,8 +11736,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -11997,7 +11750,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -12100,7 +11852,6 @@
     },
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -12108,7 +11859,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -12195,8 +11945,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -12211,7 +11959,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -12314,7 +12061,6 @@
     },
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -12322,7 +12068,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -12429,8 +12174,6 @@
     },
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -12445,7 +12188,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -12548,7 +12290,6 @@
     },
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -12556,7 +12297,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -12664,8 +12404,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -12680,7 +12418,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -12813,13 +12550,6 @@
           "name": "lint",
           "outcome": "running",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
       "checks_registered": true,
@@ -12871,7 +12601,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -12879,7 +12608,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -12935,13 +12663,6 @@
           "log": null,
           "name": "lint",
           "outcome": "running",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
@@ -13042,8 +12763,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -13058,7 +12777,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -13185,13 +12903,6 @@
           "name": "lint",
           "outcome": "running",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
       "checks_registered": true,
@@ -13243,7 +12954,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -13251,7 +12961,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -13314,13 +13023,6 @@
           "log": null,
           "name": "lint",
           "outcome": "running",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
@@ -13421,18 +13123,10 @@
     "by_hand": null,
     "cannot_resume": "the conversation is gone; /home/me/.x",
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": null,
     "commits_by_hand": [],
     "decision": null,
     "diff": null,
-    "drop_rules": [
-      {
-        "refused": true,
-        "rule": "label"
-      }
-    ],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -13554,13 +13248,6 @@
           "name": "lint",
           "outcome": "running",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
       "checks_registered": true,
@@ -13613,7 +13300,6 @@
     "queued_by": "auto_retry",
     "reason": "why",
     "risk": null,
-    "rule_put_off": null,
     "runs": 2,
     "scope": [],
     "signals": [],
@@ -13621,7 +13307,6 @@
     "start_failed": null,
     "state": "queued",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": {
       "conflict": null,
       "place": null,
@@ -13641,17 +13326,7 @@
     "branch": "nook/1",
     "by_label": false,
     "checks_passed": null,
-    "closing": {
-      "left": [
-        {
-          "by": "mika",
-          "pull_request": 40,
-          "refused": true,
-          "rule": "label",
-          "why": "it is locked"
-        }
-      ]
-    },
+    "closed_undecided": true,
     "commit": null,
     "id": 1,
     "interactive": false,
@@ -13695,13 +13370,6 @@
           "log": null,
           "name": "lint",
           "outcome": "running",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
@@ -13830,8 +13498,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -13846,7 +13512,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -13973,13 +13638,6 @@
           "name": "lint",
           "outcome": "running",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
       "checks_registered": true,
@@ -14031,7 +13689,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -14039,7 +13696,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -14095,13 +13751,6 @@
           "log": null,
           "name": "lint",
           "outcome": "running",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
@@ -14202,8 +13851,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -14218,7 +13865,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -14351,13 +13997,6 @@
           "name": "lint",
           "outcome": "running",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
       "checks_registered": true,
@@ -14409,7 +14048,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -14417,7 +14055,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -14474,13 +14111,6 @@
           "name": "lint",
           "outcome": "running",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
       "checks_registered": true,
@@ -14580,8 +14210,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -14596,7 +14224,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -14721,13 +14348,6 @@
           "name": "lint",
           "outcome": "running",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
       "checks_registered": true,
@@ -14779,7 +14399,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -14787,7 +14406,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -14848,13 +14466,6 @@
           "name": "lint",
           "outcome": "running",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
       "checks_registered": true,
@@ -14954,8 +14565,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -14970,7 +14579,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -15095,13 +14703,6 @@
           "name": "lint",
           "outcome": "running",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
       "checks_registered": true,
@@ -15153,7 +14754,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -15161,7 +14761,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -15222,13 +14821,6 @@
           "name": "lint",
           "outcome": "running",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
       "checks_registered": true,
@@ -15328,8 +14920,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -15344,7 +14934,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -15475,13 +15064,6 @@
           "name": "lint",
           "outcome": "running",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
       "checks_registered": true,
@@ -15533,7 +15115,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -15541,7 +15122,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -15602,13 +15182,6 @@
           "log": null,
           "name": "lint",
           "outcome": "running",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
@@ -15709,8 +15282,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -15725,7 +15296,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -15885,13 +15455,6 @@
           "name": "lint",
           "outcome": "running",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
       "checks_registered": true,
@@ -15943,7 +15506,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -15951,7 +15513,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -16011,13 +15572,6 @@
           "log": null,
           "name": "lint",
           "outcome": "running",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
@@ -16118,8 +15672,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -16134,7 +15686,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -16237,7 +15788,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -16245,7 +15795,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -16328,8 +15877,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -16344,7 +15891,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -16453,7 +15999,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [
@@ -16466,7 +16011,6 @@
     "start_failed": null,
     "state": "needs_review",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -16548,8 +16092,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -16564,7 +16106,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -16685,7 +16226,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -16693,7 +16233,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -16791,8 +16330,6 @@
         "went_on": true
       }
     ],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -16807,7 +16344,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -16928,7 +16464,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -16936,7 +16471,6 @@
     "start_failed": null,
     "state": "failed",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -17040,8 +16574,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -17056,7 +16588,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -17177,7 +16708,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -17185,7 +16715,6 @@
     "start_failed": null,
     "state": "error",
     "stops": 1,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -17268,8 +16797,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -17284,7 +16811,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -17363,12 +16889,6 @@
           "kind": "resume"
         },
         {
-          "command": "nook task rerun-ci 1",
-          "does": "runs the checks on GitHub again",
-          "goes_on": false,
-          "kind": "rerun_ci"
-        },
-        {
           "command": "nook task drop 1",
           "does": "gives the task up, and keeps its branch",
           "goes_on": false,
@@ -17401,7 +16921,7 @@
           "text": "changes were requested on the pull request"
         },
         {
-          "detail": "test, docs",
+          "detail": "test",
           "kind": "ci_failed",
           "look_at": [
             {
@@ -17411,10 +16931,6 @@
               "name": "test",
               "run": null,
               "type": "log"
-            },
-            {
-              "type": "page",
-              "url": "https://github.com/yournook/app/actions/runs/1/job/2"
             },
             {
               "type": "page",
@@ -17458,13 +16974,6 @@
           "log": null,
           "name": "lint",
           "outcome": "running",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
@@ -17517,7 +17026,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -17525,7 +17033,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -17581,13 +17088,6 @@
           "log": null,
           "name": "lint",
           "outcome": "running",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": null,
-          "log": null,
-          "name": "docs",
-          "outcome": "running_again",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],
@@ -17688,8 +17188,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -17704,7 +17202,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -17878,7 +17375,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -17886,7 +17382,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -18020,8 +17515,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -18036,7 +17529,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -18185,7 +17677,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -18193,7 +17684,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -18314,8 +17804,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -18330,7 +17818,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -18488,7 +17975,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -18496,7 +17982,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -18626,8 +18111,6 @@
     "by_hand": null,
     "cannot_resume": null,
     "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
     "commit": "c0ffee",
     "commits_by_hand": [],
     "decision": null,
@@ -18642,7 +18125,6 @@
         }
       ]
     },
-    "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
     "held_back_by": [],
@@ -18713,12 +18195,6 @@
           "does": "gives the agent what is wrong, with the end of the logs",
           "goes_on": true,
           "kind": "fix"
-        },
-        {
-          "command": "nook task rerun-ci 1",
-          "does": "runs the checks on GitHub again",
-          "goes_on": false,
-          "kind": "rerun_ci"
         },
         {
           "command": "nook task resume 1",
@@ -18809,7 +18285,6 @@
     "push_failed": null,
     "reason": "what was recorded",
     "risk": null,
-    "rule_put_off": null,
     "runs": 1,
     "scope": [],
     "signals": [],
@@ -18817,7 +18292,6 @@
     "start_failed": null,
     "state": "passed",
     "stops": 0,
-    "takes_a_comment": false,
     "turn": null,
     "unfinished_checks": [],
     "waiting_check": null,
@@ -18859,1390 +18333,6 @@
           "log": "/n/projects/app/logs/7/pull-request/2.log",
           "name": "job 1",
           "outcome": "failed",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        }
-      ],
-      "checks_registered": true,
-      "comments": [
-        {
-          "author": "mika",
-          "body": "Why 3?",
-          "by_member": true,
-          "line": 12,
-          "path": "src/lib.rs"
-        },
-        {
-          "author": "noor",
-          "body": "Nice.",
-          "by_member": false,
-          "line": null,
-          "path": null
-        }
-      ],
-      "commit": "c0ffee",
-      "has_more": false,
-      "is_draft": true,
-      "mergeability": {
-        "state": "clean"
-      },
-      "reviews": [],
-      "rules": "needs_approval",
-      "state": "open"
-    },
-    "reason": "what was recorded",
-    "run_event": 1,
-    "runs": 1,
-    "state": "passed",
-    "state_event": 4,
-    "state_since_ms": 0,
-    "talks": false,
-    "turn": null,
-    "worktree": "/n/worktrees/app/nook-1"
-  }
-}
-{
-  "details": {
-    "about_earlier": null,
-    "activity": null,
-    "agent": "fake",
-    "agent_prompt": null,
-    "agent_runs": [
-      {
-        "account": null,
-        "added": {
-          "args": [],
-          "sandbox": null,
-          "variables": []
-        },
-        "agent": "fake",
-        "agent_prompt": null,
-        "fix": [],
-        "has_account": false,
-        "issue": null,
-        "last_message": null,
-        "note": null,
-        "operations": {
-          "last_refused": [],
-          "log": null,
-          "refused": 0,
-          "source": "not_started"
-        },
-        "prompt": null,
-        "resumed": false,
-        "run": 1,
-        "session": null
-      }
-    ],
-    "asked": [],
-    "auto_retries": null,
-    "back_in_run": null,
-    "began_again": [],
-    "blocked_by": [],
-    "branch": "nook/1",
-    "by_hand": null,
-    "cannot_resume": null,
-    "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
-    "commit": "c0ffee",
-    "commits_by_hand": [],
-    "decision": null,
-    "diff": {
-      "base_commit": "ba5e",
-      "files": [
-        {
-          "added": 10,
-          "deleted": 2,
-          "is_new": true,
-          "path": "src/lib.rs"
-        }
-      ]
-    },
-    "drop_rules": [],
-    "from_file": null,
-    "has_base_commits": false,
-    "held_back_by": [],
-    "id": 1,
-    "if_resumed": {
-      "agent": "fake",
-      "prompt": null,
-      "talks": false
-    },
-    "interactive": false,
-    "issue": null,
-    "issue_change": {
-      "has_new_text": false,
-      "lost_label": false,
-      "state": "open"
-    },
-    "issue_write_failed": null,
-    "kept_output": [],
-    "left_running": [],
-    "limits": [],
-    "logs": [
-      {
-        "ended": true,
-        "name": "the setup",
-        "run": 1,
-        "stderr": "/l/1/setup.stderr",
-        "stdout": "/l/1/setup.stdout",
-        "step": "setup"
-      },
-      {
-        "ended": true,
-        "name": "the agent",
-        "run": 1,
-        "stderr": "/l/1/agent.stderr",
-        "stdout": "/l/1/agent.stdout",
-        "step": "agent"
-      },
-      {
-        "ended": true,
-        "name": "the teardown",
-        "run": 1,
-        "stderr": "/l/1/teardown.stderr",
-        "stdout": "/l/1/teardown.stdout",
-        "step": "teardown"
-      },
-      {
-        "ended": true,
-        "name": "the check-1",
-        "run": 1,
-        "stderr": "/l/1/check-1.stderr",
-        "stdout": "/l/1/check-1.stdout",
-        "step": "check-1"
-      },
-      {
-        "ended": true,
-        "name": "the check-2",
-        "run": 1,
-        "stderr": "/l/1/check-2.stderr",
-        "stdout": "/l/1/check-2.stdout",
-        "step": "check-2"
-      }
-    ],
-    "made_by_setup": [],
-    "needs_you": {
-      "actions": [
-        {
-          "command": "nook task rerun-ci 1",
-          "does": "runs the checks on GitHub again",
-          "goes_on": true,
-          "kind": "rerun_ci"
-        },
-        {
-          "command": "nook task fix 1",
-          "does": "gives the agent what is wrong, with the end of the logs",
-          "goes_on": false,
-          "kind": "fix"
-        },
-        {
-          "command": "nook task resume 1",
-          "does": "lets the agent go on in its conversation",
-          "goes_on": false,
-          "kind": "resume"
-        },
-        {
-          "command": "nook task drop 1",
-          "does": "gives the task up, and keeps its branch",
-          "goes_on": false,
-          "kind": "drop"
-        }
-      ],
-      "causes": [
-        {
-          "detail": "cut off, no result: job 1",
-          "kind": "ci_cut_off",
-          "look_at": [
-            {
-              "files": [
-                "/n/projects/app/logs/7/pull-request/2.log"
-              ],
-              "name": "job 1",
-              "run": null,
-              "type": "log"
-            },
-            {
-              "type": "page",
-              "url": "https://github.com/yournook/app/pull/40"
-            }
-          ],
-          "over_at_ms": null,
-          "text": "CI did not finish"
-        }
-      ]
-    },
-    "next_start": null,
-    "priority": "normal",
-    "prompt": null,
-    "pull_request": {
-      "commit": "c0ffee",
-      "number": 40,
-      "title": "Fix it",
-      "url": "https://github.com/yournook/app/pull/40"
-    },
-    "pull_request_status": {
-      "base": "main",
-      "base_commit": "ba5e2",
-      "checks": [
-        {
-          "job": 1,
-          "log": "/n/projects/app/logs/7/pull-request/2.log",
-          "name": "job 1",
-          "outcome": "cut_off",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        }
-      ],
-      "checks_registered": true,
-      "comments": [
-        {
-          "author": "mika",
-          "body": "Why 3?",
-          "by_member": true,
-          "line": 12,
-          "path": "src/lib.rs"
-        },
-        {
-          "author": "noor",
-          "body": "Nice.",
-          "by_member": false,
-          "line": null,
-          "path": null
-        }
-      ],
-      "commit": "c0ffee",
-      "has_more": false,
-      "is_draft": true,
-      "mergeability": {
-        "state": "clean"
-      },
-      "reviews": [],
-      "rules": "needs_approval",
-      "state": "open"
-    },
-    "pull_request_unreachable": null,
-    "pulled": [],
-    "push_failed": null,
-    "reason": "what was recorded",
-    "risk": null,
-    "rule_put_off": null,
-    "runs": 1,
-    "scope": [],
-    "signals": [],
-    "start": null,
-    "start_failed": null,
-    "state": "passed",
-    "stops": 0,
-    "takes_a_comment": false,
-    "turn": null,
-    "unfinished_checks": [],
-    "waiting_check": null,
-    "worktree": "/n/worktrees/app/nook-1",
-    "worktree_now": null
-  },
-  "not_closed": null,
-  "task": {
-    "agent": "fake",
-    "branch": "nook/1",
-    "by_label": false,
-    "checks_passed": null,
-    "commit": "c0ffee",
-    "id": 1,
-    "interactive": false,
-    "issue": null,
-    "issue_change": {
-      "has_new_text": false,
-      "lost_label": false,
-      "state": "open"
-    },
-    "note": null,
-    "previous_state": "verifying",
-    "priority": "normal",
-    "priority_from": "person",
-    "prompt": null,
-    "pull_request": {
-      "commit": "c0ffee",
-      "number": 40,
-      "title": "Fix it",
-      "url": "https://github.com/yournook/app/pull/40"
-    },
-    "pull_request_status": {
-      "base": "main",
-      "base_commit": "ba5e2",
-      "checks": [
-        {
-          "job": 1,
-          "log": "/n/projects/app/logs/7/pull-request/2.log",
-          "name": "job 1",
-          "outcome": "cut_off",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        }
-      ],
-      "checks_registered": true,
-      "comments": [
-        {
-          "author": "mika",
-          "body": "Why 3?",
-          "by_member": true,
-          "line": 12,
-          "path": "src/lib.rs"
-        },
-        {
-          "author": "noor",
-          "body": "Nice.",
-          "by_member": false,
-          "line": null,
-          "path": null
-        }
-      ],
-      "commit": "c0ffee",
-      "has_more": false,
-      "is_draft": true,
-      "mergeability": {
-        "state": "clean"
-      },
-      "reviews": [],
-      "rules": "needs_approval",
-      "state": "open"
-    },
-    "reason": "what was recorded",
-    "run_event": 1,
-    "runs": 1,
-    "state": "passed",
-    "state_event": 4,
-    "state_since_ms": 0,
-    "talks": false,
-    "turn": null,
-    "worktree": "/n/worktrees/app/nook-1"
-  }
-}
-{
-  "details": {
-    "about_earlier": null,
-    "activity": null,
-    "agent": "fake",
-    "agent_prompt": null,
-    "agent_runs": [
-      {
-        "account": null,
-        "added": {
-          "args": [],
-          "sandbox": null,
-          "variables": []
-        },
-        "agent": "fake",
-        "agent_prompt": null,
-        "fix": [],
-        "has_account": false,
-        "issue": null,
-        "last_message": null,
-        "note": null,
-        "operations": {
-          "last_refused": [],
-          "log": null,
-          "refused": 0,
-          "source": "not_started"
-        },
-        "prompt": null,
-        "resumed": false,
-        "run": 1,
-        "session": null
-      }
-    ],
-    "asked": [],
-    "auto_retries": null,
-    "back_in_run": null,
-    "began_again": [],
-    "blocked_by": [],
-    "branch": "nook/1",
-    "by_hand": null,
-    "cannot_resume": null,
-    "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
-    "commit": "c0ffee",
-    "commits_by_hand": [],
-    "decision": null,
-    "diff": {
-      "base_commit": "ba5e",
-      "files": [
-        {
-          "added": 10,
-          "deleted": 2,
-          "is_new": true,
-          "path": "src/lib.rs"
-        }
-      ]
-    },
-    "drop_rules": [],
-    "from_file": null,
-    "has_base_commits": false,
-    "held_back_by": [],
-    "id": 1,
-    "if_resumed": {
-      "agent": "fake",
-      "prompt": null,
-      "talks": false
-    },
-    "interactive": false,
-    "issue": null,
-    "issue_change": {
-      "has_new_text": false,
-      "lost_label": false,
-      "state": "open"
-    },
-    "issue_write_failed": null,
-    "kept_output": [],
-    "left_running": [],
-    "limits": [],
-    "logs": [
-      {
-        "ended": true,
-        "name": "the setup",
-        "run": 1,
-        "stderr": "/l/1/setup.stderr",
-        "stdout": "/l/1/setup.stdout",
-        "step": "setup"
-      },
-      {
-        "ended": true,
-        "name": "the agent",
-        "run": 1,
-        "stderr": "/l/1/agent.stderr",
-        "stdout": "/l/1/agent.stdout",
-        "step": "agent"
-      },
-      {
-        "ended": true,
-        "name": "the teardown",
-        "run": 1,
-        "stderr": "/l/1/teardown.stderr",
-        "stdout": "/l/1/teardown.stdout",
-        "step": "teardown"
-      },
-      {
-        "ended": true,
-        "name": "the check-1",
-        "run": 1,
-        "stderr": "/l/1/check-1.stderr",
-        "stdout": "/l/1/check-1.stdout",
-        "step": "check-1"
-      },
-      {
-        "ended": true,
-        "name": "the check-2",
-        "run": 1,
-        "stderr": "/l/1/check-2.stderr",
-        "stdout": "/l/1/check-2.stdout",
-        "step": "check-2"
-      }
-    ],
-    "made_by_setup": [],
-    "needs_you": {
-      "actions": [
-        {
-          "command": "nook task rerun-ci 1",
-          "does": "runs the checks on GitHub again",
-          "goes_on": true,
-          "kind": "rerun_ci"
-        },
-        {
-          "command": "nook task fix 1",
-          "does": "gives the agent what is wrong, with the end of the logs",
-          "goes_on": false,
-          "kind": "fix"
-        },
-        {
-          "command": "nook task resume 1",
-          "does": "lets the agent go on in its conversation",
-          "goes_on": false,
-          "kind": "resume"
-        },
-        {
-          "command": "nook task drop 1",
-          "does": "gives the task up, and keeps its branch",
-          "goes_on": false,
-          "kind": "drop"
-        }
-      ],
-      "causes": [
-        {
-          "detail": "cut off, no result: job 1",
-          "kind": "ci_cut_off",
-          "look_at": [
-            {
-              "files": [
-                "/n/projects/app/logs/7/pull-request/2.log"
-              ],
-              "name": "job 1",
-              "run": null,
-              "type": "log"
-            },
-            {
-              "type": "page",
-              "url": "https://github.com/yournook/app/pull/40"
-            }
-          ],
-          "over_at_ms": null,
-          "text": "CI did not finish"
-        },
-        {
-          "detail": "job 2",
-          "kind": "ci_failed",
-          "look_at": [
-            {
-              "files": [
-                "/n/projects/app/logs/7/pull-request/2.log"
-              ],
-              "name": "job 2",
-              "run": null,
-              "type": "log"
-            },
-            {
-              "type": "page",
-              "url": "https://github.com/yournook/app/pull/40"
-            }
-          ],
-          "over_at_ms": null,
-          "text": "CI failed"
-        }
-      ]
-    },
-    "next_start": null,
-    "priority": "normal",
-    "prompt": null,
-    "pull_request": {
-      "commit": "c0ffee",
-      "number": 40,
-      "title": "Fix it",
-      "url": "https://github.com/yournook/app/pull/40"
-    },
-    "pull_request_status": {
-      "base": "main",
-      "base_commit": "ba5e2",
-      "checks": [
-        {
-          "job": 1,
-          "log": "/n/projects/app/logs/7/pull-request/2.log",
-          "name": "job 1",
-          "outcome": "cut_off",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": 2,
-          "log": "/n/projects/app/logs/7/pull-request/2.log",
-          "name": "job 2",
-          "outcome": "failed",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        }
-      ],
-      "checks_registered": true,
-      "comments": [
-        {
-          "author": "mika",
-          "body": "Why 3?",
-          "by_member": true,
-          "line": 12,
-          "path": "src/lib.rs"
-        },
-        {
-          "author": "noor",
-          "body": "Nice.",
-          "by_member": false,
-          "line": null,
-          "path": null
-        }
-      ],
-      "commit": "c0ffee",
-      "has_more": false,
-      "is_draft": true,
-      "mergeability": {
-        "state": "clean"
-      },
-      "reviews": [],
-      "rules": "needs_approval",
-      "state": "open"
-    },
-    "pull_request_unreachable": null,
-    "pulled": [],
-    "push_failed": null,
-    "reason": "what was recorded",
-    "risk": null,
-    "rule_put_off": null,
-    "runs": 1,
-    "scope": [],
-    "signals": [],
-    "start": null,
-    "start_failed": null,
-    "state": "passed",
-    "stops": 0,
-    "takes_a_comment": false,
-    "turn": null,
-    "unfinished_checks": [],
-    "waiting_check": null,
-    "worktree": "/n/worktrees/app/nook-1",
-    "worktree_now": null
-  },
-  "not_closed": null,
-  "task": {
-    "agent": "fake",
-    "branch": "nook/1",
-    "by_label": false,
-    "checks_passed": null,
-    "commit": "c0ffee",
-    "id": 1,
-    "interactive": false,
-    "issue": null,
-    "issue_change": {
-      "has_new_text": false,
-      "lost_label": false,
-      "state": "open"
-    },
-    "note": null,
-    "previous_state": "verifying",
-    "priority": "normal",
-    "priority_from": "person",
-    "prompt": null,
-    "pull_request": {
-      "commit": "c0ffee",
-      "number": 40,
-      "title": "Fix it",
-      "url": "https://github.com/yournook/app/pull/40"
-    },
-    "pull_request_status": {
-      "base": "main",
-      "base_commit": "ba5e2",
-      "checks": [
-        {
-          "job": 1,
-          "log": "/n/projects/app/logs/7/pull-request/2.log",
-          "name": "job 1",
-          "outcome": "cut_off",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": 2,
-          "log": "/n/projects/app/logs/7/pull-request/2.log",
-          "name": "job 2",
-          "outcome": "failed",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        }
-      ],
-      "checks_registered": true,
-      "comments": [
-        {
-          "author": "mika",
-          "body": "Why 3?",
-          "by_member": true,
-          "line": 12,
-          "path": "src/lib.rs"
-        },
-        {
-          "author": "noor",
-          "body": "Nice.",
-          "by_member": false,
-          "line": null,
-          "path": null
-        }
-      ],
-      "commit": "c0ffee",
-      "has_more": false,
-      "is_draft": true,
-      "mergeability": {
-        "state": "clean"
-      },
-      "reviews": [],
-      "rules": "needs_approval",
-      "state": "open"
-    },
-    "reason": "what was recorded",
-    "run_event": 1,
-    "runs": 1,
-    "state": "passed",
-    "state_event": 4,
-    "state_since_ms": 0,
-    "talks": false,
-    "turn": null,
-    "worktree": "/n/worktrees/app/nook-1"
-  }
-}
-{
-  "details": {
-    "about_earlier": null,
-    "activity": null,
-    "agent": "fake",
-    "agent_prompt": null,
-    "agent_runs": [
-      {
-        "account": null,
-        "added": {
-          "args": [],
-          "sandbox": null,
-          "variables": []
-        },
-        "agent": "fake",
-        "agent_prompt": null,
-        "fix": [],
-        "has_account": false,
-        "issue": null,
-        "last_message": null,
-        "note": null,
-        "operations": {
-          "last_refused": [],
-          "log": null,
-          "refused": 0,
-          "source": "not_started"
-        },
-        "prompt": null,
-        "resumed": false,
-        "run": 1,
-        "session": null
-      }
-    ],
-    "asked": [],
-    "auto_retries": null,
-    "back_in_run": null,
-    "began_again": [],
-    "blocked_by": [],
-    "branch": "nook/1",
-    "by_hand": null,
-    "cannot_resume": null,
-    "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
-    "commit": "c0ffee",
-    "commits_by_hand": [],
-    "decision": null,
-    "diff": {
-      "base_commit": "ba5e",
-      "files": [
-        {
-          "added": 10,
-          "deleted": 2,
-          "is_new": true,
-          "path": "src/lib.rs"
-        }
-      ]
-    },
-    "drop_rules": [],
-    "from_file": null,
-    "has_base_commits": false,
-    "held_back_by": [],
-    "id": 1,
-    "if_resumed": {
-      "agent": "fake",
-      "prompt": null,
-      "talks": false
-    },
-    "interactive": false,
-    "issue": null,
-    "issue_change": {
-      "has_new_text": false,
-      "lost_label": false,
-      "state": "open"
-    },
-    "issue_write_failed": null,
-    "kept_output": [],
-    "left_running": [],
-    "limits": [],
-    "logs": [
-      {
-        "ended": true,
-        "name": "the setup",
-        "run": 1,
-        "stderr": "/l/1/setup.stderr",
-        "stdout": "/l/1/setup.stdout",
-        "step": "setup"
-      },
-      {
-        "ended": true,
-        "name": "the agent",
-        "run": 1,
-        "stderr": "/l/1/agent.stderr",
-        "stdout": "/l/1/agent.stdout",
-        "step": "agent"
-      },
-      {
-        "ended": true,
-        "name": "the teardown",
-        "run": 1,
-        "stderr": "/l/1/teardown.stderr",
-        "stdout": "/l/1/teardown.stdout",
-        "step": "teardown"
-      },
-      {
-        "ended": true,
-        "name": "the check-1",
-        "run": 1,
-        "stderr": "/l/1/check-1.stderr",
-        "stdout": "/l/1/check-1.stdout",
-        "step": "check-1"
-      },
-      {
-        "ended": true,
-        "name": "the check-2",
-        "run": 1,
-        "stderr": "/l/1/check-2.stderr",
-        "stdout": "/l/1/check-2.stdout",
-        "step": "check-2"
-      }
-    ],
-    "made_by_setup": [],
-    "needs_you": {
-      "actions": [
-        {
-          "command": "nook task fix 1",
-          "does": "gives the agent what is wrong, with the end of the logs",
-          "goes_on": true,
-          "kind": "fix"
-        },
-        {
-          "command": "nook task rerun-ci 1",
-          "does": "runs the checks on GitHub again",
-          "goes_on": false,
-          "kind": "rerun_ci"
-        },
-        {
-          "command": "nook task resume 1",
-          "does": "lets the agent go on in its conversation",
-          "goes_on": false,
-          "kind": "resume"
-        },
-        {
-          "command": "nook task drop 1",
-          "does": "gives the task up, and keeps its branch",
-          "goes_on": false,
-          "kind": "drop"
-        }
-      ],
-      "causes": [
-        {
-          "detail": "cut off 2 times, maybe by the code: job 1",
-          "kind": "ci_cut_off",
-          "look_at": [
-            {
-              "files": [
-                "/n/projects/app/logs/7/pull-request/2.log"
-              ],
-              "name": "job 1",
-              "run": null,
-              "type": "log"
-            },
-            {
-              "type": "page",
-              "url": "https://github.com/yournook/app/pull/40"
-            }
-          ],
-          "over_at_ms": null,
-          "text": "CI did not finish"
-        }
-      ]
-    },
-    "next_start": null,
-    "priority": "normal",
-    "prompt": null,
-    "pull_request": {
-      "commit": "c0ffee",
-      "number": 40,
-      "title": "Fix it",
-      "url": "https://github.com/yournook/app/pull/40"
-    },
-    "pull_request_status": {
-      "base": "main",
-      "base_commit": "ba5e2",
-      "checks": [
-        {
-          "job": 1,
-          "job_end": {
-            "cut_off_before": [
-              60
-            ],
-            "how": "cut_off",
-            "run": 1,
-            "seconds": 90,
-            "step": null
-          },
-          "log": "/n/projects/app/logs/7/pull-request/2.log",
-          "name": "job 1",
-          "outcome": "cut_off",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        }
-      ],
-      "checks_registered": true,
-      "comments": [
-        {
-          "author": "mika",
-          "body": "Why 3?",
-          "by_member": true,
-          "line": 12,
-          "path": "src/lib.rs"
-        },
-        {
-          "author": "noor",
-          "body": "Nice.",
-          "by_member": false,
-          "line": null,
-          "path": null
-        }
-      ],
-      "commit": "c0ffee",
-      "has_more": false,
-      "is_draft": true,
-      "mergeability": {
-        "state": "clean"
-      },
-      "reviews": [],
-      "rules": "needs_approval",
-      "state": "open"
-    },
-    "pull_request_unreachable": null,
-    "pulled": [],
-    "push_failed": null,
-    "reason": "what was recorded",
-    "risk": null,
-    "rule_put_off": null,
-    "runs": 1,
-    "scope": [],
-    "signals": [],
-    "start": null,
-    "start_failed": null,
-    "state": "passed",
-    "stops": 0,
-    "takes_a_comment": false,
-    "turn": null,
-    "unfinished_checks": [],
-    "waiting_check": null,
-    "worktree": "/n/worktrees/app/nook-1",
-    "worktree_now": null
-  },
-  "not_closed": null,
-  "task": {
-    "agent": "fake",
-    "branch": "nook/1",
-    "by_label": false,
-    "checks_passed": null,
-    "commit": "c0ffee",
-    "id": 1,
-    "interactive": false,
-    "issue": null,
-    "issue_change": {
-      "has_new_text": false,
-      "lost_label": false,
-      "state": "open"
-    },
-    "note": null,
-    "previous_state": "verifying",
-    "priority": "normal",
-    "priority_from": "person",
-    "prompt": null,
-    "pull_request": {
-      "commit": "c0ffee",
-      "number": 40,
-      "title": "Fix it",
-      "url": "https://github.com/yournook/app/pull/40"
-    },
-    "pull_request_status": {
-      "base": "main",
-      "base_commit": "ba5e2",
-      "checks": [
-        {
-          "job": 1,
-          "job_end": {
-            "cut_off_before": [
-              60
-            ],
-            "how": "cut_off",
-            "run": 1,
-            "seconds": 90,
-            "step": null
-          },
-          "log": "/n/projects/app/logs/7/pull-request/2.log",
-          "name": "job 1",
-          "outcome": "cut_off",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        }
-      ],
-      "checks_registered": true,
-      "comments": [
-        {
-          "author": "mika",
-          "body": "Why 3?",
-          "by_member": true,
-          "line": 12,
-          "path": "src/lib.rs"
-        },
-        {
-          "author": "noor",
-          "body": "Nice.",
-          "by_member": false,
-          "line": null,
-          "path": null
-        }
-      ],
-      "commit": "c0ffee",
-      "has_more": false,
-      "is_draft": true,
-      "mergeability": {
-        "state": "clean"
-      },
-      "reviews": [],
-      "rules": "needs_approval",
-      "state": "open"
-    },
-    "reason": "what was recorded",
-    "run_event": 1,
-    "runs": 1,
-    "state": "passed",
-    "state_event": 4,
-    "state_since_ms": 0,
-    "talks": false,
-    "turn": null,
-    "worktree": "/n/worktrees/app/nook-1"
-  }
-}
-{
-  "details": {
-    "about_earlier": null,
-    "activity": null,
-    "agent": "fake",
-    "agent_prompt": null,
-    "agent_runs": [
-      {
-        "account": null,
-        "added": {
-          "args": [],
-          "sandbox": null,
-          "variables": []
-        },
-        "agent": "fake",
-        "agent_prompt": null,
-        "fix": [],
-        "has_account": false,
-        "issue": null,
-        "last_message": null,
-        "note": null,
-        "operations": {
-          "last_refused": [],
-          "log": null,
-          "refused": 0,
-          "source": "not_started"
-        },
-        "prompt": null,
-        "resumed": false,
-        "run": 1,
-        "session": null
-      }
-    ],
-    "asked": [],
-    "auto_retries": null,
-    "back_in_run": null,
-    "began_again": [],
-    "blocked_by": [],
-    "branch": "nook/1",
-    "by_hand": null,
-    "cannot_resume": null,
-    "checks": [],
-    "ci_reruns": [],
-    "closing_rules": [],
-    "commit": "c0ffee",
-    "commits_by_hand": [],
-    "decision": null,
-    "diff": {
-      "base_commit": "ba5e",
-      "files": [
-        {
-          "added": 10,
-          "deleted": 2,
-          "is_new": true,
-          "path": "src/lib.rs"
-        }
-      ]
-    },
-    "drop_rules": [],
-    "from_file": null,
-    "has_base_commits": false,
-    "held_back_by": [],
-    "id": 1,
-    "if_resumed": {
-      "agent": "fake",
-      "prompt": null,
-      "talks": false
-    },
-    "interactive": false,
-    "issue": null,
-    "issue_change": {
-      "has_new_text": false,
-      "lost_label": false,
-      "state": "open"
-    },
-    "issue_write_failed": null,
-    "kept_output": [],
-    "left_running": [],
-    "limits": [],
-    "logs": [
-      {
-        "ended": true,
-        "name": "the setup",
-        "run": 1,
-        "stderr": "/l/1/setup.stderr",
-        "stdout": "/l/1/setup.stdout",
-        "step": "setup"
-      },
-      {
-        "ended": true,
-        "name": "the agent",
-        "run": 1,
-        "stderr": "/l/1/agent.stderr",
-        "stdout": "/l/1/agent.stdout",
-        "step": "agent"
-      },
-      {
-        "ended": true,
-        "name": "the teardown",
-        "run": 1,
-        "stderr": "/l/1/teardown.stderr",
-        "stdout": "/l/1/teardown.stdout",
-        "step": "teardown"
-      },
-      {
-        "ended": true,
-        "name": "the check-1",
-        "run": 1,
-        "stderr": "/l/1/check-1.stderr",
-        "stdout": "/l/1/check-1.stdout",
-        "step": "check-1"
-      },
-      {
-        "ended": true,
-        "name": "the check-2",
-        "run": 1,
-        "stderr": "/l/1/check-2.stderr",
-        "stdout": "/l/1/check-2.stdout",
-        "step": "check-2"
-      }
-    ],
-    "made_by_setup": [],
-    "needs_you": {
-      "actions": [
-        {
-          "command": "nook task fix 1",
-          "does": "gives the agent what is wrong, with the end of the logs",
-          "goes_on": true,
-          "kind": "fix"
-        },
-        {
-          "command": "nook task rerun-ci 1",
-          "does": "runs the checks on GitHub again",
-          "goes_on": false,
-          "kind": "rerun_ci"
-        },
-        {
-          "command": "nook task resume 1",
-          "does": "lets the agent go on in its conversation",
-          "goes_on": false,
-          "kind": "resume"
-        },
-        {
-          "command": "nook task drop 1",
-          "does": "gives the task up, and keeps its branch",
-          "goes_on": false,
-          "kind": "drop"
-        }
-      ],
-      "causes": [
-        {
-          "detail": "cut off 2 times, maybe by the code: job 2",
-          "kind": "ci_cut_off",
-          "look_at": [
-            {
-              "files": [
-                "/n/projects/app/logs/7/pull-request/2.log"
-              ],
-              "name": "job 1",
-              "run": null,
-              "type": "log"
-            },
-            {
-              "files": [
-                "/n/projects/app/logs/7/pull-request/2.log"
-              ],
-              "name": "job 2",
-              "run": null,
-              "type": "log"
-            },
-            {
-              "type": "page",
-              "url": "https://github.com/yournook/app/pull/40"
-            }
-          ],
-          "over_at_ms": null,
-          "text": "CI did not finish"
-        },
-        {
-          "detail": "cut off, no result: job 1",
-          "kind": "ci_cut_off",
-          "look_at": [
-            {
-              "files": [
-                "/n/projects/app/logs/7/pull-request/2.log"
-              ],
-              "name": "job 1",
-              "run": null,
-              "type": "log"
-            },
-            {
-              "files": [
-                "/n/projects/app/logs/7/pull-request/2.log"
-              ],
-              "name": "job 2",
-              "run": null,
-              "type": "log"
-            },
-            {
-              "type": "page",
-              "url": "https://github.com/yournook/app/pull/40"
-            }
-          ],
-          "over_at_ms": null,
-          "text": "CI did not finish"
-        }
-      ]
-    },
-    "next_start": null,
-    "priority": "normal",
-    "prompt": null,
-    "pull_request": {
-      "commit": "c0ffee",
-      "number": 40,
-      "title": "Fix it",
-      "url": "https://github.com/yournook/app/pull/40"
-    },
-    "pull_request_status": {
-      "base": "main",
-      "base_commit": "ba5e2",
-      "checks": [
-        {
-          "job": 1,
-          "log": "/n/projects/app/logs/7/pull-request/2.log",
-          "name": "job 1",
-          "outcome": "cut_off",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": 2,
-          "job_end": {
-            "cut_off_before": [
-              60
-            ],
-            "how": "cut_off",
-            "run": 1,
-            "seconds": 90,
-            "step": null
-          },
-          "log": "/n/projects/app/logs/7/pull-request/2.log",
-          "name": "job 2",
-          "outcome": "cut_off",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        }
-      ],
-      "checks_registered": true,
-      "comments": [
-        {
-          "author": "mika",
-          "body": "Why 3?",
-          "by_member": true,
-          "line": 12,
-          "path": "src/lib.rs"
-        },
-        {
-          "author": "noor",
-          "body": "Nice.",
-          "by_member": false,
-          "line": null,
-          "path": null
-        }
-      ],
-      "commit": "c0ffee",
-      "has_more": false,
-      "is_draft": true,
-      "mergeability": {
-        "state": "clean"
-      },
-      "reviews": [],
-      "rules": "needs_approval",
-      "state": "open"
-    },
-    "pull_request_unreachable": null,
-    "pulled": [],
-    "push_failed": null,
-    "reason": "what was recorded",
-    "risk": null,
-    "rule_put_off": null,
-    "runs": 1,
-    "scope": [],
-    "signals": [],
-    "start": null,
-    "start_failed": null,
-    "state": "passed",
-    "stops": 0,
-    "takes_a_comment": false,
-    "turn": null,
-    "unfinished_checks": [],
-    "waiting_check": null,
-    "worktree": "/n/worktrees/app/nook-1",
-    "worktree_now": null
-  },
-  "not_closed": null,
-  "task": {
-    "agent": "fake",
-    "branch": "nook/1",
-    "by_label": false,
-    "checks_passed": null,
-    "commit": "c0ffee",
-    "id": 1,
-    "interactive": false,
-    "issue": null,
-    "issue_change": {
-      "has_new_text": false,
-      "lost_label": false,
-      "state": "open"
-    },
-    "note": null,
-    "previous_state": "verifying",
-    "priority": "normal",
-    "priority_from": "person",
-    "prompt": null,
-    "pull_request": {
-      "commit": "c0ffee",
-      "number": 40,
-      "title": "Fix it",
-      "url": "https://github.com/yournook/app/pull/40"
-    },
-    "pull_request_status": {
-      "base": "main",
-      "base_commit": "ba5e2",
-      "checks": [
-        {
-          "job": 1,
-          "log": "/n/projects/app/logs/7/pull-request/2.log",
-          "name": "job 1",
-          "outcome": "cut_off",
-          "url": "https://github.com/yournook/app/actions/runs/1/job/2"
-        },
-        {
-          "job": 2,
-          "job_end": {
-            "cut_off_before": [
-              60
-            ],
-            "how": "cut_off",
-            "run": 1,
-            "seconds": 90,
-            "step": null
-          },
-          "log": "/n/projects/app/logs/7/pull-request/2.log",
-          "name": "job 2",
-          "outcome": "cut_off",
           "url": "https://github.com/yournook/app/actions/runs/1/job/2"
         }
       ],

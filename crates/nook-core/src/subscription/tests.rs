@@ -183,10 +183,8 @@ fn move_to(store: &mut EventStore, id: TaskId, to: TaskState, interactive: Optio
         unused: None,
         failure: None,
         auto_retry: false,
-        rule: None,
         limit_step: None,
         stopped_by: None,
-        branch_unread: false,
     };
     // Moving a closed task back may find its branch taken.
     let _ = store.change_state(id, change);
@@ -211,10 +209,8 @@ fn go_back(store: &mut EventStore, id: TaskId) {
         unused: None,
         failure: None,
         auto_retry: false,
-        rule: None,
         limit_step: None,
         stopped_by: None,
-        branch_unread: false,
     };
     // As for any other move.
     let _ = store.change_state(id, change);
@@ -251,10 +247,8 @@ fn decide(store: &mut EventStore, id: TaskId) {
         unused: None,
         failure: None,
         auto_retry: false,
-        rule: None,
         limit_step: None,
         stopped_by: None,
-        branch_unread: false,
     };
     // As for any other move.
     let _ = store.change_state(id, change);

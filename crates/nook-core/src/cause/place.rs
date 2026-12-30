@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use super::CauseKind;
 use crate::event::{Signal, SignalKind, Subject};
 use crate::fix;
-use crate::pull_request::PullRequestCheck;
+use crate::pull_request::{PullRequestCheck, PullRequestCheckOutcome};
 use crate::status::{CheckReport, StepLog, TaskDetails};
 use crate::task::history::History;
 use crate::task_log::{self, Step};
@@ -115,11 +115,9 @@ pub(super) fn of(cause: CauseKind, details: &TaskDetails, runs: &Runs) -> Vec<Pl
         | CauseKind::PushFailed => page().collect(),
         CauseKind::NotClosed => [worktree()].into_iter().chain(page()).collect(),
         CauseKind::CiFailed => {
-            let checks = checks(details, |check| check.outcome.counts_as_failed());
-            checks.into_iter().chain(page()).collect()
-        }
-        CauseKind::CiCutOff => {
-            let checks = checks(details, |check| check.times_cut_off() > 0);
+            let checks = checks(details, |check| {
+                check.outcome == PullRequestCheckOutcome::Failed
+            });
             checks.into_iter().chain(page()).collect()
         }
         // The words say all: it is about other tasks, or about something that never began.

@@ -128,8 +128,6 @@ pub enum By {
     User,
     /// Nook, by itself.
     Nook,
-    /// Who wrote a comment on its closed pull request.
-    Comment,
 }
 
 impl What {
@@ -235,8 +233,6 @@ pub(crate) struct Reader {
     anew_because: Option<String>,
     /// Whether the user started the last run with the first prompt, which an agent may have already.
     has_first: bool,
-    /// The comment because of which the last run started.
-    comment: Option<String>,
 }
 
 impl Reader {
@@ -254,7 +250,6 @@ impl Reader {
             by_nook: None,
             anew_because: None,
             has_first: false,
-            comment: None,
         }
     }
 
@@ -350,14 +345,11 @@ impl Reader {
             | Event::StartFound(_)
             | Event::ChangesTaken(_)
             | Event::UpdateConflicted(_)
-            | Event::ChecksRunAgain(_)
-            | Event::ChecksNotRunAgain(_)
             | Event::AccountTaken(_)
             | Event::Replanned(_)
             | Event::TaskCreated(_)
             | Event::PromptAdded(_)
             | Event::PromptChanged(_)
-            | Event::NotDropped(_)
             | Event::BranchLeft(_)
             | Event::CommitsFound(_) => {}
         }
@@ -493,8 +485,6 @@ impl Reader {
     fn begin_run(&mut self, change: &StateChanged) {
         (self.by_nook, self.anew_because) = (None, None);
         self.has_opening = change.is_by_nook() || change.starts_conversation();
-        let comment = change.rule.as_ref().and_then(|rule| rule.comment.as_ref());
-        self.comment = comment.and_then(|comment| comment.reason.clone());
         // A conversation has the last text again, without a word of the user. A start by Nook has none.
         let retry = { change.retry.as_ref() }.filter(|_| !change.starts_conversation());
         let asked = retry.and_then(|retry| retry.prompt.as_deref());
@@ -542,11 +532,7 @@ impl Reader {
                 text.to_owned()
             }
         });
-        let parts: Vec<_> = { logs.into_iter() }
-            .chain(rejected)
-            .chain(self.comment.clone())
-            .chain(texts)
-            .collect();
+        let parts: Vec<_> = { logs.into_iter() }.chain(rejected).chain(texts).collect();
         (!parts.is_empty()).then(|| short(&parts.join("; "), TOLD))
     }
 
@@ -625,9 +611,6 @@ fn began(change: &StateChanged, after: &Task, is_update: bool, taken: Option<Str
             OVER_BUT_ANEW
         };
         return (goes_on, Some(By::Nook), Some(reason.to_owned()));
-    }
-    if change.rule.is_some() {
-        return (What::Retried, Some(By::Comment), recorded);
     }
     if is_update {
         // The reason says who wanted it.

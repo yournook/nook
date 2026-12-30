@@ -37,4 +37,3 @@ The window is the terminal of the program. Every key and everything you paste go
 - **If the daemon stops,** the window says that there is no way to the lead, and what you type then does not reach it. The lead ends with the daemon, and `i` starts it again.
 - **What you type before the lead is there does nothing,** and `esc` goes back. The same holds for the rest of what you type if the program ends meanwhile. After a pause of a second, the keys are those of the table above.
 - **If the project is removed,** the window closes, and the last row says why.
-`c` ends the conversation at once, also if the lead works, and does not ask before. The next one begins without what was said. Nothing is deleted. If the project or the group is not in Nook anymore, the notes name the directory that keeps what was on the screen. [`nook lead list`](../lead.md#earlier-conversations) lists all of them, and `nook lead log` prints what was on the screen in one.

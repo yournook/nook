@@ -53,7 +53,6 @@ impl Scheduler {
                 // It keeps the issues, also before the first task.
                 store: this.0.stores.create(&project)?,
                 log_tries: &mut HashMap::new(),
-                to_follow: Vec::new(),
             };
             let mut touched = BTreeSet::new();
             // The texts of new issues come one round later, some at a time. The limit is for

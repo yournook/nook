@@ -15,7 +15,7 @@ use crate::by_hand::left;
 use crate::lock::ProjectLock;
 use crate::next_start::NextStart;
 use crate::recovery::kept::StopOf;
-use crate::scheduler::by_hand::{Noted, is_same_wait};
+use crate::scheduler::by_hand::is_same_wait;
 
 /// Nook retries a task once, whatever failed. Only one task runs at a time.
 fn retrying(settings: &str) -> App {
@@ -481,24 +481,11 @@ async fn a_person_can_reject_a_task_whose_repository_hangs() {
     let reject = Verdict::Rejected {
         reason: "wrong".to_owned(),
     };
-    let decided = timeout(DEADLINE, app.decide(task.id, reject)).await;
-    let decided = decided.expect("it gives up the look").unwrap();
+    let decided = { &app.scheduler }.decide(app.project.clone(), task.id, None, reject);
+    let decided = timeout(DEADLINE, decided).await;
+    let (decided, _) = decided.expect("it does not wait for the branch").unwrap();
     assert_eq!(decided.state, TaskState::Failed);
-    let last = app.events(task.id).pop();
-    assert!(matches!(last, Some(Event::StateChanged(change)) if change.branch_unread));
-    hangs.until_read().await;
-    hangs.answers();
-}
-
-#[test]
-fn a_run_that_is_not_over_says_nothing_about_the_branch() {
-    for (noted, tells) in [
-        (Noted::Yes, true),
-        (Noted::WithoutBase, true),
-        (Noted::NotOver, false),
-    ] {
-        assert_eq!(noted.tells(), tells, "{noted:?}");
-    }
+    drop(hangs);
 }
 
 /// Each project needs `running`, so a disk that does not answer would stop all of them.

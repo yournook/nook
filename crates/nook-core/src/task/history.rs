@@ -4,7 +4,7 @@
 //! of a task say is here: its details, what another run starts from, and what a change is
 //! compared with. This is the only place that takes it out of the events.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use nook_shell::Rules;
@@ -16,16 +16,15 @@ use crate::check::EarlierChecks;
 use crate::config::{Agent, Worktree};
 use crate::earlier::event::UpdateConflict;
 use crate::event::{
-    AccountUsed, AgentNote, AgentUnheard, BranchLeft, BuiltOn, CheckResult, ChecksNotRunAgain,
-    CommitsFound, ConfigRecorded, Decision, DiffSummary, Event, IssueOpened, PlannedCheck,
-    ProcessGroupStarted, ProcessesLeft, RecordedEvent, RefChange, RefsChanged, Replanned, Risk,
-    SessionReported, Signal, StateChanged, TaskCreated, Update, Verdict, WorktreePrepared,
+    AccountUsed, AgentNote, AgentUnheard, BranchLeft, BuiltOn, CheckResult, CommitsFound,
+    ConfigRecorded, Decision, DiffSummary, Event, IssueOpened, PlannedCheck, ProcessGroupStarted,
+    ProcessesLeft, RecordedEvent, RefChange, RefsChanged, Replanned, Risk, SessionReported, Signal,
+    StateChanged, TaskCreated, Update, Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
-use crate::pull_request::{CiRerun, RuleReport};
 use crate::requests::{AskedBy, AskedPart, Requests};
 use crate::resume::undelivered::Undelivered;
 use crate::resume::{Conversation, Conversations};
@@ -36,14 +35,7 @@ use crate::task_git::sparse::staged::Expected;
 use crate::task_log;
 use crate::transition::Trigger;
 
-/// The most runs that begin by themselves to take over a commit if all of them end before its gates.
-const MOST_WITHOUT_GATES: u32 = 3;
-
 /// What was recorded about the runs of a task, up to the one that its events end in.
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each one is a fact of its own"
-)]
 #[derive(Debug, Default)]
 pub(crate) struct History {
     /// The last event of the task that is in it.
@@ -126,14 +118,6 @@ pub(crate) struct History {
     pub(crate) by_hand: Option<ByHand>,
     /// The commits that the run takes over, until they are recorded or the run has ended.
     pub(crate) taken: Option<ByHand>,
-    /// The commits that were recorded, and those for which only a person begins another run, see
-    /// [`Self::end_take_over`] and [`Self::leave_to_person`]. A push of one of them starts no gates.
-    pub(crate) had_gates: HashSet<String>,
-    /// Whether the last change was a decision of a person while [the branch could not be
-    /// read](StateChanged::branch_unread), and nothing was found there since.
-    branch_unread: bool,
-    /// How many runs that took over a commit ended before they recorded it.
-    without_gates: HashMap<String, u32>,
     /// What was said first about who made a commit, by its hash.
     pub(crate) made_by: HashMap<String, CommitBy>,
     /// The commits with which a run went on and that a person made, or of which Nook cannot tell
@@ -165,10 +149,6 @@ pub(crate) struct History {
     /// Whether the user let the agent do the task again after its last pull request, which
     /// was closed. The result may then go to another one without asking again.
     pub(crate) replaces_closed: bool,
-    /// Each time that somebody had the checks of the pull request run again, oldest first.
-    pub(crate) ci_reruns: Vec<CiRerun>,
-    /// What the rules did about a closed pull request, oldest first.
-    pub(crate) closing_rules: Vec<RuleReport>,
     conversations: Conversations,
     /// What the user wrote that no agent got yet. The next one gets it, whatever starts it.
     pub(crate) undelivered: Undelivered,
@@ -208,9 +188,6 @@ pub(crate) struct Run {
     restarts: u32,
     /// Why they did the last time.
     restarted: Option<String>,
-    /// Whether it began by taking over commits that were all by a person, when nothing of an earlier
-    /// run ran anymore. It has only gates.
-    checks_a_person: bool,
     /// Whether its checks have begun, also if they were interrupted since. Its setup is over then.
     pub(crate) is_set_up: bool,
     /// Whether Nook asked its agent to solve a conflict with the base branch before the gates.
@@ -377,14 +354,6 @@ impl History {
     /// Takes in the next event of the task.
     pub(crate) fn take(&mut self, recorded: RecordedEvent) {
         self.as_of = recorded.seq;
-        if let Event::ChecksRunAgain(asked) = &recorded.event {
-            self.ci_reruns.push(CiRerun {
-                asked: asked.clone(),
-                asked_at: recorded.recorded_at,
-                refused: None,
-            });
-        }
-        self.closing_rules.extend(RuleReport::of(&recorded));
         self.apply(recorded.event);
     }
 
@@ -461,11 +430,7 @@ impl History {
             Event::SignalsFound(signals) => self.found.signals = signals.signals,
             Event::PullRequestRecorded(_) => self.replaces_closed = false,
             Event::PullRequestObserved(status) => self.bases.add(status.base_commit),
-            Event::ChecksNotRunAgain(refused) => self.refuse_rerun(refused),
-            // `read` takes the first two in, with their times.
-            Event::ChecksRunAgain(_)
-            | Event::NotDropped(_)
-            | Event::CheckWaiting(_)
+            Event::CheckWaiting(_)
             | Event::PullRequestUnreachable(_)
             | Event::PushFailed(_)
             | Event::IssueChanged(_)
@@ -499,7 +464,6 @@ impl History {
 
     fn record_commit(&mut self, commit: String) {
         self.agent_left = None;
-        self.had_gates.insert(commit.clone());
         self.last_commit = Some(commit.clone());
         self.found.commit = Some(commit);
         self.taken = None;
@@ -513,32 +477,6 @@ impl History {
         self.by_hand = Some(taken);
     }
 
-    /// The run has ended. If it still takes a commit over, that had no gate. What stopped the run can
-    /// be over soon, so a push of the commit may start another one, unless that `is_left_to_person` or
-    /// too many ended like this.
-    fn end_take_over(&mut self, is_left_to_person: bool) {
-        let Some(taken) = self.taken.take() else {
-            return;
-        };
-        let runs = self.without_gates.entry(taken.commit.clone()).or_default();
-        *runs += 1;
-        if *runs == MOST_WITHOUT_GATES || is_left_to_person {
-            self.had_gates.insert(taken.commit);
-        }
-    }
-
-    /// If a person makes this `change` of a task that has ended, such as a rejection or the start of
-    /// an agent, they decide about it later than about the push of a commit that was found before. So
-    /// only they begin the gates of that commit.
-    fn leave_to_person(&mut self, change: &StateChanged) {
-        // A run that takes the commit over is no decision against it.
-        let decides = change.from.is_finished() && self.taken.is_none() && !change.is_by_nook();
-        if let Some(found) = self.by_hand.as_ref().filter(|_| decides) {
-            self.had_gates.insert(found.commit.clone());
-        }
-        self.branch_unread = change.branch_unread;
-    }
-
     /// Takes in what the branch has besides the recorded commit.
     fn find_commits(&mut self, found: CommitsFound) {
         if let Some(by_hand) = found.by_hand.as_deref().filter(|_| !found.without_base) {
@@ -546,11 +484,6 @@ impl History {
         }
         self.commits_by_hand = found.kept;
         self.by_hand = found.by_hand.map(|it| *it);
-        if let Some(found) = self.by_hand.as_ref().filter(|_| self.branch_unread) {
-            // It can have been there when the person decided.
-            self.had_gates.insert(found.commit.clone());
-            self.branch_unread = false;
-        }
     }
 
     /// Takes in who made the commits that were `found`. What was said first stays.
@@ -612,13 +545,6 @@ impl History {
         let merges = offered.chain(self.bases.named());
         Expected {
             merges: merges.cloned().collect(),
-        }
-    }
-
-    /// Takes in what GitHub refused of the last time that checks were to run again.
-    fn refuse_rerun(&mut self, refused: ChecksNotRunAgain) {
-        if let Some(last) = self.ci_reruns.last_mut() {
-            last.refused = Some(refused);
         }
     }
 
@@ -742,7 +668,6 @@ impl History {
 
     fn change_state(&mut self, mut change: StateChanged) {
         self.stops += u32::from(change.is_stop());
-        self.leave_to_person(&change);
         if change.starts_run() {
             self.start_run(&change);
         }
@@ -805,7 +730,7 @@ impl History {
         } else if change.to.is_finished() && !change.from.is_finished() {
             // Only the run that it started brings it in.
             self.update = None;
-            self.end_take_over(change.leaves_pushes_to_person());
+            self.taken = None;
         }
         if change.decision.is_some() {
             self.found.decision.clone_from(&change.decision);
@@ -879,14 +804,6 @@ impl History {
     /// Whether an agent of the last run has started, also if its conversation was gone.
     pub(crate) fn agent_started(&self) -> bool {
         self.runs.last().is_some_and(|run| run.agent_started)
-    }
-
-    /// Whether the last run had only gates, on commits that were all by a person, and its end does not
-    /// [leave what was pushed while it ran to a person](StateChanged::leaves_pushes_to_person).
-    pub(crate) fn checked_a_person(&self) -> bool {
-        let stopped = self.stopped.as_ref();
-        let is_left = stopped.is_some_and(|it| it.change.leaves_pushes_to_person());
-        !is_left && self.runs.last().is_some_and(|run| run.checks_a_person)
     }
 
     /// Whether the last run is the one in which Nook asked the agent to solve a conflict with the base
@@ -979,9 +896,6 @@ impl History {
             resumes: change.resumes,
             or_anew: change.or_anew,
             tells_all: change.starts_conversation() || change.is_by_nook(),
-            // Who made a commit was perhaps said before a later agent ran.
-            checks_a_person: { self.taken.as_ref() }.is_some_and(|taken| !taken.needs_a_yes())
-                && self.left.as_ref().is_some_and(|left| left.is_quiet),
             ..Run::default()
         });
         let run = self.run();

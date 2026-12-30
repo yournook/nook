@@ -54,42 +54,13 @@ const UNFINISHED: [(&str, &str); 7] = [
 /// How long the name of a commit is, with SHA-1 and with SHA-256.
 const HASH_LENGTHS: [usize; 2] = [40, 64];
 
-/// The commits that only `git_dir`, that of a worktree, names, without those to which another one of
-/// them leads. Nothing else of the repository `common_dir` leads to them, and neither did its
-/// `branch` at any time.
-///
-/// # Errors
-///
-/// Fails if git fails, and if a ref or a reflog cannot be read, which Git leaves out silently. A
-/// [damaged](Notes::damaged) note is [`Error::Refused`], which names those commits too.
-pub(super) fn only_in(
-    git_dir: &Path,
-    common_dir: &Path,
-    branch: &str,
-) -> Result<Vec<String>, Error> {
-    read_if_exists(&common_dir.join("logs/refs/heads").join(branch))?;
-    let notes = Notes::read(
-        &[&PUT_ASIDE[..], &[ORIG_HEAD]].concat(),
-        git_dir,
-        common_dir,
-    )?;
-    let in_worktree = |args: &[&str]| git(git_dir, args).env("GIT_DIR", git_dir);
-    let lost = once_at(in_worktree, &format!("refs/heads/{branch}"))
-        .and_then(|stay| named_only_in(git_dir, common_dir, notes.commits, stay));
-    match notes.damaged {
-        Some(file) => Err(damaged(&file, common_dir, lost)),
-        None => lost,
-    }
-}
-
 /// The commits that `git_dir` names, with those that it `noted`, and to which no ref of the
-/// repository `common_dir` leads, nor `stay`, more arguments of `git rev-list`. Whoever keeps these
-/// keeps all: a commit to which another one of them leads is left out, however many there are.
+/// repository `common_dir` leads, nor the reflog of a branch, which stays. Whoever keeps these keeps
+/// all: a commit to which another one of them leads is left out, however many there are.
 fn named_only_in(
     git_dir: &Path,
     common_dir: &Path,
     noted: BTreeSet<String>,
-    stay: impl IntoIterator<Item = String>,
 ) -> Result<Vec<String>, Error> {
     // Where the refs and the reflogs are, in the one format or in the other.
     for names in ["logs", "refs", "reftable"] {
@@ -106,8 +77,8 @@ fn named_only_in(
     // Each line has the commit, and then those of its children that are lost too.
     let lost = ["rev-list", "--children"];
     let lost = git(common_dir, lost).env("GIT_DIR", common_dir).args(named);
-    let lost = lost.args(["--not", "--single-worktree", "--all"]);
-    let lost = lost.args(stay).text()?;
+    let lost = lost.args(["--not", "--single-worktree", "--all", "--reflog"]);
+    let lost = lost.text()?;
     let newest = lost.lines().filter(|line| !line.contains(' '));
     Ok(newest.map(str::to_owned).collect())
 }
@@ -141,8 +112,7 @@ pub(super) fn put_aside(git_dir: &Path, common_dir: &Path) -> Result<Option<Stri
         let mut noted = aside.commits;
         let lost = Notes::read(&[ORIG_HEAD], git_dir, common_dir).and_then(|other| {
             noted.extend(other.commits);
-            // The reflog of each branch stays.
-            named_only_in(git_dir, common_dir, noted, ["--reflog".to_owned()])
+            named_only_in(git_dir, common_dir, noted)
         });
         return Err(damaged(&file, common_dir, lost));
     }

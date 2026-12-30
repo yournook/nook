@@ -50,8 +50,6 @@ pub enum ActionKind {
     MoreTime,
     /// Brings in the last changes of the earlier tasks.
     Update,
-    /// Runs the checks on GitHub again.
-    RerunCi,
     /// Pushes the task, and opens a pull request if none is open.
     OpenPullRequest,
     /// Takes something away from what the task waits for.
@@ -182,7 +180,6 @@ fn is_accepted(kind: ActionKind, task: &Task, by: &Accepted, details: &TaskDetai
         ActionKind::Update => {
             by.update_waits_for.is_empty() && has_to_update(task, by) && is_as_recorded
         }
-        ActionKind::RerunCi => task.checks_to_run_again().is_ok(),
         ActionKind::OpenPullRequest => {
             task.commit_to_push().is_ok() && task.too_early().is_none() && is_as_recorded
         }
@@ -291,8 +288,8 @@ pub(super) fn for_causes(
 /// What helps for `cause`, the best first, whether or not it is accepted now.
 fn best_for(cause: CauseKind, task: &Task, details: &TaskDetails) -> Vec<ActionKind> {
     use ActionKind::{
-        Approve, Attach, Clean, Drop, Fix, MoreTime, OpenPullRequest, Recheck, Reject, RerunCi,
-        Resume, Retry, Update,
+        Approve, Attach, Clean, Drop, Fix, MoreTime, OpenPullRequest, Recheck, Reject, Resume,
+        Retry, Update,
     };
     match cause {
         // The rest of what helps names other tasks.
@@ -335,11 +332,8 @@ fn best_for(cause: CauseKind, task: &Task, details: &TaskDetails) -> Vec<ActionK
         CauseKind::NotClosed => vec![Clean, Drop],
         CauseKind::UpdateConflict
         | CauseKind::PullRequestConflict
-        | CauseKind::ChangesRequested => vec![Fix, Resume, Drop],
-        CauseKind::CiFailed | CauseKind::CiCutOff if task.runs_ci_again_first() => {
-            vec![RerunCi, Fix, Resume, Drop]
-        }
-        CauseKind::CiFailed | CauseKind::CiCutOff => vec![Fix, RerunCi, Resume, Drop],
+        | CauseKind::ChangesRequested
+        | CauseKind::CiFailed => vec![Fix, Resume, Drop],
         CauseKind::PushFailed => vec![OpenPullRequest, Drop],
     }
 }
@@ -356,7 +350,6 @@ fn command(kind: ActionKind, id: TaskId) -> Option<String> {
         ActionKind::Recheck => format!("recheck {id}"),
         ActionKind::MoreTime => format!("recheck {id} --more-time"),
         ActionKind::Update => format!("update {id}"),
-        ActionKind::RerunCi => format!("rerun-ci {id}"),
         ActionKind::OpenPullRequest => format!("pr {id}"),
         ActionKind::Clean => format!("clean {id}"),
         ActionKind::Drop => format!("drop {id}"),
@@ -374,10 +367,7 @@ fn command(kind: ActionKind, id: TaskId) -> Option<String> {
 fn fix_does(causes: &[CauseKind]) -> &'static str {
     const WITH_LOGS: &str = "gives the agent what is wrong, with the end of the logs";
     let each = causes.iter().filter_map(|cause| match cause {
-        CauseKind::GateFailed
-        | CauseKind::GateTimedOut
-        | CauseKind::CiFailed
-        | CauseKind::CiCutOff => Some(WITH_LOGS),
+        CauseKind::GateFailed | CauseKind::GateTimedOut | CauseKind::CiFailed => Some(WITH_LOGS),
         CauseKind::ChangesRequested => Some("gives the review to the agent"),
         CauseKind::PullRequestConflict => Some("lets the agent merge the base branch"),
         // A review names a fix only after an update that found a conflict.
@@ -416,7 +406,6 @@ fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &Task
         (ActionKind::Recheck, _) => "runs the gates again, without the agent",
         (ActionKind::MoreTime, _) => "runs the gates that ran out of time again, with more of it",
         (ActionKind::Update, _) => "brings the changes in and runs the gates again",
-        (ActionKind::RerunCi, _) => "runs the checks on GitHub again",
         (ActionKind::OpenPullRequest, CauseKind::PushFailed) => "tries the push again",
         (ActionKind::OpenPullRequest, _) => "opens a new pull request",
         (ActionKind::Clean, CauseKind::NotClosed) => "tries at once to close the task",

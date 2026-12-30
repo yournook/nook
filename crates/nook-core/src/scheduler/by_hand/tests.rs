@@ -27,7 +27,6 @@ use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
 mod in_between;
-mod pushed;
 
 /// The first line of the prompt of a task is what its agent runs, because Nook adds more. The gate
 /// `test` fails if there is a file `broken`, and holds if there is a file `slow`. `look` asks a

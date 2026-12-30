@@ -22,7 +22,6 @@ use crate::limit::GateLimit;
 use crate::limit_wait::LimitStep;
 use crate::next_start::StartReason;
 use crate::protocol::samples::fix::sample_faults;
-use crate::pull_request::closing::samples::sample_retry;
 use crate::queue::Priority;
 use crate::resume::ask;
 use crate::start::event::samples::sample_conflict;
@@ -649,19 +648,11 @@ fn a_start_says_who_wanted_it() {
         (new(Trigger::Talk), "Talked [User]: by you"),
         (
             StateChanged {
-                retry: fix.clone(),
+                retry: fix,
                 ..new(Trigger::Fix)
             },
             "Fixing [User]: by you: gate did not pass: lint, conflict with the last changes of \
              task 5 and task 6",
-        ),
-        (
-            StateChanged {
-                retry: fix,
-                rule: Some(Box::new(sample_retry(None))),
-                ..new(Trigger::Fix)
-            },
-            "Retried [Comment]: the recorded reason",
         ),
         (
             limit_over,
@@ -1231,22 +1222,6 @@ fn a_text_that_was_written_twice_is_told_once() {
 }
 
 #[test]
-fn a_comment_is_told_only_in_the_run_that_it_started() {
-    let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
-    told.changes(StateChanged {
-        retry: retry(Some("what Nook made of it")).map(|retry| Retry {
-            fix: sample_faults(),
-            ..retry
-        }),
-        rule: Some(Box::new(sample_retry(Some("keep the old name")))),
-        ..told.change(Trigger::Fix, "why")
-    });
-    told.fire(Trigger::PreparationFailed, "the setup failed");
-    let expected = [None, Some("rename it".to_owned())];
-    assert_eq!(told_twice(told), expected);
-}
-
-#[test]
 fn an_agent_that_begins_anew_in_the_same_run_is_told_it_instead() {
     let mut told = retried(Some("rename it"));
     told.prompted("rename it");
@@ -1369,19 +1344,6 @@ fn what_nook_wrote_is_not_shown_as_a_text_of_the_user() {
         ..change
     };
     assert_eq!(told_after(fix, Trigger::Fix), [None]);
-    // Only what the comment says is from a person.
-    let comment = |change: StateChanged| StateChanged {
-        retry: retry(Some("some text")).map(|retry| Retry {
-            fix: sample_faults(),
-            ..retry
-        }),
-        rule: Some(Box::new(sample_retry(Some("keep the old name")))),
-        ..change
-    };
-    assert_eq!(
-        told_after(comment, Trigger::Fix),
-        some(&["keep the old name"])
-    );
 }
 
 #[test]

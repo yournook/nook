@@ -1,12 +1,12 @@
- nook app  ? help                             2 need you  1/1 running  2 queued
+ nook app  ? help                                       2 need you  1/4 running
  Needs you 2
- ▌? 15 ─ #47 Delete accounts never confi… PR #40 was closed, and Nook could… 1m
-  ? 13 ─ #47 Delete accounts never confi… PR #40 was closed, and Nook could… 1m
+ ▌? 13 ─ #47 Delete accounts never confi… its pull request was closed, so y… 1m
+  ? 12 ─ #47 Delete accounts never confi… its pull request was closed, so y… 1m
  Working 1
-  ⠋  2  Task number 2                     the agent works · 2 wait for this  1m
- Queued 2
-  · 12 ─ #47 Delete accounts never confi… after task 2 · PR #40 was closed,… 1m
-  · 14 ─ #47 Delete accounts never confi… the only slot is in use · PR #40 … 1m
+  ⠋  2  Task number 2                     the agent works · 1 waits for this 1m
+
+
+
 
 
 
@@ -23,15 +23,12 @@
 
   space keys   enter open   i talk…   C change   E edit   n new   o task
 --- looks
-kjjjjklllkmsmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkogoggggogggokeeekeeeeeeekkekeeeeeek
-.qqqqq.qqq.c....................................................................
-mrsmffmimfffmnnnnnnmnnnnnnnnmnnnnnmnnnnnnmrrmrrrmrrrmrrrrrrrmrrrmrrrrmrrrrrrmffm
-..q.cc.h.ccc.bbbbbb.bbbbbbbb.bbbbb.bbbbbb.pp.ppp.ppp.ppppppp.ppp.pppp.pppppp.cc.
+jiiiijkkkjlrlllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnfnffffnfffnjdddjdddddddj
+.ppppp.ppp.c....................................................................
+lqrleelhleeelmmmmmmlmmmmmmmmlmmmmmlmmmmmmlqqqlqqqqlqqqqqqqlqqqlqqqqqqqlqqlqqleel
+..p.cc.g.ccc.bbbbbb.bbbbbbbb.bbbbb.bbbbbb.ooo.oooo.ooooooo.ooo.ooooooo.oo.oo.cc.
 .aaaaaaa.c......................................................................
-..a..c....................................ccc.ccccc.ccccc.c.c.cccc.ccc.cccc..cc.
-.dddddd.c.......................................................................
-..d.cc.h.ccc..............................ccccc.cccc.c.c.cc.ccc.ccc.cccccccc.cc.
-..d.cc.h.ccc..............................ccc.cccc.cccc.cc.cc.ccc.c.cc.ccc.c.cc.
+..a..c....................................ccc.ccccc.ccccc.c.c.ccccc.ccc.cccc.cc.
 ................................................................................
 ................................................................................
 ................................................................................
@@ -46,24 +43,26 @@ mrsmffmimfffmnnnnnnmnnnnnnnnmnnnnnmnnnnnnmrrmrrrmrrrmrrrrrrrmrrrmrrrrmrrrrrrmffm
 ................................................................................
 ................................................................................
 ................................................................................
-kmsssssmmmmmmkmsssssmmmmmmkmsmmmmmmmkmsmmmmmmmmkmsmmmmmmkmsmmmmmkmsmmmmmmkkkkkkk
+................................................................................
+................................................................................
+................................................................................
+jlrrrrrlllllljlrrrrrlllllljlrllllllljlrlllllllljlrlllllljlrllllljlrlllllljjjjjjj
 
 a blue bold
 b bold
 c dim
-d dim bold
-e dim on panel
-f dim on surface
-g ink on yellow bold
-h line
-i line on surface
-j mauve on panel bold
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p yellow
-q yellow bold
-r yellow on surface
-s yellow on surface bold
+d dim on panel
+e dim on surface
+f ink on yellow bold
+g line
+h line on surface
+i mauve on panel bold
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o yellow
+p yellow bold
+q yellow on surface
+r yellow on surface bold

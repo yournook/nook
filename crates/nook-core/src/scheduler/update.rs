@@ -98,7 +98,6 @@ impl Scheduler {
             let again = Again {
                 reason: reason.to_owned(),
                 runs: Runs::Update(update.clone()),
-                rule: None,
             };
             as_asked(task, history, again)
         })

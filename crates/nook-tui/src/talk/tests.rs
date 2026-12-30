@@ -584,18 +584,17 @@ fn after_the_agent_has_exited_the_checks_and_the_result_are_shown() {
 /// What the core left out would be refused, and the list behind `space` does not have it either.
 #[test]
 fn after_the_conversation_the_keys_are_those_of_what_the_core_named() {
-    use ActionKind::{MoreTime, RerunCi, Resume};
+    use ActionKind::{MoreTime, Resume};
     for (named, has_resume, name) in [
         (vec![Resume], true, None),
-        (vec![MoreTime, RerunCi], false, Some("c recheck")),
-        (vec![RerunCi, MoreTime], false, Some("c run CI again")),
+        (vec![MoreTime], false, Some("c recheck")),
     ] {
         let mut app = talk("bye");
         tell(&mut app, What::Message(Response::SessionEnded));
         let failed = interactive(Task {
             state: TaskState::Failed,
             reason: "test: ran out of time".to_owned(),
-            ..with_status(5, cut_off_on_github(1), 60)
+            ..with_status(5, github(), 60)
         });
         put(&mut app, failed.clone());
         let mut read = results(&failed);

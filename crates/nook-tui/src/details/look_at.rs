@@ -4,7 +4,7 @@
 use nook_client::text::one_line;
 use nook_core::cause::{Cause, CauseKind, NeedsYou, Place};
 use nook_core::event::Signal;
-use nook_core::pull_request::{PullRequestCheck, Review, ReviewVerdict};
+use nook_core::pull_request::{PullRequestCheck, PullRequestCheckOutcome, Review, ReviewVerdict};
 use nook_core::status::{TaskDetails, TaskReport};
 use nook_core::task::Task;
 
@@ -112,8 +112,9 @@ fn on_github(details: &TaskDetails, kind: CauseKind) -> Vec<String> {
         failed.map(|check| format!("{:?} {:?}", check.job, check.url))
     };
     match kind {
-        CauseKind::CiFailed => jobs(|check| check.outcome.counts_as_failed()).collect(),
-        CauseKind::CiCutOff => jobs(|check| check.times_cut_off() > 0).collect(),
+        CauseKind::CiFailed => {
+            jobs(|check| check.outcome == PullRequestCheckOutcome::Failed).collect()
+        }
         CauseKind::ChangesRequested => {
             let reviews = { status.clone() }.flat_map(|status| &status.reviews);
             let asks = |it: &&Review| it.verdict == ReviewVerdict::ChangesRequested;

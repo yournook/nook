@@ -5,14 +5,12 @@ use std::fmt::Write as _;
 
 use serde::Deserialize;
 
-use super::alike::tell_apart;
 use super::status::{
     Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
     PullRequestStatus, Review, ReviewVerdict, Rules,
 };
-use super::succession::CheckSource;
 use crate::Error;
-use crate::github::{Answers, GitHub, Part, address, exact, is_member, name, nullable};
+use crate::github::{Answers, Failure, GitHub, Part, address, exact, is_member, name, nullable};
 use crate::text::plain;
 
 /// How many pull requests one request asks for. GitHub limits how much one may ask for.
@@ -48,7 +46,7 @@ const FRAGMENTS: &str = "fragment fields on PullRequest {
         __typename
         ... on CheckRun {
           name status conclusion databaseId detailsUrl
-          checkSuite { app { slug } workflowRun { event workflow { name } } }
+          checkSuite { app { slug } }
         }
         ... on StatusContext { context state targetUrl }
       }
@@ -64,7 +62,7 @@ impl GitHub<'_> {
         &self,
         numbers: &[u64],
     ) -> Result<HashMap<u64, PullRequestStatus>, Error> {
-        read_statuses(&mut self.ask(&[statuses(numbers)])?, numbers)
+        read_statuses(&mut self.ask(&[statuses(PULLS, numbers)])?, PULLS, numbers)
     }
 
     /// The log of the job `job` on GitHub Actions, as the job wrote it.
@@ -74,10 +72,14 @@ impl GitHub<'_> {
 }
 
 /// The name of the part with the pull requests.
-const PULLS: &str = "repository";
+pub(crate) const PULLS: &str = "repository";
 
-/// Asks for the status of the pull requests `numbers`, at most [`BATCH`].
-pub(crate) fn statuses(numbers: &[u64]) -> Part<'static> {
+/// The same for those that were closed. They are in a part of their own, so that what is wrong with
+/// one of them is no reason to know nothing of an open one.
+pub(crate) const CLOSED_PULLS: &str = "closed";
+
+/// Asks in the part `name` for the status of the pull requests `numbers`, at most [`BATCH`].
+pub(crate) fn statuses(name: &'static str, numbers: &[u64]) -> Part<'static> {
     let mut fields = String::new();
     for number in numbers {
         let _ = write!(
@@ -86,20 +88,20 @@ pub(crate) fn statuses(numbers: &[u64]) -> Part<'static> {
         );
     }
     Part {
-        name: PULLS,
+        name,
         fields,
         fragments: FRAGMENTS,
-        // A login that must not read workflows gets all of the rest.
-        may_lack: |failure| failure.is_about_a_whole_entry() || failure.is_about("workflowRun"),
+        may_lack: Failure::is_about_a_whole_entry,
     }
 }
 
-/// Reads what GitHub said to [`statuses`]. One that it says nothing about is missing.
+/// Reads what GitHub said to [`statuses`] in the part `name`. One that it says nothing about is missing.
 pub(crate) fn read_statuses(
     answers: &mut Answers,
+    name: &str,
     numbers: &[u64],
 ) -> Result<HashMap<u64, PullRequestStatus>, Error> {
-    let pulls: Option<HashMap<String, Option<Pull>>> = answers.take(PULLS)?;
+    let pulls: Option<HashMap<String, Option<Pull>>> = answers.take(name)?;
     let mut pulls = pulls.unwrap_or_default();
     Ok(numbers
         .iter()
@@ -264,20 +266,6 @@ enum Context {
 struct Suite {
     #[serde(deserialize_with = "nullable")]
     app: Option<App>,
-    #[serde(deserialize_with = "nullable")]
-    workflow_run: Option<WorkflowRun>,
-}
-
-#[derive(Debug, Deserialize)]
-struct WorkflowRun {
-    event: String,
-    workflow: Workflow,
-}
-
-#[derive(Debug, Deserialize)]
-struct Workflow {
-    #[serde(deserialize_with = "name")]
-    name: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -366,14 +354,8 @@ impl Rollup {
         let mut is_cut = false;
         let listed = self.contexts.entries(&mut is_cut);
         *has_more |= is_cut;
-        // Another check may have failed next to one that was cancelled.
-        let others = listed.iter().map(|it| !it.was_cancelled());
-        let others: Vec<bool> = others.collect();
         let mut checks: Vec<PullRequestCheck> = listed.into_iter().map(Context::check).collect();
-        let has = |outcome| {
-            let mut counted = checks.iter().zip(&others);
-            counted.any(|(check, counts)| *counts && check.outcome == outcome)
-        };
+        let has = |outcome| checks.iter().any(|check| check.outcome == outcome);
         // One that is not in the list must not go unnoticed.
         let hidden = match self.state.as_str() {
             "FAILURE" | "ERROR" if !has(PullRequestCheckOutcome::Failed) => {
@@ -387,29 +369,19 @@ impl Rollup {
         if is_cut && let Some(outcome) = hidden {
             checks.push(PullRequestCheck {
                 name: "a check that only GitHub lists".to_owned(),
-                alike: None,
-                source: None,
                 outcome,
-                kept: false,
                 url: None,
                 job: None,
                 log: None,
-                job_end: None,
             });
         }
-        tell_apart(&mut checks);
         checks
     }
 }
 
 impl Context {
-    fn was_cancelled(&self) -> bool {
-        matches!(self, Self::CheckRun { conclusion, .. }
-            if matches!(conclusion.as_deref(), Some("CANCELLED" | "STALE")))
-    }
-
     fn check(self) -> PullRequestCheck {
-        use PullRequestCheckOutcome::{CutOff, Failed, Passed, Running};
+        use PullRequestCheckOutcome::{Failed, Passed, Running};
 
         match self {
             Self::CheckRun {
@@ -420,34 +392,19 @@ impl Context {
                 details_url,
                 check_suite,
             } => {
-                let app = check_suite.app.map(|app| app.slug);
-                let is_action = app.as_deref() == Some("github-actions");
-                let run = check_suite.workflow_run;
-                // Without the workflow of a job, it is not known what else is one of it.
-                let source = (!is_action || run.is_some()).then(|| {
-                    let (workflow, event) = run.map(|run| (run.workflow.name, run.event)).unzip();
-                    CheckSource::CheckRun {
-                        app,
-                        workflow,
-                        event,
-                    }
-                });
+                let is_action = check_suite
+                    .app
+                    .is_some_and(|app| app.slug == "github-actions");
                 PullRequestCheck {
                     name,
-                    alike: None,
-                    source,
                     outcome: match conclusion.as_deref() {
                         _ if status != "COMPLETED" => Running,
                         Some("SUCCESS" | "NEUTRAL" | "SKIPPED") => Passed,
-                        // The job of GitHub Actions says more, and counts as failed until then.
-                        Some("CANCELLED" | "STALE") if !is_action => CutOff,
                         _ => Failed,
                     },
-                    kept: false,
                     url: details_url,
                     job: database_id.filter(|_| is_action),
                     log: None,
-                    job_end: None,
                 }
             }
             Self::StatusContext {
@@ -456,18 +413,14 @@ impl Context {
                 target_url,
             } => PullRequestCheck {
                 name: context,
-                alike: None,
-                source: Some(CheckSource::CommitStatus),
                 outcome: match state.as_str() {
                     "SUCCESS" => Passed,
                     "PENDING" | "EXPECTED" => Running,
                     _ => Failed,
                 },
-                kept: false,
                 url: target_url,
                 job: None,
                 log: None,
-                job_end: None,
             },
         }
     }

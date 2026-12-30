@@ -322,13 +322,6 @@
         "url": "https://github.com/yournook/app/actions/runs/1/job/2",
         "job": null,
         "log": null
-      },
-      {
-        "name": "docs",
-        "outcome": "running_again",
-        "url": "https://github.com/yournook/app/actions/runs/1/job/2",
-        "job": null,
-        "log": null
       }
     ],
     "reviews": [

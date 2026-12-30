@@ -90,7 +90,7 @@ pub struct Turn {
     /// the next one starts. So `same_files` does not change it. `None` if it waits for a task
     /// that has ended and is not done, directly or through others, for an issue without a
     /// task, until a `conflict` is solved, or for a person because
-    /// [its drop was refused](Task::is_left_in_the_queue), and if it waits for such a task.
+    /// [its pull request was closed](Task::is_left_in_the_queue), and if it waits for such a task.
     /// Nobody knows when that changes.
     pub place: Option<u32>,
     /// The priority that counts instead of its own, if a task that waits for it has a

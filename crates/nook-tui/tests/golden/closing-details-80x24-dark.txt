@@ -17,7 +17,7 @@
  ┃│ closed, nook/12 into main                                                │┃
  ┃│ closes issue #47                                                         │┃
  ┃│                                                                          │┃
- ┃╰─ all looked at  then  f fix ───────────────────────────────── 1-4 of 15 ─╯┃
+ ┃╰─ all looked at  then  f fix ────────────────────────────────── 1-4 of 9 ─╯┃
  ┃                                                                            ┃
  ┃  then  f fix   space keys   q close   i talk   p pull request   O GitHub   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -42,7 +42,7 @@ mt.i.iiiii.k.i.iiiii.k.h.hhh.k.u.uu........h.hhhh.hhh.hhhhh.hh.hh.hhhhhhh.hhh.tm
 .tk.ttttttt.ttttttt.tttt.tttt................................................kt.
 .tk..........................................................................kt.
 .tk..........................................................................kt.
-.tkk.hhh.hhhhhh.hh..gggg..u.....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.hhh.hh.hh.kkt.
+.tkk.hhh.hhhhhh.hh..gggg..u.....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.hhh.hh.h.kkt.
 .t............................................................................t.
 .tppqqqqppwppppppryyyyyrrrrrrpryrrrrrrrpryrrrrrrpryrrrrrrrrrrrrrrpryrrrrrrrrppt.
 .tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.

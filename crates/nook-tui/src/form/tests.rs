@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use crate::asker::{Got, Then};
 use crate::ui::Does;
+use nook_core::cause::{Cause, CauseKind, NeedsYou};
 use nook_core::event::Verdict;
 use nook_core::fix::FixPlan;
 use nook_core::protocol::{Request, Response};
@@ -1898,13 +1899,27 @@ fn a_new_task_says_which_task_with_the_same_files_it_waits_for() {
 fn a_changed_task_says_what_holds_it_back_now() {
     let said = |task: Task| {
         let purpose = super::Purpose::Act(Action::Change, id(4));
-        said_of(purpose, &Response::Task(task.into()), false)
+        let is_left = task.is_left_in_the_queue();
+        let mut report = TaskReport::from(task);
+        // As the daemon fills it in.
+        report.needs_you = is_left.then(|| {
+            let closed = Cause {
+                kind: CauseKind::PullRequestClosed,
+                text: "the pull request was closed without a merge".to_owned(),
+                detail: None,
+                over_at: None,
+                look_at: Vec::new(),
+            };
+            Box::new(NeedsYou {
+                causes: vec![closed],
+                actions: Vec::new(),
+            })
+        });
+        said_of(purpose, &Response::Task(report), false)
     };
     let lacked = |state, reason: &str| task(4, state, reason, 0);
-    // As the daemon says it.
-    let closed = |why| format!("waiting because its pull request was closed, and {why}");
-    let may_drop = "a rule may drop the task";
-    let refused = "Nook could not drop the task, so you decide";
+    let with_id = |task: Task| Task { id: id(4), ..task };
+    let you_decide = "because its pull request was closed, so you decide";
     for (task, waits) in [
         (
             crate::fixtures::same_files(4, 2),
@@ -1920,30 +1935,8 @@ fn a_changed_task_says_what_holds_it_back_now() {
             "for a slot",
         ),
         (lacked(TaskState::Waiting, "not done"), "for other tasks"),
-        (
-            lacked(TaskState::Queued, &closed(may_drop)),
-            "because its pull request was closed, and a rule may drop the task",
-        ),
-        (
-            Task {
-                reason: closed(may_drop).replace("because", "because the only slot is in use;"),
-                ..crate::fixtures::same_files(4, 2)
-            },
-            "because the only slot is in use; its pull request was closed, and a rule may drop \
-             the task",
-        ),
-        (
-            lacked(TaskState::Waiting, &closed(may_drop)),
-            "for other tasks; its pull request was closed, and a rule may drop the task",
-        ),
-        (
-            lacked(TaskState::Queued, &closed(refused)),
-            "because its pull request was closed, and Nook could not drop the task, so you decide",
-        ),
-        (
-            lacked(TaskState::Waiting, &closed(refused)),
-            "because its pull request was closed, and Nook could not drop the task, so you decide",
-        ),
+        (with_id(crate::fixtures::queued_and_closed()), you_decide),
+        (with_id(crate::fixtures::waiting_and_closed()), you_decide),
     ] {
         let says = format!("Changed task 4. It waits {waits}.");
         assert_eq!(said(task), Bottom::done(says));

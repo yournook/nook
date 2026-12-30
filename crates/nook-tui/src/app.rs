@@ -565,12 +565,6 @@ impl App {
                 | Response::NoRoom { .. } => true,
                 // What helps can wait for a task that this one needs.
                 Response::Event(recorded) => with_needed(live, task).contains(&recorded.task),
-                // The details say it too, and no event does.
-                Response::RulesPutOff { tasks } => {
-                    let now = tasks.iter().find(|put_off| put_off.task == task);
-                    let known = live.task(task).and_then(|task| task.rule_put_off.as_ref());
-                    now.map(|put_off| &put_off.why) != known
-                }
                 Response::TasksNotClosed { tasks } => {
                     let now = tasks.iter().find(|not_closed| not_closed.task == task);
                     let now = now.cloned().map(NotClosed::from);

@@ -158,7 +158,7 @@ actions! {
     Retry "retry" ["T"], RESULT, "retry in a new conversation";
     Prompt "prompt" ["E"], RESULT, "change what the task is asked";
     Update "update" ["U"], RESULT, "bring in what the earlier tasks have now";
-    Recheck "recheck" ["c"], RESULT, "run the gates or the checks on GitHub again";
+    Recheck "recheck" ["c"], RESULT, "run the gates again";
     PullRequest "pull_request" ["p"], RESULT, "open a pull request, or push to it";
     Merge "merge" ["m"], RESULT, "merge the pull request";
     // Also while an agent talks about a task that has one already.

@@ -65,12 +65,6 @@ pub struct LabeledIssue {
     pub is_open: bool,
     /// Why it was closed, in the words of GitHub, if it is not open.
     pub closed_as: &'static str,
-    /// The same as the event of the closing has it, which can differ if somebody changed it
-    /// afterwards. `None` is that GitHub does not say it.
-    pub event_as: Option<&'static str>,
-    /// Who closed it, if it is not open: `User` or `Bot`, and the login. `None` is somebody
-    /// whose account was deleted.
-    pub closed_by: Option<(&'static str, &'static str)>,
     /// Whether the list has it, if it is open.
     pub is_listed: bool,
     /// The second of its last change.
@@ -91,8 +85,6 @@ impl LabeledIssue {
             blocked_by: &[],
             is_open: true,
             closed_as: "COMPLETED",
-            event_as: Some("COMPLETED"),
-            closed_by: Some(("User", "noor")),
             is_listed: true,
             changed: 0,
         }
@@ -105,10 +97,7 @@ impl LabeledIssue {
         let blockers = self.blocked_by.iter().map(|(repository, number)| {
             json!({ "number": number, "repository": { "nameWithOwner": repository } })
         });
-        let closed = json!({ "stateReason": self.event_as, "actor": self.closed_by.map(actor) });
-        let closed = if self.is_open { vec![] } else { vec![closed] };
         json!({
-            "timelineItems": { "nodes": closed },
             "number": self.number,
             "url": format!("https://github.com/{}/issues/{}", self.repository, self.number),
             "title": self.title,
@@ -121,115 +110,6 @@ impl LabeledIssue {
             "labels": whole(labels.collect()),
             "blockedBy": whole(blockers.collect()),
             "body": self.body,
-        })
-    }
-}
-
-/// A comment on a pull request for [`FakeGitHub::say`].
-#[derive(Debug, Clone, Copy)]
-pub struct SaidLater<'a> {
-    /// Its ID, which it keeps when it is changed.
-    pub id: &'a str,
-    /// Who wrote it: `User` or `Bot`, and the login. `None` is somebody whose account was deleted.
-    pub by: Option<(&'a str, &'a str)>,
-    /// What they are to the repository.
-    pub role: &'a str,
-    /// Its text.
-    pub body: &'a str,
-    /// Who changed it last, if somebody did. GitHub does not say who if that is empty.
-    pub edited_by: Option<&'a str>,
-}
-
-impl<'a> SaidLater<'a> {
-    /// The first comment, which the member `noor` wrote and nobody changed.
-    #[must_use]
-    pub const fn new(body: &'a str) -> Self {
-        Self {
-            id: "IC_1",
-            by: Some(("User", "noor")),
-            role: "MEMBER",
-            body,
-            edited_by: None,
-        }
-    }
-
-    fn json(&self, number: u64) -> Value {
-        let page = format!("https://github.com/yournook/app/pull/{number}");
-        let editor = self.edited_by.filter(|login| !login.is_empty());
-        json!({
-            "__typename": "IssueComment",
-            "id": self.id,
-            "url": format!("{page}#issuecomment-{}", self.id),
-            "body": self.body,
-            "authorAssociation": self.role,
-            "author": self.by.map(actor),
-            "lastEditedAt": self.edited_by.map(|_| "2026-01-01T00:00:00Z"),
-            "editor": editor.map(|login| json!({ "login": login })),
-        })
-    }
-}
-
-/// A job of GitHub Actions for [`FakeGitHub::set_run`]. It starts at the minute `attempt` and
-/// runs for 90 seconds.
-#[derive(Debug, Clone, Copy)]
-pub struct FakeJob {
-    /// Its number.
-    pub id: u64,
-    /// The attempt of the run that it belongs to, from 1.
-    pub attempt: u8,
-    /// Its name.
-    pub name: &'static str,
-    /// How it ended, in the words of GitHub.
-    pub conclusion: &'static str,
-    /// How each of its steps ended. They are called `step 1` and so on.
-    pub steps: &'static [&'static str],
-}
-
-impl FakeJob {
-    /// One whose machine was stopped during its second step.
-    #[must_use]
-    pub const fn cut_off(id: u64, attempt: u8, name: &'static str) -> Self {
-        Self {
-            id,
-            attempt,
-            name,
-            conclusion: "failure",
-            steps: &["success", "cancelled"],
-        }
-    }
-
-    /// One whose second step failed.
-    #[must_use]
-    pub const fn failed(id: u64, attempt: u8, name: &'static str) -> Self {
-        Self {
-            steps: &["success", "failure"],
-            ..Self::cut_off(id, attempt, name)
-        }
-    }
-
-    /// One that never got a machine.
-    #[must_use]
-    pub const fn without_machine(id: u64, attempt: u8, name: &'static str) -> Self {
-        Self {
-            conclusion: "cancelled",
-            steps: &[],
-            ..Self::cut_off(id, attempt, name)
-        }
-    }
-
-    fn json(&self, run: u64) -> Value {
-        let steps = (1..).zip(self.steps).map(|(number, conclusion)| {
-            json!({ "name": format!("step {number}"), "conclusion": conclusion })
-        });
-        json!({
-            "id": self.id,
-            "run_id": run,
-            "run_attempt": self.attempt,
-            "name": self.name,
-            "conclusion": self.conclusion,
-            "started_at": format!("2026-01-01T00:{:02}:00Z", self.attempt),
-            "completed_at": format!("2026-01-01T00:{:02}:30Z", self.attempt + 1),
-            "steps": steps.collect::<Vec<Value>>(),
         })
     }
 }
@@ -257,7 +137,7 @@ impl FakeGitHub {
     #[must_use]
     pub fn new(home: &Path) -> Self {
         let dir = home.join("github");
-        for part in ["bin", "pulls", "issues", "opened", "logs", "actions"] {
+        for part in ["bin", "pulls", "issues", "opened", "logs"] {
             fs::create_dir_all(dir.join(part)).expect("the directory should be created");
         }
         let empty = once("init-bare", |new| {
@@ -293,13 +173,11 @@ impl FakeGitHub {
             (hooks.join("post-receive"), POST_RECEIVE),
         ] {
             let hangs = wait_while_exists("\"$dir/hangs\"");
-            let jobs_hang = wait_while_exists("\"$dir/hangs-jobs\"");
             let holds = wait_while_exists("'{dir}/holds-pushes'");
             let is_held = wait_while_exists("\"$held\"");
             let text = text
                 .replace("{wait_while_it_hangs}", &hangs)
                 .replace("{wait_while_it_is_held}", &is_held)
-                .replace("{wait_while_jobs_hang}", &jobs_hang)
                 .replace("{wait_while_pushes_are_held}", &holds)
                 .replace("{dir}", path);
             write_executable(&file, &text);
@@ -716,8 +594,6 @@ impl FakeGitHub {
     pub fn set_checks_of_jobs(&self, number: u64, checks: &[(u64, &str, Option<&str>)]) {
         let check = |(job, name, conclusion): &(u64, &str, Option<&str>)| {
             let app = if *job == 0 { "other" } else { "github-actions" };
-            let run = json!({ "event": "push", "workflow": { "name": "CI" } });
-            let run = (*job != 0).then_some(run);
             json!({
                 "__typename": "CheckRun",
                 "name": name,
@@ -725,7 +601,7 @@ impl FakeGitHub {
                 "conclusion": conclusion,
                 "databaseId": job,
                 "detailsUrl": format!("https://github.com/yournook/app/actions/runs/1/job/{job}"),
-                "checkSuite": { "app": { "slug": app }, "workflowRun": run },
+                "checkSuite": { "app": { "slug": app } },
             })
         };
         let nodes: Vec<Value> = checks.iter().map(check).collect();
@@ -764,63 +640,6 @@ impl FakeGitHub {
         let head = self.branch(&self.head(number));
         let head = head.expect("the branch of the pull request should exist");
         self.set_part(number, &format!("checks-{head}"), &rollup);
-    }
-
-    /// Lets the run `run` on GitHub Actions have these `jobs`, those of every attempt. As on
-    /// GitHub, there are 100 on a page. It has ended if `is_over`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
-    pub fn set_run(&self, run: u64, is_over: bool, jobs: &[FakeJob]) {
-        let status = if is_over { "completed" } else { "in_progress" };
-        let actions = self.dir.join("actions");
-        let run_file = actions.join(format!("runs.{run}"));
-        self.write_whole(&run_file, &json!({ "status": status }).to_string());
-        let jobs: Vec<Value> = jobs.iter().map(|job| job.json(run)).collect();
-        for job in &jobs {
-            self.write_whole(
-                &actions.join(format!("jobs.{}", job["id"])),
-                &job.to_string(),
-            );
-        }
-        for (page, on_page) in (1..).zip(jobs.chunks(100)) {
-            let name = format!("runs.{run}.jobs.filter=all.per_page=100.page={page}");
-            let listed = json!({ "total_count": jobs.len(), "jobs": on_page });
-            self.write_whole(&actions.join(name), &listed.to_string());
-        }
-    }
-
-    /// Lets the answer about the job `id` be one that nobody can read.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
-    pub fn garble_job(&self, id: u64) {
-        let file = self.dir.join("actions").join(format!("jobs.{id}"));
-        self.write_whole(&file, "<html>");
-    }
-
-    /// Lets every question about the jobs and the runs wait, until it is called with `false`.
-    pub fn hang_jobs(&self, hang: bool) {
-        self.set("hangs-jobs", hang.then_some(""));
-    }
-
-    /// Whether a question about a job or a run has waited.
-    #[must_use]
-    pub fn a_job_hangs(&self) -> bool {
-        self.dir.join("hanging-jobs").exists()
-    }
-
-    /// Refuses to run the jobs of `run` again and says `why`, until it is `None`.
-    pub fn refuse_rerun(&self, run: u64, why: Option<&str>) {
-        self.set(&format!("refuses-rerun-{run}"), why);
-    }
-
-    /// The runs whose failed jobs GitHub was made to run again, in order.
-    #[must_use]
-    pub fn reruns(&self) -> Vec<String> {
-        self.lines("reruns")
     }
 
     /// Makes pull request `number` a draft, or one that is ready for review.
@@ -915,106 +734,13 @@ impl FakeGitHub {
         self.write_whole(&self.part(number, "state"), "MERGED");
     }
 
-    /// Lets `noor`, who has rights, close pull request `number` without a merge.
+    /// Closes pull request `number` without a merge.
     ///
     /// # Panics
     ///
-    /// Panics if the files cannot be written.
+    /// Panics if the file cannot be written.
     pub fn close(&self, number: u64) {
-        self.close_as(number, Some(("User", "noor")));
-    }
-
-    /// Lets somebody close pull request `number` without a merge: `User` or `Bot`, and the login.
-    /// `None` is somebody whose account was deleted.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
-    pub fn close_as(&self, number: u64, by: Option<(&str, &str)>) {
-        let closed = json!({ "__typename": "ClosedEvent", "actor": by.map(actor) });
-        self.change_said(number, |said| {
-            let nodes = said["timelineItems"]["nodes"].as_array_mut();
-            nodes.expect("it is a list").push(closed);
-        });
         self.write_whole(&self.part(number, "state"), "CLOSED");
-    }
-
-    /// Lets somebody write `comment` on pull request `number`, or change the one with the same ID.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
-    pub fn say(&self, number: u64, comment: &SaidLater<'_>) {
-        let new = comment.json(number);
-        self.change_said(number, |said| {
-            let nodes = said["timelineItems"]["nodes"].as_array_mut();
-            let nodes = nodes.expect("it is a list");
-            match nodes.iter_mut().find(|node| node["id"] == new["id"]) {
-                Some(known) => *known = new,
-                None => nodes.push(new),
-            }
-        });
-    }
-
-    /// Deletes the comment `id` on pull request `number`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
-    pub fn unsay(&self, number: u64, id: &str) {
-        self.change_said(number, |said| {
-            let nodes = said["timelineItems"]["nodes"].as_array_mut();
-            let nodes = nodes.expect("it is a list");
-            nodes.retain(|node| node["id"] != id);
-        });
-    }
-
-    /// Says what `mika`, who opened pull request `number`, is to the repository. Otherwise they are
-    /// a `MEMBER`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
-    pub fn set_opener(&self, number: u64, association: &str) {
-        self.change_said(number, |said| {
-            said["authorAssociation"] = json!(association);
-        });
-    }
-
-    /// Lets the answer about pull request `number` have only what was said after so many comments
-    /// that who closed it is not in it.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
-    pub fn say_much(&self, number: u64) {
-        self.change_said(number, |said| {
-            let items = &mut said["timelineItems"];
-            items["pageInfo"]["hasPreviousPage"] = json!(true);
-            let nodes = items["nodes"].as_array_mut().expect("it is a list");
-            nodes.retain(|node| node["__typename"] != "ClosedEvent");
-        });
-    }
-
-    fn change_said(&self, number: u64, change: impl FnOnce(&mut Value)) {
-        let known = fs::read_to_string(self.part(number, "said")).ok();
-        let known = known.map(|text| serde_json::from_str(&text).expect("it should be JSON"));
-        let mut said = known.unwrap_or_else(|| {
-            json!({
-                "authorAssociation": "MEMBER",
-                "author": { "login": "mika" },
-                "timelineItems": list(&[]),
-            })
-        });
-        change(&mut said);
-        self.set_part(number, "said", &said);
-    }
-
-    /// Lets GitHub not read a comment on the closed pull request `number`, until it is `None`. What
-    /// it sends of them still looks whole.
-    pub fn break_said(&self, number: Option<u64>) {
-        let number = number.map(|number| number.to_string());
-        self.set("broken-said", number.as_deref());
     }
 
     /// Opens pull request `number` again, which was closed.
@@ -1026,45 +752,11 @@ impl FakeGitHub {
         fs::remove_file(self.part(number, "state")).expect("the pull request should be closed");
     }
 
-    /// Replaces the labels of pull request `number`, each as its name and the login of who set
-    /// it. GitHub does not say who set one if that is `None`.
-    pub fn set_pull_request_labels(&self, number: u64, labels: &[(&str, Option<&str>)]) {
-        let names: Vec<Value> = { labels.iter() }
-            .map(|(name, _)| json!({ "name": name }))
-            .collect();
-        let set: Vec<Value> = { labels.iter() }
-            .map(|(name, by)| {
-                json!({ "label": { "name": name }, "actor": by.map(|by| actor(("User", by))) })
-            })
-            .collect();
-        self.set_part(number, "labels", &json!({ "nodes": names }));
-        self.set_part(number, "labeled", &json!({ "nodes": set }));
-    }
-
-    /// Lets GitHub not read the labels of closed pull requests and the issues of their tasks,
-    /// until it is called with `false`. It still answers everything else in the request.
-    pub fn break_closed(&self, breaks: bool) {
-        self.set("broken-closed", breaks.then_some(""));
-    }
-
     /// Lets GitHub not read something inside of pull request `number`, until it is `None`. What it
     /// sends of the pull request still looks whole.
     pub fn break_pull_request(&self, number: Option<u64>) {
         let number = number.map(|number| number.to_string());
         self.set("broken-pull", number.as_deref());
-    }
-
-    /// Does the same as [`Self::break_pull_request`] for the issue `number` of a task whose pull
-    /// request was closed.
-    pub fn break_issue_of_task(&self, number: Option<u64>) {
-        let number = number.map(|number| number.to_string());
-        self.set("broken-task", number.as_deref());
-    }
-
-    /// Lets GitHub refuse to show the issues of the tasks with a closed pull request, as for a
-    /// login that must not read issues.
-    pub fn forbid_issues(&self) {
-        self.set("forbidden-issues", Some(""));
     }
 
     /// Sets whether the repository allows a merge commit, a squash, and a rebase, and which
@@ -1235,18 +927,12 @@ impl Drop for FakeGitHub {
         // A push that waits would never end.
         let _ = fs::remove_file(self.dir.join("holds-pushes"));
         let _ = fs::remove_file(self.dir.join("hangs"));
-        let _ = fs::remove_file(self.dir.join("hangs-jobs"));
         for file in fs::read_dir(&self.dir).into_iter().flatten().flatten() {
             if file.file_name().to_string_lossy().starts_with("held-") {
                 let _ = fs::remove_file(file.path());
             }
         }
     }
-}
-
-/// Who did something, as `User` or `Bot` and the login.
-fn actor((kind, login): (&str, &str)) -> Value {
-    json!({ "__typename": kind, "login": login })
 }
 
 fn said(author: &str, association: &str, body: &str) -> Value {

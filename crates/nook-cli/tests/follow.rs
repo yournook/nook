@@ -11,8 +11,8 @@ use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{
-    FakeGitHub, LabeledIssue, Merge, SaidLater, TempHome, Terminal, TerminalOptions, TestRepo,
-    stdout_of, wait_until, write_executable,
+    FakeGitHub, LabeledIssue, Merge, TempHome, Terminal, TerminalOptions, TestRepo, stdout_of,
+    wait_until, write_executable,
 };
 use serde_json::{Value, json};
 
@@ -205,133 +205,6 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
     terminal.esc_until_gone(LONG, "checks on GitHub");
     terminal.wait_for_text(LONG, "PR changes requested");
     wait_for_columns(&terminal, [1, 0]);
-    assert_eq!(fixture.task().state, TaskState::Passed);
-}
-
-#[test]
-fn a_label_on_a_closed_pull_request_drops_the_task_and_nook_says_who_set_it() {
-    let fixture = Fixture::new();
-    let (_stop, terminal) = fixture.open();
-    fixture.github.close(1);
-    terminal.wait_for_text(LONG, "PR was closed without a merge");
-    terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "the pull request gets the label \"nook: wontfix\"");
-    let status = |args: &[&str]| {
-        let output = fixture.command(&[&["status", "1"], args].concat()).output();
-        stdout_of(&output.expect("nook should run"))
-    };
-    let json = || -> Value { serde_json::from_str(&status(&["--json"])).expect("it is JSON") };
-    let task = &json()["task"];
-    let ways = json!([{ "rule": "label", "refused": false }]);
-    assert_eq!(task["drop_rules"], ways);
-    assert_eq!(task["rule_put_off"], Value::Null);
-    assert_eq!(task["closing_rules"], json!([]));
-
-    let labels = &[("nook: wontfix", Some("mika"))];
-    fixture.github.set_pull_request_labels(1, labels);
-    wait_until(LONG, || {
-        let task = fixture.task();
-        (task.state == TaskState::Dropped)
-            .then_some(())
-            .ok_or(task.reason)
-    });
-
-    let why = "PR #1 was closed, and it has the label \"nook: wontfix\" from mika";
-    let text = status(&[]);
-    assert!(
-        text.contains("\nrules about the closed pull request\n  "),
-        "{text}"
-    );
-    let line = format!(" ago  dropped by a rule: {why}\n");
-    assert!(text.contains(&line), "{text}");
-    let task = &json()["task"];
-    assert_eq!(task["reason"], format!("dropped by a rule: {why}"));
-    assert_eq!(task["drop_rules"], json!([]));
-    let mut rule = task["closing_rules"][0].clone();
-    assert!(rule["at_ms"].take().is_u64(), "{task}");
-    let expected = json!({
-        "pull_request": 1, "rule": "label", "by": "mika", "at_ms": null, "not_dropped": null,
-    });
-    assert_eq!(rule, expected);
-}
-
-#[test]
-fn a_comment_on_a_closed_pull_request_has_the_task_done_again_and_nook_says_why() {
-    let fixture = Fixture::new();
-    let (_stop, terminal) = fixture.open();
-    fixture.github.close(1);
-    terminal.wait_for_text(LONG, "PR was closed without a merge");
-    terminal.send(b"\r");
-    let way = "somebody with rights writes the comment \"/nook retry\"";
-    terminal.wait_for_text(LONG, way);
-    let status = |args: &[&str]| {
-        let output = fixture.command(&[&["status", "1"], args].concat()).output();
-        stdout_of(&output.expect("nook should run"))
-    };
-    let json = || -> Value { serde_json::from_str(&status(&["--json"])).expect("it is JSON") };
-    assert_eq!(json()["task"]["takes_a_comment"], true);
-
-    let comment = SaidLater::new("/nook retry Use a table");
-    fixture.github.say(1, &comment);
-    wait_until(LONG, || {
-        let task = fixture.task();
-        (task.runs == 2 && task.state == TaskState::Passed)
-            .then_some(())
-            .ok_or(task.reason)
-    });
-
-    let why = "PR #1 was closed, and noor wrote \"/nook retry Use a table\"";
-    let text = status(&[]);
-    let line = format!(" ago  done again by a rule: {why}\n");
-    assert!(text.contains(&line), "{text}");
-    let task = &json()["task"];
-    assert_eq!(task["takes_a_comment"], false);
-    let mut rule = task["closing_rules"][0].clone();
-    assert!(rule["at_ms"].take().is_u64(), "{task}");
-    let url = "https://github.com/yournook/app/pull/1#issuecomment-IC_1";
-    let expected = json!({
-        "pull_request": 1, "rule": "retry", "by": "noor", "at_ms": null, "not_dropped": null,
-        "comment": { "id": "IC_1", "url": url, "reason": "Use a table" },
-    });
-    assert_eq!(rule, expected);
-}
-
-#[test]
-fn the_status_says_what_keeps_a_rule_from_dropping_the_task_and_whether_it_is_tried_again() {
-    let fixture = Fixture::new();
-    let (_stop, terminal) = fixture.open();
-    fixture.github.close(1);
-    terminal.wait_for_text(LONG, "PR was closed without a merge");
-    let status_with = |wanted: &str| {
-        wait_until(LONG, || {
-            let output = fixture.command(&["status", "1"]).output();
-            let text = stdout_of(&output.expect("nook should run"));
-            text.contains(wanted).then_some(()).ok_or(text)
-        });
-    };
-    let worktree = fixture.home.nook_dir().join("worktrees/app/nook-1");
-    fs::write(worktree.join("left"), "not committed\n").unwrap();
-    let lock = fixture.repo.path().join(".git/refs/heads/nook/1.lock");
-    fs::write(&lock, "").unwrap();
-    terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "the pull request gets the label");
-
-    let labels = &[("nook: wontfix", Some("mika"))];
-    fixture.github.set_pull_request_labels(1, labels);
-    status_with("but Nook could not drop the task yet, and tries again: ");
-    // The details are open since before that, and list the rule without a key.
-    terminal.wait_for_text(LONG, "PR #1 was closed, and it has the label");
-    terminal.send(b"j");
-    terminal.wait_for_text(LONG, "could not drop the task yet, and tries again");
-
-    let worktree = worktree.to_str().unwrap();
-    fixture.repo.git(&["worktree", "lock", worktree]);
-    fs::remove_file(&lock).unwrap();
-    status_with(
-        "Nook does not try again to drop the task for the label \"nook: wontfix\", but `nook \
-         task drop 1` drops it",
-    );
-    terminal.wait_for_text(LONG, "Nook does not try it again, but you can drop it");
     assert_eq!(fixture.task().state, TaskState::Passed);
 }
 

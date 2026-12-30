@@ -72,7 +72,6 @@ fn key_of(kind: ActionKind) -> Option<(char, Opens)> {
         ActionKind::Resume => ('t', Action::Resume),
         ActionKind::Retry => ('T', Action::Retry),
         ActionKind::Recheck | ActionKind::MoreTime => ('c', Action::Recheck),
-        ActionKind::RerunCi => ('c', Action::RerunCi),
         ActionKind::Update => ('U', Action::Update),
         ActionKind::OpenPullRequest => ('p', Action::PullRequest),
         ActionKind::Change => ('C', Action::Change),
@@ -374,42 +373,6 @@ fn helps(kind: ActionKind, goes_on: bool) -> Helps {
     }
 }
 
-/// The same key is about the gates as soon as the branch has commits that GitHub has not checked.
-#[test]
-fn the_key_for_the_checks_says_that_it_runs_the_gates_on_new_commits() {
-    let of = |overview: Task| {
-        let mut results = results(&overview);
-        with_needs(&overview, &mut results.details);
-        let needs_you = results.details.task.needs_you.as_mut().unwrap();
-        needs_you.actions = vec![helps(ActionKind::RerunCi, true)];
-        let mut app = details_of(Scheme::Dark, overview, results);
-        let shown = screen(&mut app, (200, 34));
-        assert!(!shown.contains("to do yourself"), "{shown}");
-        let line = next(&shown).to_owned();
-        press(&mut app, KeyCode::Char('c'));
-        (line, opened(&app))
-    };
-    let overview = with_status(1, cut_off_on_github(1), 60);
-    let (line, opens) = of(overview.clone());
-    assert_eq!(line, "c does RerunCi");
-    assert_eq!(opens, Some(Opens::Dialog(Action::RerunCi)));
-    let (line, opens) = of(with_new_commits(overview));
-    assert_eq!(line, "c runs the gates on the commits that a person made");
-    assert_eq!(opens, Some(Opens::Dialog(Action::Recheck)));
-    // GitHub did not check these commits, so its checks are no sentence after the gates either.
-    let mut overview = with_new_commits(with_status(1, cut_off_on_github(1), 60));
-    overview.state = TaskState::Failed;
-    let mut results = results(&overview);
-    with_needs(&overview, &mut results.details);
-    let needs_you = results.details.task.needs_you.as_mut().unwrap();
-    needs_you.actions = vec![
-        helps(ActionKind::Recheck, true),
-        helps(ActionKind::RerunCi, false),
-    ];
-    let shown = screen(&mut details_of(Scheme::Dark, overview, results), LARGE);
-    assert!(!shown.contains("to do yourself"), "{shown}");
-}
-
 #[test]
 fn a_drop_and_a_conversation_that_would_be_refused_have_no_button() {
     use ActionKind::{CorrectSettings, Drop, Fix, Resume};
@@ -566,67 +529,6 @@ fn settings_are_asked_about_again_every_few_seconds_only_while_they_are_wrong() 
     answer_with(&mut app, &overview, wrong());
     assert!(!asks_at(&mut app, 200));
     assert!(asks_at(&mut app, 100));
-}
-
-/// The key, its name, what it says, and what it opens are about what the core named first.
-#[test]
-fn the_key_of_the_gates_and_of_the_checks_is_about_what_the_core_named_first() {
-    use ActionKind::{MoreTime, Recheck, RerunCi};
-    let overview = Task {
-        state: TaskState::Failed,
-        reason: "test: ran out of time".to_owned(),
-        ..with_status(1, cut_off_on_github(1), 60)
-    };
-    assert!(Action::RerunCi.is_possible(&overview));
-    let of = |kinds: &[ActionKind]| {
-        let kinds = kinds.iter().enumerate();
-        let actions = kinds.map(|(at, &kind)| helps(kind, at == 0)).collect();
-        let mut app = app(Scheme::Dark, vec![overview.clone()]);
-        app.open_details();
-        app.settle_details();
-        answer_with(&mut app, &overview, actions);
-        app
-    };
-    for (kinds, line, large, elsewhere, menu, opens) in [
-        (
-            &[MoreTime][..],
-            "c does MoreTime",
-            "c Check again",
-            false,
-            "run the gates again",
-            Action::Recheck,
-        ),
-        (
-            &[Recheck, RerunCi],
-            "c does Recheck",
-            "c Check again",
-            true,
-            "run the gates again",
-            Action::Recheck,
-        ),
-        (
-            &[RerunCi, Recheck],
-            "c does RerunCi, or does Recheck",
-            "c Run CI again",
-            false,
-            "run CI or gates again",
-            Action::RerunCi,
-        ),
-    ] {
-        let mut app = of(kinds);
-        let shown = screen(&mut app, LARGE);
-        assert_eq!(next(&shown), line);
-        assert!(row_of(&shown).starts_with(large), "{shown}");
-        let by_command = "`:rerun-ci` does RerunCi";
-        assert_eq!(row_of(&shown).contains(by_command), elsewhere, "{shown}");
-        // A small terminal has no such row, and the list on the left has it there too.
-        assert_eq!(shown.contains("to do yourself"), elsewhere, "{shown}");
-        press(&mut app, KeyCode::Char(' '));
-        let list = screen(&mut app, SIZE);
-        assert!(list.contains(menu), "{list}");
-        press(&mut app, KeyCode::Char('c'));
-        assert_eq!(opened(&app), Some(Opens::Dialog(opens)), "{kinds:?}");
-    }
 }
 
 /// What the core left out would be refused, so neither the buttons nor the list of keys has it.
@@ -807,49 +709,6 @@ fn a_window_without_room_for_more_says_how_the_task_is() {
     let shown = screen(&mut six_reasons(Scheme::Dark), (80, 6));
     let mut inside = shown.lines().filter(|line| line.contains('┃'));
     assert!(inside.next_back().unwrap().contains("undecided"), "{shown}");
-}
-
-/// The board with a task whose checks were cut off and whose gates failed, before anything is read.
-fn both_can_run() -> (App, Task) {
-    let overview = Task {
-        state: TaskState::Failed,
-        reason: "test: ran out of time".to_owned(),
-        ..with_status(1, cut_off_on_github(1), 60)
-    };
-    let mut app = app(Scheme::Dark, vec![overview.clone()]);
-    app.settle_details();
-    (app, overview)
-}
-
-#[test]
-fn on_the_board_the_key_of_the_gates_is_about_what_the_core_named_first() {
-    use ActionKind::{Recheck, RerunCi};
-    for (kinds, name, menu, opens) in [
-        (
-            [Recheck, RerunCi],
-            " c recheck ",
-            "run the gates again",
-            Action::Recheck,
-        ),
-        (
-            [RerunCi, Recheck],
-            " c run CI again ",
-            "run CI or gates again",
-            Action::RerunCi,
-        ),
-    ] {
-        let (mut app, overview) = both_can_run();
-        let kinds = kinds.iter().enumerate();
-        let actions = kinds.map(|(at, &kind)| helps(kind, at == 0)).collect();
-        answer_with(&mut app, &overview, actions);
-        let shown = screen(&mut app, SIZE);
-        assert!(shown.lines().last().unwrap().contains(name), "{shown}");
-        press(&mut app, KeyCode::Char(' '));
-        let list = screen(&mut app, (120, 60));
-        assert!(list.contains(menu), "{list}");
-        press(&mut app, KeyCode::Char('c'));
-        assert_eq!(opened(&app), Some(Opens::Dialog(opens)));
-    }
 }
 
 /// The last row of the board, and the list of keys behind `space`.

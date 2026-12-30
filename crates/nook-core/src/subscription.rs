@@ -11,10 +11,9 @@
 //! number, or nothing if the client resumes after an event it saw; then every
 //! event after that number, in order; and the slots after each of these steps
 //! that changed them. Whether the project is stopped, whether its automatic retries are, how far
-//! its issues are read, whether its queued tasks wait for room, and what keeps the rules about
-//! closed pull requests from deciding come after the first slots, in this order, and again whenever
-//! they change. The events are handed out in batches, so that a client that is far behind catches
-//! up without the daemon reading everything at once.
+//! its issues are read, and whether its queued tasks wait for room come after the first slots, in
+//! this order, and again whenever they change. The events are handed out in batches, so that a
+//! client that is far behind catches up without the daemon reading everything at once.
 //!
 //! The merged tasks that could not be closed come after these, and later before the events. The
 //! daemon knows of a try that failed before it records the merge, so a client never
@@ -39,7 +38,7 @@ use crate::hold::Hold;
 use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
 use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
-use crate::scheduler::{Held, PutOffs, Scheduler, Unclosed};
+use crate::scheduler::{Held, Scheduler, Unclosed};
 use crate::stop::Stop;
 use crate::store::EventStore;
 use crate::task::fold::fold;
@@ -76,7 +75,6 @@ pub struct LiveTasks {
     stop: Option<Stop>,
     issues: Option<IssueSync>,
     no_room: Option<Box<NoRoom>>,
-    put_off: BTreeMap<TaskId, String>,
     /// Each with the event of the state that the task had.
     not_closed: BTreeMap<TaskId, (u64, NotClosed)>,
 }
@@ -84,9 +82,8 @@ pub struct LiveTasks {
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
     /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
-    /// `issue_sync`, `no_room`, `rules_put_off`, `tasks_not_closed`, and `worktrees_disk`
-    /// replace what they are about. Any other message is ignored.
-    /// and `conflicts` replace what they are about. Any other message is ignored.
+    /// `issue_sync`, `no_room`, and `tasks_not_closed` replace what they are about. Any other
+    /// message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
@@ -102,10 +99,6 @@ impl LiveTasks {
                 }
             }
             Response::NoRoom { no_room } => self.no_room = no_room.map(Box::new),
-            Response::RulesPutOff { tasks } => {
-                let tasks = tasks.into_iter();
-                self.put_off = tasks.map(|put_off| (put_off.task, put_off.why)).collect();
-            }
             Response::TasksNotClosed { tasks } => {
                 let tasks = tasks.into_iter();
                 let tasks = tasks.map(|it| (it.task, (it.state_event, NotClosed::from(it))));
@@ -119,9 +112,6 @@ impl LiveTasks {
             let waits = task.state == TaskState::Queued && !task.talks;
             task.no_room = self.no_room.clone().filter(|_| waits);
             task.queue_hold = hold.clone().filter(|_| waits);
-            // It can be from before a person decided. A conversation decides nothing.
-            let put_off = self.put_off.get(&task.id);
-            task.rule_put_off = put_off.filter(|_| task.closing.is_some()).cloned();
             // The task may have gone on since.
             let not_closed = self.not_closed.get(&task.id);
             let not_closed = not_closed.filter(|(state_event, _)| *state_event == task.state_event);
@@ -190,10 +180,6 @@ pub struct Subscription {
     held: watch::Receiver<Held>,
     /// The same as `stop` about whether this one is among them.
     no_room: Option<Box<Response>>,
-    /// What keeps the rules about closed pull requests from deciding, in every project.
-    put_offs: watch::Receiver<PutOffs>,
-    /// The same as `stop` about the tasks of this one that are put off.
-    rules_put_off: Option<Box<Response>>,
     /// The merged tasks that could not be closed, in every project.
     unclosed: watch::Receiver<Unclosed>,
     /// The same as `stop` about those of this one.
@@ -211,7 +197,6 @@ impl Subscription {
     ) -> Self {
         Self {
             held: scheduler.held(),
-            put_offs: scheduler.put_offs(),
             unclosed: scheduler.unclosed(),
             scheduler,
             project,
@@ -221,7 +206,6 @@ impl Subscription {
             stop: None,
             issues: None,
             no_room: None,
-            rules_put_off: None,
             not_closed: None,
             activities: BTreeMap::new(),
         }
@@ -285,12 +269,10 @@ impl Subscription {
             let no_room = { self.held.borrow_and_update() }
                 .of_queued(&self.project)
                 .map(Hold::no_room);
-            let tasks = self.put_offs.borrow_and_update().of(&self.project);
             for (message, last) in [
                 (Response::ProjectStop { stop }, &mut self.stop),
                 (Response::IssueSync { issues }, &mut self.issues),
                 (Response::NoRoom { no_room }, &mut self.no_room),
-                (Response::RulesPutOff { tasks }, &mut self.rules_put_off),
             ] {
                 if last.as_deref() != Some(&message) {
                     *last = Some(Box::new(message.clone()));
@@ -325,7 +307,6 @@ impl Subscription {
             let changed = tokio::select! {
                 recorded = self.recorded.changed() => recorded,
                 held = self.held.changed() => held,
-                put_off = self.put_offs.changed() => put_off,
                 tried = self.unclosed.changed() => tried,
             };
             changed.expect("the scheduler keeps the senders");

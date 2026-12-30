@@ -5,8 +5,6 @@ mod by_hand;
 mod needs_you;
 mod queue;
 
-pub(crate) use queue::by_closing;
-
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -24,9 +22,7 @@ use nook_core::next_start::{NextStart, StartReason};
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::{
-    CloseRule, DropRule, Problem, PullRequestState, PullRequestStatus, Readiness, WONTFIX,
-};
+use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
 use nook_core::queue::Next;
 use nook_core::requests::AskedPart;
 use nook_core::status::{
@@ -461,11 +457,6 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         pull_request: _,
         pull_request_status: _,
         pull_request_unreachable: _,
-        ci_reruns: _,
-        closing_rules: _,
-        drop_rules: _,
-        takes_a_comment: _,
-        rule_put_off: _,
         push_failed: _,
         issue_write_failed: _,
         update_conflict: _,
@@ -484,7 +475,6 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     text += &agent_sections(agent_runs, asked);
     text += &by_hand::sections(details);
     text += &check_sections(details);
-    text += &ci_sections(details, now);
     text += &left_section(left_running);
     text += &made_section(made_by_setup);
     text += &kept_section(kept_output);
@@ -639,7 +629,6 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
                 .as_ref()
                 .map(|unreachable| unreachable.detail.clone()),
         ),
-        ("rules", kept_from_deciding(daemon, details)),
         (
             not_pushed,
             push_failed.as_ref().map(|failed| failed.detail.clone()),
@@ -662,69 +651,9 @@ fn runs_so_far(runs: u32, back_in_run: Option<u32>) -> Option<String> {
     }
 }
 
-/// What keeps the rules about the closed pull request from dropping the task or having it done
-/// again.
-fn kept_from_deciding(daemon: &Address, details: &TaskDetails) -> Option<String> {
-    let refused = refused(daemon, &details.drop_rules, details.task.id);
-    let why: Vec<_> = { details.rule_put_off.clone().into_iter() }
-        .chain(refused)
-        .collect();
-    (!why.is_empty()).then(|| why.join("; "))
-}
-
-/// Which rules about the closed pull request Nook follows no more, because the drop was refused.
-fn refused(daemon: &Address, rules: &[DropRule], id: TaskId) -> Option<String> {
-    let refused = rules.iter().filter(|known| known.refused);
-    let refused = refused.filter_map(|known| match known.rule {
-        CloseRule::Label => Some(format!("the label \"{WONTFIX}\"")),
-        CloseRule::IssueNotPlanned { issue } => Some(format!("issue #{issue}")),
-        // It drops nothing.
-        CloseRule::Retry => None,
-    });
-    let refused: Vec<String> = refused.collect();
-    (!refused.is_empty()).then(|| {
-        let refused = refused.join(" or ");
-        let drop = host::command_for(daemon, &format!("task drop {id}"));
-        format!("Nook does not try again to drop the task for {refused}, but `{drop}` drops it")
-    })
-}
-
 /// A part of the details: a blank line, the title, and the rows, indented.
 fn section<const N: usize>(title: &str, rows: &[[String; N]]) -> String {
     format!("\n{title}\n{}", table("  ", rows))
-}
-
-/// What the rules did about a closed pull request, how the checks on GitHub ended that did not
-/// simply fail, and each time that they were run again, or nothing if there is none.
-fn ci_sections(details: &TaskDetails, now: SystemTime) -> String {
-    let status = details.pull_request_status.as_ref();
-    let checks = status.map_or_default(PullRequestStatus::shown_checks);
-    let ended: Vec<_> = { checks.into_iter() }
-        .filter_map(|(name, check)| Some([one_line(name), one_line(&check.about_end()?)]))
-        .collect();
-    let again: Vec<_> = { details.ci_reruns.iter() }
-        .map(|rerun| {
-            let ago = format!("{} ago", age(rerun.asked_at, now));
-            [ago, one_line(&rerun.describe(status))]
-        })
-        .collect();
-    let rules: Vec<_> = { details.closing_rules.iter() }
-        .map(|report| {
-            let ago = format!("{} ago", age(report.at, now));
-            [ago, one_line(&report.to_string())]
-        })
-        .collect();
-    let mut text = String::new();
-    if !rules.is_empty() {
-        text += &section("rules about the closed pull request", &rules);
-    }
-    if !ended.is_empty() {
-        text += &section("checks on GitHub", &ended);
-    }
-    if !again.is_empty() {
-        text += &section("run again on GitHub", &again);
-    }
-    text
 }
 
 /// What the setup made and Git does not ignore, or nothing if there is none.

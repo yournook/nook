@@ -30,10 +30,7 @@ use crate::next_start::StartReport;
 use crate::note::{self, LastMessage};
 use crate::operation;
 use crate::pattern::PathPattern;
-use crate::pull_request::{
-    self, CiRerun, DropRule, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
-    RuleReport,
-};
+use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, Turn};
 use crate::requests::AskedPart;
 pub use crate::resume::IfResumed;
@@ -212,23 +209,6 @@ pub struct TaskDetails {
     pub pull_request_status: Option<PullRequestStatus>,
     /// Why that is old, if GitHub does not answer anymore.
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
-    /// Each time that somebody had the checks of the pull request run again, oldest first.
-    #[serde(default)]
-    pub ci_reruns: Vec<CiRerun>,
-    /// What the rules did about a closed pull request, oldest first.
-    #[serde(default)]
-    pub closing_rules: Vec<RuleReport>,
-    /// The rules that can drop the task as long as nobody has decided about its closed pull
-    /// request, with those that Nook does not try again.
-    #[serde(default)]
-    pub drop_rules: Vec<DropRule>,
-    /// Whether Nook does the task again if somebody with rights writes
-    /// [`RETRY`](crate::pull_request::RETRY) on its closed pull request now.
-    #[serde(default)]
-    pub takes_a_comment: bool,
-    /// What keeps the rules from deciding now, if something does. Nook tries again.
-    #[serde(default)]
-    pub rule_put_off: Option<String>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
     /// Why the issue does not have the current state of the task, if Nook tried to write it
@@ -696,11 +676,6 @@ pub(crate) fn outline(task: Task, logs: &Path, history: History) -> TaskDetails 
         pull_request: task.pull_request.clone(),
         pull_request_status: task.pull_request_status.clone(),
         pull_request_unreachable: task.pull_request_unreachable.clone(),
-        ci_reruns: history.ci_reruns,
-        closing_rules: history.closing_rules,
-        drop_rules: task.drop_rules(),
-        takes_a_comment: task.takes_a_comment(),
-        rule_put_off: None,
         push_failed: task.push_failed.clone(),
         issue_write_failed: None,
         update_conflict: task.update_conflict.clone(),

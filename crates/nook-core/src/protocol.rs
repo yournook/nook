@@ -138,7 +138,7 @@ pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
 use crate::project_history::ProjectHistory;
 use crate::prompt::NewPrompt;
-use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, RerunAnswer, Target};
+use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::queue::{Next, Reschedule};
 use crate::scheduler::{Mistake, NewTask, PlannedTask, ProjectsWatcher, RequestedTask};
 use crate::status::{TaskDetails, TaskReport};
@@ -531,16 +531,6 @@ pub enum Request {
         /// open if that cannot be written.
         reason: Option<String>,
     },
-    /// Asks GitHub to run the checks of the pull request of a task again that failed or were
-    /// cut off. Sent only when the user asks for it. It answers
-    /// [`Response::ChecksRunAgain`], and the task waits for the checks as after a push. It is
-    /// refused, and changes nothing, if a run has not ended, if the pull request has another
-    /// commit than the task, if only another app can run the checks again, or if GitHub
-    /// refuses.
-    RerunCi {
-        project: ProjectName,
-        task: TaskId,
-    },
     /// Drafts an issue on GitHub from the note that the agent of a task left. Asks
     /// nobody and changes nothing. It answers [`Response::IssueDraft`], or with what is
     /// missing.
@@ -853,7 +843,6 @@ impl Request {
             | Self::PlanPullRequest { .. }
             | Self::OpenPullRequest { .. }
             | Self::PlanMerge { .. }
-            | Self::RerunCi { .. }
             | Self::DraftIssue { .. }
             | Self::OpenIssue { .. }
             | Self::AddAccount { .. }
@@ -1064,8 +1053,6 @@ pub enum Response {
         pull_request: Box<PullRequest>,
     },
     MergePlan(Box<MergePlan>),
-    /// The answer to [`Request::RerunCi`].
-    ChecksRunAgain(RerunAnswer),
     IssueDraft(Box<IssueDraft>),
     IssueOpened(IssueOpened),
     /// The answer to [`Request::DeleteLogs`].
@@ -1129,11 +1116,6 @@ pub enum Response {
     NoRoom {
         /// `None` if they do not.
         no_room: Option<NoRoom>,
-    },
-    /// What keeps the rules about closed pull requests from deciding, in a subscription.
-    RulesPutOff {
-        /// One for each task about which they cannot decide now, ordered by ID.
-        tasks: Vec<RulePutOff>,
     },
     /// The merged tasks that Nook could not close, in a subscription. It tries again.
     TasksNotClosed {

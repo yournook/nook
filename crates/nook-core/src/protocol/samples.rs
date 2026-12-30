@@ -3,7 +3,6 @@
 
 mod account;
 mod changes;
-mod ci_rerun;
 mod conversation;
 mod decision;
 mod earlier;
@@ -67,8 +66,6 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("by_hand", Samples::of_events(crate::by_hand::event::samples::all())),
         ("changes", changes::all()),
         ("check", Samples::of_events(crate::check::event::samples::all())),
-        ("ci_rerun", ci_rerun::all()),
-        ("closing", Samples::of_events(crate::pull_request::closing::samples::all())),
         ("commit", Samples::of_events(crate::commit::event::samples::all())),
         ("config", Samples::of_events(crate::config::event::samples::all())),
         ("conversation", conversation::all()),

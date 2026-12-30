@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use nook_test_support::{TempHome, TestRepo};
 
 use super::{
-    branch_commit, can_be_read, canonical, check_no_changes, check_nothing_remains, delete_branch,
-    has_worktree, is_detached, is_listed, is_locked, is_on_another_branch, remove_worktree,
+    branch_commit, can_be_read, canonical, check_no_changes, delete_branch, has_worktree,
+    is_detached, is_listed, is_locked, is_on_another_branch, remove_worktree,
 };
 use crate::Error;
 use crate::event::{CopiedFile, WorktreePrepared};
@@ -38,7 +38,7 @@ fn a_copy_in_an_empty_submodule_needs_a_person_only_if_it_was_edited() {
         let git = fixture.git();
         git.read("HEAD").unwrap();
         let same = unchanged(&placed, fixture.repo.path());
-        check_nothing_remains(&git, &same, Some(&placed))
+        check_no_changes(&git, &same)
     };
     assert_eq!(look().unwrap(), [PathBuf::from("sub/local")]);
 

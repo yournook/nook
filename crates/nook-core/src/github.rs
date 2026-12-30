@@ -25,9 +25,7 @@ use crate::text::{plain, plain_line};
 
 mod text;
 
-pub(crate) use self::text::{
-    address, exact, files, line, lines, name, some_exact, some_files, some_name,
-};
+pub(crate) use self::text::{address, exact, files, line, lines, name, some_exact, some_files};
 
 /// The remote that Nook pushes to.
 pub(crate) const REMOTE: &str = "origin";
@@ -66,11 +64,6 @@ impl GitHub<'_> {
     ) -> Result<T, Error> {
         let options = ["--method", method, "--input", "-"];
         parsed(&self.rest(path, &options, input.to_string().as_bytes())?)
-    }
-
-    /// Asks for what `path` of the repository does. The answer says nothing more.
-    pub(crate) fn post(&self, path: &str) -> Result<(), Error> {
-        self.rest(path, &["--method", "POST"], &[]).map(drop)
     }
 
     /// Deletes `path` of the repository.
@@ -163,7 +156,6 @@ impl GitHub<'_> {
         };
         Ok(Answers {
             parts: parts.iter().map(read).collect(),
-            holes: errors.iter().filter_map(Failure::hole).collect(),
         })
     }
 
@@ -235,8 +227,6 @@ pub(crate) struct Part<'a> {
 /// What GitHub said about each [`Part`].
 pub(crate) struct Answers {
     parts: HashMap<String, Result<Value, Error>>,
-    /// Why GitHub could not read an entry of a part or something in it, by the names of both.
-    holes: HashMap<(String, String), String>,
 }
 
 impl Answers {
@@ -244,16 +234,6 @@ impl Answers {
     pub(crate) fn take<T: DeserializeOwned>(&mut self, name: &str) -> Result<Option<T>, Error> {
         let part = self.parts.remove(name).expect("the part was asked for")?;
         serde_json::from_value(part).map_err(unreadable)
-    }
-
-    /// Fails if GitHub could not read the `entry` of the part `name`, or something in it. What
-    /// it sent of the entry can look whole then.
-    pub(crate) fn ensure_whole(&self, name: &str, entry: &str) -> Result<(), Error> {
-        let hole = self.holes.get(&(name.to_owned(), entry.to_owned()));
-        hole.map_or(Ok(()), |detail| {
-            let detail = detail.clone();
-            Err(Error::GitHub { detail })
-        })
     }
 }
 
@@ -276,7 +256,6 @@ pub(crate) struct Failure {
     path: Vec<Value>,
     #[serde(rename = "type")]
     kind: Option<String>,
-    message: Option<String>,
 }
 
 impl Failure {
@@ -288,25 +267,6 @@ impl Failure {
     /// does not show, and not something inside of one, such as its reviews.
     pub(crate) fn is_about_a_whole_entry(&self) -> bool {
         self.path.len() <= 2
-    }
-
-    /// Whether it is about a `field` of this name, or something inside of one.
-    pub(crate) fn is_about(&self, field: &str) -> bool {
-        self.path.iter().any(|key| key == field)
-    }
-
-    /// Whether it is one entry of the part or something inside of one, and not the part. Who goes
-    /// on with the others has to ask [`Answers::ensure_whole`] about each.
-    pub(crate) fn is_about_one_entry(&self) -> bool {
-        self.hole().is_some()
-    }
-
-    /// The names of the part and of its entry that GitHub could not read as a whole, and why.
-    fn hole(&self) -> Option<((String, String), String)> {
-        let name = |at: usize| Some(self.path.get(at)?.as_str()?.to_owned());
-        let why = "GitHub could not read it and does not say why";
-        let why = self.message.clone().unwrap_or_else(|| why.to_owned());
-        Some(((name(0)?, name(1)?), plain_line(&why)))
     }
 
     /// Whether it is a whole entry that GitHub does not have, or hides from the login.

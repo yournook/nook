@@ -12,11 +12,10 @@ use proptest::test_runner::Config;
 use super::Priority::{self, Low, Normal, Urgent};
 use super::{Reschedule, TakenOver};
 use crate::Error;
-use crate::event::{Event, NotDropped, Retry, StateChanged, TaskCreated};
+use crate::event::{Event, Retry, StateChanged, TaskCreated};
 use crate::hold::{Hold, Limits};
-use crate::pull_request::closing::samples::sample_not_dropped;
 use crate::pull_request::event::samples::{sample_pull_request, sample_status};
-use crate::pull_request::{ClosedInQueue, PullRequestState, PullRequestStatus};
+use crate::pull_request::{PullRequestState, PullRequestStatus};
 use crate::store::EventStore;
 use crate::store::fixture::{Fixture, change};
 use crate::task::TaskState::{self, Cleaned, Dropped, Failed, Passed, Preparing, Queued, Waiting};
@@ -275,7 +274,7 @@ fn the_tasks_behind_a_dropped_one_are_stuck_until_a_person_frees_them() {
 /// Each of these can be the last thing that is recorded for a while, so each of them arranges the
 /// tasks anew.
 #[test]
-fn a_task_whose_drop_was_refused_has_no_place_nor_have_those_that_need_it() {
+fn a_task_whose_pull_request_was_closed_has_no_place_nor_have_those_that_need_it() {
     let mut project = Project::new(&[(Urgent, &[]), (Normal, &[]), (Normal, &[2])]);
     let record = |project: &mut Project, event| project.store.record(id_of(2), event).unwrap();
     let on_github = |state| {
@@ -300,18 +299,6 @@ fn a_task_whose_drop_was_refused_has_no_place_nor_have_those_that_need_it() {
         ..change(Failed, Queued, "again")
     };
     project.store.change_state(id_of(2), by_nook).unwrap();
-    // As long as a rule may only drop it, it keeps its place.
-    let task = project.task(2);
-    assert_eq!(task.closed_in_queue(), Some(ClosedInQueue::Held));
-    assert_eq!(project.told(), [2, 3, 4]);
-    record(&mut project, Event::NotDropped(sample_not_dropped()));
-    assert_eq!(project.told(), [2, 3, 4]);
-
-    let refused = NotDropped {
-        refused: true,
-        ..sample_not_dropped()
-    };
-    record(&mut project, Event::NotDropped(refused));
     assert_eq!(project.told(), [3]);
     assert_eq!((project.state(2), project.state(4)), (Queued, Waiting));
     // Also if it waits for another task itself.

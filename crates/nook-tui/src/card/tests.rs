@@ -4,7 +4,6 @@ use nook_core::hold::Hold;
 use nook_core::issue::Issue;
 use nook_core::issue::known::IssueRef;
 use nook_core::next_start::StartReason;
-use nook_core::protocol::NoRoom;
 use nook_core::task::{BeforeResume, Task, TaskId, TaskState};
 use nook_core::transition::{Trigger, transitions};
 
@@ -194,106 +193,28 @@ fn a_failed_task_does_not_need_the_user_as_long_as_nook_retries_it() {
 }
 
 #[test]
-fn a_queued_task_whose_pull_request_was_closed_says_whether_it_still_starts() {
-    let [held, refused] = queued_and_closed();
-    // A slot is free, although it was queued for one.
-    let closed = "PR #40 was closed, and it starts only if no rule drops the task";
-    assert_eq!(reason(&held, here()), closed);
-    assert_eq!(Standing::of(&held).group, Some(Group::Queued));
-    assert_eq!(steps(&held), "·agent ·gates ·you ·PR");
-    assert_eq!(
-        reason(&refused, here()),
-        "PR #40 was closed, and Nook could not drop the task"
-    );
-    assert_eq!(Standing::of(&refused).group, Some(Group::NeedsYou));
-    assert_eq!(Standing::of(&refused).mark, Mark::Still("?"));
-    assert_eq!(steps(&refused), "·agent ·gates ?you ·PR");
+fn a_pending_task_whose_pull_request_was_closed_says_that_the_user_decides() {
+    let queued = queued_and_closed();
+    let says = "its pull request was closed, so you decide";
+    // Nothing else matters for one that does not start.
+    let in_use = Task {
+        queue_hold: Some(Box::new(Hold::Stopped)),
+        ..queued.clone()
+    };
+    for left in [queued.clone(), in_use, waiting_and_closed()] {
+        assert_eq!(reason(&left, here()), says);
+        assert_eq!(fit_reason(&left, here(), 100, true), says);
+        assert_eq!(Standing::of(&left).group, Some(Group::NeedsYou));
+        assert_eq!(Standing::of(&left).mark, Mark::Still("?"));
+        assert_eq!(steps(&left), "·agent ·gates ?you ·PR");
+    }
     // A person queued this one.
-    let queued = Task {
+    let by_a_person = Task {
         retries: failed_with_retries(0, None).retries,
-        ..held
+        ..queued
     };
     let said = "nook retried the task by itself, which waits for one of 1 slots";
-    assert_eq!(reason(&queued, here()), said);
-}
-
-#[test]
-fn a_queued_task_whose_pull_request_was_closed_says_what_else_it_waits_for() {
-    let closed = "PR #40 was closed, and it starts only if no rule drops the task";
-    let [held, refused] = queued_and_closed();
-    let in_use = |of: &Task| Task {
-        queue_hold: Some(Box::new(Hold::Stopped)),
-        ..of.clone()
-    };
-    let no_room = |of: Task| Task {
-        no_room: Some(Box::new(NoRoom {
-            reason: "the disk of the worktrees has 1 GB free".to_owned(),
-            short: "disk is full".to_owned(),
-        })),
-        ..of
-    };
-    let same_files = |of: Task| Task {
-        turn: crate::fixtures::same_files(12, 2).turn,
-        ..of
-    };
-    // In the order in which the daemon asks.
-    for (task, waits) in [
-        (
-            in_use(&no_room(same_files(held.clone()))),
-            "the project is stopped",
-        ),
-        (
-            no_room(same_files(held.clone())),
-            "the disk of the worktrees has 1 GB free",
-        ),
-        (
-            same_files(held.clone()),
-            "task 2 runs and may change the same files",
-        ),
-    ] {
-        assert_eq!(reason(&task, here()), format!("{waits} · {closed}"));
-    }
-    // With less room, the lack is short, so that the close is still there.
-    assert_eq!(
-        fit_reason(&no_room(held), here(), 40, true),
-        "disk is full · PR #40 was closed, and i…"
-    );
-    // None of it matters for one that never starts.
-    assert_eq!(
-        reason(&in_use(&refused), here()),
-        "PR #40 was closed, and Nook could not drop the task"
-    );
-}
-
-#[test]
-fn a_waiting_task_whose_pull_request_was_closed_says_whether_it_still_starts() {
-    let [held, refused] = waiting_and_closed();
-    let said = "after task 2 · PR #40 was closed, and it starts only if no rule drops the task";
-    assert_eq!(reason(&held, here()), said);
-    assert_eq!(fit_reason(&held, here(), 100, true), said);
-    assert_eq!(Standing::of(&held).group, Some(Group::Queued));
-    assert_eq!(steps(&held), "·agent ·gates ·you ·PR");
-
-    let said = "PR #40 was closed, and Nook could not drop the task";
-    assert_eq!(reason(&refused, here()), said);
-    assert_eq!(fit_reason(&refused, here(), 100, true), said);
-    assert_eq!(Standing::of(&refused).group, Some(Group::NeedsYou));
-    assert_eq!(Standing::of(&refused).mark, Mark::Still("?"));
-    assert_eq!(steps(&refused), "·agent ·gates ?you ·PR");
-
-    // What it waits for needs a person, and that comes before a rule that may drop it.
-    let behind = |closed: &Task| Task {
-        held_back_by: stuck(12, (1, TaskState::Dropped)).held_back_by,
-        turn: stuck(12, (1, TaskState::Dropped)).turn,
-        ..closed.clone()
-    };
-    let is_stuck = behind(&held);
-    assert_eq!(reason(&is_stuck, here()), "waits for task 1 (dropped)");
-    let fitted = fit_reason(&is_stuck, here(), 36, true);
-    assert_eq!(fitted, "task 1 was dropped");
-    assert_eq!(Standing::of(&is_stuck).group, Some(Group::NeedsYou));
-    // The refused drop is what a person has to end, also if they free it.
-    assert_eq!(reason(&behind(&refused), here()), said);
+    assert_eq!(reason(&by_a_person, here()), said);
 }
 
 #[test]
@@ -876,7 +797,7 @@ fn steps(overview: &Task) -> String {
 
 #[test]
 fn each_problem_of_a_pull_request_makes_a_passed_task_need_the_user() {
-    use PullRequestCheckOutcome::{Failed, RunningAgain};
+    use PullRequestCheckOutcome::Failed;
     use ReviewVerdict::ChangesRequested;
     let look = still(Scheme::Dark);
     let theme = look.theme;
@@ -890,7 +811,7 @@ fn each_problem_of_a_pull_request_makes_a_passed_task_need_the_user() {
             "PR #40 CI failed: test",
         ),
         (
-            with_check(with_check(github(), "build", Failed), "test", RunningAgain),
+            with_check(with_check(github(), "build", Failed), "test", Failed),
             "PR #40 CI failed: build, test",
         ),
         (conflicting(github(), None), "PR #40 conflicts with main"),

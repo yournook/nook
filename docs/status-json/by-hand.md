@@ -33,4 +33,3 @@ Each item of `commits` and `lost`:
 | `more` | number | How many more there are. |
 | `in_the_way` | string or null | That another branch or none is checked out, or that a merge or a rebase is not finished, for people. |
 | `not_known` | string or null | Why Nook could not find out any of this, or whether there are new commits, for people. Then the other fields say nothing. |
-| `push_waits` | string or null | Why the gates have not started by themselves yet, although the commits [are pushed](../terminal-ui/by-hand.md#push-your-commits), for people. Nook tries again. |

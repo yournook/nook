@@ -146,6 +146,5 @@ pub(super) fn by_the_user(
     Ok(Again {
         reason: format!("the user asked for a fix: {}", what.join("; ")),
         runs: Runs::Agent(retry, (Trigger::Fix, Trigger::FixAtLimit), GoesOn::No),
-        rule: None,
     })
 }

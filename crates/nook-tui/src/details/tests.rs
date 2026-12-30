@@ -1383,7 +1383,7 @@ fn a_task_that_passed_after_a_fix_opens_at_what_the_fix_changed() {
 
 #[test]
 fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
-    use PullRequestCheckOutcome::{CutOff, Failed, Running};
+    use PullRequestCheckOutcome::{Failed, Running};
     use ReviewVerdict::ChangesRequested;
     let waits = "✓ agent ─ ✓ gates ─ - you ─ ? PR";
     let fix = "f gives the agent what is wrong, with the end of the logs";
@@ -1405,22 +1405,6 @@ fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
         (
             with_status(1, with_check(github(), "test", Failed), 60),
             "? undecided  PR #40 CI failed: test",
-            fix,
-        ),
-        (
-            // It is of another app.
-            with_status(1, with_check(github(), "test", CutOff), 60),
-            "? undecided  PR #40 CI cut off, no result: test",
-            fix,
-        ),
-        (
-            with_status(1, cut_off_on_github(1), 60),
-            "? undecided  PR #40 CI cut off, no result: Try mutants (9)",
-            "c runs the checks on GitHub again",
-        ),
-        (
-            with_status(1, cut_off_on_github(2), 60),
-            "? undecided  PR #40 CI cut off 2 times, maybe by the code: Try mutants (9)",
             fix,
         ),
         (
@@ -1678,50 +1662,11 @@ fn an_issue_that_could_not_be_written_to_is_shown() {
 }
 
 #[test]
-fn a_check_that_was_cut_off_is_told_from_a_failed_one() {
-    let status = with_check(github(), "macos", PullRequestCheckOutcome::CutOff);
-    let mut app = of_pull_request(with_status(1, status, 60));
-    let shown = screen(&mut app);
-
-    for text in [
-        "check cut off, nook/1 into main",
-        "checks on GitHub  ○ macos cut off, no result",
-    ] {
-        assert!(shown.contains(text), "{text:?} is not on\n{shown}");
-    }
-}
-
-#[test]
-fn a_failed_check_and_the_one_that_runs_for_it_are_one_on_the_screen() {
-    use PullRequestCheckOutcome::{Running, RunningAgain};
-    let status = with_check(github(), "test (job 7)", Running);
-    let status = with_check(status, "test (job 2)", RunningAgain);
-    let mut status = with_log(status, "test (job 2)");
-    for check in &mut status.checks {
-        check.alike = Some("test".to_owned());
-    }
-    status.checks[1].kept = true;
-    status.checks[1].job = Some(2);
-    let mut app = of_pull_request(with_status(1, status, 60));
-    let shown = screen(&mut app);
-
-    for text in [
-        "checks on GitHub  ▸ test runs again",
-        "log of test  /logs/pull-request/test (job 2).log",
-        "test: Nook knows nothing more about how it ended",
-    ] {
-        assert!(shown.contains(text), "{text:?} is not on\n{shown}");
-    }
-    assert!(!shown.contains("job 7"), "{shown}");
-}
-
-#[test]
 fn the_text_of_a_pull_request_has_the_state_the_checks_the_review_and_every_comment() {
-    use PullRequestCheckOutcome::{Failed, Passed, Running, RunningAgain};
+    use PullRequestCheckOutcome::{Failed, Passed, Running};
     use ReviewVerdict::{Approved, ChangesRequested};
     let status = with_check(github(), "build", Passed);
     let status = with_check(with_check(status, "test", Failed), "lint", Running);
-    let status = with_check(status, "docs", RunningAgain);
     let mut overview = with_status(1, with_log(status, "test"), 60);
     overview.issue = Some(crate::fixtures::issue(47));
     let mut app = of_pull_request(overview);
@@ -1731,7 +1676,7 @@ fn the_text_of_a_pull_request_has_the_state_the_checks_the_review_and_every_comm
         "Task number 1",
         "check failed, nook/1 into main, 1 commit",
         "closes issue #47",
-        "checks on GitHub  ✓ build  ✗ test  ▸ lint  ▸ docs runs again",
+        "checks on GitHub  ✓ build  ✗ test  ▸ lint",
         "log of test  /logs/pull-request/test.log",
         "review            none yet",
     ] {

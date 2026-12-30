@@ -8,21 +8,13 @@ fn a_confirmed_fix_is_compared_without_the_order() {
     let failed = |name: &str| Fault::CheckFailed {
         name: name.to_owned(),
     };
-    let cut = |times| Fault::CheckCutOff {
-        name: "test".to_owned(),
-        times,
-    };
     let (build, test) = (failed("build"), failed("test"));
     let both = [build.clone(), test.clone()];
     assert!(are_the_same(&[test.clone(), build.clone()], &both));
-    assert!(!are_the_same(&[cut(2)], &[cut(1)]));
     assert!(!are_the_same(std::slice::from_ref(&test), &both));
     assert!(!are_the_same(&both, std::slice::from_ref(&test)));
     let twice = [test.clone(), test.clone(), build.clone()];
     assert!(!are_the_same(&twice, &[test, build.clone(), build]));
-    // This can be the check of another workflow, or its name on GitHub.
-    let of = |job: u64| [failed(&format!("test (job {job})"))];
-    assert!(!are_the_same(&of(9), &of(1)));
 }
 
 #[test]

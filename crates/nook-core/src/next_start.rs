@@ -89,9 +89,8 @@ impl Task {
     /// Like [`next_start`](Self::next_start), but also if the start was due and failed. Nook
     /// keeps trying, because the reason can go away, such as a mistake in a `nook.toml`.
     ///
-    /// There is none after a rule about the closed pull request asked for a drop that was refused: a
-    /// person has to decide then, and the worktree may be half gone. There is none either while the
-    /// branch has commits from after the run, because a person works on the task.
+    /// There is none once the pull request was closed, until a person decides. There is none either
+    /// while the branch has commits from after the run, because a person works on the task.
     pub(crate) fn planned_start(&self) -> Option<NextStart> {
         let is_put_off = { self.by_hand.as_ref() }.is_some_and(|found| found.after_run);
         self.start_without_commits().filter(|_| !is_put_off)
@@ -100,7 +99,7 @@ impl Task {
     /// Like [`planned_start`](Self::planned_start), but also while new commits put the start off. It
     /// is planned again once they are gone.
     pub(crate) fn start_without_commits(&self) -> Option<NextStart> {
-        if { self.closing.as_ref() }.is_some_and(|closing| closing.was_refused()) {
+        if self.closed_undecided {
             return None;
         }
         // A task stops because of a limit or because of something that its agent could fix, so there

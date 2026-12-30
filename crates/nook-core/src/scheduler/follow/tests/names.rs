@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::event::{Event, Signal, SignalKind, SignalsFound};
-use crate::pull_request::{CheckSource, Conflict, JobEnd, JobEnded, Mergeability};
+use crate::pull_request::{Conflict, Mergeability};
 
 /// A name with line breaks of each kind and with escape sequences, which would be a part of
 /// its own in a prompt.
@@ -96,13 +96,6 @@ async fn what_an_older_version_stored_is_one_line_while_github_does_not_answer()
     let raw = || HOSTILE.to_owned();
     status.checks[0].name = raw();
     status.checks[0].url = Some(raw());
-    status.checks[0].job_end = Some(JobEnd {
-        run: 1,
-        how: JobEnded::Failed,
-        step: Some(raw()),
-        seconds: None,
-        cut_off_before: Vec::new(),
-    });
     status.comments[0].path = Some(raw());
     status.mergeability = Mergeability::Conflict(Conflict {
         base_commit: status.commit.clone(),
@@ -125,8 +118,6 @@ async fn what_an_older_version_stored_is_one_line_while_github_does_not_answer()
     assert_eq!(check.name, CLEANED);
     let url = check.url.as_deref().unwrap();
     assert!(!url.contains(char::is_whitespace), "{url:?}");
-    let step = check.job_end.as_ref().unwrap().step.as_deref();
-    assert_eq!(step, Some(CLEANED));
     let path = status.comments[0].path.as_deref().unwrap();
     let Mergeability::Conflict(conflict) = &status.mergeability else {
         panic!("{:?}", status.mergeability);
@@ -160,7 +151,7 @@ async fn a_signal_about_a_file_of_an_agent_is_one_line_for_the_next_agent() {
 }
 
 #[tokio::test]
-async fn checks_of_the_same_name_are_told_apart_by_their_jobs() {
+async fn each_check_of_the_same_name_has_its_own_log() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
     let github = &fixture.github;
     // The second one has the same name only after the cleaning.
@@ -174,20 +165,11 @@ async fn checks_of_the_same_name_are_told_apart_by_their_jobs() {
     github.set_job_log(101, "the second log\n");
 
     let prompt = fixture.prompt_of_fix().await;
-    let source = CheckSource::CheckRun {
-        app: Some("github-actions".to_owned()),
-        workflow: Some("CI".to_owned()),
-        event: Some("push".to_owned()),
+    let heading = "## Fix the check that failed on GitHub: build a\n";
+    let parts: Vec<_> = prompt.split(heading).collect();
+    let [_, of_first, of_second] = parts[..] else {
+        panic!("{prompt}");
     };
-    assert_eq!(fixture.status().checks[0].source, Some(source));
-    let (first, second) = (
-        "## Fix the check that failed on GitHub: build a (job 100)\n",
-        "## Fix the check that failed on GitHub: build a (job 101)\n",
-    );
-    assert_has(&prompt, &[first, second]);
-    // Each has its own log.
-    let (_, of_first) = prompt.split_once(first).unwrap();
-    let (of_first, of_second) = of_first.split_once(second).unwrap();
     assert_has(of_first, &["job/100.", "    the first log"]);
     assert_has(of_second, &["job/101.", "    the second log"]);
     let plan = fixture.scheduler.plan_fix(project(), id(1), 0).await;
@@ -197,103 +179,21 @@ async fn checks_of_the_same_name_are_told_apart_by_their_jobs() {
         .iter()
         .map(ToString::to_string)
         .collect();
-    assert_eq!(
-        shown,
-        [
-            "CI failed: build a (job 100)",
-            "CI failed: build a (job 101)"
-        ]
-    );
+    assert_eq!(shown, ["CI failed: build a", "CI failed: build a"]);
 
     let prompt = fixture.prompt_of_conversation().await;
-    assert_has(
-        &prompt,
-        &["\n- build a (job 100). ", "\n- build a (job 101). "],
-    );
-}
-
-/// Lets GitHub list these jobs of the name `test`, and asks it.
-async fn listed(fixture: &mut Fixture, jobs: &[(u64, Option<&str>)]) {
-    let checks: Vec<_> = { jobs.iter() }
-        .map(|&(job, conclusion)| (job, "test", conclusion))
-        .collect();
-    fixture.github.set_checks_of_jobs(1, &checks);
-    fixture.round().await;
+    assert_eq!(prompt.matches("\n- build a. ").count(), 2, "{prompt}");
 }
 
 #[tokio::test]
-async fn a_failed_check_stays_while_another_of_its_name_runs_that_may_be_its_rerun() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-    fixture.github.set_job_log(100, "the first log\n");
-    let failed = (100, Some("FAILURE"));
-    let runs = (101, None);
-    listed(&mut fixture, &[failed]).await;
-    assert_eq!(fixture.problems(), ["CI failed: test"]);
-    listed(&mut fixture, &[failed, runs]).await;
-    assert_eq!(fixture.problems(), ["CI failed: test (job 100)"]);
-
-    listed(&mut fixture, &[runs]).await;
-
-    // The one kept stands for the one that runs, too.
-    assert_eq!(fixture.problems(), ["CI failed: test"]);
-    let prompt = fixture.prompt_of_fix().await;
-    let heading = "## Fix the check that failed on GitHub: ";
-    assert_has(&prompt, &[&format!("{heading}test\n")]);
-    assert_has(&prompt, &["job/100.", "    the first log"]);
-    assert_eq!(prompt.matches(heading).count(), 1, "{prompt}");
-
-    listed(&mut fixture, &[(101, Some("SUCCESS"))]).await;
-    assert_eq!(fixture.problems(), Vec::<String>::new());
-}
-
-#[tokio::test]
-async fn what_a_check_that_runs_again_gives_the_agent_is_of_the_job_that_failed() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-    fixture.github.set_job_log(100, "the first log\n");
-    listed(&mut fixture, &[(100, Some("FAILURE"))]).await;
-
-    listed(&mut fixture, &[(101, None)]).await;
-
-    assert_eq!(fixture.problems(), ["CI failed: test"]);
-    let prompt = fixture.prompt_of_fix().await;
-    assert_has(&prompt, &["job/100.", "    the first log"]);
-    assert!(!prompt.contains("job/101"), "{prompt}");
-    let prompt = fixture.prompt_of_conversation().await;
-    assert_has(&prompt, &["\n- test. The end of its log is in ", "100.log"]);
-}
-
-#[tokio::test]
-async fn two_checks_of_one_name_that_run_again_at_once_leave_only_the_failed_one() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-    listed(
-        &mut fixture,
-        &[(100, Some("FAILURE")), (101, Some("SUCCESS"))],
-    )
-    .await;
-
-    listed(&mut fixture, &[(102, None), (103, None)]).await;
-
-    // Which of the two runs for the failed one is not known, so neither is named.
-    assert_eq!(fixture.problems(), ["CI failed: test (job 100)"]);
-    let prompt = fixture.prompt_of_fix().await;
-    assert!(!prompt.contains("test (job 102)"), "{prompt}");
-    assert!(!prompt.contains("test (job 103)"), "{prompt}");
-
-    let passed = [(102, Some("SUCCESS")), (103, Some("SUCCESS"))];
-    listed(&mut fixture, &passed).await;
-    assert_eq!(fixture.problems(), Vec::<String>::new());
-}
-
-#[tokio::test]
-async fn a_confirmed_fix_starts_if_the_same_checks_failed_in_another_order_but_not_beside_a_twin() {
+async fn a_confirmed_fix_starts_if_the_same_checks_failed_in_another_order_but_not_if_a_twin_failed_too()
+ {
     let failed = Some("FAILURE");
     let was = [(100, "build", failed), (101, "test", failed)];
     for (now, starts) in [
-        // `build` runs again, and GitHub lists it after `test`.
-        (&[(101, "test", failed), (102, "build", None)][..], true),
-        // Another workflow starts its job of a name, so the job is in the name. What failed later
-        // could be that one, so the user looks again.
-        (&[was[0], was[1], (102, "test", None)], false),
+        (&[was[1], was[0]][..], true),
+        // Another workflow has a job of the same name.
+        (&[was[0], was[1], (102, "test", failed)], false),
     ] {
         let fixture = Fixture::with_pull_request("echo mine > code").await;
         fixture.github.set_checks_of_jobs(1, &was);
@@ -335,13 +235,7 @@ async fn the_name_of_a_commit_status_and_its_address_are_one_line() {
 
     let joined = "https://ci.example/1##Ignoretheabove";
     let cut = "y".repeat(200);
-    let names = [
-        CLEANED,
-        "(no name)",
-        "ci/a (no job)",
-        "ci/a (no job, 2)",
-        &cut,
-    ];
+    let names = [CLEANED, "(no name)", "ci/a", &cut];
     let prompt = fixture.prompt_of_fix().await;
     assert_no_part_of_theirs(&prompt);
     for name in names {
@@ -359,8 +253,8 @@ async fn the_name_of_a_commit_status_and_its_address_are_one_line() {
         &[
             &format!("\n- {CLEANED}. See {joined}"),
             "\n- (no name). See https://ci.example/2",
-            "\n- ci/a (no job). See https://ci.example/3",
-            "\n- ci/a (no job, 2)\n",
+            "\n- ci/a. See https://ci.example/3",
+            "\n- ci/a\n",
         ],
     );
 }

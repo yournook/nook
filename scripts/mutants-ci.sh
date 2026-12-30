@@ -26,7 +26,7 @@
 # in the file LIST, as a JSON array. It is empty if there are none.
 #
 # `try` tries those that `keep` chose in the lines that changed since BASE, as far as they
-# belong to SHARD, such as 0/15.
+# belong to SHARD, such as 0/12.
 #
 # `caught-by` prints a line for each caught mutant, with the test that failed first and the
 # mutant. OUTPUT is the directory mutants.out. A test that has nothing to do with the mutant
@@ -45,10 +45,9 @@ set -euo pipefail
 export LC_ALL=C
 
 # Each job first builds everything, so a job for one or two mutants is not worth it. GitHub
-# runs at most 20 jobs of a free account at the same time, and other pull requests need
-# some of them.
+# runs at most 20 jobs of a free account at the same time, and a pull request has 8 others.
 mutants_per_shard=5
-most_shards=15
+most_shards=12
 
 # A longer regular expression would not fit into the arguments of a command. Without what an
 # earlier run found, this many mutants take about as long as all.

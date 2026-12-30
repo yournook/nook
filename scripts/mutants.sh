@@ -4,7 +4,7 @@
 #
 #     scripts/mutants.sh BASE [ARGUMENT ...]
 #     scripts/mutants.sh BASE --skip-unchanged [ARGUMENT ...]
-#     scripts/mutants.sh BASE --only-unchanged
+#     scripts/mutants.sh BASE --only-unchanged [--partition PART]
 #
 # The arguments go to `cargo mutants`. On your own machine, run
 # `scripts/mutants.sh main --jobs 2`. Changes that are not committed count too, but a
@@ -12,7 +12,7 @@
 #
 # A test that fails on the unchanged code seems to catch every mutant. So `cargo mutants`
 # first runs the tests of the packages with mutants on the unchanged code. In CI, several
-# jobs share the mutants, and one more job does that for all of them, see
+# jobs share the mutants, and two more do that for all of them, see
 # .github/workflows/ci.yml:
 # - --only-unchanged runs the tests on the unchanged code as they run for a mutant, those
 #   of all packages, and tries no mutant.
@@ -53,9 +53,14 @@ case "${1:-}" in
         shift
         ;;
 esac
+partition=()
 if [ "$unchanged" = --only-unchanged ] && [ $# -gt 0 ]; then
-    echo "usage: scripts/mutants.sh BASE --only-unchanged, without other arguments" >&2
-    exit 64
+    if [ $# -ne 2 ] || [ "$1" != --partition ]; then
+        echo "usage: scripts/mutants.sh BASE --only-unchanged [--partition PART], without other arguments" >&2
+        exit 64
+    fi
+    partition=("$@")
+    set --
 fi
 
 run=""
@@ -267,7 +272,7 @@ nextest() {
 
 case "$unchanged" in
     --only-unchanged)
-        nextest "$max_fail"
+        nextest "$max_fail" ${partition[@]+"${partition[@]}"}
         exit
         ;;
     --skip-unchanged)

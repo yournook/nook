@@ -281,6 +281,10 @@ fn the_tests_run_on_the_unchanged_code_as_for_a_mutant() {
         assert_eq!(ended, Some(code), "{error}");
         assert_eq!(calls, [format!("{NEXTEST} --max-fail=1:immediate")]);
     }
+    let part = ["--only-unchanged", "--partition", "slice:1/2"];
+    let (_, _, calls) = cargo_calls(&part, 0);
+    let expected = format!("{NEXTEST} --max-fail=1:immediate --partition slice:1/2");
+    assert_eq!(calls, [expected]);
 }
 
 #[test]
@@ -395,7 +399,7 @@ fn ci_script(arguments: &[&str]) -> Output {
 }
 
 #[test]
-fn up_to_15_shards_share_the_mutants() {
+fn up_to_12_shards_share_the_mutants() {
     let home = TempHome::new();
     let list = home.path().join("mutants.txt");
     for (mutants, shards) in [
@@ -404,8 +408,8 @@ fn up_to_15_shards_share_the_mutants() {
         (5, "[0]"),
         (6, "[0,1]"),
         (50, "[0,1,2,3,4,5,6,7,8,9]"),
-        (75, "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]"),
-        (700, "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]"),
+        (60, "[0,1,2,3,4,5,6,7,8,9,10,11]"),
+        (700, "[0,1,2,3,4,5,6,7,8,9,10,11]"),
     ] {
         fs::write(&list, "a mutant\n".repeat(mutants)).expect("the file should be written");
 

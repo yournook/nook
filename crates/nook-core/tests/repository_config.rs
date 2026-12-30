@@ -7,7 +7,7 @@ use nook_core::config::{Config, ConfigFile, Settings};
 use nook_test_support::git;
 
 /// The commands that only CI runs.
-const ONLY_IN_CI: [&str; 18] = [
+const ONLY_IN_CI: [&str; 20] = [
     // Starts a daemon for each case, and would slow down every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
     // The gate "test" in three parts at the same time. The nightly run on macOS has it whole.
@@ -20,7 +20,8 @@ const ONLY_IN_CI: [&str; 18] = [
     "bash scripts/mutants-ci.sh earlier before",
     "bash scripts/mutants-ci.sh keep mutants-list before",
     "bash scripts/mutants-ci.sh shards mutants-list/to-try.txt >> \"$GITHUB_OUTPUT\"",
-    "scripts/mutants.sh 'HEAD^1' --only-unchanged",
+    "scripts/mutants.sh 'HEAD^1' --skip-unchanged --list",
+    "scripts/mutants.sh 'HEAD^1' --only-unchanged --partition \"slice:$PART/2\"",
     "bash scripts/mutants-ci.sh try 'HEAD^1' \"$RUNNER_TEMP/mutants-list\" \"$SHARD\"",
     "bash scripts/mutants-ci.sh caught-by mutants.out > mutants.out/caught-by.txt",
     "bash scripts/mutants-ci.sh report results \"$LISTED\" \"$UNCHANGED\" \"$TRIED\" | tee \"$GITHUB_STEP_SUMMARY\"",
@@ -28,6 +29,8 @@ const ONLY_IN_CI: [&str; 18] = [
     "cargo test -p nook-cli --test mutants --locked -- --ignored",
     // Needs the oldest supported toolchain.
     "cargo check --workspace --all-targets --locked",
+    // Writes to GitHub.
+    "bash scripts/nightly-failure.sh \"$GITHUB_RUN_ID\"",
     // Replaces the Git of the machine.
     "bash scripts/oldest-git.sh 2.43",
     WITH_THE_OLDEST_GIT,

@@ -33,8 +33,10 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          # The cache also holds the installed tools.
+          # The cache also holds the installed tools. Only main saves one, here and below: what a
+          # pull request saves helps nobody else, and pushes out those of main.
           key: tools-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
@@ -65,6 +67,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: tools-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install cargo-nextest
         run: cargo install "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       - name: Test with an unwritable HOME
@@ -97,6 +100,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: tools-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # Also lints the code that is compiled only for macOS.
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -112,13 +116,14 @@ jobs:
         run: cargo test -p nook-cli --test mutants --locked -- --ignored
 
   # The mutation tests of a pull request. One job lists the mutants in the lines that it
-  # changes, up to 15 jobs share them, and one more runs the tests on the unchanged code for
+  # changes, up to 12 jobs share them, and two more run the tests on the unchanged code for
   # all of these. The job "Mutants" judges the result. All of them run the code of the pull
   # request, so they get no secrets.
   list-mutants:
     name: List mutants
-    # Also after a push to main, to keep the installed tools in the cache of main. A pull
-    # request can use that cache, but not the one of another pull request.
+    # Also after a push to main, to keep the installed tools and the built dependencies in the
+    # cache of main, which the jobs of a pull request read. One that changes the version of a
+    # tool installs it in each job.
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     # To get what an earlier run of the pull request found.
@@ -137,6 +142,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: mutants-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       - name: List the mutants
@@ -144,6 +150,10 @@ jobs:
           # The colors would be in the file.
           CARGO_TERM_COLOR: never
         run: mkdir mutants-list && scripts/mutants.sh 'HEAD^1' --list > mutants-list/mutants.txt
+      # With the settings of mutants.sh, which are not those of the other jobs.
+      - name: Build the dependencies for the cache of main
+        if: github.event_name == 'push'
+        run: scripts/mutants.sh 'HEAD^1' --skip-unchanged --list
       # The newest run that left something. If there is none, all mutants are tried, and also if
       # somebody runs the jobs again: a mutant can have been caught by chance.
       - name: Get what an earlier run found
@@ -167,11 +177,14 @@ jobs:
   # A test that fails on the unchanged code seems to catch every mutant. So "Mutants" passes
   # only if this job did. The jobs that try the mutants do not wait for it.
   test-unchanged:
-    name: Test the unchanged code
+    name: Test the unchanged code (${{ matrix.part }} of 2)
     needs: list-mutants
     if: github.event_name == 'pull_request' && needs.list-mutants.outputs.shards != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -184,7 +197,9 @@ jobs:
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       - name: Test as for a mutant
-        run: scripts/mutants.sh 'HEAD^1' --only-unchanged
+        env:
+          PART: ${{ matrix.part }}
+        run: scripts/mutants.sh 'HEAD^1' --only-unchanged --partition "slice:$PART/2"
 
   try-mutants:
     name: Try mutants (${{ matrix.shard }})
@@ -207,7 +222,6 @@ jobs:
         with:
           shared-key: mutants-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
           save-if: false
-      # The job "List mutants" left them in the cache.
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       - uses: actions/download-artifact@v7
@@ -274,6 +288,8 @@ jobs:
       # Keep in sync with `rust-version` in the workspace Cargo.toml.
       - uses: dtolnay/rust-toolchain@1.99
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Check
         run: cargo check --workspace --all-targets --locked
 
@@ -289,6 +305,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install the oldest supported Git
         run: bash scripts/oldest-git.sh 2.43
       - name: Test what depends on Git
@@ -310,3 +328,21 @@ jobs:
           # the merge that GitHub makes of a pull request.
           BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
         run: bash formal/ci.sh "$BASE"
+
+  # Nobody waits for the nightly run, so its failure becomes an issue. Nook makes a task of it
+  # only after a person agreed, because the author is no member of the repository.
+  nightly-failure:
+    name: Report a nightly failure
+    needs: [lint, test, macos, msrv, oldest-git]
+    if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Open an issue or add a comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/nightly-failure.sh "$GITHUB_RUN_ID"

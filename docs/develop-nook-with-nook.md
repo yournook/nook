@@ -112,6 +112,10 @@ If a case fails, the script prints what it expected, the output of the case, and
 
 If your machine lacks something that only some cases need, the script says `LEFT OUT` for each of them with the reason, and they do not count as passed. With `--all`, as in CI, the script fails then.
 
+## The nightly run
+
+Every night, CI runs all tests on `main`, also on macOS and with the oldest Git, which no pull request does. If a job fails, CI opens an issue, "The nightly run of CI failed", with the jobs, the steps, and the tests. While it is open, each further failure is a comment on it. Its author is `github-actions[bot]`, so [Nook asks you before it makes a task of it](terminal-ui/issues.md). Close the issue once the cause is corrected.
+
 ## The mutation tests
 
 For each pull request, CI changes the code in small ways, such as `<` to `>`, in the lines that the pull request changes. Each such change is a mutant. The tests of the packages that make up `nook` have to notice it. No gate does this, because it would slow down every task on your machine.
@@ -134,7 +138,7 @@ These are left out on purpose:
 
 If you add a test for a missed mutant, the next run is short. A mutant that was noticed in an earlier run of the pull request is not tried again if lines were added to files with tests since, and nothing else has changed. These are the files in a directory `tests` and those with the name `tests.rs`. All mutants are tried after any other change, such as a line of a test that is changed or deleted, a test in a file with other code, or a merge of `main`, and also if you run all jobs again. So do not add a line to a test that makes it notice less, because the short run does not show that.
 
-Up to 15 jobs, "Try mutants", share the mutants. The log of each one has the output of [`cargo-mutants`](https://mutants.rs), and `caught-by.txt` in its artifact names the test that noticed each mutant. A test that has nothing to do with the mutant failed by chance, and then perhaps no test notices the mutant. One more job, "Test the unchanged code", runs the tests once without a mutant, in the same way as for each mutant. A test that fails there would seem to notice every mutant, so "Mutants" then fails too, whatever the others found. Look in the log of that job for the test. A single test fails after 5 minutes, so a mutant that makes a test run forever counts as noticed.
+Up to 12 jobs, "Try mutants", share the mutants. The log of each one has the output of [`cargo-mutants`](https://mutants.rs), and `caught-by.txt` in its artifact names the test that noticed each mutant. A test that has nothing to do with the mutant failed by chance, and then perhaps no test notices the mutant. Two more jobs, "Test the unchanged code", run the tests once without a mutant, in the same way as for each mutant. A test that fails there would seem to notice every mutant, so "Mutants" then fails too, whatever the others found. Look in the logs of these jobs for the test. A single test fails after 5 minutes, so a mutant that makes a test run forever counts as noticed.
 
 To run them on your own machine:
 

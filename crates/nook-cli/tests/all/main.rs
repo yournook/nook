@@ -90,6 +90,8 @@ mod made;
 mod measure_script;
 #[path = "../mutants_script.rs"]
 mod mutants_script;
+#[path = "../nightly_failure.rs"]
+mod nightly_failure;
 #[path = "../note.rs"]
 mod note;
 #[path = "../notify.rs"]

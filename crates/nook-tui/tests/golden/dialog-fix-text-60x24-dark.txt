@@ -19,9 +19,9 @@
  ┃│  enter fix   esc cancel   ctrl+j new line  tab next  │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┃                                                        ┃
- ┃  then  f fix   space keys   q close   i talk           ┃
+ ┃  then  f fix   space more   q close   i talk           ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk…   t resume
+  space more   enter open   f fix   i talk…   t resume
 --- looks
 mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
 .uu.v.vv.v..vvvv.vvvvvv.vv.uuuuuuu.gggg.gg.g.ggg.usysustsuu.

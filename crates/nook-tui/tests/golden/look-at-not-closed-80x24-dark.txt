@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at ─────────────────────────────────────────────── 1-3 of 8 ─╯┃
  ┃                                                                            ┃
- ┃  then  `nook task clean 12` tries at onc…   space keys   q close   i talk  ┃
+ ┃  then  `nook task clean 12` tries at onc…   space more   q close   i talk  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 jbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
 .rr.s.ss.s..ssss.ssssss.ss.rrrrrrrrrrrrrrrrrrrrrrrrrrrr.ffff.ff.f.ff.rpwprpqprr.
@@ -46,7 +46,7 @@ kr.g.ggggg.i.g.ggggg.i.f.fff.i.s.ss...........................................rk
 .r............................................................................r.
 .rnnoooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpwwwwwppppppnpwpppppppnpwppppppnr.
 .rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
-jkdddddkcccckjkdddddkcccckjkdkccccckjkdkccckjkdkcccckjjjjjjjjjjjjjjjjjjjjjjjjjjj
+jkdddddkcccckjkdddddkcccckjkdkccccckjkdkccckjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

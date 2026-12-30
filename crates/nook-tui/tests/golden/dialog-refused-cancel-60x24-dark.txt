@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   i talk…   C change   E edit
+  space more   enter open   i talk…   n new
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjoioiiiioiiiojejeejejeeeeeeej
 .sssss.sss.c................................................
@@ -46,7 +46,7 @@ mfpjqqjqqqqjqqjqqqjqqqqjqqqqqjqqjqqqjqqqqqqqqjqqqjqqqqjqjpfm
 ............................................................
 ............................................................
 ............................................................
-jmtttttmmmmmmjmtttttmmmmmmjmtmmmmmmmjmtmmmmmmmmjmtmmmmmmjjjj
+jmtttttmmmmmmjmtttttmmmmmmjmtmmmmmmmjmtmmmmmjjjjjjjjjjjjjjjj
 
 a blue bold
 b bold

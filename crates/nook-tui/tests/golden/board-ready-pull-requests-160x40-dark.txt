@@ -37,7 +37,7 @@
                      │
                      │
   + add a project    │
-  space keys   enter open   i talk…   s stop   X close PR   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngggggggngggggngggnngnggngngggggggn
 .....................l..........................................................................................................................................
@@ -78,7 +78,7 @@ hpppccppkkpppppppppppl...........cpqqqqqqpqqqpqqqqqqqqpqqqqppppppppc............
 .....................l..........................................................................................................................................
 .....................l..........................................................................................................................................
 ..e.eee.e.eeeeeee....l..........................................................................................................................................
-nptttttppppppnptttttppppppnptpppppppnptppppppnptppppppppppnptpppppnptppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+nptttttppppppnptttttppppppnptpppppppnptppppppnptpppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
 
 a blue
 b blue bold

@@ -31,7 +31,7 @@
                      │
                      │
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 wxxxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwvsvssssvsssvwcwccwcwcccccccw
 .....................t..................................................................................................
@@ -66,7 +66,7 @@ dyyvssvyggyyddyykkyyyt............................................qyzzzyzzzzyzzz
 .....................t..................................................................................................
 .....................t..................................................................................................
 ..a.aaa.a.aaaaaaa....t..................................................................................................
-wyrrrrryyyyyywyrrrrryyyyyywyryyyyyyyyywyryyyyyyyywyryyyyyyywyryyyyyyyywyryyyyyyyyywyryyyyyywyryyyyywyryyyyyywwwwwwwwwwww
+wyrrrrryyyyyywyrrrrryyyyyywyryyyyyyyyywyryyyyyyyywyryyyyyyywyryyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 
 a 103
 b 103 bold

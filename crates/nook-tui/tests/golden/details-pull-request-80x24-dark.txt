@@ -19,9 +19,9 @@
  ┃│ https://github.com/yournook/app/pull/40                                  │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-5 of 6 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   tab next   i talk   m no merge   X close PR        ┃
+ ┃  space more   q close   tab next   i talk   m no merge   X close PR        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   X close PR   D drop   t resume   n new
+  space more   enter open   i talk…   n new
 --- looks
 obbbooooooooooooooooooooooooooooooooooooooooooooooooqaqaaaaqaaaqomommomommmmmmmo
 .jj.k..kkkk.kkkkkk.kk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.hhhh.hh.h.hh.jsusjstsjj.
@@ -46,7 +46,7 @@ pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.h.h.hhhh.jjjp
 .j............................................................................j.
 .jrsuuuuussssssrsusssssssrsuuussssssrsussssssrsisiisiiiiisrsussssssssssrrrrrrrj.
 .jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
-opdddddpccccpopdddddpccccpopdpcccccpopdpcccccpccpopdpccccpopdpccccccpopdpcccpooo
+opdddddpccccpopdddddpccccpopdpcccccpopdpcccpoooooooooooooooooooooooooooooooooooo
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

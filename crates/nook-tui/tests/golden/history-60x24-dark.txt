@@ -19,9 +19,9 @@
  ┃│        by you                                        │┃
  ┃╰──────────────────────────────────────── 13-17 of 17 ─╯┃
  ┃                                                        ┃
- ┃  space keys   q close   p pull request   i talk        ┃
+ ┃  space more   q close   p pull request   i talk        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   i talk…
+  space more   enter open   p pull request   i talk…
 --- looks
 laaalllllllllllllllllllllljjjjjjjljjjjjljjjlljljjljljjjjjjjl
 .gg.h..hhhh.hhhhhh.hh.ggggggggggggg.ffff.ff.f.ff.goqogopogg.

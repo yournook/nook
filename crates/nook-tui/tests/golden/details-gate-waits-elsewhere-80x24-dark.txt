@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   tab next   s stop   o task                j k move ┃
+ ┃  space more   q close   tab next   s stop   o task                j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 rbbbrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrprpprprpppppppr
 .gg.h..hhhh.hhh.hhhhhhh.hh.hhhh.ggggggggggggggggggggggg.jjjj.jj.j.jj.gvxvgvwvgg.
@@ -46,7 +46,7 @@ sggvfvwwwwvwwwvwwwwwwwvwwvwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvmmmmmmvggs
 .g............................................................................g.
 .guvxxxxxvvvvvvuvxvvvvvvvuvxxxvvvvvvuvxvvvvvvuvxvvvvvvuuuuuuuuuuuuuuululullllug.
 .gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
-rsdddddsccccsrsdddddsccccsrsdscccccsrsdsccccsrsdscccsrsdsccccsrrrrrrrrrrrrrrrrrr
+rsdddddsccccsrsdddddsccccsrsdscccccsrsdsccccsrsdscccsrrrrrrrrrrrrrrrrrrrrrrrrrrr
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

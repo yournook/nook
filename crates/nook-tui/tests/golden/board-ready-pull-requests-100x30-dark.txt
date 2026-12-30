@@ -27,7 +27,7 @@
                                                                               ✓ ready to merge
                                                                               ↓ 1 more
 
-  space keys   enter open   i talk…   s stop   X close PR   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkgggggggkgggggkgggkkgkggkgkgggggggk
 ....................................................................................................
@@ -58,7 +58,7 @@ klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkgggggggkgggggk
 ..............................................................................e.eeeee.ee.eeeee......
 ..............................................................................e.e.eeee..............
 ....................................................................................................
-kmqqqqqmmmmmmkmqqqqqmmmmmmkmqmmmmmmmkmqmmmmmmkmqmmmmmmmmmmkmqmmmmmkmqmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkk
+kmqqqqqmmmmmmkmqqqqqmmmmmmkmqmmmmmmmkmqmmmmmmkmqmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
 
 a blue
 b blue bold

@@ -31,7 +31,7 @@
                      │
                      │
   + add a project    │
-  space keys   enter open   i talk…   n new   o task             claude  ! limit reached, no agent can work until 11:00
+  space more   enter open   i talk…   n new                      claude  ! limit reached, no agent can work until 11:00
 --- looks
 lmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllpipiiiipiiipleleeleleeeeeeel
 .....................j..................................................................................................
@@ -66,7 +66,7 @@ fnnpiipnnnnnnnnnnnnnnj....................................qnoooonoooooononnnnnnn
 .....................j..................................................................................................
 .....................j..................................................................................................
 ..c.ccc.c.ccccccc....j..................................................................................................
-lnvvvvvnnnnnnlnvvvvvnnnnnnlnvnnnnnnnlnvnnnnnlnvnnnnnnlllllllllllleeeeeelluluuuuuluuuuuuuuluuluuuuuluuuluuuuluuuuuluuuuul
+lnvvvvvnnnnnnlnvvvvvnnnnnnlnvnnnnnnnlnvnnnnnllllllllllllllllllllleeeeeelluluuuuuluuuuuuuuluuluuuuuluuuluuuuluuuuuluuuuul
 
 a blue
 b blue bold

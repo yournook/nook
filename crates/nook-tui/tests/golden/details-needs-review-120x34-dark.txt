@@ -28,10 +28,10 @@
     ┃  then  a Approve all 4    r Reject   or   i Talk to the agent                                                ┃
     ┃        3 not looked at yet                                                                                   ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┃  space more   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 wfffwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaaaayaaaywtwttwtwtttttttw
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ uxxyJJJ.KKKK.JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ.vv.iiiiiiiiiiiiii.vvvvvvvvvv
 ....JBDOOOOODDDDDDBDODDDDDDDBDOOODDDDDDBDODDDDDDDDBDODDDDDDDDDBDODDDDDDBDODDDDDDBBmBmBmmmmmmBBmmmmmmBmmmmmmBmmmmmmBJ....
 ....JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ....
 ..s.sss.s.sssssss....b..................................................................................................
-wxhhhhhxggggxwxhhhhhxggggxwxhxgggggggxwxhxggggggxwxhxgggggxwxhxggggggxwxhxgggggggxwxhxggggxwxhxgggxwxhxggggxwwwwwwwwwwww
+wxhhhhhxggggxwxhhhhhxggggxwxhxgggggggxwxhxggggggxwxhxgggggxwxhxgggxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 
 a #191927 on #6b635b bold
 b #323345

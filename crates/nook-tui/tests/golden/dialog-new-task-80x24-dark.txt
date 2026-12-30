@@ -21,7 +21,7 @@
   │                                                                          │
   │  enter start   esc cancel   ctrl+j new line  tab next                    │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 lmmmllllllllllllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplflfflflfffffffl
 .qbblccclcccclbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnonbb..
@@ -46,7 +46,7 @@ nsblnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlbgn
 ..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
 ..blkiiiiikiiiiiklntttnnnnnnnnllfffffflffflffffllffflffffllllllllllllllllllllb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
-lntttttnnnnnnlntttttnnnnnnlntnnnnnnnlntnnnnnlntnnnnnnlllllllllllllllllllllllllll
+lntttttnnnnnnlntttttnnnnnnlntnnnnnnnlntnnnnnllllllllllllllllllllllllllllllllllll
 
 a blue bold
 b blue on panel

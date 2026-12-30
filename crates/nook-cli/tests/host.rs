@@ -557,7 +557,7 @@ fn the_settings_of_the_screen_are_those_of_this_machine() {
         (!text.contains(old_place)).then_some(text)
     });
 
-    assert!(!screen.contains("space keys"), "{screen}");
+    assert!(!screen.contains("space more"), "{screen}");
 }
 
 #[test]

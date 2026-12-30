@@ -28,10 +28,10 @@
     ┃  then  f Fix   or   i Talk to the agent    p Open a pull request    O Open on GitHub                         ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   o task   D drop                             j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space more   q close   o task   D drop                             j k reason  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   f fix   i talk…   p pull request   D drop   n new   o task
+  space more   enter open   f fix   i talk…   p pull request   n new
 --- looks
 sfffssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaausosoososooooooos
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ pttuAAA.BBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.rr.iiii.iiiiiii.iii.rrrrrrrr
 ....AxyFFFFFyyyyyyxyFyyyyyyyxyFyyyyyyxyFyyyyyyxxxxxxxxxxxxxxxxxxxxxxxxxxxxlxlxllllllxxllllllxllllllxllllllxxlxllllxA....
 ....AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA....
 ..n.nnn.n.nnnnnnn....b..................................................................................................
-sthhhhhtggggtsthhhhhtggggtsthtgggtsthtgggggtsthtggggtgggggggtsthtggggtsthtgggtsthtggggtsssssssssssssssssssssssssssssssss
+sthhhhhtggggtsthhhhhtggggtsthtgggtsthtgggggtsthtggggtgggggggtsthtgggtsssssssssssssssssssssssssssssssssssssssssssssssssss
 
 a #191927 on #6b635b bold
 b #323345

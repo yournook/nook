@@ -19,9 +19,9 @@
  ┃│   web       https://docs.rs/tracing                                      │┃
  ┃╰──────────────────────────────────────────────────────────── 58-60 of 60 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   s stop   o task     j k move  ctrl+d ctrl+u scroll ┃
+ ┃  space more   q close   s stop   o task     j k move  ctrl+d ctrl+u scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 maaammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkkkkkkkmkkkkkmkkkmmkmkkmkmkkkkkkkm
 .dd.e..eeee.eeeeee.ee.ddddddddddddddddddddddddddddddddd.hhhh.hh.h.hh.dqtqdqrqdd.
@@ -46,7 +46,7 @@ nd.e.eeeee.l.h.hhhhh.l.h.hhh.l.h.hh...........................hhhhh.hhh.hhhhh.dn
 .d............................................................................d.
 .dpqtttttqqqqqqpqtqqqqqqqpqtqqqqqqpqtqqqqqqppppipipiiiippiiiiiipiiiiiipiiiiiipd.
 .dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.
-mncccccnbbbbnmncccccnbbbbnmncnbbbbbnmncnbbbbnmncnbbbnmncnbbbbnmmmmmmmmmmmmmmmmmm
+mncccccnbbbbnmncccccnbbbbnmncnbbbbbnmncnbbbbnmncnbbbnmmmmmmmmmmmmmmmmmmmmmmmmmmm
 
 a #5b5e73 on #1c1c2b bold
 b #5b5e73 on #252536

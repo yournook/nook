@@ -21,7 +21,7 @@
   │                                                      │
   │  enter add   esc cancel   ctrl+j new line            │
   ╰──────────────────────────────────────────────────────╯
-  space keys   enter open   f fix   i talk…   t resume
+  space more   enter open   f fix   i talk…   t resume
 --- looks
 hiiihhhhhhhhhhhhhhhhhhhhhhdddddddhdddddhdddhhdhddhdhdddddddh
 .caahbbbhbbhbbbhbbbbhbbbbbhbbhbbbbhbhaaaaaaaaaaaaaaaajkjaa..

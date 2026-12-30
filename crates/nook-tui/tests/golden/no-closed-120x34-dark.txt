@@ -28,10 +28,10 @@
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close                                                                                        ┃
+    ┃  space more   q close                                                                                        ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   i talk…   n new
+  space more   i talk…   n new
 --- looks
 lccclllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllljjjjjjjljjjjjljjjlljljjljljjjjjjjl
 .....................a..................................................................................................

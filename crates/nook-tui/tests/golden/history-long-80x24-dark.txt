@@ -19,9 +19,9 @@
  ┃│ 11:01  ↻ rechecked   by you                                              │┃
  ┃╰──────────────────────────────────────────────────────────── 57-60 of 62 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q back   p pull request   i talk   t resume   o task         ┃
+ ┃  space more   q back   p pull request   i talk   t resume   o task         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   i talk…   D drop   t resume
+  space more   enter open   p pull request   i talk…   n new
 --- looks
 maaammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkkkkkkkmkkkkkmkkkmmkmkkmkmkkkkkkkm
 .hh.i..iiii.iiiiii.ii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.gggg.gg.g.gg.hpsphpqphh.
@@ -46,7 +46,7 @@ nh.h.hhhhh.l.h.hhhhh.l.h.hhh.l.g.gg......................ggggg.g.gggg.ggggggg.hn
 .h............................................................................h.
 .hopsssssppppppopsppppppopsppppppppppppppopsppppppopsppppppppopsppppppooooooooh.
 .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
-mncccccnbbbbnmncccccnbbbbnmncnbbbbnbbbbbbbnmncnbbbbbnmncnbbbbnmncnbbbbbbnmmmmmmm
+mncccccnbbbbnmncccccnbbbbnmncnbbbbnbbbbbbbnmncnbbbbbnmncnbbbnmmmmmmmmmmmmmmmmmmm
 
 a #5b5e73 on #1c1c2b bold
 b #5b5e73 on #252536

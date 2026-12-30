@@ -19,9 +19,9 @@
  ┃│ -the old line                                                            │┃
  ┃╰─ next ● high risk  …rver/src/authentication/session/login.rs ─ 1-4 of 5 ─╯┃
  ┃                                                                            ┃
- ┃  then  a approve  r reject   space keys   q close   tab next   i talk      ┃
+ ┃  then  a approve  r reject   space more   q close   tab next   i talk      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .xx.y.yy.y..yyyy.yyyyyy.yy.xxxxxxxxxxxxxxxxxxxxxxxxxxx.hhhh.hh.h.hhh.xtCtxtutxx.
@@ -46,7 +46,7 @@ nx.j.jjjjj.l.v.vvvvv.l.y.yyy.l.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.xn
 .x............................................................................x.
 .xqqrrrrqqAqqqqqqqqqqAqqqqqqqqqtCCCCCttttttqtCtttttttqtCCCttttttqtCttttttqqqqqx.
 .xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
-mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndnccccccnmmmmmmmmmm
+mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndncccnmmmmmmmmmmmmm
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

@@ -21,7 +21,7 @@
   │  enter retry   esc cancel   ctrl+j new line  tab next                    │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   i talk…   n new         claude  ! limit until 11:00
+  space more   enter open   i talk…   n new         claude  ! limit until 11:00
 --- looks
 hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhchcchchccccccch
 .naahbbbbbhbbbbhbbhaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaajkjaa..

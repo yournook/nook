@@ -37,7 +37,7 @@
                      │
                      │
   + add a project    │ shop is not in nook. ctrl+p and then n adds it.
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 pqqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..........................................................................................................................................
@@ -78,7 +78,7 @@ irrtmmtrccrriirrllrrrn..........................................................
 .....................n..........................................................................................................................................
 .....................n..........................................................................................................................................
 ..f.fff.f.fffffff....n.kkkk.kk.kkk.kk.kkkkk.kkkkkk.kkk.kkkk.k.kkkk.kkk..........................................................................................
-przzzzzrrrrrrprzzzzzrrrrrrprzrrrrrrrprzrrrrrprzrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+przzzzzrrrrrrprzzzzzrrrrrrprzrrrrrrrprzrrrrrpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
 
 a blue
 b blue bold

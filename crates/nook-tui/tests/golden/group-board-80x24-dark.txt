@@ -21,7 +21,7 @@
   ✓ 10 · app  Remove the unused feature … every check passed                 1d
   ✓  4 · api  Task number 4               all checks passed                  1h
 
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 jkkkkjfffffjffjfjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjniniiiiniiinjfjffjfjfffffffj
 .rrrrr.rrr.d....................................................................
@@ -46,7 +46,7 @@ lstlgglglgggllmmmlmmmmlmmmmmmmmlmmlmmmlmmlssssslssslsssssssslsslsssssslsslllgggl
 ..h.dd.d.ddd..............................ddddd.ddddd.dddddd.................dd.
 ..h..d.d.ddd..............................ddd.dddddd.dddddd..................dd.
 ................................................................................
-jltttttlllllljltttttlllllljltllllllllljltlllllllljltllllllljltlllllllljjjjjjjjjj
+jltttttlllllljltttttlllllljltllllllllljltlllllllljltllllllljltllllljjjjjjjjjjjjj
 
 a blue bold
 b bold

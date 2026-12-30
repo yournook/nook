@@ -252,6 +252,12 @@ impl<'a> Then<'a> {
         self.steps.iter().filter(|step| step.goes_on)
     }
 
+    /// What goes on, and what is not done less often.
+    fn large(&self) -> impl Iterator<Item = &Step> {
+        let is_large = |step: &&Step| step.goes_on || !step.by.is_small(self.overview);
+        self.steps.iter().filter(is_large)
+    }
+
     /// What the state line says comes next.
     pub(crate) fn next(&self) -> String {
         let talks = self.steps.iter().any(|step| step.by == By::Talk);
@@ -277,10 +283,9 @@ impl<'a> Then<'a> {
         row.take_left(1);
         let mut said: Vec<&str> = Vec::new();
         let mut under_the_mouse = None;
-        let large = |step: &&Step| step.goes_on || !step.by.is_small(self.overview);
         let mut has_or = false;
         let mut is_first = true;
-        for step in self.steps.iter().filter(large) {
+        for step in self.large() {
             let button = self.button(step);
             if !step.goes_on && !has_or {
                 let wanted = button.as_ref().map_or(0, |(large, ..)| large.width());
@@ -378,10 +383,10 @@ impl<'a> Then<'a> {
         }
     }
 
-    /// A small button for everything that has a key and can be done now, in the order of the
+    /// A small button for each main thing that has a key and can be done now, in the order of the
     /// details.
     pub(crate) fn buttons(&self) -> Vec<Button> {
-        let can_be_done = self.steps.iter().filter(|step| step.by != By::NoMerge);
+        let can_be_done = self.large().filter(|step| step.by != By::NoMerge);
         let buttons = can_be_done.filter_map(|step| self.button(step));
         buttons.map(|(_, small, _)| small).collect()
     }
@@ -461,9 +466,10 @@ impl App {
     }
 
     /// The buttons of the chosen task `overview` in the last row of the board, in the order of the
-    /// details.
+    /// details, without what is done less often.
     pub(crate) fn buttons_on_the_board(&self, overview: &Task) -> Vec<Button> {
-        let actions = self.offers(overview);
+        let mut actions = self.offers(overview);
+        actions.retain(|action| !action.is_small(overview));
         let results = self.glance();
         let keys = self.settings.keys();
         let asks = talk::on_the_board(keys);

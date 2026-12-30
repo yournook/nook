@@ -21,7 +21,7 @@
   │  enter change   esc cancel   ctrl+j new line         │
   ╰──────────────────────────────────────────────────────╯
 
-  space keys   enter open   i talk…   C change   E edit
+  space more   enter open   i talk…   n new
 --- looks
 lmmmllllllllllllllllllllllllllllpjpjjjjpjjjplflfflflfffffffl
 .rbblcccccclcccclcccclcclcclccccclbbbbbbbbbbbbbbbbbbbnonbb..
@@ -46,7 +46,7 @@ ngbllllllllllllllllllllllllllllllllllllllllllllllllllllllbgn
 ..blkiiiiikiiiiiiklnsssnnnnnnnnllfffffflffflfffflllllllllb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ............................................................
-lnsssssnnnnnnlnsssssnnnnnnlnsnnnnnnnlnsnnnnnnnnlnsnnnnnnllll
+lnsssssnnnnnnlnsssssnnnnnnlnsnnnnnnnlnsnnnnnllllllllllllllll
 
 a blue bold
 b blue on panel

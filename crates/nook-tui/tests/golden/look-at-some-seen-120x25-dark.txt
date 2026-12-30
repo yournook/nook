@@ -19,10 +19,10 @@
     ┃│   test                                     │ │ +Example: the eleventh attempt within a minute is refused.  │┃
     ┃╰──────────────────────────────── ↓ 19 more ─╯ ╰─ next ● protected file changed  …acy_login.rs ─ 3-11 of 11 ─╯┃
     ┃                                                                                                              ┃
-    ┃  then  a approve  r reject   space keys   q close   tab next   i talk   t resume   c recheck   O GitHub      ┃
+    ┃  then  a approve  r reject   space more   q close   tab next   i talk   t resume   c recheck   O GitHub      ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 tgggttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtqtqqtqtqqqqqqqt
 .....................b..................................................................................................
@@ -48,7 +48,7 @@ ruuvFFF.GGGG.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.ss.jjjjjjjjjjjjjjjjj.sssssss
 ....FyyzzzzyyIyyyyyyyyyyIyyyyyyyyyBKKKKKBBBBBByBKBBBBBBByBKKKBBBBBByBKBBBBBByBKBBBBBBBByBKBBBBBBBBByBKBBBBBBBByyyyyF....
 ....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF....
 ..p.ppp.p.ppppppp....b..................................................................................................
-tuiiiiiuhhhhutuiiiiiuhhhhutuiuhhhhhhhutuiuhhhhhhutuiuhhhhhutuiuhhhhhhutuiuhhhhhhhutuiuhhhhutuiuhhhutuiuhhhhutttttttttttt
+tuiiiiiuhhhhutuiiiiiuhhhhutuiuhhhhhhhutuiuhhhhhhutuiuhhhhhutuiuhhhuttttttttttttttttttttttttttttttttttttttttttttttttttttt
 
 a #191927 on #6b635b bold
 b #323345

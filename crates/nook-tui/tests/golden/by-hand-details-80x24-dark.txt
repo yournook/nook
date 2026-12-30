@@ -19,9 +19,9 @@
  ┃│ error: test failed, to rerun pass `--lib`                                │┃
  ┃╰─ all looked at  then  t resume ─────────────────────────────── 4-6 of 6 ─╯┃
  ┃                                                                            ┃
- ┃  then  t resume   space keys   q close   i talk   T retry   c recheck      ┃
+ ┃  then  t resume   space more   q close   i talk   T retry   c recheck      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop
+  space more   enter open   t resume   i talk…   T retry   n new
 --- looks
 lbbbllllllllllllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
 .tt.u.uu.u..uuuu.uuuuuu.uu.tttttttttttttttttttttttttttt.gggg.gg.g.gg.trBrtrsrtt.
@@ -46,7 +46,7 @@ mt.i.iiiii.k.u.uuuuu.k.x.xxx.k.g.gg...........................................tm
 .t............................................................................t.
 .tppqqqqppzppppppppprBBBBBrrrrrrprBrrrrrrrprBrrrrrrprBrrrrrrrprBrrrrrrrrrpppppt.
 .tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-lmdddddmccccmlmdddddmccccmlmdmccccccmlmdmcccccmlmdmcccccmlmdmcccccccmlmdmccccmll
+lmdddddmccccmlmdddddmccccmlmdmccccccmlmdmcccccmlmdmcccccmlmdmcccmlllllllllllllll
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

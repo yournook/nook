@@ -21,7 +21,7 @@
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 qrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqhqhhqhqhhhhhhhq
 .wbbqccccqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbstsbb..
@@ -46,7 +46,7 @@ sybqqqqqqqqqqqqqqqqqqqqqqqqoqxxxxxqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbjs
 ..bqpmmmmmpmmmmpmmmmpqszzzsssssssqqhqhqqhhhhhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ................................................................................
-qszzzzzssssssqszzzzzssssssqszsssssssssqszssssssssqszsssssssqszssssssssqqqqqqqqqq
+qszzzzzssssssqszzzzzssssssqszsssssssssqszssssssssqszsssssssqszsssssqqqqqqqqqqqqq
 
 a blue bold
 b blue on panel

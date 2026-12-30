@@ -28,10 +28,10 @@
     ┃│                                            │ │                                                             │┃
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   tab next   C change   E edit   o task   D drop        j k move  ctrl+d ctrl+u scroll ┃
+    ┃  space more   q close   tab next   C change   E edit   o task   D drop        j k move  ctrl+d ctrl+u scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   i talk…   C change   E edit   D drop   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 tfffttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtqtqqtqtqqqqqqqt
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ ruuvkkk.llll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.ss.iiii.iii.iiiii.ssssssssss
 ....kwxzzzzzxxxxxxwxzxxxxxxxwxzzzxxxxxxwxzxxxxxxxxwxzxxxxxxwxzxxxxxxwxzxxxxxxwwwwwwwmwmwmmmmwwmmmmmmwmmmmmmwmmmmmmwk....
 ....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....
 ..p.ppp.p.ppppppp....b..................................................................................................
-tuhhhhhuggggutuhhhhhuggggutuhugggggutuhuggggggutuhuggggutuhuggggutuhugggutuhuggggutttttttttttttttttttttttttttttttttttttt
+tuhhhhhuggggutuhhhhhuggggutuhugggggutuhugggutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt
 
 a #191927 on #6b635b bold
 b #323345

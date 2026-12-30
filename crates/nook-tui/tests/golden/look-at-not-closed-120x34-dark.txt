@@ -28,10 +28,10 @@
     ┃  then  `nook task clean 12` tries at once to close the t…  or   i Talk to the agent    O Open on GitHub      ┃
     ┃        `nook task clean 12` tries at once to close the task                                                  ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   o task                                      j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space more   q close   o task                                      j k reason  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 rfffrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatroroororooooooor
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ psstyyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.qq.iiii.iiiiiii.iii.qqqqqqqq
 ....yvwDDDDDwwwwwwvwDwwwwwwwvwDwwwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvlvlvllllllvvllllllvllllllvllllllvvlvllllvy....
 ....yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy....
 ..n.nnn.n.nnnnnnn....b..................................................................................................
-rshhhhhsggggsrshhhhhsggggsrshsgggggsrshsgggsrshsggggsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+rshhhhhsggggsrshhhhhsggggsrshsgggggsrshsgggsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
 
 a #191927 on #6b635b bold
 b #323345

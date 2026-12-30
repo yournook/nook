@@ -21,7 +21,7 @@
 │ ctrl+g cancel   Every other key goes to Claude Code.                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve             claude default  ! limit 3h41m
+  space more   enter open   a approve             claude default  ! limit 3h41m
 --- looks
 efffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeididdddidddiececcececcccccce
 aaebbbbebbebbebbbbbbbeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaghgaa

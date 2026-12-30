@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkgggggggkgggggkgggkkgkggkgkgggggggk
 .aaaaaaa.f......................................................................
@@ -46,7 +46,7 @@ mdemhmmmnnnnmnnnmnnnnnnmnnnnnnnmmmmmmmmmmmhhhmhhhhhmhhhhhmmmmmmmmmmmmmmmmmmmhhhm
 ................................................................................
 ................................................................................
 ................................................................................
-kmpppppmmmmmmkmpppppmmmmmmkmpmmmmmmmkmpmmmmmmkmpmmmmmkmpmmmmmmkkkkkkkkkkkkkkkkkk
+kmpppppmmmmmmkmpppppmmmmmmkmpmmmmmmmkmpmmmmmmkmpmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkk
 
 a blue bold
 b blue on panel

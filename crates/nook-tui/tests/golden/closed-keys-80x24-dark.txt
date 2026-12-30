@@ -21,7 +21,7 @@
 │                                                                          │  ┃
 │  press a key, or ↑ ↓ and enter    esc  close                             │d ┃
 ╰──────────────────────────────────────────────────────────────────────────╯━━┛
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 lbbbllllllllllllllllllllllllllllllllllllllllllllllllnanaaaanaaanlklkklklkkkkkkkl
 .ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeptpepqpee.
@@ -46,7 +46,7 @@ roossssssssooiioiiiioiioiiioiiiiooooooooooooooooooooooooooooooooooooooooooor..e.
 roooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooor..e.
 rooiiiiioioiiiioiioioioiiioiiiiiooooiiiooiiiiiooooooooooooooooooooooooooooorioe.
 rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrreee.
-lmdddddmccccmlmdddddmccccmlmdmcccccccmlmdmccccccmlmdmcccccmlmdmccccccmllllllllll
+lmdddddmccccmlmdddddmccccmlmdmcccccccmlmdmccccccmlmdmcccccmlmdmcccmlllllllllllll
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   f fix   i talk   t resume   T retry   E add        ┃
+ ┃  space more   q close   f fix   i talk   t resume   T retry   E add        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk…   t resume   T retry   E add
+  space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
 kaaakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiiiiiiikiiiiikiiikkikiikikiiiiiiik
 .pp.q..qqqq.qqq.qqqqqq.qqqqqqq.pppppppppppppppppppppppp.ffff.f.f.fff.pntnpnonpp.

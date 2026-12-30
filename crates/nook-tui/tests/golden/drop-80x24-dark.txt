@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjoioiiiioiiiojejeejejeeeeeeej
 .sssss.sss.c....................................................................
@@ -46,7 +46,7 @@ mtumffmmnnnmnnnnmnnnnnnnnmnnmnnnmnnnnnmnnmtttttmtttmttttttttmttmttttttmttmmmfffm
 ................................................................................
 ................................................................................
 ................................................................................
-jmuuuuummmmmmjmuuuuummmmmmjmummmmmmmmmjmummmmmmmmjmummmmmmmjmummmmmmmmjjjjjjjjjj
+jmuuuuummmmmmjmuuuuummmmmmjmummmmmmmmmjmummmmmmmmjmummmmmmmjmummmmmjjjjjjjjjjjjj
 
 a blue bold
 b bold

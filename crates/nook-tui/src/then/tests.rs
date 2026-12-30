@@ -310,7 +310,7 @@ fn below_26_rows_the_keys_of_what_goes_on_begin_the_last_row() {
         assert!(!shown.contains("a Approve all 5"), "{shown}");
         let row = row_of(&shown);
         assert!(
-            row.starts_with("a approve  r reject   space keys"),
+            row.starts_with("a approve  r reject   space more"),
             "{shown}"
         );
         // Only the key and its name can be clicked.
@@ -360,7 +360,7 @@ fn at_no_width_a_button_is_cut_or_or_stands_alone() {
         let row = row_of(&shown);
         for (at, whole) in small.iter().enumerate() {
             let part = row.split("  ").nth(at).unwrap_or_default().trim();
-            let is_other = part.is_empty() || part == "space keys";
+            let is_other = part.is_empty() || part == "space more";
             assert!(is_other || part == *whole, "{width}:\n{shown}");
         }
     }
@@ -748,10 +748,12 @@ fn until_the_board_knows_what_helps_it_offers_only_what_is_sure() {
         revision: wanted.revision,
         results: Err("the disk is full".to_owned()),
     });
-    for text in row_and_list(&mut fails) {
-        for key in [" f ", " t ", " T ", " c ", " D "] {
-            assert!(text.contains(key), "{key}: {text}");
-        }
+    let [row, list] = row_and_list(&mut fails);
+    for key in [" f ", " t ", " T ", " c ", " D "] {
+        assert!(list.contains(key), "{key}: {list}");
+        // What is done less often is only in the list.
+        let is_in_the_row = ![" c ", " D "].contains(&key);
+        assert_eq!(row.contains(key), is_in_the_row, "{key}: {row}");
     }
 
     give_results(&mut app, results);
@@ -770,10 +772,9 @@ fn what_nobody_refuses_is_offered_at_once() {
     stuck.settle_details();
     let chosen = stuck.spaces.shown().selected_task().unwrap();
     let causes: Vec<_> = chosen.causes().iter().map(|cause| cause.kind).collect();
-    for text in row_and_list(&mut stuck) {
-        assert!(text.contains(" C "), "{causes:?}: {text}");
-        assert!(!text.contains(" D "), "{causes:?}: {text}");
-    }
+    let [_, list] = row_and_list(&mut stuck);
+    assert!(list.contains(" C "), "{causes:?}: {list}");
+    assert!(!list.contains(" D "), "{causes:?}: {list}");
 
     let mut waits = app(Scheme::Dark, vec![waits_for_the_user(1)]);
     waits.settle_details();
@@ -783,8 +784,7 @@ fn what_nobody_refuses_is_offered_at_once() {
 
     let mut queued = app(Scheme::Dark, vec![task(1, TaskState::Queued, "", 1)]);
     queued.settle_details();
-    let [row, list] = row_and_list(&mut queued);
-    assert!(row.contains(" D drop "), "{row}");
+    let [_, list] = row_and_list(&mut queued);
     assert!(list.contains(" D cancel\n"), "{list}");
 }
 
@@ -1046,7 +1046,8 @@ fn opens(mut app: App, key: char) -> String {
     format!("{form:?} {}", app.talk.is_some())
 }
 
-/// The last row, the list of keys, and the keys themselves say the same as the details.
+/// The list of keys and the keys themselves say the same as the details, and the last row has
+/// nothing else.
 #[test]
 fn every_way_to_a_person_has_the_same_keys_on_the_board_as_in_the_details() {
     for (number, way) in ways().iter().enumerate() {
@@ -1072,12 +1073,9 @@ fn every_way_to_a_person_has_the_same_keys_on_the_board_as_in_the_details() {
                 is_in(&in_the_details),
                 "the list and {action}, {told}"
             );
-            // A merge that is not possible now has a button in the details that says why.
             let has = |app: &App| app.hits.button(KeyCode::Char(action)).is_some();
-            if action != 'm' || !Action::merge_waits(&way.task) {
-                assert_eq!(has(&board), has(&details), "a button {action}, {told}");
-            }
             if has(&board) {
+                assert!(has(&details), "a button {action}, {told}");
                 let by_details = opens(details.clone(), action);
                 assert_eq!(opens(board.clone(), action), by_details, "{action}, {told}");
             }

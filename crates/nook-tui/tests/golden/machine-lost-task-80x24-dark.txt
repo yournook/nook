@@ -19,9 +19,9 @@
  ┃│  The answer never says whether the email address exists.                 │┃
  ┃╰─ next ● protected file changed  tests/legacy_login.rs ─────── 6-8 of 11 ─╯┃
  ┃                                                                            ┃
- ┃  then  a approve  r reject   space keys   q close   tab next   i talk      ┃
+ ┃  then  a approve  r reject   space more   q close   tab next   i talk      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 nllndddddndnlnbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ww.wwwwwwwwww.ww.wwwwww.wwwwww.wwwwww.wwww.wwwwwww.ww.wwww.wwwww.wwww.www.wwwww
@@ -46,7 +46,7 @@ ox.j.jjjjj.m.w.wwwww.m.y.yyy.m.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.xo
 .x............................................................................x.
 .xssttttssAssssssssssAsssssssssuCCCCCuuuuuusuCuuuuuuusuCCCuuuuuusuCuuuuuusssssx.
 .xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
-noeeeeeocccconoeeeeeocccconoeoccccccconoeocccccconoeoccccconoeocccccconnnnnnnnnn
+noeeeeeocccconoeeeeeocccconoeoccccccconoeocccccconoeoccccconoeoccconnnnnnnnnnnnn
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

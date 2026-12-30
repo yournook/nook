@@ -166,7 +166,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
 
     if !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let mut all = vec![
-            Button::of(keys, KeyAction::Menu, "keys"),
+            Button::of(keys, KeyAction::Menu, "more"),
             Button::of(keys, KeyAction::Back, "close"),
         ];
         let chosen = closed.selected.and_then(|card| app.spaces.find(card));

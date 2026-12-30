@@ -28,10 +28,10 @@
     ┃│                                                       │ │ A tests/legacy_login.rs  +9 -0                   │┃
     ┃╰───────────────────────────────────────────────────────╯ ╰───────────────────────────────────── 1-19 of 31 ─╯┃
     ┃                                                                                                              ┃
-    ┃  space keys   q back   d terminal   s stop                                            j k scroll the changes ┃
+    ┃  space more   q back   d terminal   s stop                                            j k scroll the changes ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 CgggCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEaEaaaaEaaaECyCyyCyCyyyyyyyC
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ zDDEqAA.BBB.BBBBBBBBBBBB.BBB.BBBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAA.oo.ppppppp..p.ppp
 ....qGILLLLLIIIIIIGILIIIIIIGILIIIIIIIIIIGILIIIIIIGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGuGuGuuuuuuGuuuGuuuuuuuGq....
 ....qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq....
 ..x.xxx.x.xxxxxxx....b..................................................................................................
-CDiiiiiDhhhhDCDiiiiiDhhhhDCDiDhhhhhDCDiDhhhhDCDiDhhhDCDiDhhhhDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+CDiiiiiDhhhhDCDiiiiiDhhhhDCDiDhhhhhDCDiDhhhhDCDiDhhhDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
 a #191927 on #6b635b bold
 b #323345

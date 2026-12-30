@@ -19,9 +19,9 @@
  ┃╰──────────────────────────────────────────────────────╯┃
  ┃╰─ next ● protected file changed  …ogin.rs ─ 1-4 of 5 ─╯┃
  ┃                                                        ┃
- ┃  then  a approve  r reject   space keys   q close      ┃
+ ┃  then  a approve  r reject   space more   q close      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk…
+  space more   enter open   a approve   r reject   i talk…
 --- looks
 lbbbllllllllllllllllllllllllllllnanaaaanaaanliliililiiiiiiil
 .ww.x.xx.x..xxx.xxxx.xxxx.ww.ffff.ff.f.fff.f.fff.wrzrwrsrww.

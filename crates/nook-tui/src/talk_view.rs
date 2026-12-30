@@ -286,7 +286,7 @@ fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, String) {
         return (all, others.to_owned());
     }
     let keys = &app.settings.keys().on(Window::Talk);
-    let mut all = vec![Button::of(keys, KeyAction::Menu, "keys")];
+    let mut all = vec![Button::of(keys, KeyAction::Menu, "more")];
     if talk.is_some() {
         all.extend([
             Button::of(keys, KeyAction::Talk, "type"),

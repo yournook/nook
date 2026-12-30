@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 ghhhggggggggggggggggggggggggggggggggggggggggggeeeeeeegeeeeegeeeggegeegegeeeeeeeg
 .aaaaaaa.d......................................................................
@@ -46,7 +46,7 @@ ibciffiijjjjijjjijjjjjjjijjijjjjiiiiiiiiiifffffffifffffifffiffffiffiiiiiiiiiiffi
 ................................................................................
 ................................................................................
 ................................................................................
-gikkkkkiiiiiigikkkkkiiiiiigikiiiiiiigikiiiiiigikiiiiigikiiiiiigggggggggggggggggg
+gikkkkkiiiiiigikkkkkiiiiiigikiiiiiiigikiiiiiigikiiiiiggggggggggggggggggggggggggg
 
 a blue bold
 b cyan on surface

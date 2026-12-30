@@ -21,7 +21,7 @@
       │  enter use   e rename   D remove   r ask again   esc close      │
       ╰─────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve             claude default  ! limit 3h41m
+  space more   enter open   a approve             claude default  ! limit 3h41m
 --- looks
 nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
 .uuuuubbncccccncccnccccccccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbb.......

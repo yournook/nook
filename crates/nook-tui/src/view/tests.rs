@@ -146,7 +146,7 @@ fn the_bottom_line_shows_only_the_keys_that_work_now() {
     let mut empty = app(Scheme::Plain, vec![]);
     assert_eq!(
         bottom(&mut empty, 100).trim(),
-        "space keys   i talk…   n new"
+        "space more   i talk…   n new"
     );
 
     let mut running = app(Scheme::Plain, vec![task(1, TaskState::Running, "", 1)]);
@@ -155,22 +155,15 @@ fn the_bottom_line_shows_only_the_keys_that_work_now() {
         line.contains("enter open   i talk…   s stop   n new"),
         "{line:?}"
     );
-    assert!(line.ends_with("n new   o task"), "{line:?}");
+    assert!(line.ends_with("n new"), "{line:?}");
 
     let overview = task(1, TaskState::Failed, "", 1);
     let results = results(&overview);
     let mut failed = answered(Scheme::Plain, overview, results);
     let line = bottom(&mut failed, 100);
-    assert!(
-        line.contains(
-            "enter open   f fix   i talk…   t resume   T retry   c recheck   D drop   n new"
-        ),
-        "{line:?}"
-    );
-
-    let list = bottom(&mut failed, 80);
-    assert!(list.ends_with("T retry   c recheck"), "{list:?}");
-    assert!(!list.contains("move"), "{list:?}");
+    let keys = "f fix   i talk…   t resume   T retry";
+    assert!(line.contains(keys) && line.ends_with("n new"), "{line:?}");
+    assert_eq!(bottom(&mut failed, 80), line);
 }
 
 #[test]

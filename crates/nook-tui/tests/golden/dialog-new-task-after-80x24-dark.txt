@@ -21,7 +21,7 @@
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 1 more ─╯
 
 
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 lmmmllllllllllllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplflfflflfffffffl
 .qqqqq.qqq.d....................................................................
@@ -46,7 +46,7 @@ nsblooonnnttnoooooonooonooooooooonooonooooonnnnnnnnnnnnnnnnnnnnnggggggnnnnnnlbgn
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbblflfllflflfffflbb..
 ................................................................................
 ................................................................................
-lntttttnnnnnnlntttttnnnnnnlntnnnnnnnlntnnnnnlntnnnnnnlllllllllllllllllllllllllll
+lntttttnnnnnnlntttttnnnnnnlntnnnnnnnlntnnnnnllllllllllllllllllllllllllllllllllll
 
 a blue bold
 b blue on panel

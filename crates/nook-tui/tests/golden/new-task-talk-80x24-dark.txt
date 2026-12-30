@@ -21,7 +21,7 @@
   │                                                                          │
   │  enter start   esc cancel   space changes it  tab next                   │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 lmmmllllllllllllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplflfflflfffffffl
 .qbblccclcccclbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnonbb..
@@ -46,7 +46,7 @@ nsblkiiiiikiiklnnnnnnnnnnnnnnnnnnnnnllllllllllllllllllllllllllllllllllrrrrrrlbgn
 ..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
 ..blkiiiiikiiiiiklntttnnnnnnnnllffffflffffffflffllffflfffflllllllllllllllllllb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
-lntttttnnnnnnlntttttnnnnnnlntnnnnnnnnnlntnnnnnnnnlntnnnnnnnlntnnnnnnnnllllllllll
+lntttttnnnnnnlntttttnnnnnnlntnnnnnnnnnlntnnnnnnnnlntnnnnnnnlntnnnnnlllllllllllll
 
 a blue bold
 b blue on panel

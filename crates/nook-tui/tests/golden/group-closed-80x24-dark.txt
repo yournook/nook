@@ -19,9 +19,9 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃  space keys   q close   enter open   t resume   T retry   j k move  / find ┃
+ ┃  space more   q close   enter open   t resume   T retry   j k move  / find ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 kbbbbkjjjjjkjjkjkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkjkjjkjkjjjjjjjk
 .ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeoqoeopoee.
@@ -46,7 +46,7 @@ le.ggggg.ggggggggg.ggg.ggggg.g.ggggggg.gggg.ggg.ggg.ggggg.gggg.ggg.ggggggg....el
 .e............................................................................e.
 .enoqqqqqoooooonoqooooooonoqqqqqoooooonoqoooooooonoqooooooonnhnhnhhhhnnhnhhhhne.
 .eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
-kldddddlcccclkldddddlcccclkldlccccccclkldlcccccclkldlccccclkldlcccccclkkkkkkkkkk
+kldddddlcccclkldddddlcccclkldlccccccclkldlcccccclkldlccccclkldlccclkkkkkkkkkkkkk
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

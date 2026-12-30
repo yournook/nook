@@ -28,10 +28,10 @@
     ┃  then  reopen the pull request on GitHub  or   O Open on GitHub                                              ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   C change   E edit   o task   D drop         j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space more   q close   C change   E edit   o task   D drop         j k reason  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   i talk…   D drop   C change   E edit   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 qfffqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsasaaaasaaasqnqnnqnqnnnnnnnq
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ orrswww.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.pp.iii.iiii.iiiiiii.iii.iiii
 ....wtuAAAAAuuuuuutuAuuuuuuutuAuuuuuuuutuAuuuuuutuAuuuuuutuAuuuuuuttttttttltltllllllttlllllltlllllltllllllttltlllltw....
 ....wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww....
 ..m.mmm.m.mmmmmmm....b..................................................................................................
-qrhhhhhrggggrqrhhhhhrggggrqrhrgggggrqrhrggggrqrhrggggggrqrhrggggrqrhrgggrqrhrggggrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+qrhhhhhrggggrqrhhhhhrggggrqrhrgggggrqrhrgggrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
 
 a #191927 on #6b635b bold
 b #323345

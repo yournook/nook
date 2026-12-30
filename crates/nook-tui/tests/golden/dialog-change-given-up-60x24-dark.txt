@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   i talk…   C change   E edit
+  space more   enter open   i talk…   n new
 --- looks
 lmmmllllllllllllllllllllllllllllpjpjjjjpjjjplglgglglgggggggl
 .rrrrr.rrr.e................................................
@@ -46,7 +46,7 @@ ntunhnnnooonooonooonoooooonnnnnnttttntntttntttttttnnnnnnhhhn
 ............................................................
 ............................................................
 ............................................................
-lnuuuuunnnnnnlnuuuuunnnnnnlnunnnnnnnlnunnnnnnnnlnunnnnnnllll
+lnuuuuunnnnnnlnuuuuunnnnnnlnunnnnnnnlnunnnnnllllllllllllllll
 
 a blue bold
 b blue on panel

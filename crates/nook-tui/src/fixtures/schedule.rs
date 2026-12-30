@@ -442,7 +442,7 @@ fn a_list_that_does_not_fit_says_how_many_are_above_and_below() {
         press(&mut app, KeyCode::Down);
     }
     shows(&mut app, "↑ 3  ↓ 0 more");
-    assert!(!screen(&mut app).contains("more"));
+    assert!(!screen(&mut app).contains("↑ 0  ↓"));
 }
 
 #[test]

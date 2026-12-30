@@ -19,9 +19,9 @@
  ┃│ 12:55  ✓ approved    by you                                              │┃
  ┃╰───────────────────────────────────────────────────────────── 6-10 of 10 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   p pull request   i talk   t resume   o task        ┃
+ ┃  space more   q close   p pull request   i talk   t resume   o task        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   i talk…   D drop   t resume
+  space more   enter open   p pull request   i talk…   n new
 --- looks
 laaalllllllllllllllllllllllllllllllllllllllllljjjjjjjljjjjjljjjlljljjljljjjjjjjl
 .gg.h..hhhh.hhhhhh.hh.ggggggggggggggggggggggggggggggggg.ffff.ff.f.ff.gorogopogg.
@@ -46,7 +46,7 @@ mg.g.ggggg.k.g.ggggg.k.g.ggg.k.f.ff......................fffff.f.ffff.fffffff.gm
 .g............................................................................g.
 .gnorrrrroooooonorooooooonoroooooooooooooonoroooooonoroooooooonoroooooonnnnnnng.
 .gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
-lmcccccmbbbbmlmcccccmbbbbmlmcmbbbbmbbbbbbbmlmcmbbbbbmlmcmbbbbmlmcmbbbbbbmlllllll
+lmcccccmbbbbmlmcccccmbbbbmlmcmbbbbmbbbbbbbmlmcmbbbbbmlmcmbbbmlllllllllllllllllll
 
 a #5b5e73 on #1c1c2b bold
 b #5b5e73 on #252536

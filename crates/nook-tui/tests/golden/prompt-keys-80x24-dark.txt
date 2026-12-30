@@ -21,7 +21,7 @@
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   f fix   i talk…   t resume   T retry   E add
+  space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
 fgggffffffffffffffffffffffffffffffffffffffffffdddddddfdddddfdddffdfddfdfdddddddf
 .cccccc.b.......................................................................

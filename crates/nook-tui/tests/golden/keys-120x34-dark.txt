@@ -31,7 +31,7 @@
 │                                                                                                                │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 pqqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................
@@ -66,7 +66,7 @@ wppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppxpxpp
 wppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppw......
 wpphhhhhphphhhhphhphphphhhphhhhhpppphhhpphhhhhpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppw......
 wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww......
-przzzzzrrrrrrprzzzzzrrrrrrprzrrrrrrrrrprzrrrrrrrrprzrrrrrrrprzrrrrrrrrprzrrrrrrrrrprzrrrrrrprzrrrrrprzrrrrrrpppppppppppp
+przzzzzrrrrrrprzzzzzrrrrrrprzrrrrrrrrrprzrrrrrrrrprzrrrrrrrprzrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppp
 
 a blue
 b blue bold

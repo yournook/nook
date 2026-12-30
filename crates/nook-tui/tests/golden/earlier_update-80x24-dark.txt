@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at  then  f fix ─────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  f fix   space keys   q close   i talk   t resume   T retry          ┃
+ ┃  then  f fix   space more   q close   i talk   t resume   T retry          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk…   t resume   T retry   c recheck
+  space more   enter open   f fix   i talk…   t resume   T retry   U update
 --- looks
 nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnknkknknkkkkkkkn
 .vv.w.ww.w..wwww.wwwwww.w.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.iiii.i.i.ii.vtAtvtutvv.
@@ -46,7 +46,7 @@ ov.j.jjjjj.m.w.wwwww.m.y.yyy.m.i.ii...........................................vo
 .v............................................................................v.
 .vrrssssrrzrrrrrrtAAAAAttttttrtAtttttttrtAttttttrtAttttttttrtAtttttttrrrrrrrrrv.
 .vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
-nodddddocccconodddddocccconodoccconodoccccconodocccccconodoccccconodoccccccconnn
+nodddddocccconodddddocccconodoccconodoccccconodocccccconodoccccconodocccccconnnn
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

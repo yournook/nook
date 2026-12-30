@@ -31,7 +31,7 @@
                      │                                              test: exit code 101
                      │                                              ↓ 1 more
   + add a project    │
-  space keys   enter open   i talk…   X close PR   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 pqqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................
@@ -66,7 +66,7 @@ irrtmmtrccrriirrllrrrn............................................yrssssrsssrsss
 .....................n..............................................uuuuu.uuuu.uuuu.uuu.................................
 .....................n..............................................f.f.ffff............................................
 ..f.fff.f.fffffff....n..................................................................................................
-przzzzzrrrrrrprzzzzzrrrrrrprzrrrrrrrprzrrrrrrrrrrprzrrrrrprzrrrrrrpppppppppppppppppppppppppppppppppppppppppppppppppppppp
+przzzzzrrrrrrprzzzzzrrrrrrprzrrrrrrrprzrrrrrpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
 
 a blue
 b blue bold

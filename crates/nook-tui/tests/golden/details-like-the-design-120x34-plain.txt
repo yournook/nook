@@ -28,10 +28,10 @@
     ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃
     ┃        4 not looked at yet                                                                                   ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┃  space more   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 .bbb.........................................................................................b.bbbb.bbb..b.bb.b.bbbbbbb.
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ b...aaa.aaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bb.aaaaaaaaaaaaaaaaa.bbbbbbb
 ....a..aaaaa........a.........aaa........a..........a...........a........a........b.b.bbbbbb..bbbbbb.bbbbbb.bbbbbb.a....
 ....aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa....
 ..b.bbb.b.bbbbbbb....b..................................................................................................
-..bbbbb.bbbb...bbbbb.bbbb...b.bbbbbbb...b.bbbbbb...b.bbbbb...b.bbbbbb...b.bbbbbbb...b.bbbb...b.bbb...b.bbbb.............
+..bbbbb.bbbb...bbbbb.bbbb...b.bbbbbbb...b.bbbbbb...b.bbbbb...b.bbb......................................................
 
 a bold
 b dim

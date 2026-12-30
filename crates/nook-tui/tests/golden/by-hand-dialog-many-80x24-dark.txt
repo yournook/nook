@@ -21,7 +21,7 @@
   │                                                                          │
   │  enter recheck   esc cancel                                              │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop
+  space more   enter open   t resume   i talk…   T retry   n new
 --- looks
 ghaagbbbbbgbbbbgbbgbbgbbbgbbbbbbgbbgbbbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaacg
 .maghhhhghhhhhhghhggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
@@ -46,7 +46,7 @@ ilaggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggadi
 ..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
 ..agfeeeeefeeeeeeefginnniiiiiiiiggggggggggggggggggggggggggggggggggggggggggggga..
 ..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..
-ginnnnniiiiiiginnnnniiiiiiginiiiiiiiiginiiiiiiiginiiiiiiiginiiiiiiiiiginiiiiiigg
+ginnnnniiiiiiginnnnniiiiiiginiiiiiiiiginiiiiiiiginiiiiiiiginiiiiiggggggggggggggg
 
 a blue on panel
 b blue on panel bold

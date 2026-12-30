@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────── 42-60 of 60 ─╯┃
     ┃  s Stop                                                                                                      ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   o task                                        j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space more   q close   o task                                        j k move  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 teeettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttppppppptppppptpppttptpptptpppppppt
 .....................a..................................................................................................
@@ -66,7 +66,7 @@ quuuhhh.iiii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.ss.iiiii.iiiiiiiii.sssssssss
 ....hwyCCCCCyyyyyywyCyyyyyyywyCyyyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwmwmwmmmmwwmmmmmmwmmmmmmwmmmmmmwwmwmmmmwh....
 ....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh....
 ..o.ooo.o.ooooooo....a..................................................................................................
-tuggggguffffutuggggguffffutugufffffutuguffffutugufffutuguffffutttttttttttttttttttttttttttttttttttttttttttttttttttttttttt
+tuggggguffffutuggggguffffutugufffffutuguffffutugufffuttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt
 
 a #323345
 b #4e6356

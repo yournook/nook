@@ -19,9 +19,9 @@
  ┃│ Its time limit counts from its start.                                    │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   s stop   o task     j k move  ctrl+d ctrl+u scroll ┃
+ ┃  space more   q close   s stop   o task     j k move  ctrl+d ctrl+u scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 paaappppppppppppppppppppppppppppppppppppppppppnnnnnnnpnnnnnpnnnppnpnnpnpnnnnnnnp
 .ff.g..gggg.ggg.ggggggg.gg.gggg.fffffffffffffffffffffff.iiii.ii.i.ii.fsusfstsff.
@@ -46,7 +46,7 @@ qf.l.lllll.o.i.iiiii.o.i.iii.o.i.ii...........iiiii.iiii.ii.iiiiiiii.ii.iiiii.fq
 .f............................................................................f.
 .frsuuuuussssssrsusssssssrsussssssrsussssssrrrrjrjrjjjjrrjjjjjjrjjjjjjrjjjjjjrf.
 .ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-pqcccccqbbbbqpqcccccqbbbbqpqcqbbbbbqpqcqbbbbqpqcqbbbqpqcqbbbbqpppppppppppppppppp
+pqcccccqbbbbqpqcccccqbbbbqpqcqbbbbbqpqcqbbbbqpqcqbbbqppppppppppppppppppppppppppp
 
 a #5b5e73 on #1c1c2b bold
 b #5b5e73 on #252536

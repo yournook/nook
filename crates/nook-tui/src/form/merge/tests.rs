@@ -330,7 +330,7 @@ fn the_details_say_whether_the_pull_request_can_be_merged_and_the_button_why_not
     let running = with_check(github(), "lint", Running);
     // On a small screen, what helps comes before it, and leaves no room for it.
     let fix = &["then  f fix", "i talk", "X close PR"][..];
-    let small = &["i talk", "m no merge   X close PR", "D drop"][..];
+    let small = &["i talk", "m no merge   X close PR"][..];
     for (status, state, why, small) in [
         (
             running,

@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  ctrl+g stop typing   type /exit end talk, run gates  keys go to the agent ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 qbbbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqlllllllqlllllqlllqqlqllqlqlllllllq
 .oo.p..pppp.pppppp.p.ooooooooooooooooooooooooooooooooooo.jjjj.j.j.jj.ovAvovwvoo.
@@ -46,7 +46,7 @@ ro.h.hhhhh.n.j.jjjjj.n.j.jjj.n.j.jj...........................jjjjj.jjj.jjjjj.or
 .o............................................................................o.
 .otvAAAAAAvvvvvvvvvvvvvtvAAAAvAAAAAvvvvvvvvvvvvvvvvvvvvvtkkkktkktkktkkktkkkkkto.
 .oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.
-qrdddddrccccrqrdddddrccccrqrdrcccccrqrdrccccrqrdrcccrqrdrccccrqqqqqqqqqqqqqqqqqq
+qrdddddrccccrqrdddddrccccrqrdrcccccrqrdrccccrqrdrcccrqqqqqqqqqqqqqqqqqqqqqqqqqqq
 
 a #010203 on #faf0e6
 b #5b5e73 on #1c1c2b bold

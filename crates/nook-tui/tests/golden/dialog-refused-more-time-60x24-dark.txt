@@ -19,9 +19,9 @@
  ┃│  answer may be another one                           │┃
  ┃│  enter recheck   esc cancel   ctrl+j new line        │┃
  ┃╰──────────────────────────────────────────────────────╯┃
- ┃  then  f fix   space keys   q close   i talk           ┃
+ ┃  then  f fix   space more   q close   i talk           ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk…   t resume
+  space more   enter open   f fix   i talk…   t resume
 --- looks
 kbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
 .ss.t.tt.t..tttt.tttttt.tt.sssssss.gggg.gg.g.ggg.sqwqsqrqss.

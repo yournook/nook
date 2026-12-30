@@ -31,7 +31,7 @@
 │                                                                                                                │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   i talk…   t resume   T retry         claude  ! limit reached, no agent can work until 11:00
+  space more   enter open   i talk…   t resume   T retry         claude  ! limit reached, no agent can work until 11:00
 --- looks
 lmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllffffffflffffflfffllflfflflfffffffl
 .....................j..................................................................................................

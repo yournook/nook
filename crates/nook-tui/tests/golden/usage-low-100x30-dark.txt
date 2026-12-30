@@ -27,7 +27,7 @@
                                                 agent: exit code 1
 
 
-  space keys   enter open   a approve   r reject   i talk…   t resume   claude  5% 3h41m   49% 1d8h
+  space more   enter open   a approve   r reject   i talk…   n new      claude  5% 3h41m   49% 1d8h
 --- looks
 lmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllpkpkkkkpkkkplglgglglgggggggl
 ....................................................................................................
@@ -58,7 +58,7 @@ lmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllpkpkkkkp
 ................................................qqqqqq.qqqq.qqqq.q..................................
 ....................................................................................................
 ....................................................................................................
-lnvvvvvnnnnnnlnvvvvvnnnnnnlnvnnnnnnnnnlnvnnnnnnnnlnvnnnnnnnlnvnnnnnnnnllggggggllgglggggglllggglggggl
+lnvvvvvnnnnnnlnvvvvvnnnnnnlnvnnnnnnnnnlnvnnnnnnnnlnvnnnnnnnlnvnnnnnlllllggggggllgglggggglllggglggggl
 
 a blue
 b blue bold

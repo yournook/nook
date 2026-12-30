@@ -21,7 +21,7 @@
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 ghhhggggggggggggggggggggggggggggggggggggggggggggggggkfkffffkfffkgdgddgdgdddddddg
 .mmmmm.mmm.c....................................................................
@@ -46,7 +46,7 @@ nggggggggggggggggggggggggggggggggggggggogogggggggggggggggggggggggggggggggggn....
 nggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggn....
 nggdddddgdgddddgddgdgdgdddgdddddggggdddggdddddgggggggggggggggggggggggggggggn....
 nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn....
-giqqqqqiiiiiigiqqqqqiiiiiigiqiiiiiiiiigiqiiiiiiiigiqiiiiiiigiqiiiiiiiigggggggggg
+giqqqqqiiiiiigiqqqqqiiiiiigiqiiiiiiiiigiqiiiiiiiigiqiiiiiiigiqiiiiiggggggggggggg
 
 a blue on panel bold
 b bold

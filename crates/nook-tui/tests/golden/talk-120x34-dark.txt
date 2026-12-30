@@ -31,7 +31,7 @@
     ┃  ctrl+g stop typing   type /exit end talk, run gates                              other keys go to the agent ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 zgggzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzuzuuzuzuuuuuuuz
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ vAABxxx.yyy.yyyyyyyy.yy.yyy.yyyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxx.ww.ooooooo.oo.ooo
 ....xDFJJJJJJFFFFFFFFFFFFFDFJJJJFJJJJJFFFFFFFFFFFFFFFFFFFFFDDDDDDDDDDDDDDDDDDDDDDDDDDDDDrrrrrDrrrrDrrDrrDrrrDrrrrrDx....
 ....xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx....
 ..t.ttt.t.ttttttt....b..................................................................................................
-zAiiiiiAhhhhAzAiiiiiAhhhhAzAiAhhhhhAzAiAhhhhAzAiAhhhAzAiAhhhhAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
+zAiiiiiAhhhhAzAiiiiiAhhhhAzAiAhhhhhAzAiAhhhhAzAiAhhhAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 
 a #191927 on #6b635b bold
 b #323345

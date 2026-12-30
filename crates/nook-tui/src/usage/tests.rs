@@ -369,9 +369,9 @@ fn the_board_shows_both_windows_then_only_the_active_one_and_then_nothing() {
         assert_eq!(said(&mut app, (width, 24)), "claude  49% 1d8h");
     }
     // The button that lists the others stays as long as anything.
-    let narrowest = "space keys   claude  49% 1d8h";
+    let narrowest = "space more   claude  49% 1d8h";
     assert_eq!(row(&mut app, (32, 24)), narrowest);
-    assert!(row(&mut app, (31, 24)).starts_with("space keys"));
+    assert!(row(&mut app, (31, 24)).starts_with("space more"));
     assert_eq!(said(&mut app, (31, 24)), "");
     for (width, height) in [(1, 1), (5, 3), (30, 6), (200, 2)] {
         render(&mut app, width, height);

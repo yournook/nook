@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at  then  a approve ────────────────────────────── 1-5 of 7 ─╯┃
  ┃                                                                            ┃
- ┃  then  a approve   space keys   q close   tab next   i talk   t resume     ┃
+ ┃  then  a approve   space more   q close   tab next   i talk   t resume     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   i talk…   t resume   r reject   D drop
+  space more   enter open   a approve   i talk…   r reject   n new
 --- looks
 mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .tt.u.uu.u..uuu.uuu.uuu.uuuuuu.uu.uuu.uuuuuu.tttttttttt.hhhh.hh.h.hh.trwrtrsrtt.
@@ -46,7 +46,7 @@ ntt.h.uuuu.uuuu..............................................................ttn
 .t............................................................................t.
 .tppqqqqppvpppppppppprwwwwwrrrrrrprwrrrrrrrprwwwrrrrrrprwrrrrrrprwrrrrrrrrppppt.
 .tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-mndddddnccccnmndddddnccccnmndncccccccnmndncccccnmndnccccccnmndnccccccnmndnccccnm
+mndddddnccccnmndddddnccccnmndncccccccnmndncccccnmndnccccccnmndncccnmmmmmmmmmmmmm
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

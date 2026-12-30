@@ -19,9 +19,9 @@
  ┃│ checks on GitHub  ▸ lint                                                 │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   tab next   i talk   m no merge   X close PR        ┃
+ ┃  space more   q close   tab next   i talk   m no merge   X close PR        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   X close PR   D drop   t resume   n new
+  space more   enter open   i talk…   n new
 --- looks
 obbbooooooooooooooooooooooooooooooooooooooooooooooooqaqaaaaqaaaqomommomommmmmmmo
 .jj.k..kkkkkk.kkkkkkkk.kkkkk.kkkkkkkkk.jjjjjjjjjj.hhhh.hh.h.hhh.h.hh.jsusjstsjj.
@@ -46,7 +46,7 @@ pjn..........................................................................njp
 .j............................................................................j.
 .jrsuuuuussssssrsusssssssrsuuussssssrsussssssrsisiisiiiiisrsussssssssssrrrrrrrj.
 .jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
-opdddddpccccpopdddddpccccpopdpcccccpopdpcccccpccpopdpccccpopdpccccccpopdpcccpooo
+opdddddpccccpopdddddpccccpopdpcccccpopdpcccpoooooooooooooooooooooooooooooooooooo
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

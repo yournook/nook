@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 ghhhggggggggggggggggggggggggggggggggggggggggggggggggkfkffffkfffkgcgccgcgcccccccg
 .nnnnn.nnn.b....................................................................
@@ -46,7 +46,7 @@ iopiddiijjjjijjjjjjijjiiiiiiiiiiiiiiiiiiiioooiooooooioooioooooooooioioooooooiddi
 ................................................................................
 ................................................................................
 ................................................................................
-gipppppiiiiiigipppppiiiiiigipiiiiiiigipiiiiigipiiiiiiggggggggggggggggggggggggggg
+gipppppiiiiiigipppppiiiiiigipiiiiiiigipiiiiigggggggggggggggggggggggggggggggggggg
 
 a bold
 b dim

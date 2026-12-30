@@ -28,10 +28,10 @@
     ┃  then  D Drop   or   O Open on GitHub                                                                        ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   C change   E edit   o task                  j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space more   q close   C change   E edit   o task                  j k reason  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   i talk…   D drop   C change   E edit   n new   o task
+  space more   enter open   i talk…   D drop   n new
 --- looks
 rfffrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrnrnnrnrnnnnnnnr
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ osstyyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.qq.iii.iiii.iiiiiii.iii.iiii
 ....yuwCCCCCwwwwwwuwCwwwwwwwuwCwwwwwwwwuwCwwwwwwuwCwwwwwwuuuuuuuuuuuuuuuuulululllllluullllllullllllulllllluululllluy....
 ....yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy....
 ..m.mmm.m.mmmmmmm....b..................................................................................................
-rshhhhhsggggsrshhhhhsggggsrshsgggggsrshsggggsrshsggggggsrshsggggsrshsgggsrshsggggsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+rshhhhhsggggsrshhhhhsggggsrshsgggggsrshsggggsrshsgggsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
 
 a #191927 on #6b635b bold
 b #323345

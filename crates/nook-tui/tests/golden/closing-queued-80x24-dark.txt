@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at ──────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  reopen the pull request on GitHub   space keys   q close            ┃
+ ┃  then  reopen the pull request on GitHub   space more   q close            ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   D drop   C change   E edit   n new
+  space more   enter open   i talk…   n new
 --- looks
 ibbbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiikakaaaakaaakigiggigigggggggi
 .pp.q.qq.q..qqqqqq.qqqqqqqq.qqqqq.qqqqqqqqq.ppppp.ffff.ff.f.fff.f.ff.pntnpnonpp.
@@ -46,7 +46,7 @@ jp.f.fffff.h.f.fffff.h.q.qqq.h.f.ff.........ffffff.fff.ffff.fffffff.ff.ffffff.pj
 .p............................................................................p.
 .pllmmmmlllllllllllllllllllllllllllllllllllllntttttnnnnnnlntnnnnnnnlllllllllllp.
 .pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.
-ijdddddjccccjijdddddjccccjijdjcccccjijdjccccjijdjccccccjijdjccccjijdjcccjiiiiiii
+ijdddddjccccjijdddddjccccjijdjcccccjijdjcccjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

@@ -283,14 +283,14 @@ fn a_click_in_the_terminal_types_again_and_the_wheel_scrolls_it() {
     let screen = shown(&mut app);
     assert!(screen.contains("↓ 3 more"), "{screen}");
     mouse(&mut app, MouseEventKind::ScrollDown, at);
-    assert!(!shown(&mut app).contains(" more "));
+    assert!(!shown(&mut app).contains('↓'));
     mouse(&mut app, MouseEventKind::ScrollUp, at);
     assert_eq!(phase(&app), &Phase::Beside);
     click(&mut app, at);
     assert_eq!(phase(&app), &Phase::Typing);
     // Whoever types sees where.
     press(&mut app, KeyCode::Char('x'));
-    assert!(!shown(&mut app).contains(" more "));
+    assert!(!shown(&mut app).contains('↓'));
 }
 
 #[test]

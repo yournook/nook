@@ -19,9 +19,9 @@
  ┃│ The whole text that the agent got:                   │┃
  ┃╰────────────────────────────────────────── 1-5 of 40 ─╯┃
  ┃                                                        ┃
- ┃  space keys   q close   tab next   p pull request      ┃
+ ┃  space more   q close   tab next   p pull request      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   i talk…
+  space more   enter open   p pull request   i talk…
 --- looks
 nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ii.j..jjj.jjj.jjj.jjjjjj.jj.jjj.ii.gggg.gg.g.gg.irtrirsrii.

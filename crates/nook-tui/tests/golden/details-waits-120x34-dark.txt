@@ -28,10 +28,10 @@
     ┃  then  i Go on talking   or   s Stop                                                                         ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   tab next   o task                           j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space more   q close   tab next   o task                           j k reason  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 rfffrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrnrnnrnrnnnnnnnr
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ osstyyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.qq.iii.iiiii.iiiii.iii.iiii.
 ....yvwCCCCCwwwwwwvwCwwwwwwwvwCCCwwwwwwvwCwwwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvlvlvllllllvvllllllvllllllvllllllvvlvllllvy....
 ....yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy....
 ..m.mmm.m.mmmmmmm....b..................................................................................................
-rshhhhhsggggsrshhhhhsggggsrshsgggggsrshsggggsrshsgggsrshsggggsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+rshhhhhsggggsrshhhhhsggggsrshsgggggsrshsggggsrshsgggsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
 
 a #191927 on #6b635b bold
 b #323345

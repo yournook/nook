@@ -21,7 +21,7 @@
  ┃│  enter open issue   esc cancel   tab next                                │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   i talk…   t resume   r reject   D drop
+  space more   enter open   a approve   i talk…   r reject   n new
 --- looks
 jbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
 .qffnggggnggngggggnggggngggnggggnggnggggngggnffffffffffffffffffffffffffffopoffq.
@@ -46,7 +46,7 @@ kqfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfqk
 .qfnmiiiiimiiiimiiiiimnosssoooooooonneeeneeeennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfq.
 .qffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffq.
 .qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
-jkdddddkcccckjkdddddkcccckjkdkccccccckjkdkccccckjkdkcccccckjkdkcccccckjkdkcccckj
+jkdddddkcccckjkdddddkcccckjkdkccccccckjkdkccccckjkdkcccccckjkdkccckjjjjjjjjjjjjj
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

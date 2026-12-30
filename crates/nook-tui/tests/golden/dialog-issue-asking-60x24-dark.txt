@@ -19,9 +19,9 @@
  ┃│ waits, the loop in src/mailer.rs never ends. I did   │┃
  ┃╰─ all looked at  then  a approve ─────────────────────╯┃
  ┃                                                        ┃
- ┃  then  a approve   space keys   q close   i talk       ┃
+ ┃  then  a approve   space more   q close   i talk       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   i talk…   t resume
+  space more   enter open   a approve   i talk…   r reject
 --- looks
 obbbooooooooooooooooooooooooooooqaqaaaaqaaaqolollololllllllo
 .ww.x.xx.x..xxx.xxx.xxx.xxxxxx.x.ww.gggg.gg.g.gg.wuAuwuvuww.

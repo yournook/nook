@@ -21,7 +21,7 @@
       │  enter sign in   esc back                                       │
       ╰─────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve             claude default  ! limit 3h41m
+  space more   enter open   a approve             claude default  ! limit 3h41m
 --- looks
 nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
 .uuuuubbncccccncccnccccccccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbb.......

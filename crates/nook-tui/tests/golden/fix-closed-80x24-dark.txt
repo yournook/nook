@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at  then  f fix ────────────────────────────────── 1-4 of 9 ─╯┃
  ┃                                                                            ┃
- ┃  then  f fix   space keys   q close   tab next   i talk   p pull request   ┃
+ ┃  then  f fix   space more   q close   tab next   i talk   p pull request   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk…   p pull request   D drop   n new
+  space more   enter open   f fix   i talk…   p pull request   n new
 --- looks
 obbbooooooooooooooooooooooooooooooooooooooooooooooooqaqaaaaqaaaqolollololllllllo
 .ww.x.xx.x..xxxxxx.xxxxxxxx.xxxxx.xxxxxxxxx.wwwww.iiii.ii.i.iii.i.ii.wuzuwuvuww.
@@ -46,7 +46,7 @@ pww.eeeee..eeee.eeeeee.......................................................wwp
 .w............................................................................w.
 .wssttttssyssssssuzzzzzuuuuuusuzuuuuuuusuzzzuuuuuusuzuuuuuusuzuuuuuuuuuuuuuussw.
 .wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
-opdddddpccccpopdddddpccccpopdpcccpopdpcccccpopdpccccpcccccccpopdpccccpopdpcccpoo
+opdddddpccccpopdddddpccccpopdpcccpopdpcccccpopdpccccpcccccccpopdpcccpooooooooooo
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

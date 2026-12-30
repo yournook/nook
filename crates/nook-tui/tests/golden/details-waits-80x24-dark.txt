@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at  then  i go on talking ───────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  i go on talking   space keys   q close   tab next   s stop          ┃
+ ┃  then  i go on talking   space more   q close   tab next   s stop          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 jbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
 .qq.r.rr.r..rrrr.rrrrrr.rr.qqqqqqqqqqqqqqqqqqqqqqqqqqq.gggg.gg.g.ggg.qouoqopoqq.
@@ -46,7 +46,7 @@ kq.r.rrrrr.i.g.ggggg.i.g.ggg.i.g.gg...........................................qk
 .q............................................................................q.
 .qmmnnnnmmsmmmmmmmmmmmmmmmmouuuuuoooooomouooooooomouuuoooooomouoooooommmmmmmmmq.
 .qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
-jkdddddkcccckjkdddddkcccckjkdkccccckjkdkcccckjkdkccckjkdkcccckjjjjjjjjjjjjjjjjjj
+jkdddddkcccckjkdddddkcccckjkdkccccckjkdkcccckjkdkccckjjjjjjjjjjjjjjjjjjjjjjjjjjj
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

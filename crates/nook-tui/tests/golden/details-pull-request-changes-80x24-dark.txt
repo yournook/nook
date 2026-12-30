@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at  then  f fix ───────────────────────────────── 1-4 of 18 ─╯┃
  ┃                                                                            ┃
- ┃  then  f fix   space keys   q close   tab next   i talk   t resume         ┃
+ ┃  then  f fix   space more   q close   tab next   i talk   t resume         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk…   t resume   D drop   X close PR
+  space more   enter open   f fix   i talk…   n new
 --- looks
 mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .uu.v.vv.v..vvvvvv.vvvvvvvv.vvvvv.vvvvvvvvv.uuuuu.gggg.gg.g.ggg.g.gg.uszsustsuu.
@@ -46,7 +46,7 @@ nuu.eeeee..eeee.eeeeee.......................................................uun
 .u............................................................................u.
 .uqqrrrrqqxqqqqqqszzzzzssssssqszsssssssqszzzssssssqszssssssqszssssssssqqqqqqqqu.
 .uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
-mndddddnccccnmndddddnccccnmndncccnmndncccccnmndnccccccnmndnccccnmndncccccnccnmmm
+mndddddnccccnmndddddnccccnmndncccnmndncccccnmndncccnmmmmmmmmmmmmmmmmmmmmmmmmmmmm
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

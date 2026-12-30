@@ -21,7 +21,7 @@
  ┃│  enter retry   esc cancel   ctrl+j new line  tab ne… │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk…   t resume
+  space more   enter open   f fix   i talk…   t resume
 --- looks
 jbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
 .reenfffffnffffnfffneeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeepqpeer.

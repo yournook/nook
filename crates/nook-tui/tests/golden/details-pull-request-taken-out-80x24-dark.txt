@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at  then  m merge ──────────────────────────────── 1-4 of 9 ─╯┃
  ┃                                                                            ┃
- ┃  then  m merge   space keys   q close   tab next   i talk   t resume       ┃
+ ┃  then  m merge   space more   q close   tab next   i talk   t resume       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   m merge   i talk…   t resume   D drop   X close PR
+  space more   enter open   m merge   i talk…   n new
 --- looks
 mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .uu.v.vv.v..vvvvvv.vvvvvvvv.vvvvv.vvvvvvvvv.uuuuu.gggg.gg.g.ggg.g.gg.uszsustsuu.
@@ -46,7 +46,7 @@ nuu.eeeee..eeee.eeeeee.......................................................uun
 .u............................................................................u.
 .uqqrrrrqqxqqqqqqqqszzzzzssssssqszsssssssqszzzssssssqszssssssqszssssssssqqqqqqu.
 .uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
-mndddddnccccnmndddddnccccnmndncccccnmndncccccnmndnccccccnmndnccccnmndncccccnccnm
+mndddddnccccnmndddddnccccnmndncccccnmndncccccnmndncccnmmmmmmmmmmmmmmmmmmmmmmmmmm
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   tab next   s stop   e stderr   o task     j k move ┃
+ ┃  space more   q close   tab next   s stop   e stderr   o task     j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 sbbbssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaausqsqqsqsqqqqqqqs
 .hh.i..iiiiiii.iii.iiiiiiiiiiii.iiii.iiiiii.hhhhhhhhhhh.kkkk.kk.k.kk.hwywhwxwhh.
@@ -46,7 +46,7 @@ thh...................................................................kkkkkk.hht
 .h............................................................................h.
 .hvwyyyyywwwwwwvwywwwwwwwvwyyywwwwwwvwywwwwwwvwywwwwwwwwvwywwwwwwvvvvmvmvmmmmvh.
 .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
-stdddddtcccctstdddddtcccctstdtccccctstdtcccctstdtccctstdtcccctssssssssssssssssss
+stdddddtcccctstdddddtcccctstdtccccctstdtcccctstdtccctsssssssssssssssssssssssssss
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

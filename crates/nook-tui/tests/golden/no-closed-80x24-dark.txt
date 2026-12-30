@@ -19,9 +19,9 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃  space keys   q close                                                      ┃
+ ┃  space more   q close                                                      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   i talk…   n new
+  space more   i talk…   n new
 --- looks
 haaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhggggggghggggghggghhghgghghgggggggh
 .dd.eeeeee..e.eeeee.ddddddddddddddddddddddddddddddddddddddddddddddddddkmkdklkdd.

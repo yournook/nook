@@ -31,7 +31,7 @@
                      │
                      │
   + add a project    │
-  space keys   enter open   i talk…   C change   E edit   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqjqjjjjqjjjqmemeememeeeeeeem
 .....................k..................................................................................................
@@ -66,7 +66,7 @@ fooqjjqoiioooooooooook....................................toppppoppppppopooooooo
 .....................k..................................................................................................
 .....................k..................................................................................................
 ..c.ccc.c.ccccccc....k..................................................................................................
-mouuuuuoooooomouuuuuoooooomouooooooomouoooooooomouoooooomouooooomouoooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+mouuuuuoooooomouuuuuoooooomouooooooomouooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
 
 a blue
 b blue bold

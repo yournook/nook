@@ -30,7 +30,7 @@ use ratatui::style::Style;
 const NO_NUMBER: &str = "-";
 
 /// The columns of the last row that the usage leaves free at least: an empty one, the
-/// button `space keys`, which lists all others, and three empty ones around the usage.
+/// button `space more`, which lists all others, and three empty ones around the usage.
 const FREE_COLUMNS: u16 = 16;
 
 /// The columns that the usage leaves free if there is a shorter way to say it, at a reached

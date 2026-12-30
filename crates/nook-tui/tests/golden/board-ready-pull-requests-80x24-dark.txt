@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   i talk…   s stop   X close PR   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhheeeeeeeheeeeeheeehheheeheheeeeeeeh
 .aaaaaaa.d......................................................................
@@ -46,7 +46,7 @@ jbcjffjjkkkkkkjkkkjkkkkkkkkjkkkkjjjjjjjjjjfffjfffffjfffffjjjjjjjjjjjjjjjjjjjjffj
 ................................................................................
 ................................................................................
 ................................................................................
-hjllllljjjjjjhjllllljjjjjjhjljjjjjjjhjljjjjjjhjljjjjjjjjjjhjljjjjjhjljjjjjjhhhhh
+hjllllljjjjjjhjllllljjjjjjhjljjjjjjjhjljjjjjjhjljjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhh
 
 a blue bold
 b blue on surface

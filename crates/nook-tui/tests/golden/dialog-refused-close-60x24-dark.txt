@@ -19,9 +19,9 @@
  ┃│  enter close it   esc cancel                         │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┃                                                        ┃
- ┃  space keys   q close   tab next   m merge   i talk    ┃
+ ┃  space more   q close   tab next   m merge   i talk    ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   m merge   i talk…   X close PR
+  space more   enter open   m merge   i talk…   n new
 --- looks
 lbbbllllllllllllllllllllllllllllnanaaaanaaanliliililiiiiiiil
 .ff.g..gggggg.gggggggg.ggg.ff.eeee.ee.e.eee.e.ee.frvrfrsrff.
@@ -46,7 +46,7 @@ mftouuouuuuouuouuuouuuuouuuuuouuouuuouuuuuuuuouuuouuuuouotfm
 .f........................................................f.
 .forvvvvvrrrrrrorvrrrrrrrorvvvrrrrrrorvrrrrrrrorvrrrrrrooof.
 .ffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-lmdddddmccccmlmdddddmccccmlmdmcccccmlmdmcccccmlmdmcccccmccml
+lmdddddmccccmlmdddddmccccmlmdmcccccmlmdmcccccmlmdmcccmllllll
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

@@ -21,7 +21,7 @@
   │                                                      │
   │  enter push and open   esc cancel   tab next         │
   ╰──────────────────────────────────────────────────────╯
-  space keys   enter open   p pull request   i talk…
+  space more   enter open   p pull request   i talk…
 --- looks
 mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmdmddmdmdddddddm
 .rggmhhhhmhmhhhhmhhhhhhhmhhhmhhhhmhhhmgggggggggggggggopogg..

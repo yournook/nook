@@ -21,7 +21,7 @@
       │  r ask again   esc close                                        │
       ╰─────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject     codex  ! limit until 10:10
+  space more   enter open   a approve   r reject     codex  ! limit until 10:10
 --- looks
 opppoooooooooooooooooooooooooooooooooooooooooooooooosmsmmmmsmmmsohohhohohhhhhhho
 .vvvvvbbocccccocccoccccccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb.......

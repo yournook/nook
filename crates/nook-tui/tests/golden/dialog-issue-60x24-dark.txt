@@ -21,7 +21,7 @@
  ┃│                                                      │┃
  ┃│  enter open issue   esc cancel   tab next            │┃
  ┗╰──────────────────────────────────────────────────────╯┛
-  space keys   enter open   a approve   i talk…   t resume
+  space more   enter open   a approve   i talk…   r reject
 --- looks
 iaeelfffflfflffffflfffflffflfffflfflfffflfffleeeeeeeemnmeegi
 .oelllllllllllllllllllllllllllllllllllllllllllllllllllllleo.

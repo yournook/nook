@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at  then  U update ──────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  U update   space keys   q close   i talk   t resume   o task        ┃
+ ┃  then  U update   space more   q close   i talk   t resume   o task        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   U update   i talk…   t resume   D drop   n new
+  space more   enter open   U update   i talk…   n new
 --- looks
 kbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
 .rr.s.ss.s..ssss.ssssss.s.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.gggg.g.g.gg.rpvprpqprr.
@@ -46,7 +46,7 @@ lr.h.hhhhh.j.h.hhhhh.j.g.ggg.j.g.gg...........................................rl
 .r............................................................................r.
 .rnnoooonntnnnnnnnnnpvvvvvppppppnpvpppppppnpvppppppnpvppppppppnpvppppppnnnnnnnr.
 .rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
-kldddddlcccclkldddddlcccclkldlcccccclkldlccccclkldlcccccclkldlcccclkldlccclkkkkk
+kldddddlcccclkldddddlcccclkldlcccccclkldlccccclkldlccclkkkkkkkkkkkkkkkkkkkkkkkkk
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

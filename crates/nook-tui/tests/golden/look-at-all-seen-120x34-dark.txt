@@ -28,10 +28,10 @@
     ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q back   tab next   t resume   c recheck   o task   D drop         j k scroll  g G first, last ┃
+    ┃  space more   q back   tab next   t resume   c recheck   o task   D drop         j k scroll  g G first, last ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 wgggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaaaayaaaywswsswswsssssssw
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ txxyHvv.IIII.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.jj.kkk.kk.kkkkk.kkkkkkkk.kkk
 ....HBCMMMMMCCCCCCBCMCCCCCCBCMMMCCCCCCBCMCCCCCCCCBCMCCCCCCCCCBCMCCCCCCBCMCCCCCCBBBBBBBBnBnBnnnnnnBBnBnBnnnnnnBnnnnBH....
 ....HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH....
 ..r.rrr.r.rrrrrrr....b..................................................................................................
-wxiiiiixhhhhxwxiiiiixhhhhxwxixhhhhhhhxwxixhhhhhhxwxixhhhhhxwxixhhhhhhxwxixhhhhhhhxwxixhhhhxwxixhhhxwxixhhhhxwwwwwwwwwwww
+wxiiiiixhhhhxwxiiiiixhhhhxwxixhhhhhhhxwxixhhhhhhxwxixhhhhhxwxixhhhxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 
 a #191927 on #6b635b bold
 b #323345

@@ -19,9 +19,9 @@
  ┃│ other commits     no gate checked them, so merge it on GitHub            │┃
  ┃╰────────────────────────────────────────────────────────────── 1-5 of 10 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   tab next   i talk   m no merge   X close PR        ┃
+ ┃  space more   q close   tab next   i talk   m no merge   X close PR        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   X close PR   D drop   t resume   n new
+  space more   enter open   i talk…   n new
 --- looks
 nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ii.j..jjjjjj.jjjjjjjj.jjjjj.jjjjjjjjj.iiiiiiiiii.gggg.gg.g.ggg.g.gg.irurirsrii.
@@ -46,7 +46,7 @@ oim..........................................................................mio
 .i............................................................................i.
 .iqruuuuurrrrrrqrurrrrrrrqruuurrrrrrqrurrrrrrqrhrhhrhhhhhrqrurrrrrrrrrrqqqqqqqi.
 .iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
-nodddddocccconodddddocccconodoccccconodocccccocconodocccconodocccccconodoccconnn
+nodddddocccconodddddocccconodoccccconodoccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

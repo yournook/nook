@@ -37,7 +37,7 @@
                      │
                      │
   + add a project    │
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 qiiqcccccqiqrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqiqiiqiqiiiiiiiq
 ..bbbbb..............o..........................................................................................................................................
@@ -78,7 +78,7 @@ jssunnusddssjjssmmssso..........................................................
 .....................o..........................................................................................................................................
 .....................o..........................................................................................................................................
 ..g.ggg.g.ggggggg....o..........................................................................................................................................
-qsAAAAAssssssqsAAAAAssssssqsAsssssssqsAsssssqsAssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+qsAAAAAssssssqsAAAAAssssssqsAsssssssqsAsssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
 
 a blue
 b blue bold

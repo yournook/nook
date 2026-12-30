@@ -19,9 +19,9 @@
  ┃│  enter merge   esc cancel   ← → another way                              │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   tab next   m merge   i talk   X close PR  j k move ┃
+ ┃  space more   q close   tab next   m merge   i talk   X close PR  j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   m merge   i talk…   X close PR   D drop   t resume
+  space more   enter open   m merge   i talk…   n new
 --- looks
 .ccc.................................................c.cccc.ccc..c.cc.c.ccccccc.
 .aa.a..aaaaaa.aaaaaaaa.aaaaa.aaaaaaaaa.aaaaaaaaaa.cccc.cc.c.ccc.c.cc.a.a.a.a.aa.
@@ -46,7 +46,7 @@
 .a............................................................................a.
 .a..aaaaa........a.........aaa........a.........a........a...........c.c.cccc.a.
 .aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
-..ccccc.cccc...ccccc.cccc...c.ccccc...c.ccccc...c.ccccc.cc...c.cccc...c.cccccc..
+..ccccc.cccc...ccccc.cccc...c.ccccc...c.ccccc...c.ccc...........................
 
 a bold
 b bold | reversed

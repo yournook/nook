@@ -21,7 +21,7 @@
   │                                                                          │d
   │  enter start   esc cancel   ← → another project  tab next                │h
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 klbbkccckcccckckccckbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbmnmbbfk
 .obkjiiiiijiijkmmmmmmmmmmmmmmmmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkppppppkb..
@@ -46,7 +46,7 @@ mqbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbgm
 ..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
 ..bkjiiiiijiiiiijkmrrrmmmmmmmmkkfkfkfffffffkfffffffkkfffkffffkkkkkkkkkkkkkkkkbd.
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
-kmrrrrrmmmmmmkmrrrrrmmmmmmkmrmmmmmmmmmkmrmmmmmmmmkmrmmmmmmmkmrmmmmmmmmkkkkkkkkkk
+kmrrrrrmmmmmmkmrrrrrmmmmmmkmrmmmmmmmmmkmrmmmmmmmmkmrmmmmmmmkmrmmmmmkkkkkkkkkkkkk
 
 a blue bold
 b blue on panel

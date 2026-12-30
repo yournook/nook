@@ -21,7 +21,7 @@
   │                                                                          │
   │  enter push and open   esc cancel   tab next                             │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   p pull request   i talk…   D drop   t resume
+  space more   enter open   p pull request   i talk…   n new
 --- looks
 mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmdmddmdmdddddddm
 .rggmhhhhmhmhhhhmhhhhhhhmhhhmhhhhmhhhmgggggggggggggggggggggggggggggggggggopogg..
@@ -46,7 +46,7 @@ oigmoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomgeo
 ..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
 ..gmljjjjjljjjjljjjljjjjlmosssoooooooommdddmddddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
 ..gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..
-mosssssoooooomosssssoooooomosoooooooooooooomosooooooomosoooooomosoooooooommmmmmm
+mosssssoooooomosssssoooooomosoooooooooooooomosooooooomosooooommmmmmmmmmmmmmmmmmm
 
 a blue bold
 b dim

@@ -31,7 +31,7 @@
     ┃  ctrl+g stop typing   type /exit end talk, run gates                              other keys go to the agent ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 wfffwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwqqqqqqqwqqqqqwqqqwwqwqqwqwqqqqqqqw
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ rxxxuuu.vvv.vvvvvvvv.vv.vvv.vvvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuu.tt.lllllll.ll.lll
 ....uzBGGGGGGBBBBBBBBBBBBBzBGGGGBGGGGGBBBBBBBBBBBBBBBBBBBBBzzzzzzzzzzzzzzzzzzzzzzzzzzzzzooooozoooozoozoozooozooooozu....
 ....uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu....
 ..p.ppp.p.ppppppp....b..................................................................................................
-wxhhhhhxggggxwxhhhhhxggggxwxhxgggggxwxhxggggxwxhxgggxwxhxggggxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+wxhhhhhxggggxwxhhhhhxggggxwxhxgggggxwxhxggggxwxhxgggxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 
 a #010203 on #faf0e6
 b #323345

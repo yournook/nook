@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  p Open a pull request    i Talk to the agent                                                                ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   tab next   t resume   o task   D drop         j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space more   q close   tab next   t resume   o task   D drop         j k move  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   p pull request   i talk…   D drop   t resume   n new   o task
+  space more   enter open   p pull request   i talk…   n new
 --- looks
 yhhhyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAytyttytyttttttty
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ uzzAppp.qqqq.pppppppppppppppppppppppppppppppppppppp.xx.llll.lllll.llll.lllllll.x
 ....pDEGGGGGEEEEEEDEGEEEEEEEDEGGGEEEEEEDEGEEEEEEEEDEGEEEEEEDEGEEEEEEDDDDDDDDoDoDooooDDooooooDooooooDooooooDDoDooooDp....
 ....pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp....
 ..s.sss.s.sssssss....b..................................................................................................
-yzkkkkkziiiizyzkkkkkziiiizyzkziiiiziiiiiiizyzkziiiiizyzkziiiizyzkziiiiiizyzkziiizyzkziiiizyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+yzkkkkkziiiizyzkkkkkziiiizyzkziiiiziiiiiiizyzkziiiiizyzkziiizyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 
 a #191927 on #6b635b bold
 b #323345

@@ -19,9 +19,9 @@
  ┃│ The whole text that the agent got:                                       │┃
  ┃╰────────────────────────────────────────────────────────────── 1-5 of 40 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   tab next   p pull request   i talk   t resume      ┃
+ ┃  space more   q close   tab next   p pull request   i talk   t resume      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   i talk…   D drop   t resume
+  space more   enter open   p pull request   i talk…   n new
 --- looks
 nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ii.j..jjj.jjj.jjj.jjjjjj.jj.jjj.jjjjjj.iiiiiiiiiiiiiii.gggg.gg.g.gg.irtrirsrii.
@@ -46,7 +46,7 @@ oim.gg.ggg.ggggggg.ggggggg.g.gggg.gggg.gggg..................................mio
 .i............................................................................i.
 .iqrtttttrrrrrrqrtrrrrrrrqrtttrrrrrrqrtrrrrrrrrrrrrrrqrtrrrrrrqrtrrrrrrrrqqqqqi.
 .iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
-nodddddocccconodddddocccconodoccccoccccccconodoccccconodocccconodocccccconnnnnnn
+nodddddocccconodddddocccconodoccccoccccccconodoccccconodoccconnnnnnnnnnnnnnnnnnn
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

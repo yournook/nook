@@ -21,7 +21,7 @@
  ┃│                                                                          │┃
  ┃│  enter retry   esc cancel   ctrl+j new line  tab next                    │┃
  ┗╰──────────────────────────────────────────────────────────────────────────╯┛
-  space keys   enter open   f fix   i talk…   t resume   T retry   c recheck
+  space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
 iaddleeeeeleeeeleeeldddddddddddddddddddddddddddddddddddddddddddddddddddddnonddgi
 .pdlmmmmlmmmmmmlmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldp.
@@ -46,7 +46,7 @@ jpdlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldpj
 .pdlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldp.
 .pdlkhhhhhkhhhhhklnrrrnnnnnnnnllfffffflffflffffllffflfffflllllllllllllllllllldp.
 .pddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddp.
-ijcccccjbbbbjijcccccjbbbbjijcjbbbjijcjbbbbbjijcjbbbbbbjijcjbbbbbjijcjbbbbbbbjiii
+ijcccccjbbbbjijcccccjbbbbjijcjbbbjijcjbbbbbjijcjbbbbbbjijcjbbbbbjijcjbbbjiiiiiii
 
 a #5b5e73 on #1c1c2b bold
 b #5b5e73 on #252536

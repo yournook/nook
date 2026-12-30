@@ -21,7 +21,7 @@
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
 .sssss.sss.f....................................................................
@@ -46,7 +46,7 @@ pvbbncccnccccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbbip
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ................................................................................
 ................................................................................
-npwwwwwppppppnpwwwwwppppppnpwpppppppppnpwppppppppnpwpppppppnpwppppppppnnnnnnnnnn
+npwwwwwppppppnpwwwwwppppppnpwpppppppppnpwppppppppnpwpppppppnpwpppppnnnnnnnnnnnnn
 
 a blue bold
 b blue on panel

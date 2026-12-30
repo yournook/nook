@@ -21,7 +21,7 @@
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 ohhocccccohopppooooooooooooooooooooooslsllllslllsouuuouuuuuuuuuoohohhohohhhhhhho
 .tbboccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb..
@@ -46,7 +46,7 @@ qvboooooooooooooooooooooooomouuuuoooooooooooooooooooooooooooooooooooooooooooobiq
 ..bonkkkkknkkkknkkkknoqwwwqqqqqqqoohohoohhhhhoooooooooooooooooooooooooooooooob..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ................................................................................
-oqwwwwwqqqqqqoqwwwwwqqqqqqoqwqqqqqqqoqwqqqqqoqwqqqqqqooooooooooooooooooooooooooo
+oqwwwwwqqqqqqoqwwwwwqqqqqqoqwqqqqqqqoqwqqqqqoooooooooooooooooooooooooooooooooooo
 
 a blue bold
 b blue on panel

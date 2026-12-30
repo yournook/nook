@@ -28,10 +28,10 @@
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   enter open   t resume   T retry                                     j k move  / find ┃
+    ┃  space more   q close   enter open   t resume   T retry                                     j k move  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 rgggrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrprpprprpppppppr
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ qsstjvnnvnvvwwwvwwwwwwwvwwwwvwwwwwwwwwvvvvvvvvvvvvvvvvvvvvvvvnnnnnnnvvnnnnnnnnnn
 ....juvxxxxxvvvvvvuvxvvvvvvvuvxxxxxvvvvvvuvxvvvvvvvvuvxvvvvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuumumummmmuumummmmuj....
 ....jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj....
 ..o.ooo.o.ooooooo....b..................................................................................................
-rsiiiiishhhhsrsiiiiishhhhsrsishhhhhhhsrsishhhhhhsrsishhhhhsrsishhhhhhsrsishhhhhhhsrsishhhhsrsishhhsrsishhhhsrrrrrrrrrrrr
+rsiiiiishhhhsrsiiiiishhhhsrsishhhhhhhsrsishhhhhhsrsishhhhhsrsishhhsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
 
 a #191927 on #6b635b bold
 b #323345

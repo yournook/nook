@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  s Stop                                                                                                      ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   tab next   o task                             j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space more   q close   tab next   o task                             j k move  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 xfffxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxzazaaaazaaazxtxttxtxtttttttx
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ uyyziii.jjjj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.ww.jjjj.j.wwwwwwwwwwwwwwwwww
 ....iACEEEEECCCCCCACECCCCCCCACEEECCCCCCACECCCCCCAAAAAAAAAAAAAAAAAAAAAAAAAAAAoAoAooooAAooooooAooooooAooooooAAoAooooAi....
 ....iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii....
 ..s.sss.s.sssssss....b..................................................................................................
-xyhhhhhyggggyxyhhhhhyggggyxyhygggggyxyhyggggyxyhygggyxyhyggggyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xyhhhhhyggggyxyhhhhhyggggyxyhygggggyxyhyggggyxyhygggyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 a #191927 on #6b635b bold
 b #323345

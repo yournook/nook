@@ -19,9 +19,9 @@
  ┃│   command   cargo test --workspace 2>&1 | tail -40                       │┃
  ┃╰────────────────────────────────────────────────────────────── 1-3 of 60 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   t resume   T retry   c recheck   o task   ┃
+ ┃  space more   q close   i talk   t resume   T retry   c recheck   o task   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   t resume   T retry   c recheck   D drop
+  space more   enter open   i talk…   t resume   T retry   n new
 --- looks
 kbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
 .rr.s.ss.s..ssss.ssssss.ss.rrrrrrrrrrrrrrrrrrrrrrrrrrrr.gggg.gg.g.gg.rpwprpqprr.
@@ -46,7 +46,7 @@ lr.s.sssss.j.g.ggggg.j.u.uuu.j.g.gg...........................................rl
 .r............................................................................r.
 .ropwwwwwppppppopwpppppppopwppppppopwppppppppopwpppppppopwpppppppppopwppppppoor.
 .rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
-kldddddlcccclkldddddlcccclkldlccccclkldlcccccclkldlccccclkldlccccccclkldlcccclkk
+kldddddlcccclkldddddlcccclkldlccccclkldlcccccclkldlccccclkldlccclkkkkkkkkkkkkkkk
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

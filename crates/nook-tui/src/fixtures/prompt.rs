@@ -275,28 +275,26 @@ fn a_text_after_the_command_is_in_the_dialog() {
 }
 
 #[test]
-fn the_key_is_offered_with_its_word_only_where_a_text_changes_something() {
+fn the_menu_offers_a_new_text_only_where_it_changes_something() {
     let failed = task(1, TaskState::Failed, "test: exit code 1", 60);
+    let words = ["change what it is asked", "tell the next retry more"];
     for (overview, word) in [
-        (unstarted(TaskState::Queued), Some("E edit")),
-        (unstarted(TaskState::Waiting), Some("E edit")),
-        (waits_for_retry(), Some("E add")),
+        (unstarted(TaskState::Queued), Some(words[0])),
+        (unstarted(TaskState::Waiting), Some(words[0])),
+        (waits_for_retry(), Some(words[1])),
         (unstarted(TaskState::Running), None),
         (failed, None),
     ] {
         let state = overview.state;
-        let shown = screen(&mut start(overview, ""));
-        for button in ["E edit", "E add"] {
+        let shown = screen(&mut start(overview, " "));
+        for entry in words {
             assert_eq!(
-                shown.contains(button),
-                word == Some(button),
+                shown.contains(entry),
+                word == Some(entry),
                 "{state}\n{shown}"
             );
         }
     }
-    let menu = |overview| screen(&mut start(overview, " "));
-    assert!(menu(waits_for_retry()).contains("tell the next retry more"));
-    assert!(menu(unstarted(TaskState::Queued)).contains("change what it is asked"));
 }
 
 #[test]

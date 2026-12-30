@@ -21,7 +21,7 @@
   │  enter close                                                             │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   i talk…   n new
+  space more   i talk…   n new
 --- looks
 hiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhchcccchccchhlllhlllllllllhhchccccccch
 ................................................................................

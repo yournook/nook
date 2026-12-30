@@ -21,9 +21,9 @@
  ┃  then  a Approve all 5    r Reject   or   i Talk to the agent              ┃
  ┃        4 not looked at yet                                                 ┃
  ┃                                                                            ┃
- ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop  ┃
+ ┃  space more   q close   tab next   t resume   c recheck   o task   D drop  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .xx.y.yy.y..yyy.yyyy.yyyyyyyy.yy.yyy.yyyyy.yy.xx.gggg.gg.g.ggg.g.ggg.xtCtxtutxx.
@@ -50,7 +50,7 @@ ox.i.iiiii.m.v.vvvvv.m.y.yyy.m.g.gg...........ggggggg.gggg.ggg.gggg.gggg.gggg.xo
 .x............................................................................x.
 .xstCCCCCttttttstCtttttttstCCCttttttstCttttttttstCtttttttttstCttttttstCttttttsx.
 .xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
-nodddddocccconodddddocccconodoccccccconodocccccconodoccccconodocccccconnnnnnnnnn
+nodddddocccconodddddocccconodoccccccconodocccccconodoccccconodoccconnnnnnnnnnnnn
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

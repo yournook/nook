@@ -1,6 +1,6 @@
 # What you can do with a task
 
-Each key but `i` opens a dialog, and nothing happens before you press `enter` there. The last row of the board and of the details shows only the keys that the state of the task allows. Another one says why it does nothing.
+Each key but `i` opens a dialog, and nothing happens before you press `enter` there. The last row of the board and of the details shows only keys that the state of the task allows, and `space` lists all of them. Another one says why it does nothing.
 
 | Key | What it does | When | The same as |
 |---|---|---|---|
@@ -64,7 +64,7 @@ then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
 - **If Nook does not know what helps,** it says so. What the state of the task allows is behind `or`.
 - **With less than 26 rows,** there is no row of buttons. The last row then begins with `then` and the keys of what goes on.
 - **What does not fit** is left out from the end. `space` lists everything that has a key.
-- **On the board,** the last row has the same actions and the others that the task allows now, in the same order, as far as there is room. It leaves out those that could be refused until the daemon has answered what helps. If the daemon cannot say it, they are what the state of the task allows. `space` lists them all.
+- **On the board,** the last row has the main actions that the task allows now, in the same order, as far as there is room. What is done less often, such as `c`, `C`, `E`, `X`, and `D`, is in the list that `space` opens. It leaves out those that could be refused until the daemon has answered what helps. If the daemon cannot say it, they are what the state of the task allows.
 
 ## When a task starts
 

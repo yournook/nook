@@ -21,7 +21,7 @@
 
 
  The lead of website did not start: no agent in nook.toml has `interactive_arg…
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjniniiiiniiinjsssjsssssssssjjfjffjfjfffffffj
 .rrrrr.rrr.d....................................................................
@@ -46,7 +46,7 @@ ltulggllmmmlmmmmlmmmmmmmmlmmlmmmlmmmmmlmmltttttltttlttttttttlttlttttttlttlllgggl
 ................................................................................
 ................................................................................
 .ppp.pppp.pp.ppppppp.ppp.ppp.pppppp.pp.ppppp.pp.ppppppppp.ppp.ppppppppppppppppp.
-jluuuuulllllljluuuuulllllljlullllllljlullllljlulllllljjjjjjjjjjjjjjjjjjjjjjjjjjj
+jluuuuulllllljluuuuulllllljlullllllljlullllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 
 a blue bold
 b bold

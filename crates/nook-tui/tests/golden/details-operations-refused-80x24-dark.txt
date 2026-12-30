@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-4 of 5 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   t resume   T retry   c recheck   o task   ┃
+ ┃  space more   q close   i talk   t resume   T retry   c recheck   o task   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   t resume   T retry   c recheck   D drop
+  space more   enter open   i talk…   t resume   T retry   n new
 --- looks
 kbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
 .qq.r.rr.r..rrrr.rrrrrr.rr.qqqqqqqqqqqqqqqqqqqqqqqqqqqq.gggg.gg.g.gg.qowoqopoqq.
@@ -46,7 +46,7 @@ lq.r.rrrrr.j.g.ggggg.j.v.vvv.j.g.gg...........................................ql
 .q............................................................................q.
 .qnowwwwwoooooonowooooooonowoooooonowoooooooonowooooooonowooooooooonowoooooonnq.
 .qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
-kldddddlcccclkldddddlcccclkldlccccclkldlcccccclkldlccccclkldlccccccclkldlcccclkk
+kldddddlcccclkldddddlcccclkldlccccclkldlcccccclkldlccccclkldlccclkkkkkkkkkkkkkkk
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

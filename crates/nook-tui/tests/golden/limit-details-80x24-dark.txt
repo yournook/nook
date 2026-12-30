@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   t resume   T retry   E add   s no resume  ┃
+ ┃  space more   q close   i talk   t resume   T retry   E add   s no resume  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   t resume      claude  ! limit until 11:00
+  space more   enter open   i talk…   t resume      claude  ! limit until 11:00
 --- looks
 jaaajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhhhhhhhjhhhhhjhhhjjhjhhjhjhhhhhhhj
 .oo.p..pppp.ppp.pppppp.ppppppp.ooooooooooooooooooooooooo.gggg.g.g.gg.omrmomnmoo.

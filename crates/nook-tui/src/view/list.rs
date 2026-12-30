@@ -172,10 +172,10 @@ fn task_row(
     ui.put(right, &reason, reason_style);
 }
 
-/// What can be done on the board.
+/// The main things that can be done on the board. The menu has everything.
 pub(super) fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
     let keys = app.settings.keys();
-    let mut all = vec![Button::of(keys, KeyAction::Menu, "keys")];
+    let mut all = vec![Button::of(keys, KeyAction::Menu, "more")];
     if !board.is_empty() {
         all.push(Button::of(keys, KeyAction::Open, "open"));
     }
@@ -191,9 +191,6 @@ pub(super) fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
     }
     if !searches {
         all.push(Button::of(keys, KeyAction::New, "new"));
-    }
-    if !board.is_empty() {
-        all.push(Button::of(keys, KeyAction::Asked, "task"));
     }
     all
 }

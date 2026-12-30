@@ -28,10 +28,10 @@
     ┃│                                                       │ │ A tests/legacy_login.rs  +9 -0                   │┃
     ┃╰───────────────────────────────────────────────────────╯ ╰───────────────────────────────────── 1-19 of 31 ─╯┃
     ┃                                                                                                              ┃
-    ┃  space keys   i type   f end talk, run gates   q back   d terminal   s stop           j k scroll the changes ┃
+    ┃  space more   i type   f end talk, run gates   q back   d terminal   s stop           j k scroll the changes ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 AgggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACaCaaaaCaaaCAvAvvAvAvvvvvvvA
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ wBBCyxx.zzz.zzzzzzzz.zz.zzz.zzzzzz.z.zz.zzzz.xxxxxxxxxxxxxxxxx.oo.ppppppp.pp.ppp
 ....yEGKKKKKGGGGGGEGKGGGGGGEGKGGGGGGGGGGGGGGGGGGGGGEGKGGGGGGEGKGGGGGGGGGGEGKGGGGGGEEEEEEEEEEsEsEssssssEsssEsssssssEy....
 ....yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy....
 ..u.uuu.u.uuuuuuu....b..................................................................................................
-ABiiiiiBhhhhBABiiiiiBhhhhBABiBhhhhhBABiBhhhhBABiBhhhBABiBhhhhBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+ABiiiiiBhhhhBABiiiiiBhhhhBABiBhhhhhBABiBhhhhBABiBhhhBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 
 a #191927 on #6b635b bold
 b #323345

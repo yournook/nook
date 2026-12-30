@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  m Merge, not yet    i Talk to the agent                                                                     ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   tab next   X close PR   t resume   O GitHub   o task   D drop               j k move ┃
+    ┃  space more   q close   tab next   X close PR   t resume   O GitHub   o task   D drop               j k move ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   i talk…   X close PR   D drop   t resume   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 zhhhzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzvzvvzvzvvvvvvvz
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ wAABrrr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.yy.mmmm.mmmmmmm.mmm.yyyyyyyy
 ....rDEGGGGGEEEEEEDEGEEEEEEEDEGGGEEEEEEDEGEEEEEEEEEEDEGEEEEEEEEDEGEEEEEEEEDEGEEEEEEDEGEEEEEEDDDDDDDDDDDDDDpDpDppppDr....
 ....rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr....
 ..u.uuu.u.uuuuuuu....b..................................................................................................
-zAkkkkkAiiiiAzAkkkkkAiiiiAzAkAiiiiiAzAkAiiiiiAiiAzAkAiiiiAzAkAiiiiiiAzAkAiiiAzAkAiiiiAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
+zAkkkkkAiiiiAzAkkkkkAiiiiAzAkAiiiiiAzAkAiiiAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 
 a #191927 on #6b635b bold
 b #323345

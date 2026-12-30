@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop
+  space more   enter open   t resume   i talk…   T retry   n new
 --- looks
 ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmididdididddddddi
 .rrrrr.rrr.c....................................................................
@@ -46,7 +46,7 @@ kpqkeekkllllkllllllkllkkkkkkkkkkkkkkkkkkkkpppkppppppkpppkpppppppppkpkpppkpppkeek
 ................................................................................
 ................................................................................
 ................................................................................
-ikssssskkkkkkikssssskkkkkkikskkkkkkkkikskkkkkkkikskkkkkkkikskkkkkkkkkikskkkkkkii
+ikssssskkkkkkikssssskkkkkkikskkkkkkkkikskkkkkkkikskkkkkkkikskkkkkiiiiiiiiiiiiiii
 
 a blue on panel
 b blue on panel bold

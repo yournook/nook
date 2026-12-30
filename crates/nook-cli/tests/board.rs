@@ -165,13 +165,12 @@ fn size(rows: u16, cols: u16) -> TerminalOptions {
 
 /// Waits until a board with a task is drawn to its end. The
 /// screen arrives from top to bottom, so only its last line says that all of it
-/// is there. In a narrow one, the last keys have no room beside those of a task that failed.
+/// is there.
 fn wait_for_tasks(terminal: &Terminal) {
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         let last = text.trim_end().lines().next_back()?;
-        let is_whole = last.contains("n new") || last.contains("c recheck");
-        (last.contains("enter open") && is_whole).then_some(())
+        (last.contains("enter open") && last.contains("n new")).then_some(())
     });
 }
 
@@ -1214,8 +1213,8 @@ fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_st
     let second = &fixture.status()[1];
     assert_eq!(second["held_back_by"][0]["task"], 1, "{second}");
 
-    // The new task is chosen, so its keys are shown.
-    terminal.wait_for_text(LONG, "C change");
+    // The new task is chosen.
+    terminal.wait_for_text(LONG, "┏ · 2");
     terminal.send(b"C");
     terminal.wait_for_text(LONG, "Change when task 2 starts");
     terminal.send(b"\x1b[C");

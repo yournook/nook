@@ -21,7 +21,7 @@
       │  D delete   r ask again   esc close                             │
       ╰──────────────────────────────────── a larger window shows more ─╯
 
-  space keys   enter open   a approve   r reject    claude  ! limit until 11:41
+  space more   enter open   a approve   r reject    claude  ! limit until 11:41
 --- looks
 nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
 .uuuuu.uuu.f....................................................................

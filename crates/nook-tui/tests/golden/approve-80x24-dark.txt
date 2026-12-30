@@ -19,9 +19,9 @@
  ┃│  enter approve   esc cancel                                              │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  a approve  r reject   space keys   q close   tab next   i talk      ┃
+ ┃  then  a approve  r reject   space more   q close   tab next   i talk      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
 .vv.w.ww.w..www.wwww.wwwwwwww.ww.www.wwwww.ww.vv.eeee.ee.e.eee.e.eee.vszsvstsvv.
@@ -46,7 +46,7 @@ nv.g.ggggg.l.u.uuuuu.l.w.www.l.e.ee...........eeeeeee.eeee.eee.eeee.eeee.eeee.vn
 .v............................................................................v.
 .vqqrrrrqqyqqqqqqqqqqyqqqqqqqqqszzzzzssssssqszsssssssqszzzssssssqszssssssqqqqqv.
 .vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
-mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndnccccccnmmmmmmmmmm
+mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndncccnmmmmmmmmmmmmm
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

@@ -31,7 +31,7 @@
                      │
                      │
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…     claude  5% 3h41m   49% 1d8h   codex  ! limit until 10:10
+  space more   enter open   a approve   r reject   i talk…     claude  5% 3h41m   49% 1d8h   codex  ! limit until 10:10
 --- looks
 pqqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................

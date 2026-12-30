@@ -19,9 +19,9 @@
  ┃│  enter approve   esc cancel                          │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┃                                                        ┃
- ┃  then  a approve  r reject   space keys   q close      ┃
+ ┃  then  a approve  r reject   space more   q close      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk…
+  space more   enter open   a approve   r reject   i talk…
 --- looks
 mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
 .vv.w.ww.w..www.wwww.wwww.vv.eeee.ee.e.eee.e.eee.vszsvstsvv.

@@ -19,9 +19,9 @@
  ┃│                                                      │┃
  ┃╰─ all looked at  then  f fix ─────────────────────────╯┃
  ┃                                                        ┃
- ┃  then  f fix   space keys   q close   i talk           ┃
+ ┃  then  f fix   space more   q close   i talk           ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk…   t resume
+  space more   enter open   f fix   i talk…   t resume
 --- looks
 pbbbppppppppppppppppppppppppppppraraaaaraaarpmpmmpmpmmmmmmmp
 .yy.z.zz.z..zzzz.zzzzzz.zz.yyyyyyy.iiii.ii.i.iii.ywGwywxwyy.

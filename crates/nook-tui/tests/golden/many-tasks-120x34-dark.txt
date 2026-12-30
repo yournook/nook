@@ -31,7 +31,7 @@
                      │  because of th…     the agent works        ┗ because of the test        ┛   because of the te…
                      │  ↓ 1 more           ↓ 1 more                 ↓ 8 more                       ↓ 1 more
   + add a project    │
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 opppooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooosllsllllslllsogoggogogggggggo
 .....................m..................................................................................................
@@ -66,7 +66,7 @@ hqqslllsqccqqhhqqkkqqm..............................................dddd.dddddd.
 .....................m..eeeeeee.ee.eee.....eee.eeeee.eeeee........vqvvvvvvvqvvqvvvqvvvvqqqqqqqqv...eeeeeee.ee.eee.eee...
 .....................m..e.e.eeee...........e.e.eeee.................e.e.eeee.......................e.e.eeee.............
 ..e.eee.e.eeeeeee....m..................................................................................................
-oqzzzzzqqqqqqoqzzzzzqqqqqqoqzqqqqqqqoqzqqqqqoqzqqqqqqooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+oqzzzzzqqqqqqoqzzzzzqqqqqqoqzqqqqqqqoqzqqqqqoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
 
 a blue
 b blue bold

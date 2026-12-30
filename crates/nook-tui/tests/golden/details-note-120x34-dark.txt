@@ -28,10 +28,10 @@
     ┃  then  a Approve   or   i Talk to the agent    r Reject                                                      ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   tab next   t resume   o task   D drop       j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space more   q close   tab next   t resume   o task   D drop       j k reason  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   a approve   i talk…   t resume   r reject   D drop   n new   o task
+  space more   enter open   a approve   i talk…   r reject   n new
 --- looks
 uggguuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuwawaaaawaaawuquqququqqqqqqqu
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ rvvwCCC.DDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.tt.jjjj.jj.jjj.jjjjj.ttttttt
 ....CzAHHHHHAAAAAAzAHAAAAAAAzAHHHAAAAAAzAHAAAAAAAAzAHAAAAAAzAHAAAAAAzzzzzzmzmzmmmmmmzzmmmmmmzmmmmmmzmmmmmmzzmzmmmmzC....
 ....CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC....
 ..p.ppp.p.ppppppp....b..................................................................................................
-uviiiiivhhhhvuviiiiivhhhhvuvivhhhhhhhvuvivhhhhhvuvivhhhhhhvuvivhhhhhhvuvivhhhhvuvivhhhvuvivhhhhvuuuuuuuuuuuuuuuuuuuuuuuu
+uviiiiivhhhhvuviiiiivhhhhvuvivhhhhhhhvuvivhhhhhvuvivhhhhhhvuvivhhhvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
 
 a #191927 on #6b635b bold
 b #323345

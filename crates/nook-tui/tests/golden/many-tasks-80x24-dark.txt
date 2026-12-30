@@ -21,7 +21,7 @@
   ⠋ 31  Task number 31                    the agent works                   50m
  ↓ 22 more
 
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 ghhhgggggggggggggggggggggggggggggggggggggggggggggggkffkffffkfffkgdgddgdgdddddddg
 .ppppp.ppp.cc...................................................................
@@ -46,7 +46,7 @@ inoiieiijjjjijjjjjjijiiiiiiiiiiiiiiiiiiiiinnnnnnninninnninnnniiiiiiiiiiiiiiiieei
 ..a.cc....................................ccc.ccccc.ccccc...................ccc.
 .c.cc.cccc......................................................................
 ................................................................................
-giqqqqqiiiiiigiqqqqqiiiiiigiqiiiiiiigiqiiiiigiqiiiiiiggggggggggggggggggggggggggg
+giqqqqqiiiiiigiqqqqqiiiiiigiqiiiiiiigiqiiiiigggggggggggggggggggggggggggggggggggg
 
 a blue bold
 b bold

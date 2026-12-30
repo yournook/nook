@@ -21,7 +21,7 @@
   ╰──────────────────────────────────────────────────────────────────────────╯d
   ✓  4 · api  Task number 4               all checks passed                  1h
 
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 noooonhhhhhnhhnhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
 .sssss.sss.f....................................................................
@@ -46,7 +46,7 @@ pvbbncccnccccncncccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbbip
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbf.
 ..j..f.f.fff..............................fff.ffffff.ffffff..................ff.
 ................................................................................
-npwwwwwppppppnpwwwwwppppppnpwpppppppppnpwppppppppnpwpppppppnpwppppppppnnnnnnnnnn
+npwwwwwppppppnpwwwwwppppppnpwpppppppppnpwppppppppnpwpppppppnpwpppppnnnnnnnnnnnnn
 
 a blue bold
 b blue on panel

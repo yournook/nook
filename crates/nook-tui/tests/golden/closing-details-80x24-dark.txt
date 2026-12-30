@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at  then  f fix ────────────────────────────────── 1-4 of 9 ─╯┃
  ┃                                                                            ┃
- ┃  then  f fix   space keys   q close   i talk   p pull request   O GitHub   ┃
+ ┃  then  f fix   space more   q close   i talk   p pull request   O GitHub   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk…   p pull request   D drop   n new
+  space more   enter open   f fix   i talk…   p pull request   n new
 --- looks
 kbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
 .ss.t.tt.t..tttttt.tttttttt.ttttt.ttttttttt.sssss.gggg.gg.g.ggg.g.gg.sqxqsqrqss.
@@ -46,7 +46,7 @@ ls.h.hhhhh.j.h.hhhhh.j.g.ggg.j.t.tt........g.gggg.ggg.ggggg.gg.gg.ggggggg.ggg.sl
 .s............................................................................s.
 .sooppppoovooooooqxxxxxqqqqqqoqxqqqqqqqoqxqqqqqqoqxqqqqqqqqqqqqqqoqxqqqqqqqqoos.
 .ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
-kldddddlcccclkldddddlcccclkldlccclkldlccccclkldlcccclccccccclkldlcccclkldlccclkk
+kldddddlcccclkldddddlcccclkldlccclkldlccccclkldlcccclccccccclkldlccclkkkkkkkkkkk
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

@@ -31,7 +31,7 @@
                      │                                              agent: exit code 1
                      │
   + add a project    │
-  space keys   enter open   a approve   i talk…   t resume   r reject   D drop   n new   o task
+  space more   enter open   a approve   i talk…   r reject   n new
 --- looks
 pqqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................
@@ -66,7 +66,7 @@ irrtmmtrccrriirrllrrrn..............................................ddd.dddd.ddd
 .....................n..............................................uuuuuu.uuuu.uuuu.u..................................
 .....................n..................................................................................................
 ..f.fff.f.fffffff....n..................................................................................................
-przzzzzrrrrrrprzzzzzrrrrrrprzrrrrrrrrrprzrrrrrrrprzrrrrrrrrprzrrrrrrrrprzrrrrrrprzrrrrrprzrrrrrrpppppppppppppppppppppppp
+przzzzzrrrrrrprzzzzzrrrrrrprzrrrrrrrrrprzrrrrrrrprzrrrrrrrrprzrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppp
 
 a blue
 b blue bold

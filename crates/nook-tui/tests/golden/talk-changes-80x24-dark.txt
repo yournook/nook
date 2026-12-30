@@ -19,9 +19,9 @@
  ┃│ +        5                                                               │┃
  ┃╰───────────────────────────────────────────────────────────── 1-14 of 31 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   i type   f end talk, run gates   q back   d terminal         ┃
+ ┃  space more   i type   f end talk, run gates   q back   d terminal         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnjnjjnjnjjjjjjjn
 .ll.m..mmm.mmmm.mmmmmmmm.mm.mmm.mmmmmm.ll.hhhh.hh.h.hhh.h.hhh.h.h.hh.ltxtltutll.
@@ -46,7 +46,7 @@ ole..........................................................................elo
 .l............................................................................l.
 .lrtxxxxxttttttrtxttttttrtxtttttttttttttttttttttrtxttttttrtxttttttttttrrrrrrrrl.
 .llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.
-nodddddocccconodddddocccconodoccccconodocccconodoccconodocccconnnnnnnnnnnnnnnnnn
+nodddddocccconodddddocccconodoccccconodocccconodoccconnnnnnnnnnnnnnnnnnnnnnnnnnn
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

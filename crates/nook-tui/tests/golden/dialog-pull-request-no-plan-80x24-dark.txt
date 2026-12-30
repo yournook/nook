@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   p pull request   i talk…   D drop   t resume
+  space more   enter open   p pull request   i talk…   n new
 --- looks
 nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrneneeneneeeeeeen
 .wwwww.www.c....................................................................
@@ -46,7 +46,7 @@ pjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhfp
 ................................................................................
 ................................................................................
 ................................................................................
-npxxxxxppppppnpxxxxxppppppnpxppppppppppppppnpxpppppppnpxppppppnpxppppppppnnnnnnn
+npxxxxxppppppnpxxxxxppppppnpxppppppppppppppnpxpppppppnpxpppppnnnnnnnnnnnnnnnnnnn
 
 a blue bold
 b bold

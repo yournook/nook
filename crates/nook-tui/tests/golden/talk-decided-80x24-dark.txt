@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   i type   f end talk, run gates   q back   d changes          ┃
+ ┃  space more   i type   f end talk, run gates   q back   d changes          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 qbbbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsasaaaasaaasqmqmmqmqmmmmmmmq
 .oo.p..ppp.pppp.pppppppp.pp.ppp.pppppp.oo.kkkk.kk.k.kkk.k.kkk.k.k.kk.ouwuouvuoo.
@@ -46,7 +46,7 @@ ron..........................................................................nor
 .o............................................................................o.
 .otuwwwwwuuuuuutuwuuuuuutuwuuuuuuuuuuuuuuuuuuuuutuwuuuuuutuwuuuuuuuuuttttttttto.
 .oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.
-qrdddddrccccrqrdddddrccccrqrdrcccccrqrdrccccrqrdrcccrqrdrccccrqqqqqqqqqqqqqqqqqq
+qrdddddrccccrqrdddddrccccrqrdrcccccrqrdrccccrqrdrcccrqqqqqqqqqqqqqqqqqqqqqqqqqqq
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

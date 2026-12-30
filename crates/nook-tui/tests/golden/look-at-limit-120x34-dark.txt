@@ -28,10 +28,10 @@
     ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   c recheck   e stderr   o task   D drop      j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space more   q close   c recheck   e stderr   o task   D drop      j k reason  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   t resume   i talk…   T retry         claude  ! limit reached, no agent can work until 10:00
+  space more   enter open   t resume   i talk…   T retry         claude  ! limit reached, no agent can work until 10:00
 --- looks
 tfffttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
 .....................b..................................................................................................

@@ -19,9 +19,9 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃  space keys   q close   enter open   t resume   T retry   j k move  / find ┃
+ ┃  space more   q close   enter open   t resume   T retry   j k move  / find ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   X close PR   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 lbbbllllllllllllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
 .ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeprpepqpee.
@@ -46,7 +46,7 @@ me.ggggg.ggggggggg.ggg.ggggg.g.ggggggg.gggg.ggg.ggg.ggggg.gggg.ggg.ggggggg....em
 .e............................................................................e.
 .eoprrrrrppppppoprpppppppoprrrrrppppppoprppppppppoprpppppppoohohohhhhoohohhhhoe.
 .eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
-lmdddddmccccmlmdddddmccccmlmdmcccccmlmdmcccccmccmlmdmcccmlmdmccccmllllllllllllll
+lmdddddmccccmlmdddddmccccmlmdmcccccmlmdmcccmllllllllllllllllllllllllllllllllllll
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

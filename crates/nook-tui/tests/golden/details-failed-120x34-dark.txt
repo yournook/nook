@@ -28,10 +28,10 @@
     ┃  then  f Fix   or   i Talk to the agent    t Resume    T Retry                                               ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   tab next   c recheck   e stderr   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┃  space more   q close   tab next   c recheck   e stderr   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   f fix   i talk…   t resume   T retry   c recheck   D drop   n new   o task
+  space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
 tfffttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ quuvBBB.CCCC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.ss.iii.ii.iiiii.iiiiiiii.iii
 ....ByzIIIIIzzzzzzyzIzzzzzzzyzIIIzzzzzzyzIzzzzzzzzzyzIzzzzzzzzyzIzzzzzzyzIzzzzzzyylylyllllllyyllllllyllllllyllllllyB....
 ....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....
 ..o.ooo.o.ooooooo....b..................................................................................................
-tuhhhhhuggggutuhhhhhuggggutuhugggutuhugggggutuhuggggggutuhugggggutuhugggggggutuhuggggutuhugggutuhugggguttttttttttttttttt
+tuhhhhhuggggutuhhhhhuggggutuhugggutuhugggggutuhuggggggutuhugggggutuhuggguttttttttttttttttttttttttttttttttttttttttttttttt
 
 a #191927 on #6b635b bold
 b #323345

@@ -19,9 +19,9 @@
  ┃│  enter merge   esc cancel   ← → another way                              │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   tab next   m merge   i talk   X close PR  j k move ┃
+ ┃  space more   q close   tab next   m merge   i talk   X close PR  j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   m merge   i talk…   X close PR   D drop   t resume
+  space more   enter open   m merge   i talk…   n new
 --- looks
 rooorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvkvkkkkvkkkvrlrllrlrlllllllr
 .cc.d..dddddd.dddddddd.ddddd.ddddddddd.cccccccccc.aaaa.aa.a.aaa.a.aa.cthtctutcc.
@@ -46,7 +46,7 @@ rooorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvkvkkkkvkkkvrlrllrlrlllllllr
 .c............................................................................c.
 .crthhhhhttttttrthtttttttrthhhttttttrthtttttttrthttttttrthttttttttttrbrbrbbbbrc.
 .cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.
-r.nnnnn.mmmm.r.nnnnn.mmmm.r.n.mmmmm.r.n.mmmmm.r.n.mmmmm.mm.r.n.mmmm.r.n.mmmmmm.r
+r.nnnnn.mmmm.r.nnnnn.mmmm.r.n.mmmmm.r.n.mmmmm.r.n.mmm.rrrrrrrrrrrrrrrrrrrrrrrrrr
 
 a 103
 b 103 on 234

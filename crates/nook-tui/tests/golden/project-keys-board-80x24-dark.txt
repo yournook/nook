@@ -21,7 +21,7 @@
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 fgggfffffffffffffffffffffffffffffffffjejeeeejeeejfmmmfmmmmmmmmmffcfccfcfcccccccf
 .kkkkk.kkk.b....................................................................
@@ -46,7 +46,7 @@ lffffffffffffffffffffffffffffffffffffffmfmfffffffffffffffffffffffffffffffffl....
 lffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffl....
 lffcccccfcfccccfccfcfcfcccfcccccffffcccffcccccfffffffffffffffffffffffffffffl....
 llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll....
-fhooooohhhhhhfhooooohhhhhhfhohhhhhhhfhohhhhhfhohhhhhhfffffffffffffffffffffffffff
+fhooooohhhhhhfhooooohhhhhhfhohhhhhhhfhohhhhhffffffffffffffffffffffffffffffffffff
 
 a blue on panel bold
 b dim

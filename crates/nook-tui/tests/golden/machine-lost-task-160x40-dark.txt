@@ -34,10 +34,10 @@
     ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                                                                    ┃
     ┃        4 not looked at yet                                                                                                                           ┃
     ┃                                                                                                                                                      ┃
-    ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop                                   j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space more   q close   tab next   t resume   c recheck   o task   D drop                                   j k reason  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 yvvyiiiiiyiyvygggyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAyvyvvyvyvvvvvvvy
 .II.IIIIIIIIII.II.IIIIII.IIIIII.IIIIII.IIII.IIIIIII.II.IIII.IIIII.IIII.III.IIIIIIIII.IIIII.IIII.IIIII.III.II.III.II.IIIII.......................................
@@ -78,7 +78,7 @@ wzzALLL.MMMM.LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL.xx.kkkkkkkkkkkkkkkkk.xxxxxxx
 ....LDFQQQQQFFFFFFDFQFFFFFFFDFQQQFFFFFFDFQFFFFFFFFDFQFFFFFFFFFDFQFFFFFFDFQFFFFFFDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDoDoDooooooDDooooooDooooooDooooooDDoDooooDL....
 ....LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL....
 ..u.uuu.u.uuuuuuu....b..........................................................................................................................................
-yzjjjjjzhhhhzyzjjjjjzhhhhzyzjzhhhhhhhzyzjzhhhhhhzyzjzhhhhhzyzjzhhhhhhzyzjzhhhhhhhzyzjzhhhhzyzjzhhhzyzjzhhhhzyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+yzjjjjjzhhhhzyzjjjjjzhhhhzyzjzhhhhhhhzyzjzhhhhhhzyzjzhhhhhzyzjzhhhzyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 
 a #191927 on #6b635b bold
 b #323345

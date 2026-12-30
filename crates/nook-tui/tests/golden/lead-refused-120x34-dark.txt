@@ -31,7 +31,7 @@
                      │
                      │
   + add a project    │ The lead of website did not start: no agent in nook.toml has `interactive_args`
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 pqqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................
@@ -66,7 +66,7 @@ irrrrrrmmrccriirllrrrn.....................b.ff.............fff.....x.ff........
 .....................n..................................................................................................
 .....................n..................................................................................................
 ..f.fff.f.fffffff....n.vvv.vvvv.vv.vvvvvvv.vvv.vvv.vvvvvv.vv.vvvvv.vv.vvvvvvvvv.vvv.vvvvvvvvvvvvvvvvvv..................
-przzzzzrrrrrrprzzzzzrrrrrrprzrrrrrrrprzrrrrrprzrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+przzzzzrrrrrrprzzzzzrrrrrrprzrrrrrrrprzrrrrrpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
 
 a blue
 b blue bold

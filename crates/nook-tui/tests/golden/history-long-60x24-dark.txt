@@ -19,9 +19,9 @@
  ┃│        test: exit code 101, lint: exit code 1, end   │┃
  ┃╰───────────────────────────────────── 116-120 of 122 ─╯┃
  ┃                                                        ┃
- ┃  space keys   q back   p pull request   i talk         ┃
+ ┃  space more   q back   p pull request   i talk         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   i talk…
+  space more   enter open   p pull request   i talk…
 --- looks
 maaammmmmmmmmmmmmmmmmmmmmmkkkkkkkmkkkkkmkkkmmkmkkmkmkkkkkkkm
 .hh.i..iiii.iiiiii.ii.hhhhhhhhhhhhh.gggg.gg.g.gg.hpsphpqphh.

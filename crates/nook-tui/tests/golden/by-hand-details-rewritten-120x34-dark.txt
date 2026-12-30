@@ -28,10 +28,10 @@
     ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space more   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
-  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop   n new   o task
+  space more   enter open   t resume   i talk…   T retry   n new
 --- looks
 tfffttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
 .....................b..................................................................................................
@@ -66,7 +66,7 @@ quuvBBB.CCCC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.ss.iii.ii.iiiii.iiiiiiii.iii
 ....ByzIIIIIzzzzzzyzIzzzzzzzyzIzzzzzzzzzyzIzzzzzzyzIzzzzzzyyyyyyyyyyyyyyyylylyllllllyyllllllyllllllyllllllyylyllllyB....
 ....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....
 ..o.ooo.o.ooooooo....b..................................................................................................
-tuhhhhhuggggutuhhhhhuggggutuhuggggggutuhugggggutuhugggggutuhugggggggutuhuggggutuhugggutuhugggguttttttttttttttttttttttttt
+tuhhhhhuggggutuhhhhhuggggutuhuggggggutuhugggggutuhugggggutuhuggguttttttttttttttttttttttttttttttttttttttttttttttttttttttt
 
 a #191927 on #6b635b bold
 b #323345

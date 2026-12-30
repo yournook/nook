@@ -19,9 +19,9 @@
  ┃│ error: test failed, to rerun pass `--lib`                                │┃
  ┃╰─ all looked at  then  f fix ────────────────────────────────── 3-6 of 6 ─╯┃
  ┃                                                                            ┃
- ┃  then  f fix   space keys   q close   n next match   i talk   t resume     ┃
+ ┃  then  f fix   space more   q close   n next match   i talk   t resume     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk…   t resume   T retry   c recheck
+  space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
 mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
 .uu.v.vv.v..vvvv.vvvvvv.vv.uuuuuuuuuuuuuuuuuuuuuuuuuuu.gggg.gg.g.ggg.usCsustsuu.
@@ -46,7 +46,7 @@ nu.i.iiiii.l.v.vvvvv.l.y.yyy.l.g.gg...........................................un
 .u............................................................................u.
 .uqqrrrrqqAqqqqqqsCCCCCssssssqsCsssssssqsCssssssssssssqsCssssssqsCssssssssqqqqu.
 .uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
-mndddddnccccnmndddddnccccnmndncccnmndncccccnmndnccccccnmndncccccnmndncccccccnmmm
+mndddddnccccnmndddddnccccnmndncccnmndncccccnmndnccccccnmndncccccnmndncccnmmmmmmm
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

@@ -21,7 +21,7 @@
  ┃│                                                                          │┃
  ┃│  enter resume   esc cancel   ctrl+j new line                             │┃
  ┗╰──────────────────────────────────────────────────────────────────────────╯┛
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 jaeemffffffmffffmffmeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeopoeehj
 .demnnnmnnnnnnnmnnnnmnnnnnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
@@ -46,7 +46,7 @@ kdemmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmedk
 .demmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
 .demliiiiiliiiiiilmoqqqoooooooommggggggmgggmggggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmed.
 .deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed.
-jkccccckbbbbkjkccccckbbbbkjkckbbbbbkjkckbbbkjkckbbbbkjjjjjjjjjjjjjjjjjjjjjjjjjjj
+jkccccckbbbbkjkccccckbbbbkjkckbbbbbkjkckbbbkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 
 a #5b5e73 on #1c1c2b bold
 b #5b5e73 on #252536

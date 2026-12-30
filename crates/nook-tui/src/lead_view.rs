@@ -100,7 +100,7 @@ fn keys_of(lead: &LeadTalk, keys: &Keys) -> (Vec<Button>, String) {
             String::new(),
         );
     }
-    let mut all = vec![Button::of(keys, KeyAction::Menu, "keys")];
+    let mut all = vec![Button::of(keys, KeyAction::Menu, "more")];
     all.extend(can_do(lead, keys));
     all.push(Button::of(keys, KeyAction::Back, "back"));
     let moves = moving(keys, [KeyAction::Down, KeyAction::Up], "scroll");

@@ -21,7 +21,7 @@
   │  a agree   O on GitHub   esc leave it out                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 pqqqppppppppppppppppppppppppppppppppppppppppppppppppulullllulllupepeepepeeeeeeep
 .wiipjjjjjpjjjpiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiistsiis.
@@ -46,7 +46,7 @@ syipxxpxxxxxpxxxxxpxxpxxxxpxxxxpxxxxpxxxxxpxxpxxxxpxxxxxxxxxpppppppppppppppppifs
 ..ipokokkkkkopszssssssssssspszzzsssssssssssssspppppppppppppppppppppppppppppppi..
 ..iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..
 ................................................................................
-pszzzzzsssssspszzzzzsssssspszssssssspszssssspszssssssppppppppppppppppppppppppppp
+pszzzzzsssssspszzzzzsssssspszssssssspszssssspppppppppppppppppppppppppppppppppppp
 
 a blue bold
 b blue on panel underlined

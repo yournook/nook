@@ -31,7 +31,7 @@
                      │
                      │
   + add a project    │
-  space keys   enter open   a approve   r reject         claude work  5% 3h41m   49% 1d8h   codex  30% 2h10m   12% 4d3h
+  space more   enter open   a approve   r reject         claude work  5% 3h41m   49% 1d8h   codex  30% 2h10m   12% 4d3h
 --- looks
 pqqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................

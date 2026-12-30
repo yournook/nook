@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at  then  t resume ──────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  t resume   space keys   q close   tab next   i talk   T retry       ┃
+ ┃  then  t resume   space more   q close   tab next   i talk   T retry       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop
+  space more   enter open   t resume   i talk…   T retry   n new
 --- looks
 kbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
 .ss.t.tt.t..tttt.tttttt.tt.ssssssssssssssssssssssssssss.gggg.gg.g.gg.sqAqsqrqss.
@@ -46,7 +46,7 @@ lsss.tttt.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssl
 .s............................................................................s.
 .sooppppooyoooooooooqAAAAAqqqqqqoqAqqqqqqqoqAAAqqqqqqoqAqqqqqqoqAqqqqqqqoooooos.
 .ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
-kldddddlcccclkldddddlcccclkldlcccccclkldlccccclkldlccccclkldlccccccclkldlcccclkk
+kldddddlcccclkldddddlcccclkldlcccccclkldlccccclkldlccccclkldlccclkkkkkkkkkkkkkkk
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

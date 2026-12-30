@@ -21,7 +21,7 @@
   │  enter add   esc cancel   ctrl+j new line            │
   ╰──────────────────────────────────────────────────────╯
 
-  space keys   enter open   i talk…    claude  ! limit 3h0m
+  space more   enter open   i talk…    claude  ! limit 3h0m
 --- looks
 ijjjiiiiiiiiiiiiiiiiiiiiiieeeeeeeieeeeeieeeiieieeieieeeeeeei
 .dddddd.c...................................................

@@ -19,9 +19,9 @@
  ┃│ error: test failed, to rerun pass `--lib`                                │┃
  ┃╰─ all looked at  then  a approve  r reject ───────────────── 15-18 of 18 ─╯┃
  ┃                                                                            ┃
- ┃  then  a approve  r reject   space keys   q back   tab next   i talk       ┃
+ ┃  then  a approve  r reject   space more   q back   tab next   i talk       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .ww.x.xx.x..xxx.xxxx.xxxxxxxx.xx.xxx.xxxxx.xx.ww.hhhh.hh.h.hhh.h.hhh.wsBswstsww.
@@ -46,7 +46,7 @@ nw.j.jjjjj.l.v.vvvvv.l.x.xxx.l.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.wn
 .w............................................................................w.
 .wqqrrrrqqzqqqqqqqqqqzqqqqqqqqqsBBBBBssssssqsBssssssqsBBBssssssqsBssssssqqqqqqw.
 .wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
-mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndnccccccnmmmmmmmmmm
+mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndncccnmmmmmmmmmmmmm
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

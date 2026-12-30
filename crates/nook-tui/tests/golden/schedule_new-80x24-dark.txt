@@ -21,7 +21,7 @@
   │                                                                          │
   │  enter start   esc cancel   space lists the tasks  tab next              │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   i talk…   s stop   n new   o task
+  space more   enter open   i talk…   s stop   n new
 --- looks
 lmmmllllllllllllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplglgglglgggggggl
 .qbblccclcccclbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnonbb..
@@ -46,7 +46,7 @@ ndblnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlbhn
 ..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
 ..blkiiiiikiiiiiklnsssnnnnnnnnllggggglggggglggglgggggllggglggggllllllllllllllb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
-lnsssssnnnnnnlnsssssnnnnnnlnsnnnnnnnlnsnnnnnnlnsnnnnnlnsnnnnnnllllllllllllllllll
+lnsssssnnnnnnlnsssssnnnnnnlnsnnnnnnnlnsnnnnnnlnsnnnnnlllllllllllllllllllllllllll
 
 a blue bold
 b blue on panel

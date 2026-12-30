@@ -19,9 +19,9 @@
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃╰─ next ● protected file changed  tests/legacy_login.rs ──────── 1-4 of 5 ─╯┃
  ┃                                                                            ┃
- ┃  then  a approve  r reject   space keys   q close   tab next   i talk      ┃
+ ┃  then  a approve  r reject   space more   q close   tab next   i talk      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk…   t resume
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 lbbbllllllllllllllllllllllllllllllllllllllllllllllllnanaaaanaaanliliililiiiiiiil
 .ww.x.xx.x..xxx.xxxx.xxxxxxxx.xx.xxx.xxxxx.xx.ww.ffff.ff.f.fff.f.fff.wrzrwrsrww.
@@ -46,7 +46,7 @@ mw.h.hhhhh.k.t.ttttt.k.x.xxx.k.f.ff...........fffffff.ffff.fff.ffff.ffff.ffff.wm
 .w............................................................................w.
 .wooppppooyooooooooooyooooooooorzzzzzrrrrrrorzrrrrrrrorzzzrrrrrrorzrrrrrrooooow.
 .wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
-lmdddddmccccmlmdddddmccccmlmdmcccccccmlmdmccccccmlmdmcccccmlmdmccccccmllllllllll
+lmdddddmccccmlmdddddmccccmlmdmcccccccmlmdmccccccmlmdmcccccmlmdmcccmlllllllllllll
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

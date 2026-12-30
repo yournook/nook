@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   tab next   p pull request   i talk   t resume      ┃
+ ┃  space more   q close   tab next   p pull request   i talk   t resume      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   i talk…   D drop   t resume
+  space more   enter open   p pull request   i talk…   n new
 --- looks
 nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ii.j..jjjj.jjjjjj.jj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.gggg.gg.g.ggg.irwrirsrii.
@@ -46,7 +46,7 @@ oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.g.gg.gggg.iiio
 .i............................................................................i.
 .iqrwwwwwrrrrrrqrwrrrrrrrqrwwwrrrrrrqrwrrrrrrrrrrrrrrqrwrrrrrrqrwrrrrrrrrqqqqqi.
 .iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
-nodddddocccconodddddocccconodoccccoccccccconodoccccconodocccconodocccccconnnnnnn
+nodddddocccconodddddocccconodoccccoccccccconodoccccconodoccconnnnnnnnnnnnnnnnnnn
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

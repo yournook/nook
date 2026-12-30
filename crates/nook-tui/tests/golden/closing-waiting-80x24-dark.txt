@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at  then  D drop ────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  D drop   space keys   q close   C change   E edit   O GitHub        ┃
+ ┃  then  D drop   space more   q close   C change   E edit   O GitHub        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   D drop   C change   E edit   n new
+  space more   enter open   i talk…   D drop   n new
 --- looks
 jbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
 .qq.r.rr.r..rrrrrr.rrrrrrrr.rrrrr.rrrrrrrrr.qqqqq.gggg.gg.g.ggg.g.gg.qouoqopoqq.
@@ -46,7 +46,7 @@ kq.g.ggggg.i.g.ggggg.i.r.rrr.i.g.gg...........................................qk
 .q............................................................................q.
 .qmmnnnnmmsmmmmmmmouuuuuoooooomouooooooomouoooooooomouoooooomouoooooooommmmmmmq.
 .qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
-jkdddddkcccckjkdddddkcccckjkdkccccckjkdkcccckjkdkcccccckjkdkcccckjkdkccckjjjjjjj
+jkdddddkcccckjkdddddkcccckjkdkccccckjkdkcccckjkdkccckjjjjjjjjjjjjjjjjjjjjjjjjjjj
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

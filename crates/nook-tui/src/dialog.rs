@@ -272,7 +272,7 @@ fn keys_of(
     let is_last = details.pane == Pane::List && details.came_from().is_none();
     let close = if is_last { "close" } else { "back" };
     let mut all = vec![
-        Button::of(keys, KeyAction::Menu, "keys"),
+        Button::of(keys, KeyAction::Menu, "more"),
         Button::of(keys, KeyAction::Back, close),
     ];
     if details.search.is_some() {

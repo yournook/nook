@@ -19,9 +19,9 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃  space keys   i start again   c clear   q back                  j k scroll ┃
+ ┃  space more   i start again   c clear   q back                  j k scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   n new   o task
+  space more   enter open   i talk…   n new
 --- looks
 nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapndddndddddddddnnknkknknkkkkkkkn
 .ll.m..mmm.mmmm.mm.mmm.lllllllllllllllllllllllllllllllllllllllllllllllrurlrsrll.
@@ -46,7 +46,7 @@ ol......................................................ttt.ttttttt.ttt.ttttt.lo
 .l............................................................................l.
 .lqruuuuurrrrrrqrurrrrrrrrrrrrrqrurrrrrrrqrurrrrrrqqqqqqqqqqqqqqqqqjqjqjjjjjjql.
 .llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.
-noeeeeeocccconoeeeeeocccconoeoccccconoeoccconoeocccconnnnnnnnnnnnnnnnnnnnnnnnnnn
+noeeeeeocccconoeeeeeocccconoeoccccconoeoccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold

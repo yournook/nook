@@ -4,17 +4,17 @@
 use std::borrow::Cow;
 use std::ops::RangeInclusive;
 
-use nook_core::ui_settings::{KeyAction, Keys};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::layout::{Position, Rect};
-use ratatui::style::{Modifier, Style};
-
 use crate::canvas::{Border, Canvas};
 use crate::keys::{self, Press};
 use crate::motion::Motion;
 use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{Hue, Theme};
 use crate::ui::Does;
+use crate::ui_settings::{KeyAction, Keys};
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::{Position, Rect};
+use ratatui::style::{Modifier, Style};
 
 /// What decides how a part looks, apart from the part itself.
 #[derive(Debug, Clone, Copy)]

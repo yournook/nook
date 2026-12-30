@@ -4,7 +4,6 @@
 use std::ops::Range;
 
 use nook_client::clock::Now;
-use nook_core::ui_settings::{KeyAction, Window};
 use nook_protocol::task::Task;
 
 use crate::app::{App, Bottom, Layout};
@@ -21,6 +20,7 @@ use crate::talk::{self, END, Part, Phase, Talk, buttons_with, is_talking};
 use crate::text::width;
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Does, Ui};
+use crate::ui_settings::{KeyAction, Window};
 
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};

@@ -1,4 +1,3 @@
-use nook_core::ui_settings::KeyAction;
 use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
 use nook_protocol::issue::known::IssueRef;
 use nook_protocol::protocol::{Response, Snapshot};
@@ -13,6 +12,7 @@ use crate::fixtures::{self, *};
 use crate::text::fit;
 use crate::theme::Scheme;
 use crate::ui::Does;
+use crate::ui_settings::KeyAction;
 
 use ratatui::crossterm::event::{KeyCode, MouseButton, MouseEventKind};
 

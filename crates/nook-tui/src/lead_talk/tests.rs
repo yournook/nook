@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use nook_core::ui_settings::{KeyAction, Look};
 use nook_protocol::protocol::{Request, Response};
 use nook_protocol::terminal::TerminalSize;
 
@@ -15,6 +14,7 @@ use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::theme::Scheme;
 use crate::ui::Does;
+use crate::ui_settings::{KeyAction, Look};
 
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,

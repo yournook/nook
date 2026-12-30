@@ -2,9 +2,6 @@
 //! of Nook.
 
 use nook_client::text::one_line;
-use nook_core::ui_settings::{KeyAction, Keys, Window};
-use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::Rect;
 
 use crate::app::App;
 use crate::dialog::frame_in;
@@ -16,6 +13,10 @@ use crate::talk_view::{Drawn, draw_screen};
 use crate::text::fit;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
+use crate::ui_settings::{KeyAction, Keys, Window};
+
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
 
 /// Draws the conversation with a lead over the faded `screen`. Draws nothing if there is no room or
 /// none is open.

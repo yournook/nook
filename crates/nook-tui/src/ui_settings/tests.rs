@@ -1,12 +1,11 @@
-use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::symlink;
 
+use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
 
 use super::Setting::{Copy, Desktop, Hints, Motion, Sound};
-use super::{InUse, Look, OldPlace, Said, Setting, Source, check, look, old_place};
-use crate::paths::NookDir;
+use super::{InUse, Look, OldPlace, Said, Setting, Source, check, look};
 
 fn text(text: &str) -> Look {
     Look::Text(text.to_owned())
@@ -432,20 +431,4 @@ fn a_look_tells_a_missing_file_from_one_that_cannot_be_read() {
         problem.starts_with("~/.nook/ui.toml cannot be read: "),
         "{problem}"
     );
-}
-
-#[test]
-fn the_old_place_is_the_file_of_the_home_directory() {
-    let home = TempHome::new();
-    let nook = NookDir::new(home.path());
-    assert_eq!(old_place(&nook), Ok(BTreeMap::new()));
-    fs::write(nook.config_file(), "[screen]\nmotion = false\n").unwrap();
-    assert_eq!(old_place(&nook), old(&[(Motion, false)]));
-    fs::write(
-        nook.config_file(),
-        "max_parallel = 0\n[screen]\nmotion = false\n",
-    )
-    .unwrap();
-    let why = old_place(&nook).unwrap_err();
-    assert!(why.contains("max_parallel: must be at least 1"), "{why}");
 }

@@ -57,6 +57,76 @@ pub const SETTLED: u64 = EARLIER_LIMIT - EARLIER_CUT.len() as u64;
 /// How often the log files of a running process are trimmed.
 const TRIM_INTERVAL: Duration = Duration::from_millis(100);
 
+/// The name of the logs of the `number`th check, from 1, within its run.
+#[must_use]
+pub fn check_step(number: usize) -> String {
+    format!("check-{number}")
+}
+
+/// A step of a task, which has logs of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    Setup,
+    Agent,
+    /// The check at this position, from 1.
+    Check(usize),
+    Teardown,
+}
+
+impl Step {
+    /// The name of the logs of the step.
+    #[must_use]
+    pub fn id(self) -> String {
+        match self {
+            Self::Setup => "setup".to_owned(),
+            Self::Agent => "agent".to_owned(),
+            Self::Check(number) => check_step(number),
+            Self::Teardown => "teardown".to_owned(),
+        }
+    }
+}
+
+/// The log files of one step.
+#[derive(Debug)]
+pub struct LogFiles {
+    pub step: Step,
+    pub stdout: PathBuf,
+    pub stderr: PathBuf,
+}
+
+#[must_use]
+pub fn stream(logs: &Path, name: &str, stream: &str) -> PathBuf {
+    logs.join(format!("{name}.{stream}"))
+}
+
+/// The logs of `step` in `logs`, the directory of one run.
+#[must_use]
+pub fn log_of(logs: &Path, step: Step) -> LogFiles {
+    LogFiles {
+        step,
+        stdout: stream(logs, &step.id(), "stdout"),
+        stderr: stream(logs, &step.id(), "stderr"),
+    }
+}
+
+/// The logs that exist in `logs`, the directory of one run, in the order the
+/// steps run.
+#[must_use]
+pub fn existing(logs: &Path) -> Vec<LogFiles> {
+    let log_of = |step| log_of(logs, step);
+    // One that cannot be looked up cannot be read either.
+    let is_there = |log: &LogFiles| log.stdout.try_exists().unwrap_or(false);
+    let before_checks = [Step::Setup, Step::Agent]
+        .map(log_of)
+        .into_iter()
+        .filter(is_there);
+    let checks = (1..)
+        .map(|number| log_of(Step::Check(number)))
+        .take_while(is_there);
+    let teardown = Some(log_of(Step::Teardown)).filter(is_there);
+    before_checks.chain(checks).chain(teardown).collect()
+}
+
 /// The directory of the logs of run `run`, from 1, of a task whose log directory
 /// is `logs`: `logs` itself for the first run, and `run-<run>` in it for a later
 /// one.

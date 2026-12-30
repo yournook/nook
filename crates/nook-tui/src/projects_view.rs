@@ -4,10 +4,6 @@ use std::ops::Range;
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
-use nook_core::ui_settings::{KeyAction, Window};
-use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::Rect;
-use ratatui::style::Modifier;
 
 use crate::app::{App, Group, Link};
 use crate::canvas::Canvas;
@@ -19,7 +15,12 @@ use crate::space::{Counts, Space};
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Does, Ui};
+use crate::ui_settings::{KeyAction, Window};
 use crate::view::more;
+
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
+use ratatui::style::Modifier;
 
 /// The rows above the first project: one that is empty or names another machine, the heading,
 /// and an empty one.

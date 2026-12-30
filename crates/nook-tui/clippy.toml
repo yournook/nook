@@ -1,6 +1,3 @@
-disallowed-types = [
-    { path = "nook_core::store::EventStore", reason = "the UI is a client of the daemon and reads tasks only from its messages" },
-]
 disallowed-methods = [
     { path = "nook_client::attempt", reason = "the handshake stops an idle daemon of an older version; use `crate::daemon::Access`" },
     { path = "nook_client::attempt_within", reason = "the handshake stops an idle daemon of an older version; use `crate::daemon::Access`" },

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use nook_core::ui_settings::{InUse, Look, OldPlace, Setting, look};
+use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
 
 use super::{Watch, watch};
@@ -9,6 +9,7 @@ use crate::app::{App, Bottom};
 use crate::fixtures::*;
 use crate::motion::Motion;
 use crate::theme::Scheme;
+use crate::ui_settings::{InUse, Look, OldPlace, Setting, look};
 
 use ratatui::crossterm::event::KeyCode;
 
@@ -264,12 +265,17 @@ fn a_file_counts_once_two_looks_find_the_same() {
 #[test]
 fn the_watch_tells_the_file_and_the_old_place_and_ends_with_the_ui() {
     let home = TempHome::new();
-    let nook = nook_protocol::paths::NookDir::new(home.path());
+    let nook = NookDir::new(home.path());
     std::fs::write(home.path().join("ui.toml"), "[screen]\nhints = false\n").unwrap();
     std::fs::write(home.path().join("nook.toml"), "[notify]\nsound = false\n").unwrap();
+    let read = |nook: &NookDir| {
+        let text = std::fs::read_to_string(nook.config_file()).unwrap();
+        assert_eq!(text, "[notify]\nsound = false\n");
+        old(&[(Setting::Sound, false)])
+    };
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::scope(|scope| {
-        let watching = scope.spawn(|| watch(&nook, Look::Missing, &sender));
+        let watching = scope.spawn(|| watch(&nook, read, Look::Missing, &sender));
         let Ok(Message::Settings(now, before)) = receiver.recv() else {
             panic!("the settings are told");
         };

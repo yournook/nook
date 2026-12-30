@@ -1,7 +1,6 @@
 //! Who can be talked to from the board. `talk` waits there for [one more key](crate::second_key),
 //! and the last row names them.
 
-use nook_core::ui_settings::{KeyAction, Screen};
 use nook_protocol::project::ProjectName;
 
 use crate::app::{App, Bottom};
@@ -9,6 +8,7 @@ use crate::keys::Press;
 use crate::parts::Button;
 use crate::project_group::{Card, Entry};
 use crate::text::fit;
+use crate::ui_settings::{KeyAction, Screen};
 
 /// Who is there to talk to, since the first key was pressed. What is chosen on the board can change
 /// meanwhile, but the keys stay with those that the row names.

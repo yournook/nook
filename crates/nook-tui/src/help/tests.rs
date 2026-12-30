@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 
-use nook_core::ui_settings::Keys;
 use nook_protocol::task::{TaskId, TaskState};
 
 use super::{Meaning, Topic};
@@ -15,6 +14,7 @@ use crate::parts::control;
 use crate::terminal::Keyboard;
 use crate::theme::Scheme;
 use crate::ui::Does;
+use crate::ui_settings::Keys;
 
 use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
 use ratatui::layout::Rect;

@@ -4,7 +4,6 @@
 //! where the user decided.
 
 use nook_client::text::one_line;
-use nook_core::ui_settings::Keys;
 use nook_protocol::event::Verdict;
 use nook_protocol::fix::{Fault, FixPlan};
 use nook_protocol::hold;
@@ -38,6 +37,7 @@ use crate::reader::Reading;
 use crate::resume::{ForResume, text_for_retry};
 use crate::schedule::Schedule;
 use crate::ui::Does;
+use crate::ui_settings::Keys;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 

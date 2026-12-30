@@ -1,7 +1,6 @@
 //! The sync with the issues of GitHub: at the top of the board, on the cards, and in the
 //! dialog with the issues that wait for a person.
 
-use nook_core::ui_settings::KeyAction;
 use nook_protocol::event::IssueChange;
 use nook_protocol::issue::Issue;
 use nook_protocol::issue::agreement::{Agreement, AgreementPlan};
@@ -13,6 +12,7 @@ use super::*;
 use crate::app::Bottom;
 use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::relations::Relations;
+use crate::ui_settings::KeyAction;
 
 use ratatui::buffer::Cell;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseEventKind};

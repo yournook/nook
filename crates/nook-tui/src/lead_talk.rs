@@ -6,7 +6,6 @@
 use std::time::{Duration, SystemTime};
 
 use nook_client::text::one_line;
-use nook_core::ui_settings::{KeyAction, Window};
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response, SessionOutput};
 use nook_protocol::terminal::TerminalSize;
@@ -24,6 +23,7 @@ use crate::talk::{
     AGAIN_AFTER, COPIES_WITHIN, Typed, empty_terminal, is_within, moused, scroll_back, size_of,
     typed,
 };
+use crate::ui_settings::{KeyAction, Window};
 
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,

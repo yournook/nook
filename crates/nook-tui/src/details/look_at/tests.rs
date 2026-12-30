@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use nook_core::ui_settings::Look;
 use nook_protocol::config::OnFail;
 use nook_protocol::event::{AgentNote, SignalKind, StartFailed, Subject};
 use nook_protocol::next_start::StartReason;
@@ -18,6 +17,7 @@ use crate::fixtures::*;
 use crate::machine::Machine;
 use crate::theme::Scheme;
 use crate::ui::Does;
+use crate::ui_settings::Look;
 
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 

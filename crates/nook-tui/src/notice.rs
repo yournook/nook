@@ -2,7 +2,6 @@
 
 use std::time::Duration;
 
-use nook_core::ui_settings::KeyAction;
 use nook_protocol::stop::Stop;
 
 use crate::agree_view;
@@ -13,6 +12,7 @@ use crate::space::Space;
 use crate::text::{fit, width};
 use crate::theme::Hue;
 use crate::ui::{Area, Ui};
+use crate::ui_settings::KeyAction;
 
 use ratatui::layout::Rect;
 

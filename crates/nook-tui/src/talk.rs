@@ -12,7 +12,6 @@ use std::num::NonZeroU16;
 use std::time::{Duration, SystemTime};
 
 use nook_client::text::one_line;
-use nook_core::ui_settings::{KeyAction, Keys};
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response, SessionOutput};
 use nook_protocol::task::{Task, TaskId, TaskState};
@@ -32,6 +31,7 @@ use crate::project_group::Card;
 use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::talk_changes::{Answered, TalkChanges};
+use crate::ui_settings::{KeyAction, Keys};
 
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,

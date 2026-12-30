@@ -2,78 +2,21 @@
 //! the screen is open. `docs/terminal-ui/settings.md` has its format.
 //!
 //! These settings were in `~/.nook/nook.toml` before, which is still read: a value in `ui.toml`
-//! wins. [`move_over`] moves them. The daemon uses none of them.
+//! wins, and `nook ui --move` moves them. The daemon uses none of them.
 
 mod keys;
-mod move_over;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::{fmt, fs, io};
 
+use nook_protocol::paths::NookDir;
 use toml::de::{DeTable, DeValue};
 
-use crate::config::home_settings;
-use crate::paths::NookDir;
+pub use nook_protocol::ui_settings::{OLD_FILE, OldPlace, Setting, TABLES, UI_FILE};
+
 pub use keys::{Code, Key, KeyAction, KeyName, Keys, Screen, Sequence, Window};
 use keys::{Found, Of};
-pub use move_over::move_over;
-
-/// How a person reads the path of the file.
-pub const UI_FILE: &str = "~/.nook/ui.toml";
-/// The same for the old place of the settings.
-const OLD_FILE: &str = "~/.nook/nook.toml";
-
-/// One setting. Each is on until somebody turns it off.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Setting {
-    /// Whether a task that needs the user sends a desktop notification.
-    Desktop,
-    /// Whether it rings the bell of the terminal.
-    Sound,
-    /// Whether text that is selected with the mouse is copied. Without it, nothing is
-    /// selected, and the clipboard is never written, also not for an agent.
-    Copy,
-    /// Whether the mark of what nook runs turns. Without it, the mark stands still.
-    Motion,
-    /// Whether the last row of the screen lists keys.
-    Hints,
-}
-
-impl Setting {
-    pub const ALL: [Self; 5] = [
-        Self::Desktop,
-        Self::Sound,
-        Self::Copy,
-        Self::Motion,
-        Self::Hints,
-    ];
-
-    /// Those that `~/.nook/nook.toml` can still have.
-    pub(crate) const IN_THE_OLD_PLACE: [Self; 4] =
-        [Self::Desktop, Self::Sound, Self::Copy, Self::Motion];
-
-    /// Its table and its key.
-    pub(crate) fn name(self) -> (&'static str, &'static str) {
-        match self {
-            Self::Desktop => ("notify", "desktop"),
-            Self::Sound => ("notify", "sound"),
-            Self::Copy => ("clipboard", "copy"),
-            Self::Motion => ("screen", "motion"),
-            Self::Hints => ("screen", "hints"),
-        }
-    }
-}
-
-impl fmt::Display for Setting {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (table, key) = self.name();
-        write!(f, "{table}.{key}")
-    }
-}
-
-/// The tables of the file.
-pub(crate) const TABLES: [&str; 3] = ["notify", "clipboard", "screen"];
 
 /// The tables of the file, and those that `tui` and `gui` can have.
 const ALL_TABLES: [&str; 6] = ["notify", "clipboard", "screen", "keys", "tui", "gui"];
@@ -112,7 +55,8 @@ impl fmt::Display for Problem {
 }
 
 /// The number of the line with the byte at `offset`.
-fn line_of(text: &[u8], offset: usize) -> usize {
+#[must_use]
+pub fn line_of(text: &[u8], offset: usize) -> usize {
     let before = text.iter().take(offset);
     before.filter(|&&byte| byte == b'\n').count() + 1
 }
@@ -147,48 +91,33 @@ pub fn look(nook: &NookDir) -> Look {
     )
 }
 
-/// The settings in `~/.nook/nook.toml`, or why nobody knows them.
-pub type OldPlace = Result<BTreeMap<Setting, bool>, String>;
-
-/// Reads the settings in `~/.nook/nook.toml`.
-///
-/// # Errors
-///
-/// Fails if that file cannot be read or is not valid, also in another part of it.
-pub fn old_place(nook: &NookDir) -> OldPlace {
-    match home_settings(nook) {
-        Ok(settings) => Ok(settings.ui),
-        Err(error) => Err(error.to_string()),
-    }
-}
-
 /// A setting in the text of a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Choice {
-    is_on: bool,
-    line: usize,
+pub struct Choice {
+    pub is_on: bool,
+    pub line: usize,
     /// From its key to the end of its value.
-    span: Range<usize>,
+    pub span: Range<usize>,
 }
 
 /// What the text of a file says about the settings.
 #[derive(Debug, Default)]
-struct Written {
+pub struct Written {
     /// For both interfaces, as the old place had them.
-    chosen: BTreeMap<Setting, Choice>,
+    pub chosen: BTreeMap<Setting, Choice>,
     /// For only the terminal UI, where these win.
-    own: BTreeMap<Setting, Choice>,
+    pub own: BTreeMap<Setting, Choice>,
     /// The line of those of `chosen` with a value that is none.
-    wrong: BTreeMap<Setting, usize>,
+    pub wrong: BTreeMap<Setting, usize>,
     /// Where the name of each table is that the file has.
-    tables: BTreeMap<&'static str, usize>,
+    pub tables: BTreeMap<&'static str, usize>,
     /// What is left out, in the order of the file.
-    problems: Vec<Problem>,
+    pub problems: Vec<Problem>,
     /// Whether a problem can be about a [`Setting`]. The keys have tables of their own.
-    has_mistake: bool,
+    pub has_mistake: bool,
     /// Whether one of them can be about a line for only the terminal UI.
-    has_own_mistake: bool,
-    keys: Keys,
+    pub has_own_mistake: bool,
+    pub keys: Keys,
 }
 
 /// Reads `text`. A line that is wrong is left out, and the others count.
@@ -196,7 +125,7 @@ struct Written {
 /// # Errors
 ///
 /// Fails if the text is not TOML.
-fn read(text: &str) -> Result<Written, Problem> {
+pub fn read(text: &str) -> Result<Written, Problem> {
     let line = |at| line_of(text.as_bytes(), at);
     let root = DeTable::parse(text).map_err(|error| Problem {
         line: error.span().map(|span| line(span.start)),

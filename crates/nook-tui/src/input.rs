@@ -1,10 +1,5 @@
 //! What the keys, the mouse and pasted text do.
 
-use nook_core::ui_settings::KeyAction;
-use ratatui::crossterm::event::{
-    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
-use ratatui::layout::{Position, Rect};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::action::Action;
@@ -18,6 +13,12 @@ use crate::project_form::Change;
 use crate::project_group::{Card, Digits};
 use crate::select::Place;
 use crate::ui::Does;
+use crate::ui_settings::KeyAction;
+
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::layout::{Position, Rect};
 
 /// What is said when `esc` is pressed on the board.
 const ESCAPE_HINT: &str = "Press <leave> twice to leave nook. The tasks keep running.";

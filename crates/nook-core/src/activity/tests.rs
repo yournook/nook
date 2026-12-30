@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_test_support::TempHome;
 
-use super::{Activity, Session, Watch};
+use super::{Activity, Session, Watch, of_logs};
 use crate::task_log::run_dir;
 
 fn at(millis: u64) -> SystemTime {
@@ -14,7 +14,7 @@ fn at(millis: u64) -> SystemTime {
 fn a_step_last_printed_when_one_of_its_logs_changed() {
     let home = TempHome::new();
     let logs = run_dir(home.path(), 2);
-    assert_eq!(Activity::of_logs(&logs, None), None);
+    assert_eq!(of_logs(&logs, None), None);
     fs::create_dir(&logs).unwrap();
     let write = |name: &str, text: &str, time: u64| {
         let path = logs.join(name);
@@ -22,7 +22,7 @@ fn a_step_last_printed_when_one_of_its_logs_changed() {
         let file = File::options().append(true).open(path).unwrap();
         file.set_modified(at(time)).unwrap();
     };
-    let printed = || Activity::of_logs(&logs, None).map(|activity| activity.last_output);
+    let printed = || of_logs(&logs, None).map(|activity| activity.last_output);
 
     write("setup.stdout", "installs", 1);
     write("setup.stderr", "", 1);

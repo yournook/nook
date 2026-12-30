@@ -1507,7 +1507,7 @@ fn an_agent_is_chosen_by_name_and_the_first_is_the_default() {
 /// `docs/terminal-ui/settings.md#the-old-place`: they are still read here.
 #[test]
 fn the_home_file_can_still_have_the_settings_of_the_screen() {
-    use crate::ui_settings::Setting::{Copy, Desktop, Motion, Sound};
+    use nook_protocol::ui_settings::Setting::{Copy, Desktop, Motion, Sound};
     let home = |text: &str| {
         let settings = Settings::parse(ConfigFile::Home, text).unwrap();
         settings.ui.into_iter().collect::<Vec<_>>()

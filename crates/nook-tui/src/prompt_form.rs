@@ -6,7 +6,6 @@
 
 use nook_client::clock::Now;
 use nook_client::text::{age, at};
-use nook_core::ui_settings::Keys;
 use nook_protocol::next_start::StartReason;
 use nook_protocol::project::ProjectName;
 use nook_protocol::prompt::{Expected, NewPrompt, PromptEdit};
@@ -20,6 +19,7 @@ use crate::form::{Form, what_it_waits_for};
 use crate::keys::fill;
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
+use crate::ui_settings::Keys;
 
 use ratatui::style::Style;
 

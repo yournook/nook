@@ -1,7 +1,6 @@
 //! The list of projects: which side has the keys, what its keys and the mouse do,
 //! and where a task began to need the user.
 
-use nook_core::ui_settings::KeyAction;
 use nook_protocol::project::ProjectName;
 
 use crate::app::{App, Bottom, Group, around};
@@ -10,6 +9,7 @@ use crate::last::Last;
 use crate::project_form::Change;
 use crate::project_group::{Digits, Entry};
 use crate::terminal::Keyboard;
+use crate::ui_settings::KeyAction;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 

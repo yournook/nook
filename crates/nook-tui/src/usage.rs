@@ -3,7 +3,6 @@
 
 use std::time::SystemTime;
 
-use nook_core::ui_settings::KeyAction;
 use nook_protocol::account::{AccountKey, AccountReport};
 use nook_protocol::config::Kind;
 use nook_protocol::protocol::Request;
@@ -20,6 +19,7 @@ use crate::sign_in;
 use crate::text::wrap_words;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
+use crate::ui_settings::KeyAction;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;

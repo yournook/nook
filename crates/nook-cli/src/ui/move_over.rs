@@ -11,12 +11,11 @@ use std::ops::Range;
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 
+use nook_core::config::{ConfigFile, Settings};
+use nook_protocol::Error;
+use nook_protocol::paths::NookDir;
+use nook_tui::ui_settings::{Choice, OLD_FILE, Setting, TABLES, UI_FILE, Written, line_of, read};
 use tempfile::NamedTempFile;
-
-use super::{Choice, OLD_FILE, Setting, TABLES, UI_FILE, Written, line_of, read};
-use crate::Error;
-use crate::config::{ConfigFile, Settings};
-use crate::paths::NookDir;
 
 /// Moves the settings. Returns what was done, a line each.
 ///

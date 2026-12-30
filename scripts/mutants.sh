@@ -197,8 +197,6 @@ shown=(
     'crates/nook-core/src/status.rs'
     'crates/nook-core/src/timeline.rs'
     'crates/nook-core/src/timeline/**'
-    'crates/nook-core/src/ui_settings.rs'
-    'crates/nook-core/src/ui_settings/**'
     'crates/nook-core/src/usage.rs'
     'crates/nook-core/src/usage/**'
     'crates/nook-protocol/src/activity.rs'

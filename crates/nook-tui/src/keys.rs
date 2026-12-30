@@ -1,11 +1,12 @@
 //! The keys that a person can change, as they are in use: what each does, and how a text names it.
 //! Which there are is said by the table of the [core](KeyAction).
 
-use nook_core::ui_settings::{Code, Key, KeyAction, Keys, Screen, Window};
+use crate::ui_settings::{Code, Key, KeyAction, Keys, Screen, Window};
+
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 #[cfg(test)]
-use nook_core::ui_settings::Sequence;
+use crate::ui_settings::Sequence;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, LeaveKey};

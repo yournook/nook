@@ -1,5 +1,6 @@
 //! The `nook.toml` of this repository, with which Nook is developed.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -314,5 +315,173 @@ fn every_test_file_belongs_to_a_test_binary() {
                 );
             }
         }
+    }
+}
+
+/// The clients of the daemon and what they share with it, with what none of them may depend on, also
+/// not in their tests. Otherwise a change to the daemon rebuilds them, and a client could read the
+/// database or the files of the daemon, which can be on another machine.
+const WITHOUT_THE_DAEMON: ([&str; 3], [&str; 3]) = (
+    ["nook-protocol", "nook-client", "nook-tui"],
+    ["nook-core", "rusqlite", "tokio"],
+);
+
+/// What reaches files, processes, and the system. Nothing in `nook-protocol` does.
+const REACHES_THE_SYSTEM: [&str; 4] = ["nix", "pty-process", "rustix", "tempfile"];
+
+/// The packages of a lock file, each with what it depends on. A lock file does not tell what is only
+/// for tests.
+fn dependencies_in(lock: &str) -> BTreeMap<String, Vec<String>> {
+    let lock: toml::Table = lock.parse().expect("it is TOML");
+    let packages = lock["package"].as_array().expect("there are packages");
+    let mut all: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for package in packages {
+        let name = package["name"].as_str().expect("it has a name");
+        let on = package.get("dependencies").and_then(toml::Value::as_array);
+        let on = on.into_iter().flatten().filter_map(toml::Value::as_str);
+        // With several versions of a package, its version follows the name.
+        let on = on.filter_map(|on| on.split(' ').next()).map(str::to_owned);
+        all.entry(name.to_owned()).or_default().extend(on);
+    }
+    all
+}
+
+/// The way from the package `from` to one of `to`, if it depends on one.
+fn way_to(all: &BTreeMap<String, Vec<String>>, from: &str, to: &[&str]) -> Option<Vec<String>> {
+    let mut ways = vec![vec![from.to_owned()]];
+    let mut seen = BTreeSet::new();
+    while let Some(way) = ways.pop() {
+        let last = way.last().expect("a way has a beginning");
+        if way.len() > 1 && to.contains(&last.as_str()) {
+            return Some(way);
+        }
+        if seen.insert(last.clone()) {
+            let on = all.get(last).unwrap_or_else(|| panic!("no package {last}"));
+            ways.extend(
+                on.iter()
+                    .map(|on| [way.as_slice(), std::slice::from_ref(on)].concat()),
+            );
+        }
+    }
+    None
+}
+
+#[test]
+fn no_client_depends_on_the_daemon() {
+    let lock = fs::read_to_string(root().join("Cargo.lock")).expect("the file exists");
+    let mut all = dependencies_in(&lock);
+    // The terminal for the tests, which has tokio.
+    let for_tests = all.get_mut("nook-test-support").expect("it is there");
+    for_tests.retain(|on| on != "pty-process");
+    let (clients, forbidden) = WITHOUT_THE_DAEMON;
+    for client in clients {
+        assert_eq!(way_to(&all, client, &forbidden), None);
+    }
+    let own = &all["nook-protocol"];
+    for name in REACHES_THE_SYSTEM {
+        assert!(!own.iter().any(|on| on == name), "nook-protocol has {name}");
+    }
+    // So the names above are those of packages that there are.
+    for name in forbidden.iter().chain(&REACHES_THE_SYSTEM) {
+        assert!(way_to(&all, "nook-cli", &[name]).is_some(), "{name}");
+    }
+}
+
+#[test]
+fn a_way_to_the_daemon_is_found_through_other_packages() {
+    let lock = r#"
+        [[package]]
+        name = "client"
+        dependencies = ["helper 0.2.0", "serde"]
+
+        [[package]]
+        name = "helper"
+        dependencies = ["client", "core"]
+
+        [[package]]
+        name = "serde"
+
+        [[package]]
+        name = "core"
+        dependencies = ["serde"]
+    "#;
+    let all = dependencies_in(lock);
+    let way = way_to(&all, "client", &["core"]).expect("there is one");
+    assert_eq!(way, ["client", "helper", "core"]);
+    assert_eq!(way_to(&all, "core", &["client", "core"]), None);
+}
+
+/// The parts of `std` and the methods with which `code` could reach files, processes, or another
+/// machine, or wait. They need no dependency.
+fn reached_in(code: &str) -> Vec<&'static str> {
+    let parts = ["fs", "process", "net", "thread", "os", "Instant"];
+    let methods = [
+        ".exists(",
+        ".try_exists(",
+        ".is_file(",
+        ".is_dir(",
+        ".metadata(",
+        ".symlink_metadata(",
+        ".canonicalize(",
+        ".read_dir(",
+        ".read_link(",
+        "SystemTime::now(",
+    ];
+    let lines = code
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"));
+    let code = lines.collect::<Vec<_>>().join("\n");
+    // From each `std::` to the end of the path, or of the paths in braces.
+    let after_std = code.split("std::").skip(1);
+    let paths = after_std.map(|rest| rest.split([';', '(']).next().unwrap_or(rest));
+    let is_in_a_word = |char: char| char.is_alphanumeric() || char == '_';
+    let words: BTreeSet<_> = paths
+        .flat_map(|path| path.split(|char| !is_in_a_word(char)))
+        .collect();
+    let parts = parts.into_iter().filter(|part| words.contains(part));
+    let methods = methods.into_iter().filter(|call| code.contains(call));
+    parts.chain(methods).collect()
+}
+
+#[test]
+fn nothing_in_nook_protocol_reaches_a_file_or_a_process() {
+    let mut directories = vec![root().join("crates/nook-protocol/src")];
+    let (mut read, mut found) = (0, Vec::new());
+    while let Some(directory) = directories.pop() {
+        for entry in fs::read_dir(directory).expect("the directory is there") {
+            let path = entry.expect("the entry is readable").path();
+            if path.is_dir() {
+                directories.push(path);
+            } else if path.file_name().is_some_and(|name| name != "tests.rs") {
+                let code = fs::read_to_string(&path).expect("the file is text");
+                read += 1;
+                let reached = reached_in(&code).into_iter();
+                found.extend(reached.map(|what| format!("{}: {what}", path.display())));
+            }
+        }
+    }
+    assert!(read > 100, "only {read} files were read");
+    assert!(
+        found.is_empty(),
+        "this belongs in nook-core, or in the client that needs it:\n{}",
+        found.join("\n")
+    );
+}
+
+#[test]
+fn a_way_to_a_file_or_a_process_is_found_however_it_is_written() {
+    for (code, reached) in [
+        ("use std::fs;", vec!["fs"]),
+        (
+            "use std::{\n    fmt,\n    process::Command,\n};",
+            vec!["process"],
+        ),
+        ("fn f() { std::thread::sleep(PAUSE) }", vec!["thread"]),
+        ("use std::time::{Duration, Instant};", vec!["Instant"]),
+        ("fn f() { path.metadata().is_ok() }", vec![".metadata("]),
+        ("/// As `std::fs` does.\nuse std::time::Duration;", vec![]),
+        ("use std::fmt;\nstruct A { fs: B, process: C }", vec![]),
+    ] {
+        assert_eq!(reached_in(code), reached, "{code}");
     }
 }

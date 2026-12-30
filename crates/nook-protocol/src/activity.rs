@@ -1,12 +1,10 @@
 //! What the agent or the gate of a task that runs is doing now.
 
-use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
 use crate::event::unix_millis;
-use crate::task_log::{self, LogFiles, Step};
 
 /// How long there is no sign before a task says so. A build or an answer often takes some
 /// seconds without a line.
@@ -38,26 +36,6 @@ impl Activity {
         let last_sign = self.last_output.max(self.last_operation)?;
         let quiet = now.duration_since(last_sign).ok()?;
         (quiet >= QUIET_AFTER).then_some(quiet)
-    }
-
-    /// That of the step that writes to the last log in `logs`, the directory of one run,
-    /// if that is the agent or a gate. `last_operation` is that of the agent.
-    #[must_use]
-    pub fn of_logs(logs: &Path, last_operation: Option<SystemTime>) -> Option<Self> {
-        let LogFiles {
-            step,
-            stdout,
-            stderr,
-        } = task_log::existing(logs).pop()?;
-        let printed = |path: &Path| {
-            let metadata = path.metadata().ok().filter(|file| file.len() > 0)?;
-            metadata.modified().ok()
-        };
-        (!matches!(step, Step::Setup | Step::Teardown)).then(|| Self {
-            last_output: printed(&stdout).max(printed(&stderr)),
-            last_operation: last_operation.filter(|_| step == Step::Agent),
-            waits_for_user: false,
-        })
     }
 }
 

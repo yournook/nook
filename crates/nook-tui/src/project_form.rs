@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use nook_client::text::one_line;
-use nook_core::ui_settings::KeyAction;
 use nook_protocol::Error;
 use nook_protocol::init::NookToml;
 use nook_protocol::project::{DisplayName, Project, ProjectName};
@@ -26,6 +25,7 @@ use crate::machine::Machine;
 use crate::project_group::Entry;
 use crate::space::{Space, Spaces};
 use crate::text::{fit, fold};
+use crate::ui_settings::KeyAction;
 
 pub(crate) use nook_protocol::protocol::{AddedProject as Added, HowAdded as How};
 

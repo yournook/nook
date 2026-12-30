@@ -8,7 +8,6 @@ use nook_client::clock::Now;
 use nook_client::text::{
     MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, left_command, made_rule, one_line, quiet,
 };
-use nook_core::ui_settings::Keys;
 use nook_protocol::cause::{CauseKind, Place};
 use nook_protocol::commits::TaskCommit;
 use nook_protocol::config::OnFail;
@@ -44,6 +43,7 @@ use crate::reader::{Piece, Reading, Results, Source, Wanted};
 use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
 use crate::then::Then;
+use crate::ui_settings::Keys;
 
 mod by_hand;
 mod history;

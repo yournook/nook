@@ -4,7 +4,6 @@
 use std::cmp::Reverse;
 use std::time::{Duration, SystemTime};
 
-use nook_core::ui_settings::KeyAction;
 use nook_protocol::project::{Project, ProjectName};
 use nook_protocol::protocol::{GroupId, GroupName, ProjectGroup, ProjectList};
 use nook_protocol::task::{Task, TaskId};
@@ -14,6 +13,7 @@ use crate::keys::{fill, label as key_of};
 use crate::last::Last;
 use crate::project_form::Change;
 use crate::space::{Counts, Space, Spaces};
+use crate::ui_settings::KeyAction;
 
 /// How long a digit that was typed can still get another one after it. Later, a digit begins a
 /// new number.

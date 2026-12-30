@@ -1,6 +1,5 @@
 use std::time::{Duration, SystemTime};
 
-use nook_core::ui_settings::{KeyAction, Keys};
 use nook_protocol::cause::{self, ActionKind};
 use nook_protocol::changes::{Change, ChangesSoFar};
 use nook_protocol::protocol::{Request, Response};
@@ -20,6 +19,7 @@ use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::theme::Scheme;
 use crate::ui::Does;
+use crate::ui_settings::{KeyAction, Keys};
 
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,

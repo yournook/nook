@@ -3,10 +3,10 @@
 
 use nook_client::clock::Now;
 use nook_client::text::at;
-use nook_core::ui_settings::Keys;
 use nook_protocol::task::{Task, TaskId};
 
 use crate::keys::fill;
+use crate::ui_settings::Keys;
 
 /// What it does, in the list of the keys.
 pub(crate) const ABOUT: &str = "keep it from resuming";

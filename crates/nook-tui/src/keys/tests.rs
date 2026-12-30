@@ -3,7 +3,6 @@ use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
-use nook_core::ui_settings::{InUse, Look, Setting};
 use nook_protocol::protocol::Response;
 use nook_protocol::task::{Task, TaskState};
 
@@ -17,6 +16,7 @@ use crate::talk_to::TalkTo;
 use crate::terminal::Keyboard;
 use crate::theme::Scheme;
 use crate::ui::Does;
+use crate::ui_settings::{InUse, Look, Setting};
 
 use ratatui::crossterm::event::{Event, MediaKeyCode};
 use ratatui::layout::Position;

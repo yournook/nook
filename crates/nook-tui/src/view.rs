@@ -4,7 +4,6 @@
 use std::time::{Duration, SystemTime};
 
 use nook_client::clock::Now;
-use nook_core::ui_settings::KeyAction;
 use nook_protocol::task::Task;
 
 use crate::app::{App, Board, Bottom, Group, Layout, LeaveKey, Link};
@@ -22,6 +21,7 @@ use crate::space::{Space, Spaces};
 use crate::text::{fit, width};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::ui::{Area, Does, Hits, Ui};
+use crate::ui_settings::KeyAction;
 use crate::{
     agree_view, closed, dialog, form_view, help_view, lead_view, menu, new_project_view, notice,
     project_form_view, projects_view, talk, talk_view, usage,

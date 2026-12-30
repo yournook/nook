@@ -4,12 +4,17 @@ use std::io::{self, Write};
 use std::process::ExitCode;
 
 use anyhow::Context;
-use clap::Args;
 use nook_client::text::lines;
+use nook_core::config::home_settings;
 use nook_core::paths::NookDir;
-use nook_core::ui_settings::{InUse, Look, UI_FILE, check, look, move_over, old_place};
+use nook_tui::ui_settings::{InUse, Look, OldPlace, UI_FILE, check, look};
 
 use crate::status::table;
+
+use clap::Args;
+use move_over::move_over;
+
+mod move_over;
 
 /// Show the settings and the keys of the screen in use, and where each comes from.
 ///
@@ -73,3 +78,18 @@ fn checked(look: &Look) -> anyhow::Result<ExitCode> {
     }
     Ok(ExitCode::FAILURE)
 }
+
+/// Reads the settings in `~/.nook/nook.toml`.
+///
+/// # Errors
+///
+/// Fails if that file cannot be read or is not valid, also in another part of it.
+pub(crate) fn old_place(nook: &NookDir) -> OldPlace {
+    match home_settings(nook) {
+        Ok(settings) => Ok(settings.ui),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests;

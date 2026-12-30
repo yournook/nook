@@ -2,7 +2,6 @@
 //! started, as the details show them.
 
 use nook_client::clock::Now;
-use nook_core::ui_settings::{KeyAction, Keys};
 use nook_protocol::dependency::{Blocker, BlockerStatus};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::subscription::LiveTasks;
@@ -12,6 +11,7 @@ use super::{Details, Item, ItemId, Section, Show, Tone, section};
 use crate::card::{Standing, reason, title};
 use crate::keys::name;
 use crate::motion::Mark;
+use crate::ui_settings::{KeyAction, Keys};
 
 /// What `enter` or a click on an item opens.
 #[derive(Debug, PartialEq, Eq)]

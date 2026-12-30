@@ -6,7 +6,6 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use nook_client::text::one_line;
-use nook_core::ui_settings::{KeyAction, Keys};
 use nook_protocol::cause::{self, ActionKind, NeedsYou};
 use nook_protocol::status::TaskReport;
 use nook_protocol::subscription::LiveTasks;
@@ -21,6 +20,7 @@ use crate::reader::{Reading, Results};
 use crate::talk;
 use crate::theme::Hue;
 use crate::ui::{Area, Ui};
+use crate::ui_settings::{KeyAction, Keys};
 
 use ratatui::layout::Rect;
 

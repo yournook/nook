@@ -8,7 +8,6 @@
 
 use std::sync::LazyLock;
 
-use nook_core::ui_settings::{KeyAction, Keys};
 use nook_protocol::task::{Task, TaskState};
 use nook_protocol::transition::{Trigger, transitions};
 
@@ -16,6 +15,7 @@ use crate::card::has_other_commits;
 use crate::parts::Button;
 use crate::prompt_form;
 use crate::theme::Hue;
+use crate::ui_settings::{KeyAction, Keys};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Action {

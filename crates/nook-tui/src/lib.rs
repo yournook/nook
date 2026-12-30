@@ -84,6 +84,7 @@ mod then;
 mod trial;
 mod ui;
 mod ui_file;
+pub mod ui_settings;
 mod usage;
 mod view;
 mod waits;
@@ -96,7 +97,6 @@ use std::time::{Duration, Instant, SystemTime};
 use anyhow::{Context, bail};
 use nook_client::clock::TimeZone;
 use nook_client::{Address, Connection, TrialStopper};
-use nook_core::ui_settings::{self, Look, OldPlace};
 use nook_protocol::account::AccountList;
 use nook_protocol::config::Notify;
 use nook_protocol::paths::NookDir;
@@ -118,6 +118,7 @@ use crate::space::{Spaces, ToFollow};
 use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
 use crate::trial::Trials;
+use crate::ui_settings::{Look, OldPlace};
 
 /// How long the loop waits for a message before it draws again, so that the
 /// ages of the tasks move.
@@ -126,6 +127,10 @@ const TICK: Duration = Duration::from_secs(1);
 /// How long the UI has to end after a signal. It is more than the 2 s that
 /// crossterm waits for a terminal that does not tell what its keyboard can do.
 const LEAVE_WITHIN: Duration = Duration::from_secs(3);
+
+/// Reads the settings of the screen in `~/.nook/nook.toml`, for which everything else in that file
+/// has to be read too.
+pub type ReadOldPlace = fn(&NookDir) -> OldPlace;
 
 /// Everything that makes the UI do something.
 #[derive(Debug)]
@@ -161,7 +166,7 @@ enum Message {
 
 /// Shows the tasks of every project of `list` on the terminal until the user leaves. The
 /// tasks go on running. `address` says where their daemon is, and `nook` has the settings of
-/// this machine.
+/// this machine, the old ones of which `old_place` reads.
 ///
 /// It begins with the board of the project in whose repository the user is, or else with the
 /// one that was open last, of a project or a group, or else with that of the first
@@ -174,6 +179,7 @@ enum Message {
 /// ends. The terminal is restored in every case.
 pub fn run(
     nook: &NookDir,
+    old_place: ReadOldPlace,
     address: &Address,
     list: ProjectList,
     connection: Connection,
@@ -245,7 +251,7 @@ pub fn run(
     let look = ui_settings::look(nook);
     spawn("settings", &sender, {
         let (nook, look) = (nook.clone(), look.clone());
-        move |sender| ui_file::watch(&nook, look, &sender)
+        move |sender| ui_file::watch(&nook, old_place, look, &sender)
     });
     with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
@@ -277,7 +283,7 @@ pub fn run(
         );
         app.notifier = Notifier::new(Notify::default(), in_tmux);
         app.clipboard = Clipboard::new(in_tmux);
-        app.begin_with_settings(&look, ui_settings::old_place(nook));
+        app.begin_with_settings(&look, old_place(nook));
         event_loop(terminal, app, long, &receiver, (&asks, &todo), &followers)
     })
 }

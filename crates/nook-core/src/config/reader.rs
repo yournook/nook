@@ -9,6 +9,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use nook_protocol::limit;
+use nook_protocol::ui_settings::{Setting, TABLES};
 use nook_shell::{DefaultRule, Rule, Rules};
 use toml::{Table, Value};
 
@@ -17,7 +18,6 @@ use super::{
     Agent, ConfigFile, Gate, Kind, OnFail, PROMPT, Protect, RiskLevel, RiskRule, Sandbox, TASK,
 };
 use crate::room::size;
-use crate::ui_settings::{Setting, TABLES};
 use crate::update::Update;
 
 pub use nook_protocol::config::reader::*;

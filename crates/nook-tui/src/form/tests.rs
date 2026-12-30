@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use nook_core::ui_settings::Keys;
 use nook_protocol::cause::{Cause, CauseKind, NeedsYou};
 use nook_protocol::event::Verdict;
 use nook_protocol::event::{IssueOpened, NoteIssue};
@@ -29,6 +28,7 @@ use crate::parts::control;
 use crate::reader::{Read, Results};
 use crate::theme::Scheme;
 use crate::ui::Does;
+use crate::ui_settings::Keys;
 
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::Rect;

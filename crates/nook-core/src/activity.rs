@@ -11,10 +11,11 @@
 //! only at their end, so the time of the last operation that Nook heard of is kept too, see
 //! [`crate::operation`].
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
+use crate::task_log::{self, LogFiles, Step};
 use crate::turn::Waiting;
 
 pub use nook_protocol::activity::*;
@@ -89,7 +90,7 @@ impl Watch {
             }
             (watched.logs.clone(), watched.last_operation)
         };
-        Activity::of_logs(&logs?, last_operation)
+        of_logs(&logs?, last_operation)
     }
 
     fn watched(&self) -> MutexGuard<'_, Watched> {
@@ -217,6 +218,25 @@ fn is_from_terminal(bytes: &[u8]) -> bool {
     ];
     let is_answer = bytes.starts_with(b"\x1b[") && matches!(bytes.last(), Some(b'R' | b'n'));
     is_answer || known.iter().any(|start| bytes.starts_with(start))
+}
+
+/// The activity of the step that writes to the last log in `logs`, the directory of one run,
+/// if that is the agent or a gate. `last_operation` is that of the agent.
+pub(crate) fn of_logs(logs: &Path, last_operation: Option<SystemTime>) -> Option<Activity> {
+    let LogFiles {
+        step,
+        stdout,
+        stderr,
+    } = task_log::existing(logs).pop()?;
+    let printed = |path: &Path| {
+        let metadata = path.metadata().ok().filter(|file| file.len() > 0)?;
+        metadata.modified().ok()
+    };
+    (!matches!(step, Step::Setup | Step::Teardown)).then(|| Activity {
+        last_output: printed(&stdout).max(printed(&stderr)),
+        last_operation: last_operation.filter(|_| step == Step::Agent),
+        waits_for_user: false,
+    })
 }
 
 #[cfg(test)]

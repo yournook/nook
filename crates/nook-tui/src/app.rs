@@ -6,7 +6,6 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
 use nook_client::clock::{Now, TimeZone};
-use nook_core::ui_settings::{InUse, KeyAction, Keys, Said, Setting, Window};
 use nook_protocol::account::AccountList;
 use nook_protocol::config::Kind;
 use nook_protocol::event::Event;
@@ -50,6 +49,7 @@ use crate::theme::{Hue, Theme};
 use crate::then::with_needed;
 use crate::trial;
 use crate::ui::Hits;
+use crate::ui_settings::{InUse, KeyAction, Keys, Said, Setting, Window};
 
 use ratatui::layout::Position;
 

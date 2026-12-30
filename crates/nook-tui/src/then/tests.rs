@@ -1,7 +1,6 @@
 use std::sync::LazyLock;
 use std::time::Instant;
 
-use nook_core::ui_settings::{InUse, Look};
 use nook_protocol::cause::{Action as Helps, CauseKind};
 use nook_protocol::config::OnFail;
 use nook_protocol::event::{Event, PushFailed, RecordedEvent, StartFailed, StateChanged};
@@ -21,6 +20,7 @@ use crate::reader::{Read, Results};
 use crate::session::What;
 use crate::theme::Scheme;
 use crate::ui::Does;
+use crate::ui_settings::{InUse, Look};
 use crate::{TICK, patience};
 
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};

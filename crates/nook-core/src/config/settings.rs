@@ -5,6 +5,7 @@ use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use nook_protocol::ui_settings::Setting;
 use nook_shell::Rules;
 use toml::Table;
 
@@ -14,7 +15,6 @@ use super::{
     Worktree, file_issue, invalid,
 };
 use crate::Error;
-use crate::ui_settings::Setting;
 use crate::update::Update;
 
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
@@ -45,9 +45,9 @@ pub struct Settings {
     pub(super) worktree: WorktreeSettings,
     pub(super) env: BTreeMap<String, String>,
     /// The settings of the screen that are still in this file, which is their
-    /// [old place](crate::ui_settings). They are about the person and not about a project, so
+    /// [old place](nook_protocol::ui_settings). They are about the person and not about a project, so
     /// they are not part of a [`Config`].
-    pub(crate) ui: BTreeMap<Setting, bool>,
+    pub ui: BTreeMap<Setting, bool>,
     /// Whether nook asks for a newer version. It is about the person, too.
     pub update: Update,
 }

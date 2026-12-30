@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use nook_core::ui_settings::{KeyAction, Look};
 use nook_protocol::project::ProjectName;
 use nook_protocol::task::TaskState;
 
@@ -10,6 +9,7 @@ use crate::input::LETTER_HINT;
 use crate::parts::control;
 use crate::theme::Scheme;
 use crate::ui::Does;
+use crate::ui_settings::{KeyAction, Look};
 
 use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
 

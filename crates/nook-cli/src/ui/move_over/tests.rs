@@ -4,10 +4,10 @@ use std::fs::{self, Permissions};
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
 use std::path::PathBuf;
 
+use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
 
 use super::{Found, Move, OLD_FILE, Plan, loses_nothing, move_over, take_out};
-use crate::paths::NookDir;
 
 const OLD: &str = "\
 # For every project

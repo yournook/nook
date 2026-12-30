@@ -91,12 +91,13 @@ fn a_function_without_a_test_needs_review_and_one_with_a_test_passes() {
 }
 
 /// The packages whose tests `scripts/mutants.sh` runs.
-const PACKAGES: [&str; 9] = [
+const PACKAGES: [&str; 10] = [
     "nook-agent",
     "nook-cli",
     "nook-client",
     "nook-core",
     "nook-presets",
+    "nook-protocol",
     "nook-shell",
     "nook-test-reader",
     "nook-test-support",

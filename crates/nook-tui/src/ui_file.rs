@@ -5,14 +5,15 @@ use std::sync::mpsc::Sender;
 use std::thread;
 use std::time::Duration;
 
-use nook_core::ui_settings::{InUse, Look, OldPlace, Said, Setting, UI_FILE, look, old_place};
 use nook_protocol::config::Notify;
 use nook_protocol::paths::NookDir;
 use nook_protocol::text::one_line;
 
 use crate::Message;
+use crate::ReadOldPlace;
 use crate::app::{App, Bottom};
 use crate::keys::label;
+use crate::ui_settings::{InUse, Look, OldPlace, Said, Setting, UI_FILE, look};
 
 /// How long it is from one look at the file to the next.
 const PAUSE: Duration = Duration::from_millis(500);
@@ -43,7 +44,7 @@ impl Watch {
 }
 
 /// Tells `sender` each change of the file after `told`, until the UI is gone.
-pub(crate) fn watch(nook: &NookDir, told: Look, sender: &Sender<Message>) {
+pub(crate) fn watch(nook: &NookDir, old_place: ReadOldPlace, told: Look, sender: &Sender<Message>) {
     let last = told.clone();
     let mut watch = Watch { told, last };
     loop {

@@ -1,6 +1,5 @@
 //! The list of everything that can be done on the screen, with its keys.
 
-use nook_core::ui_settings::{KeyAction, Keys};
 use nook_protocol::task::Task;
 
 use crate::action::Action;
@@ -17,6 +16,7 @@ use crate::terminal::Keyboard;
 use crate::text::fit;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
+use crate::ui_settings::{KeyAction, Keys};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -626,7 +626,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
 pub(crate) mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use nook_core::ui_settings::KeyAction;
+    use crate::ui_settings::KeyAction;
     use nook_protocol::config::OnFail;
     use nook_protocol::task::{Task, TaskId, TaskState};
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};

@@ -2,9 +2,6 @@
 //! person.
 
 use nook_client::text::one_line;
-use nook_core::ui_settings::KeyAction;
-use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::Rect;
 
 use crate::agree::{AgreeDialog, Opened, State, Waiting, waiting};
 use crate::app::{App, Bottom};
@@ -14,6 +11,10 @@ use crate::form_view::{WIDTH, centered};
 use crate::parts::{Button, columns, scrolled};
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
+use crate::ui_settings::KeyAction;
+
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
 
 /// The rows on the screen that the dialog leaves free: the first one, the one for a
 /// message, and the last one.

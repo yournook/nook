@@ -1,14 +1,14 @@
 //! The help: what the words, the marks, and the keys of the UI mean, in topics.
 
-use nook_core::ui_settings::{KeyAction, Keys};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Then, Want};
 use crate::input::LETTER_HINT;
 use crate::keys::has;
 use crate::terminal::Keyboard;
 use crate::theme::Hue;
+use crate::ui_settings::{KeyAction, Keys};
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// Where the documentation is. It is on GitHub until the website has pages of its own.
 const DOCS: &str = "https://github.com/yournook/nook/blob/main/docs/";

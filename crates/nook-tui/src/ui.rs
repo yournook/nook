@@ -1,7 +1,6 @@
 //! What the screens are drawn with: areas that are cut into parts, and one handle that draws
 //! a part and notes what a click or the wheel does there.
 
-use nook_core::ui_settings::KeyAction;
 use nook_protocol::protocol::GroupId;
 use nook_protocol::pull_request::MergeMethod;
 use nook_protocol::queue::Priority;
@@ -18,6 +17,7 @@ use crate::project_group::{Card, Entry};
 use crate::select::Place;
 use crate::text::{fit, wrap};
 use crate::theme::{Hue, Theme};
+use crate::ui_settings::KeyAction;
 
 use ratatui::crossterm::event::KeyEvent;
 use ratatui::layout::{Margin, Position, Rect};

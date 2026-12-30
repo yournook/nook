@@ -15,6 +15,6 @@ pub fn open(daemon: &Address) -> anyhow::Result<ExitCode> {
     // A directory that was deleted has no path, and the board does not need one.
     let dir = host::dir_there(daemon, &mut connection).ok();
     let projects = connection.projects(dir)?;
-    nook_tui::run(&nook, daemon, projects, connection)?;
+    nook_tui::run(&nook, crate::ui::old_place, daemon, projects, connection)?;
     Ok(ExitCode::SUCCESS)
 }

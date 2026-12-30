@@ -200,7 +200,7 @@ fn the_script_leaves_nothing_behind_and_exits_like_cargo_mutants() {
     };
     let expected = format!(" {kills}{left_out}--shard 0/2");
     assert!(arguments.ends_with(&expected), "{arguments}");
-    let tests = " --test-package nook-agent,nook-cli,nook-client,nook-core,nook-presets,nook-shell,nook-test-reader,nook-test-support,nook-tui \
+    let tests = " --test-package nook-agent,nook-cli,nook-client,nook-core,nook-presets,nook-protocol,nook-shell,nook-test-reader,nook-test-support,nook-tui \
          --minimum-test-timeout 900 ";
     assert!(arguments.contains(tests), "{arguments}");
     assert!(
@@ -270,7 +270,7 @@ fn cargo_calls(arguments: &[&str], code: i32) -> (Option<i32>, String, Vec<Strin
 
 /// How the tests run for a mutant, except for `--max-fail`.
 const NEXTEST: &str = "nextest run --package=nook-agent --package=nook-cli --package=nook-client \
-     --package=nook-core --package=nook-presets --package=nook-shell --package=nook-test-reader \
+     --package=nook-core --package=nook-presets --package=nook-protocol --package=nook-shell --package=nook-test-reader \
      --package=nook-test-support --package=nook-tui --config-file=";
 
 #[test]

@@ -3,7 +3,6 @@
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
-use nook_core::ui_settings::{KeyAction, Keys, Window};
 use nook_protocol::pull_request::{PullRequestState, PullRequestUnreachable};
 use nook_protocol::task::Task;
 use nook_protocol::task::TaskState;
@@ -24,6 +23,7 @@ use crate::text::{fit, fit_end, wrap_between_words};
 use crate::theme::{Hue, Theme};
 use crate::then::Then;
 use crate::ui::{Area, Does, Ui};
+use crate::ui_settings::{KeyAction, Keys, Window};
 use crate::view::more;
 
 use ratatui::layout::Rect;

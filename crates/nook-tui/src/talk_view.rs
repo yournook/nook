@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use nook_client::clock::Now;
 use nook_core::task::Task;
-use ratatui::crossterm::event::KeyCode;
+use nook_core::ui_settings::{KeyAction, Window};
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use vt100::{Cell, Screen};
@@ -16,6 +16,7 @@ use crate::card::Standing;
 use crate::details::Status;
 use crate::dialog::{Head, frame_in, pager_rows, pane_border, still_in, window};
 use crate::form::Known;
+use crate::keys::{Press, after_typing, goes_on, moving};
 use crate::motion::Mark;
 use crate::parts::{Button, control};
 use crate::reach;
@@ -82,19 +83,16 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
         None
     } else {
         let has_the_keys = changes.is_some() && part == Part::Terminal;
+        let types = goes_on(&app.settings.keys().on(Window::Talk));
+        let title = title_of(talk, &types);
         let selection = app.selection.as_mut();
-        draw_terminal(
-            &mut ui.within(body),
-            terminal,
-            talk,
-            selection,
-            has_the_keys,
-        )
+        let ui = &mut ui.within(body);
+        draw_terminal(ui, terminal, &title, talk, selection, has_the_keys)
     };
     // A frame without a body has its status in the last row.
     if frame.height > 4 && !matches!(app.bottom, Bottom::Command(_)) {
         let (all, moves) = keys_of(app, overview, part);
-        ui.hints(last, &all, moves);
+        ui.hints(last, &all, &moves);
     }
     if let (Some(area), Some(talk)) = (changes, &mut app.talk) {
         let is_chosen = part == Part::Changes;
@@ -113,22 +111,28 @@ fn beside(area: Rect) -> (Rect, Rect) {
     (terminal, changes)
 }
 
+/// What is said over the terminal, in which the key `types` begins to type.
+fn title_of(talk: &Talk, types: &str) -> String {
+    let title = match talk.phase {
+        Phase::Waiting => "the agent has not started",
+        _ if talk.lost.is_some() => "no way to the agent, trying again",
+        Phase::Typing | Phase::Finishing => "the terminal of the agent",
+        Phase::Beside => return format!("the terminal of the agent, {types} to type"),
+        Phase::Ended => "the conversation has ended",
+    };
+    title.to_owned()
+}
+
 /// Draws the terminal of the agent. Returns where its cursor is, if the user types.
 fn draw_terminal(
     ui: &mut Ui<'_>,
     area: Rect,
+    title: &str,
     talk: &Talk,
     selection: Option<&mut Selection>,
     has_the_keys: bool,
 ) -> Option<(u16, u16)> {
     let theme = ui.theme();
-    let title = match talk.phase {
-        Phase::Waiting => "the agent has not started",
-        _ if talk.lost.is_some() => "no way to the agent, trying again",
-        Phase::Typing | Phase::Finishing => "the terminal of the agent",
-        Phase::Beside => "the terminal of the agent, i to type",
-        Phase::Ended => "the conversation has ended",
-    };
     let is_typing = talk.phase == Phase::Typing;
     let line = if is_typing {
         (&THICK, theme.edge(Hue::Mauve))
@@ -202,9 +206,11 @@ fn draw_changes(
 /// Where the conversation stands, in which color, and what the user can say about it.
 fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Button>) {
     let next = "next: the gates";
+    let keys = &app.settings.keys().on(Window::Talk);
     let of_task = || {
         let details = app.details.as_ref();
-        details.map(|details| Status::of(overview, details, &app.spaces.shown().looked, now))
+        let looked = &app.spaces.shown().looked;
+        details.map(|details| Status::of(overview, details, looked, now, keys))
     };
     let talk = app.talk.as_ref();
     // The task is still Running until the changes are committed.
@@ -221,19 +227,16 @@ fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Butt
         return (status, Standing::of(overview).hue, None);
     };
     let is_decided = app.is_decided(overview);
-    let button = |key, label: [&'static str; 2], name: &'static str| {
-        Button::new(
-            KeyCode::Char(key),
-            label[usize::from(talk.phase == Phase::Typing)],
-            name,
-        )
+    let button = |action, name: &'static str| {
+        let label = after_typing(keys, action, talk.phase == Phase::Typing);
+        Button::new(Press::Do(action), label, name)
     };
     let (mark, name, more, hue, button) = if ends {
         let more = "its changes are committed, and then the gates run";
         let name = "the session ends";
         (Mark::Runs, name, more.to_owned(), Hue::Mauve, None)
     } else if is_decided {
-        let button = button('f', ["f", "ctrl+g f"], END);
+        let button = button(KeyAction::Finish, END);
         let more = match talk.changed() {
             Some(files) => changed(files),
             None => String::new(),
@@ -241,7 +244,7 @@ fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Butt
         let mark = Mark::Still("✓");
         (mark, "decided", more, Hue::Green, Some(button))
     } else {
-        let button = button('a', ["a", "ctrl+g a"], "it is decided");
+        let button = button(KeyAction::Decided, "it is decided");
         if talk.works(now.at) {
             let more = String::new();
             (Mark::Runs, "working", more, Hue::Mauve, Some(button))
@@ -272,37 +275,39 @@ fn changed(files: u64) -> String {
 }
 
 /// What can be done now, and the keys that only move.
-fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, &'static str) {
+fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, String) {
     let talk = app.talk.as_ref().filter(|talk| talk.is_open());
     if talk.is_some_and(|talk| talk.phase == Phase::Typing) {
         let all = vec![
             Button::new(control('g'), "ctrl+g", "stop typing"),
-            Button::new(KeyCode::Char('f'), "type /exit", END),
+            Button::new(Press::Do(KeyAction::Finish), "type /exit", END),
         ];
         let others = match app.layout {
             Layout::Columns => "other keys go to the agent",
             // 80 columns have no room for more.
             Layout::List => "keys go to the agent",
         };
-        return (all, others);
+        return (all, others.to_owned());
     }
-    let mut all = vec![Button::new(KeyCode::Char(' '), "space", "keys")];
+    let keys = &app.settings.keys().on(Window::Talk);
+    let mut all = vec![Button::of(keys, KeyAction::Menu, "keys")];
     if talk.is_some() {
         all.extend([
-            Button::new(KeyCode::Char('i'), "i", "type"),
-            Button::new(KeyCode::Char('f'), "f", END),
+            Button::of(keys, KeyAction::Talk, "type"),
+            Button::of(keys, KeyAction::Finish, END),
         ]);
     }
-    all.push(Button::new(KeyCode::Char('q'), "q", "back"));
+    all.push(Button::of(keys, KeyAction::Back, "back"));
     let other = part.other().name();
-    let moves = match app.layout {
-        Layout::Columns if part == Part::Terminal => "j k scroll the terminal",
-        Layout::Columns => "j k scroll the changes",
-        Layout::List => "j k scroll",
+    let scroll = match app.layout {
+        Layout::Columns if part == Part::Terminal => "scroll the terminal",
+        Layout::Columns => "scroll the changes",
+        Layout::List => "scroll",
     };
-    all.push(Button::new(KeyCode::Char('d'), "d", other));
-    let start = talk::button(overview).filter(|_| app.offers_a_start(overview));
-    all.extend(buttons_with(start, overview, &app.offers(overview)));
+    let moves = moving(keys, [KeyAction::Down, KeyAction::Up], scroll);
+    all.push(Button::of(keys, KeyAction::OtherPart, other));
+    let start = talk::button(overview, keys).filter(|_| app.offers_a_start(overview));
+    all.extend(buttons_with(start, overview, &app.offers(overview), keys));
     (all, moves)
 }
 

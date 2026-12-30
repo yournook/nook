@@ -1,22 +1,17 @@
-//! Who `i` talks to on the board: it waits for one more key, and the last row names them.
+//! Who can be talked to from the board. `talk` waits there for [one more key](crate::second_key),
+//! and the last row names them.
 
 use nook_core::project::ProjectName;
 use nook_core::protocol::{GroupId, LeadKey};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
-use ratatui::layout::Rect;
+use nook_core::ui_settings::{KeyAction, Screen};
 
 use crate::app::{App, Bottom};
-use crate::input::LETTER_HINT;
+use crate::keys::Press;
 use crate::parts::Button;
 use crate::project_group::{Card, Entry};
 use crate::text::{fit, width};
-use crate::theme::Hue;
-use crate::ui::{Area, Does, Ui};
 
-/// What is before the names.
-const ASKS: &str = " talk to ";
-
-/// Who is there to talk to, since `i` was pressed. What is chosen on the board can change
+/// Who is there to talk to, since the first key was pressed. What is chosen on the board can change
 /// meanwhile, but the keys stay with those that the row names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TalkTo {
@@ -28,11 +23,29 @@ pub(crate) struct TalkTo {
     group: Option<GroupId>,
 }
 
+impl TalkTo {
+    /// Whether the one that `action` talks to is one of `to`. `None` if it is another action.
+    pub(crate) fn has(to: Option<&Self>, action: KeyAction) -> Option<bool> {
+        Some(match action {
+            KeyAction::TalkToTask => to.is_some_and(|to| to.card.is_some()),
+            KeyAction::TalkToProject => to.is_some_and(|to| to.project.is_some()),
+            KeyAction::TalkToGroup => to.is_some_and(|to| to.group.is_some()),
+            _ => return None,
+        })
+    }
+}
+
 impl Bottom {
     /// Whether the last row waits for what the user types there, so that nothing else may take
     /// its place.
     pub(crate) fn asks(&self) -> bool {
-        matches!(self, Self::Find(_) | Self::Command(_) | Self::TalkTo(_))
+        self.has_field() || matches!(self, Self::Waits(_))
+    }
+
+    /// Whether the user writes text there. A field closes with what it is for. A first key goes on
+    /// waiting then, so that the second one does not do something else alone.
+    pub(crate) fn has_field(&self) -> bool {
+        matches!(self, Self::Find(_) | Self::Command(_))
     }
 }
 
@@ -45,8 +58,8 @@ fn share(first: usize, second: usize, room: usize) -> (usize, usize) {
 }
 
 impl App {
-    /// `i` on the board asks who it is for.
-    pub(crate) fn ask_who_to_talk_to(&mut self) {
+    /// Who can be talked to from the board now.
+    pub(crate) fn who_is_there(&self) -> TalkTo {
         let card = self.spaces.selected();
         let shown = self.spaces.shown_group().map(|group| group.id.clone());
         let project = match (card, &shown) {
@@ -57,47 +70,47 @@ impl App {
         };
         let of_project = project.as_ref().and_then(|it| self.spaces.group_of(it));
         let group = shown.or_else(|| of_project.map(|group| group.id.clone()));
-        self.bottom = Bottom::TalkTo(TalkTo {
+        TalkTo {
             card,
             project,
             group,
-        });
+        }
     }
 
-    /// Does what `key` does after `i`. One that names nobody only takes the question back.
-    pub(crate) fn talk_to_key(&mut self, to: TalkTo, key: KeyEvent) {
-        match (key.code, to) {
+    /// Does `action`, which is one of the three that talk to one of `to`. Says so if that is
+    /// nobody.
+    pub(crate) fn talk_to(&mut self, to: TalkTo, action: KeyAction) {
+        let nobody = match (action, to) {
             (
-                KeyCode::Char('t'),
+                KeyAction::TalkToProject,
+                TalkTo {
+                    project: Some(project),
+                    ..
+                },
+            ) => return self.open_lead(LeadKey::Project(project)),
+            (
+                KeyAction::TalkToGroup,
+                TalkTo {
+                    group: Some(group), ..
+                },
+            ) => return self.open_lead(LeadKey::Group(group)),
+            (KeyAction::TalkToProject, _) => "No project is chosen here.".to_owned(),
+            (KeyAction::TalkToGroup, _) => "This project is in no group.".to_owned(),
+            (
+                _,
                 TalkTo {
                     card: Some(card), ..
                 },
             ) => {
                 if self.spaces.find(card).is_some() {
                     self.choose(card);
-                    self.talk_to_current();
-                } else {
-                    self.bottom = Bottom::Wrong(format!("Task {} is gone.", card.task));
+                    return self.talk_to_current();
                 }
+                format!("Task {} is gone.", card.task)
             }
-            (
-                KeyCode::Char('p'),
-                TalkTo {
-                    project: Some(project),
-                    ..
-                },
-            ) => self.open_lead(LeadKey::Project(project)),
-            (
-                KeyCode::Char('g'),
-                TalkTo {
-                    group: Some(group), ..
-                },
-            ) => self.open_lead(LeadKey::Group(group)),
-            (KeyCode::Char(char), _) if !char.is_ascii() => {
-                self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
-            }
-            _ => {}
-        }
+            _ => "There is no task here.".to_owned(),
+        };
+        self.bottom = Bottom::Wrong(nobody);
     }
 
     /// What is called by `entry`: the label of a project or the name of a group, if it is there.
@@ -110,53 +123,78 @@ impl App {
         }
     }
 
-    /// Who can be talked to, in `room` columns. `esc` always has its place.
-    fn buttons_to_talk(&self, to: &TalkTo, room: u16) -> Vec<Button> {
-        let task = to.card.map(|card| {
-            let name = format!("task {}", card.task);
-            Button::new(KeyCode::Char('t'), "t", name)
-        });
-        let cancel = Button::new(KeyCode::Esc, "esc", "cancel");
+    /// The entries of the list of keys for who can be talked to from the board and not with a key
+    /// after `talk`, which has an entry of its own: what does it, and its name.
+    pub(crate) fn talks_without_asking(&self) -> Vec<(KeyAction, String)> {
+        let keys = self.settings.keys();
+        let after = { keys.of(KeyAction::Talk).iter() }
+            .flat_map(|talk| self.after(Screen::Board, talk.first))
+            .map(|(_, action)| action)
+            .collect::<Vec<_>>();
+        let to = self.who_is_there();
+        let task = to.card.map(|card| format!("task {}", card.task));
+        let [project, group] = self.leads_of(&to);
+        let lead = |name: String| format!("the lead of {name}");
+        let all = [
+            (KeyAction::TalkToTask, task),
+            (KeyAction::TalkToProject, project.map(lead)),
+            (KeyAction::TalkToGroup, group.map(lead)),
+        ];
+        { all.into_iter() }
+            .filter(|(action, _)| !after.contains(action))
+            .filter_map(|(action, whom)| Some((action, format!("talk to {}", whom?))))
+            .collect()
+    }
+
+    /// The names of the project and of the group of `to`.
+    fn leads_of(&self, to: &TalkTo) -> [Option<String>; 2] {
         let project = to.project.clone().map(Entry::Project);
         let group = to.group.clone().map(Entry::Group);
-        let names = [project, group].map(|entry| self.name_of(&entry?));
-        let lead = |key, label, name: &str| {
-            Button::new(KeyCode::Char(key), label, format!("lead of {name}"))
+        [project, group].map(|entry| self.name_of(&entry?))
+    }
+
+    /// Who of `to` can be talked to, in `room` columns beside the button `cancel`. `label` gives the
+    /// key of each that has one now. Those without one are there only if `has_all`.
+    pub(crate) fn buttons_to_talk(
+        &self,
+        to: &TalkTo,
+        has_all: bool,
+        label: impl Fn(KeyAction) -> Option<String>,
+        room: u16,
+        cancel: &Button,
+    ) -> Vec<Button> {
+        let button = |action, name: String| {
+            let label = label(action).or_else(|| has_all.then(String::new))?;
+            Some(Button::new(Press::Do(action), label, name))
         };
+        let lead = |action, name: &str| button(action, format!("lead of {name}"));
+        let task = to.card.map(|card| format!("task {}", card.task));
+        let task = task.and_then(|name| button(KeyAction::TalkToTask, name));
+        let [project, group] = self.leads_of(to);
+        let names = [
+            (KeyAction::TalkToProject, project),
+            (KeyAction::TalkToGroup, group),
+        ]
+        .map(|(action, name)| Some((action, name?, lead(action, "")?)));
         // Each has an empty cell after it.
-        let mut taken = { task.iter().chain([&cancel]) }
+        let around = names.iter().flatten().map(|(.., empty)| empty);
+        let taken = { task.iter().chain([cancel]).chain(around) }
             .map(|button| usize::from(button.width()) + 1)
             .sum::<usize>();
-        let around = usize::from(lead('p', "p", "").width()) + 1;
-        taken += around * names.iter().flatten().count();
-        let widths = [&names[0], &names[1]].map(|name| name.as_deref().map_or(0, width));
+        let widths = [&names[0], &names[1]].map(|it| it.as_ref().map_or(0, |it| width(&it.1)));
         let rooms = share(
             widths[0],
             widths[1],
             usize::from(room).saturating_sub(taken),
         );
         let mut all = Vec::from_iter(task);
-        if let Some(name) = &names[0] {
-            all.push(lead('p', "p", &fit(name, rooms.0)));
+        for (it, room) in names.iter().zip([rooms.0, rooms.1]) {
+            all.extend(
+                it.as_ref()
+                    .and_then(|(action, name, _)| lead(*action, &fit(name, room))),
+            );
         }
-        if let Some(name) = &names[1] {
-            all.push(lead('g', "g", &fit(name, rooms.1)));
-        }
-        all.push(cancel);
         all
-    }
-
-    /// Draws in `row` who can be talked to.
-    pub(crate) fn draw_who_to_talk_to(&self, to: &TalkTo, ui: &mut Ui<'_>, mut row: Rect) {
-        ui.fill(row, Hue::Panel);
-        // A click beside the names takes the question back.
-        ui.hits.push((row, Does::Nothing));
-        let style = ui.theme().fg(Hue::Dim);
-        ui.put_next(&mut row, ASKS, style);
-        row.take_left(1);
-        // The empty cell after the last one can hang over the edge.
-        let all = self.buttons_to_talk(to, row.width + 1);
-        ui.buttons(row, &all);
     }
 }
 

@@ -209,16 +209,10 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
                     return (shown, true);
                 }
             }
-            let can_open = url.starts_with(GITHUB);
-            let how = if can_open {
-                // With the keys in the text, it goes to the next reason.
-                "\n\nenter in the list opens it in the browser."
-            } else {
-                ""
-            };
-            let text = format!("It is on this page:\n\n{}{how}", one_line(url));
+            let text = format!("It is on this page:\n\n{}", one_line(url));
             let (item, is_shown) = says("page of the check".to_owned(), text);
-            let page = can_open.then(|| url.clone());
+            // How to open it is said where the keys in use are known.
+            let page = url.starts_with(GITHUB).then(|| url.clone());
             (Item { page, ..item }, is_shown)
         }
         Place::Worktree { path } => {

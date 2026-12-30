@@ -87,21 +87,22 @@ fn a_line_that_is_wrong_is_named_and_left_out_and_the_others_count() {
     let file = "\
         [keys]\napprove = \"x\"\n\
         [notify]\nsound = 1\nvolume = 3\ndesktop = false\n\
-        [tui.notify]\nsound = false\n\
+        [tui.notfy]\nsound = false\n\
         [gui.keys]\nnew = \"cmd+n\"\n\
         [colors]\n\
         [[clipboard]]\ncopy = false\n\
         [screen]\nhints = false\n";
     let expected = [
-        "~/.nook/ui.toml, line 1: keys: the keys cannot be changed yet",
+        "~/.nook/ui.toml, line 2: keys.approve: unknown name, expected one of: board, details, \
+         closed, talk, lead, projects",
         "~/.nook/ui.toml, line 4: notify.sound: expected a boolean, found integer",
         "~/.nook/ui.toml, line 5: notify.volume: unknown name, expected one of: desktop, sound",
-        "~/.nook/ui.toml, line 7: tui: a setting for only the terminal UI or only the GUI is not \
-         possible yet",
-        "~/.nook/ui.toml, line 9: gui: a setting for only the terminal UI or only the GUI is not \
-         possible yet",
+        "~/.nook/ui.toml, line 7: tui.notfy: unknown name, expected one of: notify, clipboard, \
+         screen, keys",
+        "~/.nook/ui.toml, line 10: gui.keys.new: unknown name, expected one of: board, details, \
+         closed, talk, lead, projects",
         "~/.nook/ui.toml, line 11: colors: unknown name, expected one of: notify, clipboard, \
-         screen",
+         screen, keys, tui, gui",
         "~/.nook/ui.toml, line 12: clipboard: expected a table, found array",
     ];
     assert_eq!(problems(file), expected);
@@ -225,9 +226,9 @@ fn a_setting_without_a_line_stays_while_the_file_has_a_mistake_and_the_others_ch
         let said = settings.change(&text("[clipboard]\ncopy = false\n"), old(&[]));
         assert_eq!(said.took, [(Sound, true)], "{sound}");
     }
-    // What is not possible yet is no mistake, so a setting can still go.
-    let mut settings = begin("[notify]\nsound = false\n[keys]\n");
-    let said = settings.change(&text("[keys]\n[tui.keys]\n"), old(&[]));
+    // A mistake in the keys is not about a setting, which can still go.
+    let mut settings = begin("[notify]\nsound = false\n");
+    let said = settings.change(&text("[keys.board]\naprove = \"x\"\n"), old(&[]));
     assert_eq!(said.took, [(Sound, true)]);
 
     // Somebody moves one by hand and mistypes it. A default has no line that could be mistyped.
@@ -242,6 +243,104 @@ fn a_setting_without_a_line_stays_while_the_file_has_a_mistake_and_the_others_ch
     assert_eq!((said.took, said.is_right_again), (vec![(Copy, true)], true));
 }
 
+/// `docs/terminal-ui/settings.md#for-only-one-of-the-two`
+#[test]
+fn a_value_for_the_terminal_ui_alone_wins_and_one_for_the_gui_is_only_checked() {
+    let common = "[notify]\nsound = false\ndesktop = false\n[screen]\nhints = true\n";
+    let own = "[tui.notify]\nsound = true\n[tui.screen]\nhints = false\n[tui.clipboard]\n\
+               copy = false\n";
+    let gui = "[gui.notify]\nsound = true\n[gui.clipboard]\ncopy = true\n[gui.screen]\n\
+               motion = false\n";
+    // Which table comes first in the file says nothing about who wins.
+    for file in [[common, own, gui].concat(), [gui, own, common].concat()] {
+        assert_eq!(problems(&file), [""; 0]);
+        // The old place is for both, so it counts only without any line.
+        let (settings, _) = InUse::begin(&text(&file), old(&[(Sound, false), (Motion, false)]));
+        assert_eq!(off(&settings), [Desktop, Copy, Motion, Hints], "{file}");
+    }
+    // Where it comes from is its own line.
+    let sources = sources(&begin(&[common, own].concat()));
+    let line = |setting, line| format!("{setting}: ~/.nook/ui.toml, line {line}");
+    assert_eq!(sources[Sound as usize], line("notify.sound = true", 7));
+    assert_eq!(sources[Desktop as usize], line("notify.desktop = false", 3));
+
+    let wrong = "\
+        [tui.notify]\nsound = 1\nvolume = 2\n\
+        [tui]\nscreen = 3\n\
+        [gui.screen]\nhint = true\nmotion = \"no\"\n\
+        [gui.colors]\n";
+    assert_eq!(
+        problems(wrong),
+        [
+            "~/.nook/ui.toml, line 2: tui.notify.sound: expected a boolean, found integer",
+            "~/.nook/ui.toml, line 3: tui.notify.volume: unknown name, expected one of: desktop, \
+             sound",
+            "~/.nook/ui.toml, line 5: tui.screen: expected a table, found integer",
+            "~/.nook/ui.toml, line 7: gui.screen.hint: unknown name, expected one of: motion, \
+             hints",
+            "~/.nook/ui.toml, line 8: gui.screen.motion: expected a boolean, found string",
+            "~/.nook/ui.toml, line 9: gui.colors: unknown name, expected one of: notify, \
+             clipboard, screen, keys",
+        ]
+    );
+}
+
+#[test]
+fn the_examples_of_the_documentation_can_be_used() {
+    let page = include_str!("../../../../docs/terminal-ui/settings.md");
+    let examples = page.split("```toml\n").skip(1);
+    let used: Vec<_> = examples
+        .map(|after| after.split("```").next().unwrap())
+        .map(|example| {
+            assert_eq!(problems(example), [""; 0], "{example}");
+            off(&begin(example)).len()
+        })
+        .collect();
+    // All defaults, and a bell that only the terminal UI rings.
+    assert_eq!(used, [0, 0]);
+    let example = page.rsplit("```toml\n").next().unwrap();
+    let common = example.split("[tui.").next().unwrap();
+    assert_eq!(off(&begin(common)), [Sound]);
+}
+
+/// `docs/terminal-ui/settings.md#for-only-one-of-the-two`
+#[test]
+fn a_mistake_in_the_line_for_the_terminal_ui_alone_leaves_what_it_had() {
+    let common = "[notify]\nsound = true\n";
+    let own = "[tui.notify]\nsound = false\n";
+    for mistake in [
+        "[tui.notify]\nsound = 0\n",
+        "[tui.notify]\nsuond = false\n",
+        "[tiu.notify]\nsound = false\n",
+    ] {
+        let mut settings = begin(&[common, own].concat());
+        for _ in 0..2 {
+            let said = settings.change(&text(&[common, mistake].concat()), old(&[]));
+            assert_eq!((said.took, said.wrong.len()), (vec![], 1), "{mistake}");
+            assert_eq!(off(&settings), [Sound], "{mistake}");
+        }
+        // At the start, nobody knows what it had.
+        assert_eq!(off(&begin(&[common, mistake].concat())), [], "{mistake}");
+        // Without the line and without a mistake, the one for both counts.
+        let said = settings.change(&text(common), old(&[]));
+        assert_eq!(said.took, [(Sound, true)], "{mistake}");
+        // It is that line now, which a mistake elsewhere does not hold.
+        let other = "[notify]\nsound = false\nvolume = 1\n";
+        let said = settings.change(&text(other), old(&[]));
+        assert_eq!(said.took, [(Sound, false)], "{mistake}");
+    }
+    // A mistake in a table for both is about no line for the terminal UI alone.
+    for mistake in ["[screen]\nmotoin = false\n", "[clipboard]\ncopy = 0\n"] {
+        let mut settings = begin(own);
+        let said = settings.change(&text(&[common, mistake].concat()), old(&[]));
+        assert_eq!(said.took, [(Sound, true)], "{mistake}");
+    }
+    // One for the GUI holds nothing here.
+    let mut settings = begin(own);
+    let said = settings.change(&text("[gui.notify]\nsuond = false\n"), old(&[]));
+    assert_eq!(said.took, [(Sound, true)]);
+}
+
 #[test]
 fn what_nobody_has_heard_is_said_together_with_what_comes_next() {
     let of_the_file = |line| format!("~/.nook/ui.toml, line {line}: wrong");
@@ -249,12 +348,12 @@ fn what_nobody_has_heard_is_said_together_with_what_comes_next() {
     let first = Said {
         took: vec![(Sound, false), (Copy, false)],
         wrong: vec![of_the_file(1), of_the_old_place.clone()],
-        is_right_again: false,
+        ..Said::default()
     };
     let next = Said {
         took: vec![(Sound, true), (Motion, false)],
         wrong: vec![of_the_file(2)],
-        is_right_again: false,
+        ..Said::default()
     };
     let both = first.and_then(next);
     assert_eq!(both.took, [(Copy, false), (Sound, true), (Motion, false)]);

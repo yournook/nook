@@ -21,6 +21,7 @@ use crate::form::{Form, Known, Purpose, Row, sentence};
 use crate::input::Top;
 use crate::issues::Way;
 use crate::issues_view;
+use crate::keys::fill;
 use crate::no_resume;
 use crate::number::{Numbered, link};
 use crate::parts::{Button, Look, buttons, columns, edge_hint, out_of_view};
@@ -791,12 +792,14 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         }
         Action::Prompt => {
             says.title = overview.map_or_default(|it| prompt_form::title(form, it));
-            let lines = overview.map(|it| prompt_form::says(form, it, app.now(), theme, room));
+            let (now, keys) = (app.now(), &app.keys());
+            let lines = overview.map(|it| prompt_form::says(form, it, now, theme, room, keys));
             says.before.extend(lines.into_iter().flatten());
         }
         Action::NoResume => {
             says.title = no_resume::title(task);
-            for said in overview.map_or_default(|it| no_resume::says(it, app.now())) {
+            let keys = &app.keys();
+            for said in overview.map_or_default(|it| no_resume::says(it, app.now(), keys)) {
                 line(&said, text);
             }
         }
@@ -1225,7 +1228,8 @@ fn approval(app: &App, task: TaskId, theme: Theme, room: usize, says: &mut Says)
                 after(gate, theme.bold(Hue::Text));
             }
             if !unfinished.is_empty() {
-                after("It was not checked to its end. c gives it more time.", text);
+                let more = "It was not checked to its end. <recheck> gives it more time.";
+                after(&fill(&app.keys(), more), text);
             }
         }
     }

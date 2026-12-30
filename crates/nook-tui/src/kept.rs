@@ -11,7 +11,7 @@ use std::time::{Duration, Instant, SystemTime};
 use nook_client::clock::Now;
 use nook_client::text::one_line;
 use nook_core::protocol::{LeadKey, LeadStatus, Response};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use nook_core::ui_settings::{KeyAction, Window};
 use ratatui::layout::Rect;
 use vt100::Parser;
 use vt100::capture::{
@@ -24,8 +24,7 @@ use crate::card::age;
 use crate::closed::Chosen;
 use crate::dialog::{frame_in, pager_rows};
 use crate::doc::{Doc, Kind, LineKind, Pager};
-use crate::field::Field;
-use crate::input::LETTER_HINT;
+use crate::keys::{label, moving};
 use crate::lead_notes::prints;
 use crate::machine::Machine;
 use crate::parts::Button;
@@ -350,7 +349,7 @@ pub(crate) struct KeptView {
     has_failed: bool,
     is_cut: bool,
     /// What was looked for last, folded.
-    search: Option<String>,
+    pub(crate) search: Option<String>,
 }
 
 impl KeptView {
@@ -389,17 +388,11 @@ impl KeptView {
             Err(why) => {
                 self.has_failed = true;
                 let why = one_line(&why);
-                let why = format!("The conversation cannot be read: {why}. enter tries again.");
+                let why = format!("The conversation cannot be read: {why}.");
                 written(LineKind::Failure, why)
             }
         };
         self.pager = Some(Pager::new(doc, false));
-    }
-
-    pub(crate) fn half_page(&mut self, down: bool) {
-        if let Some(pager) = &mut self.pager {
-            pager.half_page(down);
-        }
     }
 }
 
@@ -499,33 +492,42 @@ impl App {
         }
     }
 
-    /// Does what `key` does while a conversation is read.
-    pub(crate) fn kept_key(&mut self, key: KeyEvent) {
+    /// Whether there is something to find while a conversation is read, if `action` is about that.
+    pub(crate) fn works_in_kept(view: &KeptView, action: KeyAction) -> bool {
+        match action {
+            KeyAction::Find => view.pager.is_some(),
+            KeyAction::NextMatch | KeyAction::PreviousMatch => view.search.is_some(),
+            _ => true,
+        }
+    }
+
+    /// Does `action` while a conversation is read. Returns whether it is one of that window.
+    pub(crate) fn kept_does(&mut self, action: KeyAction) -> bool {
         let Some(view) = self.kept_mut() else {
-            return;
+            return false;
         };
-        match key.code {
-            KeyCode::Esc if view.search.is_some() => view.search = None,
-            KeyCode::Char('q') | KeyCode::Esc => {
+        match (action, &mut view.pager) {
+            (KeyAction::Back, _) => {
                 self.leave_kept();
             }
-            KeyCode::Enter if view.has_failed => {
+            (KeyAction::Open, _) if view.has_failed => {
                 let talk = view.talk.clone();
                 self.read_kept(talk);
             }
-            KeyCode::Char('/') if view.pager.is_some() => self.bottom = Bottom::Find(Field::line()),
-            KeyCode::Char('n') => self.find_in_kept(None, true),
-            KeyCode::Char('N') => self.find_in_kept(None, false),
-            KeyCode::Char('?') => self.open_help(),
-            KeyCode::Char(char) if !char.is_ascii() => {
-                self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
-            }
-            _ => {
-                if let Some(pager) = &mut view.pager {
-                    pager.key(key);
-                }
-            }
+            (KeyAction::Down, Some(pager)) => pager.scroll(1),
+            (KeyAction::Up, Some(pager)) => pager.scroll(-1),
+            (KeyAction::First, Some(pager)) => pager.go_to_start(),
+            (KeyAction::Last, Some(pager)) => pager.go_to_end(),
+            (KeyAction::HalfDown, Some(pager)) => pager.half_page(true),
+            (KeyAction::HalfUp, Some(pager)) => pager.half_page(false),
+            (
+                KeyAction::Help | KeyAction::Find | KeyAction::NextMatch | KeyAction::PreviousMatch,
+                _,
+            ) => return false,
+            // Nothing else is for what is behind it, also while there is no text that could move.
+            _ => {}
         }
+        true
     }
 }
 
@@ -535,6 +537,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let frame = frame_in(screen, app.layout, &app.spaces.shown().link)?;
     let now = app.clock;
     let has_field = matches!(app.bottom, Bottom::Find(_));
+    let keys = app.settings.keys().on(Window::Closed);
     let view = app.kept_mut()?;
     let theme = ui.theme();
     // The mark, the line of the frame, the help, and the cross keep their places.
@@ -544,8 +547,11 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let last = body.row(body.height.saturating_sub(1));
     body.take_bottom(ui.last_rows());
     let note = body.take_top(2).row(0).inset();
+    let again = label(&keys, KeyAction::Open);
     let (said, hue) = match (&view.pager, view.talk.ended_at) {
         (None, _) => ("reading it…".to_owned(), Hue::Dim),
+        // Also without the row of keys, which has a button for it.
+        _ if view.has_failed && !again.is_empty() => (format!("{again} tries again."), Hue::Yellow),
         _ if view.is_cut => ("Its beginning is left out.".to_owned(), Hue::Yellow),
         (_, Some(ended_at)) => (format!("over for {}", age(ended_at, now)), Hue::Dim),
         (_, None) => ("over".to_owned(), Hue::Dim),
@@ -557,16 +563,17 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         ui.hint(frame, &more);
     }
     if !has_field {
-        let mut all = vec![Button::new(KeyCode::Char('q'), "q", "back")];
+        let mut all = vec![Button::of(&keys, KeyAction::Back, "back")];
         if view.has_failed {
-            all.push(Button::new(KeyCode::Enter, "enter", "try again"));
+            all.push(Button::of(&keys, KeyAction::Open, "try again"));
         } else if view.pager.is_some() {
-            all.push(Button::new(KeyCode::Char('/'), "/", "find"));
+            all.push(Button::of(&keys, KeyAction::Find, "find"));
         }
         if search.is_some() {
-            all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
+            all.push(Button::of(&keys, KeyAction::NextMatch, "next match"));
         }
-        ui.hints(last, &all, "j k scroll");
+        let steps = [KeyAction::Down, KeyAction::Up];
+        ui.hints(last, &all, &moving(&keys, steps, "scroll"));
     }
     Some(last)
 }
@@ -600,4 +607,4 @@ pub(crate) fn row(ui: &mut Ui<'_>, row: Rect, talk: &KeptTalk, is_chosen: bool, 
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

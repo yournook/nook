@@ -1,7 +1,7 @@
 use super::*;
 
 const BY_ITSELF: &str = "Nook drops the task by itself if";
-const NOT_AGAIN: &str = "  Nook does not try it again, but D drops the task";
+const NOT_AGAIN: &str = "  Nook does not try it again, but you can drop it";
 
 /// What is said if the drop for the label and the one for the issue were `refused`.
 fn shown(refused: [bool; 2]) -> Vec<String> {

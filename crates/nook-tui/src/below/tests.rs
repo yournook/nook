@@ -15,6 +15,7 @@ use crate::app::App;
 use crate::app::Update;
 use crate::details::Looked;
 use crate::fixtures::*;
+use crate::keys::letter;
 use crate::reader::Results;
 use crate::text::width;
 use crate::theme::Scheme;
@@ -81,7 +82,7 @@ fn every_way_to_a_person_is_below_the_board_as_in_the_details() {
         for action in way.needs_you().actions.iter().filter(|it| it.goes_on) {
             let by = crate::then::By::of(action.kind).now(&way.task, Some(way.needs_you()));
             let part = match by {
-                Some(crate::then::By::Act(action)) => format!("{} ", action.label()),
+                Some(crate::then::By::Act(action)) => format!("{} ", letter(action)),
                 Some(crate::then::By::Talk) => "i ".to_owned(),
                 Some(crate::then::By::Behind) => "B ".to_owned(),
                 _ => nook_client::text::one_line(&action.does),
@@ -98,11 +99,10 @@ fn every_way_to_a_person_is_below_the_board_as_in_the_details() {
         };
         let (in_the_details, on_the_board) = (labels(&details), labels(&board));
         // On the board, it asks who to talk to.
-        assert!(on_the_board.contains(&"i"), "{told}");
+        assert!(on_the_board.contains(&"i".to_owned()), "{told}");
         assert!(board.hits.button(KeyCode::Char('i')).is_some(), "{told}");
-        for action in Action::ALL.map(Action::key).into_iter().chain(['B']) {
-            let label = action.to_string();
-            let is_in = |labels: &[&str]| labels.contains(&&*label);
+        for action in Action::ALL.map(letter).into_iter().chain(['B']) {
+            let is_in = |labels: &[String]| labels.contains(&action.to_string());
             assert_eq!(
                 is_in(&on_the_board),
                 is_in(&in_the_details),
@@ -110,7 +110,7 @@ fn every_way_to_a_person_is_below_the_board_as_in_the_details() {
             );
             // A merge that is not possible now has a button in the details that says why.
             let has = |app: &App| app.hits.button(KeyCode::Char(action)).is_some();
-            if action != 'm' || Action::merge_that_waits(&way.task, true).is_none() {
+            if action != 'm' || !Action::merge_waits(&way.task) {
                 assert_eq!(has(&board), has(&details), "a button {action}, {told}");
             }
             if has(&board) {
@@ -136,7 +136,8 @@ fn the_title_gives_way_down_to_a_rest_and_then_what_comes_last_is_left_out_whole
     let mut app = behind_the_details(six_reasons(Scheme::Plain));
     render(&mut app, SIZE.0, SIZE.1);
     let overview = app.spaces.shown().selected_task().unwrap();
-    let then = Then::read(app.glance().unwrap(), overview, 0, false).unwrap();
+    let keys = app.settings.keys();
+    let then = Then::read(app.glance().unwrap(), overview, 0, false, keys).unwrap();
     for title in ["x".repeat(200), "x".repeat(10)] {
         for columns in 10..90_u16 {
             let area = Rect::new(0, 0, columns, 4);
@@ -209,7 +210,7 @@ fn a_key_after_then_can_be_clicked_only_while_the_board_has_the_keys() {
     let key_at = |app: &App| {
         let mut places = app.hits.places.iter().rev();
         let place = places.find(|(area, _)| area.contains(last.into()));
-        place.is_some_and(|(_, does)| matches!(does, Does::Key(_)))
+        place.is_some_and(|(_, does)| matches!(does, Does::Action(_)))
     };
     assert!(is_bold(&mut app) && key_at(&app));
     for place in [approve, last] {

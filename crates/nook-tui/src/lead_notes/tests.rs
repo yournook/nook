@@ -1,4 +1,5 @@
 use nook_core::protocol::{Lead, LeadKey, Response};
+use nook_core::ui_settings::Keys;
 
 use super::{lines, news};
 use crate::app::App;
@@ -17,7 +18,7 @@ fn talking(of: LeadKey, lead: Lead) -> App {
 }
 
 fn texts(app: &App, machine: &Machine) -> Vec<String> {
-    let lines = lines(open_lead(app), machine, true).into_iter();
+    let lines = lines(open_lead(app), machine, &Keys::default(), true).into_iter();
     lines.map(|(_, text)| text).collect()
 }
 
@@ -141,7 +142,7 @@ fn the_news_is_what_matters_most_and_counts_the_rest() {
     later(&mut app);
     answer_lead(&mut app, Asked::Show, Err("no\nanswer"));
     assert_eq!(of(&app), Some(("no answer".to_owned(), 7)));
-    let first = lines(open_lead(&app), &here, true).remove(0);
+    let first = lines(open_lead(&app), &here, &Keys::default(), true).remove(0);
     let why = "The daemon cannot say how the lead stands: no answer";
     assert_eq!(first, (LineKind::Failure, why.to_owned()));
 }
@@ -152,7 +153,12 @@ fn a_conversation_that_was_cleared_is_said_to_be_in_the_list_if_there_is_a_board
     press_keys(&mut app, "c");
     app.lead.as_mut().unwrap().phase = Phase::Over(Over::Cleared(Box::new(cleared(1))));
     let texts = |has_board| {
-        let lines = lines(open_lead(&app), &Machine::default(), has_board);
+        let lines = lines(
+            open_lead(&app),
+            &Machine::default(),
+            &Keys::default(),
+            has_board,
+        );
         let all: Vec<_> = lines.into_iter().map(|(_, text)| text).collect();
         all.join("\n")
     };

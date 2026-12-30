@@ -14,6 +14,7 @@ use crate::app::App;
 use crate::canvas::Canvas;
 use crate::form::Form;
 use crate::form_view::VALUE_AT;
+use crate::keys::fill;
 use crate::resume::Possible;
 use crate::retry_stop::{TAKEN_OVER, is_held_in_the_queue};
 use crate::text::{fit, wrap_between_words};
@@ -148,7 +149,8 @@ impl Drawn<'_> {
         ]);
         lines.extend(self.wrapped(empty, dim, EMPTY_ROWS));
         if Action::Retry.is_possible(self.overview) {
-            lines.extend(self.all(&[("esc, then T, starts a new conversation instead.", dim)]));
+            let instead = "esc, then <retry>, starts a new conversation instead.";
+            lines.extend(self.all(&[(&fill(&self.app.keys(), instead), dim)]));
         }
         lines
     }

@@ -11,7 +11,7 @@ use nook_core::ui_settings::{InUse, Look, UI_FILE, check, look, move_over, old_p
 
 use crate::status::table;
 
-/// Show the settings of the screen in use, and where each comes from.
+/// Show the settings and the keys of the screen in use, and where each comes from.
 ///
 /// They are in `~/.nook/ui.toml` on the machine where the screen is open, also with `--host`.
 #[derive(Debug, Args)]
@@ -36,16 +36,17 @@ pub fn run(args: &UiArgs) -> anyhow::Result<ExitCode> {
         return checked(&look);
     }
     let (settings, wrong) = InUse::begin(&look, old_place(&nook));
-    let rows: Vec<_> = settings
-        .all()
-        .map(|(setting, used)| {
-            [
-                format!("{setting} = {}", used.is_on),
-                used.source.to_string(),
-            ]
-        })
-        .collect();
-    write!(io::stdout(), "{}", table("", &rows)).context("could not print the settings")?;
+    let of_settings = settings.all().map(|(setting, used)| {
+        let value = format!("{setting} = {}", used.is_on);
+        [value, used.source.to_string()]
+    });
+    let of_keys = settings.keys().all().map(|(name, keys, source)| {
+        let value = format!("{name} = {keys}");
+        [value, source.to_string()]
+    });
+    let [of_settings, of_keys] =
+        [of_settings.collect(), of_keys.collect()].map(|rows: Vec<[String; 2]>| table("", &rows));
+    write!(io::stdout(), "{of_settings}\n{of_keys}").context("could not print the settings")?;
     let advice = settings.about_the_old_place();
     for line in wrong.into_iter().chain(advice) {
         writeln!(io::stderr(), "{}", lines(&line))?;

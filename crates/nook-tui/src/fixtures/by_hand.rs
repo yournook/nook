@@ -289,7 +289,10 @@ fn what_the_agent_committed_in_a_run_that_failed_is_not_on_the_card() {
     give_results(&mut app, results);
     let details = screen(&mut app);
     assert!(details.contains("1 commit by the agent"), "{details}");
-    assert!(!details.contains(crate::by_hand::NEXT), "{details}");
+    assert!(
+        !details.contains("runs the gates on the new commits"),
+        "{details}"
+    );
 }
 
 #[test]
@@ -327,7 +330,10 @@ fn a_task_that_starts_by_itself_all_the_same_says_that_and_that_there_are_commit
     let details = screen(&mut app);
     assert!(details.contains("1 newer commit"), "{details}");
     assert!(details.contains("next: the agent, by itself"), "{details}");
-    assert!(!details.contains(crate::by_hand::NEXT), "{details}");
+    assert!(
+        !details.contains("runs the gates on the new commits"),
+        "{details}"
+    );
 }
 
 fn id(number: u64) -> TaskId {

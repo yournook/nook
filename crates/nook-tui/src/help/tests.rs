@@ -2,6 +2,7 @@ use crate::fixtures::answers::Asked;
 use std::collections::BTreeSet;
 
 use nook_core::task::{TaskId, TaskState};
+use nook_core::ui_settings::Keys;
 use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
 use ratatui::layout::Rect;
 
@@ -10,6 +11,7 @@ use crate::app::{App, Bottom};
 
 use crate::canvas::{THICK, THIN};
 use crate::fixtures::*;
+use crate::keys::fill;
 use crate::menu::tests::{Made, screens};
 use crate::motion::TURN;
 use crate::parts::control;
@@ -218,8 +220,9 @@ fn nothing_that_it_says_is_cut_off() {
             let rows: Vec<String> = screen.lines().filter_map(right).collect();
             let said = rows.join(" ");
             let all = topic.page().groups.iter().copied().flatten();
-            for Meaning { term, text, .. } in all.filter(|it| it.holds_for(keyboard)) {
-                let wanted = format!("{term} {text}");
+            let keys = app.settings.keys();
+            for Meaning { term, text, .. } in all.filter(|it| it.holds_for(keyboard, keys)) {
+                let wanted = fill(keys, &format!("{term} {text}"));
                 assert!(said.contains(&wanted), "{size:?} {wanted}: {screen}");
             }
             assert!(rows.concat().contains(&topic.url()), "{size:?}: {screen}");
@@ -236,11 +239,14 @@ fn nothing_that_it_says_is_cut_off() {
 }
 
 /// The words of every term, in a terminal with `keyboard`.
-fn terms(topics: &[Topic], keyboard: Keyboard) -> BTreeSet<&'static str> {
+fn terms(topics: &[Topic], keyboard: Keyboard) -> BTreeSet<String> {
+    let keys = Keys::default();
     let groups = topics.iter().flat_map(|topic| topic.page().groups);
     let meanings = groups.copied().flatten();
-    let meanings = meanings.filter(|it| it.holds_for(keyboard));
-    meanings.flat_map(|it| it.term.split(' ')).collect()
+    let meanings = meanings.filter(|it| it.holds_for(keyboard, &keys));
+    let terms: Vec<_> = meanings.map(|it| fill(&keys, it.term)).collect();
+    let words = terms.iter().flat_map(|it| it.split(' '));
+    words.map(str::to_owned).collect()
 }
 
 /// Every screen that has a key list or a mark of its own.

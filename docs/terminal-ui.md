@@ -57,6 +57,7 @@ Each feature has a page of its own:
 - [Notifications](terminal-ui/notifications.md): how you hear that a task needs you
 - [Copying text](terminal-ui/copying.md): how to select text with the mouse
 - [The settings of the screen](terminal-ui/settings.md): `~/.nook/ui.toml`, which turns off the notifications, the copying, the motion, or the row of keys
+- [Change the keys](terminal-ui/keys.md): how the file names a key, the name of every action, and what is said about a wrong line
 - [The daemon on another machine](terminal-ui/another-machine.md): what comes from the daemon, what stays on your machine, and what is not offered
 
 ## Help
@@ -108,7 +109,7 @@ The fields for finding and for a command have one line, and so have the note of 
 
 ## Keys outside a text field
 
-`space` lists the keys of the screen that you see. They are also in the tables about [the board](terminal-ui/board.md#the-keys-of-the-board), [the projects](terminal-ui/projects.md), [the details](terminal-ui/details.md), [the closed tasks](terminal-ui/closed-tasks.md), [the actions](terminal-ui/actions.md), [the conversation](terminal-ui/talking.md#the-keys), and [that with a lead](terminal-ui/lead.md#the-conversation).
+`space` lists the keys of the screen that you see. They are also in the tables about [the board](terminal-ui/board.md#the-keys-of-the-board), [the projects](terminal-ui/projects.md), [the details](terminal-ui/details.md), [the closed tasks](terminal-ui/closed-tasks.md), [the actions](terminal-ui/actions.md), [the conversation](terminal-ui/talking.md#the-keys), and [that with a lead](terminal-ui/lead.md#the-conversation). All pages name the default keys, and [you can change them](terminal-ui/keys.md).
 
 The keys are English letters. Full-width letters and the full-width space work too, so you do not have to turn off an input method that types them. For a letter of another script, a message asks you to switch.
 

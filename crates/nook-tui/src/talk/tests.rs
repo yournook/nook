@@ -16,11 +16,13 @@ use crate::app::{App, Bottom, Link};
 use crate::asker::Ask;
 use crate::fixtures::*;
 use crate::form::Purpose;
+use crate::keys::Press;
 use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::theme::Scheme;
 use crate::ui::Does;
 use nook_core::changes::{Change, ChangesSoFar};
+use nook_core::ui_settings::{KeyAction, Keys};
 
 const SIZE: (u16, u16) = (120, 34);
 
@@ -757,6 +759,10 @@ fn a_conversation_that_ended_while_the_way_was_lost_has_ended() {
     app.clock += AGAIN_AFTER;
     assert_eq!(opened(&mut app), 0);
     assert_eq!(app.talk.as_ref().unwrap().phase, Phase::Ended);
+
+    // The button to type to the agent can still have been there when it was clicked.
+    app.press(Press::Do(KeyAction::Open));
+    assert_eq!(app.talk.as_ref().unwrap().phase, Phase::Ended);
 }
 
 /// The tasks about which the daemon was asked to start a conversation.
@@ -933,7 +939,7 @@ fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
     assert!(app.talk.is_none());
     assert_eq!(
         app.bottom,
-        Bottom::Message(crate::app::waits_for_you(id(5)))
+        Bottom::Message(crate::app::waits_for_you(id(5), &Keys::default()))
     );
 }
 

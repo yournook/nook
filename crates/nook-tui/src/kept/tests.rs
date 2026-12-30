@@ -1,7 +1,9 @@
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use nook_core::protocol::{LeadEnd, LeadKey, LeadState, LeadStatus, Request, Response};
 use nook_core::task::TaskState;
+use nook_core::ui_settings::Look;
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 use super::{COLUMNS, MOST_BYTES, ROWS, SCROLLBACK, Screened, height};
@@ -95,7 +97,7 @@ fn listed() -> App {
 }
 
 /// The same with the conversation open, in which `log` was printed.
-fn reading(log: &[u8]) -> App {
+pub(crate) fn reading(log: &[u8]) -> App {
     let mut app = listed();
     type_keys(&mut app, "j\n");
     let ask = asked(&mut app);
@@ -422,6 +424,8 @@ fn a_long_conversation_scrolls_with_keys_and_the_wheel() {
     assert!(!has(&mut app, "line 1") && has(&mut app, "line 2"));
     mouse(&mut app, MouseEventKind::ScrollUp, (40, 12));
     assert!(has(&mut app, "line 1"));
+    type_keys(&mut app, "jk");
+    assert!(has(&mut app, "line 1"));
     press(&mut app, control('d'));
     assert!(!has(&mut app, "line 1") && has(&mut app, "line 20"));
     press(&mut app, control('u'));
@@ -505,6 +509,47 @@ fn what_acts_on_tasks_does_nothing_on_a_conversation_and_is_not_offered() {
         "{menu}"
     );
     assert!(menu.contains("by half of the list"), "{menu}");
+}
+
+/// `docs/terminal-ui/keys.md#two-keys-one-after-the-other`
+#[test]
+fn a_second_key_is_only_for_the_conversation_that_was_chosen_with_the_first() {
+    let mut app = listed();
+    let file = "[keys.closed]\nopen = \"x y\"\nfind = \"x f\"\nnext_match = \"x n\"\n\
+                previous_match = \"x p\"\n";
+    app.begin_with_settings(&Look::Text(file.to_owned()), Ok([].into()));
+    type_keys(&mut app, "jx");
+    let mut other = app.clone();
+    app.asks.clear();
+    type_keys(&mut app, "y");
+    let ask = asked(&mut app);
+    // While nothing is read yet, nothing can be found, so the row does not say that it can.
+    let row = |app: &mut App| {
+        type_keys(app, "x");
+        let shown = screen(app, SIZE);
+        type_keys(app, "z");
+        let names = [
+            " y open ",
+            " f find ",
+            " n next match ",
+            " p previous match ",
+        ];
+        names.map(|name| shown.contains(name))
+    };
+    assert_eq!(row(&mut app), [true, false, false, false]);
+    answer(&mut app, ask.then, Ok(Got::LeadLog(Ok(screened(b"a\r\n")))));
+    assert_eq!(row(&mut app), [true, true, false, false]);
+    type_keys(&mut app, "xfa\n");
+    assert_eq!(row(&mut app), [true, true, true, true]);
+
+    // Another conversation stands in the chosen row now.
+    let of_app = Some(Chosen::Talk(of_project("app"), 1));
+    let closed = other.closed.as_mut().unwrap();
+    assert_eq!(closed.selected, of_app);
+    closed.selected = Some(Chosen::Talk(of_project("app"), 2));
+    other.asks.clear();
+    type_keys(&mut other, "y");
+    assert!(other.asks.is_empty() && other.kept().is_none());
 }
 
 #[test]
@@ -624,8 +669,19 @@ fn a_recording_that_takes_too_long_is_given_up_and_the_command_is_named() {
     );
     let shown = in_one_line(&screen(&mut app, SIZE));
     let why = "The conversation cannot be read: it takes too long. In the directory of the project, \
-               `nook lead log 1` prints what was on its screen. enter tries again.";
+               `nook lead log 1` prints what was on its screen.";
     assert!(shown.contains(why), "{shown}");
+    assert!(shown.contains(" enter try again "), "{shown}");
+    // Without the row of keys, the text above still says how, with the key in use.
+    for (keys, says) in [("\"y\"", true), ("[]", false)] {
+        let file = format!("[screen]\nhints = false\n[keys.closed]\nopen = {keys}\n");
+        app.settings_changed(&Look::Text(file), Ok(BTreeMap::new()));
+        app.bottom = Bottom::Keys;
+        let shown = in_one_line(&screen(&mut app, SIZE));
+        assert_eq!(shown.contains(" y tries again. "), says, "{shown}");
+        assert!(!shown.contains("try again"), "{shown}");
+        assert_eq!(shown.contains("tries again"), says, "{shown}");
+    }
 }
 
 #[test]

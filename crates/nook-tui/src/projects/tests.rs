@@ -13,6 +13,7 @@ use crate::app::{App, Bottom, Group, Update};
 use crate::asker::{Ask, Want};
 
 use crate::fixtures::*;
+use crate::keys::{letter, pressed};
 use crate::parts::control;
 use crate::project_group::Entry;
 use crate::theme::Scheme;
@@ -356,7 +357,7 @@ fn asks_nothing_for_a_task(app: &App) -> bool {
 fn while_the_list_has_the_keys_no_key_acts_on_a_task_or_opens_anything_that_asks() {
     // Every key of a task, and all the others, one by one: some of them hand the
     // keys back, so each is pressed on a screen of its own.
-    let task_keys: Vec<char> = Action::ALL.iter().map(|action| action.key()).collect();
+    let task_keys: Vec<char> = Action::ALL.into_iter().map(letter).collect();
     assert!(task_keys.contains(&'a') && task_keys.contains(&'D'));
     for size in [(132, 40), (80, 24)] {
         for key in keys_of_a_task() {
@@ -588,8 +589,7 @@ fn q_and_ctrl_c_in_the_list_ask_whether_to_leave_and_space_opens_what_works_ther
         for entry in entry.entries.iter().filter(|entry| entry.key.is_some()) {
             let mut app = two(Scheme::Plain);
             type_keys(&mut app, "\u{10}");
-            let key = entry.key.unwrap();
-            app.event(Input::Key(key));
+            app.event(Input::Key(pressed(entry.key.unwrap())));
             let keys_of_the_board = !app.list_has_keys()
                 || matches!(app.bottom, Bottom::Leave(_))
                 || app.project_form.is_some()
@@ -646,6 +646,14 @@ fn in_80_columns_h_and_left_give_the_keys_to_the_list_too_and_so_do_ctrl_p_and_b
         press(&mut app, KeyCode::Enter);
         let screen = text(&render(&mut app, 80, 24));
         assert!(!screen.contains("Projects"), "{key:?}: {screen}");
+
+        // `b` closes it here too, and does not hide it where it has room beside the board.
+        press(&mut app, key);
+        render(&mut app, 80, 24);
+        type_keys(&mut app, "b");
+        assert!(!app.list_has_keys(), "{key:?}");
+        let screen = text(&render(&mut app, 132, 40));
+        assert!(screen.contains("Projects"), "{key:?}: {screen}");
     }
 }
 

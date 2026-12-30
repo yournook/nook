@@ -4,6 +4,9 @@
 use nook_client::clock::Now;
 use nook_client::text::at;
 use nook_core::task::{Task, TaskId};
+use nook_core::ui_settings::Keys;
+
+use crate::keys::fill;
 
 /// What it does, in the list of the keys.
 pub(crate) const ABOUT: &str = "keep it from resuming";
@@ -13,7 +16,7 @@ pub(crate) fn title(task: TaskId) -> String {
 }
 
 /// What Nook would do, and what happens instead. Each line fits into the dialog.
-pub(crate) fn says(overview: &Task, now: Now<'_>) -> Vec<String> {
+pub(crate) fn says(overview: &Task, now: Now<'_>, keys: &Keys) -> Vec<String> {
     if !overview.can_decline_resume() {
         // It went on while the dialog was open.
         return vec!["Nook does not plan to resume it anymore.".to_owned()];
@@ -28,13 +31,14 @@ pub(crate) fn says(overview: &Task, now: Now<'_>) -> Vec<String> {
         }
         None => "Nook could not resume it yet, and keeps trying.".to_owned(),
     };
-    let then = "It waits for you then. t resumes it at any time.";
-    vec![plan, then.to_owned()]
+    let then = "It waits for you then. <resume> resumes it at any time.";
+    vec![plan, fill(keys, then)]
 }
 
 /// What is said once it is done.
-pub(crate) fn said(task: TaskId) -> String {
-    format!("Nook does not resume task {task} by itself. t resumes it.")
+pub(crate) fn said(task: TaskId, keys: &Keys) -> String {
+    let resumes = fill(keys, "<resume> resumes it.");
+    format!("Nook does not resume task {task} by itself. {resumes}")
 }
 
 /// Why there is nothing to keep the task from.

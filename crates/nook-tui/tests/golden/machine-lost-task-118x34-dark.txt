@@ -27,11 +27,11 @@
 │   ccccccc Update the spec to 10 attempts … │ │                                                                     │
 │   ccccccc Remove the old login form        │ │                                                                     │
 │ changes  6 files                           │ │                                                                     │
-│   docs/spec/auth.md                  +2 -2 │ │                                                                     │
-│   src/auth/limit.rs                 +84 -0 │ │                                                                     │
-╰───────────────────────────────── ↓ 6 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────────────╯
+╰───────────────────────────────── ↓ 8 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────────────╯
+  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
+        4 not looked at yet
 
-  space more   q close   a approve all 5, 4 not looked at   r reject   i talk   O GitHub   tab next        j k reason
+  space more   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll  / find
 --- looks
 oeeowwwwwowoeopppoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooootktkkkktkkktoeoeeoeoeeeeeeeo
 .vv.vvvvvvvvvv.vv.vvvvvv.vvvvvv.vvvvvv.vvvv.vvvvvvv.vv.vvvv.vvvvv.vvvv.vvv.vvvvvvvvv.vvvvv.vvvv.vvvvv.vvv.vv.vvv.vv.vv
@@ -62,11 +62,11 @@ z............................................z.l................................
 z............................................z.l.....................................................................l
 z............................................z.l.....................................................................l
 z.aaaaaaa..a.aaaaa...........................z.l.....................................................................l
-z......................................dd.dd.z.l.....................................................................l
-z.....................................ddd.dd.z.l.....................................................................l
 zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.d.d.dddd.zz.ll.dddd.z.bbbbbbbbb.bbbb.bbbbbbb........................lllllllllllllll
+..bbbb.rErjjjjjjjrjjjrjr..rEryyyyyyr..dd..rErrrrrrrrrrrrrrrrrrr..rErrrrrrrrrrrrrrrr...................................
+........z.zzz.zzzzzz.zz.zzz...........................................................................................
 ......................................................................................................................
-orEEEEErrrrrrorErrrrrrrorErjjjjjjjrjjjrjjrjrjjjrjjjjjjrjjrorEryyyyyyrorErrrrrrorErrrrrrrrorEEErrrrrroooooooeoeoeeeeeeo
+orEEEEErrrrrrorErrrrrrrorEEErrrrrrorErrrrrrrrorErrrrrrrrrorErrrrrrorErrrrrrooeoeoeeeeeeooeeeeeeoeeeeeeoeeeeeeooeoeeeeo
 
 a blue bold
 b bold

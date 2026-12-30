@@ -21,32 +21,32 @@
 │                                                                              │
 ╰─ next ● protected file changed  tests/legacy_login.rs ─────────── 6-9 of 11 ─╯
 
-  space more   q close   a approve all 5, 4 not looked at   r reject   i talk
+  then  a approve  r reject   space more   q close   tab next   i talk
 --- looks
-mddmsssssmsmdmnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqiqiiiiqiiiqmdmddmdmdddddddm
-.rr.rrrrrrrrrr.rr.rrrrrr.rrrrrr.rrrrrr.rrrr.rrrrrrr.rr.rrrr.rrrrr.rrrr.rrr.rrrrr
-.v.vv.v..vvv.vvvv.vvvvvvvv.vv.vvv.vvvvv.vvvvvvvv....cccc.cc.c.ccc.c.ccc..ozo.opo
-.f.fffff.j.r.rrrrr.j.v.vvv.j.c.cc...............ccccccc.cccc.ccc.cccc.cccc.cccc.
-mxmxxxxxxxxxmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-uu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
-u.aaaaa..aaaa.aaaaaa...........................................................u
-u.......................................................................cccccc.u
-u.vvvv.vv..uujjjjjjjj..c.cc.c..................................................u
-uoyozzzzzzzzzozzzzozzzzzzzooeeeeeoeeeoeeeeeeeeoeeoeeeeeeooooooooooooooooooooooou
-uoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooou
-u.u.vvvvvvvvv.vvvv.vvvvvvv..ccccc.ccc.ccc.ccccccc..............................u
-u..............................................................................u
-uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.c.cc.cccc.uu
-jj.aaaaaaaaaaaaaaaaa.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-jlwwwwwwwwwlwwwwlwwwwwwwwlwwwwwlwwwlwwwwwwwwlwwlwwwwwwlllllllllllllllllllllllllj
-jvggggggkggkggggggkggggggggkggkgkgggggggkgggggggkggggggggkgggkgggggggkgggkgkgg.j
-j.gggggkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-jj.cccc.u.bbbbbbbbb.bbbb.bbbbbbb........................jjjjjjjjjjj.ccc.cc.cc.jj
+lddlrrrrrlrldlmmmlllllllllllllllllllllllllllllllllllphphhhhphhhpldlddldldddddddl
+.qq.qqqqqqqqqq.qq.qqqqqq.qqqqqq.qqqqqq.qqqq.qqqqqqq.qq.qqqq.qqqqq.qqqq.qqq.qqqqq
+.t.tt.t..ttt.tttt.tttttttt.tt.ttt.ttttt.tttttttt....cccc.cc.c.ccc.c.ccc..nxn.non
+.f.fffff.i.q.qqqqq.i.t.ttt.i.c.cc...............ccccccc.cccc.ccc.cccc.cccc.cccc.
+lvlvvvvvvvvvllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+ss.tttt.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+s.aaaaa..aaaa.aaaaaa...........................................................s
+s.......................................................................cccccc.s
+s.tttt.tt..ssiiiiiiii..c.cc.c..................................................s
+snwnxxxxxxxxxnxxxxnxxxxxxxnneeeeeneeeneeeeeeeeneeneeeeeennnnnnnnnnnnnnnnnnnnnnns
+snnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnns
+s.s.ttttttttt.tttt.ttttttt..ccccc.ccc.ccc.ccccccc..............................s
+s..............................................................................s
+sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.c.cc.cccc.ss
+ii.aaaaaaaaaaaaaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+ikuuuuuuuuukuuuukuuuuuuuukuuuuukuuukuuuuuuuukuukuuuuuukkkkkkkkkkkkkkkkkkkkkkkkki
+itggggggjggjggggggjggggggggjggjgjgggggggjgggggggjggggggggjgggjgggggggjgggjgjgg.i
+i.gggggjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.i
+i..............................................................................i
+i..............................................................................i
+i..............................................................................i
+ii.cccc.s.bbbbbbbbb.bbbb.bbbbbbb........................iiiiiiiiiii.ccc.cc.cc.ii
 ................................................................................
-mozzzzzoooooomozooooooomozohhhhhhhohhhohhohohhhohhhhhhohhomozottttttomozoooooomm
+llmmmmllvllllllllllvlllllllllnxxxxxnnnnnnlnxnnnnnnnlnxxxnnnnnnlnxnnnnnnlllllllll
 
 a blue bold
 b bold
@@ -55,22 +55,20 @@ d dim on panel
 e dim on surface
 f green
 g green on added
-h green on surface bold
-i ink on yellow bold
-j line
-k on added
-l on note
-m on panel
-n on panel bold
-o on surface
-p on surface bold
-q on yellow
-r red bold
-s red on panel bold
-t red on surface bold
-u yellow
-v yellow bold
-w yellow on note bold
-x yellow on panel bold
-y yellow on surface
-z yellow on surface bold
+h ink on yellow bold
+i line
+j on added
+k on note
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red bold
+r red on panel bold
+s yellow
+t yellow bold
+u yellow on note bold
+v yellow on panel bold
+w yellow on surface
+x yellow on surface bold

@@ -21,7 +21,7 @@
 │ │  enter fix   esc cancel   ctrl+j new line  tab next  │ │
 ╰─╰──────────────────────────────────────────────────────╯─╯
 
-  space more   q close   f fix   i talk   t resume
+  then  f fix   space more   q close   i talk   t resume
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjnfnffffnfffnjcjccjcjcccccccj
 .paajbbbjbbbbjbbbjaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaalmlaaml
@@ -43,10 +43,10 @@ g.ajqqqqjqqqjqqqqqjqqjqqqqqqqjqqqjqqqqqjqqqqqjqqjqqqqjqqja.g
 g.ajqqjqqqqjqqjqqqjqqqqjqqqqqjqqjqqqjqqqqqqqqjqqqjqqqqjqja.g
 g.ajqqqqqjqqqqqqqjqqqjqqqqqjqqqqjqqjqqjqqqqqjqqqqqqqjqqqja.g
 g.ajjqqqqqqjqqqjqqjqqqqqqqjqqqjjjjjjjjjjjjjjjjjjjjjjjjjjja.g
-g.ajheeeeeheeehjlrrrlllllllljjccccccjcccjccccjjcccjccccjja.g
+g.ajheeeeeheeehjlssslllllllljjccccccjcccjccccjjcccjccccjja.g
 ggaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaagg
 ............................................................
-jlrrrrrlllllljlrllllllljheheeehjlrlllllljlrlllllllljjjjjjjjj
+jjkkkkjjrjjjjjjlssssslllllljlsllllllljlslllllljlslllllllljjj
 
 a blue on panel
 b blue on panel bold
@@ -65,4 +65,5 @@ n on yellow
 o red
 p red bold
 q red on panel bold
-r yellow on surface bold
+r yellow on panel bold
+s yellow on surface bold

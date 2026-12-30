@@ -19,23 +19,23 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰─ all looked at ──────────────────────────────────────────────────────────────╯
+╰─ all looked at  then  f fix ─────────────────────────────────────────────────╯
 
-  space more   q close   f fix   i talk   t resume   T retry         j k reason
+  then  f fix   space more   q close   i talk   t resume   T retry   c recheck
 --- looks
-jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjngnggggngggnjdjddjdjdddddddj
-.p.pp.p..pppp.pppppp.pp...................................cccc.cc.c.ccc..lsl.lml
-.e.eeeee.h.p.ppppp.h.r.rrr.h.c.cc...............................................
-jqjqqqqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-oo.pppp.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-o...p.oooo..oooo.oooo.ooo.................................................cccc.o
-o.aaaaaaa..a...................................................................o
-o..............................................................................o
-o.aaaaaaa..a.aaaa..............................................................o
-o.......................................................................ccc.cc.o
-o.aaaa.aaa.aaaaa.aaaa..........................................................o
-olblmmmmlmmmmmmmlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllo
-oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.c.c..c.cc.cccc.oo
+ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmieieeieieeeeeeei
+.o.oo.o..oooo.oooooo.oo...................................dddd.dd.d.ddd..ksk.klk
+.f.fffff.h.o.ooooo.h.q.qqq.h.d.dd...............................................
+ipippppppiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+nn.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+n...o.nnnn..nnnn.nnnn.nnn.................................................dddd.n
+n.aaaaaaa..a...................................................................n
+n..............................................................................n
+n.aaaaaaa..a.aaaa..............................................................n
+n.......................................................................ddd.dd.n
+n.aaaa.aaa.aaaaa.aaaa..........................................................n
+nkbkllllklllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkn
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.d.d..d.dd.dddd.nn
 hh.aaaa.aaaaaaa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 h..............................................................................h
 h..............................................................................h
@@ -44,26 +44,26 @@ h..............................................................................h
 h..............................................................................h
 h..............................................................................h
 h..............................................................................h
-hh.ccc.cccccc.cc.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+hh.ddd.dddddd.dd..cccc..q.....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 ................................................................................
-jlssssslllllljlsllllllljififffijlslllllljlslllllllljlsllllllljjjjjjjjdjdjddddddj
+iijjjjiiriiiiiikssssskkkkkkikskkkkkkkikskkkkkkikskkkkkkkkikskkkkkkkikskkkkkkkkki
 
 a blue bold
 b blue on surface
-c dim
-d dim on panel
-e green
-f ink on blue bold
+c bold
+d dim
+e dim on panel
+f green
 g ink on yellow bold
 h line
-i on blue
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o red
-p red bold
-q red on panel bold
-r yellow bold
+i on panel
+j on panel bold
+k on surface
+l on surface bold
+m on yellow
+n red
+o red bold
+p red on panel bold
+q yellow bold
+r yellow on panel bold
 s yellow on surface bold

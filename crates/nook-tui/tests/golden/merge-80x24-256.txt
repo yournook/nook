@@ -21,12 +21,12 @@
 │                                                                              │
 ╰─────────────────────────────────────────────────────────────────── 1-7 of 9 ─╯
 
-  space more   q close   m merge   i talk   O GitHub   tab next        j k move
+  space more   q close   tab next   m merge   i talk   X close PR   t resume
 --- looks
 pqqqppppppppppppppppppppppppppppppppppppppppppppppppokokkkkokkkopbpbbpbpbbbbbbbp
 .d..dddddd.dddddddd.ddddd.ddddddddd..................aaaa.aa.a.aaa.a.aa..rhr.rsr
 .c.ccccc.l.c.ccccc.l.a.aaa.l.c.cc...................................a.aaaaaa.aa.
-pfeepfffffpffffpfffffffpffffpeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeersreepp
+pfeepfffffpffffpfffffffpffffpeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeersreerp
 ccepqqqpqqqpqqqpqqqqqqpqqpqqqpqqqqqqpppppppppppppppppppppppppppppppppppppppppecc
 c.eppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppe.c
 c.eppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppe.c
@@ -46,7 +46,7 @@ l.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.l
 l..............................................................................l
 llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.aaa.aa.a.ll
 ................................................................................
-prhhhhhrrrrrrprhrrrrrrrprhrrrrrrrprhrrrrrrprhrrrrrrrrprhhhrrrrrrpppppppbpbpbbbbp
+prhhhhhrrrrrrprhrrrrrrrprhhhrrrrrrprhrrrrrrrprhrrrrrrprhrrrrrrrrrrprhrrrrrrrrppp
 
 a 103
 b 103 on 234

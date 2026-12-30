@@ -304,11 +304,11 @@ impl Ui<'_> {
         rest.x - row.x
     }
 
-    /// Takes a button and the empty cell after it from the left of `row`. Returns whether there
-    /// was room for it.
-    pub(crate) fn button(&mut self, row: &mut Rect, button: &Button) -> bool {
+    /// Takes a button and the two empty cells after it from the left of `row`. Returns whether
+    /// there was room for it.
+    pub(crate) fn large_button(&mut self, row: &mut Rect, button: &Button) -> bool {
         let used = self.buttons(*row, std::slice::from_ref(button));
-        row.take_left(used);
+        row.take_left(used + 1);
         used > 0
     }
 
@@ -320,15 +320,11 @@ impl Ui<'_> {
         let mut rest = row.inset();
         let used = self.buttons(rest, all);
         rest.take_left(used);
-        self.moves(rest, moves);
-    }
-
-    /// Writes the keys that only move at the right end of `row`, as [`foot`](Self::foot) says.
-    pub(crate) fn moves(&mut self, mut row: Rect, mut moves: &str) {
-        while columns(moves) > row.width {
+        let mut moves = moves;
+        while columns(moves) > rest.width {
             moves = moves.rsplit_once("  ").map_or("", |(before, _)| before);
         }
-        self.put_last(&mut row, moves, self.theme().fg(Hue::Dim));
+        self.put_last(&mut rest, moves, self.theme().fg(Hue::Dim));
     }
 
     /// Draws the [foot](Self::foot) of the screen, unless the user hides it.

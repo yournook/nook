@@ -92,7 +92,7 @@ fn enter_in_the_text_goes_through_the_reasons_and_then_says_what_comes_next() {
     is(progress(&mut app), "━━━━──  2 of 3", next("enter ", 3));
     press(&mut app, KeyCode::Enter);
     read(&mut app);
-    let all = "all looked at";
+    let all = "all looked at  then  a approve  r reject";
     is(progress(&mut app), "━━━━━━  3 of 3", all.to_owned());
 
     // Then it has nowhere to go, and does nothing.

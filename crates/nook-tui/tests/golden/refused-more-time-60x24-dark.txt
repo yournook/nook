@@ -19,51 +19,54 @@
 │ │  answer may be another one                           │ │
 │ │  enter recheck   esc cancel   ctrl+j new line        │ │
 │ ╰──────────────────────────────────────────────────────╯ │
-╰─ all looked at ──────────────────────────────────────────╯
+╰─ all looked at  then  f fix ─────────────────────────────╯
 
-  space more   q close   f fix   i talk   t resume
+  then  f fix   space more   q close   i talk   t resume
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkogoggggogggokdkddkdkdddddddk
-.q.qq.q..qqqq.qqqqqq.qq...............cccc.cc.c.ccc..msm.mnm
-.eaakbbbbkbbbbkbbkbbbbkbbbbbkaaaaaaaaaaaaaaaaaaaaaaaamnmaa..
-krakllllkllllllkllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkakk
-ppakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkapp
-p.akkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka.p
-p.akkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka.p
-p.akkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka.p
-pmakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkamp
-pmakddkdddddkdddddkddddkdddddkddddkdddddkddddddddkkkkkkkkamp
-p.akmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmka.p
-p.akmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmka.p
-ppakmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkapp
-hhakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkahh
-hjakrrrkrrrrkrrrkrrrrrrrkrrkrrrrrrrkrrrrrrkrrrrrkrrrrkrrkajh
-hjakrrrrkrrrkrrrrrkrrkrrrrrrrkrrrkrrrrrkrrrrrkrrkrrrrkrrkajh
-h.akrrkrrrrkrrkrrrkrrrrkrrrrrkrrkrrrkrrrrrrrrkrrrkrrrrkrka.h
-h.akrrrrrkrrrrrrrkrrrkrrrrrkrrrrkrrkrrkrrrrrkrrrrrrrkrrrka.h
-h.akkrrrrrrkrrrkrrkrrrrrrrkrrrkkkkkkkkkkkkkkkkkkkkkkkkkkka.h
-h.akifffffifffffffikmsssmmmmmmmmkkddddddkdddkddddkkkkkkkka.h
-h.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.h
-hh.ccc.cccccc.cc.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+lmmmllllllllllllllllllllllllllllphphhhhphhhpleleeleleeeeeeel
+.r.rr.r..rrrr.rrrrrr.rr...............dddd.dd.d.ddd..nvn.non
+.faalbbbblbbbblbblbbbblbbbbblaaaaaaaaaaaaaaaaaaaaaaaanonaa..
+lsalmmmmlmmmmmmlmmlllllllllllllllllllllllllllllllllllllllall
+qqallllllllllllllllllllllllllllllllllllllllllllllllllllllaqq
+q.alllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
+q.alllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
+q.alllllllllllllllllllllllllllllllllllllllllllllllllllllla.q
+qnallllllllllllllllllllllllllllllllllllllllllllllllllllllanq
+qnaleeleeeeeleeeeeleeeeleeeeeleeeeleeeeeleeeeeeeellllllllanq
+q.alnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnla.q
+q.alnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnla.q
+qqalnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlaqq
+iiallllllllllllllllllllllllllllllllllllllllllllllllllllllaii
+ikalssslsssslssslssssssslsslssssssslsssssslssssslsssslsslaki
+ikalsssslssslssssslsslssssssslssslssssslssssslsslsssslsslaki
+i.alsslsssslsslssslsssslssssslsslssslsssssssslssslsssslsla.i
+i.alssssslssssssslssslssssslsssslsslsslssssslssssssslsssla.i
+i.allsssssslssslsslssssssslsssllllllllllllllllllllllllllla.i
+i.aljgggggjgggggggjlnvvvnnnnnnnnlleeeeeeleeeleeeelllllllla.i
+i.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.i
+ii.ddd.dddddd.dd..cccc..t.....iiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 ............................................................
-kmsssssmmmmmmkmsmmmmmmmkififffikmsmmmmmmkmsmmmmmmmmkkkkkkkkk
+llmmmmllullllllnvvvvvnnnnnnlnvnnnnnnnlnvnnnnnnlnvnnnnnnnnlll
 
 a blue on panel
 b blue on panel bold
-c dim
-d dim on panel
-e green
-f ink on blue bold
-g ink on yellow bold
-h line
-i on blue
-j on note
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r red on panel bold
-s yellow on surface bold
+c bold
+d dim
+e dim on panel
+f green
+g ink on blue bold
+h ink on yellow bold
+i line
+j on blue
+k on note
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r red bold
+s red on panel bold
+t yellow bold
+u yellow on panel bold
+v yellow on surface bold

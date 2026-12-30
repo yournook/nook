@@ -46,7 +46,7 @@ e.agggggggggggggggggggggggggggggggggggggggggggggggggggggga.e
 e.agggggggggggggggggggggggggggggggggggggggggggggggggggggga.e
 eeaggggggggggggggggggggggggggggggggggggggggggggggggggggggaee
 ..aginnniiiiiiiggccccccgcccgccccggggggggggggggggggggggggga..
-giaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaagg
+ggaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaagg
 
 a blue on panel
 b blue on panel bold

@@ -33,11 +33,11 @@
 │   Cargo.lock                         +9 -0 │ │                                                                                                               │
 │   tests/login.rs                    +31 -8 │ │                                                                                                               │
 │   tests/legacy_login.rs             +0 -46 │ │                                                                                                               │
-│ more                                       │ │                                                                                                               │
-│   logs                                     │ │                                                                                                               │
-╰────────────────────────────────────────────╯ ╰─ next ● protected file changed  tests/legacy_login.rs ────────────────────────────────────────────────────────╯
+╰───────────────────────────────── ↓ 2 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ────────────────────────────────────────────────────────╯
+  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
+        4 not looked at yet
 
-  space more   q close   a approve all 5, 4 not looked at   r reject   i talk   O GitHub   tab next                    j k reason  ctrl+d ctrl+u scroll  / find
+  space more   q close   tab next   t resume   c recheck   o task   D drop                                             j k reason  ctrl+d ctrl+u scroll  / find
 --- looks
 oeeowwwwwowoeopppoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooootktkkkktkkktoeoeeoeoeeeeeeeo
 .vv.vvvvvvvvvv.vv.vvvvvv.vvvvvv.vvvvvv.vvvv.vvvvvvv.vv.vvvv.vvvvv.vvvv.vvv.vvvvvvvvv.vvvvv.vvvv.vvvvv.vvv.vv.vvv.vv.vvvvv.......................................
@@ -74,11 +74,11 @@ z.....................................ddd.dd.z.l................................
 z......................................dd.dd.z.l...............................................................................................................l
 z.....................................ddd.dd.z.l...............................................................................................................l
 z.....................................dd.ddd.z.l...............................................................................................................l
-z.aaaa.......................................z.l...............................................................................................................l
-z............................................z.l...............................................................................................................l
-zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.ll.dddd.z.bbbbbbbbb.bbbb.bbbbbbb........................lllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.d.d.dddd.zz.ll.dddd.z.bbbbbbbbb.bbbb.bbbbbbb........................lllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+..bbbb.rErjjjjjjjrjjjrjr..rEryyyyyyr..dd..rErrrrrrrrrrrrrrrrrrr..rErrrrrrrrrrrrrrrr.............................................................................
+........z.zzz.zzzzzz.zz.zzz.....................................................................................................................................
 ................................................................................................................................................................
-orEEEEErrrrrrorErrrrrrrorErjjjjjjjrjjjrjjrjrjjjrjjjjjjrjjrorEryyyyyyrorErrrrrrorErrrrrrrrorEEErrrrrroooooooooooooooooooeoeoeeeeeeooeeeeeeoeeeeeeoeeeeeeooeoeeeeo
+orEEEEErrrrrrorErrrrrrrorEEErrrrrrorErrrrrrrrorErrrrrrrrrorErrrrrrorErrrrrrooooooooooooooooooooooooooooooooooooooooooooeoeoeeeeeeooeeeeeeoeeeeeeoeeeeeeooeoeeeeo
 
 a blue bold
 b bold

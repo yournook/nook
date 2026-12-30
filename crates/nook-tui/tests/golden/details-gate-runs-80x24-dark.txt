@@ -1,7 +1,7 @@
  app                                                 3 need you  4 of 4 running
  ⠋  Replace the hand-written date parser                   task 19 · 2m   ?   ✕
  ✓ agent ─ ⠋ gates ─ · you ─ · PR               next: you, if anything is found
- ⠋ the gates run  gate 3 of 4: test
+ ⠋ the gates run  gate 3 of 4: test                              tab next task
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ asked                                                                        │
 │   Replace the hand-written date parser                                claude │
@@ -21,12 +21,12 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
-  space more   q close   s stop   tab next   e stderr                  j k move
+  space more   q close   tab next   s stop   e stderr   o task         j k move
 --- looks
 opppoooooooooooooooooooooooooooooooooooooooooooooooosmsmmmmsmmmsoioiioioiiiiiiio
 .e..eeeeeee.eee.eeeeeeeeeeee.eeee.eeeeee...................gggg.gg.g.gg..qtq.qrq
 .k.kkkkk.n.a.aaaaa.n.g.ggg.n.g.gg...............ggggg.gggg.gg.gggggggg.gg.ggggg.
-ofofffofffffofffoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+ofofffofffffofffooooooooooooooooooooooooooooooooooooooooooooooooqtttqqqqqqqqqqqo
 dd.eeee.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 d.aaaaa........................................................................d
 d.......................................................................gggggg.d
@@ -46,7 +46,7 @@ n..............................................................................n
 n..............................................................................n
 nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
 ................................................................................
-oqtttttqqqqqqoqtqqqqqqqoqtqqqqqqoqtttqqqqqqoqtqqqqqqqqoooooooooooooooooioioiiiio
+oqtttttqqqqqqoqtqqqqqqqoqtttqqqqqqoqtqqqqqqoqtqqqqqqqqoqtqqqqqqooooooooioioiiiio
 
 a blue bold
 b blue on surface

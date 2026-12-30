@@ -21,7 +21,7 @@
 │ 12:00  ✗ stopped     test: exit code 101, lint: exit     │
 ╰──────────────────────────────────────────── 57-61 of 62 ─╯
 
-  space more   q back   p pull request   i talk  j k scroll
+  space more   q back   p pull request   i talk   t resume
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjeeeeeeejeeeeejeeejjejeejejeeeeeeej
 .g..gggg.gggggg.gg.....................dddd.dd.d.dd..lol.lml
@@ -46,7 +46,7 @@ a..........................................................a
 a.nnnnn..n.nnnnnnn.....nnnnn.nnnn.nnnn.nnnn.nnnnn.nnnn.....a
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.ddddd.dd.dd.aa
 ............................................................
-jlooooolllllljlolllllljlolllllllllllllljlolllllljejejeeeeeej
+jlooooolllllljlolllllljlolllllllllllllljlolllllljlollllllllj
 
 a blue
 b blue bold

@@ -234,10 +234,8 @@ fn only_a_task_that_resumes_by_itself_offers_not_to() {
         assert_eq!(is_there, offers, "{says}\n{shown}");
         let mut app = start(overview.clone(), "");
         open(&mut app, results(&overview), &named);
-        press(&mut app, KeyCode::Char(' '));
         let shown = screen(&mut app);
-        let is_there = shown.contains("keep it from resuming");
-        assert_eq!(is_there, offers, "{says}\n{shown}");
+        assert_eq!(shown.contains("s no resume"), offers, "{says}\n{shown}");
     }
 }
 

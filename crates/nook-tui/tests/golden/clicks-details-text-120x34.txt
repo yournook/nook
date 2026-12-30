@@ -27,11 +27,11 @@ cppppppppppppppppppppppppppppppppppppppppppppc..ffffffffffffffffffffffffffffffff
 cqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
 cccccccccccccccccccccccccccccccccccccccccccccc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
 crrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cssssssssssssssssssssssssssssssssssssssssssssc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cttttttttttttttttttttttttttttttttttttttttttttc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cccccccccccccccccccccccccccccccccccccccccccccc...uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu................
-..........................................................................................vvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
-.wwwwwwwwwwww.xxxxxxxx.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.zzzzzzzzzz.AAAAAAAA.BBBBBBBBBB.CCCCCCCCCC.....................
+cccccccccccccccccccccccccccccccccccccccccccccc...sssssssssssssssssssssssssssssssssssssssssssssssssssssss................
+.......ttttttttttttttttt..uuuuuuuuuu......vvvvvvvvvvvvvvvvvvvvv..wwwwwwwwwwwwwwwwww.....................................
+........................................................................................................................
+..........................................................................................xxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+.yyyyyyyyyyyy.zzzzzzzz.AAAAAAAAAA.BBBBBBBBBB.CCCCCCCCCCC.DDDDDDDD.EEEEEEEE..............................................
 
 a click: no details
   wheel: 
@@ -69,25 +69,29 @@ q click: pane List; item Some(12); text from None
   wheel: item Some(2); text from None
 r click: pane List; item Some(13); text from None
   wheel: item Some(2); text from None
-s click: pane List; item Some(14); text from None
-  wheel: item Some(2); text from None
-t click: pane List; item Some(15); text from None
-  wheel: item Some(2); text from None
-u click: item Some(2); text from None
+s click: item Some(2); text from None
   wheel: 
-v click: usage true; asks for ["RefreshUsage"]
+t click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-w click: menu Some(0)
+u click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-x click: pane List
+v click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 
-y click: form Some(Act(Approve, TaskId(18)))
+w click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
   wheel: 
-z click: form Some(Act(Reject, TaskId(18)))
+x click: usage true; asks for ["RefreshUsage"]
   wheel: 
-A click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+y click: menu Some(0)
   wheel: 
-B click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
+z click: pane List
   wheel: 
-C click: chosen Some(TaskId(16)); details of 16; pane List; item None; text from None
+A click: chosen Some(TaskId(16)); details of 16; pane List; item None; text from None
+  wheel: 
+B click: form Some(Act(Resume, TaskId(18))); asks for ["Task"]
+  wheel: 
+C click: form Some(Act(Recheck, TaskId(18)))
+  wheel: 
+D click: item Some(0); text from Some((0, 0))
+  wheel: 
+E click: form Some(Act(Drop, TaskId(18)))
   wheel: 

@@ -27,11 +27,11 @@ cqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqc.dgggggggggggggggggggggggggggggggg
 crrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
 cccccccccccccccccccccccccccccccccccccccccccccc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
 cssssssssssssssssssssssssssssssssssssssssssssc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cttttttttttttttttttttttttttttttttttttttttttttc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cccccccccccccccccccccccccccccccccccccccccccccc.ddvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvddddddddddddddddd
+cccccccccccccccccccccccccccccccccccccccccccccc.ddttttttttttttttttttttttttttttttttttttttttttttttttttttttddddddddddddddddd
+.......uuuuuuuuuuuuuuuuu..vvvvvvvvvv......wwwwwwwwwwwwwwwwwwwww..xxxxxxxxxxxxxxxxxx.....................................
 ........................................................................................................................
-.wwwwwwwwwwww.aaaaaaaaa.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yyyyyyyyyy.zzzzzzzz.AAAAAAAAAA.BBBBBBBBBB....................
+........................................................................................................................
+.yyyyyyyyyyyy.aaaaaaaaa.zzzzzzzzzz.AAAAAAAAAA.BBBBBBBBBBB.CCCCCCCC.DDDDDDDD.............................................
 
 a click: no details
   wheel: 
@@ -71,21 +71,25 @@ r click: item Some(12); text from None
   wheel: item Some(2); text from None
 s click: item Some(13); text from None
   wheel: item Some(2); text from None
-t click: item Some(14); text from None
-  wheel: item Some(2); text from None
-u click: item Some(15); text from None
-  wheel: item Some(2); text from None
-v click: item Some(2); text from None
+t click: item Some(2); text from None
   wheel: text from Some((9, 0))
-w click: menu Some(0)
+u click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-x click: form Some(Act(Approve, TaskId(18)))
+v click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-y click: form Some(Act(Reject, TaskId(18)))
+w click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 
-z click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+x click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
   wheel: 
-A click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
+y click: menu Some(0)
   wheel: 
-B click: chosen Some(TaskId(16)); details of 16; item None; text from None
+z click: chosen Some(TaskId(16)); details of 16; item None; text from None
+  wheel: 
+A click: form Some(Act(Resume, TaskId(18))); asks for ["Task"]
+  wheel: 
+B click: form Some(Act(Recheck, TaskId(18)))
+  wheel: 
+C click: item Some(0)
+  wheel: 
+D click: form Some(Act(Drop, TaskId(18)))
   wheel: 

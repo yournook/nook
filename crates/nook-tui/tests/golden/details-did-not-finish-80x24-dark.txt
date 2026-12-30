@@ -1,7 +1,7 @@
  app                                                 4 need you  3 of 4 running
  2 of 4  Task number 21                                   task 21 · 50m   ?   ✕
  ✓ agent ─ ✗ gates ─ ? you ─ · PR
- ✗ failed  checks failed: "mutants" did not finish in 45m
+ ✗ failed  checks failed: "mutants" did not finish in 45m        tab next task
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ asked                                                                        │
 │   Task number 21                                                      claude │
@@ -19,56 +19,56 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰─ all looked at ──────────────────────────────────────────────────────────────╯
+╰─ all looked at  then  f fix ─────────────────────────────────────────────────╯
 
-  space more   q close   f fix   i talk   t resume   T retry   tab next
+  then  f fix   space more   q close   tab next   i talk   t resume   T retry
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhplclcclclcccccccl
-.r.rr.r..rrrr.rrrrrr.rr...................................bbbb.bb.b.bbb..nxn.non
-.e.eeeee.i.r.rrrrr.i.u.uuu.i.b.bb...............................................
-lslsssssslllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
-q.aaaaa........................................................................q
-q.......................................................................bbbbbb.q
-q.uuuu.uu..tt..b.bb.b..........................................................q
-qnwnxnxxxxnxxxnxxxnxxnxxxxnnddddddndddddddndddddddddndddndddnddddddnddndddnnnnnq
-qnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq
-q.aaaaa........................................................................q
-q...f.....................................................................bbbb.q
-qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.b.b.bbbb.qq
+klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkohohhhhohhhokdkddkdkdddddddk
+.q.qq.q..qqqq.qqqqqq.qq...................................cccc.cc.c.ccc..mxm.mnm
+.f.fffff.i.q.qqqqq.i.t.ttt.i.c.cc...............................................
+krkrrrrrrkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmxxxmmmmmmmmmmmk
+pp.qqqq.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+p.aaaaa........................................................................p
+p.......................................................................cccccc.p
+p.tttt.tt..ss..c.cc.c..........................................................p
+pmwmxmxxxxmxxxmxxxmxxmxxxxmmeeeeeemeeeeeeemeeeeeeeeemeeemeeemeeeeeemeemeeemmmmmp
+pmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
+p.aaaaa........................................................................p
+p...g.....................................................................cccc.p
+pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.c.c.cccc.pp
 ii.aaa.aa.aaaaaaaa.aaaaaaaa.aaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-ikvkvvvvkvvvkvvvkvvkvvvvvkvvvvvvkvvvvvvvkvvvvvvvvvkvvvkvvvkvvvvvvkvvkvvvkkkkkkki
+ijujuuuujuuujuuujuujuuuuujuuuuuujuuuuuuujuuuuuuuuujuuujuuujuuuuuujuujuuujjjjjjji
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i
 i..............................................................................i
-ii.bbb.bbbbbb.bb.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+ii.ccc.cccccc.cc..bbbb..t.....iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 ................................................................................
-lnxxxxxnnnnnnlnxnnnnnnnljgjgggjlnxnnnnnnlnxnnnnnnnnlnxnnnnnnnlnxxxnnnnnnllllllll
+kkllllkkvkkkkkkmxxxxxmmmmmmkmxmmmmmmmkmxxxmmmmmmkmxmmmmmmkmxmmmmmmmmkmxmmmmmmmkk
 
 a blue bold
-b dim
-c dim on panel
-d dim on surface
-e green
-f green bold
-g ink on blue bold
+b bold
+c dim
+d dim on panel
+e dim on surface
+f green
+g green bold
 h ink on yellow bold
 i line
-j on blue
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red
-r red bold
-s red on panel bold
-t yellow
-u yellow bold
-v yellow on note bold
+j on note
+k on panel
+l on panel bold
+m on surface
+n on surface bold
+o on yellow
+p red
+q red bold
+r red on panel bold
+s yellow
+t yellow bold
+u yellow on note bold
+v yellow on panel bold
 w yellow on surface
 x yellow on surface bold

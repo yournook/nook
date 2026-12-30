@@ -1,28 +1,28 @@
 --- 80x24
- · queued  waits for a slot
- ⠋ working  setup
- ⠋ working  the agent works
- ⠋ the gates run  gate 2 of 4: lint
- ✓ ready  all checks passed
- ✗ failed  test: exit code 101
- ! stopped  agent: exit code 1
- - cleaned  removed the worktree
+ · queued  waits for a slot                                      tab next task
+ ⠋ working  setup                                                tab next task
+ ⠋ working  the agent works                                      tab next task
+ ⠋ the gates run  gate 2 of 4: lint                              tab next task
+ ✓ ready  all checks passed                                      tab next task
+ ✗ failed  test: exit code 101                                   tab next task
+ ! stopped  agent: exit code 1                                   tab next task
+ - cleaned  removed the worktree                                 tab next task
  ? undecided  4 reasons, 3 not looked at
- ✗ rejected by you  Keep the old limit
- ✓ ready  approved by you
- ✓ ready  PR #40 ▸ waits for GitHub
- ✓ ready  PR #40 lacks the last commit
+ ✗ rejected by you  Keep the old limit                           tab next task
+ ✓ ready  approved by you                                        tab next task
+ ✓ ready  PR #40 ▸ waits for GitHub                              tab next task
+ ✓ ready  PR #40 lacks the last commit                           tab next task
 --- 120x34
- · queued  waits for a slot
- ⠋ working  setup
- ⠋ working  the agent works
- ⠋ the gates run  gate 2 of 4: lint
- ✓ ready  all checks passed
- ✗ failed  test: exit code 101
- ! stopped  agent: exit code 1
- - cleaned  removed the worktree
+ · queued  waits for a slot                                                                              tab next task
+ ⠋ working  setup                                                                                        tab next task
+ ⠋ working  the agent works                                                                              tab next task
+ ⠋ the gates run  gate 2 of 4: lint                                                                      tab next task
+ ✓ ready  all checks passed                                                                              tab next task
+ ✗ failed  test: exit code 101                                                                           tab next task
+ ! stopped  agent: exit code 1                                                                           tab next task
+ - cleaned  removed the worktree                                                                         tab next task
  ? undecided  4 reasons, 3 not looked at
- ✗ rejected by you  Keep the old limit
- ✓ ready  approved by you
- ✓ ready  PR #40 ▸ waits for GitHub
- ✓ ready  PR #40 lacks the last commit
+ ✗ rejected by you  Keep the old limit                                                                   tab next task
+ ✓ ready  approved by you                                                                                tab next task
+ ✓ ready  PR #40 ▸ waits for GitHub                                                                      tab next task
+ ✓ ready  PR #40 lacks the last commit                                                                   tab next task

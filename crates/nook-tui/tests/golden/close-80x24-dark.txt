@@ -1,7 +1,7 @@
  app                                                 5 need you  4 of 4 running
  ✓  Delete accounts never confirmed                  task 12 · #47 · 2h   ?   ✕
  ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                                   m merges it
- ✓ ready  PR #40 ✓ ready to merge
+ ✓ ready  PR #40 ✓ ready to merge                                tab next task
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ asked  from GitHub                                                           │
 │ ╭─ Close pull request #40 ───────────────────────────────────────────── ✕ ─╮ │
@@ -21,12 +21,12 @@
 │                                                                              │
 ╰─────────────────────────────────────────────────────────────────── 1-7 of 9 ─╯
 
-  space more   q close   m merge   i talk   O GitHub   tab next        j k move
+  space more   q close   tab next   m merge   i talk   X close PR   t resume
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjohohhhhohhhojcjccjcjcccccccj
 .e..eeeeee.eeeeeeee.eeeee.eeeeeeeee..................bbbb.bb.b.bbb.b.bb..mrm.mnm
 .d.ddddd.i.d.ddddd.i.b.bbb.i.d.dd...................................b.bbbbbb.bb.
-jfjfffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+jfjfffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjmrrrmmmmmmmmmmmj
 dd.eeee.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 d.aaaaa..aaaa.aaaaaa...........................................................d
 d.ppjqqqqqjqqqqjqqqqqqqjqqqjpppppppppppppppppppppppppppppppppppppppppppppmnmpp.d
@@ -46,7 +46,7 @@ i..............................................................................i
 i..............................................................................i
 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.bbb.bb.b.ii
 ................................................................................
-jmrrrrrmmmmmmjmrmmmmmmmjmrmmmmmmmjmrmmmmmmjmrmmmmmmmmjmrrrmmmmmmjjjjjjjcjcjccccj
+jmrrrrrmmmmmmjmrmmmmmmmjmrrrmmmmmmjmrmmmmmmmjmrmmmmmmjmrmmmmmmmmmmjmrmmmmmmmmjjj
 
 a blue bold
 b dim

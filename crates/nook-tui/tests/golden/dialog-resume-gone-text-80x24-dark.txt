@@ -21,7 +21,7 @@
 │ │                                                                          │ │
 ╰─│  enter retry   esc cancel   ctrl+j new line  tab next                    │─╯
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space more   q close   f fix   i talk   t resume   T retry   e stderr
+  then  f fix   space more   q close   i talk   t resume   T retry   c recheck
 --- looks
 ijaaibbbbbibbbbibbbiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaklkaaci
 .naijjjjijjjjjjijjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiialk
@@ -46,7 +46,7 @@ f.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
 f.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
 ffaigeeeeegeeeeegikqqqkkkkkkkkiiccccccicccicccciicccicccciiiiiiiiiiiiiiiiiiiiaff
 ..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..
-ikqqqqqkkkkkkikqkkkkkkkigegeeegikqkkkkkkikqkkkkkkkkikqkkkkkkkikqkkkkkkkkiiiiiiii
+iijjjjiipiiiiiikqqqqqkkkkkkikqkkkkkkkikqkkkkkkikqkkkkkkkkikqkkkkkkkikqkkkkkkkkki
 
 a blue on panel
 b blue on panel bold

@@ -21,7 +21,7 @@ fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
 fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
 ffiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiffffffffffffffffffffffff
 ................................................................................
-.jjjjjjjjjjjj.aaaaaaaaa.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.llllllllll.mmmmmmmm..
+........jjjjjjjjj..kkkkkkkk..llllllllllll.aaaaaaaaa.mmmmmmmmmm.nnnnnnnn.........
 
 a click: no details
   wheel: 
@@ -41,11 +41,13 @@ h click: pane Text; selects Some(Text)
   wheel: text from Some((9, 0))
 i click: item Some(2); text from None
   wheel: text from Some((9, 0))
-j click: menu Some(0)
+j click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-k click: form Some(Act(Approve, TaskId(18)))
+k click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-l click: form Some(Act(Reject, TaskId(18)))
+l click: menu Some(0)
   wheel: 
-m click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+m click: chosen Some(TaskId(16)); details of 16; item None; text from None
+  wheel: 
+n click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 

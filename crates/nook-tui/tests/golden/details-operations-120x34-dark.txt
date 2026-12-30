@@ -27,11 +27,11 @@
 │                                            │ │   skill     write-tests                                               │
 │                                            │ │ ✗ command   git push origin HEAD                                      │
 │                                            │ │   read      src/part_22.rs                                            │
-│                                            │ │   edit      src/part_23.rs                                            │
-│                                            │ │   command   cargo test --workspace 2>&1 | tail -40                    │
-╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────── 1-24 of 60 ─╯
+╰────────────────────────────────────────────╯ ╰────────────────────────────────────────────────────────── 1-22 of 60 ─╯
+  t Resume    T Retry    i Talk to the agent
 
-  space more   q close   i talk   t resume   T retry                           j k reason  ctrl+d ctrl+u scroll  / find
+
+  space more   q close   c recheck   o task   D drop                           j k reason  ctrl+d ctrl+u scroll  / find
 --- looks
 ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimfmffffmfffmididdididddddddi
 .o.oo.o..oooo.oooooo.oo............................................................................cccc.cc.c.cc..ktk.klk
@@ -62,11 +62,11 @@ n............................................n.g................................
 n............................................n.g.......................................................................g
 n............................................n.g.n.nnnnnnn...nnn.nnnn.nnnnnn.nnnn......................................g
 n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
 nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.cccc.cc.cc.gg
+.ktkkkkkkkk..ktkkkkkkk..ktkkkkkkkkkkkkkkkkkkk...........................................................................
 ........................................................................................................................
-iktttttkkkkkkiktkkkkkkkiktkkkkkkiktkkkkkkkkiktkkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiidididdddddiiddddddiddddddiddddddiididdddi
+........................................................................................................................
+iktttttkkkkkkiktkkkkkkkiktkkkkkkkkkiktkkkkkkiktkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiidididdddddiiddddddiddddddiddddddiididdddi
 
 a blue bold
 b blue on surface

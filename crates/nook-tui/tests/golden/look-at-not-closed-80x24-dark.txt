@@ -21,7 +21,7 @@
 │ review            none yet                                                   │
 ╰─ all looked at ─────────────────────────────────────────────────── 1-5 of 8 ─╯
 
-  space more   q close   `nook task clean 12` tries…   i talk   O GitHub
+  then  `nook task clean 12` tries at once …   space more   q close   i talk
 --- looks
 hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhleleeeeleeelhchcchchccccccch
 .n.nn.n..nnnn.nnnnnn.nn....................................bbbb.bb.b.bb..jrj.jkj
@@ -46,7 +46,7 @@ f..............................................................................f
 f..............................................................................f
 ff.bbb.bbbbbb.bb.fffffffffffffffffffffffffffffffffffffffffffffffffff.bbb.bb.b.ff
 ................................................................................
-hjrrrrrjjjjjjhjrjjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhjrjjjjjjhjrjjjjjjjjhhhhhhh
+hhiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhjrrrrrjjjjjjhjrjjjjjjjhjrjjjjjjhhh
 
 a blue bold
 b dim

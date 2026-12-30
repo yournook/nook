@@ -21,7 +21,7 @@
 │ 11:01  ↻ rechecked   by you                                                  │
 ╰──────────────────────────────────────────────────────────────── 56-60 of 62 ─╯
 
-  space more   q back   p pull request   i talk     j k scroll  g G first, last
+  space more   q back   p pull request   i talk   t resume   o task   D drop
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjeeeeeeejeeeeejeeejjejeejejeeeeeeej
 .g..gggg.gggggg.gg.........................................dddd.dd.d.dd..lol.lml
@@ -46,7 +46,7 @@ a......................nnnnnn.nnn.nnn.nnnnnn.nn.nnn............................a
 a..............................................................................a
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.ddddd.dd.dd.aa
 ................................................................................
-jlooooolllllljlolllllljlolllllllllllllljlolllllljjjjejejeeeeeejjejejeeeeeejeeeej
+jlooooolllllljlolllllljlolllllllllllllljlolllllljlolllllllljlolllllljlolllllljjj
 
 a blue
 b blue bold

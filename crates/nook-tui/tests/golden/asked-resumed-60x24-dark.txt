@@ -1,7 +1,7 @@
  app                             6 need you  4 of 4 running
  ✓  Use the new logger in the mailer   task 11 · 5h   ?   ✕
  ✓ agent ─ ✓ gates ─ - you ─ · PR      next: a pull request
- ✓ ready  every check passed
+ ✓ ready  every check passed                 tab next task
 ╭─ task ───────────────────────────────────────────────────╮
 │ asked                                                    │
 │ ▸ Log the address of the receiver too             claude │
@@ -21,12 +21,12 @@
 │ changed is still here, in this worktree and on the       │
 ╰────────────────────────────────────────────── 1-6 of 40 ─╯
 
-  space more   q close   p pull request   i talk   j k move
+  space more   q close   tab next   p pull request
 --- looks
 klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkoioiiiioiiiokdkddkdkdddddddk
 .g..ggg.ggg.ggg.gggggg.gg.ggg.gggggg...cccc.cc.c.cc..mpm.mnm
 .f.fffff.j.f.fffff.j.c.ccc.j.c.cc......ccccc.c.cccc.ccccccc.
-khkhhhhhkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+khkhhhhhkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmpppmmmmmmmmmmmk
 ff.gggg.ffffffffffffffffffffffffffffffffffffffffffffffffffff
 f.aaaaa....................................................f
 fmbmnnnmnnnmnnnnnnnmnnmnnnmnnnnnnnnmnnnmmmmmmmmmmmmmeeeeeemf
@@ -46,7 +46,7 @@ j..........................................................j
 j..........................................................j
 jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.ccc.cc.cc.jj
 ............................................................
-kmpppppmmmmmmkmpmmmmmmmkmpmmmmmmmmmmmmmmkmpmmmmmmkkdkdkddddk
+kmpppppmmmmmmkmpmmmmmmmkmpppmmmmmmkmpmmmmmmmmmmmmmmkkkkkkkkk
 
 a blue bold
 b blue on surface

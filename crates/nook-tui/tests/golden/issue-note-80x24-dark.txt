@@ -21,7 +21,7 @@
 │ │  enter open issue   esc cancel   tab next                                │ │
 ╰─╰──────────────────────────────────────────────────────────────────────────╯─╯
 
-  space more   q close   a approve   i talk   r reject   tab next    j k reason
+  then  a approve   space more   q close   tab next   i talk   t resume
 --- looks
 klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkogoggggogggokbkbbkbkbbbbbbbk
 .qddkeeeekeekeeeeekeeeekeeekeeeekeekeeeekeeekddddddddddddddddddddddddddddmnmddnm
@@ -46,7 +46,7 @@ h.dkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.h
 h.dkifffffiffffifffffikmsssmmmmmmmmkkbbbkbbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd.h
 hhddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddhh
 ................................................................................
-kmsssssmmmmmmkmsmmmmmmmkififffffffikmsmmmmmmkmsmmmmmmmmkmsssmmmmmmkkkbkbkbbbbbbk
+kkllllkkrkkkkkkkkkkmsssssmmmmmmkmsmmmmmmmkmsssmmmmmmkmsmmmmmmkmsmmmmmmmmkkkkkkkk
 
 a dim
 b dim on panel

@@ -328,17 +328,27 @@ fn a_click_on_the_button_asks_before_it_merges() {
 fn the_details_say_whether_the_pull_request_can_be_merged_and_the_button_why_not() {
     use PullRequestCheckOutcome::{Failed, Running};
     let running = with_check(github(), "lint", Running);
-    for (status, state, why) in [
-        (running, "PR #40 ▸ checks run", "its checks still run"),
+    // On a small screen, what helps comes before it, and leaves no room for it.
+    let fix = &["then  f fix", "i talk", "X close PR"][..];
+    let small = &["i talk", "m no merge   X close PR"][..];
+    for (status, state, why, small) in [
+        (
+            running,
+            "PR #40 ▸ checks run",
+            "its checks still run",
+            small,
+        ),
         (
             with_check(github(), "test", Failed),
             "PR #40 CI failed: test",
             "CI failed: test",
+            fix,
         ),
         (
             conflicting(github(), None),
             "PR #40 conflicts with main",
             "conflicts with main",
+            fix,
         ),
     ] {
         for size in [(120, 34), (80, 24)] {
@@ -349,15 +359,21 @@ fn the_details_say_whether_the_pull_request_can_be_merged_and_the_button_why_not
                 open(&mut app, results(&overview), &named);
                 let shown = screen(&mut app, size);
                 assert!(shown.contains(state), "{shown}");
-                for name in ["m merge, not yet", "i talk"] {
+                let names = if size.0 == 120 {
+                    &["m Merge, not yet", "i Talk to the agent", "D drop"]
+                } else {
+                    small
+                };
+                for name in names {
                     assert!(shown.contains(name), "{name}: {shown}");
                 }
 
-                let area = merge_button(&app).unwrap();
-                if clicks {
-                    click_on(&mut app, area);
-                } else {
-                    press(&mut app, KeyCode::Char('m'));
+                match merge_button(&app) {
+                    Some(area) if clicks => click_on(&mut app, area),
+                    button => {
+                        assert_eq!(button.is_some(), size.0 == 120 || small != fix);
+                        press(&mut app, KeyCode::Char('m'));
+                    }
                 }
                 assert!(app.form.is_none());
                 assert!(app.asks.is_empty(), "{:?}", app.asks);
@@ -371,7 +387,7 @@ fn the_details_say_whether_the_pull_request_can_be_merged_and_the_button_why_not
     open(&mut ready, results(&with_status(1, github(), 60)), &named);
     let shown = screen(&mut ready, (120, 34));
     assert!(shown.contains("PR #40 ✓ ready to merge"), "{shown}");
-    assert!(shown.contains("m merge "), "{shown}");
+    assert!(shown.contains("m Merge "), "{shown}");
     assert!(!shown.contains("not yet"), "{shown}");
 
     // Without an open one, there is nothing to say about a merge.
@@ -391,14 +407,14 @@ fn the_details_say_whether_the_pull_request_can_be_merged_and_the_button_why_not
 fn a_pull_request_with_other_commits_is_not_merged_and_the_key_and_the_button_say_where() {
     let said = "Pull request #40 has commits that no gate checked, \
                 so merge it at https://github.com/yournook/app/pull/40";
-    for size in [(120, 34), (80, 24)] {
+    for (size, name) in [((120, 34), "m Merge, not here"), ((80, 24), "m no merge")] {
         for clicks in [true, false] {
             let overview = with_status(1, other_commits(), 60);
             let mut app = app(Scheme::Plain, vec![overview.clone()]);
             render(&mut app, 120, 34);
             open(&mut app, results(&overview), &named);
             let shown = screen(&mut app, size);
-            assert!(shown.contains("m merge, not here"), "{shown}");
+            assert!(shown.contains(name), "{shown}");
 
             if clicks {
                 let area = merge_button(&app).unwrap();

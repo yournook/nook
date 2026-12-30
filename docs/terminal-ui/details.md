@@ -56,7 +56,7 @@ The row below has the steps, such as `✓ agent ─ ✓ gates ─ ? you ─ · P
 
 ## Why a task needs you
 
-If a task needs you, `look at` lists the reasons, and [the last row](actions.md#what-helps-first) says what helps. Both are the same as in [`nook status <task-id>`](../status-json/needs-you.md).
+If a task needs you, `look at` lists the reasons, and [`then`](actions.md#what-helps-first) in the rows below says what helps. Both are the same as in [`nook status <task-id>`](../status-json/needs-you.md).
 
 ```text
 │ look at  ━━────────  1 of 5                │ │  A login needs an email address and a password. │
@@ -68,7 +68,7 @@ If a task needs you, `look at` lists the reasons, and [the last row](actions.md#
 ```
 
 - **What you have seen.** The bar has one part for each reason, thick for one that you have looked at and thin for one that you have not. If there are too many for the room, only the numbers are there. In the list, `●` marks a reason that you have not looked at and `○` one that you have. You have looked at a reason once the text has shown it.
-- **The next one** is in the lower line of the text. While the text has the keys, `enter` goes there. A click on it goes there too. Once you have seen all, the line says `all looked at`.
+- **The next one** is in the lower line of the text. While the text has the keys, `enter` goes there. A click on it goes there too. Once you have seen all, the line says `all looked at`, and what you can do then if there is room for it.
 - **For how long.** Nook remembers what you have seen until you leave `nook`. After a new commit, a recheck, a retry, or a conversation, you have to look again, and also if something else was recorded about the reason, a check on GitHub failed again, or somebody asked for changes in another review.
 - **What the text shows:** the log of the gate that failed, the change that a signal is about, the message of the agent, or the state of the pull request. What Nook cannot show here, such as a file or a worktree, is named with its path, and with the machine if the task is on another one. A click on the page of a check on GitHub in the list, or `enter` there, opens it in the browser.
 - **A long reason** is cut off above a log or a pull request. `the whole reason` below it in the list has all of it.

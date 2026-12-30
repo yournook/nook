@@ -19,52 +19,54 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-╰─ all looked at ──────────────────────────────────────────────────────────────╯
+╰─ all looked at  then  f fix ─────────────────────────────────────────────────╯
 
-  space more   q close   f fix   i talk   t resume   T retry   U update
+  then  f fix   space more   q close   i talk   t resume   T retry   c recheck
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkohohhhhohhhokekeekekeeeeeeek
-.q.qq.q..qqqq.qqqqqq.q......................................dddd.d.d.dd..mtm.mnm
-.f.fffff.i.q.qqqqq.i.s.sss.i.d.dd...............................................
-krkrrrrrrkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-pp.qqqq.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
-p.aaaaa........................................................................p
-p.......................................................................dddddd.p
-p.bbkccccckccckccckccccccckcccckcccckcckbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbmnmbb.p
-pmbkllllkllllllklkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbmp
-pmbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbmp
-p.bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb.p
-p.bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb.p
-ppbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbpp
-iibkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbii
-i.bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb.i
-i.bkjgggggjggggggjkmtttmmmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb.i
-i.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-ii.ddd.dddddd.dd.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllpipiiiipiiiplflfflflfffffffl
+.r.rr.r..rrrr.rrrrrr.r......................................eeee.e.e.ee..nvn.non
+.g.ggggg.j.r.rrrrr.j.t.ttt.j.e.ee...............................................
+lslsssssslllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+q.aaaaa........................................................................q
+q.......................................................................eeeeee.q
+q.bblccccclccclccclccccccclcccclcccclcclbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnonbb.q
+qnblmmmmlmmmmmmlmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbnq
+qnbllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbnq
+q.bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb.q
+q.bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb.q
+qqbllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbqq
+jjbllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbjj
+j.bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb.j
+j.blkhhhhhkhhhhhhklnvvvnnnnnnnnllllllllllllllllllllllllllllllllllllllllllllllb.j
+j.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.j
+j..............................................................................j
+j..............................................................................j
+j..............................................................................j
+j..............................................................................j
+jj.eee.eeeeee.ee..dddd..t.....jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 ................................................................................
-kmtttttmmmmmmkmtmmmmmmmkjgjgggjkmtmmmmmmkmtmmmmmmmmkmtmmmmmmmkmtmmmmmmmmkkkkkkkk
+llmmmmllullllllnvvvvvnnnnnnlnvnnnnnnnlnvnnnnnnlnvnnnnnnnnlnvnnnnnnnlnvnnnnnnnnnl
 
 a blue bold
 b blue on panel
 c blue on panel bold
-d dim
-e dim on panel
-f green
-g ink on blue bold
-h ink on yellow bold
-i line
-j on blue
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r red on panel bold
-s yellow bold
-t yellow on surface bold
+d bold
+e dim
+f dim on panel
+g green
+h ink on blue bold
+i ink on yellow bold
+j line
+k on blue
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r red bold
+s red on panel bold
+t yellow bold
+u yellow on panel bold
+v yellow on surface bold

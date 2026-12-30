@@ -21,7 +21,7 @@
 │   subagent  Find every use of the old logger                                 │
 ╰────────────────────────────────────────────────────────────────── 1-5 of 60 ─╯
 
-  space more   q close   i talk   t resume   T retry                 j k reason
+  space more   q close   i talk   t resume   T retry   c recheck   o task
 --- looks
 ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimfmffffmfffmididdididddddddi
 .o.oo.o..oooo.oooooo.oo....................................cccc.cc.c.cc..ksk.klk
@@ -46,7 +46,7 @@ g..............................................................................g
 g..............................................................................g
 ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.ccc.cc.cc.gg
 ................................................................................
-ikssssskkkkkkikskkkkkkkikskkkkkkikskkkkkkkkikskkkkkkkiiiiiiiiiiiiiiiidididdddddi
+ikssssskkkkkkikskkkkkkkikskkkkkkikskkkkkkkkikskkkkkkkikskkkkkkkkkikskkkkkkiiiiii
 
 a blue bold
 b blue on surface

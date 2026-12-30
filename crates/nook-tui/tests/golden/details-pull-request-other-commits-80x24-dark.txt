@@ -1,7 +1,7 @@
  app                                                 5 need you  4 of 4 running
  ✓  Delete accounts never confirmed                  task 12 · #47 · 2h   ?   ✕
  ✓ agent ─ ✓ gates ─ - you ─ · PR             O opens GitHub, to merge it there
- ✓ ready  PR #40 has other commits, ✓ checks passed
+ ✓ ready  PR #40 has other commits, ✓ checks passed              tab next task
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ asked  from GitHub                                                           │
 │   #47 Delete accounts that were never confirmed                       claude │
@@ -21,12 +21,12 @@
 │ review            approved by mika                                           │
 ╰────────────────────────────────────────────────────────────────── 1-7 of 10 ─╯
 
-  space more   q close   i talk   m merge, not here   O GitHub   tab next
+  space more   q close   tab next   i talk   m no merge   X close PR   j k move
 --- looks
 klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkoioiiiioiiiokdkddkdkdddddddk
 .g..gggggg.gggggggg.ggggg.ggggggggg..................cccc.cc.c.ccc.c.cc..mqm.mnm
 .f.fffff.j.f.fffff.j.c.ccc.j.p.pp.............c.ccccc.ccccccc.cc.ccccc.cc.ccccc.
-khkhhhhhkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+khkhhhhhkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmqqqmmmmmmmmmmmk
 ff.gggg.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 f.aaaaa..aaaa.aaaaaa...........................................................f
 f.......................................................................cccccc.f
@@ -46,7 +46,7 @@ j..............................................................................j
 j..............................................................................j
 jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.ccc.cc.cc.jj
 ................................................................................
-kmqqqqqmmmmmmkmqmmmmmmmkmqmmmmmmkmemeeeeeemeeemeeeemkmqmmmmmmmmkmqqqmmmmmmkkkkkk
+kmqqqqqmmmmmmkmqmmmmmmmkmqqqmmmmmmkmqmmmmmmkmemeemeeeeemkmqmmmmmmmmmmkkdkdkddddk
 
 a blue bold
 b blue on surface

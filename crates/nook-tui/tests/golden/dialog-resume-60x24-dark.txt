@@ -46,7 +46,7 @@ f.aiccccciiiiiiiiiiicccicccicccccccccccciiiiiiiiiiiiiiiiia.f
 f.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
 ffaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiaff
 ..aigeeeeegeeeeeegikpppkkkkkkkkiiccccccicccicccciiiiiiiiia..
-ikaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaii
+iiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaii
 
 a blue on panel
 b blue on panel bold

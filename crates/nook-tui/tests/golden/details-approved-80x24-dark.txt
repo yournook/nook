@@ -1,7 +1,7 @@
  app                                                 3 need you  3 of 4 running
  ✓  Task number 18                                        task 18 · 12m   ?   ✕
  ✓ agent ─ ✗ gates ─ ✓ you ─ · PR                          next: a pull request
- ✓ ready  approved by you: The tests were wrong
+ ✓ ready  approved by you: The tests were wrong                  tab next task
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │ asked                                                                        │
 │ ▸ Task number 18                                                      claude │
@@ -21,12 +21,12 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
-  space more   q close   p pull request   i talk   tab next            j k move
+  space more   q close   tab next   p pull request   i talk   t resume
 --- looks
 klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkoioiiiioiiiokdkddkdkdddddddk
 .g..gggg.gggggg.gg........................................cccc.cc.c.ccc..msm.mnm
 .f.fffff.j.p.ppppp.j.f.fff.j.c.cc..........................ccccc.c.cccc.ccccccc.
-khkhhhhhkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+khkhhhhhkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmsssmmmmmmmmmmmk
 ff.gggg.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 f.aaaaa........................................................................f
 fmbmnnnnmnnnnnnmnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmeeeeeemf
@@ -46,7 +46,7 @@ j..............................................................................j
 j..............................................................................j
 jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 ................................................................................
-kmsssssmmmmmmkmsmmmmmmmkmsmmmmmmmmmmmmmmkmsmmmmmmkmsssmmmmmmkkkkkkkkkkkdkdkddddk
+kmsssssmmmmmmkmsmmmmmmmkmsssmmmmmmkmsmmmmmmmmmmmmmmkmsmmmmmmkmsmmmmmmmmkkkkkkkkk
 
 a blue bold
 b blue on surface

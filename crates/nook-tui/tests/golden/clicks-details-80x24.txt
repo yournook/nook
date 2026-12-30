@@ -21,7 +21,7 @@ fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
 fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
 ffiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiffffffffffffffffffffffff
 .............................................................jjjjjjjjjjjjjjjjjj.
-.kkkkkkkkkkkk.aaaaaaaaa.llllllllllllllllllllllllllllllllll.mmmmmmmmmm.nnnnnnnn..
+........kkkkkkkkk..llllllll..mmmmmmmmmmmm.aaaaaaaaa.nnnnnnnnnn.oooooooo.........
 
 a click: no details
   wheel: 
@@ -43,11 +43,13 @@ i click: item Some(2); text from None
   wheel: text from Some((3, 0))
 j click: usage true; asks for ["RefreshUsage"]
   wheel: 
-k click: menu Some(0)
+k click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-l click: form Some(Act(Approve, TaskId(18)))
+l click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-m click: form Some(Act(Reject, TaskId(18)))
+m click: menu Some(0)
   wheel: 
-n click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+n click: chosen Some(TaskId(16)); details of 16; item None; text from None
+  wheel: 
+o click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 

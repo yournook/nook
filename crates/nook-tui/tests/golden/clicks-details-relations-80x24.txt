@@ -1,43 +1,49 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 .........................................................................bbb.aaa
 ................................................................................
+................................................................ccccccccccccccc.
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+dffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffd
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg
+gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 ................................................................................
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
-fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
-fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
-fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
-fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
-fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
-fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-................................................................................
-.hhhhhhhhhhhh.aaaaaaaaa.iiiiiiiiii..............................................
+.iiiiiiiiiiii.aaaaaaaaa.cccccccccc.jjjjjjjjjj.kkkkkkkk..........llllllll........
 
 a click: no details
   wheel: 
 b click: help Some(Decisions)
   wheel: 
-c click: 
-  wheel: item Some(1)
-d click: details of 2; item None; text from None
-  wheel: item Some(1)
-e click: details of 5; item None; text from None
-  wheel: item Some(1)
-f click: pane Text
+c click: chosen Some(TaskId(6)); details of 6; item None; text from None
   wheel: 
-g click: pane Text; selects Some(Text)
+d click: 
+  wheel: item Some(1)
+e click: details of 2; item None; text from None
+  wheel: item Some(1)
+f click: details of 5; item None; text from None
+  wheel: item Some(1)
+g click: pane Text
   wheel: 
-h click: menu Some(0)
+h click: pane Text; selects Some(Text)
   wheel: 
-i click: chosen Some(TaskId(6)); details of 6; item None; text from None
+i click: menu Some(0)
+  wheel: 
+j click: form Some(Act(Change, TaskId(3)))
+  wheel: 
+k click: form Some(Act(Prompt, TaskId(3)))
+  wheel: 
+l click: form Some(Act(Drop, TaskId(3)))
   wheel: 

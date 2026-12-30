@@ -19,55 +19,55 @@
 │ test login_works ... ok                                                      │
 │                                                                              │
 │ error: test failed, to rerun pass `--lib`                                    │
-╰─ all looked at ─────────────────────────────────────────────────── 2-6 of 6 ─╯
+╰─ all looked at  then  t resume ─────────────────────────────────── 2-6 of 6 ─╯
 
-  space more   q close   t resume   i talk   T retry                 j k reason
+  then  t resume   space more   q close   i talk   T retry   c recheck
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkogoggggogggokckcckckccccccck
-.q.qq.q..qqqq.qqqqqq.qq....................................bbbb.bb.b.bb..mwm.mnm
-.e.eeeee.h.q.qqqqq.h.t.ttt.h.b.bb....b.bbbb.bbb.bbbbb.bb.bb.bb.bbb.bbbbbbbbbbbb.
-krkrrrrrrrkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-pp.qqqq.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
-p..............................................................................p
-p..............................................................................p
-p.tt.ttt.tttttttt..............................................................p
-p..............................................................................p
-p.tttt.tt..ss..b.bb.b..........................................................p
-pmvmwwwwmwwwwmwwwmwwwwmwwwmwwwwmwwwwmwwwwwwwmwwmmdddmdddddmddddddmdddmddddddddmp
-pmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp
-ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.b.b..b.b.bbbb.pp
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjngnggggngggnjdjddjdjdddddddj
+.p.pp.p..pppp.pppppp.pp....................................cccc.cc.c.cc..lwl.lml
+.f.fffff.h.p.ppppp.h.s.sss.h.c.cc....c.cccc.ccc.ccccc.cc.cc.cc.ccc.cccccccccccc.
+jqjqqqqqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+oo.pppp.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+o..............................................................................o
+o..............................................................................o
+o.ss.sss.ssssssss..............................................................o
+o..............................................................................o
+o.ssss.ss..rr..c.cc.c..........................................................o
+olvlwwwwlwwwwlwwwlwwwwlwwwlwwwwlwwwwlwwwwwwwlwwlleeeleeeeeleeeeeeleeeleeeeeeeelo
+ollllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllo
+ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.c.c..c.c.cccc.oo
 hh.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-hjuuuujuuuujuuujuuuujuuujuuuujuuuujuuuuuuujuuujuuujuuuuujuuuuuujuuujjjjjjjjjjjjh
-hjuuuuuuuuuuujuujuuujuuuujjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjh
+hittttittttitttittttitttittttittttitttttttitttitttitttttittttttitttiiiiiiiiiiiih
+hitttttttttttittitttittttiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
 h..............................................................................h
-h.pppp.ppppppppppppppppppp.ppp.pppppp..........................................h
+h.oooo.ooooooooooooooooooo.ooo.oooooo..........................................h
 h..............................................................................h
 h..............................................................................h
-h.pppppp.pppp.ppppppp.pp.ppppp.pppp.ppppppp....................................h
-hh.bbb.bbbbbb.bb.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.bbb.bb.b.hh
+h.oooooo.oooo.ooooooo.oo.ooooo.oooo.ooooooo....................................h
+hh.ccc.cccccc.cc..bbbb..s........hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.ccc.cc.c.hh
 ................................................................................
-kmwwwwwmmmmmmkmwmmmmmmmkififfffffikmwmmmmmmkmwmmmmmmmkkkkkkkkkkkkkkkkckckcccccck
+jjkkkkjjujjjjjjjjjlwwwwwlllllljlwllllllljlwlllllljlwllllllljlwllllllllljjjjjjjjj
 
 a blue bold
-b dim
-c dim on panel
-d dim on surface
-e green
-f ink on blue bold
+b bold
+c dim
+d dim on panel
+e dim on surface
+f green
 g ink on yellow bold
 h line
-i on blue
-j on note
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r red on panel bold
-s yellow
-t yellow bold
-u yellow on note bold
+i on note
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q red on panel bold
+r yellow
+s yellow bold
+t yellow on note bold
+u yellow on panel bold
 v yellow on surface
 w yellow on surface bold

@@ -27,66 +27,67 @@
 │                     │                                                                          │                     │
 │                     │  enter push and open   esc cancel   tab next                             │                     │
 │                     ╰──────────────────────────────────────────────────────────────────────────╯                     │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-╰────────────────────────────────────────────╯ ╰─ all looked at ───────────────────────────────────────────────────────╯
+╰────────────────────────────────────────────╯ ╰─ all looked at  then  U update ───────────────────────────────────────╯
+  then  U Update   or   i Talk to the agent
 
-  space more   q close   U update   i talk                                     j k reason  ctrl+d ctrl+u scroll  / find
+
+  space more   q close   t resume   o task   D drop                            j k reason  ctrl+d ctrl+u scroll  / find
 --- looks
-mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqiqiiiiqiiiqmcmccmcmcccccccm
-.s.ss.s..ssss.ssssss.s..............................................................................bbbb.b.b.bb..ovo.opo
-.d.ddddd.j.d.ddddd.j.b.bbb.j.b.bb......................................b.bbbbbb.bbb.bbbbbbb.bb.bbb.bbbb.bbb.bbbbb.bbbbb.
-mtmtttttttttmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-rr.ssss.rrrrrrrrrrrrrreemffffmfmffffmfffffffmfffmffffmfmfffmfffmfffffmeeeeeeeeeeeeeeeeeeeeeeeopoeejjjjjjjjjjjjjjjjjjjjjj
-r.aaaaa...............emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.ssss.ss..rr..b.bb.b.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-rouovvovvvvvvvovvvvovvemttmttmtttmttttttmttttmtmtttmttttttmttttttttmttttmtttmttttmtttmtttmtttmmmme.....................j
-roooooooooooooooooooooemttttttmtttttttttmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.aaaa................emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmcccmcccmcccmccccccmccmcccmcccccccmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmccccmcccmccccccccmccmccccmccccmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmcccccccmccmcccccmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmcmccccccmcmccccccmcmccccmcmccccmcmccccccccmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmcmcccccccccmcccccccmccccccmcmccccccmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooome.....................j
-r.....................emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................emlhhhhhlhhhhlhhhlhhhhlmovvvoooooooommcccmccccmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.....................j
-r.....................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.....................j
-r............................................r.j.......................................................................j
-r............................................r.j.......................................................................j
-rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.jj.bbb.bbbbbb.bb.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrjrjjjjrjjjrndnddndndddddddn
+.t.tt.t..tttt.tttttt.t..............................................................................cccc.c.c.cc..pwp.pqp
+.e.eeeee.k.e.eeeee.k.c.ccc.k.c.cc......................................c.cccccc.ccc.ccccccc.cc.ccc.cccc.ccc.ccccc.ccccc.
+nunuuuuuuuuunnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+ss.tttt.ssssssssssssssffnggggngnggggngggggggngggnggggngngggngggngggggnfffffffffffffffffffffffpqpffkkkkkkkkkkkkkkkkkkkkkk
+s.aaaaa...............fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.tttt.tt..ss..c.cc.c.fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+spvpwwpwwwwwwwpwwwwpwwfnuunuunuuunuuuuuunuuuununuuunuuuuuunuuuuuuuunuuuunuuunuuuunuuunuuunuuunnnnf.....................k
+spppppppppppppppppppppfnuuuuuunuuuuuuuuunnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.aaaa................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnndddndddndddnddddddnddndddndddddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnnddddndddnddddddddnddnddddnddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnndddddddnddndddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnndnddddddndnddddddndnddddndnddddndnddddddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnndndddddddddndddddddnddddddndnddddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppnf.....................k
+s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................fnmiiiiimiiiimiiimiiiimnpwwwppppppppnndddnddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
+s.....................ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.....................k
+ssssssssssssssssssssssssssssssssssssssssssssss.kk.ccc.cccccc.cc..bbbb..t........kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+..bbbb.lhlhhhhhhl..cc..pwppppppppppppppppppp............................................................................
 ........................................................................................................................
-movvvvvoooooomovooooooomkgkggggggkmovoooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmcmcmccccccmmccccccmccccccmccccccmmcmccccm
+........................................................................................................................
+npwwwwwppppppnpwpppppppnpwppppppppnpwppppppnpwppppppnnnnnnnnnnnnnnnnnnnnnnnnnnndndnddddddnnddddddnddddddnddddddnndnddddn
 
 a blue bold
-b dim
-c dim on panel
-d green
-e green on panel
-f green on panel bold
-g ink on blue bold
-h ink on green bold
-i ink on yellow bold
-j line
-k on blue
-l on green
-m on panel
-n on panel bold
-o on surface
-p on surface bold
-q on yellow
-r yellow
-s yellow bold
-t yellow on panel bold
-u yellow on surface
-v yellow on surface bold
+b bold
+c dim
+d dim on panel
+e green
+f green on panel
+g green on panel bold
+h ink on blue bold
+i ink on green bold
+j ink on yellow bold
+k line
+l on blue
+m on green
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s yellow
+t yellow bold
+u yellow on panel bold
+v yellow on surface
+w yellow on surface bold

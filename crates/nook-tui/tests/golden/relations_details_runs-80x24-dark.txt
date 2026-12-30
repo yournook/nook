@@ -1,7 +1,7 @@
  app                                                 1 need you  1 of 4 running
  ⠋  Parse the new config                                    task 2 · 4m   ?   ✕
  ⠋ agent ─ · gates ─ · you ─ · PR                               next: the gates
- ⠋ working  the agent works
+ ⠋ working  the agent works                                      tab next task
 ╭─ task ───────────────────────────────────────────────────────────────────────╮
 │   setup                                                                      │
 │   agent                                                                      │
@@ -21,12 +21,12 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
-  space more   q close   s stop   tab next       j k move  ctrl+d ctrl+u scroll
+  space more   q close   tab next   s stop   o task                    j k move
 --- looks
 mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmgmggmgmgggggggm
 .b..bbbbb.bbb.bbb.bbbbbb....................................eeee.e.e.ee..oro.opo
 .b.bbbbb.l.e.eeeee.l.e.eee.l.e.ee...............................eeeee.eee.eeeee.
-mcmcccccccmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+mcmcccccccmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmorrrooooooooooom
 aa.bbbb.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 a..............................................................................a
 a..............................................................................a
@@ -46,7 +46,7 @@ l..............................................................................l
 l..............................................................................l
 llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
 ................................................................................
-morrrrroooooomorooooooomoroooooomorrroooooommmmmmgmgmggggmmggggggmggggggmggggggm
+morrrrroooooomorooooooomorrroooooomoroooooomoroooooommmmmmmmmmmmmmmmmmmgmgmggggm
 
 a blue
 b blue bold

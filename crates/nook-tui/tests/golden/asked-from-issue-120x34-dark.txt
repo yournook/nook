@@ -27,11 +27,11 @@
 │   ccccccc Remove the old login form        │ │                                                                       │
 │ changes  6 files                           │ │                                                                       │
 │   docs/spec/auth.md                  +2 -2 │ │                                                                       │
-│   src/auth/limit.rs                 +84 -0 │ │                                                                       │
-│   src/auth/login.rs                 +12 -5 │ │                                                                       │
-╰───────────────────────────────── ↓ 5 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ────────────────╯
+╰───────────────────────────────── ↓ 7 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ────────────────╯
+  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
+        4 not looked at yet
 
-  space more   q close   a approve all 5, 4 not looked at   r reject   i talk   O GitHub   tab next          j k reason
+  space more   q close   tab next   t resume   c recheck   o task   D drop     j k reason  ctrl+d ctrl+u scroll  / find
 --- looks
 lmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjpleleeleleeeeeeel
 .u.uu.u..uuu.uuuu.uuuuuuuu.uu.uuu.uuuuu.uuuuuuuu............................................dddd.dd.d.ddd.d.ddd..nwn.non
@@ -62,11 +62,11 @@ t............................................t.k................................
 t............................................t.k.......................................................................k
 t.aaaaaaa..a.aaaaa...........................t.k.......................................................................k
 t......................................dd.dd.t.k.......................................................................k
-t.....................................ddd.dd.t.k.......................................................................k
-t.....................................ddd.dd.t.k.......................................................................k
 tttttttttttttttttttttttttttttttttt.d.d.dddd.tt.kk.dddd.t.ccccccccc.cccc.ccccccc........................kkkkkkkkkkkkkkkkk
+..cccc.nwniiiiiiiniiinin..nwnssssssn..dd..nwnnnnnnnnnnnnnnnnnnn..nwnnnnnnnnnnnnnnnn.....................................
+........t.ttt.tttttt.tt.ttt.............................................................................................
 ........................................................................................................................
-lnwwwwwnnnnnnlnwnnnnnnnlnwniiiiiiiniiiniininiiiniiiiiiniinlnwnssssssnlnwnnnnnnlnwnnnnnnnnlnwwwnnnnnnllllllllleleleeeeeel
+lnwwwwwnnnnnnlnwnnnnnnnlnwwwnnnnnnlnwnnnnnnnnlnwnnnnnnnnnlnwnnnnnnlnwnnnnnnlllleleleeeeeelleeeeeeleeeeeeleeeeeelleleeeel
 
 a blue bold
 b blue on surface

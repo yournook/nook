@@ -21,7 +21,7 @@
 │ │                                                                          │ │
 ╰─│                                                                          │─╯
   │  enter push and open   esc cancel   tab next                             │
-  ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 1 more ─╯l
+  ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 1 more ─╯
 --- looks
 hicchddddhdhddddhdddddddhdddhddddhdhdddhdddhdddddhcccccccccccccccccccccccjkjccah
 .mchhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhckj
@@ -46,7 +46,7 @@ f.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.f
 f.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.f
 ffchhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhcff
 ..chgeeeeegeeeegeeegeeeeghjooojjjjjjjjhhaaahaaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhc..
-hjccccccccccccccccccccccccccccccccccccccccccccccccccccccccccchahahhahahaaaahccah
+hhccccccccccccccccccccccccccccccccccccccccccccccccccccccccccchahahhahahaaaahcchh
 
 a dim on panel
 b green

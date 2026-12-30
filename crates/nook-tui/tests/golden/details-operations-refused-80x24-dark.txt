@@ -21,7 +21,7 @@
 │ checks passed.                                                               │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
-  space more   q close   i talk   t resume   T retry                 j k reason
+  space more   q close   i talk   t resume   T retry   c recheck   o task
 --- looks
 hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhdhddhdhdddddddh
 .n.nn.n..nnnn.nnnnnn.nn....................................cccc.cc.c.cc..jsj.jkj
@@ -46,7 +46,7 @@ g.ccc.ccccc.ccc.ccccc.cccccc.cccc.ccccc.cccc.cccccc.ccc.cccccc.ccccc.ccc.......g
 g.cccccc.ccccccc...............................................................g
 gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 ................................................................................
-hjsssssjjjjjjhjsjjjjjjjhjsjjjjjjhjsjjjjjjjjhjsjjjjjjjhhhhhhhhhhhhhhhhdhdhddddddh
+hjsssssjjjjjjhjsjjjjjjjhjsjjjjjjhjsjjjjjjjjhjsjjjjjjjhjsjjjjjjjjjhjsjjjjjjhhhhhh
 
 a blue bold
 b blue on surface

@@ -21,32 +21,32 @@
 │ attempts.                                                                    │
 ╰─ next ● protected file changed  tests/legacy_login.rs ─────────── 1-6 of 11 ─╯
 
-  space more   q close   a approve all 5, 4 not looked at   r reject   i talk
+  then  a approve  r reject   space more   q close   tab next   i talk
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkoioiiiioiiiokekeekekeeeeeeek
-.s.ss.s..sss.ssss.ssssssss.ss.sss.sssss.ssssssss....dddd.dd.d.ddd.d.ddd..mum.mnm
-.g.ggggg.j.p.ppppp.j.s.sss.j.d.dd...............ddddddd.dddd.ddd.dddd.dddd.dddd.
-ktktttttttttkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-rr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
-r.aaaaa..aaaa.aaaaaa...........................................................r
-rmbmnnnmnnnnnmnnnmnnmnnnnmnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmffffffmr
-r.ssss.ss..rrjjjjjjjj..d.dd.d..................................................r
-r.d.sssssssss.ssss.sssssss..ddddd.ddd.dddddddd.dd.dddddd.......................r
-r..............................................................................r
-r.r.sssssssss.ssss.sssssss..ddddd.ddd.ddd.ddddddd..............................r
-r..............................................................................r
-rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.d.dd.dddd.rr
-jj.aaaaa.aaa.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-jj.dddd.r.ccccccccc.cccc.ccccccc........................jjjjjjjjjjj.ddd.dd.dd.jj
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjejeejejeeeeeeej
+.q.qq.q..qqq.qqqq.qqqqqqqq.qq.qqq.qqqqq.qqqqqqqq....dddd.dd.d.ddd.d.ddd..lsl.lml
+.g.ggggg.i.o.ooooo.i.q.qqq.i.d.dd...............ddddddd.dddd.ddd.dddd.dddd.dddd.
+jrjrrrrrrrrrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+pp.qqqq.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+p.aaaaa..aaaa.aaaaaa...........................................................p
+plblmmmlmmmmmlmmmlmmlmmmmlmmmmmlllllllllllllllllllllllllllllllllllllllllfffffflp
+p.qqqq.qq..ppiiiiiiii..d.dd.d..................................................p
+p.d.qqqqqqqqq.qqqq.qqqqqqq..ddddd.ddd.dddddddd.dd.dddddd.......................p
+p..............................................................................p
+p.p.qqqqqqqqq.qqqq.qqqqqqq..ddddd.ddd.ddd.ddddddd..............................p
+p..............................................................................p
+ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.d.dd.dddd.pp
+ii.aaaaa.aaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+i..............................................................................i
+i..............................................................................i
+i..............................................................................i
+i..............................................................................i
+i..............................................................................i
+i..............................................................................i
+i..............................................................................i
+ii.dddd.p.ccccccccc.cccc.ccccccc........................iiiiiiiiiii.ddd.dd.dd.ii
 ................................................................................
-kmuuuuummmmmmkmummmmmmmkmumhhhhhhhmhhhmhhmhmhhhmhhhhhhmhhmkmumqqqqqqmkmummmmmmkk
+jjkkkkjjrjjjjjjjjjjrjjjjjjjjjlssssslllllljlsllllllljlssslllllljlslllllljjjjjjjjj
 
 a blue bold
 b blue on surface
@@ -55,17 +55,15 @@ d dim
 e dim on panel
 f dim on surface
 g green
-h green on surface bold
-i ink on yellow bold
-j line
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red bold
-q red on surface bold
-r yellow
-s yellow bold
-t yellow on panel bold
-u yellow on surface bold
+h ink on yellow bold
+i line
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red bold
+p yellow
+q yellow bold
+r yellow on panel bold
+s yellow on surface bold

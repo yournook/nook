@@ -27,11 +27,11 @@
 │   ccccccc Remove the old login form        │ │                                                                       │
 │ changes  6 files                           │ │                                                                       │
 │   docs/spec/auth.md                  +2 -2 │ │                                                                       │
-│   src/auth/limit.rs                 +84 -0 │ │                                                                       │
-│   src/auth/login.rs                 +12 -5 │ │                                                                       │
-╰───────────────────────────────── ↓ 5 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ────────────────╯
+╰───────────────────────────────── ↓ 7 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ────────────────╯
+  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
+        4 not looked at yet
 
-  space more   q close   a approve all 5, 4 not looked at   r reject   i talk   O GitHub   tab next          j k reason
+  space more   q close   tab next   t resume   c recheck   o task   D drop     j k reason  ctrl+d ctrl+u scroll  / find
 --- looks
 xyyyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxwtwttttwtttwxbxbbxbxbbbbbbbx
 .o.oo.o..ooo.oooo.oooooooo.oo.ooo.ooooo.oooooooo............................................aaaa.aa.a.aaa.a.aaa..AsA.ABA
@@ -62,11 +62,11 @@ n............................................n.u................................
 n............................................n.u.......................................................................u
 n.ddddddd..d.ddddd...........................n.u.......................................................................u
 n......................................aa.aa.n.u.......................................................................u
-n.....................................aaa.aa.n.u.......................................................................u
-n.....................................aaa.aa.n.u.......................................................................u
 nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.a.a.aaaa.nn.uu.aaaa.n.vvvvvvvvv.vvvv.vvvvvvv........................uuuuuuuuuuuuuuuuu
+..vvvv.AsAiiiiiiiAiiiAiA..AsAmmmmmmA..aa..AsAAAAAAAAAAAAAAAAAAA..AsAAAAAAAAAAAAAAAA.....................................
+........n.nnn.nnnnnn.nn.nnn.............................................................................................
 ........................................................................................................................
-xAsssssAAAAAAxAsAAAAAAAxAsAiiiiiiiAiiiAiiAiAiiiAiiiiiiAiiAxAsAmmmmmmAxAsAAAAAAxAsAAAAAAAAxAsssAAAAAAxxxxxxxxxbxbxbbbbbbx
+xAsssssAAAAAAxAsAAAAAAAxAsssAAAAAAxAsAAAAAAAAxAsAAAAAAAAAxAsAAAAAAxAsAAAAAAxxxxbxbxbbbbbbxxbbbbbbxbbbbbbxbbbbbbxxbxbbbbx
 
 a 103
 b 103 on 234

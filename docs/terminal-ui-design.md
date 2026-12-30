@@ -112,8 +112,8 @@ A word that is wider than a row fills it and goes on in the next one. So does a 
 ### Buttons
 
 - A button is one row: a space, the key in bold `yellow`, a space, the name in `text`, and a space, on `surface`. One cell separates two buttons. Under the pointer, the background is `hover` and the name is bold.
-- The main button of a dialog, and the first thing that helps an open task, are filled with a color, with key and name in bold `ink`. What else takes the task on has its name in bold in that color: `green` to approve, push, or open or merge a pull request, `red` to reject, stop, drop, remove, or close a pull request, `mauve` to talk, `blue` for everything else.
-- The button to merge stays if a merge is not possible now, because the user looks for it there. Its key and its name are then `dim` on `surface`, it does not change under the pointer, and its name says so in words: `merge, not yet`, or `merge, not here` if the branch has commits that Nook did not push. Pressing it says why.
+- The main button of a dialog and the actions of an open task are filled with a color, with key and name in bold `ink`: `green` to approve, push, or open or merge a pull request, `red` to reject, stop, drop, remove, or close a pull request, `mauve` to talk, `blue` for everything else.
+- The button to merge stays if a merge is not possible now, because the user looks for it there. Its key and its name are then `dim` on `surface`, it does not change under the pointer, and its name says so in words: `Merge, not yet`, or `Merge, not here` if the branch has commits that Nook did not push, or `no merge` in the last row. Pressing it says why.
 
 ### Frames
 
@@ -195,7 +195,7 @@ In 80 columns, with the group folded:
 - **Place.** It takes the place of the board and has no frame of its own. The first row of the screen stays. The one below it has the place among the tasks that need you (`1 of 6`) and the title in the color of the state, and at the right the number, the issue, the age, `?`, and `✕`. The issue is `#52`, or `sync #52` if Nook made the task because of its label.
 - **Steps.** The next row has the steps with ` ─ ` between them, and at the right, in `dim`, what comes next: `approve goes on, talk goes back`.
 - **The step `PR`.** `✓ PR` in `green` if the pull request can be merged now or was merged, `▸ PR` in `blue` while a check runs or GitHub has not decided, `? PR` in bold `yellow` if it needs the user, `· PR` in `yellow` if a rule of GitHub or a commit that Nook did not push stops the merge, and `· PR` in `dim` if there is none with the last commit, also while the task works again.
-- **Status.** The row after it has the background `panel`. It says in bold where the task stands, in the color of the state, and then why. In a conversation, the button that comes next is at the right.
+- **Status.** The row after it has the background `panel`. It says in bold where the task stands, in the color of the state, and then why. At the right are the buttons that come next, unless the row of actions below has them.
 - **List.** It is 46 cells wide. Its border has the color of the state while it has the keys, and `line` otherwise. Headings are bold `blue`, and bold `yellow` above the signals. A signal has `●` in `yellow` or `○` in `dim`, its kind in bold `yellow`, and why in `dim`, and what it is about in the next row. A gate that did not pass is `red`. How long a gate took is at the right end of its row in `dim`, and for the one that runs, how long it has been running. For one that did not run, `did not run` is there.
 - **More.** What is seldom needed is behind the last item of the list, which names it: `what the agent said, logs`. What decides about the task is never there: the reasons to look at, conflicts, what was not pushed, gates that did not pass, and commits made by hand.
 - **Text.** The border is `blue` while it has the keys. The title is bold `blue`. The reason is in the first row, in bold `yellow` on `note`, and `▸` points at the line that it is about.
@@ -206,7 +206,7 @@ In 80 columns, with the group folded:
   - **80x24.** Only five rows of the text are in view, and the start of the last prompt is one of them, unless the task is from an issue. So a text before the prompt of the last run that does not fit into one row is cut: `Nook added before the prompt, see the whole text: You work in the repos…`. The item of the list has the rest. The row `Nook wrote this prompt to fix: conflict with main` is cut there too, and takes the place of the empty row. In an earlier run nothing is cut.
   - **Scrolling.** Nothing is folded, so the keys that scroll and `/` reach every run.
 - **Log.** Text in `text`, and lines that report a failure in `red`. What was found with `/` is `ink` on `yellow`.
-- **Actions.** All are in the last row: `space more`, `q close`, then what helps, the best first, such as `approve all 6, 4 not looked at`, `reject`, `talk`, and `GitHub`, and then `tab next`. At the right are the keys that only move, as far as there is room. What is done less often is only in the list that `space` opens.
+- **Actions.** From 26 rows on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Fix`, `Resume`, `Retry`, `Open a pull request`, `Merge`, or `Stop`. With fewer rows, they are small buttons in the last row.
 
 A failed task looks the same in `red`.
 

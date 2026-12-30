@@ -1,6 +1,6 @@
 //! Tests of the teardown in each way in which a task can end.
 
-use nook_test_support::wait_until_written;
+use nook_test_support::{stay_after, wait_until_written};
 use rustix::process::{Pid, Signal, kill_process};
 
 use super::*;
@@ -114,13 +114,12 @@ async fn the_teardown_runs_also_if_the_temporary_files_of_the_task_have_no_place
 #[tokio::test]
 async fn a_merged_task_keeps_the_tmpdir_of_a_server_that_goes_on() {
     let written = wait_until_written("\"$TMPDIR/pid\"");
-    let test = std::process::id();
+    let server = stay_after("setsid in / pid \"$TMPDIR/pid\"");
     // Not a copy of a home, because the server is of this test.
     let mut fixture = Fixture::new();
     let task = fixture
         .run(&format!(
-            "perl -e 'use POSIX; setsid(); chdir q(/); open(F, q(>), $ENV{{TMPDIR}}.q(/pid));
-             print F $$; close F; sleep 1 while kill 0, {test}' &
+            "{server} &
          {written}
          echo mine > code"
         ))

@@ -55,7 +55,7 @@ async fn nothing_is_looked_for_in_a_project_whose_disk_is_away() {
 /// Such as the server of sccache, which ends by itself after a time without work.
 #[tokio::test]
 async fn the_files_of_a_closed_task_go_once_its_server_has_ended() {
-    let (app, task, server) = that_leaves("chdir q(/)").await;
+    let (app, task, server) = that_leaves("in /").await;
     let (project, id) = (app.project.clone(), task.id);
     app.scheduler.clean(project, id).await.unwrap();
     let temporary = app.nook.task_tmp(&app.project, id);
@@ -92,7 +92,7 @@ async fn the_files_of_a_closed_task_go_once_its_server_has_ended() {
 #[tokio::test]
 async fn what_a_task_left_goes_after_a_person_removed_its_worktree() {
     for by_git in [true, false] {
-        let (app, task, process) = that_leaves("1").await;
+        let (app, task, process) = that_leaves("").await;
         let commit = app.repo.git(&["rev-parse", &task.branch]);
         let temporary = app.nook.task_tmp(&app.project, task.id);
         look(&app).await;
@@ -117,7 +117,7 @@ async fn what_a_task_left_goes_after_a_person_removed_its_worktree() {
 /// The server keeps the temporary files, so they go some time after the task was closed.
 #[tokio::test]
 async fn output_that_nook_does_not_delete_is_named_at_the_closing_and_stays_later_too() {
-    let (app, task, server) = that_leaves("chdir q(/)").await;
+    let (app, task, server) = that_leaves("in /").await;
     let temporary = app.nook.task_tmp(&app.project, task.id);
     let make = |trash: &str| {
         let repository = temporary.join(trash).join("0/tool/.git");
@@ -151,7 +151,7 @@ async fn output_that_nook_does_not_delete_is_named_at_the_closing_and_stays_late
 /// The directory can be gone while the process goes on, as when something else emptied it.
 #[tokio::test]
 async fn a_process_is_found_without_the_directory_for_temporary_files() {
-    let (app, task, process) = that_leaves("1").await;
+    let (app, task, process) = that_leaves("").await;
     fs::remove_dir_all(&task.worktree).unwrap();
     fs::remove_dir_all(app.nook.task_tmp(&app.project, task.id)).unwrap();
 
@@ -180,7 +180,7 @@ async fn the_configuration_for_git_goes_also_without_the_directory_for_temporary
 
 #[tokio::test]
 async fn what_a_task_of_a_removed_project_left_goes_too() {
-    let (app, task, server) = that_leaves("chdir q(/)").await;
+    let (app, task, server) = that_leaves("in /").await;
     let (project, id) = (app.project.clone(), task.id);
     app.scheduler.clean(project.clone(), id).await.unwrap();
     app.scheduler.remove_project(project).await.unwrap();
@@ -526,7 +526,7 @@ async fn the_files_of_a_trial_go_only_while_none_runs() {
 /// Git failed. Only the records of the trial name the server.
 #[tokio::test]
 async fn the_files_of_a_trial_that_could_not_be_removed_stay_while_its_server_goes_on() {
-    let (app, task, server) = that_leaves("chdir q(/)").await;
+    let (app, task, server) = that_leaves("in /").await;
     let (nook, project) = (&app.nook, &app.project);
     let mut of_tasks = app.open_store().processes_left().unwrap();
     let left = ProcessesLeft {

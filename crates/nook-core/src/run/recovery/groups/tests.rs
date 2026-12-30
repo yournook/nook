@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use nook_protocol::event::{Event, LeftProcess, ProcessGroupStarted, ProcessesLeft};
 use nook_test_support::{
-    TempHome, TestRepo, kill_process_group, live_processes_in_group, wait_until,
+    TempHome, TestRepo, fakes, kill_process_group, live_processes_in_group, wait_until,
 };
 use tokio::task::spawn_blocking;
 use tokio::time::Instant;
@@ -52,6 +52,14 @@ pub(in crate::run::recovery) fn nobody_says(mut groups: Vec<&mut super::Group>) 
     assert!(groups.is_empty() || !take(&mut groups, Ok(answers)));
 }
 
+/// The program that does the steps in `first`, says its ID, and stays.
+fn steps(first: &str) -> Command {
+    let mut command = Command::new(fakes());
+    command.args(["stay", &std::process::id().to_string()]);
+    command.args(first.split_whitespace()).arg("say");
+    command
+}
+
 /// A process that leads its own group, and ends with the test.
 pub(in crate::run::recovery) struct Group {
     /// The IDs of the groups that it can have.
@@ -76,32 +84,27 @@ impl Group {
         Self::of("", dir)
     }
 
-    /// The group whose leader does what `first` says. Whoever comes through that stays.
+    /// The group whose leader does the steps in `first`, as in `stay_after`, and says its ID then.
+    /// Whoever comes through that stays.
     pub(in crate::run::recovery) fn of(first: &str, dir: &Path) -> Self {
-        let test = std::process::id();
-        let script = format!("{first} syswrite STDOUT, qq($$\\n); sleep 1 while kill 0, {test}");
-        let mut command = Command::new("perl");
-        command.args(["-e", &script]).current_dir(dir);
-        Self::start(command)
+        Self::start(steps(first), false, dir)
     }
 
     /// Like [`of`](Self::of), but what stays shows its environment, which has `variables`. The
     /// programs of macOS hide it.
     fn with_environment(first: &str, dir: &Path, variables: &[(&str, &str)]) -> Self {
-        let mut command = Command::new("perl");
-        let script = format!("$| = 1; {first} print qq($$\\n); exec @ARGV");
-        command.args(["-e", &script]);
-        command.arg(std::env::current_exe().unwrap());
+        let mut command = steps(first);
+        command.arg("run").arg(std::env::current_exe().unwrap());
         command.args(["--exact", "system::left::stop::tests::waits_for_its_input"]);
         command.arg("--ignored").env("NOOK_TEST_LEFT", "yes");
-        command.envs(variables.iter().copied()).current_dir(dir);
-        Self::start(command)
+        command.envs(variables.iter().copied());
+        Self::start(command, true, dir)
     }
 
-    fn start(mut command: Command) -> Self {
-        let is_perl_alone = command.get_args().count() == 2;
+    fn start(mut command: Command, runs_test: bool, dir: &Path) -> Self {
+        command.current_dir(dir);
         // Not for one that leads a session, which must not lead a group before.
-        if !{ command.get_args() }.any(|arg| arg.to_string_lossy().contains("setsid")) {
+        if !{ command.get_args() }.any(|arg| arg == "setsid") {
             command.process_group(0);
         }
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
@@ -112,7 +115,7 @@ impl Group {
         let mut line = String::new();
         output.read_line(&mut line).unwrap();
         let stays = line.trim().parse().unwrap();
-        if !is_perl_alone {
+        if runs_test {
             // The program that it became says that its test runs.
             while !line.contains("running 1 test") {
                 line.clear();
@@ -135,15 +138,13 @@ impl Group {
     /// What a step leaves whose leader has ended, as after the hangup of its terminal if it was `on_a_terminal`.
     /// It shows no environment, and is in a group of its own then. Returns its mark too.
     async fn without_leader(on_a_terminal: bool, dir: &Path) -> (Self, String) {
-        let own_group = if on_a_terminal { "setpgid 0, 0;" } else { "" };
-        let test = std::process::id();
-        let script = format!(
-            "use POSIX; $SIG{{HUP}} = 'IGNORE'; exit if fork; {own_group} \
-             open F, '>', 'new'; print F $$; close F; rename 'new', 'stays'; \
-             sleep 1 while kill 0, {test}"
-        );
-        let mut command = tokio::process::Command::new("perl");
-        command.args(["-e", &script]).current_dir(dir);
+        let own_group = if on_a_terminal { "group" } else { "" };
+        let mut command = tokio::process::Command::new(fakes());
+        command.args(["stay", &std::process::id().to_string()]);
+        command
+            .args("ignore HUP fork".split(' '))
+            .args(own_group.split_terminator(' '));
+        command.args(["pid", "stays"]).current_dir(dir);
         command.stdout(Stdio::null());
         let size = crate::run::terminal::TerminalSize {
             rows: 24.try_into().unwrap(),
@@ -383,7 +384,7 @@ async fn a_group_that_is_gone_stays_so() {
     let leader = running.recorded("now").await.leader();
     let process = LeftProcess {
         pid: running.stays,
-        command: "perl".to_owned(),
+        command: "nook-fakes".to_owned(),
         started: leader.started.clone(),
     };
     let found = |proof| {
@@ -653,7 +654,10 @@ async fn what_a_process_is_stays_known_if_nobody_looks_at_it_again() {
 
         group.record(&mut app.store).unwrap();
         let recorded = app.all_left().pop().unwrap().processes.remove(0);
-        assert_eq!((&*recorded.command, recorded.started), ("perl", started));
+        assert_eq!(
+            (&*recorded.command, recorded.started),
+            ("nook-fakes", started)
+        );
     }
 }
 
@@ -812,7 +816,7 @@ async fn the_group_of_an_agent_that_left_its_conversation_is_over() {
 #[tokio::test]
 async fn a_group_whose_leader_has_ended_goes_on_and_is_told() {
     let mut app = App::new();
-    let group = Group::of("exit if fork;", &app.worktree());
+    let group = Group::of("fork", &app.worktree());
     assert_ne!(group.stays, group.ids[0]);
 
     let recorded = group.started("now", group::started(group.stays).await);
@@ -825,8 +829,8 @@ async fn a_group_whose_leader_has_ended_goes_on_and_is_told() {
 /// What ran in the group of the step, or on the terminal that its leader had, after that has ended.
 #[tokio::test]
 async fn a_rest_of_a_step_is_stopped_if_its_environment_is_that_of_the_task() {
-    let on_a_terminal = "use POSIX; setsid; exit if fork; setpgid 0, 0;";
-    for first in ["exit if fork;", on_a_terminal] {
+    let on_a_terminal = "setsid fork group";
+    for first in ["fork", on_a_terminal] {
         for is_of_the_task in [true, false] {
             let mut app = App::new();
             let mut variables = app.variables();
@@ -881,13 +885,8 @@ async fn a_step_may_still_run_if_the_processes_cannot_be_listed() {
 /// What a leader does that gives its group to a process that nothing proves, once it is told to
 /// [hand it over](hand_over). It is as if the group had ended, and a shell of a person had got its ID.
 fn hands_over(first: &str) -> String {
-    let test = std::process::id();
     // Whoever takes over says its ID too, when nobody reads it anymore.
-    format!(
-        "{first} $SIG{{PIPE}} = 'IGNORE'; syswrite STDOUT, qq($$\\n); \
-         until (-e 'go') {{ select undef, undef, undef, 0.01; exit if !kill 0, {test} }} \
-         exit if fork;"
-    )
+    format!("{first} say wait go fork")
 }
 
 /// Lets the leader of `group`, which [`hands_over`] in `dir`, do so. Returns who is there then.
@@ -986,7 +985,7 @@ pub(in crate::run::recovery) fn made_up(app: &App, running: &Group) -> super::Gr
 pub(in crate::run::recovery) fn there(running: &Group, proof: Proof) -> Members {
     let process = LeftProcess {
         pid: running.stays,
-        command: "perl".to_owned(),
+        command: "nook-fakes".to_owned(),
         started: Some(long_ago()),
     };
     Members {
@@ -1009,7 +1008,7 @@ pub(in crate::run::recovery) fn wait_until_ended(running: &Group) {
     wait_until(LONG, || (!running.runs()).then_some(()).ok_or("it runs"));
 }
 
-pub(in crate::run::recovery) const IGNORES: &str = "$SIG{TERM} = 'IGNORE';";
+pub(in crate::run::recovery) const IGNORES: &str = "ignore TERM";
 
 /// The time to stop groups of a daemon whose login shell was quick.
 fn four_five_eight() -> ToStop {
@@ -1267,7 +1266,7 @@ async fn sigkill_is_sent_before_the_log_says_so() {
 #[tokio::test]
 async fn a_proven_group_is_stopped_although_some_looks_fail() {
     let app = App::new();
-    let (ends, ignores) = ("", "$SIG{TERM} = 'IGNORE';");
+    let (ends, ignores) = ("", IGNORES);
     // Of the looks from this one on, so many fail. The first two come before SIGTERM.
     for (first, from, failures) in [
         (ends, 1, 1),
@@ -1316,7 +1315,7 @@ async fn a_proven_group_that_cannot_be_looked_at_again_goes_on_and_is_known() {
     // Before SIGTERM, and after it, before SIGKILL.
     for lists in [0, 1] {
         let mut app = App::new();
-        let says_so = "$SIG{TERM} = sub { open F, '>', 'told'; close F };";
+        let says_so = "on-term told";
         let running = Group::of(says_so, &app.worktree());
         let [mut group] = recorded(&app, [&running]).await;
         let (asked, listed) = (Cell::new(0), Cell::new(0));
@@ -1452,7 +1451,7 @@ async fn a_group_stays_proven_if_another_one_has_to_be_looked_at_again() {
 #[tokio::test(start_paused = true)]
 async fn a_daemon_answers_before_the_client_gives_up_whatever_hangs() {
     let app = App::new();
-    let running = Group::of("$SIG{TERM} = 'IGNORE';", &app.worktree());
+    let running = Group::of(IGNORES, &app.worktree());
     let pid = running.stays;
     let leader = Leader {
         pgid: pid,
@@ -1479,7 +1478,7 @@ async fn a_daemon_answers_before_the_client_gives_up_whatever_hangs() {
         tokio::time::sleep_until(at - Duration::from_millis(5)).await;
         let process = LeftProcess {
             pid,
-            command: "perl".to_owned(),
+            command: "nook-fakes".to_owned(),
             started: Some(long_ago()),
         };
         Ok(vec![Members {
@@ -1502,7 +1501,7 @@ async fn a_daemon_answers_before_the_client_gives_up_whatever_hangs() {
 /// To ask for the open files takes long, and the group ends meanwhile.
 #[tokio::test]
 async fn a_group_that_became_another_one_since_it_was_proven_gets_no_signal() {
-    let ignores = "$SIG{TERM} = 'IGNORE';";
+    let ignores = IGNORES;
     // Before SIGTERM, and after it, before SIGKILL.
     for (first, changes_after) in [("", 1), (ignores, 2)] {
         let mut app = App::new();
@@ -1545,7 +1544,7 @@ async fn a_group_that_became_another_one_since_it_was_proven_gets_no_signal() {
 async fn what_a_group_started_while_it_was_stopped_is_killed_if_it_is_proven() {
     let app = App::new();
     let dir = app.worktree();
-    let running = Group::of(&hands_over("$SIG{TERM} = 'IGNORE';"), &dir);
+    let running = Group::of(&hands_over(IGNORES), &dir);
     let [mut group] = recorded(&app, [&running]).await;
     let asked = Cell::new(0);
     let ask = async |groups: &[Recorded<'_>], patience: &Patience| {
@@ -1575,13 +1574,7 @@ async fn what_a_group_started_while_it_was_stopped_is_killed_if_it_is_proven() {
 /// What a step does that starts a process which ignores SIGTERM, once it is told to [start it](start_it).
 /// macOS hides the environment of that one, so nothing but its group proves it.
 fn starts_a_stubborn_one() -> String {
-    let test = std::process::id();
-    format!(
-        "if (!fork) {{ \
-         until (-e 'go') {{ select undef, undef, undef, 0.01; exit if !kill 0, {test} }} \
-         if (!fork) {{ {IGNORES} open F, '>', 'new'; print F $$; close F; rename 'new', 'started' }} \
-         sleep 1 while kill 0, {test}; exit }}"
-    )
+    format!("child wait go child {IGNORES} pid started end end")
 }
 
 /// Lets the step that [`starts_a_stubborn_one`] in `dir` do so. Returns the ID of that one.
@@ -2228,7 +2221,7 @@ async fn a_group_that_only_the_next_list_proves_gets_its_signal_too() {
 #[tokio::test]
 async fn a_group_that_got_no_sigterm_is_not_killed_with_another_one() {
     let app = App::new();
-    let ignores = "$SIG{TERM} = 'IGNORE';";
+    let ignores = IGNORES;
     let [stubborn, late] = [(); 2].map(|()| Group::of(ignores, &app.worktree()));
     let [mut first, mut second] = recorded(&app, [&stubborn, &late]).await;
     // Nothing proves it at first.
@@ -2255,7 +2248,7 @@ async fn a_group_that_got_no_sigterm_is_not_killed_with_another_one() {
 #[tokio::test]
 async fn a_group_can_end_by_itself_before_it_is_killed_and_nothing_is_asked_then() {
     let app = App::new();
-    let says_so = "$SIG{TERM} = sub { open F, '>', 'ended'; close F; exit };";
+    let says_so = "end-on-term ended";
     let running = Group::of(says_so, &app.worktree());
     let [mut group] = recorded(&app, [&running]).await;
     let asked = Cell::new(0);
@@ -2276,9 +2269,7 @@ async fn a_group_can_end_by_itself_before_it_is_killed_and_nothing_is_asked_then
 #[tokio::test]
 async fn a_group_that_was_proven_stays_so_when_its_leader_has_ended() {
     let mut app = App::new();
-    let test = std::process::id();
-    let rest = format!("if (!fork) {{ sleep 1 while kill 0, {test}; exit }}");
-    let running = Group::of(&rest, &app.worktree());
+    let running = Group::of("child end", &app.worktree());
     let leader = running.recorded("now").await.leader();
     let of = (app.id, Step::Teardown);
     let mut group = super::Group::new(of, leader, Whose::Task(app.id), &app.worktree()).unwrap();

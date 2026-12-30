@@ -4,15 +4,12 @@
 mod common;
 
 use std::fs;
-use std::process::Command;
 
+use common::project::{FAKE, GitHubProject};
 use common::{LONG, StopDaemon};
-use nook_core::records::store::EventStore;
-use nook_core::records::task::{Task, TaskId, TaskState};
-use nook_core::system::paths::NookDir;
+use nook_core::records::task::TaskState;
 use nook_test_support::{
-    FakeGitHub, LabeledIssue, Merge, TempHome, Terminal, TerminalOptions, TestRepo, stdout_of,
-    wait_until, write_executable,
+    LabeledIssue, Merge, TempHome, Terminal, stdout_of, wait_until, write_executable,
 };
 use serde_json::{Value, json};
 
@@ -27,61 +24,31 @@ read -r line
 eval "$line"
 "#;
 
-/// The registered project `app` with task 1 in pull request 1.
-struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-    github: FakeGitHub,
-}
-
-impl Fixture {
+impl GitHubProject {
     fn new() -> Self {
         let home = TempHome::new();
-        let github = FakeGitHub::new(home.path());
         let agent = home.path().join("agent.sh");
         let dir = home.path().display();
         write_executable(
             &agent,
             &format!("#!/bin/sh\nset -eu\nhome='{dir}'\n{AGENT}"),
         );
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
-        repo.write("code", "base\n");
-        repo.write_nook_toml(&format!(
-            "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"work\", \"{{prompt}}\"]\n\
-             interactive_args = [\"talk\", \"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
-             [pull_request]\nauto = false\n",
-            agent.display()
-        ));
-        repo.commit("initial commit");
-        github.be_origin_of(&repo);
-        home.register_project("app", repo.path());
-        Self { home, repo, github }
-    }
-
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        command
-            .args(args)
-            .env("SHELL", "/bin/sh")
-            .env("NOOK_FOLLOW_EVERY_MS", "50")
-            .current_dir(self.repo.path());
-        command
+        let rest = "args = [\"work\", \"{prompt}\"]\ninteractive_args = [\"talk\", \"{prompt}\"]\n\
+                    [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
+                    [pull_request]\nauto = false\n";
+        let mut fixture = Self::create(home, &[("code", "base\n")], &format!("{FAKE}{rest}"));
+        fixture.project.env = vec![("NOOK_FOLLOW_EVERY_MS", "50".to_owned())];
+        fixture
     }
 
     /// Starts the daemon, lets task 1 pass, and opens its pull request in the terminal.
-    fn open(&self) -> (StopDaemon<'_>, Terminal) {
-        let started = self.command(&["daemon", "start"]).status();
-        assert!(started.expect("nook should run").success());
-        let stop = StopDaemon(&self.home);
-        let run = self.command(&["run", "--wait", "Change the code"]).status();
-        assert!(run.expect("nook should run").success());
-        let size = TerminalOptions::default().size(40, 132);
-        let terminal = Terminal::spawn(self.command(&[]), &size);
+    fn start(&self) -> Terminal {
+        self.nook(&["daemon", "start"], 0);
+        self.nook(&["run", "--wait", "Change the code"], 0);
+        let terminal = self.open(&[], 40, 132);
         terminal.wait_for_text(LONG, "Change the code");
         self.push(&terminal);
-        (stop, terminal)
+        terminal
     }
 
     #[track_caller]
@@ -91,7 +58,7 @@ impl Fixture {
         terminal.send(b"\r");
         terminal.wait_for_text(LONG, "Task 1 is in pull request #1.");
         terminal.esc_until_gone(LONG, "Task 1 is in pull request #1.");
-        assert_eq!(self.github.branch("nook/1"), self.task().commit);
+        assert_eq!(self.github.branch("nook/1"), self.task(1).commit);
     }
 
     /// Talks with the agent, who runs `line`, until the task has stopped. Returns what
@@ -99,19 +66,13 @@ impl Fixture {
     #[track_caller]
     fn talk(&self, terminal: &Terminal, line: &str) -> String {
         terminal.send(b"it");
-        let told = self.home.path().join("told");
+        let told = self.path("told");
         let told = wait_until(LONG, || fs::read_to_string(&told));
         terminal.wait_for_text(LONG, "ready");
         terminal.send(format!("{line}\r").as_bytes());
         terminal.wait_for_text(LONG, "PR #1 lacks the last commit");
-        assert_eq!(self.task().state, TaskState::Passed);
+        assert_eq!(self.task(1).state, TaskState::Passed);
         told
-    }
-
-    fn task(&self) -> Task {
-        let nook = NookDir::new(self.home.nook_dir());
-        let store = EventStore::open(&nook, &"app".parse().unwrap()).expect("it should open");
-        store.task(TaskId::new(1).unwrap()).expect("it is there")
     }
 }
 
@@ -128,7 +89,7 @@ fn wait_for_columns(terminal: &Terminal, [needs_you, ready]: [usize; 2]) {
 
 #[test]
 fn the_status_says_when_the_issues_were_read_and_why_not() {
-    let fixture = Fixture::new();
+    let fixture = GitHubProject::new();
     // An issue without the label gets no task and is not named.
     fixture.github.set_labeled_issues(&[LabeledIssue {
         labels: &["bug"],
@@ -174,8 +135,8 @@ fn the_status_says_when_the_issues_were_read_and_why_not() {
 
 #[test]
 fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
-    let fixture = Fixture::new();
-    let (_stop, terminal) = fixture.open();
+    let fixture = GitHubProject::new();
+    let terminal = fixture.start();
     wait_for_columns(&terminal, [0, 1]);
 
     fixture.github.set_checks(1, &[("build", None)]);
@@ -187,7 +148,7 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
     terminal.esc_until_gone(LONG, "checks on GitHub");
     terminal.wait_for_text(LONG, "CI failed: build");
     wait_for_columns(&terminal, [1, 0]);
-    assert_eq!(fixture.task().state, TaskState::Passed);
+    assert_eq!(fixture.task(1).state, TaskState::Passed);
 
     // Run again on GitHub, it goes back without a key press.
     fixture.github.set_checks(1, &[("build", Some("SUCCESS"))]);
@@ -205,13 +166,13 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
     terminal.esc_until_gone(LONG, "checks on GitHub");
     terminal.wait_for_text(LONG, "PR changes requested");
     wait_for_columns(&terminal, [1, 0]);
-    assert_eq!(fixture.task().state, TaskState::Passed);
+    assert_eq!(fixture.task(1).state, TaskState::Passed);
 }
 
 #[test]
 fn requested_changes_are_made_in_a_conversation_and_pushed_until_the_merge() {
-    let fixture = Fixture::new();
-    let (_stop, terminal) = fixture.open();
+    let fixture = GitHubProject::new();
+    let terminal = fixture.start();
     let first = fixture.github.branch("nook/1").unwrap();
     fixture
         .github
@@ -233,5 +194,5 @@ fn requested_changes_are_made_in_a_conversation_and_pushed_until_the_merge() {
     fixture.github.merge(1, Merge::Squash);
     // The details that were open say how it ended.
     terminal.wait_for_text(LONG, "✓ merged  PR #1");
-    assert_eq!(fixture.task().state, TaskState::Merged);
+    assert_eq!(fixture.task(1).state, TaskState::Merged);
 }

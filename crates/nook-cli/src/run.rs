@@ -375,7 +375,8 @@ async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<Ta
                 interrupting = None;
                 // The task may have ended before. What is waited for says that.
                 if let Err(error) = told? {
-                    eprintln!("could not interrupt task {id}: {error:#}");
+                    let why = one_line(&format!("{error:#}"));
+                    eprintln!("could not interrupt task {id}: {why}");
                     has_failed = true;
                 }
             }

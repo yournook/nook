@@ -6,7 +6,7 @@ use std::thread;
 use std::time::Duration;
 
 use nook_test_support::{
-    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, child_processes,
+    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, child_processes, fakes,
     live_processes_in_group, run_until_stopped, wait_until,
 };
 
@@ -154,10 +154,10 @@ fn the_exit_status_is_the_one_of_the_program() {
 /// Prints `last words` right before its end, after two lines were typed. The file
 /// tells that they are printed.
 fn last_words(printed: &Path) -> Command {
-    let script = "$| = 1; print 'ready'; <STDIN>; <STDIN>; print 'last words'; \
-                  open(my $file, '>', $ARGV[0]);";
-    let mut command = Command::new("perl");
-    command.args(["-e", script]).arg(printed);
+    let mut command = Command::new(fakes());
+    command.args(["stay", &std::process::id().to_string()]);
+    command.args(["print", "ready", "read", "read", "print", "last words"]);
+    command.arg("touch").arg(printed).arg("exit");
     command
 }
 

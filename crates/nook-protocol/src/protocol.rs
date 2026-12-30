@@ -803,10 +803,12 @@ impl Request {
             | Self::HearAgent { .. } => Allowed::ToAgents,
             Self::DecideTask { task, verdict, .. } => Allowed::WithYes(match verdict {
                 Verdict::Approved { .. } => format!("nook task approve {task}"),
-                Verdict::Rejected { .. } => format!("nook task reject {task} \"<reason>\""),
+                Verdict::Rejected { .. } => {
+                    format!("nook task reject {task} --reason \"<reason>\"")
+                }
             }),
-            Self::MergePullRequest { task, .. } => {
-                Allowed::WithYes(format!("nook task merge {task}"))
+            Self::MergePullRequest { task, target, .. } => {
+                Allowed::WithYes(format!("nook task merge {task} --pr {}", target.number))
             }
             Self::ClosePullRequest { task, .. } => {
                 Allowed::WithYes(format!("nook task close-pr {task}"))

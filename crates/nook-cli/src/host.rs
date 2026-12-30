@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 use nook_client::ssh::{EXIT_NO_DAEMON, Failure, Host};
+use nook_client::text::one_line;
 use nook_client::{self as client, Address, Attempt, Connection, Refusal};
 use nook_core::records::status::TaskReport;
 use nook_core::service::protocol::{Request, Response};
@@ -131,7 +132,7 @@ pub fn wait(
 /// `said` last.
 fn rest(why: String, said: &mut String) {
     if why != *said {
-        eprintln!("{why}; trying again");
+        eprintln!("{}; trying again", one_line(&why));
         *said = why;
     }
     thread::sleep(RETRY);

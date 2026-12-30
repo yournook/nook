@@ -6,18 +6,17 @@ use std::fs;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-use common::{LONG, StopDaemon, is_alive, pid_in_lock};
+use common::LONG;
+use common::project::{FAKE, Project};
 use nook_core::records::prompt::LONGEST_TEXT;
 use nook_core::records::store::EventStore;
-use nook_core::records::task::TaskState::{self, Passed, Preparing, Queued, Waiting};
-use nook_core::system::paths::NookDir;
+use nook_core::records::task::TaskState::{Passed, Preparing, Queued, Waiting};
 use nook_protocol::event::{Event, RecordedEvent};
 use nook_test_support::{
-    FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of, stdout_of, wait_until,
+    FakeGitHub, TempHome, Terminal, TerminalOptions, stderr_of, stdout_of, wait_until,
     wait_until_exists, write_executable,
 };
 use rusqlite::Connection;
-use rustix::process::{Signal, kill_process};
 use serde_json::{Value, json};
 
 /// Five tasks, of which some come before those that they need.
@@ -48,82 +47,49 @@ title = "Lint"
 priority = "urgent"
 "#;
 
-/// The registered project `app` with one slot. Its agent adds a file, once the file `go` is
-/// in the home directory.
-struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-}
-
-impl Fixture {
+impl Project {
     fn new() -> Self {
         let home = TempHome::new();
-        let agent = home.path().join("agent.sh");
         write_executable(
-            &agent,
+            &home.path().join("agent.sh"),
             "#!/bin/sh\nset -eu\necho x > \"added-${PWD##*/}\"\n",
         );
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
-        let go = wait_until_exists(&format!("\"{}/go\"", home.path().display()));
-        repo.write_nook_toml(&format!(
-            "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
-             [worktree]\nsetup = '''{go}'''\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
-             [pull_request]\nauto = false\n",
-            agent.display(),
-        ));
-        repo.commit("initial commit");
-        home.register_project("app", repo.path());
-        Self { home, repo }
-    }
-
-    fn go(&self) {
-        fs::write(self.home.path().join("go"), "").expect("the file is written");
+        let go = wait_until_exists("\"{home}/go\"");
+        let settings = format!(
+            "max_parallel = 1
+{FAKE}[worktree]
+setup = '''{go}'''
+\
+             [[gate]]
+name = \"test\"
+command = \"true\"
+\
+             [pull_request]
+auto = false
+"
+        );
+        Self::create(home, &[], &settings)
     }
 
     /// `nook run --file` with `args`, for a file `plan.toml` with this `text`.
-    fn command(&self, text: &str, args: &[&str]) -> Command {
-        fs::write(self.home.path().join("plan.toml"), text).expect("the file is written");
-        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        command
-            .args(["run", "--file", "../plan.toml"])
-            .args(args)
-            .env("SHELL", "/bin/sh")
-            .current_dir(self.repo.path());
-        command
+    fn with_file(&self, text: &str, args: &[&str]) -> Command {
+        self.put("plan.toml", text);
+        self.command(&[&["run", "--file", "../plan.toml"], args].concat())
     }
 
     #[track_caller]
     fn run(&self, text: &str, args: &[&str]) -> Output {
-        let output = self.command(text, args).stdin(Stdio::null()).output();
-        let output = output.expect("nook should run");
-        assert!(output.status.success(), "{output:?}");
-        output
+        self.put("plan.toml", text);
+        self.nook(&[&["run", "--file", "../plan.toml"], args].concat(), 0)
     }
 
     /// The file `text` is refused with `says`, and there is no task.
     #[track_caller]
     fn refuses(&self, text: &str, says: &str) {
-        let output = self.command(text, &[]).output().expect("nook should run");
-        assert_eq!(output.status.code(), Some(1), "{output:?}");
-        assert_eq!(
-            stderr_of(&output),
-            format!("Error: created no task\n{says}")
-        );
-        assert_eq!(stdout_of(&output), "");
+        self.put("plan.toml", text);
+        let why = self.refused(&["run", "--file", "../plan.toml"]);
+        assert_eq!(why, format!("Error: created no task\n{says}"));
         assert_eq!(self.states(), []);
-    }
-
-    fn store(&self) -> EventStore {
-        let project = "app".parse().expect("the name is valid");
-        EventStore::open(&NookDir::new(self.home.nook_dir()), &project)
-            .expect("the store should open")
-    }
-
-    fn states(&self) -> Vec<TaskState> {
-        let tasks = self.store().tasks().expect("the tasks should be read");
-        tasks.into_iter().map(|task| task.state).collect()
     }
 
     #[track_caller]
@@ -160,19 +126,11 @@ impl Fixture {
             })
             .collect()
     }
-
-    /// Kills the daemon, so that it can do nothing more.
-    fn kill_daemon(&self) {
-        let pid = pid_in_lock(&self.home).expect("a daemon should run");
-        kill_process(pid, Signal::KILL).expect("the daemon should be killed");
-        wait_until(LONG, || (!is_alive(pid)).then_some(()).ok_or("it is alive"));
-    }
 }
 
 #[test]
 fn five_tasks_are_created_together_and_run_in_the_order_that_they_need() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new();
 
     let output = fixture.run(FIVE, &[]);
 
@@ -185,7 +143,7 @@ fn five_tasks_are_created_together_and_run_in_the_order_that_they_need() {
          queued task 5 on the branch nook/5\n"
     );
     assert_eq!(stderr_of(&output), "");
-    fixture.go();
+    fixture.put("go", "");
     fixture.wait_until_all_passed(5);
     // `table` goes first because the urgent `api` needs it.
     assert_eq!(fixture.started(), [2, 3, 5, 4, 1]);
@@ -198,8 +156,7 @@ fn five_tasks_are_created_together_and_run_in_the_order_that_they_need() {
 
 #[test]
 fn every_mistake_is_named_with_its_line_and_no_task_is_created() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new();
     fixture.repo.git(&["branch", "fix/login"]);
 
     fixture.refuses(
@@ -272,15 +229,14 @@ branch = "X"
 
 #[test]
 fn a_branch_of_an_open_task_is_taken() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new();
     // The first one waits for `go`, so the second one waits for the only slot and has no
     // branch in the repository yet.
     let two = "[[task]]\nprompt = \"A\"\n[[task]]\nprompt = \"B\"\nbranch = \"login\"\n";
     fixture.run(two, &[]);
 
     let again = "[[task]]\nprompt = \"C\"\nbranch = \"login\"\n";
-    let output = fixture.command(again, &[]).output();
+    let output = fixture.with_file(again, &[]).output();
 
     assert_eq!(
         stderr_of(&output.expect("nook should run")),
@@ -292,12 +248,11 @@ fn a_branch_of_an_open_task_is_taken() {
 
 #[test]
 fn an_issue_gives_the_prompt_and_the_branch_and_one_that_cannot_be_read_is_a_mistake() {
-    let fixture = Fixture::new();
+    let fixture = Project::new();
     let github = FakeGitHub::new(fixture.home.path());
     fixture
         .repo
         .git(&["remote", "add", "origin", FakeGitHub::URL]);
-    let _stop = StopDaemon(&fixture.home);
     github.set_issues(&[(52, "Limit the login", "Three tries.", &[])]);
     github.close_issue(52);
 
@@ -307,13 +262,12 @@ fn an_issue_gives_the_prompt_and_the_branch_and_one_that_cannot_be_read_is_a_mis
          `gh auth status` shows the login\n",
     );
 
-    let output = fixture.run("[[task]]\nissue = 52\nprompt = \"Keep it short.\"\n", &[]);
+    let plan = "[[task]]\nissue = 52\nprompt = \"Keep it short.\"\n";
+    fixture.put("plan.toml", plan);
+    let (says, warns) = fixture.warns(&["run", "--file", "../plan.toml"]);
 
-    assert_eq!(stderr_of(&output), "warning: issue #52 is closed\n");
-    assert_eq!(
-        stdout_of(&output),
-        "started task 1 on the branch limit-the-login\n"
-    );
+    assert_eq!(warns, "warning: issue #52 is closed\n");
+    assert_eq!(says, "started task 1 on the branch limit-the-login\n");
     let task = fixture.store().tasks().unwrap().remove(0);
     let prompt = task.prompt.as_deref().unwrap();
     assert!(prompt.contains("Three tries."), "{prompt}");
@@ -323,12 +277,11 @@ fn an_issue_gives_the_prompt_and_the_branch_and_one_that_cannot_be_read_is_a_mis
 
 #[test]
 fn an_issue_that_is_too_long_for_an_agent_is_a_mistake_also_together_with_the_prompt() {
-    let fixture = Fixture::new();
+    let fixture = Project::new();
     let github = FakeGitHub::new(fixture.home.path());
     fixture
         .repo
         .git(&["remote", "add", "origin", FakeGitHub::URL]);
-    let _stop = StopDaemon(&fixture.home);
     let longest = LONGEST_TEXT - "Fix it\n\n".len();
     let bodies = [longest, longest + 1].map(|len| "x".repeat(len));
     github.set_issues(&[
@@ -348,11 +301,10 @@ fn an_issue_that_is_too_long_for_an_agent_is_a_mistake_also_together_with_the_pr
 
 #[test]
 fn in_a_terminal_the_list_is_shown_and_nothing_is_created_before_the_answer() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new();
     let ask = || {
         let size = TerminalOptions::default().size(40, 132);
-        let terminal = Terminal::spawn(fixture.command(FIVE, &[]), &size);
+        let terminal = Terminal::spawn(fixture.with_file(FIVE, &[]), &size);
         terminal.wait_for_text(LONG, "Create 5 tasks? [Y/n]");
         terminal
     };
@@ -384,7 +336,7 @@ Create 5 tasks? [Y/n]"
     // One that exists already has no name in the file.
     let behind = "[[task]]\nprompt = \"Last\"\nafter = [4]\n";
     let size = TerminalOptions::default().size(40, 132);
-    let mut terminal = Terminal::spawn(fixture.command(behind, &[]), &size);
+    let mut terminal = Terminal::spawn(fixture.with_file(behind, &[]), &size);
     terminal.wait_for_text(LONG, "Create 1 task? [Y/n]");
     let text = terminal.screen_text();
     assert!(text.contains("normal    task 4 (waiting)  Last"), "{text}");
@@ -394,7 +346,7 @@ Create 5 tasks? [Y/n]"
     // With the option, there is no question that would wait for an answer.
     let one = "[[task]]\nprompt = \"More\"\n";
     let size = TerminalOptions::default();
-    let mut terminal = Terminal::spawn(fixture.command(one, &["--yes"]), &size);
+    let mut terminal = Terminal::spawn(fixture.with_file(one, &["--yes"]), &size);
     assert!(terminal.wait_for_exit(LONG).success());
     terminal.wait_for_text(LONG, "queued task 6 on the branch nook/6");
     assert!(!terminal.screen_text().contains("Create"));
@@ -403,8 +355,7 @@ Create 5 tasks? [Y/n]"
 /// Protects `docs/task-files.md#json`.
 #[test]
 fn as_json_each_task_has_its_name_and_number_and_can_need_one_that_exists() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new();
     fixture.run("[[task]]\nprompt = \"The first\"\n", &[]);
 
     let plan = "[[task]]\nname = \"last\"\nprompt = \"C\"\nafter = [\"mid\", 1]\n\
@@ -451,8 +402,7 @@ fn as_json_each_task_has_its_name_and_number_and_can_need_one_that_exists() {
 
 #[test]
 fn a_daemon_that_is_killed_while_it_creates_the_tasks_leaves_none_and_one_after_it_all() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new();
     let daemon = |args: &[&str]| {
         let mut command = fixture.home.command(env!("CARGO_BIN_EXE_nook"));
         let output = command.args(args).current_dir(fixture.repo.path()).output();
@@ -463,7 +413,7 @@ fn a_daemon_that_is_killed_while_it_creates_the_tasks_leaves_none_and_one_after_
     };
     daemon(&["status"]);
     assert_eq!(fixture.states(), []);
-    let nook = NookDir::new(fixture.home.nook_dir());
+    let nook = fixture.nook_dir();
     let project = "app".parse().unwrap();
     drop(EventStore::create(&nook, &project).unwrap());
     let database = Connection::open(nook.database(&project)).unwrap();
@@ -479,7 +429,7 @@ fn a_daemon_that_is_killed_while_it_creates_the_tasks_leaves_none_and_one_after_
         .unwrap();
     database.busy_timeout(std::time::Duration::ZERO).unwrap();
 
-    let mut command = fixture.command(FIVE, &["--yes"]);
+    let mut command = fixture.with_file(FIVE, &["--yes"]);
     command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -504,7 +454,7 @@ fn a_daemon_that_is_killed_while_it_creates_the_tasks_leaves_none_and_one_after_
     assert_eq!(fixture.states().len(), 5);
 
     // The next daemon goes on with the queue.
-    fixture.go();
+    fixture.put("go", "");
     daemon(&["daemon", "start"]);
     wait_until(LONG, || {
         let states = fixture.states();
@@ -516,7 +466,7 @@ fn a_daemon_that_is_killed_while_it_creates_the_tasks_leaves_none_and_one_after_
 
 #[test]
 fn a_file_that_cannot_be_used_and_options_that_do_not_fit_are_refused() {
-    let fixture = Fixture::new();
+    let fixture = Project::new();
     let nook = |args: &[&str]| {
         let mut command = fixture.home.command(env!("CARGO_BIN_EXE_nook"));
         let output = command.args(args).current_dir(fixture.repo.path()).output();
@@ -529,9 +479,9 @@ fn a_file_that_cannot_be_used_and_options_that_do_not_fit_are_refused() {
         said.starts_with("Error: could not read missing.toml"),
         "{said}"
     );
-    let output = fixture.command("# nothing\n", &[]).output().unwrap();
+    let output = fixture.with_file("# nothing\n", &[]).output().unwrap();
     assert_eq!(stderr_of(&output), "Error: ../plan.toml has no [[task]]\n");
-    let output = fixture.command("task = 1\n", &[]).output().unwrap();
+    let output = fixture.with_file("task = 1\n", &[]).output().unwrap();
     let says = "Error: created no task\n\
                 ../plan.toml:1: write [[task]] with two brackets on each side\n";
     assert_eq!(stderr_of(&output), says);
@@ -602,20 +552,11 @@ changed task 2, which is queued
 dropped task 3, which was waiting
 "#;
 
-impl Fixture {
+impl Project {
     /// `nook run --file plan.toml` with `args`, for a file in the repository with this `text`.
     fn given(&self, text: &str, args: &[&str]) -> Command {
         fs::write(self.repo.path().join("plan.toml"), text).expect("the file is written");
-        self.nook(&[&["run", "--file", "plan.toml"], args].concat())
-    }
-
-    fn nook(&self, args: &[&str]) -> Command {
-        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        command
-            .args(args)
-            .env("SHELL", "/bin/sh")
-            .current_dir(self.repo.path());
-        command
+        self.command(&[&["run", "--file", "plan.toml"], args].concat())
     }
 
     /// With [`PLAN`]. The task 1 has started.
@@ -647,8 +588,7 @@ fn ends(mut command: Command) -> (i32, String, String) {
 
 #[test]
 fn a_file_that_was_given_before_changes_the_tasks_only_after_a_yes() {
-    let fixture = Fixture::with_plan();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::with_plan();
     let before = fixture.recorded();
 
     // There is nobody to ask.
@@ -680,8 +620,7 @@ fn a_file_that_was_given_before_changes_the_tasks_only_after_a_yes() {
 
 #[test]
 fn an_unchanged_file_creates_nothing_a_second_time_unless_the_user_wants_that() {
-    let fixture = Fixture::with_plan();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::with_plan();
     for args in [&[][..], &["--yes"]] {
         let (code, stdout, stderr) = ends(fixture.given(PLAN, args));
         assert_eq!((code, stderr.as_str()), (0, ""));
@@ -706,11 +645,10 @@ fn an_unchanged_file_creates_nothing_a_second_time_unless_the_user_wants_that() 
 
 #[test]
 fn a_file_is_known_by_its_place_in_the_repository_however_it_is_written() {
-    let fixture = Fixture::with_plan();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::with_plan();
     let repo = fixture.repo.path();
     let is_known = |dir: &std::path::Path, path: &str| {
-        let mut command = fixture.nook(&["run", "--file", path]);
+        let mut command = fixture.command(&["run", "--file", path]);
         let (code, stdout, stderr) = ends({
             command.current_dir(dir);
             command
@@ -722,11 +660,11 @@ fn a_file_is_known_by_its_place_in_the_repository_however_it_is_written() {
     fs::create_dir(&sub).unwrap();
     assert!(is_known(&sub, "../plan.toml"));
     assert!(is_known(repo, repo.join("plan.toml").to_str().unwrap()));
-    let link = fixture.home.path().join("link");
+    let link = fixture.path("link");
     std::os::unix::fs::symlink(repo, &link).unwrap();
     assert!(is_known(&sub, link.join("plan.toml").to_str().unwrap()));
     // Another worktree of the project has the same file.
-    let tree = fixture.home.path().join("tree");
+    let tree = fixture.path("tree");
     fixture
         .repo
         .git(&["worktree", "add", "--detach", tree.to_str().unwrap()]);
@@ -749,7 +687,7 @@ fn a_file_is_known_by_its_place_in_the_repository_however_it_is_written() {
         assert!(is_known(repo, "PLAN.toml"));
     }
     // A link in its place is the same file, wherever it leads.
-    let moved = fixture.home.path().join("moved.toml");
+    let moved = fixture.path("moved.toml");
     fs::rename(repo.join("plan.toml"), &moved).unwrap();
     std::os::unix::fs::symlink(&moved, repo.join("plan.toml")).unwrap();
     assert!(is_known(repo, "plan.toml"));
@@ -759,7 +697,7 @@ fn a_file_is_known_by_its_place_in_the_repository_however_it_is_written() {
     assert!(!is_known(repo, "docs/plan.toml"));
     assert!(is_known(&sub, "plan.toml"));
     let count = fixture.states().len();
-    fs::write(fixture.home.path().join("plan.toml"), PLAN).unwrap();
+    fs::write(fixture.path("plan.toml"), PLAN).unwrap();
     assert!(!is_known(repo, "../plan.toml"));
     assert!(!is_known(repo, "../plan.toml"));
     assert_eq!(fixture.states().len(), count + 6);
@@ -767,13 +705,12 @@ fn a_file_is_known_by_its_place_in_the_repository_however_it_is_written() {
 
 #[test]
 fn a_folder_that_git_cannot_use_is_no_repository_of_the_file() {
-    let fixture = Fixture::with_plan();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::with_plan();
     let repo = fixture.repo.path();
     let is_known = |file: &std::path::Path| {
         fs::write(file, PLAN).unwrap();
         let path = file.to_str().unwrap();
-        let (code, stdout, stderr) = ends(fixture.nook(&["run", "--file", path]));
+        let (code, stdout, stderr) = ends(fixture.command(&["run", "--file", path]));
         assert_eq!((code, stderr.as_str()), (0, ""), "{path}");
         stdout.contains("was given before and has not changed")
     };
@@ -807,10 +744,9 @@ fn a_folder_that_git_cannot_use_is_no_repository_of_the_file() {
 
 #[test]
 fn a_file_in_a_worktree_that_git_refuses_because_of_its_owner_is_known() {
-    let fixture = Fixture::with_plan();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::with_plan();
     let repo = fixture.repo.path().canonicalize().unwrap();
-    let tree = fixture.home.path().join("tree");
+    let tree = fixture.path("tree");
     fixture
         .repo
         .git(&["worktree", "add", "--detach", tree.to_str().unwrap()]);
@@ -830,7 +766,7 @@ fn a_file_in_a_worktree_that_git_refuses_because_of_its_owner_is_known() {
     assert_eq!(code, 128);
     assert!(stderr.contains("dubious ownership"), "{stderr}");
 
-    let mut nook = fixture.nook(&["run", "--file", "../tree/plan.toml"]);
+    let mut nook = fixture.command(&["run", "--file", "../tree/plan.toml"]);
     distrust(&mut nook);
     let (code, stdout, stderr) = ends(nook);
     assert_eq!((code, stderr.as_str()), (0, ""));
@@ -840,8 +776,7 @@ fn a_file_in_a_worktree_that_git_refuses_because_of_its_owner_is_known() {
 
 #[test]
 fn nothing_is_created_twice_because_git_could_not_say_where_the_file_is() {
-    let fixture = Fixture::with_plan();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::with_plan();
     let refuses = |command: Command, why: &str| {
         let (code, stdout, stderr) = ends(command);
         assert_eq!((code, stdout.as_str()), (1, ""));
@@ -855,7 +790,7 @@ fn nothing_is_created_twice_because_git_could_not_say_where_the_file_is() {
     command.env("PATH", fixture.home.path());
     refuses(command, "git");
 
-    let tree = fixture.home.path().join("tree");
+    let tree = fixture.path("tree");
     fixture
         .repo
         .git(&["worktree", "add", "--detach", tree.to_str().unwrap()]);
@@ -863,11 +798,11 @@ fn nothing_is_created_twice_because_git_could_not_say_where_the_file_is() {
     // As if the repository had been moved.
     fs::write(tree.join(".git"), "gitdir: /nowhere/.git/worktrees/tree\n").unwrap();
     let file = ["run", "--file", "../tree/plan.toml"];
-    refuses(fixture.nook(&file), "run `git worktree repair`");
+    refuses(fixture.command(&file), "run `git worktree repair`");
 
     // Who wants new ones can have them.
     let again = [&file[..], &["--again"]].concat();
-    let (code, _, stderr) = ends(fixture.nook(&again));
+    let (code, _, stderr) = ends(fixture.command(&again));
     assert_eq!(code, 0);
     let warning = "warning: Nook will not know ../tree/plan.toml again: Git lists ";
     assert!(stderr.starts_with(warning), "{stderr}");
@@ -876,14 +811,13 @@ fn nothing_is_created_twice_because_git_could_not_say_where_the_file_is() {
 
 #[test]
 fn a_file_is_known_also_while_a_worktree_is_half_made() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new();
     // So nothing but this test changes the worktrees.
-    let (code, _, stderr) = ends(fixture.nook(&["project", "stop"]));
+    let (code, _, stderr) = ends(fixture.command(&["project", "stop"]));
     assert_eq!(code, 0, "{stderr}");
     let (code, _, stderr) = ends(fixture.given(PLAN, &[]));
     assert_eq!(code, 0, "{stderr}");
-    let tree = fixture.home.path().join("tree");
+    let tree = fixture.path("tree");
     fixture
         .repo
         .git(&["worktree", "add", "--detach", tree.to_str().unwrap()]);
@@ -892,7 +826,7 @@ fn a_file_is_known_also_while_a_worktree_is_half_made() {
 
     // This Git counts how often it lists the worktrees. After the first time, what is half made
     // becomes whole if `next` is there.
-    let bin = fixture.home.path().join("bin");
+    let bin = fixture.path("bin");
     fs::create_dir(&bin).unwrap();
     let [lists, next] = ["lists", "next"].map(|name| bin.join(name));
     let git = format!(
@@ -905,7 +839,7 @@ fn a_file_is_known_also_while_a_worktree_is_half_made() {
     );
     write_executable(&bin.join("git"), &git);
     let given = || {
-        let mut command = fixture.nook(&["run", "--file", "plan.toml"]);
+        let mut command = fixture.command(&["run", "--file", "plan.toml"]);
         command.env("PATH", format!("{}:/usr/bin:/bin", bin.display()));
         let ended = ends(command);
         assert_eq!(fixture.states().len(), 3);
@@ -938,8 +872,7 @@ fn a_file_is_known_also_while_a_worktree_is_half_made() {
 
 #[test]
 fn a_mistake_in_a_file_that_was_given_before_changes_nothing() {
-    let fixture = Fixture::with_plan();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::with_plan();
     let before = fixture.recorded();
     // One that the daemon finds, one that only the file shows, and both.
     for (wrong, mistakes) in [
@@ -970,8 +903,7 @@ fn a_mistake_in_a_file_that_was_given_before_changes_nothing() {
 
 #[test]
 fn in_a_terminal_the_difference_is_asked_about_once_and_shown_anew_if_a_task_started() {
-    let fixture = Fixture::with_plan();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::with_plan();
     let before = fixture.recorded();
     let size = TerminalOptions::default().size(60, 100);
     let ask = |text: &str, question: &str| {
@@ -992,7 +924,7 @@ fn in_a_terminal_the_difference_is_asked_about_once_and_shown_anew_if_a_task_sta
     // The task 1 passes while the question is open, so the others start.
     let less = PLAN.replace("Show it", "Show less");
     let mut terminal = ask(&less, "This changes 1 task. Go on? [Y/n]");
-    fixture.go();
+    fixture.put("go", "");
     fixture.wait_until_all_passed(3);
     terminal.send(b"\r");
     assert!(terminal.wait_for_exit(LONG).success());
@@ -1017,8 +949,7 @@ fn in_a_terminal_the_difference_is_asked_about_once_and_shown_anew_if_a_task_sta
 
 #[test]
 fn as_json_the_difference_says_whether_it_was_applied() {
-    let fixture = Fixture::with_plan();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::with_plan();
     let json = |text: &str, args: &[&str]| -> (i32, Value, String) {
         let (code, stdout, stderr) = ends(fixture.given(text, args));
         let json = serde_json::from_str(&stdout).expect("the output is JSON");
@@ -1071,7 +1002,7 @@ fn as_json_the_difference_says_whether_it_was_applied() {
     assert_eq!(unchanged["is_applied"], false);
 
     // `nook status` names the file of a task, but not of one that it has dropped.
-    let (_, stdout, _) = ends(fixture.nook(&["status", "--json"]));
+    let (_, stdout, _) = ends(fixture.command(&["status", "--json"]));
     let status: Value = serde_json::from_str(&stdout).unwrap();
     let of = |place: usize| status["tasks"][place]["from_file"].clone();
     assert_eq!(of(1), json!({ "path": "plan.toml", "name": "api" }));
@@ -1080,12 +1011,11 @@ fn as_json_the_difference_says_whether_it_was_applied() {
 
 #[test]
 fn an_issue_is_read_only_if_the_file_names_another_one_than_before() {
-    let fixture = Fixture::new();
+    let fixture = Project::new();
     let github = FakeGitHub::new(fixture.home.path());
     fixture
         .repo
         .git(&["remote", "add", "origin", FakeGitHub::URL]);
-    let _stop = StopDaemon(&fixture.home);
     github.set_issues(&[(52, "Limit the login", "Three tries.", &[])]);
     let first = "[[task]]\nprompt = \"First\"\n";
     let with = |keys: &str| format!("{first}[[task]]\nname = \"login\"\n{keys}\n");
@@ -1139,12 +1069,11 @@ fn an_issue_is_read_only_if_the_file_names_another_one_than_before() {
 
 #[test]
 fn who_waits_for_github_while_another_client_gives_the_file_hears_that_it_is_done() {
-    let fixture = Fixture::new();
+    let fixture = Project::new();
     let github = FakeGitHub::new(fixture.home.path());
     fixture
         .repo
         .git(&["remote", "add", "origin", FakeGitHub::URL]);
-    let _stop = StopDaemon(&fixture.home);
     github.set_issues(&[(52, "Limit the login", "Three tries.", &[])]);
     let plan = "[[task]]\nname = \"login\"\nissue = 52\nbranch = \"login\"\n";
 
@@ -1170,7 +1099,7 @@ fn who_waits_for_github_while_another_client_gives_the_file_hears_that_it_is_don
 
 #[test]
 fn an_agent_that_is_chosen_while_github_answers_is_the_one_that_is_shown() {
-    let fixture = Fixture::new();
+    let fixture = Project::new();
     let repo = &fixture.repo;
     let config = fs::read_to_string(repo.path().join("nook.toml")).unwrap();
     let agents = ["other", "third"]
@@ -1180,7 +1109,6 @@ fn an_agent_that_is_chosen_while_github_answers_is_the_one_that_is_shown() {
     repo.commit("more agents");
     let github = FakeGitHub::new(fixture.home.path());
     repo.git(&["remote", "add", "origin", FakeGitHub::URL]);
-    let _stop = StopDaemon(&fixture.home);
     github.set_issues(&[(52, "Limit the login", "Three tries.", &[])]);
     let plan = "[[task]]\nprompt = \"First\"\n[[task]]\nname = \"login\"\nprompt = \"Now.\"\n";
     assert_eq!(ends(fixture.given(plan, &[])).0, 0);
@@ -1193,7 +1121,7 @@ fn an_agent_that_is_chosen_while_github_answers_is_the_one_that_is_shown() {
     let held = github.held("issue");
     wait_until(LONG, || held.exists().then_some(()).ok_or("not asked yet"));
     let by_hand = ["task", "change", "2", "--agent", "third"];
-    assert_eq!(ends(fixture.nook(&by_hand)).0, 0);
+    assert_eq!(ends(fixture.command(&by_hand)).0, 0);
     github.hand_out("issue");
 
     let output = asks.wait_with_output().expect("nook should end");
@@ -1204,12 +1132,11 @@ fn an_agent_that_is_chosen_while_github_answers_is_the_one_that_is_shown() {
 
 #[test]
 fn a_mistake_is_told_also_if_the_difference_changes_while_github_answers() {
-    let fixture = Fixture::new();
+    let fixture = Project::new();
     let github = FakeGitHub::new(fixture.home.path());
     fixture
         .repo
         .git(&["remote", "add", "origin", FakeGitHub::URL]);
-    let _stop = StopDaemon(&fixture.home);
     github.set_issues(&[(52, "Limit the login", "Three tries.", &[])]);
     let plan = "[[task]]\nprompt = \"First\"\n[[task]]\nname = \"login\"\nprompt = \"Now.\"\n";
     assert_eq!(ends(fixture.given(plan, &[])).0, 0);
@@ -1224,7 +1151,7 @@ fn a_mistake_is_told_also_if_the_difference_changes_while_github_answers() {
     let held = github.held("issue");
     wait_until(LONG, || held.exists().then_some(()).ok_or("not asked yet"));
     let by_hand = ["task", "change", "2", "--priority", "urgent"];
-    assert_eq!(ends(fixture.nook(&by_hand)).0, 0);
+    assert_eq!(ends(fixture.command(&by_hand)).0, 0);
     github.hand_out("issue");
 
     let output = asks.wait_with_output().expect("nook should end");
@@ -1242,10 +1169,9 @@ fn a_mistake_is_told_also_if_the_difference_changes_while_github_answers() {
 
 #[test]
 fn an_entry_that_cannot_be_matched_is_the_only_mistake_that_is_told() {
-    let fixture = Fixture::with_plan();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::with_plan();
     // One that is not from the file waits for `ui`.
-    let outside = fixture.nook(&["run", "--after", "3", "Say so"]);
+    let outside = fixture.command(&["run", "--after", "3", "Say so"]);
     assert_eq!(ends(outside).0, 0);
     let refused = |text: &str| {
         let (code, _, stderr) = ends(fixture.given(text, &["--yes"]));
@@ -1283,8 +1209,7 @@ fn an_entry_that_cannot_be_matched_is_the_only_mistake_that_is_told() {
 /// Runs `example`, which has the tasks `table` and `api`.
 #[track_caller]
 fn runs(example: &str) {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new();
     let output = fixture.run(example, &[]);
     assert_eq!(
         stdout_of(&output),

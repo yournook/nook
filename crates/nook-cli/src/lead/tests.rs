@@ -27,6 +27,7 @@ fn a_lead_asks_before_each_spelling_of_a_decision_of_the_person() {
         "task approve --reason fine 1",
         "task reject 1 --reason no",
         "task merge 1",
+        "task merge 1 --pr 2",
         "task close-pr 1",
         "task drop 1",
         "run --file a.toml --yes",

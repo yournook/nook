@@ -6,6 +6,7 @@
 )]
 
 pub mod own_nook;
+pub mod project;
 
 use std::fs::{File, TryLockError};
 use std::path::Path;

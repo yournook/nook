@@ -251,7 +251,7 @@ fn label(log: &StepLog) -> String {
     if log.name == log.step {
         name
     } else {
-        format!("{name} ({})", log.step)
+        format!("{name} ({})", one_line(&log.step))
     }
 }
 

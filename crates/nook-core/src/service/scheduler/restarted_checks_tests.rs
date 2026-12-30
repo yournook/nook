@@ -7,7 +7,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_protocol::event::{CheckOutcome, Event, SignalKind};
-use nook_test_support::{TempHome, run_until_stopped, system_path, wait_until, wait_until_written};
+use nook_test_support::{
+    TempHome, run_until_stopped, stay_after, system_path, wait_until, wait_until_written,
+};
 use rustix::process::{Pid, test_kill_process};
 use tokio::task::spawn_blocking;
 use tokio::time::timeout;
@@ -426,10 +428,11 @@ async fn what_interrupted_checks_left_running_goes_with_the_task() {
     // The programs of macOS hide their environment, and this one does not.
     let program = std::env::current_exe().unwrap();
     let leaves = format!(
-        "[ -s \"$TMPDIR/pid\" ] || NOOK_TEST_PID={} perl -e 'use POSIX; setsid(); exec @ARGV' \
+        "[ -s \"$TMPDIR/pid\" ] || NOOK_TEST_PID={} {} \
          '{}' --exact service::scheduler::restarted_checks_tests::runs_until_the_test_is_gone --ignored \
          > '{}' 2>&1 &\n",
         std::process::id(),
+        stay_after("setsid run"),
         program.display(),
         home.path().join("printed").display()
     );

@@ -5,20 +5,16 @@
 mod common;
 
 use std::fs;
+use std::ops::Deref;
 use std::path::PathBuf;
-use std::process::{Output, Stdio};
 
-use common::{LONG, StopDaemon, is_about_the_branch, is_alive, pid_in_lock, project, task_id};
-use nook_core::records::queue::Priority;
-use nook_core::records::store::EventStore;
-use nook_core::records::task::{Task, TaskState};
-use nook_core::system::paths::NookDir;
-use nook_protocol::event::Event;
+use common::LONG;
+use common::project::{FAKE, Project};
+use nook_core::records::task::TaskState;
 use nook_test_support::{
-    FakeAgent, Step, TempHome, TestRepo, git, live_processes_in_group, run_until_stopped,
-    stderr_of, stdout_of, wait_until, wait_until_exists,
+    FakeAgent, Step, TempHome, git, live_processes_in_group, run_until_stopped, wait_until,
+    wait_until_exists,
 };
-use rustix::process::{Signal, kill_process};
 use serde_json::{Value, json};
 
 /// A check that fails the first time and passes every time after, counting in a
@@ -39,10 +35,16 @@ const CHANGED: &str =
 
 /// The registered project `app`, whose agent adds a file.
 struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-    agent: PathBuf,
+    project: Project,
     slots: usize,
+}
+
+impl Deref for Fixture {
+    type Target = Project;
+
+    fn deref(&self) -> &Project {
+        &self.project
+    }
 }
 
 impl Fixture {
@@ -52,37 +54,26 @@ impl Fixture {
     }
 
     fn in_home(home: TempHome, agent: &FakeAgent, slots: usize, gates: &str, config: &str) -> Self {
-        let agent = agent.write_to(home.path()).path().to_path_buf();
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
-        let fixture = Self {
-            home,
-            repo,
-            agent,
-            slots,
-        };
-        fixture.write_config(gates, config);
-        fixture.repo.commit("initial commit");
-        fixture.home.register_project("app", fixture.repo.path());
-        fixture
+        let _ = agent.write_to(home.path());
+        let settings = Self::settings(slots, gates, config);
+        let project = Project::create(home, &[], &settings);
+        Self { project, slots }
     }
 
-    /// Writes `nook.toml` without committing it. `gates` is the text of the
-    /// `[[gate]]` entries, and `config` what stands before them, after the agent.
-    /// `{counter}` and `{go}` in either are the paths of files in the home directory.
+    /// `gates` is the text of the `[[gate]]` entries, and `config` what stands before them, after
+    /// the agent. `{counter}` and `{go}` in either are the paths of files in the home directory.
+    fn settings(slots: usize, gates: &str, config: &str) -> String {
+        format!("max_parallel = {slots}\n{FAKE}{config}{gates}")
+            .replace("{counter}", "{home}/counter")
+            .replace("{go}", "{home}/go")
+    }
+
+    /// Writes `nook.toml`, as in [`settings`](Self::settings), without committing it.
     fn write_config(&self, gates: &str, config: &str) {
-        let text = format!(
-            "max_parallel = {}\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n{config}{gates}",
-            self.slots,
-            self.agent.display(),
-        );
-        let text = text
-            .replace(
-                "{counter}",
-                &self.home.path().join("counter").to_string_lossy(),
-            )
-            .replace("{go}", &self.home.path().join("go").to_string_lossy());
-        self.repo.write_nook_toml(&text);
+        let home = self.home.path().to_string_lossy();
+        let settings = Self::settings(self.slots, gates, config);
+        self.repo
+            .write_nook_toml(&settings.replace("{home}", &home));
     }
 
     /// Changes `nook.toml` on the base branch.
@@ -93,31 +84,7 @@ impl Fixture {
     }
 
     fn go(&self) -> PathBuf {
-        self.home.path().join("go")
-    }
-
-    fn worktree(&self, id: u64) -> PathBuf {
-        self.home
-            .nook_dir()
-            .join(format!("worktrees/app/nook-{id}"))
-    }
-
-    fn nook_output(&self, args: &[&str]) -> Output {
-        self.home
-            .command(env!("CARGO_BIN_EXE_nook"))
-            .args(args)
-            .current_dir(self.repo.path())
-            .stdin(Stdio::null())
-            .output()
-            .expect("nook should run")
-    }
-
-    /// Runs `nook` with `args`, which must exit with `code`.
-    #[track_caller]
-    fn nook(&self, args: &[&str], code: i32) -> Output {
-        let output = self.nook_output(args);
-        assert_eq!(output.status.code(), Some(code), "{output:?}");
-        output
+        self.path("go")
     }
 
     /// Runs the first task, or the next one, and waits for its end.
@@ -130,8 +97,8 @@ impl Fixture {
     /// the task has ended again.
     #[track_caller]
     fn recheck(&self, id: u64) -> Value {
-        let output = self.nook(&["task", "recheck", &id.to_string()], 0);
-        assert_eq!(stdout_of(&output), format!("rechecking task {id}\n"));
+        let output = self.prints(&["task", "recheck", &id.to_string()]);
+        assert_eq!(output, format!("rechecking task {id}\n"));
         self.wait_until_ended(id);
         self.details(id)
     }
@@ -140,71 +107,12 @@ impl Fixture {
     /// contains `reason`, and checks that nothing changed.
     #[track_caller]
     fn assert_refused(&self, id: u64, reason: &str) -> String {
-        let (events, state) = (self.events(id), self.task(id).state);
-        let output = self.nook(&["task", "recheck", &id.to_string()], 1);
-        let message = stderr_of(&output);
+        let (events, state) = (self.events_in_order(id), self.task(id).state);
+        let message = self.refused(&["task", "recheck", &id.to_string()]);
         assert!(message.contains(reason), "{message}");
-        assert_eq!(stdout_of(&output), "");
-        assert_eq!(self.events(id), events);
+        assert_eq!(self.events_in_order(id), events);
         assert_eq!(self.task(id).state, state);
         message
-    }
-
-    #[track_caller]
-    fn wait_until_ended(&self, id: u64) -> TaskState {
-        wait_until(LONG, || {
-            let state = self.task(id).state;
-            state.is_finished().then_some(state).ok_or(state)
-        })
-    }
-
-    /// The `task` of `nook status <id> --json`.
-    #[track_caller]
-    fn details(&self, id: u64) -> Value {
-        let output = self.nook(&["status", &id.to_string(), "--json"], 0);
-        let mut json: Value = serde_json::from_slice(&output.stdout).expect("the output is JSON");
-        json["task"].take()
-    }
-
-    fn store(&self) -> EventStore {
-        EventStore::create(&NookDir::new(self.home.nook_dir()), &project())
-            .expect("the store should open")
-    }
-
-    fn task(&self, id: u64) -> Task {
-        self.store()
-            .task(task_id(id))
-            .expect("the task should be read")
-    }
-
-    fn events(&self, id: u64) -> Vec<Event> {
-        let events = self.store().events(task_id(id));
-        events
-            .expect("the events should be read")
-            .into_iter()
-            .map(|recorded| recorded.event)
-            .filter(|event| !is_about_the_branch(event))
-            .collect()
-    }
-
-    /// The process groups that task `id` started.
-    fn process_groups(&self, id: u64) -> Vec<u32> {
-        self.events(id)
-            .into_iter()
-            .filter_map(|event| match event {
-                Event::ProcessGroupStarted(started) => Some(started.pgid),
-                _ => None,
-            })
-            .collect()
-    }
-
-    #[track_caller]
-    fn assert_no_process_left(&self, id: u64) {
-        let groups = self.process_groups(id);
-        assert!(!groups.is_empty(), "no process was started");
-        for pgid in groups {
-            assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new());
-        }
     }
 
     /// Waits until the check of the run `run` of task `id` is waiting for `go`.
@@ -220,7 +128,10 @@ impl Fixture {
             .nook_dir()
             .join(format!("projects/app/logs/{id}/{dir}/ready"));
         wait_until(LONG, || {
-            ready.exists().then_some(()).ok_or_else(|| self.events(id))
+            ready
+                .exists()
+                .then_some(())
+                .ok_or_else(|| self.events_in_order(id))
         });
     }
 
@@ -283,7 +194,6 @@ fn outcomes(details: &Value, run: u64) -> Vec<(String, String)> {
 #[test]
 fn a_check_that_passes_the_second_time_needs_review_and_names_both_outcomes() {
     let fixture = Fixture::new(&adds_a_file(), &flaky());
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     assert_eq!(fixture.details(1)["state"], "failed");
 
@@ -333,7 +243,6 @@ fn a_check_that_passes_the_second_time_needs_review_and_names_both_outcomes() {
 #[test]
 fn a_check_that_always_fails_stays_failed_without_the_signal() {
     let fixture = Fixture::new(&adds_a_file(), failing());
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
 
     let details = fixture.recheck(1);
@@ -354,7 +263,6 @@ fn a_check_that_always_fails_stays_failed_without_the_signal() {
 #[test]
 fn a_fixed_command_runs_and_the_earlier_result_does_not_count() {
     let fixture = Fixture::new(&adds_a_file(), failing());
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     fixture.change_config("[[gate]]\nname = \"test\"\ncommand = \"true\"\n", "");
 
@@ -381,7 +289,6 @@ fn a_fixed_command_runs_and_the_earlier_result_does_not_count() {
 #[test]
 fn an_unrelated_commit_on_the_base_branch_does_not_hide_a_changed_result() {
     let fixture = Fixture::new(&adds_a_file(), &flaky());
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     fixture.repo.write("unrelated", "x\n");
     fixture.repo.commit("an unrelated change");
@@ -402,7 +309,6 @@ fn an_unrelated_commit_on_the_base_branch_does_not_hide_a_changed_result() {
 #[test]
 fn a_renamed_gate_with_the_same_command_still_gets_the_signal() {
     let fixture = Fixture::new(&adds_a_file(), &flaky());
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     fixture.change_config(&flaky().replace("\"test\"", "\"unit\""), "");
 
@@ -425,7 +331,6 @@ fn a_renamed_gate_that_keeps_its_changed_result_still_gets_the_signal() {
     let (_, slow) = slow.split_once("\n[[gate]]\n").expect("two gates");
     let gates = format!("{}[[gate]]\non_fail = \"review\"\n{slow}", flaky());
     let fixture = Fixture::new(&adds_a_file(), &gates);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     assert_eq!(fixture.recheck(1)["state"], "needs_review");
     fixture.change_config(&gates.replace("\"test\"", "\"unit\""), "");
@@ -452,7 +357,6 @@ fn a_gate_that_asks_for_review_and_changes_its_result_needs_review_for_that() {
          [[gate]]\nname = \"test\"\non_fail = \"review\"\ncommand = '''{FLAKY}'''\n"
     );
     let fixture = Fixture::new(&adds_a_file(), &gates);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(6);
     let first = fixture.details(1);
     assert_eq!(signals(&first)[0].0, "gate_not_passed");
@@ -470,17 +374,16 @@ fn a_gate_that_asks_for_review_and_changes_its_result_needs_review_for_that() {
 #[test]
 fn the_logs_of_both_runs_can_be_read_afterwards() {
     let fixture = Fixture::new(&adds_a_file(), &flaky());
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     fixture.recheck(1);
 
-    let log = |step: &str| stdout_of(&fixture.nook(&["task", "log", "1", step], 0));
+    let log = |step: &str| fixture.prints(&["task", "log", "1", step]);
 
     // A name is the latest run that has it. An ID names one step.
     assert_eq!(log("test"), "attempt 1\n");
     assert_eq!(log("check-1"), "attempt 0\n");
     assert_eq!(log("run-2/check-1"), "attempt 1\n");
-    let listed = stdout_of(&fixture.nook(&["task", "log", "1"], 0));
+    let listed = fixture.prints(&["task", "log", "1"]);
     assert!(listed.contains("test (check-1)\n"), "{listed}");
     assert!(listed.contains("test (run-2/check-1)\n"), "{listed}");
     let details = fixture.details(1);
@@ -505,7 +408,7 @@ fn the_logs_of_both_runs_can_be_read_afterwards() {
         .collect();
     assert_eq!(checks, ["check-1", "run-2/check-1"]);
 
-    let text = stdout_of(&fixture.nook(&["status", "1"], 0));
+    let text = fixture.prints(&["status", "1"]);
     assert!(text.contains("\n  runs      2\n"), "{text}");
     assert!(
         text.contains("\nchecks of run 1\n  test  failed with exit code 1 after"),
@@ -524,10 +427,9 @@ fn the_logs_of_both_runs_can_be_read_afterwards() {
 #[test]
 fn a_task_with_one_run_is_shown_as_before() {
     let fixture = Fixture::new(&adds_a_file(), failing());
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
 
-    let text = stdout_of(&fixture.nook(&["status", "1"], 0));
+    let text = fixture.prints(&["status", "1"]);
 
     // What a command does can have the word too.
     assert!(!text.contains("\n  runs "), "{text}");
@@ -541,7 +443,6 @@ fn a_task_with_one_run_is_shown_as_before() {
 #[test]
 fn a_task_without_a_recorded_commit_is_refused() {
     let fixture = Fixture::new(&FakeAgent::new().exit(7), failing());
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(5);
 
     fixture.assert_refused(1, "task 1 has no recorded commit");
@@ -549,12 +450,8 @@ fn a_task_without_a_recorded_commit_is_refused() {
 
 #[test]
 fn a_task_in_any_other_state_is_refused() {
-    use nook_protocol::event::TaskCreated;
-
     let fixture = Fixture::new(&adds_a_file(), failing());
-    let _stop = StopDaemon(&fixture.home);
     fixture.nook(&["daemon", "start"], 0);
-    let nook = NookDir::new(fixture.home.nook_dir());
     let states = [
         TaskState::Queued,
         TaskState::Preparing,
@@ -564,32 +461,7 @@ fn a_task_in_any_other_state_is_refused() {
         TaskState::Cleaned,
     ];
     for state in states {
-        let created = |id| {
-            let branch = format!("nook/{id}");
-            TaskCreated {
-                worktree: nook.worktrees(&project()).join(branch.replace('/', "-")),
-                branch,
-                state,
-                reason: "recorded by the test".to_owned(),
-                prompt: Some("a prompt".to_owned()),
-                agent: Some("fake".to_owned()),
-                scope: Vec::new(),
-                interactive: false,
-                issue: None,
-                title: None,
-                by_label: false,
-                after: Vec::new(),
-                blocked_by: Vec::new(),
-                priority: Priority::Normal,
-                from_file: None,
-            }
-        };
-        let id = fixture
-            .store()
-            .create_task(created)
-            .expect("the task should be created")
-            .id
-            .get();
+        let id = fixture.record_task(state, "recorded by the test");
 
         let message = fixture.assert_refused(id, &format!("task {id} is {state}"));
 
@@ -603,7 +475,6 @@ fn a_rejected_task_is_refused() {
         &FakeAgent::new(),
         "[[gate]]\nname = \"test\"\ncommand = \"true\"\n",
     );
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(6);
     fixture.nook(&["task", "reject", "1", "--reason", "not wanted"], 0);
     assert_eq!(fixture.details(1)["state"], "failed");
@@ -612,27 +483,12 @@ fn a_rejected_task_is_refused() {
 }
 
 #[test]
-fn a_task_whose_worktree_is_gone_is_refused() {
+fn a_task_whose_worktree_is_not_what_was_checked_is_refused() {
     let fixture = Fixture::new(&adds_a_file(), failing());
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     let worktree = fixture.worktree(1);
 
-    fs::remove_dir_all(&worktree).expect("the worktree should be removed");
-    let message = fixture.assert_refused(1, &worktree.display().to_string());
-    assert!(message.contains("is gone"), "{message}");
-
-    fixture.repo.git(&["worktree", "prune"]);
-    fixture.assert_refused(1, &worktree.display().to_string());
-}
-
-#[test]
-fn a_worktree_with_changes_is_refused() {
-    let fixture = Fixture::new(&adds_a_file(), failing());
-    let _stop = StopDaemon(&fixture.home);
-    fixture.run(4);
-    let worktree = fixture.worktree(1);
-
+    // Changes.
     fs::write(worktree.join("untracked"), "x\n").expect("the file should be written");
     let message = fixture.assert_refused(1, "does not match the commit");
     assert!(message.contains("?? untracked"), "{message}");
@@ -643,33 +499,13 @@ fn a_worktree_with_changes_is_refused() {
     assert!(message.contains(" M added"), "{message}");
     fs::write(worktree.join("added"), "x\n").expect("the file should be written");
 
-    // What was checked is what the worktree holds again.
-    assert_eq!(fixture.recheck(1)["state"], "failed");
-}
-
-#[test]
-fn a_task_whose_branch_is_gone_is_refused() {
-    let fixture = Fixture::new(&adds_a_file(), failing());
-    let _stop = StopDaemon(&fixture.home);
-    fixture.run(4);
-    let worktree = fixture.worktree(1);
-
-    git(&worktree, &["update-ref", "-d", "refs/heads/nook/1"]);
-    fixture.assert_refused(1, "the local branch \"nook/1\" does not exist");
-}
-
-#[test]
-fn a_worktree_whose_git_directory_was_replaced_is_refused() {
-    let fixture = Fixture::new(&adds_a_file(), failing());
-    let _stop = StopDaemon(&fixture.home);
-    fixture.run(4);
     fixture
         .repo
         .git(&["worktree", "add", "-q", "-b", "other", "../other"]);
-    let dot_git = fixture.worktree(1).join(".git");
+    let dot_git = worktree.join(".git");
     let original = fs::read_to_string(&dot_git).expect(".git is a file");
     let repository = fixture.repo.path().join(".git");
-    let other = fs::read_to_string(fixture.home.path().join("other/.git")).expect(".git is a file");
+    let other = fs::read_to_string(fixture.path("other/.git")).expect(".git is a file");
     let message = "is no longer a worktree of this repository";
 
     // A copy of the repository, which has the branch and the commit.
@@ -691,7 +527,23 @@ fn a_worktree_whose_git_directory_was_replaced_is_refused() {
     }
 
     fs::write(&dot_git, original).expect(".git should be written");
+
+    // What was checked is what the worktree holds again.
     assert_eq!(fixture.recheck(1)["state"], "failed");
+
+    // Its branch is gone.
+    let head = git(&worktree, &["rev-parse", "HEAD"]);
+    git(&worktree, &["update-ref", "-d", "refs/heads/nook/1"]);
+    fixture.assert_refused(1, "the local branch \"nook/1\" does not exist");
+    git(&worktree, &["update-ref", "refs/heads/nook/1", &head]);
+
+    // It is gone itself.
+    fs::remove_dir_all(&worktree).expect("the worktree should be removed");
+    let message = fixture.assert_refused(1, &worktree.display().to_string());
+    assert!(message.contains("is gone"), "{message}");
+
+    fixture.repo.git(&["worktree", "prune"]);
+    fixture.assert_refused(1, &worktree.display().to_string());
 }
 
 #[test]
@@ -702,7 +554,6 @@ fn a_recheck_is_refused_while_every_slot_is_taken_and_goes_on_once_one_is_free()
         .step(Step::WaitForFile(hold.clone()))
         .write("added", "x\n");
     let fixture = Fixture::in_home(home, &agent, 1, failing(), "");
-    let _stop = StopDaemon(&fixture.home);
     fs::write(&hold, "").expect("the file should be written");
     fixture.run(4);
     fs::remove_file(&hold).expect("the file should be removed");
@@ -730,7 +581,6 @@ fn a_recheck_is_refused_while_every_slot_is_taken_and_goes_on_once_one_is_free()
 fn files_that_were_copied_into_the_worktree_do_not_block_a_recheck() {
     let copy = "[worktree]\ncopy = [\".env\"]\n";
     let fixture = Fixture::in_home(TempHome::new(), &adds_a_file(), 3, failing(), copy);
-    let _stop = StopDaemon(&fixture.home);
     // Not committed, so that the worktree gets a copy that git does not ignore.
     fixture.repo.write(".env", "SECRET=1\n");
     fixture.run(4);
@@ -758,16 +608,10 @@ fn log_of<'a>(details: &'a Value, step: &str) -> &'a Value {
 #[test]
 fn the_daemon_that_is_killed_during_a_recheck_leaves_it_to_the_next_one() {
     let fixture = Fixture::waiting();
-    let _stop = StopDaemon(&fixture.home);
     fixture.run_then_hold_back();
     fixture.nook(&["task", "recheck", "1"], 0);
     fixture.wait_until_waiting(1, 2);
-    let daemon = pid_in_lock(&fixture.home).expect("a daemon should run");
-
-    kill_process(daemon, Signal::KILL).expect("SIGKILL should be sent");
-    wait_until(LONG, || {
-        (!is_alive(daemon)).then_some(()).ok_or("still alive")
-    });
+    fixture.kill_daemon();
     let interrupted = *fixture.process_groups(1).last().expect("a check ran");
     // Starts a new daemon, which runs the check again.
     let details = fixture.details(1);
@@ -805,17 +649,16 @@ fn the_daemon_that_is_killed_during_a_recheck_leaves_it_to_the_next_one() {
 #[test]
 fn a_task_is_stopped_during_a_recheck() {
     let fixture = Fixture::waiting();
-    let _stop = StopDaemon(&fixture.home);
     fixture.run_then_hold_back();
     fixture.nook(&["task", "recheck", "1"], 0);
     fixture.wait_until_waiting(1, 2);
     assert_eq!(fixture.task(1).state, TaskState::Verifying);
     assert_eq!(log_of(&fixture.details(1), "run-2/check-1")["ended"], false);
 
-    let output = fixture.nook(&["task", "stop", "1"], 0);
+    let output = fixture.prints(&["task", "stop", "1"]);
 
     assert_eq!(
-        stdout_of(&output),
+        output,
         "stopped task 1: the check \"test\" was interrupted by the user\n"
     );
     let details = fixture.details(1);
@@ -830,7 +673,6 @@ fn a_recheck_does_not_hide_a_ref_that_changed_in_an_earlier_run() {
     let agent = adds_a_file().step(Step::git(&["tag", "v1"]));
     let gate = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
     let fixture = Fixture::new(&agent, gate);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(6);
 
     let details = fixture.recheck(1);
@@ -884,13 +726,12 @@ fn of_checks(details: &Value, run: u64, field: &str) -> Vec<(String, Value)> {
 fn the_name_of_a_gate_cannot_control_the_terminal() {
     let gates = slow_and_fast().replace("name = \"slow\"", "name = \"slow\\u202e\"");
     let fixture = Fixture::new(&adds_a_file(), &gates);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
 
-    let output = fixture.nook(&["task", "recheck", "1", "--limit", "slow\u{202e}=30s"], 0);
+    let output = fixture.prints(&["task", "recheck", "1", "--limit", "slow\u{202e}=30s"]);
 
     assert_eq!(
-        stdout_of(&output),
+        output,
         "rechecking task 1 with more time: slow\\u{202e} 30s\n"
     );
 }
@@ -898,7 +739,6 @@ fn the_name_of_a_gate_cannot_control_the_terminal() {
 #[test]
 fn a_gate_that_did_not_finish_goes_on_with_more_time_and_the_others_keep_their_results() {
     let fixture = Fixture::new(&adds_a_file(), &slow_and_fast());
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
     let details = fixture.details(1);
     assert_eq!(details["state"], "failed");
@@ -908,12 +748,9 @@ fn a_gate_that_did_not_finish_goes_on_with_more_time_and_the_others_keep_their_r
     );
 
     let more_time = ["task", "recheck", "1", "--more-time", "--limit", "slow=30s"];
-    let output = fixture.nook(&more_time, 0);
+    let output = fixture.prints(&more_time);
 
-    assert_eq!(
-        stdout_of(&output),
-        "rechecking task 1 with more time: slow 30s\n"
-    );
+    assert_eq!(output, "rechecking task 1 with more time: slow 30s\n");
     fixture.wait_until_ended(1);
     let details = fixture.details(1);
     assert_eq!(details["state"], "passed", "{details}");
@@ -940,7 +777,7 @@ fn a_gate_that_did_not_finish_goes_on_with_more_time_and_the_others_keep_their_r
         json!([{ "name": "slow", "timeout_ms": 30_000 }])
     );
     // Only the gate that did not finish ran again, with the files of its stopped run.
-    let counter = fs::read_to_string(fixture.home.path().join("counter"));
+    let counter = fs::read_to_string(fixture.path("counter"));
     assert_eq!(counter.expect("fast should have run"), "ran\n");
     let stopped = fs::read_to_string(fixture.go()).expect("slow should have gone on");
     let expected = fixture
@@ -949,7 +786,7 @@ fn a_gate_that_did_not_finish_goes_on_with_more_time_and_the_others_keep_their_r
         .join("projects/app/logs/1/check-2.files");
     assert_eq!(PathBuf::from(stopped.trim()), expected);
 
-    let text = stdout_of(&fixture.nook(&["status", "1"], 0));
+    let text = fixture.prints(&["status", "1"]);
     for part in [" with the limit 30s that you gave\n", ", kept from run 1\n"] {
         assert!(text.contains(part), "{part}: {text}");
     }
@@ -964,7 +801,6 @@ fn the_signal_of_a_gate_that_kept_its_result_names_the_log_of_the_run_that_ran_i
         "name = \"slow\"\non_fail = \"review\"\n",
     );
     let fixture = Fixture::new(&adds_a_file(), &gates);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(6);
 
     fixture.nook(&["task", "recheck", "1", "--limit", "slow=30s"], 0);
@@ -979,7 +815,7 @@ fn the_signal_of_a_gate_that_kept_its_result_names_the_log_of_the_run_that_ran_i
             ("audit".to_owned(), json!("check-3")),
         ]
     );
-    let text = stdout_of(&fixture.nook(&["status", "1"], 0));
+    let text = fixture.prints(&["status", "1"]);
     let signal = text.lines().find(|line| line.contains("gate_not_passed"));
     let signal = signal.expect("the gate has a signal");
     assert!(signal.contains("logs/1/check-3."), "{signal}");
@@ -991,14 +827,10 @@ fn a_gate_that_runs_out_of_time_again_can_get_more_time_again() {
     let gate =
         format!("[[gate]]\nname = \"slow\"\ntimeout = \"1s\"\ncommand = '''exec {runs}'''\n");
     let fixture = Fixture::new(&adds_a_file(), &gate);
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
 
-    let output = fixture.nook(&["task", "recheck", "1", "--limit", "slow=2s"], 0);
-    assert_eq!(
-        stdout_of(&output),
-        "rechecking task 1 with more time: slow 2s\n"
-    );
+    let output = fixture.prints(&["task", "recheck", "1", "--limit", "slow=2s"]);
+    assert_eq!(output, "rechecking task 1 with more time: slow 2s\n");
     fixture.wait_until_ended(1);
 
     let details = fixture.details(1);
@@ -1007,14 +839,13 @@ fn a_gate_that_runs_out_of_time_again_can_get_more_time_again() {
         details["reason"],
         "checks failed: \"slow\" did not finish in 2s"
     );
-    let text = stdout_of(&fixture.nook(&["status", "1"], 0));
+    let text = fixture.prints(&["status", "1"]);
     assert!(
         text.contains("slow  did not finish in 2s, the limit that you gave\n"),
         "{text}"
     );
     // It can go on again, and only the gate that did not finish gets more time.
-    let refused = fixture.nook(&["task", "recheck", "1", "--limit", "fast=1m"], 1);
-    let message = stderr_of(&refused);
+    let message = fixture.refused(&["task", "recheck", "1", "--limit", "fast=1m"]);
     assert!(
         message.contains("the gate \"fast\" of task 1 did not run out of time; these did: slow"),
         "{message}"
@@ -1024,12 +855,11 @@ fn a_gate_that_runs_out_of_time_again_can_get_more_time_again() {
 #[test]
 fn a_task_whose_gates_all_finished_gets_no_more_time() {
     let fixture = Fixture::new(&adds_a_file(), failing());
-    let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
 
-    let refused = fixture.nook(&["task", "recheck", "1", "--more-time"], 1);
+    let refused = fixture.refused(&["task", "recheck", "1", "--more-time"]);
 
-    let message = stderr_of(&refused);
+    let message = refused;
     assert!(
         message.contains("every gate of task 1 finished in the last run, so none gets more time"),
         "{message}"

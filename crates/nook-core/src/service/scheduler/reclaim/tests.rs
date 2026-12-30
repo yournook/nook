@@ -647,7 +647,7 @@ fn what_failed_or_waits_for_a_person_stays_for_a_day() {
 #[tokio::test]
 async fn a_server_that_goes_on_keeps_the_temporary_files_of_its_task_with_their_mark() {
     for is_dropped in [true, false] {
-        let (app, task, server) = that_leaves("chdir q(/)").await;
+        let (app, task, server) = that_leaves("in /").await;
         let note = app.nook.setup_again(&app.project, task.id);
         fs::write(&note, "x").unwrap();
 
@@ -674,7 +674,7 @@ async fn a_server_that_goes_on_keeps_the_temporary_files_of_its_task_with_their_
 /// Closes a task that left something with `close`, and checks that only its branch and its logs
 /// are there after it.
 async fn nothing_is_left_after(close: impl AsyncFnOnce(&App, TaskId)) {
-    let (app, task, pid) = that_leaves("1").await;
+    let (app, task, pid) = that_leaves("").await;
     let temporary = app.nook.task_tmp(&app.project, task.id);
     let note = app.nook.setup_again(&app.project, task.id);
     fs::write(&note, "x").unwrap();

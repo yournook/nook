@@ -3,51 +3,22 @@
 
 mod common;
 
-use std::process::Command;
-
-use common::{LONG, StopDaemon, succeed, wait_for_details};
-use nook_test_support::{TempHome, Terminal, TerminalOptions, TestRepo, write_executable};
+use common::project::{FAKE, Project};
+use common::{LONG, wait_for_details};
+use nook_test_support::{TempHome, Terminal, TerminalOptions, write_executable};
 use serde_json::Value;
 
 const DOCUMENT: &str = include_str!("../../../docs/status-json/history.md");
 
-struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-}
-
-impl Fixture {
-    /// A project whose agent does only in its second run what the gate asks for, and which retries
-    /// a task once.
+impl Project {
+    /// Its agent does only in its second run what the gate asks for, and it retries a task once.
     fn new() -> Self {
         let home = TempHome::new();
-        let agent = home.path().join("agent.sh");
         let script = "#!/bin/sh\ntest ! -e added || touch fixed\necho x >> added\n";
-        write_executable(&agent, script);
-        let repo = TestRepo::init(home.path().join("app"));
-        repo.set_user();
-        repo.write_nook_toml(&format!(
-            "[pull_request]\nauto = false\n\
-             [[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
-             [[gate]]\nname = \"test\"\ncommand = \"test -e fixed || exit 101\"\n\
-             [retry]\nmax = 1\nwait = \"1s\"\n",
-            agent.display(),
-        ));
-        repo.commit("initial commit");
-        home.register_project("app", repo.path());
-        Self { home, repo }
-    }
-
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        command.args(args).current_dir(self.repo.path());
-        command
-    }
-
-    #[track_caller]
-    fn nook(&self, args: &[&str]) -> String {
-        let output = self.command(args).output();
-        succeed(&output.expect("nook should run"))
+        write_executable(&home.path().join("agent.sh"), script);
+        let rest = "[[gate]]\nname = \"test\"\ncommand = \"test -e fixed || exit 101\"\n\
+                    [retry]\nmax = 1\nwait = \"1s\"\n[pull_request]\nauto = false\n";
+        Self::create(home, &[], &format!("{FAKE}{rest}"))
     }
 }
 
@@ -69,11 +40,10 @@ fn without_times(text: &str) -> Vec<&str> {
 
 #[test]
 fn a_task_that_nook_retried_shows_why_and_what_its_agent_was_told() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
-    fixture.nook(&["run", "a prompt"]);
+    let fixture = Project::new();
+    fixture.prints(&["run", "a prompt"]);
     let status = || {
-        let printed = fixture.nook(&["status", "1", "--json"]);
+        let printed = fixture.prints(&["status", "1", "--json"]);
         let status: Value = serde_json::from_str(&printed).expect("the output is JSON");
         status["task"].clone()
     };
@@ -81,7 +51,7 @@ fn a_task_that_nook_retried_shows_why_and_what_its_agent_was_told() {
         task["state"] == "passed"
     });
 
-    let text = fixture.nook(&["task", "history", "1"]);
+    let text = fixture.prints(&["task", "history", "1"]);
     assert_eq!(
         without_times(&text),
         [
@@ -111,7 +81,7 @@ fn a_task_that_nook_retried_shows_why_and_what_its_agent_was_told() {
         assert!(is_wide, "{wide}: {shown}");
     }
 
-    let printed = fixture.nook(&["task", "history", "1", "--json"]);
+    let printed = fixture.prints(&["task", "history", "1", "--json"]);
     let mut json: Value = serde_json::from_str(&printed).expect("the output is JSON");
     let entries = json["entries"].as_array_mut().expect("there is a list");
     let mut before = 0;

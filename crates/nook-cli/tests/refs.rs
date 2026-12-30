@@ -7,15 +7,13 @@
 mod common;
 
 use std::fs;
+use std::ops::Deref;
 use std::path::Path;
 
-use common::{LONG, StopDaemon, bash};
-use nook_test_support::{
-    Cli, FakeCli, FakeGitHub, TempHome, TestRepo, git, stdout_of, wait_until, wait_until_exists,
-};
+use common::bash;
+use common::project::{NOOK, Project};
+use nook_test_support::{Cli, FakeCli, FakeGitHub, TempHome, TestRepo, git, wait_until_exists};
 use serde_json::{Value, json};
-
-const NOOK: &str = env!("CARGO_BIN_EXE_nook");
 
 const BY_THE_AGENT: &str = "probably by the agent, which ran something that can do this";
 const BY_A_PERSON: &str = "probably by you or another program, because Nook heard of nothing that \
@@ -26,13 +24,20 @@ const UNKNOWN: &str =
 /// The registered project `app`, whose `main` is also on the remote `origin`. The agent `fake`
 /// tells Nook what it does, and `plain` is the same program without its kind.
 struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
+    project: Project,
     /// Another clone, from which somebody pushes to `origin`.
     colleague: TestRepo,
     agent: FakeCli,
     /// What `origin` is, if it is on GitHub.
     github: Option<FakeGitHub>,
+}
+
+impl Deref for Fixture {
+    type Target = Project;
+
+    fn deref(&self) -> &Project {
+        &self.project
+    }
 }
 
 impl Fixture {
@@ -66,7 +71,6 @@ impl Fixture {
             "command = \"{}\"\nargs = [{exec}{options}'--', '{{prompt}}']\n",
             agent.path().display()
         );
-        let gate = gate.replace("{home}", &home.path().display().to_string());
         let config = format!(
             "[[agent]]\nname = \"fake\"\nkind = \"{}\"\n{program}\
              [[agent]]\nname = \"plain\"\n{program}\
@@ -77,24 +81,21 @@ impl Fixture {
         let origin = home.path().join("origin.git");
         let origin = github.as_ref().map_or(origin, FakeGitHub::repository);
         let origin = origin.to_str().expect("the path is UTF-8");
-        let [repo, colleague] = ["repo", "colleague"].map(|name| {
-            let repo = TestRepo::init(home.path().join(name));
-            repo.set_user();
+        let colleague = TestRepo::init(home.path().join("colleague"));
+        colleague.set_user();
+        let project = Project::create(home, &[], &config);
+        let repo = &project.repo;
+        for repo in [repo, &colleague] {
             repo.git(&["remote", "add", "origin", origin]);
-            repo
-        });
-        repo.write_nook_toml(&config);
-        repo.commit("initial commit");
+        }
         repo.git(&["init", "--quiet", "--bare", origin]);
         repo.git(&["push", "--quiet", "--set-upstream", "origin", "main"]);
         colleague.git(&["pull", "--quiet", "origin", "main"]);
         if github.is_some() {
             repo.git(&["remote", "set-url", "origin", FakeGitHub::URL]);
         }
-        { &home }.register_project("app", repo.path());
         Self {
-            home,
-            repo,
+            project,
             colleague,
             agent,
             github,
@@ -125,40 +126,16 @@ impl Fixture {
         self.repo.git(&["-c", &instead, "pull", "--quiet"]);
     }
 
-    fn path(&self, name: &str) -> String {
-        self.home.path().join(name).display().to_string()
-    }
-
-    fn put(&self, name: &str) {
-        fs::write(self.home.path().join(name), "").expect("the file should be written");
-    }
-
-    fn wait_for(&self, name: &str) {
-        let path = self.home.path().join(name);
-        wait_until(LONG, || path.exists().then_some(()).ok_or(name));
-    }
-
-    #[track_caller]
-    fn nook(&self, args: &[&str]) -> String {
-        let mut command = self.home.command(NOOK);
-        command.args(args).current_dir(self.repo.path());
-        let output = command.env("SHELL", "/bin/sh").output();
-        let output = output.expect("nook should run");
-        assert!(output.status.success(), "{args:?}: {output:?}");
-        stdout_of(&output)
+    /// The [`path`](Project::path) of `name`, for a script.
+    fn shown(&self, name: &str) -> String {
+        self.path(name).display().to_string()
     }
 
     /// Waits until task 1 has ended, and returns what `nook status 1 --json` says about it.
     #[track_caller]
     fn ended(&self) -> Value {
-        wait_until(LONG, || {
-            let status = self.nook(&["status", "1", "--json"]);
-            let mut status: Value = serde_json::from_str(&status).expect("the status is JSON");
-            let task = status["task"].take();
-            let state = task["state"].as_str().expect("a string").to_owned();
-            let is_active = ["queued", "preparing", "running", "verifying"].contains(&&*state);
-            if is_active { Err(state) } else { Ok(task) }
-        })
+        self.wait_until_ended(1);
+        self.details(1)
     }
 
     /// Runs a task of `agent` that makes these calls. While it runs, a person does `act`.
@@ -171,17 +148,17 @@ impl Fixture {
     /// Does what [`run_as`](Self::run_as) does, up to where the agent may end.
     #[track_caller]
     fn run_agent(&self, agent: &str, calls: &[(&str, Value)], act: impl FnOnce()) {
-        let go = wait_until_exists(&format!("'{}'", self.path("go")));
+        let go = wait_until_exists(&format!("'{}'", self.shown("go")));
         let mut all = calls.to_vec();
         all.push(bash(&format!(
             "echo done > work; touch '{}'; {go}",
-            self.path("runs")
+            self.shown("runs")
         )));
         self.agent.will_call(&all);
-        self.nook(&["run", "--agent", agent, "do it"]);
-        self.wait_for("runs");
+        self.nook(&["run", "--agent", agent, "do it"], 0);
+        self.wait_for_file("runs");
         act();
-        self.put("go");
+        self.put("go", "");
     }
 
     #[track_caller]
@@ -192,7 +169,7 @@ impl Fixture {
     /// Runs a script of the agent that Nook only knows by its name.
     #[track_caller]
     fn run_script(&self, script: &str) -> Value {
-        let path = self.path("script.sh");
+        let path = self.shown("script.sh");
         fs::write(&path, script).expect("the script should be written");
         self.run(&[bash(&format!("sh '{path}'"))], || {})
     }
@@ -235,7 +212,6 @@ fn assert_one_entry(task: &Value, refs: &[&str], probably: &str) {
 fn a_person_who_pulls_main_does_not_send_the_task_to_review() {
     for cli in [Cli::ClaudeCode, Cli::Codex, Cli::OpenCode] {
         let fixture = Fixture::with(cli, "true");
-        let _stop = StopDaemon(&fixture.home);
         let before = fixture.repo.head();
 
         // What Nook refuses did not happen.
@@ -249,7 +225,6 @@ fn a_person_who_pulls_main_does_not_send_the_task_to_review() {
 #[test]
 fn a_pull_counts_as_one_also_if_the_remote_has_newer_commits_since() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
 
     let task = fixture.run(&[], || {
         fixture.pull();
@@ -265,8 +240,7 @@ fn a_pull_counts_as_one_also_if_the_remote_has_newer_commits_since() {
 #[test]
 fn a_person_who_adds_and_removes_worktrees_gets_one_entry_that_says_so() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
-    let (old, new) = (fixture.path("old"), fixture.path("new"));
+    let (old, new) = (fixture.shown("old"), fixture.shown("new"));
     let repo = &fixture.repo;
     repo.git(&["worktree", "add", "--quiet", "-b", "old", &old]);
 
@@ -277,7 +251,7 @@ fn a_person_who_adds_and_removes_worktrees_gets_one_entry_that_says_so() {
     });
 
     assert_one_entry(&task, &["refs/heads/new", "refs/heads/old"], BY_A_PERSON);
-    let status = fixture.nook(&["status", "1"]);
+    let status = fixture.prints(&["status", "1"]);
     let commit = fixture.repo.head();
     for line in [
         format!("refs/heads/new was created at {commit}"),
@@ -293,7 +267,6 @@ fn a_person_who_adds_and_removes_worktrees_gets_one_entry_that_says_so() {
 #[test]
 fn an_agent_that_creates_moves_and_deletes_branches_sends_the_task_to_review() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
     fixture.repo.branch("moved").branch("gone");
 
     let task = fixture.run(
@@ -315,7 +288,6 @@ fn an_agent_that_creates_moves_and_deletes_branches_sends_the_task_to_review() {
 #[test]
 fn an_agent_that_pulls_main_sends_the_task_to_review() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
     fixture.publish("published");
 
     let pull = format!("git -C '{}' pull --quiet", fixture.repo.path().display());
@@ -327,7 +299,6 @@ fn an_agent_that_pulls_main_sends_the_task_to_review() {
 #[test]
 fn a_pull_counts_if_nook_does_not_know_what_the_agent_ran() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
 
     let task = fixture.run_as("plain", &[], || fixture.pull());
 
@@ -338,7 +309,6 @@ fn a_pull_counts_if_nook_does_not_know_what_the_agent_ran() {
 #[test]
 fn a_commit_that_a_script_calls_one_of_the_remote_sends_the_task_to_review() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
 
     let task = fixture.run_script(&format!(
         "cd '{}' && git commit --quiet --allow-empty -m forged &&\n\
@@ -352,7 +322,6 @@ fn a_commit_that_a_script_calls_one_of_the_remote_sends_the_task_to_review() {
 #[test]
 fn main_that_a_script_moves_from_the_worktree_of_the_task_sends_it_to_review() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
     fixture.publish("published");
 
     let task = fixture
@@ -367,7 +336,6 @@ fn main_that_a_script_moves_from_the_worktree_of_the_task_sends_it_to_review() {
 #[test]
 fn main_that_goes_back_to_an_older_commit_of_the_remote_sends_the_task_to_review() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
     fixture.pull();
 
     let task = fixture.run(&[], || {
@@ -380,11 +348,10 @@ fn main_that_goes_back_to_an_older_commit_of_the_remote_sends_the_task_to_review
 #[test]
 fn a_pull_counts_if_the_remote_cannot_be_asked() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
 
     let task = fixture.run(&[], || {
         fixture.pull();
-        fs::rename(fixture.path("origin.git"), fixture.path("away")).expect("it should be moved");
+        fs::rename(fixture.shown("origin.git"), fixture.shown("away")).expect("it should be moved");
     });
 
     assert_one_entry(&task, &["refs/heads/main"], BY_A_PERSON);
@@ -394,11 +361,10 @@ fn a_pull_counts_if_the_remote_cannot_be_asked() {
 #[test]
 fn a_pull_counts_if_only_a_branch_with_a_similar_name_has_the_commit() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
 
     let task = fixture.run(&[], || {
         fixture.pull();
-        let origin = fixture.home.path().join("origin.git");
+        let origin = fixture.path("origin.git");
         let similar = "refs/heads/a/refs/heads/main";
         git(&origin, &["update-ref", similar, "refs/heads/main"]);
         git(&origin, &["update-ref", "-d", "refs/heads/main"]);
@@ -411,7 +377,6 @@ fn a_pull_counts_if_only_a_branch_with_a_similar_name_has_the_commit() {
 #[test]
 fn a_pull_counts_if_a_git_setting_changed_too() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
 
     let task = fixture.run(&[], || {
         fixture.pull();
@@ -428,7 +393,6 @@ fn a_pull_counts_if_a_git_setting_changed_too() {
 #[test]
 fn a_branch_next_to_a_pull_is_the_only_one_that_counts() {
     let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
 
     let task = fixture.run(&[], || {
         fixture.pull();
@@ -444,7 +408,6 @@ fn main_that_was_pulled_from_github_leaves_the_task_passed_and_is_in_the_details
     let could = [bash("git update-ref --stdin < /dev/null")];
     for (agent, calls) in [("fake", &could[..]), ("plain", &[])] {
         let fixture = Fixture::on_github("true");
-        let _stop = StopDaemon(&fixture.home);
         let old = fixture.repo.head();
 
         let task = fixture.run_as(agent, calls, || fixture.pull());
@@ -453,7 +416,7 @@ fn main_that_was_pulled_from_github_leaves_the_task_passed_and_is_in_the_details
         assert_ne!(new, old);
         assert_passed(&task);
         assert_main_was_pulled(&task, &old, &new);
-        let status = fixture.nook(&["status", "1"]);
+        let status = fixture.prints(&["status", "1"]);
         let mut lines = status.lines().map(str::trim);
         let title = "pulled while the task ran, which is no signal";
         assert!(lines.any(|line| line.starts_with(title)), "{status}");
@@ -465,7 +428,6 @@ fn main_that_was_pulled_from_github_leaves_the_task_passed_and_is_in_the_details
 #[test]
 fn an_agent_that_pulls_main_from_github_leaves_the_task_passed() {
     let fixture = Fixture::on_github("true");
-    let _stop = StopDaemon(&fixture.home);
     let old = fixture.repo.head();
     fixture.publish("published");
 
@@ -480,7 +442,6 @@ fn an_agent_that_pulls_main_from_github_leaves_the_task_passed() {
 #[test]
 fn main_that_the_agent_moved_to_its_own_commit_sends_the_task_to_review() {
     let fixture = Fixture::on_github("true");
-    let _stop = StopDaemon(&fixture.home);
 
     let forge = format!(
         "cd '{}' && git commit --quiet --allow-empty -m forged && \
@@ -499,7 +460,6 @@ fn main_that_the_agent_moved_to_its_own_commit_sends_the_task_to_review() {
 #[test]
 fn main_that_goes_back_to_an_older_commit_of_github_sends_the_task_to_review() {
     let fixture = Fixture::on_github("true");
-    let _stop = StopDaemon(&fixture.home);
     fixture.pull();
 
     let task = fixture.run(&[], || {
@@ -513,12 +473,11 @@ fn main_that_goes_back_to_an_older_commit_of_github_sends_the_task_to_review() {
 #[test]
 fn a_pull_counts_if_github_does_not_answer() {
     let fixture = Fixture::on_github("true");
-    let _stop = StopDaemon(&fixture.home);
 
     let task = fixture.run_as("plain", &[], || {
         fixture.pull();
         let github = fixture.github.as_ref().expect("it is on GitHub");
-        fs::rename(github.repository(), fixture.path("away")).expect("it should be moved");
+        fs::rename(github.repository(), fixture.shown("away")).expect("it should be moved");
     });
 
     assert_one_entry(&task, &["refs/heads/main"], UNKNOWN);
@@ -529,7 +488,6 @@ fn a_pull_counts_if_github_does_not_answer() {
 #[test]
 fn a_new_branch_and_a_moved_tag_count_next_to_a_pull_from_github() {
     let fixture = Fixture::on_github("true");
-    let _stop = StopDaemon(&fixture.home);
     let old = fixture.repo.head();
     fixture.repo.git(&["tag", "nightly"]);
 
@@ -551,14 +509,13 @@ fn a_new_branch_and_a_moved_tag_count_next_to_a_pull_from_github() {
 fn a_second_pull_while_the_gate_runs_is_one_with_the_first() {
     let go = wait_until_exists("'{home}/checked'");
     let fixture = Fixture::on_github(&format!("touch '{{home}}/checks'; {go}"));
-    let _stop = StopDaemon(&fixture.home);
     let old = fixture.repo.head();
 
     fixture.run_agent("fake", &[], || fixture.pull());
-    fixture.wait_for("checks");
+    fixture.wait_for_file("checks");
     fixture.publish("newer");
     fixture.pull_published();
-    fixture.put("checked");
+    fixture.put("checked", "");
 
     let task = fixture.ended();
     assert_passed(&task);
@@ -571,17 +528,16 @@ fn a_pull_during_a_recheck_does_not_count() {
     let go = wait_until_exists("'{home}/go'");
     let gate = format!("touch '{{home}}/checks'; {go}; test -e '{{home}}/good'");
     let fixture = Fixture::with(Cli::ClaudeCode, &gate);
-    let _stop = StopDaemon(&fixture.home);
     assert_eq!(fixture.run(&[], || {})["state"], "failed");
     for name in ["go", "checks"] {
-        fs::remove_file(fixture.path(name)).expect("the file should be removed");
+        fs::remove_file(fixture.shown(name)).expect("the file should be removed");
     }
-    fixture.put("good");
+    fixture.put("good", "");
 
-    fixture.nook(&["task", "recheck", "1"]);
-    fixture.wait_for("checks");
+    fixture.nook(&["task", "recheck", "1"], 0);
+    fixture.wait_for_file("checks");
     fixture.pull();
-    fixture.put("go");
+    fixture.put("go", "");
 
     let task = fixture.ended();
     let signals = task["signals"].as_array().expect("signals is an array");

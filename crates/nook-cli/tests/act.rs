@@ -3,17 +3,14 @@
 
 mod common;
 
-use std::process::{Command, Output};
+use std::ops::Deref;
 
-use common::{LONG, StopDaemon, is_about_the_branch};
+use common::LONG;
+use common::project::Project;
 use nook_core::records::note::FORM;
-use nook_core::records::store::EventStore;
-use nook_core::records::task::{TaskId, TaskState};
-use nook_core::system::paths::NookDir;
+use nook_core::records::task::TaskState;
 use nook_protocol::event::Event;
-use nook_test_support::{
-    AgentScript, FakeAgent, Step, TempHome, Terminal, TerminalOptions, TestRepo, wait_until,
-};
+use nook_test_support::{AgentScript, FakeAgent, Step, TempHome, Terminal, wait_until};
 use serde_json::Value;
 
 /// What is pasted, with everything that a line can begin or end with.
@@ -22,9 +19,16 @@ const PROMPT: &str = "  Fix the login\n\n- keep the limit\n\tand the test\n";
 /// The registered project `app` with the agents `waits`, which never ends, and
 /// `fake`, which changes nothing, so that its task needs review.
 struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
+    project: Project,
     fake: AgentScript,
+}
+
+impl Deref for Fixture {
+    type Target = Project;
+
+    fn deref(&self) -> &Project {
+        &self.project
+    }
 }
 
 impl Fixture {
@@ -36,60 +40,28 @@ impl Fixture {
             agent.write_to(&dir)
         };
         let never = home.path().join("never");
-        let waits = script("waits", &FakeAgent::new().step(Step::WaitForFile(never)));
+        script("waits", &FakeAgent::new().step(Step::WaitForFile(never)));
         let fake = script("fake", &FakeAgent::new().step(Step::RecordArgs));
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
-        repo.write_nook_toml(&format!(
-            "[[agent]]\nname = \"waits\"\ncommand = \"{}\"\n\
-             [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
-            waits.path().display(),
-            fake.path().display()
-        ));
-        repo.commit("initial commit");
-        home.register_project("app", repo.path());
-        Self { home, repo, fake }
-    }
-
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        command.args(args).current_dir(self.repo.path());
-        command
-    }
-
-    #[track_caller]
-    fn nook(&self, args: &[&str]) -> Output {
-        let output = self.command(args).output().expect("nook should run");
-        assert!(output.status.success(), "{args:?}: {output:?}");
-        output
+        let settings = "[[agent]]\nname = \"waits\"\ncommand = \"{home}/waits/agent.sh\"\n\
+                        [[agent]]\nname = \"fake\"\ncommand = \"{home}/fake/agent.sh\"\n\
+                        args = [\"{prompt}\"]\n\
+                        [[gate]]\nname = \"test\"\ncommand = \"true\"\n";
+        let project = Project::create(home, &[], settings);
+        Self { project, fake }
     }
 
     /// Starts the daemon and the terminal UI, and waits until that is drawn.
-    fn start(&self) -> (StopDaemon<'_>, Terminal) {
-        self.nook(&["daemon", "start"]);
-        let stop = StopDaemon(&self.home);
-        let size = TerminalOptions::default().size(40, 132);
-        let terminal = Terminal::spawn(self.command(&[]), &size);
+    fn start(&self) -> Terminal {
+        self.nook(&["daemon", "start"], 0);
+        let terminal = self.open(&[], 40, 132);
         terminal.wait_for_text(LONG, "No open tasks.");
-        (stop, terminal)
-    }
-
-    /// The events of a task, as they are stored.
-    fn events(&self, id: u64) -> Vec<Event> {
-        let nook = NookDir::new(self.home.nook_dir());
-        let project = "app".parse().expect("the name is valid");
-        let store = EventStore::open(&nook, &project).expect("the store should open");
-        let id = TaskId::new(id).expect("the ID is valid");
-        let events = store.events(id).expect("the events should be read");
-        let events = events.into_iter().map(|recorded| recorded.event);
-        events.filter(|event| !is_about_the_branch(event)).collect()
+        terminal
     }
 
     /// Waits until the task came into `state` for the time `count`.
-    fn wait_for(&self, id: u64, state: TaskState, count: usize) {
+    fn wait_for_times(&self, id: u64, state: TaskState, count: usize) {
         wait_until(LONG, || {
-            let events = self.events(id);
+            let events = self.events_in_order(id);
             let came = events
                 .iter()
                 .filter(|event| matches!(event, Event::StateChanged(change) if change.to == state));
@@ -104,7 +76,7 @@ impl Fixture {
     /// The events of a task without what differs between two tasks that went the
     /// same way: their number, their processes, and how long a check took.
     fn comparable(&self, id: u64) -> Vec<Value> {
-        let events = self.events(id).into_iter();
+        let events = self.events_in_order(id).into_iter();
         events
             .filter(|event| {
                 !matches!(
@@ -161,7 +133,7 @@ fn confirm(terminal: &Terminal, says: &str) {
 #[test]
 fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     let fixture = Fixture::new();
-    let (_stop, terminal) = fixture.start();
+    let terminal = fixture.start();
     let review = TaskState::NeedsReview;
 
     open(&terminal, "n", "New task");
@@ -171,7 +143,7 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     terminal.send(b"\t\x1b[C\t\t\tsrc/**");
     terminal.wait_for_text(LONG, "src/**");
     confirm(&terminal, "Created task 1 on nook/1.");
-    fixture.wait_for(1, review, 1);
+    fixture.wait_for_times(1, review, 1);
     assert_eq!(fixture.fake.args(), [format!("{PROMPT}\n\n{FORM}")]);
     // The new task is the only one.
     open_first(&terminal);
@@ -181,14 +153,14 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
         (!screen.contents().contains("Reading which gates")).then_some(())
     });
     confirm(&terminal, "The gates of task 1 run again.");
-    fixture.wait_for(1, review, 2);
+    fixture.wait_for_times(1, review, 2);
     open(&terminal, "r", "Reject task 1");
     terminal.send(b"Too slow");
     confirm(&terminal, "Rejected task 1.");
     open(&terminal, "T", "Retry task 1?");
     terminal.send(b"!");
     confirm(&terminal, "Task 1 ");
-    fixture.wait_for(1, review, 3);
+    fixture.wait_for_times(1, review, 3);
     open(&terminal, "a", "Approve task 1");
     terminal.wait_for_text(LONG, "You have ");
     terminal.send(b"Fine");
@@ -196,18 +168,21 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     open(&terminal, "D", "Drop task 1?");
     terminal.send(b"Not worth it");
     confirm(&terminal, "Dropped task 1.");
-    fixture.wait_for(1, TaskState::Dropped, 1);
+    fixture.wait_for_times(1, TaskState::Dropped, 1);
 
-    fixture.nook(&["run", PROMPT, "--agent", "fake", "--scope", "src/**"]);
-    fixture.wait_for(2, review, 1);
-    fixture.nook(&["task", "recheck", "2"]);
-    fixture.wait_for(2, review, 2);
-    fixture.nook(&["task", "reject", "2", "--reason", "Too slow"]);
+    fixture.nook(&["run", PROMPT, "--agent", "fake", "--scope", "src/**"], 0);
+    fixture.wait_for_times(2, review, 1);
+    fixture.nook(&["task", "recheck", "2"], 0);
+    fixture.wait_for_times(2, review, 2);
+    fixture.nook(&["task", "reject", "2", "--reason", "Too slow"], 0);
     let added = "The last attempt was rejected: Too slow!";
-    fixture.nook(&["task", "retry", "2", "--prompt", added, "--agent", "fake"]);
-    fixture.wait_for(2, review, 3);
-    fixture.nook(&["task", "approve", "2", "--reason", "Fine"]);
-    fixture.nook(&["task", "drop", "2", "--note", "Not worth it"]);
+    fixture.nook(
+        &["task", "retry", "2", "--prompt", added, "--agent", "fake"],
+        0,
+    );
+    fixture.wait_for_times(2, review, 3);
+    fixture.nook(&["task", "approve", "2", "--reason", "Fine"], 0);
+    fixture.nook(&["task", "drop", "2", "--note", "Not worth it"], 0);
     assert_eq!(fixture.comparable(1), fixture.comparable(2));
 
     // The details of a dropped task are closed, and it is in the list of `v`.
@@ -218,36 +193,36 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     terminal.wait_for_text(LONG, "No open tasks.");
 
     // An active task, from the board this time.
-    fixture.nook(&["run", "wait"]);
-    fixture.wait_for(3, TaskState::Running, 1);
+    fixture.nook(&["run", "wait"], 0);
+    fixture.wait_for_times(3, TaskState::Running, 1);
     terminal.wait_for_text(LONG, "the agent works");
     open(&terminal, "s", "Stop task 3?");
     confirm(&terminal, "Stopped task 3.");
-    fixture.nook(&["run", "wait"]);
-    fixture.wait_for(4, TaskState::Running, 1);
-    fixture.nook(&["task", "stop", "4"]);
+    fixture.nook(&["run", "wait"], 0);
+    fixture.wait_for_times(4, TaskState::Running, 1);
+    fixture.nook(&["task", "stop", "4"], 0);
     assert_eq!(fixture.comparable(3), fixture.comparable(4));
 }
 
 #[test]
 fn a_task_that_changed_since_the_dialog_was_opened_is_refused_and_the_dialog_says_why() {
     let fixture = Fixture::new();
-    let (_stop, terminal) = fixture.start();
-    fixture.nook(&["run", "change nothing", "--agent", "fake"]);
-    fixture.wait_for(1, TaskState::NeedsReview, 1);
+    let terminal = fixture.start();
+    fixture.nook(&["run", "change nothing", "--agent", "fake"], 0);
+    fixture.wait_for_times(1, TaskState::NeedsReview, 1);
     open_first(&terminal);
     open(&terminal, "r", "Reject task 1");
     terminal.send(b"Too slow");
     terminal.wait_for_text(LONG, "Too slow");
 
-    fixture.nook(&["task", "approve", "1"]);
-    let before = fixture.events(1);
+    fixture.nook(&["task", "approve", "1"], 0);
+    let before = fixture.events_in_order(1);
     confirm(&terminal, "task 1 is passed");
 
     let screen = terminal.screen_text();
     assert!(screen.contains("Reject task 1"), "{screen}");
     assert!(screen.contains("Too slow"), "{screen}");
-    assert_eq!(fixture.events(1), before);
+    assert_eq!(fixture.events_in_order(1), before);
 }
 
 /// Opens the details of task 1 once it needs the user.

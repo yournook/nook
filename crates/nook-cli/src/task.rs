@@ -245,9 +245,9 @@ pub enum TaskCommand {
     ClosePr(pull_request::ClosePrArgs),
     /// Give up a task that is waiting or queued, or has ended.
     ///
-    /// Removes the worktree and keeps the branch and the logs. What is not
-    /// committed in the worktree is committed to the branch first, and the command
-    /// prints the commit. Ignored files, such as build output, are deleted.
+    /// Removes the worktree and keeps the branch, and the logs until 20 more tasks
+    /// are closed. What is not committed in the worktree is committed to the branch
+    /// first, and the command prints the commit. Ignored files, such as build output, are deleted.
     ///
     /// It is refused, and the worktree stays, if a file that Nook copied into it
     /// was edited, because Nook does not commit those, or if another branch is
@@ -411,7 +411,8 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
 /// command does not fail if they cannot be read.
 fn name_stuck(here: &mut Here, id: TaskId) {
     if let Err(error) = stuck_after(here, id).and_then(|text| terminal::print(&text)) {
-        eprintln!("warning: could not look for the tasks that wait for task {id}: {error:#}");
+        let why = one_line(&format!("{error:#}"));
+        eprintln!("warning: could not look for the tasks that wait for task {id}: {why}");
     }
 }
 

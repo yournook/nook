@@ -6,55 +6,40 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Output, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
+use common::project::{FAKE, Project};
 use common::{LONG, StopDaemon, project};
 use nook_core::records::next_start::{NextStart, StartReason};
 use nook_core::records::note::FORM;
 use nook_core::records::queue::Priority;
 use nook_core::records::status::TaskReport;
-use nook_core::records::store::EventStore;
-use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::records::task::{TaskId, TaskState};
 use nook_core::repository::project::Registry;
 use nook_core::service::protocol::{ErrorCode, ListedProject, PROTOCOL_VERSION, Request, Response};
-use nook_core::system::paths::NookDir;
 use nook_test_support::{
     AgentScript, FakeAgent, Step, TempHome, TestRepo, stderr_of, stdout_of, wait_until,
 };
 use rustix::process::{Pid, Signal, kill_process};
 
-/// The registered project `app` with one slot.
-struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-    agent: AgentScript,
-}
-
-impl Fixture {
-    /// The checks are the command `check`, and `setup` runs before the agent
+impl Project {
+    /// It has one slot. The checks are the command `check`, and `setup` runs before the agent
     /// unless it is empty.
     fn new(agent: &FakeAgent, setup: &str, check: &str) -> Self {
         let home = TempHome::new();
-        let agent = agent.write_to(home.path());
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
+        let _ = agent.write_to(home.path());
         let setup = match setup {
             "" => String::new(),
             setup => format!("[worktree]\nsetup = \"{setup}\"\n"),
         };
-        repo.write_nook_toml(&format!(
-            "max_parallel = 1\n\
-             [[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n\
-             {setup}\
-             [[gate]]\nname = \"test\"\ncommand = \"{check}\"\n",
-            agent.path().display()
-        ));
-        repo.commit("initial commit");
-        home.register_project("app", repo.path());
-        Self { home, repo, agent }
+        let settings = format!(
+            "max_parallel = 1\n{FAKE}args = [\"{{prompt}}\"]\n{setup}\
+             [[gate]]\nname = \"test\"\ncommand = \"{check}\"\n"
+        );
+        Self::create(home, &[], &settings)
     }
 
     /// `nook run "a prompt"` with `args`, in the repository.
@@ -68,41 +53,6 @@ impl Fixture {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         command
-    }
-
-    /// `nook` with `args`, in the repository.
-    fn nook(&self, args: &[&str]) -> Output {
-        self.home
-            .command(env!("CARGO_BIN_EXE_nook"))
-            .args(args)
-            .current_dir(self.repo.path())
-            .output()
-            .expect("nook should run")
-    }
-
-    fn output(&self, args: &[&str]) -> Output {
-        self.nook_run(args).output().expect("nook should run")
-    }
-
-    fn store(&self) -> EventStore {
-        EventStore::open(&NookDir::new(self.home.nook_dir()), &project())
-            .expect("the store should open")
-    }
-
-    fn tasks(&self) -> Vec<Task> {
-        self.store().tasks().expect("the tasks should be read")
-    }
-
-    fn wait_for_states(&self, expected: &[TaskState]) {
-        wait_until(LONG, || {
-            let tasks = self.tasks();
-            let states = tasks.iter().map(|task| task.state);
-            if states.eq(expected.iter().copied()) {
-                Ok(())
-            } else {
-                Err(tasks)
-            }
-        });
     }
 }
 
@@ -118,15 +68,13 @@ fn send_sigint(nook: &Child) {
 #[test]
 fn without_wait_it_returns_while_the_agent_still_sleeps() {
     let agent = FakeAgent::new().step(Step::RunUntilStopped);
-    let fixture = Fixture::new(&agent, "", "true");
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new(&agent, "", "true");
 
     let started = Instant::now();
-    let output = fixture.output(&[]);
+    let output = fixture.prints(&["run", "a prompt"]);
     let elapsed = started.elapsed();
 
-    assert!(output.status.success(), "{}", stderr_of(&output));
-    assert_eq!(stdout_of(&output), "started task 1 on the branch nook/1\n");
+    assert_eq!(output, "started task 1 on the branch nook/1\n");
     assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
     fixture.wait_for_states(&[TaskState::Running]);
 }
@@ -134,8 +82,7 @@ fn without_wait_it_returns_while_the_agent_still_sleeps() {
 /// The worktree starts at `develop`, and `nook.toml` is read from `main`.
 #[test]
 fn the_status_names_the_commit_of_the_worktree_and_of_the_configuration() {
-    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), "", "true");
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new(&FakeAgent::new().write("added", "x\n"), "", "true");
     let develop = fixture.repo.head();
     fixture.repo.branch("develop");
     let path = fixture.repo.path().join("nook.toml");
@@ -145,19 +92,8 @@ fn the_status_names_the_commit_of_the_worktree_and_of_the_configuration() {
         .write_nook_toml(&format!("{text}[worktree]\nbase = \"develop\"\n"));
     let main = fixture.repo.commit("start from develop");
 
-    let output = fixture.output(&["--wait"]);
-    assert!(output.status.success(), "{}", stderr_of(&output));
-    let status = fixture
-        .home
-        .command(env!("CARGO_BIN_EXE_nook"))
-        .args(["status", "1", "--json"])
-        .current_dir(fixture.repo.path())
-        .output()
-        .expect("nook should run");
-
-    let json: serde_json::Value =
-        serde_json::from_slice(&status.stdout).expect("the output should be JSON");
-    let task = &json["task"];
+    fixture.nook(&["run", "a prompt", "--wait"], 0);
+    let task = fixture.details(1);
     assert_eq!(task["checks"][0]["config_commit"], *main);
     assert_eq!(task["checks"][0].get("base_commit"), None);
     assert_eq!(task["diff"]["base_commit"], *develop);
@@ -169,32 +105,22 @@ fn renaming_the_project_while_a_task_runs_moves_nothing() {
         .write("ready", "")
         .step(Step::WaitForFile(PathBuf::from("gate")))
         .write("added", "x\n");
-    let fixture = Fixture::new(&agent, "", "true");
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new(&agent, "", "true");
     let nook = fixture.home.nook_dir();
-    let worktree = nook.join("worktrees/app/nook-1");
+    let worktree = fixture.worktree(1);
     let logs = nook.join("projects/app/logs/1");
     let database = nook.join("projects/app/nook.db");
-    fixture.output(&[]);
-    wait_until(LONG, || {
-        if worktree.join("ready").exists() {
-            Ok(())
-        } else {
-            Err(fixture.tasks())
-        }
-    });
+    fixture.nook(&["run", "a prompt"], 0);
+    fixture.wait_for_file(".nook/worktrees/app/nook-1/ready");
 
-    let renamed = fixture.nook(&["project", "rename", "Shop API"]);
-    assert!(renamed.status.success(), "{}", stderr_of(&renamed));
+    let renamed = fixture.nook(&["project", "rename", "Shop API"], 0);
     assert_eq!(
         stdout_of(&renamed),
         "renamed the project \"app\" to \"Shop API\"\n"
     );
     fixture.wait_for_states(&[TaskState::Running]);
     // The agent goes on, and the task is found under the new name.
-    let json: serde_json::Value =
-        serde_json::from_slice(&fixture.nook(&["status", "--json"]).stdout)
-            .expect("the output is JSON");
+    let json = fixture.json(&["status", "--json"]);
     assert_eq!(json["project"], "app");
     assert_eq!(json["project_name"], "Shop API");
     assert_eq!(json["tasks"][0]["state"], "running");
@@ -202,9 +128,7 @@ fn renaming_the_project_while_a_task_runs_moves_nothing() {
     fs::write(worktree.join("gate"), "").expect("the gate should be opened");
     fixture.wait_for_states(&[TaskState::Passed]);
 
-    let status = fixture.nook(&["status", "1", "--json"]);
-    let json: serde_json::Value =
-        serde_json::from_slice(&status.stdout).expect("the output is JSON");
+    let json = fixture.json(&["status", "1", "--json"]);
     assert_eq!(json["project"], "app");
     assert_eq!(json["task"]["state"], "passed");
     assert_eq!(json["task"]["worktree"], worktree.to_str().expect("UTF-8"));
@@ -240,12 +164,9 @@ fn with_wait_the_exit_code_tells_the_outcome() {
         ),
     ];
     for (agent, check, code, result) in cases {
-        let fixture = Fixture::new(&agent, "", check);
-        let _stop = StopDaemon(&fixture.home);
+        let fixture = Project::new(&agent, "", check);
 
-        let output = fixture.output(&["--wait"]);
-
-        assert_eq!(output.status.code(), Some(code), "{}", stderr_of(&output));
+        let output = fixture.nook(&["run", "a prompt", "--wait"], code);
         assert_eq!(
             stdout_of(&output),
             format!("started task 1 on the branch nook/1\n{result}")
@@ -255,12 +176,9 @@ fn with_wait_the_exit_code_tells_the_outcome() {
 
 #[test]
 fn with_wait_the_exit_code_tells_that_the_task_needs_review() {
-    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new(&FakeAgent::new(), "", "true");
 
-    let output = fixture.output(&["--wait"]);
-
-    assert_eq!(output.status.code(), Some(6), "{}", stderr_of(&output));
+    let output = fixture.nook(&["run", "a prompt", "--wait"], 6);
     assert_eq!(
         stdout_of(&output),
         format!(
@@ -275,13 +193,10 @@ fn with_wait_the_exit_code_tells_that_the_task_needs_review() {
 #[test]
 fn a_check_can_read_the_diff_of_the_task() {
     let agent = FakeAgent::new().write("added", "new\n");
-    let fixture = Fixture::new(&agent, "", "echo $NOOK_DIFF; cat $NOOK_DIFF");
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new(&agent, "", "echo $NOOK_DIFF; cat $NOOK_DIFF");
 
-    let output = fixture.output(&["--wait"]);
-
-    assert_eq!(output.status.code(), Some(0), "{}", stderr_of(&output));
-    let nook = NookDir::new(fixture.home.nook_dir());
+    fixture.nook(&["run", "a prompt", "--wait"], 0);
+    let nook = fixture.nook_dir();
     let log = nook
         .task_logs(&project(), first_task())
         .join("check-1.stdout");
@@ -301,11 +216,10 @@ fn the_diff_does_not_depend_on_the_git_configuration_of_the_user() {
     let agent = FakeAgent::new()
         .write("edited", "1\n\ntwo\n")
         .write("\u{e9}", "x\n");
-    let fixture = Fixture::new(&agent, "", "true");
+    let fixture = Project::new(&agent, "", "true");
     fixture.repo.write("edited", "1\n\n2\n");
     fixture.repo.commit("add a file to edit");
-    let _stop = StopDaemon(&fixture.home);
-    let config = fixture.home.path().join(".gitconfig");
+    let config = fixture.path(".gitconfig");
     let run = || {
         let output = fixture
             .nook_run(&["--wait"])
@@ -316,7 +230,7 @@ fn the_diff_does_not_depend_on_the_git_configuration_of_the_user() {
     };
 
     run();
-    let attributes = fixture.home.path().join("attributes");
+    let attributes = fixture.path("attributes");
     std::fs::write(&attributes, "edited -diff\n").expect("the file should be written");
     std::fs::write(
         &config,
@@ -336,7 +250,7 @@ fn the_diff_does_not_depend_on_the_git_configuration_of_the_user() {
     .expect("the file should be written");
     run();
 
-    let nook = NookDir::new(fixture.home.nook_dir());
+    let nook = fixture.nook_dir();
     let [first, second] = [1, 2].map(|id| {
         let id = TaskId::new(id).expect("the ID is valid");
         std::fs::read_to_string(nook.task_diff(&project(), id)).expect("the diff should be read")
@@ -349,15 +263,14 @@ fn the_diff_does_not_depend_on_the_git_configuration_of_the_user() {
 /// says the same, also if that did not exist at first.
 #[test]
 fn the_next_task_starts_at_the_default_branch_that_the_user_sets_meanwhile() {
-    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    let fixture = Project::new(&FakeAgent::new(), "", "true");
     for branch in ["one", "two"] {
         fixture.repo.git(&["branch", branch]);
         fixture.repo.git(&["switch", "-q", branch]);
         fixture.repo.write("file", branch).commit(branch);
         fixture.repo.git(&["switch", "-q", "main"]);
     }
-    let _stop = StopDaemon(&fixture.home);
-    let config = fixture.home.path().join(".gitconfig");
+    let config = fixture.path(".gitconfig");
 
     for (number, branch) in ["main", "one", "two"].iter().enumerate() {
         if number > 0 {
@@ -403,10 +316,8 @@ fn the_help_documents_the_exit_codes() {
 #[test]
 fn sigint_cancels_a_queued_task_and_leaves_the_running_one() {
     let agent = FakeAgent::new().step(Step::RunUntilStopped);
-    let fixture = Fixture::new(&agent, "", "true");
-    let _stop = StopDaemon(&fixture.home);
-    let first = fixture.output(&[]);
-    assert!(first.status.success(), "{}", stderr_of(&first));
+    let fixture = Project::new(&agent, "", "true");
+    fixture.nook(&["run", "a prompt"], 0);
     let nook = fixture
         .nook_run(&["--wait"])
         .spawn()
@@ -451,10 +362,10 @@ fn preparing_task() -> TaskReport {
 /// request that it has answered or left without an answer, and `None` for each connection that a
 /// client has closed.
 fn fake_daemon(
-    fixture: &Fixture,
+    fixture: &Project,
     answer: impl Fn(&Request) -> Option<Response> + Send + Sync + 'static,
 ) -> mpsc::Receiver<Option<Request>> {
-    let nook = NookDir::new(fixture.home.nook_dir());
+    let nook = fixture.nook_dir();
     let registry = Registry::load(&nook).expect("the registry should load");
     let project = registry.find_by_name(&project()).expect("it is registered");
     let found = Response::Project(ListedProject {
@@ -520,7 +431,7 @@ fn is_wait(request: Option<&Request>) -> bool {
 #[test]
 fn an_interrupt_is_answered_before_nook_ends_if_the_task_would_go_on_by_itself() {
     for goes_on in [true, false] {
-        let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+        let fixture = Project::new(&FakeAgent::new(), "", "true");
         let mut ended = preparing_task();
         ended.state = TaskState::Error;
         ended.reason = "usage limit".to_owned();
@@ -578,7 +489,7 @@ fn an_interrupt_is_answered_before_nook_ends_if_the_task_would_go_on_by_itself()
 
 #[test]
 fn a_second_sigint_stops_waiting() {
-    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    let fixture = Project::new(&FakeAgent::new(), "", "true");
     // It never says that the task has ended.
     let requests = fake_daemon(&fixture, |request| match request {
         Request::Interrupt { .. } => Some(Response::InterruptRequested),
@@ -610,44 +521,36 @@ fn the_agent_gets_the_prompt_and_works_on_the_branch_that_was_asked_for() {
     let agent = FakeAgent::new()
         .step(Step::RecordArgs)
         .write("added", "x\n");
-    let fixture = Fixture::new(&agent, "", "true");
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new(&agent, "", "true");
 
-    let output = fixture.output(&["--branch", "feature/x", "--wait"]);
-
-    assert!(output.status.success(), "{}", stderr_of(&output));
-    assert_eq!(fixture.agent.args(), [format!("a prompt\n\n{FORM}")]);
+    // The same script, which knows where it records its arguments.
+    let agent = agent.write_to(fixture.home.path());
+    fixture.nook(&["run", "a prompt", "--branch", "feature/x", "--wait"], 0);
+    assert_eq!(agent.args(), [format!("a prompt\n\n{FORM}")]);
     assert_eq!(fixture.tasks()[0].branch, "feature/x");
     assert_eq!(fixture.repo.git(&["show", "feature/x:added"]), "x");
 }
 
 #[test]
 fn a_task_that_the_daemon_refuses_is_not_created() {
-    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new(&FakeAgent::new(), "", "true");
 
-    let output = fixture.output(&["--branch", "a..b", "--wait"]);
-
-    assert_eq!(output.status.code(), Some(1));
+    let output = fixture.refused(&["run", "a prompt", "--branch", "a..b", "--wait"]);
     assert!(
-        stderr_of(&output).contains("\"a..b\" is not a valid branch name"),
+        output.contains("\"a..b\" is not a valid branch name"),
         "{}",
-        stderr_of(&output)
+        output
     );
     assert_eq!(fixture.tasks(), []);
 }
 
 #[test]
 fn an_empty_prompt_starts_no_task() {
-    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = Project::new(&FakeAgent::new(), "", "true");
 
     // Nothing at all is a wrong command line already.
     for prompt in [" ", " \n"] {
-        let output = fixture.nook(&["run", prompt]);
-
-        assert_eq!(output.status.code(), Some(1), "{prompt:?}: {output:?}");
-        let why = stderr_of(&output);
+        let why = fixture.refused(&["run", prompt]);
         assert!(why.contains("the prompt is empty"), "{why}");
     }
     assert_eq!(fixture.tasks(), []);
@@ -676,9 +579,9 @@ fn outside_a_project_it_says_how_to_add_one() {
 
 /// Two agents, of which only the first has a `prompt` of its own, with `{task}`
 /// in the middle. Returns the scripts of both.
-fn with_two_agents(fixture: &Fixture) -> [AgentScript; 2] {
+fn with_two_agents(fixture: &Project) -> [AgentScript; 2] {
     let scripts = ["first", "second"].map(|name| {
-        let dir = fixture.home.path().join(name);
+        let dir = fixture.path(name);
         std::fs::create_dir(&dir).expect("the directory should be created");
         FakeAgent::new()
             .step(Step::RecordArgs)
@@ -699,36 +602,22 @@ fn with_two_agents(fixture: &Fixture) -> [AgentScript; 2] {
 
 #[test]
 fn each_agent_gets_the_text_of_its_own_prompt_and_the_status_shows_both_texts() {
-    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    let fixture = Project::new(&FakeAgent::new(), "", "true");
     let [first, second] = with_two_agents(&fixture);
-    let _stop = StopDaemon(&fixture.home);
     let task = "fix {task} and {prompt} in \"a\" 'b'\n\n$(touch pwned) last  line";
-    let nook = |args: &[&str]| {
-        let output = fixture
-            .home
-            .command(env!("CARGO_BIN_EXE_nook"))
-            .args(args)
-            .current_dir(fixture.repo.path())
-            .output()
-            .expect("nook should run");
-        assert!(output.status.success(), "{}", stderr_of(&output));
-        stdout_of(&output)
-    };
-
-    nook(&["run", task, "--wait"]);
-    nook(&["run", task, "--wait", "--agent", "second"]);
+    fixture.nook(&["run", task, "--wait"], 0);
+    fixture.nook(&["run", task, "--wait", "--agent", "second"], 0);
 
     let first_text = format!("/skill {task} (be brief)\n\n{FORM}");
     let second_text = format!("Please: {task}\n\n{FORM}");
     assert_eq!(first.args(), ["--", &first_text]);
     assert_eq!(second.args(), [second_text.as_str()]);
-    for (id, agent, whole) in [("1", "first", first_text), ("2", "second", second_text)] {
-        let json: serde_json::Value =
-            serde_json::from_str(&nook(&["status", id, "--json"])).expect("the output is JSON");
-        assert_eq!(json["task"]["agent"], agent);
-        assert_eq!(json["task"]["prompt"], task);
-        assert_eq!(json["task"]["agent_prompt"], whole);
-        let text = nook(&["status", id]);
+    for (id, agent, whole) in [(1, "first", first_text), (2, "second", second_text)] {
+        let details = fixture.details(id);
+        assert_eq!(details["agent"], agent);
+        assert_eq!(details["prompt"], task);
+        assert_eq!(details["agent_prompt"], whole);
+        let text = fixture.prints(&["status", &id.to_string()]);
         for shown in [task, &whole] {
             let shown = shown.replace('\n', "\n  ").replace("  \n", "\n");
             assert!(text.contains(&format!("\n  {shown}\n")), "{text}");
@@ -738,14 +627,10 @@ fn each_agent_gets_the_text_of_its_own_prompt_and_the_status_shows_both_texts() 
 
 #[test]
 fn an_agent_that_is_not_configured_is_refused_and_creates_no_task() {
-    let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+    let fixture = Project::new(&FakeAgent::new(), "", "true");
     with_two_agents(&fixture);
-    let _stop = StopDaemon(&fixture.home);
 
-    let output = fixture.output(&["--agent", "third"]);
-
-    assert_eq!(output.status.code(), Some(1));
-    let stderr = stderr_of(&output);
+    let stderr = fixture.refused(&["run", "a prompt", "--agent", "third"]);
     assert!(
         stderr.contains("no agent named \"third\", only \"first\", \"second\""),
         "{stderr}"

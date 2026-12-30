@@ -21,7 +21,7 @@
 #
 # Needs https://mutants.rs and https://nexte.st, and lsof on macOS.
 #
-# Each mutant is tried with the tests of all ten packages, because tests in nook-cli
+# Each mutant is tried with the tests of all ten packages that have some, because tests in nook-cli
 # cover much of nook-core. So a mutant is missed only if none of them notices it.
 #
 # There is no earlier pass with only the tests of the crate of the mutant. It would save
@@ -185,6 +185,7 @@ set -- \
 # does not see, and golden files check it. All other code is tried, also a new file, so name a file
 # here only if it decides about no task, no process, no file, and no request.
 shown=(
+    'crates/nook-fakes/**'
     'crates/nook-presets/**'
     'crates/nook-test-support/**'
     'crates/nook-tui/**'
@@ -257,11 +258,14 @@ fi
 #
 # It runs in the background, because bash handles a signal only after a command in
 # the foreground has ended. Bash ignores SIGINT and SIGQUIT in the background, and the
-# tests would inherit that, so perl sets them back to the default.
+# tests would inherit that. It does not with `set -m`, which gives the command a process group of its
+# own. A Ctrl-C then reaches only this script, which ends the run.
 in_run() {
     local code=0
     exec 9> "$run/alive"
-    perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec @ARGV or die "$ARGV[0]: $!\n"' "$@" &
+    set -m
+    "$@" < /dev/null &
+    set +m
     exec 9>&-
     wait $! || code=$?
     return "$code"

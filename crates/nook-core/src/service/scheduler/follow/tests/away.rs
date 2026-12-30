@@ -1,7 +1,7 @@
 //! Tests of the removal of a worktree that is cut short. A later drop must not take the files
 //! that are gone for something that the agent deleted.
 
-use nook_test_support::wait_until_written;
+use nook_test_support::{stay_after, wait_until_written};
 
 use super::*;
 
@@ -96,12 +96,9 @@ async fn a_task_whose_worktree_is_on_a_disk_that_is_away_is_not_dropped() {
 async fn what_a_process_writes_while_it_is_stopped_is_not_lost() {
     let fixture = Fixture::new();
     let written = wait_until_written("\"$TMPDIR/pid\"");
-    let test = std::process::id();
+    let writes = stay_after("setsid end-on-term late pid \"$TMPDIR/pid\"");
     let script = format!(
-        "perl -e 'use POSIX; setsid();
-             $SIG{{TERM}} = sub {{ open(F, q(>), q(late)); close F; exit }};
-             open(F, q(>), $ENV{{TMPDIR}}.q(/pid)); print F $$; close F;
-             sleep 1 while kill 0, {test}' &
+        "{writes} &
          {written}
          echo mine > code"
     );

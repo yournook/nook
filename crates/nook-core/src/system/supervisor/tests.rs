@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use nook_test_support::{
-    TempHome, kill_process_group, live_processes_in_group, run_until_stopped, wait_until,
+    TempHome, fakes, kill_process_group, live_processes_in_group, run_until_stopped, wait_until,
     wait_until_exists,
 };
 use rustix::io::Errno;
@@ -250,10 +250,12 @@ fn job_in(home: &TempHome) -> KillGroup {
 /// Starts what runs the shell script `job` in a group of its own, in a session whose leader has
 /// ended. Returns the ID of that session, and the group once the script has written it to `ready`.
 fn job_of_a_session(home: &TempHome, job: &str) -> (u32, KillGroup) {
-    let script = "use POSIX; setsid() > 0 or die; if (!fork) { setpgid(0, 0); exec 'sh', '-c', \
-                  $ARGV[0] }";
-    let mut leader = std::process::Command::new("perl");
-    leader.args(["-e", script, job]).current_dir(home.path());
+    let mut leader = std::process::Command::new(fakes());
+    let test = std::process::id().to_string();
+    leader.args([
+        "stay", &test, "setsid", "fork", "group", "run", "sh", "-c", job,
+    ]);
+    leader.current_dir(home.path());
     let mut leader = crate::system::spawn::spawn_blocking(&mut leader).unwrap();
     let id = leader.id();
     assert!(leader.wait().unwrap().success());
@@ -298,13 +300,12 @@ async fn a_job_of_an_agent_that_ends_while_the_shutdown_begins_is_killed() {
         "trap '' TERM HUP; echo $$ > new; mv new ready; exec {}",
         run_until_stopped()
     );
-    let script = "use POSIX; if (!fork) { setpgid(0, 0); exec 'sh', '-c', $ARGV[0] } \
-                  exec 'sh', '-c', $ARGV[1]";
-    let mut agent = Command::new("perl");
+    let mut agent = Command::new(fakes());
+    let test = std::process::id().to_string();
     let until_told = wait_until_exists(&format!("'{}'", leave.display()));
-    agent
-        .args(["-e", script, &job, &until_told])
-        .current_dir(home.path());
+    agent.args(["stay", &test, "child", "group", "run", "sh", "-c", &job]);
+    agent.args(["end", "run", "sh", "-c", &until_told]);
+    agent.current_dir(home.path());
     let (_terminal, pts) = pty_process::open().unwrap();
     let supervisor = Supervisor::new();
     let pgid = supervisor.spawn(agent, Some(pts)).unwrap().pgid;

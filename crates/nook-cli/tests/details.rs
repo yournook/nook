@@ -3,51 +3,22 @@
 
 mod common;
 
-use std::process::Command;
+use common::project::{FAKE, Project};
+use common::{LONG, open_gate};
+use nook_test_support::{FakeAgent, Step, TempHome, Terminal};
 
-use common::{LONG, StopDaemon, open_gate};
-use nook_test_support::{
-    FakeAgent, Step, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of,
-};
-
-/// The registered project `app` with a running daemon.
-struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-}
-
-impl Fixture {
+impl Project {
     /// `settings` comes after the agent in `nook.toml`.
     fn new(home: TempHome, agent: &FakeAgent, settings: &str) -> Self {
-        let agent = agent.write_to(home.path());
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
-        repo.write("tests/login.txt", "the old test\n");
-        repo.write_nook_toml(&format!(
-            "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\nargs = [\"{{prompt}}\"]\n{settings}",
-            agent.path().display()
-        ));
-        repo.commit("initial commit");
-        home.register_project("app", repo.path());
-        Self { home, repo }
-    }
-
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        command.args(args).current_dir(self.repo.path());
-        command
-    }
-
-    fn nook(&self, args: &[&str]) {
-        let output = self.command(args).output().expect("nook should run");
-        assert!(output.status.success(), "{}", stderr_of(&output));
+        let _ = agent.write_to(home.path());
+        let settings = format!("{FAKE}args = [\"{{prompt}}\"]\n{settings}");
+        Self::create(home, &[("tests/login.txt", "the old test\n")], &settings)
     }
 
     /// Starts a task and opens its details once `card` is on the board.
-    fn open(&self, card: &str) -> Terminal {
-        self.nook(&["run", "change it"]);
-        let terminal =
-            Terminal::spawn(self.command(&[]), &TerminalOptions::default().size(40, 132));
+    fn open_details(&self, card: &str) -> Terminal {
+        self.nook(&["run", "change it"], 0);
+        let terminal = self.open(&[], 40, 132);
         terminal.wait_for_text(LONG, card);
         terminal.send(b"\r");
         terminal.wait_for_text(LONG, "asked");
@@ -64,14 +35,13 @@ fn wait_until_gone(terminal: &Terminal, text: &str) {
 #[test]
 fn the_signals_lead_to_the_diff_of_the_file_and_to_the_log_of_the_gate() {
     let agent = FakeAgent::new().write("tests/login.txt", "the new test\n");
-    let fixture = Fixture::new(
+    let fixture = Project::new(
         TempHome::new(),
         &agent,
         "[[gate]]\nname = \"lint\"\ncommand = \"echo one warning; exit 3\"\non_fail = \"review\"\n\
          [[protect]]\npaths = [\"tests/**\"]\nreason = \"The tests are protected\"\n",
     );
-    let _stop = StopDaemon(&fixture.home);
-    let terminal = fixture.open("? 1 ");
+    let terminal = fixture.open_details("? 1 ");
 
     terminal.wait_for_text(LONG, "one warning");
     terminal.wait_for_text(LONG, "2 reasons, 1 not looked at");
@@ -90,13 +60,12 @@ fn each_commit_of_a_task_shows_its_own_changes() {
             .write(&format!("{name}.txt"), &format!("text of the {name}\n"))
             .commit(&format!("Add the {name}"));
     }
-    let fixture = Fixture::new(
+    let fixture = Project::new(
         TempHome::new(),
         &agent,
         "[[gate]]\nname = \"test\"\ncommand = \"true\"\n",
     );
-    let _stop = StopDaemon(&fixture.home);
-    let terminal = fixture.open("✓ 1 ");
+    let terminal = fixture.open_details("✓ 1 ");
     terminal.wait_for_text(LONG, "commits  3");
 
     // Nothing more is added to the list after this.
@@ -123,9 +92,8 @@ fn the_log_of_the_agent_is_followed_while_it_runs() {
         .step(Step::Stdout("the last line\n".to_owned()))
         .write("a.txt", "a\n");
     let gate = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
-    let fixture = Fixture::new(home, &agent, gate);
-    let _stop = StopDaemon(&fixture.home);
-    let terminal = fixture.open("the agent works");
+    let fixture = Project::new(home, &agent, gate);
+    let terminal = fixture.open_details("the agent works");
     terminal.wait_for_text(LONG, "the first line");
     open_gate(&gates[0]);
     terminal.wait_for_text(LONG, "the second line");

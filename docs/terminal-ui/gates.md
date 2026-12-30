@@ -19,7 +19,7 @@ A gate is a command that judges a change, such as the tests of your project. You
 
 - **Nook knows the words of** `cargo test`, `go test`, pytest, `unittest`, Django, RSpec, Minitest, Rails, test-unit, Jest, Vitest, Mocha, and the test runner of Node. Other gates, such as a linter, never get this signal.
 - **Some runners fail by themselves** if they find no test, such as nextest, pytest, Jest, and Vitest. If you tell one to pass then, such as with `--passWithNoTests`, Nook says nothing.
-- **It says nothing if it is not sure:** for `cargo test --quiet`, for a gate with only doctests, for skipped tests in Go, `unittest`, and RSpec, for a filter of Node that matches no test, if the output does not show the summary of the runner, or if it was over the limit of a log.
+- **It says nothing if it is not sure:** for `cargo test --quiet`, for a gate with only doctests, for skipped tests in Go, `unittest`, and RSpec, for a filter of Node that matches no test, if the output does not show the summary of the runner, or if the gate printed more than 1 MiB.
 
 ## Gates that did not finish
 

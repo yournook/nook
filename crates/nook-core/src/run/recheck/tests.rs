@@ -168,7 +168,11 @@ fn a_recheck_with_more_time_goes_on_from_the_run_before() {
         changed(TaskState::Verifying, Trigger::CheckFailed),
         more_time(TaskState::Failed, &[("test", 120)]),
     ]);
-    assert_eq!(history(all).goes_on_from, Some(2));
+    assert_eq!(history(all.clone()).goes_on_from, Some(2));
+
+    // After a stop of the daemon, every gate runs.
+    all.push(changed(TaskState::Verifying, Trigger::ChecksRestarted));
+    assert_eq!(history(all).goes_on_from, None);
 }
 
 #[test]

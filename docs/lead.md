@@ -26,6 +26,5 @@ It can use the commands of `nook` as you do, such as `nook status`, `nook run "<
 | Claude Code | Nook adds rules to the settings of this session that make Claude Code ask you before each of these commands, whatever else you have allowed. You say yes or no there |
 | Claude Code with `--permission-mode dontAsk`, that mode in its `--settings`, or `--print` | It would not ask, so Nook refuses the command and names it for you to run |
 | Every other agent | Nook knows of no way to make it always ask, so it refuses the command and names it for you to run |
-`nook lead clear` ends a conversation. Nook keeps what was on its screen, up to 64 MiB, without a time limit, and also after the project was removed. The conversations are in `~/.nook/leads/projects/<project>/conversations`, and those of a group in `~/.nook/leads/groups/<ID of the group>/conversations`, each in a directory with its number, together with what the lead changed in it, the plans that it drafted, and the tasks that it suggested. Delete such a directory if you need the space, but not that of the conversation that goes on.
 
 The commands are `nook task approve`, `reject`, `merge`, `close-pr`, and `drop`, `nook issue agree`, and `nook run --file` with `--yes`, because a changed file can drop tasks.

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 const HELPERS: &str = "use `wait_until_exists`, `wait_while_exists`, `wait_until_written`, \
                        `wait_while_larger`, `wait_for_window_size`, `wait_for_a_new_second`, \
-                       `keep_printing` or `run_until_stopped` of nook-test-support";
+                       `keep_printing`, `run_until_stopped` or `stay_after` of nook-test-support";
 
 /// The longest `sleep` in seconds that a script may run, because nothing ends it when the
 /// test is gone.
@@ -189,23 +189,11 @@ fn problems(script: &str) -> Vec<String> {
         report(0, "goes on when the test is gone");
     }
 
-    // A loop of perl, such as `sleep 1 while 1`.
-    let mut offset = 0;
-    for statement in script.split_inclusive([';', '\n']) {
-        let mut parts = statement.split_whitespace();
-        let waits = parts.any(|word| ["sleep", "select"].contains(&word.trim_matches('\'')))
-            && parts.next().is_some_and(|word| {
-                word.starts_with("undef") || word.trim_matches(',').parse::<f64>().is_ok()
-            })
-            && parts.any(|word| ["while", "until"].contains(&word));
-        if waits && !statement.contains("kill") {
-            let indent = statement.len() - statement.trim_start().len();
-            report(
-                offset + indent,
-                "is a loop that goes on when the test is gone",
-            );
+    // No machine needs Perl for the tests, and a loop of it would not be seen here.
+    for word in &words {
+        if word.text == "perl" || word.text.ends_with("/perl") {
+            report(word.offset, "runs Perl");
         }
-        offset += statement.len();
     }
     found
 }
@@ -308,13 +296,11 @@ fn loops_that_wait_are_found() {
             "goes on when",
         ),
         (r#""echo ready; exec sleep 600""#, "goes on when"),
-        (r#""perl -e 'exec \"sleep\", \"600\"' &""#, "goes on when"),
+        (r#""sh -c 'exec \"sleep\" \"600\"' &""#, "goes on when"),
         (r#"Command::new("sleep").arg("600")"#, "goes on when"),
-        (r#""perl -e 'sleep 1 while 1'""#, "goes on when"),
-        (
-            r##"r#"select undef, undef, undef, 0.01 until -e $go;"#"##,
-            "goes on when",
-        ),
+        (r#""perl -e 'sleep 1 while 1'""#, "runs Perl"),
+        (r#"Command::new("perl").arg(script)"#, "runs Perl"),
+        (r#""touch here; exec /usr/bin/perl a.pl &""#, "runs Perl"),
     ] {
         let found = problems_in(code);
         assert_eq!(found.len(), 1, "{code}: {found:?}");
@@ -330,7 +316,7 @@ fn what_does_not_wait_or_looks_for_the_test_is_accepted() {
         r#""while IFS= read -r line; do echo \"$line\"; done""#,
         r#""for part in a b; do touch $part; done""#,
         r#""sleep 0.2""#,
-        r#""perl -e 'sleep 1 while kill 0, {}'""#,
+        r#""'/a/nook-fakes' stay {} setsid &""#,
         r#""The agent runs for a while; do not sleep until it is done.""#,
         r#"let c = '"'; // while :; do sleep 1; done"#,
         r#"while x { sleep(d); } /* "sleep 600" */"#,

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use nook_protocol::event::TaskCreated;
 use nook_test_support::{
-    TempHome, TestRepo, system_path, wait_until, wait_until_exists, wait_until_written,
+    TempHome, TestRepo, stay_after, system_path, wait_until, wait_until_exists, wait_until_written,
 };
 use rustix::process::{Pid, test_kill_process};
 use tokio::time::{advance, pause, resume, sleep, timeout};
@@ -194,8 +194,7 @@ const LEAVES: &str = r#"
 name = "fake"
 command = "/bin/sh"
 args = ["-c", '''
-perl -e 'use POSIX; setsid(); PLACE; open(F, q(>), $ENV{TMPDIR}.q(/pid)); print F $$; close F;
-    sleep 1 while kill 0, TEST' &
+LEFT &
 WRITTEN
 echo x > code
 ''', "{prompt}"]
@@ -205,12 +204,14 @@ name = "test"
 command = "true"
 "#;
 
-/// Runs a task that leaves something, whose process does `place` in Perl first. Returns the task
-/// and the process.
-pub(super) async fn that_leaves(place: &str) -> (App, Task, Pid) {
+/// Runs a task that leaves something, whose process does these `steps` first, as in [`stay_after`].
+/// Returns the task and the process.
+pub(super) async fn that_leaves(steps: &str) -> (App, Task, Pid) {
     let leaves = LEAVES
-        .replace("PLACE", place)
-        .replace("TEST", &std::process::id().to_string())
+        .replace(
+            "LEFT",
+            &stay_after(&format!("setsid {steps} pid \"$TMPDIR/pid\"")),
+        )
         .replace("WRITTEN", &wait_until_written("\"$TMPDIR/pid\""));
     let app = App::new(&leaves);
     let task = app.run("pass").await;

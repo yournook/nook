@@ -46,14 +46,13 @@ fn assert_waits_in_one_process(script: u32) {
     }
 }
 
-/// Goes in front of a wait in a script, whose perl then has the clock of [`stop_clock`].
-const STOPPED_CLOCK: &str = "export PERL5LIB=\"$PWD\" PERL5OPT=-MClock";
+/// Goes in front of a wait in a script, which then has the clock of [`stop_clock`].
+const STOPPED_CLOCK: &str = "export NOOK_FAKES_CLOCK=\"$PWD/clock\"";
 
-/// Writes a clock that stands still until there is a file `new-second` in `dir`.
-fn stop_clock(dir: &Path) {
-    let clock = "package Clock; $^T = 1000; \
-                 *CORE::GLOBAL::time = sub () { -e 'new-second' ? 1001 : 1000 }; 1;";
-    fs::write(dir.join("Clock.pm"), clock).unwrap();
+/// Makes a clock in `dir` that stands still at this second.
+fn stop_clock(dir: &Path, second: &str) {
+    fs::write(dir.join("new"), second).unwrap();
+    fs::rename(dir.join("new"), dir.join("clock")).unwrap();
 }
 
 fn wait_until_gone(group: u32) {
@@ -142,7 +141,7 @@ fn killed_test_fixture() {
     end_with_the_parent();
     let dir = Path::new(&dir);
     fs::write(dir.join("there"), "text").unwrap();
-    stop_clock(dir);
+    stop_clock(dir, "1000");
     // If the command only ended without ending the shell, the script would go on.
     let mut scripts: Vec<Child> = [
         wait_until_exists("never"),
@@ -197,7 +196,7 @@ fn killed_test_fixture() {
     }
 }
 
-/// Waits until `perl`, which every way to wait runs, is in the process group.
+/// Waits until `nook-fakes`, which every way to wait runs, is in the process group.
 fn waiting_process_in_group(group: u32) {
     wait_until(LONG, || {
         let ps = Command::new("ps")
@@ -206,7 +205,7 @@ fn waiting_process_in_group(group: u32) {
             .expect("ps should run");
         let found = String::from_utf8_lossy(&ps.stdout).lines().any(|line| {
             let (pgid, command) = line.trim().split_once(' ').unwrap_or_default();
-            pgid.parse() == Ok(group) && command.contains("perl")
+            pgid.parse() == Ok(group) && command.contains("/nook-fakes")
         });
         found.then_some(()).ok_or(group)
     });
@@ -268,8 +267,8 @@ fn nothing_is_left_when_a_test_is_killed_while_scripts_wait() {
 fn a_script_waits_as_long_as_the_second_lasts() {
     assert_waits_for(
         &format!("{STOPPED_CLOCK}; {}", wait_for_a_new_second()),
-        stop_clock,
-        |dir| fs::write(dir.join("new-second"), "").unwrap(),
+        |dir| stop_clock(dir, "1000"),
+        |dir| stop_clock(dir, "1001"),
     );
 }
 

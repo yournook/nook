@@ -21,7 +21,7 @@ Each key but `i` opens a dialog, and nothing happens before you press `enter` th
 | `p` | Pushes the task and opens a [pull request](pull-requests.md). If a task that it needs is not merged or has changed, the dialog says that it is too early | Passed, if it has no open pull request, or commits that the open one lacks | `nook task pr`, which does not ask. If it is too early, it needs `--early` |
 | `m` | [Merges the pull request](pull-requests.md#merge-or-close-it) on GitHub | Passed, if its pull request can be merged now | `nook task merge <id> --pr <number>`, which does not ask |
 | `X` | [Closes the pull request](pull-requests.md#merge-or-close-it) on GitHub without a merge, with a comment if you write a reason | If the task has an open pull request | `nook task close-pr`, which does not ask |
-| `D` | Drops the task, with a note if you write one: removes the worktree and keeps the branch and the logs. Cancels a task that has never run | Every open state but Working | `nook task drop` |
+| `D` | Drops the task, with a note if you write one: removes the worktree and keeps the branch, and the logs until 20 more tasks are closed. Cancels a task that has never run | Every open state but Working | `nook task drop` |
 | `I` | Opens [an issue from a note](notes.md#an-issue-from-a-note) of the agent | If the agent left a note | |
 
 - **The daemon decides.** A dialog stays open until the daemon has answered. If the task has changed in the meantime and the daemon refuses, the dialog says why, and nothing else happens.

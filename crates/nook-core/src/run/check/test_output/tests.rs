@@ -2,14 +2,12 @@ use std::fs;
 
 use nook_test_support::TempHome;
 
-use super::{LONGEST_LINE, TestOutput, ran_no_test};
-use crate::records::task_log::{self, CUT, Step};
+use super::{LONGEST, TestOutput, ran_no_test};
+use crate::records::task_log::{self, Step};
 
 fn says_no_test_ran(output: &str) -> bool {
     let mut read = TestOutput::default();
-    output
-        .split_inclusive('\n')
-        .for_each(|line| read.read(line));
+    read.read(output);
     read.ran_no_test()
 }
 
@@ -38,8 +36,6 @@ fn cargo_ran_no_test_if_every_test_binary_says_so() {
         (&[nextest, DOC, EMPTY], false),
         // A harness that Nook does not know.
         (&[UNIT, EMPTY, cucumber], false),
-        // The end is missing.
-        (&[UNIT, EMPTY, CUT], false),
         (&["    Finished `dev` profile in 0.06s\n"], false),
         (&[], false),
     ] {
@@ -131,14 +127,16 @@ fn text_that_only_looks_like_a_runner_says_nothing() {
 }
 
 #[test]
-fn both_files_of_a_log_are_read_and_a_line_without_an_end_is_passed_over() {
+fn both_files_of_a_log_are_read_and_nothing_is_said_about_a_long_one() {
     let home = TempHome::new();
     let files = task_log::log_of(home.path(), Step::Check(1));
-    let endless = "x".repeat(usize::try_from(LONGEST_LINE).unwrap() * 3);
-    fs::write(&files.stdout, format!("{endless}\n{EMPTY}")).unwrap();
+    let long = |more| {
+        let room = usize::try_from(LONGEST).unwrap() - EMPTY.len();
+        format!("{}{EMPTY}", "\n".repeat(room + more))
+    };
     fs::write(&files.stderr, [b"\xff\n", UNIT.as_bytes()].concat()).unwrap();
-    assert!(ran_no_test(&files).unwrap());
-
-    fs::write(&files.stdout, format!("{EMPTY}{endless}\n{ONE}")).unwrap();
-    assert!(!ran_no_test(&files).unwrap());
+    for (stdout, none) in [(long(0), true), (long(1), false)] {
+        fs::write(&files.stdout, stdout).unwrap();
+        assert_eq!(ran_no_test(&files).unwrap(), none);
+    }
 }

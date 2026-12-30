@@ -691,9 +691,9 @@ async fn what_is_in_a_group_was_seen_right_after_the_list_however_long_the_looks
 async fn what_got_into_a_group_only_after_the_list_was_not_seen_there() {
     // Whether the list still had it in a group with that ID.
     for was_listed in [false, true] {
-        let mut command = std::process::Command::new("perl");
-        let script = "$| = 1; <STDIN>; setpgrp(0, 0); print qq(leads\\n); <STDIN>";
-        command.args(["-e", script]);
+        let mut command = std::process::Command::new(nook_test_support::fakes());
+        let test = std::process::id().to_string();
+        command.args(["stay", &test, "read", "group", "say", "read", "exit"]);
         command.stdin(std::process::Stdio::piped());
         command.stdout(std::process::Stdio::piped());
         let mut child = spawn_blocking(&mut command).unwrap();

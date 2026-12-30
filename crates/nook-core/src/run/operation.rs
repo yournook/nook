@@ -14,7 +14,7 @@
 //! happen, so it does not either. Two things can hold a task back: that an agent said nothing at
 //! all, because its hook did not run, and that it told of an operation that can change a branch
 //! when one changed ([`RefWatch`]). The file of the conversation that an agent names can only
-//! change the words for a failure, see [`crate::run::agent`].
+//! change the words for a failure and claim a limit after which the task is resumed, see [`crate::run::agent`].
 //!
 //! When an operation last started or ended is also a sign that the agent is not quiet, see
 //! [`crate::records::activity`].

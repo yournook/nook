@@ -48,8 +48,9 @@ pub use process::{
 };
 pub use repo::TestRepo;
 pub use shell::{
-    keep_printing, run_until_stopped, test_is_there, wait_for_a_new_second, wait_for_window_size,
-    wait_until_exists, wait_until_written, wait_while_exists, wait_while_larger, wait_with_traps,
+    fakes, keep_printing, run_until_stopped, stay_after, test_is_there, wait_for_a_new_second,
+    wait_for_window_size, wait_until_exists, wait_until_written, wait_while_exists,
+    wait_while_larger, wait_with_traps,
 };
 pub use silent::SilentFile;
 pub use system::system_path;

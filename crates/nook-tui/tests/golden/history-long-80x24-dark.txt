@@ -22,268 +22,49 @@
  ┃  space keys   q back   p pull request   i talk   t resume   o task         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   p pull request   i talk…   D drop   t resume
---- styles
-0:0-0 on #1c1c2b
-0:1-4 #5b4e74 on #1c1c2b bold
-0:5-5 on #1c1c2b
-0:6-8 #5b5e73 on #1c1c2b bold
-0:9-9 on #1c1c2b
-0:10-10 on #252536
-0:11-11 #6b635b on #252536 bold
-0:12-12 on #252536
-0:13-16 #5b5e73 on #252536
-0:17-17 on #252536
-0:18-48 on #1c1c2b
-0:49-55 hover on #1c1c2b
-0:56-56 on #1c1c2b
-0:57-61 hover on #1c1c2b
-0:62-62 on #1c1c2b
-0:63-65 hover on #1c1c2b
-0:66-67 on #1c1c2b
-0:68-70 hover on #1c1c2b
-0:71-71 on #1c1c2b
-0:72-78 hover on #1c1c2b
-0:79-79 on #1c1c2b
-1:1-2 green
-1:4-4 green bold
-1:7-10 green bold
-1:12-17 green bold
-1:19-20 green bold
-1:22-54 green
-1:56-59 dim
-1:61-62 dim
-1:64-64 dim
-1:66-67 dim
-1:69-69 green
-1:70-70 on surface
-1:71-71 yellow on surface bold
-1:72-72 on surface
-1:73-73 green
-1:74-74 on surface
-1:75-75 on surface bold
-1:76-76 on surface
-1:77-78 green
-2:0-0 on #252536
-2:1-1 green
-2:3-3 green
-2:5-9 green
-2:11-11 line
-2:13-13 green
-2:15-19 green
-2:21-21 line
-2:23-23 green
-2:25-27 green
-2:29-29 line
-2:31-31 dim
-2:33-34 dim
-2:57-61 dim
-2:63-63 dim
-2:65-68 dim
-2:70-76 dim
-2:78-78 green
-2:79-79 on #252536
-3:1-1 green
-3:2-2 on panel
-3:3-3 green on panel bold
-3:4-4 on panel
-3:5-9 green on panel bold
-3:10-77 on panel
-3:78-78 green
-4:1-1 green
-4:2-3 line
-4:5-8 green bold
-4:10-77 line
-4:78-78 green
-5:1-1 green
-5:2-2 line
-5:6-6 green bold
-5:72-75 dim
-5:77-77 line
-5:78-78 green
-6:1-1 green
-6:2-2 line
-6:4-10 blue bold
-6:13-13 blue bold
-6:77-77 line
-6:78-78 green
-7:1-1 green
-7:2-2 line
-7:77-77 line
-7:78-78 green
-8:1-1 green
-8:2-2 line
-8:4-10 blue bold
-8:13-13 blue bold
-8:15-18 blue bold
-8:77-77 line
-8:78-78 green
-9:1-1 green
-9:2-2 line
-9:70-72 dim
-9:74-75 dim
-9:77-77 line
-9:78-78 green
-10:1-1 green
-10:2-2 line
-10:4-10 blue bold
-10:13-19 blue bold
-10:21-22 blue bold
-10:24-28 blue bold
-10:77-77 line
-10:78-78 green
-11:1-1 green
-11:2-2 line
-11:3-3 on surface
-11:4-4 blue on surface
-11:5-5 on surface
-11:6-10 on surface bold
-11:11-11 on surface
-11:12-15 on surface bold
-11:16-16 on surface
-11:17-19 on surface bold
-11:20-20 on surface
-11:21-25 on surface bold
-11:26-76 on surface
-11:77-77 line
-11:78-78 green
-12:1-1 green
-12:2-60 line
-12:62-62 dim
-12:64-64 dim
-12:67-67 dim
-12:69-69 dim
-12:71-74 dim
-12:76-77 line
-12:78-78 green
-13:1-1 green
-13:2-3 blue
-13:5-9 blue bold
-13:11-14 blue bold
-13:16-18 blue bold
-13:20-24 blue bold
-13:26-77 blue
-13:78-78 green
-14:1-1 green
-14:2-2 blue
-14:25-26 red
-14:28-33 red
-14:35-37 red
-14:39-41 red
-14:43-48 red
-14:50-51 red
-14:53-55 red
-14:77-77 blue
-14:78-78 green
-15:1-1 green
-15:2-2 blue
-15:77-77 blue
-15:78-78 green
-16:1-1 green
-16:2-2 blue
-16:4-8 red
-16:11-11 red
-16:13-19 red
-16:25-29 red
-16:31-34 red
-16:36-39 red
-16:41-44 red
-16:46-50 red
-16:52-55 red
-16:57-60 red
-16:62-63 red
-16:65-67 red
-16:69-70 red
-16:72-74 red
-16:77-77 blue
-16:78-78 green
-17:1-1 green
-17:2-2 blue
-17:25-26 red
-17:28-33 red
-17:35-37 red
-17:39-41 red
-17:43-48 red
-17:50-51 red
-17:53-55 red
-17:77-77 blue
-17:78-78 green
-18:1-1 green
-18:2-2 blue
-18:77-77 blue
-18:78-78 green
-19:1-1 green
-19:2-62 blue
-19:64-68 dim
-19:70-71 dim
-19:73-74 dim
-19:76-77 blue
-19:78-78 green
-20:1-1 green
-20:78-78 green
-21:1-1 green
-21:2-2 on panel
-21:3-3 on surface
-21:4-8 yellow on surface bold
-21:9-14 on surface
-21:15-15 on panel
-21:16-16 on surface
-21:17-17 yellow on surface bold
-21:18-23 on surface
-21:24-24 on panel
-21:25-25 on surface
-21:26-26 yellow on surface bold
-21:27-40 on surface
-21:41-41 on panel
-21:42-42 on surface
-21:43-43 yellow on surface bold
-21:44-49 on surface
-21:50-50 on panel
-21:51-51 on surface
-21:52-52 yellow on surface bold
-21:53-60 on surface
-21:61-61 on panel
-21:62-62 on surface
-21:63-63 yellow on surface bold
-21:64-69 on surface
-21:70-77 on panel
-21:78-78 green
-22:1-78 green
-23:0-0 on #1c1c2b
-23:1-1 on #252536
-23:2-6 #6b635b on #252536 bold
-23:7-7 on #252536
-23:8-11 #5b5e73 on #252536
-23:12-12 on #252536
-23:13-13 on #1c1c2b
-23:14-14 on #252536
-23:15-19 #6b635b on #252536 bold
-23:20-20 on #252536
-23:21-24 #5b5e73 on #252536
-23:25-25 on #252536
-23:26-26 on #1c1c2b
-23:27-27 on #252536
-23:28-28 #6b635b on #252536 bold
-23:29-29 on #252536
-23:30-33 #5b5e73 on #252536
-23:34-34 on #252536
-23:35-41 #5b5e73 on #252536
-23:42-42 on #252536
-23:43-43 on #1c1c2b
-23:44-44 on #252536
-23:45-45 #6b635b on #252536 bold
-23:46-46 on #252536
-23:47-51 #5b5e73 on #252536
-23:52-52 on #252536
-23:53-53 on #1c1c2b
-23:54-54 on #252536
-23:55-55 #6b635b on #252536 bold
-23:56-56 on #252536
-23:57-60 #5b5e73 on #252536
-23:61-61 on #252536
-23:62-62 on #1c1c2b
-23:63-63 on #252536
-23:64-64 #6b635b on #252536 bold
-23:65-65 on #252536
-23:66-71 #5b5e73 on #252536
-23:72-72 on #252536
-23:73-79 on #1c1c2b
+--- looks
+naaaanbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlllllllnlllllnlllnnlllnllllllln
+.ii.j..jjjj.jjjjjj.jj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.hhhh.hh.h.hh.iqtqiqrqii.
+oi.i.iiiii.m.i.iiiii.m.i.iii.m.h.hh......................hhhhh.h.hhhh.hhhhhhh.io
+.ipkpkkkkkppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppi.
+.imm.jjjj.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmi.
+.im...j.................................................................hhhh.mi.
+.im.fffffff..f...............................................................mi.
+.im..........................................................................mi.
+.im.fffffff..f.ffff..........................................................mi.
+.im...................................................................hhh.hh.mi.
+.im.fffffff..fffffff.ff.fffff................................................mi.
+.imqgqrrrrrqrrrrqrrrqrrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqmi.
+.immmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.h.h..h.h.hhhh.mmi.
+.iee.fffff.ffff.fff.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeei.
+.ie......................ss.ssssss.sss.sss.ssssss.ss.sss.....................ei.
+.ie..........................................................................ei.
+.ie.sssss..s.sssssss.....sssss.ssss.ssss.ssss.sssss.ssss.ssss.ss.sss.ss.sss..ei.
+.ie......................ss.ssssss.sss.sss.ssssss.ss.sss.....................ei.
+.ie..........................................................................ei.
+.ieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.hhhhh.hh.hh.eei.
+.i............................................................................i.
+.ipqtttttqqqqqqpqtqqqqqqpqtqqqqqqqqqqqqqqpqtqqqqqqpqtqqqqqqqqpqtqqqqqqppppppppi.
+.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
+nodddddocccconodddddocccconodoccccoccccccconodoccccconodocccconodocccccconnnnnnn
+
+a #5b4e74 on #1c1c2b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue
+f blue bold
+g blue on surface
+h dim
+i green
+j green bold
+k green on panel bold
+l hover on #1c1c2b
+m line
+n on #1c1c2b
+o on #252536
+p on panel
+q on surface
+r on surface bold
+s red
+t yellow on surface bold

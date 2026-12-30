@@ -22,308 +22,50 @@
                      │
   + add a project    │
   enter board   i lead   n add   e edit   z unfold   D remove   esc back
---- styles
-0:0-0 on panel
-0:1-4 mauve on panel bold
-0:5-5 on panel
-0:6-9 on panel bold
-0:10-10 on panel
-0:11-15 dim on panel
-0:16-16 on panel
-0:17-18 dim on panel
-0:19-19 on panel
-0:20-20 dim on panel
-0:21-21 on panel
-0:22-22 on surface
-0:23-23 yellow on surface bold
-0:24-29 on surface
-0:30-34 on panel
-0:35-35 on yellow
-0:36-36 ink on yellow bold
-0:37-37 on yellow
-0:38-41 ink on yellow bold
-0:42-42 on yellow
-0:43-45 ink on yellow bold
-0:46-46 on yellow
-0:47-47 on panel
-0:48-50 dim on panel
-0:51-51 on panel
-0:52-58 dim on panel
-0:59-60 on panel
-0:61-61 dim on panel
-0:62-62 on panel
-0:63-68 dim on panel
-0:69-70 on panel
-0:71-71 dim on panel
-0:72-72 on panel
-0:73-78 dim on panel
-0:79-79 on panel
-1:0-20 on panel
-1:21-21 yellow on panel bold
-1:23-23 yellow bold
-1:25-28 yellow bold
-1:30-32 yellow bold
-1:34-39 yellow bold
-1:41-42 yellow bold
-1:44-45 yellow bold
-1:47-49 yellow bold
-1:51-55 yellow bold
-1:57-59 yellow bold
-1:61-61 yellow bold
-1:63-68 yellow bold
-1:70-71 yellow bold
-1:73-78 yellow bold
-2:0-1 on panel
-2:2-9 mauve on panel bold
-2:10-20 on panel
-2:21-21 yellow on panel bold
-2:23-23 yellow bold
-2:25-28 yellow bold
-2:30-33 yellow bold
-2:35-41 yellow bold
-2:43-44 yellow bold
-2:46-47 yellow bold
-2:49-51 yellow bold
-2:53-57 yellow bold
-2:59-59 yellow bold
-2:61-66 yellow bold
-2:68-71 yellow bold
-2:73-78 yellow bold
-3:0-20 on panel
-3:21-21 yellow on panel bold
-4:0-0 yellow on surface bold
-4:1-1 on surface
-4:2-2 dim on surface
-4:3-4 on surface
-4:5-8 on surface bold
-4:9-9 on surface
-4:10-10 dim on surface
-4:11-11 on surface
-4:12-12 yellow on surface bold
-4:13-13 on surface
-4:14-14 yellow on surface bold
-4:15-20 on surface
-4:21-21 yellow on panel bold
-4:23-26 #767a91 bold
-4:28-35 #767a91 bold
-4:37-38 #767a91 bold
-4:40-40 #767a91 bold
-4:42-46 #8c806f
-4:48-52 #8c806f
-4:54-60 #8c806f
-4:62-64 #8c806f
-4:66-70 #8c806f
-4:72-74 #8c806f
-4:76-78 #56586d
-5:0-0 yellow on surface bold
-5:1-3 on surface
-5:4-4 on yellow
-5:5-6 ink on yellow bold
-5:7-7 on yellow
-5:8-8 on surface
-5:9-10 blue on surface
-5:11-12 on surface
-5:13-14 dim on surface
-5:15-16 on surface
-5:17-18 green on surface
-5:19-20 on surface
-5:21-21 yellow on panel bold
-5:22-23 #767a91 bold
-5:25-27 #767a91 bold
-5:29-31 #767a91 bold
-5:33-38 #767a91 bold
-5:40-40 #767a91 bold
-5:42-46 #8c806f
-5:48-52 #8c806f
-5:54-60 #8c806f
-5:62-64 #8c806f
-5:66-70 #8c806f
-5:72-74 #8c806f
-5:76-78 #56586d
-6:0-20 on panel
-6:21-21 yellow on panel bold
-6:23-25 #767a91 bold
-6:27-31 #767a91 bold
-6:33-36 #767a91 bold
-6:38-40 #767a91 bold
-6:42-44 #8c806f
-6:46-49 #8c806f
-6:51-57 #8c806f
-6:59-65 #8c806f
-6:77-78 #56586d
-7:0-1 on panel
-7:2-2 dim on panel
-7:3-20 on panel
-7:21-21 yellow on panel bold
-7:22-24 #767a91 bold
-7:26-33 #767a91 bold
-7:35-40 #767a91 bold
-7:42-46 #8c806f
-7:48-52 #8c806f
-7:54-60 #8c806f
-7:62-64 #8c806f
-7:66-69 #8c806f
-7:71-74 #8c806f
-7:77-78 #56586d
-8:0-4 on panel
-8:5-6 green on panel
-8:7-20 on panel
-8:21-21 yellow on panel bold
-8:22-24 #767a91 bold
-8:26-26 #767a91 bold
-8:42-44 #8c806f
-8:46-49 #8c806f
-8:51-57 #8c806f
-8:59-65 #8c806f
-8:76-78 #56586d
-9:0-20 on panel
-9:21-21 yellow on panel bold
-9:22-24 #767a91 bold
-9:26-28 #767a91 bold
-9:30-37 #767a91 bold
-9:39-40 #767a91 bold
-9:42-46 #89556b
-9:48-51 #89556b
-9:53-56 #89556b
-9:58-60 #89556b
-9:76-78 #56586d
-10:0-1 on panel
-10:2-2 dim on panel
-10:3-9 on panel
-10:10-10 yellow on panel bold
-10:11-11 on panel
-10:12-12 yellow on panel bold
-10:13-20 on panel
-10:21-21 yellow on panel bold
-10:22-24 #767a91 bold
-10:26-26 #767a91 bold
-10:42-46 #89556b
-10:48-51 #89556b
-10:53-56 #89556b
-10:58-60 #89556b
-10:77-78 #56586d
-11:0-4 on panel
-11:5-11 yellow on panel
-11:12-12 on panel
-11:13-17 yellow on panel
-11:18-20 on panel
-11:21-21 yellow on panel bold
-11:22-23 #767a91 bold
-11:25-31 #767a91 bold
-11:33-34 #767a91 bold
-11:36-36 #767a91 bold
-11:38-40 #767a91 bold
-11:42-47 #89556b
-11:49-52 #89556b
-11:54-57 #89556b
-11:59-59 #89556b
-11:77-78 #56586d
-12:0-4 on panel
-12:5-6 dim on panel
-12:7-7 on panel
-12:8-11 dim on panel
-12:12-12 on panel
-12:13-17 dim on panel
-12:18-20 on panel
-12:21-21 yellow on panel bold
-13:0-20 on panel
-13:21-21 yellow on panel bold
-13:22-24 #767a91
-13:26-33 #767a91
-13:35-36 #767a91
-13:38-40 #767a91
-13:42-46 #56586d
-13:77-78 #56586d
-14:0-20 on panel
-14:21-21 yellow on panel bold
-14:22-23 #767a91
-14:25-32 #767a91
-14:34-37 #767a91
-14:42-44 #56586d
-14:46-50 #56586d
-14:52-56 #56586d
-14:76-78 #56586d
-15:0-20 on panel
-15:21-21 yellow on panel bold
-15:23-28 #767a91
-15:30-36 #767a91
-15:38-40 #767a91
-15:42-44 #56586d
-15:46-50 #56586d
-15:52-56 #56586d
-15:77-78 #56586d
-16:0-20 on panel
-16:21-21 yellow on panel bold
-16:22-24 #767a91
-16:26-37 #767a91
-16:39-40 #767a91
-16:42-45 #56586d
-16:47-47 #56586d
-16:49-50 #56586d
-16:52-53 #56586d
-16:55-58 #56586d
-16:77-78 #56586d
-17:0-20 on panel
-17:21-21 yellow on panel bold
-17:22-24 #767a91
-17:26-26 #767a91
-17:42-44 #56586d
-17:46-50 #56586d
-17:52-56 #56586d
-17:76-78 #56586d
-18:0-20 on panel
-18:21-21 yellow on panel bold
-19:0-20 on panel
-19:21-21 yellow on panel bold
-19:22-23 #767a91
-19:25-33 #767a91
-19:35-37 #767a91
-19:39-40 #767a91
-19:42-46 #56586d
-19:48-50 #56586d
-19:52-52 #56586d
-19:54-57 #56586d
-19:77-78 #56586d
-20:0-20 on panel
-20:21-21 yellow on panel bold
-21:0-20 on panel
-21:21-21 yellow on panel bold
-22:0-1 on panel
-22:2-2 dim on panel
-22:3-3 on panel
-22:4-6 dim on panel
-22:7-7 on panel
-22:8-8 dim on panel
-22:9-9 on panel
-22:10-16 dim on panel
-22:17-20 on panel
-22:21-21 yellow on panel bold
-23:0-0 on panel
-23:1-1 on surface
-23:2-6 yellow on surface bold
-23:7-13 on surface
-23:14-14 on panel
-23:15-15 on surface
-23:16-16 yellow on surface bold
-23:17-22 on surface
-23:23-23 on panel
-23:24-24 on surface
-23:25-25 yellow on surface bold
-23:26-30 on surface
-23:31-31 on panel
-23:32-32 on surface
-23:33-33 yellow on surface bold
-23:34-39 on surface
-23:40-40 on panel
-23:41-41 on surface
-23:42-42 yellow on surface bold
-23:43-50 on surface
-23:51-51 on panel
-23:52-52 on surface
-23:53-53 yellow on surface bold
-23:54-61 on surface
-23:62-62 on panel
-23:63-63 on surface
-23:64-66 yellow on surface bold
-23:67-72 on surface
-23:73-79 on panel
+--- looks
+mllllmnnnnmgggggmggmgmouoooooommmmmqkqkkkkqkkkqmgggmgggggggmmgmggggggmmgmggggggm
+mmmmmmmmmmmmmmmmmmmmmt.r.rrrr.rrr.rrrrrr.rr.rr.rrr.rrrrr.rrr.r.rrrrrr.rr.rrrrrr.
+mmllllllllmmmmmmmmmmmt.r.rrrr.rrrr.rrrrrrr.rr.rr.rrr.rrrrr.r.rrrrrr.rrrr.rrrrrr.
+mmmmmmmmmmmmmmmmmmmmmt..........................................................
+uohooppppohououoooooot.cccc.cccccccc.cc.c.eeeee.eeeee.eeeeeee.eee.eeeee.eee.aaa.
+uoooqkkqoffoohhoojjootcc.ccc.ccc.cccccc.c.eeeee.eeeee.eeeeeee.eee.eeeee.eee.aaa.
+mmmmmmmmmmmmmmmmmmmmmt.ccc.ccccc.cccc.ccc.eee.eeee.eeeeeee.eeeeeee...........aa.
+mmgmmmmmmmmmmmmmmmmmmtccc.cccccccc.cccccc.eeeee.eeeee.eeeeeee.eee.eeee.eeee..aa.
+mmmmmiimmmmmmmmmmmmmmtccc.c...............eee.eeee.eeeeeee.eeeeeee..........aaa.
+mmmmmmmmmmmmmmmmmmmmmtccc.ccc.cccccccc.cc.ddddd.dddd.dddd.ddd...............aaa.
+mmgmmmmmmmtmtmmmmmmmmtccc.c...............ddddd.dddd.dddd.ddd................aa.
+mmmmmsssssssmsssssmmmtcc.ccccccc.cc.c.ccc.dddddd.dddd.dddd.d.................aa.
+mmmmmggmggggmgggggmmmt..........................................................
+mmmmmmmmmmmmmmmmmmmmmtbbb.bbbbbbbb.bb.bbb.aaaaa..............................aa.
+mmmmmmmmmmmmmmmmmmmmmtbb.bbbbbbbb.bbbb....aaa.aaaaa.aaaaa...................aaa.
+mmmmmmmmmmmmmmmmmmmmmt.bbbbbb.bbbbbbb.bbb.aaa.aaaaa.aaaaa....................aa.
+mmmmmmmmmmmmmmmmmmmmmtbbb.bbbbbbbbbbbb.bb.aaaa.a.aa.aa.aaaa..................aa.
+mmmmmmmmmmmmmmmmmmmmmtbbb.b...............aaa.aaaaa.aaaaa...................aaa.
+mmmmmmmmmmmmmmmmmmmmmt..........................................................
+mmmmmmmmmmmmmmmmmmmmmtbb.bbbbbbbbb.bbb.bb.aaaaa.aaa.a.aaaa...................aa.
+mmmmmmmmmmmmmmmmmmmmmt..........................................................
+mmmmmmmmmmmmmmmmmmmmmt..........................................................
+mmgmgggmgmgggggggmmmmt..........................................................
+mouuuuuooooooomouoooooomouooooomouoooooomouoooooooomouoooooooomouuuoooooommmmmmm
+
+a #56586d
+b #767a91
+c #767a91 bold
+d #89556b
+e #8c806f
+f blue on surface
+g dim on panel
+h dim on surface
+i green on panel
+j green on surface
+k ink on yellow bold
+l mauve on panel bold
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r yellow bold
+s yellow on panel
+t yellow on panel bold
+u yellow on surface bold

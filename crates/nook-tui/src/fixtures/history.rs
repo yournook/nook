@@ -117,10 +117,5 @@ pub(crate) fn history_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
 /// The third size is one where the reason of an entry goes to the next line.
 #[test]
 fn the_history_has_every_stop_and_start_in_a_wide_and_in_a_narrow_terminal() {
-    crate::golden::golden_screens(&crate::golden::TWO, history_screens);
-    let narrow = (60, 24);
-    for at in 0..history_screens(Scheme::Dark, narrow).len() {
-        let screen = || history_screens(Scheme::Dark, narrow).swap_remove(at);
-        crate::golden::golden_of(screen().0, &crate::golden::TWO, narrow, || screen().1);
-    }
+    crate::golden::golden_screens_at(&[(80, 24), (120, 34), (60, 24)], history_screens);
 }

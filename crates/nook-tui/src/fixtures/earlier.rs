@@ -102,7 +102,7 @@ pub(crate) fn earlier_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
 
 #[test]
 fn a_task_says_what_it_waits_for_and_that_an_earlier_one_changed() {
-    crate::golden::golden_screens(&crate::golden::TWO, earlier_screens);
+    crate::golden::golden_screens(earlier_screens);
 }
 
 #[test]

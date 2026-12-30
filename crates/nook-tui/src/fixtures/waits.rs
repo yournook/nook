@@ -15,7 +15,7 @@ pub(crate) fn waits_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static s
 
 #[test]
 fn a_daemon_that_does_not_answer_is_told_on_the_board() {
-    crate::golden::golden_screens(&crate::golden::ALL, waits_screens);
+    crate::golden::golden_screens(waits_screens);
 }
 
 #[test]

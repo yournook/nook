@@ -183,5 +183,5 @@ pub(crate) fn accounts_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
 
 #[test]
 fn the_accounts_are_in_the_dialog_of_the_usage_and_named_where_there_are_several() {
-    crate::golden::golden_screens(&crate::golden::TWO, accounts_screens);
+    crate::golden::golden_screens(accounts_screens);
 }

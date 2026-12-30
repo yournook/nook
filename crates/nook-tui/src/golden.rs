@@ -1,7 +1,7 @@
-//! The screen at two sizes, in dark and light colors, in 256 colors, and without
-//! color, as text and as the spans of cells with their colors. Run with
-//! `UPDATE_GOLDEN=1` to write the files again.
+//! The screens at two sizes in the dark colors, as text and as a letter for the look of
+//! each cell. Run with `UPDATE_GOLDEN=1` to write the files again.
 
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::time::Duration;
 
@@ -21,6 +21,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::app::App;
 use crate::canvas::Canvas;
+use crate::clicks::SYMBOLS;
 use crate::field::Field;
 use crate::fixtures::*;
 use crate::help::Topic;
@@ -30,6 +31,7 @@ use crate::reader::Results;
 use crate::select::Place;
 use crate::session::What;
 use crate::theme::{Depth, Hue, Scheme, Theme};
+use crate::ui::Does;
 
 const SIZES: [(u16, u16); 2] = [(80, 24), (120, 34)];
 
@@ -77,131 +79,196 @@ fn many() -> Vec<Task> {
         .collect()
 }
 
-/// The four ways a terminal can show the colors.
-const THEMES: [(&str, Scheme, Depth); 4] = [
-    ("dark", Scheme::Dark, Depth::Exact),
-    ("light", Scheme::Light, Depth::Exact),
-    ("256", Scheme::Dark, Depth::Fixed),
-    ("plain", Scheme::Plain, Depth::Exact),
-];
+/// A way in which a terminal can show the colors, with its name in the files.
+type Shown = (&'static str, Scheme, Depth);
 
-/// The text of the screen, and the spans of cells that do not look like text on
-/// the ground, with the names of their colors.
-fn describe(buffer: &Buffer, theme: Theme) -> String {
+const DARK: Shown = ("dark", Scheme::Dark, Depth::Exact);
+const LIGHT: Shown = ("light", Scheme::Light, Depth::Exact);
+const FIXED: Shown = ("256", Scheme::Dark, Depth::Fixed);
+const PLAIN: Shown = ("plain", Scheme::Plain, Depth::Exact);
+
+/// What `cell` looks like, with the names of its colors. It is empty for text on the ground.
+fn look_of(cell: &Cell, usual: &Cell, theme: Theme) -> String {
+    let mut look = Vec::new();
+    // The color of a blank cell cannot be seen.
+    if cell.symbol() != " " && cell.fg != usual.fg {
+        look.push(theme.name(cell.fg));
+    }
+    if cell.bg != usual.bg {
+        look.push(format!("on {}", theme.name(cell.bg)));
+    }
+    let modifier = if cell.symbol() == " " {
+        cell.modifier & Modifier::REVERSED
+    } else {
+        cell.modifier
+    };
+    if !modifier.is_empty() {
+        look.push(format!("{modifier:?}").to_lowercase());
+    }
+    look.join(" ")
+}
+
+/// The look of each cell in `area`, row by row.
+fn looks_in(buffer: &Buffer, area: Rect, theme: Theme) -> Vec<Vec<String>> {
     let mut usual = [Cell::EMPTY];
     usual[0].set_style(theme.ground(Hue::Ground));
     theme.fit(&mut usual);
     let [usual] = usual;
-    let look_of = |cell: &Cell| {
-        let mut look = Vec::new();
-        // The color of a blank cell cannot be seen.
-        if cell.symbol() != " " && cell.fg != usual.fg {
-            look.push(theme.name(cell.fg));
-        }
-        if cell.bg != usual.bg {
-            look.push(format!("on {}", theme.name(cell.bg)));
-        }
-        let modifier = if cell.symbol() == " " {
-            cell.modifier & Modifier::REVERSED
-        } else {
-            cell.modifier
-        };
-        if !modifier.is_empty() {
-            look.push(format!("{modifier:?}").to_lowercase());
-        }
-        look.join(" ")
-    };
+    let look = |position: Position| look_of(&buffer[position], &usual, theme);
+    area.rows()
+        .map(|row| row.positions().map(look).collect())
+        .collect()
+}
+
+/// The text of the screen, then a letter for the look of each cell, `.` for text on the
+/// ground, and then what the letters stand for.
+fn describe(buffer: &Buffer, theme: Theme) -> String {
+    let rows = looks_in(buffer, buffer.area, theme);
+    // Sorted, so that the letters do not depend on where a look is.
+    let looks: BTreeSet<&String> = rows.iter().flatten().filter(|it| !it.is_empty()).collect();
+    assert!(looks.len() <= SYMBOLS.chars().count(), "too many looks");
+    let letters: BTreeMap<&String, char> = looks.into_iter().zip(SYMBOLS.chars()).collect();
     let mut out = text(buffer);
-    out.push_str("\n--- styles\n");
-    for y in 0..buffer.area.height {
-        let mut spans: Vec<(u16, u16, String)> = Vec::new();
-        for x in 0..buffer.area.width {
-            let look = look_of(&buffer[(x, y)]);
-            match spans.last_mut() {
-                Some((_, to, last)) if *last == look => *to = x,
-                _ => spans.push((x, x, look)),
-            }
-        }
-        for (from, to, look) in spans {
-            if !look.is_empty() {
-                let _ = writeln!(out, "{y}:{from}-{to} {look}");
-            }
-        }
+    out.push_str("\n--- looks\n");
+    for row in &rows {
+        out.extend(row.iter().map(|look| letters.get(look).unwrap_or(&'.')));
+        out.push('\n');
     }
+    for (look, letter) in &letters {
+        let _ = write!(out, "\n{letter} {look}");
+    }
+    out.push('\n');
     out
 }
 
-fn golden(name: &str, themes: &[&str], tasks: &[Task], moves: usize, size: (u16, u16)) {
-    golden_of(name, themes, size, || {
-        let mut app = app(Scheme::Dark, tasks.to_vec());
-        // The first drawing tells the app how it is laid out.
-        render(&mut app, size.0, size.1);
-        app.step(isize::try_from(moves).unwrap());
-        app
-    });
+/// The frame of the window or the dialog that is above the others, if it has one.
+fn frame_on_top(app: &App, buffer: &Buffer) -> Option<Rect> {
+    let mut from_above = app.hits.places.iter().rev();
+    let (frame, _) = from_above.find(|(_, does)| *does == Does::Nothing)?;
+    let is_framed = !frame.is_empty() && ["╭", "┏"].contains(&buffer[*frame].symbol());
+    is_framed.then_some(*frame)
 }
 
-/// The screen of the app that `make` gives, in some of the [`THEMES`].
-pub(crate) fn golden_of(name: &str, themes: &[&str], size: (u16, u16), make: impl Fn() -> App) {
-    for theme in THEMES {
-        if themes.contains(&theme.0) {
-            golden_in(name, theme, size, make());
-        }
+/// What the dialog that is above the others says, with its looks but without its blank cells
+/// and its lines. So it is the same if only the width of its rows is another one. The windows
+/// with a thick frame and what is as wide as the screen are no dialogs.
+fn said_in_dialog(app: &App, buffer: &Buffer) -> Option<Vec<(String, String)>> {
+    let frame = frame_on_top(app, buffer)?;
+    if buffer[frame].symbol() != "╭" || frame.width == buffer.area.width {
+        return None;
+    }
+    let looks = looks_in(buffer, frame, app.theme);
+    let cells = frame.positions().zip(looks.into_iter().flatten());
+    let said = cells.map(|(position, look)| (buffer[position].symbol().to_owned(), look));
+    let is_line = |symbol: &str| symbol.chars().all(|it| matches!(it, ' ' | '─'..='╿'));
+    Some(said.filter(|(symbol, _)| !is_line(symbol)).collect())
+}
+
+/// Checks that `app` says without colors what `dark` says, and that the frame on top stands
+/// out: with colors, nobody sees whether it would.
+fn assert_plain_says_the_same(name: &str, mut app: App, dark: &Buffer) {
+    app.theme = Theme::new(PLAIN.1, PLAIN.2);
+    let plain = render(&mut app, dark.area.width, dark.area.height);
+    assert_eq!(text(&plain), text(dark), "{name} without colors");
+    if let Some(frame) = frame_on_top(&app, &plain) {
+        let corner = &plain[frame];
+        assert!(
+            corner.modifier.contains(Modifier::BOLD),
+            "{name}: {corner:?}"
+        );
     }
 }
 
-/// The screen of `app` in one of the [`THEMES`].
-fn golden_in(
-    name: &str,
-    (theme_name, scheme, depth): (&str, Scheme, Depth),
-    size: (u16, u16),
-    mut app: App,
-) {
+/// The screen of `app` in one theme.
+fn golden_in(name: &str, (theme, scheme, depth): Shown, (width, height): (u16, u16), mut app: App) {
     app.theme = Theme::new(scheme, depth);
-    let buffer = render(&mut app, size.0, size.1);
-    let file = format!(
-        "{}/tests/golden/{name}-{}x{}-{theme_name}.txt",
-        env!("CARGO_MANIFEST_DIR"),
-        size.0,
-        size.1
-    );
-    assert_golden(&file, &describe(&buffer, app.theme));
+    let buffer = render(&mut app, width, height);
+    assert_screen(name, theme, &buffer, app.theme);
 }
 
-/// The screens that a feature gives by name, for these files and for the pictures, in
-/// some of the [`THEMES`]. The test that calls this can be next to the screens.
-pub(crate) fn golden_screens(
-    themes: &[&str],
-    screens: impl Fn(Scheme, (u16, u16)) -> Vec<(&'static str, App)>,
+fn assert_screen(name: &str, shown: &str, buffer: &Buffer, theme: Theme) {
+    let folder = env!("CARGO_MANIFEST_DIR");
+    let Rect { width, height, .. } = buffer.area;
+    let file = format!("{folder}/tests/golden/{name}-{width}x{height}-{shown}.txt");
+    assert_golden(&file, &describe(buffer, theme));
+}
+
+/// The screens that `screens` gives by name at each of `sizes`, in the dark colors. Those of
+/// the other themes follow from them, which the tests of the theme and
+/// [`three_screens_are_shown_in_every_theme`] check.
+///
+/// A dialog that says at a further size what it said at one before has no file for it. If it
+/// begins to differ there, the file is missing, and the test fails.
+pub(crate) fn golden_screens_at<'a>(
+    sizes: &[(u16, u16)],
+    screens: impl Fn(Scheme, (u16, u16)) -> Vec<(&'a str, App)>,
 ) {
-    for size in SIZES {
-        for theme in THEMES {
-            if themes.contains(&theme.0) {
-                for (name, app) in screens(Scheme::Dark, size) {
-                    golden_in(name, theme, size, app);
-                }
+    let mut known = HashSet::new();
+    for &size in sizes {
+        for (name, mut app) in screens(Scheme::Dark, size) {
+            app.theme = Theme::new(DARK.1, DARK.2);
+            let as_plain = app.clone();
+            let buffer = render(&mut app, size.0, size.1);
+            assert_plain_says_the_same(name, as_plain, &buffer);
+            let dialog = said_in_dialog(&app, &buffer);
+            if dialog.is_none_or(|said| known.insert((name, said))) {
+                assert_screen(name, DARK.0, &buffer, app.theme);
             }
         }
     }
 }
 
-/// What has to be looked at in every theme, and what in one with colors and in the
-/// one without.
-pub(crate) const ALL: [&str; 4] = ["dark", "light", "256", "plain"];
-pub(crate) const TWO: [&str; 2] = ["dark", "plain"];
+/// The screens that a feature gives by name, for these files and for the pictures. The test
+/// that calls this can be next to the screens.
+pub(crate) fn golden_screens(screens: impl Fn(Scheme, (u16, u16)) -> Vec<(&'static str, App)>) {
+    golden_screens_at(&SIZES, screens);
+}
+
+/// The one screen that `make` gives, as in [`golden_screens_at`].
+pub(crate) fn golden_of(name: &str, sizes: &[(u16, u16)], make: impl Fn((u16, u16)) -> App) {
+    golden_screens_at(sizes, |_, size| vec![(name, make(size))]);
+}
+
+/// The board with `tasks` after so many `moves` down.
+fn board_of(tasks: &[Task], moves: usize, size: (u16, u16)) -> App {
+    let mut app = app(Scheme::Dark, tasks.to_vec());
+    // The first drawing tells the app how it is laid out.
+    render(&mut app, size.0, size.1);
+    app.step(isize::try_from(moves).unwrap());
+    app
+}
+
+fn golden(name: &str, sizes: &[(u16, u16)], tasks: &[Task], moves: usize) {
+    golden_of(name, sizes, |size| board_of(tasks, moves, size));
+}
+
+/// The board, the details, and a dialog whose choice is only a color or a reversed text.
+#[test]
+fn three_screens_are_shown_in_every_theme() {
+    let (wide, small) = (SIZES[1], SIZES[0]);
+    for shown in [LIGHT, FIXED, PLAIN] {
+        golden_in("like-the-design", shown, wide, like_the_pictures(wide));
+        golden_in(
+            "details-like-the-design",
+            shown,
+            wide,
+            details_like_the_pictures(wide),
+        );
+        let ready = with_review(github(), "mika", ReviewVerdict::Approved, false);
+        let mut merge = review_details(Scheme::Dark, small, ready);
+        press_keys(&mut merge, "m");
+        golden_in("merge", shown, small, merge);
+    }
+}
 
 #[test]
 fn a_board_with_no_task_says_how_to_start_one() {
-    for size in SIZES {
-        golden("no-task", &TWO, &[], 0, size);
-    }
+    golden("no-task", &SIZES, &[], 0);
 }
 
 #[test]
 fn a_task_in_each_state_is_in_its_group_with_its_mark() {
-    for size in SIZES {
-        golden("each-state", &ALL, &each_state(), 0, size);
-    }
+    golden("each-state", &SIZES, &each_state(), 0);
 }
 
 #[test]
@@ -220,16 +287,12 @@ fn a_task_that_waits_for_others_says_on_its_card_what_holds_it_back() {
             40,
         )
     };
-    for size in SIZES {
-        golden("waiting", &TWO, &[failed.clone(), waiting.clone()], 0, size);
-    }
+    golden("waiting", &SIZES, &[failed.clone(), waiting.clone()], 0);
 }
 
 #[test]
 fn more_tasks_than_rows_scroll_to_the_chosen_one_and_count_the_rest() {
-    for size in SIZES {
-        golden("many-tasks", &TWO, &many(), 7, size);
-    }
+    golden("many-tasks", &SIZES, &many(), 7);
 }
 
 /// The board that the pictures show, with the results of the chosen task.
@@ -243,6 +306,13 @@ fn like_the_pictures(size: (u16, u16)) -> App {
     app
 }
 
+fn details_like_the_pictures(size: (u16, u16)) -> App {
+    let mut app = like_the_pictures(size);
+    let (_, results) = like_the_design();
+    open(&mut app, results, &text_like_the_design);
+    app
+}
+
 fn with_usage(size: (u16, u16), shares: [u32; 2]) -> App {
     let mut app = like_the_pictures(size);
     app.usage = Some(usage(shares));
@@ -251,45 +321,28 @@ fn with_usage(size: (u16, u16), shares: [u32; 2]) -> App {
 
 #[test]
 fn the_board_of_the_pictures_has_the_results_of_the_chosen_task_below() {
-    for size in SIZES {
-        golden_of("like-the-design", &ALL, size, || like_the_pictures(size));
-    }
+    golden_of("like-the-design", &SIZES, like_the_pictures);
 }
 
 #[test]
 fn the_details_of_the_pictures_point_at_the_line_that_matters() {
-    for size in SIZES {
-        golden_of("details-like-the-design", &ALL, size, || {
-            let mut app = like_the_pictures(size);
-            let (_, results) = like_the_design();
-            open(&mut app, results, &text_like_the_design);
-            app
-        });
-    }
+    golden_of("details-like-the-design", &SIZES, details_like_the_pictures);
 }
 
 /// The screen of `make` after `keys`, with the agents of a `nook.toml`.
-fn after_keys(name: &str, themes: &[&str], make: impl Fn((u16, u16)) -> App, keys: &str) {
-    for size in SIZES {
-        golden_of(name, themes, size, || {
-            let mut app = make(size);
-            press_keys(&mut app, keys);
-            if name == "new-task-from-issue" {
-                press_keys(&mut app, "\n");
-            }
-            app
-        });
-    }
+fn after_keys(name: &str, make: impl Fn((u16, u16)) -> App, keys: &str) {
+    golden_of(name, &SIZES, |size| {
+        let mut app = make(size);
+        press_keys(&mut app, keys);
+        if name == "new-task-from-issue" {
+            press_keys(&mut app, "\n");
+        }
+        app
+    });
 }
 
 #[test]
 fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
-    let open_task = |size| {
-        let mut app = like_the_pictures(size);
-        let (_, results) = like_the_design();
-        open(&mut app, results, &text_like_the_design);
-        app
-    };
     let with_chosen = |id: u64| {
         move |size| {
             let mut app = like_the_pictures(size);
@@ -298,29 +351,29 @@ fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
             app
         }
     };
-    after_keys("approve", &ALL, open_task, "a");
-    after_keys("reject", &TWO, open_task, "rKeep the limit");
-    after_keys("new-task", &ALL, like_the_pictures, "nFix it");
+    after_keys("approve", details_like_the_pictures, "a");
+    after_keys("reject", details_like_the_pictures, "rKeep the limit");
+    after_keys("new-task", like_the_pictures, "nFix it");
     let long = format!("n{LONG_PROMPT}");
-    after_keys("new-task-long", &ALL, like_the_pictures, &long);
-    after_keys("new-task-issues", &ALL, like_the_pictures, "n\u{14}");
-    after_keys("new-task-from-issue", &ALL, like_the_pictures, "n\u{14}");
-    after_keys("asked-from-issue", &ALL, open_task, "o");
+    after_keys("new-task-long", like_the_pictures, &long);
+    after_keys("new-task-issues", like_the_pictures, "n\u{14}");
+    after_keys("new-task-from-issue", like_the_pictures, "n\u{14}");
+    after_keys("asked-from-issue", details_like_the_pictures, "o");
     let rechecking = |size| {
         let mut app = like_the_pictures(size);
         press_keys(&mut app, "c");
         give_results(&mut app, like_the_design().1);
         app
     };
-    after_keys("recheck", &TWO, rechecking, "");
-    after_keys("drop", &TWO, like_the_pictures, "D");
-    after_keys("stop", &TWO, with_chosen(20), "s");
-    after_keys("fix", &ALL, with_chosen(17), "f");
-    after_keys("retry", &TWO, with_chosen(17), "T");
-    after_keys("cancel", &TWO, with_chosen(23), "D");
-    after_keys("pull-request", &ALL, with_chosen(11), "p");
+    after_keys("recheck", rechecking, "");
+    after_keys("drop", like_the_pictures, "D");
+    after_keys("stop", with_chosen(20), "s");
+    after_keys("fix", with_chosen(17), "f");
+    after_keys("retry", with_chosen(17), "T");
+    after_keys("cancel", with_chosen(23), "D");
+    after_keys("pull-request", with_chosen(11), "p");
     let of_a_retry = |size| pull_request_of_a_retry(Scheme::Dark, size);
-    after_keys("pull-request-retry", &TWO, of_a_retry, "");
+    after_keys("pull-request-retry", of_a_retry, "");
 }
 
 /// Confirms the open dialog, which the daemon refuses.
@@ -382,7 +435,7 @@ fn in_60_columns_each_dialog_shows_an_error_above_its_buttons() {
         ("close", &ready, "X"),
     ];
     for (name, make, keys) in dialogs {
-        golden_of(&format!("refused-{name}"), &["dark"], size, || {
+        golden_of(&format!("refused-{name}"), &[size], |_| {
             let mut app = make();
             press_keys(&mut app, keys);
             // What was not shown cannot be confirmed.
@@ -391,7 +444,7 @@ fn in_60_columns_each_dialog_shows_an_error_above_its_buttons() {
             app
         });
     }
-    golden_of("new-task-issues", &["dark"], size, || {
+    golden_of("new-task-issues", &[size], |_| {
         let mut app = board();
         press_keys(&mut app, "n\u{14}");
         app
@@ -404,24 +457,22 @@ fn a_long_reason_why_there_is_no_plan_is_whole() {
                git may push to; add one with `git remote add origin <url>`, or choose one with \
                `git config remote.pushDefault <name>`, log in with `gh auth login` if it is on \
                GitHub, and then open this dialog again";
-    for size in [(60, 24), (80, 24)] {
-        golden_of("pull-request-no-plan", &["dark"], size, || {
-            let mut app = like_the_pictures(size);
-            app.spaces.shown_mut().select(TaskId::new(11).unwrap());
-            app.settle_details();
-            app.event(Event::Key(KeyCode::Char('p').into()));
-            let form = app.form.as_ref().expect("a dialog is open").number;
-            app.answered(answers::plan(form, Err(why.to_owned())));
-            app
-        });
-    }
+    golden_of("pull-request-no-plan", &[(60, 24), (80, 24)], |size| {
+        let mut app = like_the_pictures(size);
+        app.spaces.shown_mut().select(TaskId::new(11).unwrap());
+        app.settle_details();
+        app.event(Event::Key(KeyCode::Char('p').into()));
+        let form = app.form.as_ref().expect("a dialog is open").number;
+        app.answered(answers::plan(form, Err(why.to_owned())));
+        app
+    });
 }
 
 #[test]
 fn what_was_asked_has_every_run_and_what_nook_added() {
-    golden_screens(&ALL, asked_screens);
+    golden_screens(asked_screens);
     let narrow = (60, 24);
-    golden_of("asked-resumed", &["dark"], narrow, || {
+    golden_of("asked-resumed", &[narrow], |_| {
         let mut screens = asked_screens(Scheme::Dark, narrow).into_iter();
         screens
             .find(|(name, _)| *name == "asked-resumed")
@@ -432,47 +483,45 @@ fn what_was_asked_has_every_run_and_what_nook_added() {
 
 #[test]
 fn a_note_of_the_agent_is_on_the_card_in_the_details_and_in_the_question() {
-    golden_screens(&ALL, note_screens);
+    golden_screens(note_screens);
 }
 
 #[test]
 fn the_conversation_of_the_pictures_has_the_screen_of_the_agent_in_it() {
     let talking = |size| talking_like_the_design(Scheme::Dark, size);
-    after_keys("talk", &ALL, talking, "");
-    for size in SIZES {
-        golden_of("talk-decided", &TWO, size, || {
-            let mut app = talking(size);
-            app.event(Event::Key(control('g')));
-            press_keys(&mut app, "a");
-            app
-        });
-        golden_of("talk-keys", &TWO, size, || {
-            let mut app = talking(size);
-            app.event(Event::Key(control('g')));
-            press_keys(&mut app, " ");
-            app
-        });
-        // On a narrow screen, they take the place of the agent.
-        golden_of("talk-changes", &ALL, size, || {
-            let mut app = talking(size);
-            app.event(Event::Key(control('g')));
-            if size.0 < 100 {
-                press_keys(&mut app, "d");
-            }
-            app
-        });
-        golden_of("talk-ended", &TWO, size, || {
-            let mut app = talking(size);
-            tell(&mut app, What::Message(Response::SessionEnded));
-            let checks = Task {
-                interactive: true,
-                ..verifying(18, (2, 4, "lint"), 4)
-            };
-            put(&mut app, checks);
-            app
-        });
-    }
-    after_keys("new-task-talk", &TWO, like_the_pictures, "nFix it\t\t ");
+    after_keys("talk", talking, "");
+    golden_of("talk-decided", &SIZES, |size| {
+        let mut app = talking(size);
+        app.event(Event::Key(control('g')));
+        press_keys(&mut app, "a");
+        app
+    });
+    golden_of("talk-keys", &SIZES, |size| {
+        let mut app = talking(size);
+        app.event(Event::Key(control('g')));
+        press_keys(&mut app, " ");
+        app
+    });
+    // On a narrow screen, they take the place of the agent.
+    golden_of("talk-changes", &SIZES, |size| {
+        let mut app = talking(size);
+        app.event(Event::Key(control('g')));
+        if size.0 < 100 {
+            press_keys(&mut app, "d");
+        }
+        app
+    });
+    golden_of("talk-ended", &SIZES, |size| {
+        let mut app = talking(size);
+        tell(&mut app, What::Message(Response::SessionEnded));
+        let checks = Task {
+            interactive: true,
+            ..verifying(18, (2, 4, "lint"), 4)
+        };
+        put(&mut app, checks);
+        app
+    });
+    after_keys("new-task-talk", like_the_pictures, "nFix it\t\t ");
 }
 
 #[test]
@@ -496,7 +545,7 @@ fn what_an_agent_draws_keeps_its_colors_its_wide_characters_and_its_place() {
             talk_to(&mut app, 3, size, output.as_bytes());
             app
         };
-        golden_of("talk-screen", &ALL, size, make);
+        golden_of("talk-screen", &[size], |_| make());
         let mut app = make();
         let mut terminal = render_at(&mut app, now(), size);
         let area = app.hits.text(Place::Agent).unwrap();
@@ -507,42 +556,36 @@ fn what_an_agent_draws_keeps_its_colors_its_wide_characters_and_its_place() {
 
 #[test]
 fn the_closed_tasks_are_a_list_over_the_board() {
-    after_keys("closed", &ALL, like_the_pictures, "v");
-    after_keys("closed-keys", &TWO, like_the_pictures, "v ");
-    after_keys("closed-resume", &TWO, like_the_pictures, "vt");
-    after_keys("closed-retry", &TWO, like_the_pictures, "vT");
-    after_keys("no-closed", &TWO, |_| app(Scheme::Dark, vec![]), "v");
+    after_keys("closed", like_the_pictures, "v");
+    after_keys("closed-keys", like_the_pictures, "v ");
+    after_keys("closed-resume", like_the_pictures, "vt");
+    after_keys("closed-retry", like_the_pictures, "vT");
+    after_keys("no-closed", |_| app(Scheme::Dark, vec![]), "v");
 }
 
 #[test]
 fn a_board_shows_which_pull_requests_need_the_user_and_which_do_not() {
-    for size in SIZES {
-        golden(
-            "board-pull-request",
-            &TWO,
-            &like_the_design_with_pull_requests(),
-            0,
-            size,
-        );
-    }
+    golden(
+        "board-pull-request",
+        &SIZES,
+        &like_the_design_with_pull_requests(),
+        0,
+    );
 }
 
 #[test]
 fn the_cards_say_whether_each_pull_request_can_be_merged() {
-    for size in [SIZES[0], (100, 30), SIZES[1], (160, 40)] {
-        golden(
-            "board-ready-pull-requests",
-            &["dark", "light", "plain"],
-            &ready_pull_requests(),
-            0,
-            size,
-        );
-    }
+    golden(
+        "board-ready-pull-requests",
+        &[SIZES[0], (100, 30), SIZES[1], (160, 40)],
+        &ready_pull_requests(),
+        0,
+    );
 }
 
 #[test]
 fn the_details_of_a_pull_request_say_what_github_says_and_what_waits_for_the_user() {
-    golden_screens(&TWO, pull_request_screens);
+    golden_screens(pull_request_screens);
     let cases = [
         (
             "details-pull-request-running",
@@ -555,16 +598,14 @@ fn the_details_of_a_pull_request_say_what_github_says_and_what_waits_for_the_use
     ];
     let ready = with_review(github(), "mika", ReviewVerdict::Approved, false);
     let make = |size| review_details(Scheme::Dark, size, ready.clone());
-    after_keys("merge", &ALL, make, "m");
-    after_keys("close", &TWO, make, "X");
-    after_keys("show-pull-request", &ALL, make, "P");
-    after_keys("show-issue", &ALL, like_the_pictures, "P");
+    after_keys("merge", make, "m");
+    after_keys("close", make, "X");
+    after_keys("show-pull-request", make, "P");
+    after_keys("show-issue", like_the_pictures, "P");
     for (name, status) in cases {
-        for size in SIZES {
-            golden_of(name, &TWO, size, || {
-                review_details(Scheme::Dark, size, status.clone())
-            });
-        }
+        golden_of(name, &SIZES, |size| {
+            review_details(Scheme::Dark, size, status.clone())
+        });
     }
 }
 
@@ -575,15 +616,15 @@ fn the_closed_tasks_have_the_merged_ones() {
         render(&mut app, size.0, size.1);
         app
     };
-    after_keys("closed-merged", &TWO, make, "v");
+    after_keys("closed-merged", make, "v");
 }
 
 #[test]
 fn the_usage_is_in_the_last_row_and_stands_out_from_80_percent_on() {
     for (name, shares) in [("usage-low", [5, 49]), ("usage-high", [85, 49])] {
-        for size in [(80, 24), (100, 30), (118, 34), (160, 40)] {
-            golden_of(name, &TWO, size, || with_usage(size, shares));
-        }
+        golden_of(name, &[(80, 24), (100, 30), (118, 34), (160, 40)], |size| {
+            with_usage(size, shares)
+        });
     }
 }
 
@@ -596,20 +637,15 @@ fn a_limit_is_in_the_last_row_and_the_dialogs_that_run_the_agent_again_warn_of_i
         render(&mut app, size.0, size.1);
         app
     };
-    after_keys("usage-limit", &TWO, make, "");
-    after_keys("usage-limit-resume", &TWO, make, "t");
-    after_keys("usage-limit-retry", &TWO, make, "T");
+    after_keys("usage-limit", make, "");
+    after_keys("usage-limit-resume", make, "t");
+    after_keys("usage-limit-retry", make, "T");
 }
 
 #[test]
 fn a_resume_says_what_is_kept_and_why_a_task_cannot_be_resumed() {
-    golden_screens(&TWO, resume_screens);
     let narrow = (60, 24);
-    for (at, (name, _)) in resume_screens(Scheme::Dark, narrow).iter().enumerate() {
-        golden_of(name, &["dark"], narrow, || {
-            resume_screens(Scheme::Dark, narrow).swap_remove(at).1
-        });
-    }
+    golden_screens_at(&[narrow, SIZES[0], SIZES[1]], resume_screens);
     // The dialogs at a limit have one text more.
     let at_limit = || {
         let stopped = at_limit(1, LimitKind::FiveHours, Duration::from_hours(3));
@@ -618,12 +654,12 @@ fn a_resume_says_what_is_kept_and_why_a_task_cannot_be_resumed() {
         type_keys(&mut app, "t");
         app
     };
-    golden_of("usage-limit-resume", &["dark"], narrow, || {
+    golden_of("usage-limit-resume", &[narrow], |_| {
         let mut app = at_limit();
         give_resume(&mut app, None);
         app
     });
-    golden_of("usage-limit-resume-gone", &["dark"], narrow, || {
+    golden_of("usage-limit-resume-gone", &[narrow], |_| {
         let mut app = at_limit();
         give_resume(&mut app, Some(GONE));
         app
@@ -632,60 +668,53 @@ fn a_resume_says_what_is_kept_and_why_a_task_cannot_be_resumed() {
 
 #[test]
 fn a_task_that_reads_other_projects_says_so_in_the_top_row() {
-    golden_screens(&TWO, reach_screens);
+    golden_screens(reach_screens);
 }
 
 #[test]
 fn a_hyphen_is_in_the_place_of_the_usage_before_the_first_answer() {
-    for size in SIZES {
-        golden_of("usage-first-try", &TWO, size, || {
-            let mut app = like_the_pictures(size);
-            app.usage = Some(first_try());
-            app
-        });
-    }
+    golden_of("usage-first-try", &SIZES, |size| {
+        let mut app = like_the_pictures(size);
+        app.usage = Some(first_try());
+        app
+    });
 }
 
 #[test]
 fn the_dialog_of_the_usage_has_a_bar_for_each_limit_or_says_why_there_is_none() {
-    for size in SIZES {
-        golden_of("usage", &ALL, size, || {
-            let mut app = with_usage(size, [5, 85]);
-            press_keys(&mut app, "u");
-            app
-        });
-        golden_of("usage-unavailable", &TWO, size, || {
-            let mut app = like_the_pictures(size);
-            app.usage = Some(no_plan());
-            press_keys(&mut app, "u");
-            app
-        });
-        golden_of("usage-failed", &TWO, size, || {
-            let mut app = like_the_pictures(size);
-            app.usage = Some(failed_after(Duration::from_mins(12), [5, 85]));
-            press_keys(&mut app, "u");
-            app
-        });
-    }
+    golden_of("usage", &SIZES, |size| {
+        let mut app = with_usage(size, [5, 85]);
+        press_keys(&mut app, "u");
+        app
+    });
+    golden_of("usage-unavailable", &SIZES, |size| {
+        let mut app = like_the_pictures(size);
+        app.usage = Some(no_plan());
+        press_keys(&mut app, "u");
+        app
+    });
+    golden_of("usage-failed", &SIZES, |size| {
+        let mut app = like_the_pictures(size);
+        app.usage = Some(failed_after(Duration::from_mins(12), [5, 85]));
+        press_keys(&mut app, "u");
+        app
+    });
 }
 
 #[test]
 fn the_list_of_keys_is_over_the_last_rows() {
-    after_keys("keys", &ALL, like_the_pictures, " ");
+    after_keys("keys", like_the_pictures, " ");
 }
 
 #[test]
 fn the_help_explains_each_topic_over_the_screen() {
     for topic in Topic::ALL {
         let name = format!("help-{topic:?}").to_lowercase();
-        let themes: &[&str] = if topic == Topic::Card { &ALL } else { &TWO };
-        for size in SIZES {
-            golden_of(&name, themes, size, || {
-                let mut app = like_the_pictures(size);
-                app.help = Some(topic);
-                app
-            });
-        }
+        golden_of(&name, &SIZES, |size| {
+            let mut app = like_the_pictures(size);
+            app.help = Some(topic);
+            app
+        });
     }
 }
 
@@ -696,16 +725,14 @@ fn a_log_shows_failures_and_what_was_found() {
         ..task(17, TaskState::Failed, "test: exit code 101", 25 * 60)
     };
     let results = checked(results(&overview), "test", 101, OnFail::Fail);
-    for size in SIZES {
-        golden_of("details-log-search", &ALL, size, || {
-            let mut app = app(Scheme::Dark, vec![overview.clone()]);
-            render(&mut app, size.0, size.1);
-            open(&mut app, results.clone(), &text_like_the_design);
-            render(&mut app, size.0, size.1);
-            assert!(app.details.as_mut().unwrap().find("LOGIN"));
-            app
-        });
-    }
+    golden_of("details-log-search", &SIZES, |size| {
+        let mut app = app(Scheme::Dark, vec![overview.clone()]);
+        render(&mut app, size.0, size.1);
+        open(&mut app, results.clone(), &text_like_the_design);
+        render(&mut app, size.0, size.1);
+        assert!(app.details.as_mut().unwrap().find("LOGIN"));
+        app
+    });
 }
 
 /// One task for each language, with its text as the prompt and the reason.
@@ -723,30 +750,29 @@ fn languages() -> Vec<Task> {
 #[test]
 fn text_of_every_language_is_cut_and_wrapped_on_the_board() {
     for size in SIZES {
-        golden("languages", &["plain"], &languages(), 0, size);
+        golden_in("languages", PLAIN, size, board_of(&languages(), 0, size));
     }
     // The box under the board wraps the prompt of the chosen task. The newest
     // task, which has the last language, is the first.
     for (moves, (language, _)) in LANGUAGES.iter().rev().enumerate() {
         let name = format!("wrapped-{}", language.to_lowercase().replace(' ', "-"));
-        golden(&name, &["plain"], &languages(), moves, (100, 24));
+        let size = (100, 24);
+        golden_in(&name, PLAIN, size, board_of(&languages(), moves, size));
     }
 }
 
 /// The details of one task at each size, over a board with other tasks.
-fn details_golden(name: &str, themes: &[&str], overview: &Task, results: &Results) {
-    for size in SIZES {
-        golden_of(name, themes, size, || {
-            let mut tasks = each_state();
-            tasks.retain(|other| other.id != overview.id);
-            tasks.push(overview.clone());
-            let mut app = app(Scheme::Dark, tasks);
-            render(&mut app, size.0, size.1);
-            app.spaces.shown_mut().select(overview.id);
-            open(&mut app, results.clone(), &named);
-            app
-        });
-    }
+fn details_golden(name: &str, overview: &Task, results: &Results) {
+    golden_of(name, &SIZES, |size| {
+        let mut tasks = each_state();
+        tasks.retain(|other| other.id != overview.id);
+        tasks.push(overview.clone());
+        let mut app = app(Scheme::Dark, tasks);
+        render(&mut app, size.0, size.1);
+        app.spaces.shown_mut().select(overview.id);
+        open(&mut app, results.clone(), &named);
+        app
+    });
 }
 
 #[test]
@@ -765,13 +791,13 @@ fn what_is_selected_is_marked_in_the_text_and_on_the_screen_of_the_agent() {
         }
         app
     };
-    golden_of("select-diff", &ALL, size, || {
+    golden_of("select-diff", &[size], |_| {
         let mut app = like_the_pictures(size);
         let (_, results) = like_the_design();
         open(&mut app, results, &text_like_the_design);
         select(app, |app| app.hits.text(Place::Text).unwrap())
     });
-    golden_of("select-agent", &ALL, size, || {
+    golden_of("select-agent", &[size], |_| {
         let app = talking_like_the_design(Scheme::Dark, size);
         select(app, |app| app.hits.text(Place::Agent).unwrap())
     });
@@ -780,7 +806,7 @@ fn what_is_selected_is_marked_in_the_text_and_on_the_screen_of_the_agent() {
 #[test]
 fn the_details_of_a_task_that_needs_review_begin_with_its_first_signal() {
     let (overview, results) = several_signals();
-    details_golden("details-needs-review", &ALL, &overview, &results);
+    details_golden("details-needs-review", &overview, &results);
 }
 
 #[test]
@@ -796,30 +822,28 @@ fn the_details_of_a_failed_task_begin_with_the_log_of_the_gate() {
     );
     let results = checked(results, "lint", 1, OnFail::Review);
     let results = checked(results, "test", 101, OnFail::Fail);
-    details_golden("details-failed", &ALL, &overview, &results);
+    details_golden("details-failed", &overview, &results);
 }
 
 #[test]
 fn a_gate_that_did_not_finish_says_so_and_the_question_offers_more_time() {
     let (overview, results) = did_not_finish();
-    details_golden("details-did-not-finish", &ALL, &overview, &results);
-    for size in SIZES {
-        golden_of("more-time", &ALL, size, || {
-            let mut app = app(Scheme::Dark, vec![overview.clone()]);
-            render(&mut app, size.0, size.1);
-            app.spaces.shown_mut().select(overview.id);
-            open(&mut app, results.clone(), &named);
-            press_keys(&mut app, "c");
-            app
-        });
-    }
+    details_golden("details-did-not-finish", &overview, &results);
+    golden_of("more-time", &SIZES, |size| {
+        let mut app = app(Scheme::Dark, vec![overview.clone()]);
+        render(&mut app, size.0, size.1);
+        app.spaces.shown_mut().select(overview.id);
+        open(&mut app, results.clone(), &named);
+        press_keys(&mut app, "c");
+        app
+    });
 }
 
 #[test]
 fn the_gate_that_runs_shows_how_long_in_the_details_and_under_the_board() {
     let (overview, running) = third_gate_runs();
-    details_golden("details-gate-runs", &ALL, &overview, &running);
-    golden_of("board-gate-runs", &ALL, (120, 34), || {
+    details_golden("details-gate-runs", &overview, &running);
+    golden_of("board-gate-runs", &[(120, 34)], |_| {
         let mut app = app(Scheme::Dark, vec![overview.clone()]);
         render(&mut app, 120, 34);
         app.settle_details();
@@ -831,8 +855,8 @@ fn the_gate_that_runs_shows_how_long_in_the_details_and_under_the_board() {
 #[test]
 fn after_a_gate_that_failed_the_later_ones_did_not_run_in_the_details_and_under_the_board() {
     let (overview, failed) = second_gate_failed();
-    details_golden("details-gates-did-not-run", &ALL, &overview, &failed);
-    golden_of("board-gates-did-not-run", &ALL, (120, 34), || {
+    details_golden("details-gates-did-not-run", &overview, &failed);
+    golden_of("board-gates-did-not-run", &[(120, 34)], |_| {
         let mut app = app(Scheme::Dark, vec![overview.clone()]);
         render(&mut app, 120, 34);
         app.settle_details();
@@ -845,59 +869,45 @@ fn after_a_gate_that_failed_the_later_ones_did_not_run_in_the_details_and_under_
 fn a_gate_that_waits_says_for_which_task_in_the_details_and_on_the_board() {
     for (name, of) in [("gate-waits", None), ("gate-waits-elsewhere", Some("web"))] {
         let (overview, results) = last_gate_waits(of);
-        details_golden(&format!("details-{name}"), &ALL, &overview, &results);
-        for size in SIZES {
-            golden_of(&format!("board-{name}"), &ALL, size, || {
-                let mut app = app(Scheme::Dark, vec![overview.clone()]);
-                render(&mut app, size.0, size.1);
-                app.settle_details();
-                give_results(&mut app, results.clone());
-                app
-            });
-        }
-    }
-}
-
-#[test]
-fn a_gate_that_waits_for_memory_says_in_the_details_when_it_starts() {
-    let (overview, results) = last_gate_waits_for_memory();
-    for size in SIZES {
-        golden_of("details-gate-waits-memory", &TWO, size, || {
+        details_golden(&format!("details-{name}"), &overview, &results);
+        golden_of(&format!("board-{name}"), &SIZES, |size| {
             let mut app = app(Scheme::Dark, vec![overview.clone()]);
             render(&mut app, size.0, size.1);
-            open(&mut app, results.clone(), &named);
-            // The gate comes after what was asked and three others.
-            press_keys(&mut app, "jjjj");
+            app.settle_details();
+            give_results(&mut app, results.clone());
             app
         });
     }
 }
 
 #[test]
+fn a_gate_that_waits_for_memory_says_in_the_details_when_it_starts() {
+    let (overview, results) = last_gate_waits_for_memory();
+    golden_of("details-gate-waits-memory", &SIZES, |size| {
+        let mut app = app(Scheme::Dark, vec![overview.clone()]);
+        render(&mut app, size.0, size.1);
+        open(&mut app, results.clone(), &named);
+        // The gate comes after what was asked and three others.
+        press_keys(&mut app, "jjjj");
+        app
+    });
+}
+
+#[test]
 fn the_board_shows_what_is_quiet_and_which_agent_waits_for_the_user() {
-    for size in SIZES {
-        golden("board-quiet", &ALL, &like_the_design_and_quiet(), 0, size);
-    }
+    golden("board-quiet", &SIZES, &like_the_design_and_quiet(), 0);
 }
 
 #[test]
 fn the_cards_say_how_often_a_task_ran_if_it_ran_again() {
-    for size in [SIZES[1], (160, 40)] {
-        let tasks = like_the_design_and_run_again();
-        golden(
-            "board-run-again",
-            &["dark", "light", "plain"],
-            &tasks,
-            0,
-            size,
-        );
-    }
+    let tasks = like_the_design_and_run_again();
+    golden("board-run-again", &[SIZES[1], (160, 40)], &tasks, 0);
 }
 
 #[test]
 fn the_details_say_that_the_agent_waits_and_how_long_it_has_been_quiet() {
     let overview = waits_for_the_user(21);
-    details_golden("details-waits", &ALL, &overview, &results(&overview));
+    details_golden("details-waits", &overview, &results(&overview));
 }
 
 #[test]
@@ -906,7 +916,7 @@ fn the_details_of_a_task_that_stopped_begin_with_the_reason() {
         previous_state: Some(TaskState::Running),
         ..task(22, TaskState::Error, "agent: exit code 1", 3700)
     };
-    details_golden("details-error", &TWO, &overview, &results(&overview));
+    details_golden("details-error", &overview, &results(&overview));
 }
 
 #[test]
@@ -923,7 +933,7 @@ fn the_details_of_an_approved_task_show_the_decision() {
             reason: Some("The tests were wrong".to_owned()),
         },
     });
-    details_golden("details-approved", &TWO, &overview, &results);
+    details_golden("details-approved", &overview, &results);
 }
 
 #[test]
@@ -932,7 +942,7 @@ fn the_details_of_a_task_with_a_pull_request_show_it() {
     overview.pull_request = Some(pull_request(11));
     let files = [("src/mailer.rs", Some((12, 5)))];
     let results = changed(results(&overview), &["Use the new logger"], &files);
-    details_golden("details-pull-request", &TWO, &overview, &results);
+    details_golden("details-pull-request", &overview, &results);
 }
 
 #[test]
@@ -951,7 +961,7 @@ fn after_a_conversation_that_changed_nothing_the_approval_and_the_gates_are_stil
         commit: "c0de".to_owned(),
         verdict: Verdict::Approved { reason: None },
     });
-    details_golden("details-after-talk", &TWO, &overview, &results);
+    details_golden("details-after-talk", &overview, &results);
 }
 
 #[test]
@@ -1064,53 +1074,45 @@ fn a_field_wraps_every_language_inside_its_border() {
 
 #[test]
 fn without_a_project_the_board_says_so_and_the_list_has_the_keys() {
-    for size in PROJECT_SIZES {
-        golden_of("no-project", &TWO, size, || no_project(Scheme::Dark));
-    }
+    golden_of("no-project", &PROJECT_SIZES, |_| no_project(Scheme::Dark));
 }
 
 #[test]
 fn a_repository_that_is_not_registered_is_named_with_the_keys_that_add_it() {
-    for size in PROJECT_SIZES {
-        for (name, make) in [
-            ("unregistered", four_projects as fn(Scheme) -> App),
-            ("unregistered-no-project", no_project),
-        ] {
-            golden_of(name, &TWO, size, || {
-                let mut app = make(Scheme::Dark);
-                app.started_in_unregistered("/home/dev/code/shop".into());
-                app
-            });
-        }
-    }
-}
-
-#[test]
-fn one_project_is_a_list_of_one_beside_a_board_that_keeps_its_columns() {
-    for size in PROJECT_SIZES {
-        golden_of("one-project", &TWO, size, || {
-            app(Scheme::Dark, each_state())
-        });
-    }
-}
-
-#[test]
-fn more_projects_than_fit_scroll_to_the_shown_one_and_count_the_rest() {
-    for size in PROJECT_SIZES {
-        golden_of("many-projects", &TWO, size, || {
-            let mut app = many_projects(Scheme::Dark, 12, 8);
-            // Where the list is not beside the board, it is only seen with the keys.
-            if size.0 < 118 {
-                press_keys(&mut app, "\u{10}");
-            }
+    for (name, make) in [
+        ("unregistered", four_projects as fn(Scheme) -> App),
+        ("unregistered-no-project", no_project),
+    ] {
+        golden_of(name, &PROJECT_SIZES, |_| {
+            let mut app = make(Scheme::Dark);
+            app.started_in_unregistered("/home/dev/code/shop".into());
             app
         });
     }
 }
 
 #[test]
+fn one_project_is_a_list_of_one_beside_a_board_that_keeps_its_columns() {
+    golden_of("one-project", &PROJECT_SIZES, |_| {
+        app(Scheme::Dark, each_state())
+    });
+}
+
+#[test]
+fn more_projects_than_fit_scroll_to_the_shown_one_and_count_the_rest() {
+    golden_of("many-projects", &PROJECT_SIZES, |size| {
+        let mut app = many_projects(Scheme::Dark, 12, 8);
+        // Where the list is not beside the board, it is only seen with the keys.
+        if size.0 < 118 {
+            press_keys(&mut app, "\u{10}");
+        }
+        app
+    });
+}
+
+#[test]
 fn the_list_with_the_keys_has_a_yellow_edge_and_the_board_fades_and_loses_its_thick_frame() {
-    golden_of("projects-list-keys", &ALL, (118, 34), || {
+    golden_of("projects-list-keys", &[(118, 34)], |_| {
         let mut app = four_projects(Scheme::Dark);
         // The board of `api` is shown, `app` is where the user was.
         press_keys(&mut app, "\u{10}j");
@@ -1120,14 +1122,14 @@ fn the_list_with_the_keys_has_a_yellow_edge_and_the_board_fades_and_loses_its_th
 
 #[test]
 fn the_board_with_the_keys_has_a_gray_edge_beside_it() {
-    golden_of("projects-board-keys", &ALL, (118, 34), || {
+    golden_of("projects-board-keys", &[(118, 34)], |_| {
         four_projects(Scheme::Dark)
     });
 }
 
 #[test]
 fn in_80_columns_the_list_is_over_the_board_while_it_has_the_keys() {
-    golden_of("projects-80-columns", &ALL, (80, 24), || {
+    golden_of("projects-80-columns", &[(80, 24)], |_| {
         let mut app = four_projects(Scheme::Dark);
         press_keys(&mut app, "\u{10}");
         app
@@ -1136,7 +1138,7 @@ fn in_80_columns_the_list_is_over_the_board_while_it_has_the_keys() {
 
 #[test]
 fn in_80_columns_the_head_says_how_many_need_you_elsewhere_and_that_one_began_to() {
-    golden_of("projects-80-head", &TWO, (80, 24), || {
+    golden_of("projects-80-head", &[(80, 24)], |_| {
         four_projects(Scheme::Dark)
     });
 }
@@ -1151,11 +1153,9 @@ fn about_a_project(key: char) -> App {
 
 #[test]
 fn the_dialogs_that_add_rename_and_remove_a_project_say_what_they_do() {
-    for size in SIZES {
-        golden_of("add-a-project", &ALL, size, || about_a_project('n'));
-        golden_of("rename-a-project", &ALL, size, || about_a_project('e'));
-        golden_of("remove-a-project", &ALL, size, || about_a_project('D'));
-    }
+    golden_of("add-a-project", &SIZES, |_| about_a_project('n'));
+    golden_of("rename-a-project", &SIZES, |_| about_a_project('e'));
+    golden_of("remove-a-project", &SIZES, |_| about_a_project('D'));
 }
 
 #[test]
@@ -1164,36 +1164,32 @@ fn a_dialog_about_a_project_shows_why_the_daemon_refused() {
                    task 25 is being pushed; wait until every task has ended and every push is \
                    done, stop an active task with `nook task stop <task-id>`, or cancel one \
                    that has not started with `nook task drop <task-id>`";
-    for size in SIZES {
-        golden_of("remove-a-project-refused", &ALL, size, || {
-            let mut app = about_a_project('D');
-            press_keys(&mut app, "\n");
-            let form = app.project_form.as_ref().map(|form| form.number);
-            let project = app.spaces.shown().project.clone();
-            app.answered(answers::project_changed(
-                form.unwrap_or_default(),
-                Change::Remove(project),
-                Err(refused.to_owned()),
-            ));
-            app
-        });
-    }
+    golden_of("remove-a-project-refused", &SIZES, |_| {
+        let mut app = about_a_project('D');
+        press_keys(&mut app, "\n");
+        let form = app.project_form.as_ref().map(|form| form.number);
+        let project = app.spaces.shown().project.clone();
+        app.answered(answers::project_changed(
+            form.unwrap_or_default(),
+            Change::Remove(project),
+            Err(refused.to_owned()),
+        ));
+        app
+    });
 }
 
 #[test]
 fn the_dialog_that_adds_a_project_says_when_nothing_is_found_and_when_it_still_looks() {
-    for size in SIZES {
-        golden_of("add-a-project-nothing-found", &ALL, size, || {
-            let mut app = managing(Scheme::Dark);
-            press_keys(&mut app, "\u{10}");
-            app.open_project_form(Change::Add);
-            let form = app.project_form.as_ref().map(|form| form.number);
-            let found = Ok(Vec::new());
-            app.answered(answers::repositories(form.unwrap_or_default(), found));
-            app
-        });
-    }
-    golden_of("add-a-project-looking", &TWO, (80, 24), || {
+    golden_of("add-a-project-nothing-found", &SIZES, |_| {
+        let mut app = managing(Scheme::Dark);
+        press_keys(&mut app, "\u{10}");
+        app.open_project_form(Change::Add);
+        let form = app.project_form.as_ref().map(|form| form.number);
+        let found = Ok(Vec::new());
+        app.answered(answers::repositories(form.unwrap_or_default(), found));
+        app
+    });
+    golden_of("add-a-project-looking", &[(80, 24)], |_| {
         let mut app = managing(Scheme::Dark);
         press_keys(&mut app, "\u{10}");
         app.open_project_form(Change::Add);
@@ -1207,34 +1203,28 @@ const DIALOG_SIZES: [(u16, u16); 2] = [(60, 24), (80, 24)];
 
 #[test]
 fn every_dialog_has_its_place_on_a_small_screen() {
-    for size in DIALOG_SIZES {
-        for (name, make) in dialogs() {
-            golden_of(&format!("dialog-{name}"), &["dark"], size, || make(size));
-        }
+    for (name, make) in dialogs() {
+        golden_of(&format!("dialog-{name}"), &DIALOG_SIZES, make);
     }
 }
 
 #[test]
 fn a_long_error_has_rows_of_the_list_of_issues() {
-    for size in DIALOG_SIZES {
-        golden_of("dialog-error-new-task-issues", &["dark"], size, || {
-            let (_, make) = dialogs()
-                .into_iter()
-                .find(|(name, _)| *name == "new-task-issues")
-                .unwrap();
-            let mut app = make(size);
-            app.form.as_mut().unwrap().error = Some(REFUSED.to_owned());
-            app
-        });
-    }
+    golden_of("dialog-error-new-task-issues", &DIALOG_SIZES, |size| {
+        let (_, make) = dialogs()
+            .into_iter()
+            .find(|(name, _)| *name == "new-task-issues")
+            .unwrap();
+        let mut app = make(size);
+        app.form.as_mut().unwrap().error = Some(REFUSED.to_owned());
+        app
+    });
 }
 
 #[test]
 fn every_dialog_says_why_the_daemon_refused() {
-    for size in DIALOG_SIZES {
-        for (name, make) in refused_dialogs() {
-            let name = format!("dialog-refused-{name}");
-            golden_of(&name, &["dark"], size, || make(size));
-        }
+    for (name, make) in refused_dialogs() {
+        let name = format!("dialog-refused-{name}");
+        golden_of(&name, &DIALOG_SIZES, make);
     }
 }

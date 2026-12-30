@@ -346,7 +346,7 @@ fn what_is_shown_of_a_task_is_read_again_whenever_its_drop_is_put_off_for_anothe
 
 #[test]
 fn the_details_say_how_a_rule_drops_the_task_and_what_the_rules_did() {
-    crate::golden::golden_screens(&crate::golden::TWO, closing_screens);
+    crate::golden::golden_screens(closing_screens);
 }
 
 #[test]

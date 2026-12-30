@@ -112,7 +112,7 @@ pub(crate) fn review_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static 
 
 #[test]
 fn the_dialog_shows_the_tasks_of_the_marked_issues() {
-    crate::golden::golden_screens(&crate::golden::ALL, review_screens);
+    crate::golden::golden_screens(review_screens);
 }
 
 const SIZE: (u16, u16) = (80, 24);

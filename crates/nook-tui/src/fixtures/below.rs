@@ -74,11 +74,5 @@ pub(crate) fn below_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static str,
 
 #[test]
 fn what_to_look_at_and_what_then_is_in_the_box_below_the_board() {
-    for size in [(80, 24), (120, 34), (160, 40)] {
-        for at in 0..below_screens(Scheme::Dark, size).len() {
-            let make = || below_screens(Scheme::Dark, size).swap_remove(at).1;
-            let name = below_screens(Scheme::Dark, size).swap_remove(at).0;
-            crate::golden::golden_of(name, &crate::golden::TWO, size, make);
-        }
-    }
+    crate::golden::golden_screens_at(&[(80, 24), (120, 34), (160, 40)], below_screens);
 }

@@ -1,0 +1,20 @@
+hue      fg       bold          edge     ground              filled              filled, faded
+ground   -        bold          bold     -                   reversed            dim
+panel    -        bold          bold     -                   reversed            dim
+surface  -        bold          bold     -                   reversed            dim
+hover    -        bold          bold     -                   reversed            dim
+text     -        bold          bold     -                   reversed            dim
+dim      dim      bold+dim      bold+dim -                   reversed            dim
+line     dim      bold+dim      bold+dim -                   reversed            dim
+red      -        bold          bold     -                   reversed            dim
+yellow   -        bold          bold     -                   reversed            dim
+green    -        bold          bold     -                   reversed            dim
+blue     -        bold          bold     -                   reversed            dim
+cyan     -        bold          bold     -                   reversed            dim
+mauve    -        bold          bold     -                   reversed            dim
+ink      -        bold          bold     -                   reversed            dim
+added    -        bold          bold     -                   reversed            dim
+removed  -        bold          bold     -                   reversed            dim
+note     -        bold          bold     -                   reversed            dim
+
+selected underlined+reversed

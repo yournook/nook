@@ -120,7 +120,7 @@ pub(crate) fn retry_stop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'sta
 
 #[test]
 fn stopped_retries_are_said_at_the_top_in_the_list_and_on_the_tasks_that_wait_for_them() {
-    crate::golden::golden_screens(&crate::golden::ALL, retry_stop_screens);
+    crate::golden::golden_screens(retry_stop_screens);
 }
 
 const SIZE: (u16, u16) = (120, 34);

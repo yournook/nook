@@ -187,5 +187,5 @@ pub(crate) fn operations_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'sta
 
 #[test]
 fn the_operations_of_an_agent_are_in_the_details() {
-    crate::golden::golden_screens(&crate::golden::ALL, operations_screens);
+    crate::golden::golden_screens(operations_screens);
 }

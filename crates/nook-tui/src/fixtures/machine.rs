@@ -9,7 +9,7 @@ use nook_core::protocol::ErrorCode;
 
 use super::*;
 use crate::app::{App, Bottom, Update};
-use crate::golden::{TWO, golden_of};
+use crate::golden::golden_screens_at;
 use crate::machine::Machine;
 use crate::theme::Scheme;
 
@@ -94,23 +94,14 @@ fn machine_dialogs(name: &str, scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
 
 #[test]
 fn the_machine_and_a_broken_connection_are_on_every_screen() {
-    for size in SIZES {
-        for (at, (name, _)) in machine_screens(Scheme::Dark, size).iter().enumerate() {
-            golden_of(name, &TWO, size, || {
-                machine_screens(Scheme::Dark, size).swap_remove(at).1
-            });
-        }
-    }
+    golden_screens_at(&SIZES, machine_screens);
 }
 
 #[test]
 fn a_dialog_says_on_which_machine_something_is() {
-    for size in [(60, 24), (80, 24)] {
-        let dialogs = || machine_dialogs("build", Scheme::Dark, size);
-        for (at, (name, _)) in dialogs().iter().enumerate() {
-            golden_of(name, &["dark"], size, || dialogs().swap_remove(at).1);
-        }
-    }
+    golden_screens_at(&[(60, 24), (80, 24)], |scheme, size| {
+        machine_dialogs("build", scheme, size)
+    });
 }
 
 #[test]

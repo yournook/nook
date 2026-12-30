@@ -71,5 +71,5 @@ pub(crate) fn left_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
 
 #[test]
 fn what_a_gate_and_the_setup_left_running_is_in_the_details() {
-    crate::golden::golden_screens(&crate::golden::TWO, left_screens);
+    crate::golden::golden_screens(left_screens);
 }

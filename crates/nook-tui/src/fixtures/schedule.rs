@@ -79,7 +79,7 @@ pub(crate) fn schedule_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
 
 #[test]
 fn the_dialogs_show_when_a_task_starts() {
-    crate::golden::golden_screens(&crate::golden::ALL, schedule_screens);
+    crate::golden::golden_screens(schedule_screens);
 }
 
 const SIZE: (u16, u16) = (80, 24);

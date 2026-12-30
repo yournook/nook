@@ -22,89 +22,45 @@
 
 
   space keys   enter open   i talk…   n new   o task
---- styles
-0:0-0 on panel
-0:1-4 mauve on panel bold
-0:5-5 on panel
-0:6-8 on panel bold
-0:9-9 on panel
-0:10-10 on surface
-0:11-11 yellow on surface bold
-0:12-17 on surface
-0:18-44 on panel
-0:45-45 on yellow
-0:46-46 ink on yellow bold
-0:47-47 on yellow
-0:48-51 ink on yellow bold
-0:52-52 on yellow
-0:53-55 ink on yellow bold
-0:56-56 on yellow
-0:57-57 on panel
-0:58-60 dim on panel
-0:61-61 on panel
-0:62-68 dim on panel
-0:69-70 on panel
-0:71-71 dim on panel
-0:72-72 on panel
-0:73-78 dim on panel
-0:79-79 on panel
-1:1-5 yellow bold
-1:7-9 yellow bold
-1:11-11 dim
-2:0-0 on surface
-2:1-1 red on surface
-2:2-2 red on surface bold
-2:3-3 on surface
-2:4-4 dim on surface
-2:5-7 on surface
-2:8-11 on surface bold
-2:12-12 on surface
-2:13-18 on surface bold
-2:19-19 on surface
-2:20-20 on surface bold
-2:21-41 on surface
-2:42-46 red on surface
-2:47-47 on surface
-2:48-51 red on surface
-2:52-52 on surface
-2:53-56 red on surface
-2:57-57 on surface
-2:58-60 red on surface
-2:61-61 on surface
-2:62-62 red on surface
-2:63-63 on surface
-2:64-64 red on surface
-2:65-65 on surface
-2:66-70 red on surface
-2:71-75 on surface
-2:76-78 dim on surface
-2:79-79 on surface
-3:1-6 dim bold
-3:8-8 dim
-4:2-2 dim bold
-4:4-4 dim
-4:42-45 dim
-4:47-47 dim
-4:49-54 dim
-4:74-78 blue bold
-23:0-0 on panel
-23:1-1 on surface
-23:2-6 yellow on surface bold
-23:7-12 on surface
-23:13-13 on panel
-23:14-14 on surface
-23:15-19 yellow on surface bold
-23:20-25 on surface
-23:26-26 on panel
-23:27-27 on surface
-23:28-28 yellow on surface bold
-23:29-35 on surface
-23:36-36 on panel
-23:37-37 on surface
-23:38-38 yellow on surface bold
-23:39-43 on surface
-23:44-44 on panel
-23:45-45 on surface
-23:46-46 yellow on surface bold
-23:47-52 on surface
-23:53-79 on panel
+--- looks
+hgggghiiihjpjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhdddhdddddddhhdhddddddh
+.ooooo.ooo.b....................................................................
+jmnjejjjkkkkjkkkkkkjkjjjjjjjjjjjjjjjjjjjjjmmmmmjmmmmjmmmmjmmmjmjmjmmmmmjjjjjeeej
+.cccccc.b.......................................................................
+..c.b.....................................bbbb.b.bbbbbb...................aaaaa.
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+hjpppppjjjjjjhjpppppjjjjjjhjpjjjjjjjhjpjjjjjhjpjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhh
+
+a blue bold
+b dim
+c dim bold
+d dim on panel
+e dim on surface
+f ink on yellow bold
+g mauve on panel bold
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l on yellow
+m red on surface
+n red on surface bold
+o yellow bold
+p yellow on surface bold

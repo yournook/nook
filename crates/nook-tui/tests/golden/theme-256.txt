@@ -1,0 +1,20 @@
+hue      fg       bold          edge     ground              filled              filled, faded
+ground   235      235 bold      235      189 on 235          233 on 235          234 on 235
+panel    234      234 bold      234      189 on 234          233 on 234          234 on 234
+surface  237      237 bold      237      189 on 237          233 on 237          234 on 235
+hover    239      239 bold      239      189 on 239          233 on 239          234 on 236
+text     189      189 bold      189      189 on 189          233 on 189          234 on 241
+dim      103      103 bold      103      189 on 103          233 on 103          234 on 239
+line     241      241 bold      241      189 on 241          233 on 241          234 on 237
+red      211      211 bold      211      189 on 211          233 on 211          234 on 240
+yellow   223      223 bold      223      189 on 223          233 on 223          234 on 241
+green    151      151 bold      151      189 on 151          233 on 151          234 on 240
+blue     111      111 bold      111      189 on 111          233 on 111          234 on 60
+cyan     116      116 bold      116      189 on 116          233 on 116          234 on 240
+mauve    183      183 bold      183      189 on 183          233 on 183          234 on 60
+ink      233      233 bold      233      189 on 233          233 on 233          234 on 234
+added    236      236 bold      236      189 on 236          233 on 236          234 on 235
+removed  237      237 bold      237      189 on 237          233 on 237          234 on 235
+note     236      236 bold      236      189 on 236          233 on 236          234 on 235
+
+selected 233 on 111

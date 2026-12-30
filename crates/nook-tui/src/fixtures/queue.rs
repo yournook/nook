@@ -104,5 +104,5 @@ pub(crate) fn queue_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static str,
 
 #[test]
 fn a_task_that_waits_forever_is_among_those_that_need_the_user() {
-    crate::golden::golden_screens(&crate::golden::TWO, queue_screens);
+    crate::golden::golden_screens(queue_screens);
 }

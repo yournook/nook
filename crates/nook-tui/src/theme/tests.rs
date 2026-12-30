@@ -1,9 +1,11 @@
 use std::ffi::OsStr;
 
-use ratatui::style::Color;
+use nook_test_support::assert_golden;
+use ratatui::buffer::Cell;
+use ratatui::style::{Color, Modifier, Style};
 use terminal_colorsaurus::ThemeMode;
 
-use super::{DARK, Depth, Hue, LIGHT, Scheme, nearest};
+use super::{BEHIND_A_TASK, DARK, Depth, Hue, LIGHT, Scheme, Theme, nearest};
 
 fn choose(no_color: Option<&str>, term: Option<&str>, answer: Option<ThemeMode>) -> Scheme {
     Scheme::choose(no_color.map(OsStr::new), term.map(OsStr::new), || answer)
@@ -87,4 +89,85 @@ fn a_color_is_rounded_to_the_nearest_fixed_one_and_never_to_one_of_a_theme() {
     assert_eq!(of(0x0008_0808), Color::Indexed(232));
     assert_eq!(of(0x00ee_eeee), Color::Indexed(255));
     assert_eq!(of(DARK[Hue::Red as usize]), Color::Indexed(211));
+}
+
+/// What each style of `theme` gives to a letter, for every hue. The value of a color is that
+/// which the terminal gets.
+fn table(theme: Theme) -> String {
+    let look = |style: Style, kept: u32| {
+        let mut cell = Cell::new("x");
+        cell.set_style(style);
+        if kept < 100 {
+            theme.fade(&mut cell, kept);
+        }
+        theme.fit(std::slice::from_mut(&mut cell));
+        let value = |color| match color {
+            Color::Reset => "-".to_owned(),
+            Color::Indexed(index) => index.to_string(),
+            color => color.to_string().to_lowercase(),
+        };
+        let modifier = format!("{:?}", cell.modifier).to_lowercase();
+        let modifier = modifier.trim_start_matches("none").replace(" | ", "+");
+        let colors = format!("{} on {}", value(cell.fg), value(cell.bg));
+        let colors = colors.replace("- on -", "").replace(" on -", "");
+        let both = format!("{colors} {modifier}").trim().to_owned();
+        if both.is_empty() {
+            "-".to_owned()
+        } else {
+            both
+        }
+    };
+    let row = |cells: [String; 7]| {
+        let [name, fg, bold, edge, ground, filled, faded] = cells;
+        let row = format!("{name:8} {fg:8} {bold:13} {edge:8} {ground:19} {filled:19} {faded}");
+        format!("{}\n", row.trim_end())
+    };
+    let names = [
+        "hue",
+        "fg",
+        "bold",
+        "edge",
+        "ground",
+        "filled",
+        "filled, faded",
+    ];
+    let mut out = row(names.map(str::to_owned));
+    for hue in Hue::ALL {
+        out += &row([
+            format!("{hue:?}").to_lowercase(),
+            look(theme.fg(hue), 100),
+            look(theme.bold(hue), 100),
+            look(theme.edge(hue), 100),
+            look(theme.ground(hue), 100),
+            look(theme.filled(hue), 100),
+            look(theme.filled(hue), BEHIND_A_TASK),
+        ]);
+    }
+    out + "\nselected " + &look(theme.selected(), 100) + "\n"
+}
+
+/// The screens in the golden files have the dark colors, so this is what checks the others.
+#[test]
+fn every_style_has_its_look_in_light_in_256_colors_and_without_colors() {
+    for (name, scheme, depth) in [
+        ("light", Scheme::Light, Depth::Exact),
+        ("256", Scheme::Dark, Depth::Fixed),
+        ("plain", Scheme::Plain, Depth::Exact),
+    ] {
+        let folder = env!("CARGO_MANIFEST_DIR");
+        let file = format!("{folder}/tests/golden/theme-{name}.txt");
+        assert_golden(file, &table(Theme::new(scheme, depth)));
+    }
+}
+
+#[test]
+fn without_colors_what_only_a_color_says_is_bold_or_reversed() {
+    let theme = Theme::new(Scheme::Plain, Depth::Exact);
+    for hue in Hue::ALL {
+        assert!(theme.edge(hue).add_modifier.contains(Modifier::BOLD));
+        assert!(theme.filled(hue).add_modifier.contains(Modifier::REVERSED));
+    }
+    // What is selected can be on something reversed.
+    let selected = theme.selected().add_modifier;
+    assert!(selected.contains(Modifier::REVERSED | Modifier::UNDERLINED));
 }

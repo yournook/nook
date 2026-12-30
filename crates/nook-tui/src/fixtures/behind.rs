@@ -214,7 +214,7 @@ pub(crate) fn behind_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static 
 
 #[test]
 fn the_dialog_shows_which_tasks_wait_and_what_each_way_changes() {
-    crate::golden::golden_screens(&crate::golden::ALL, behind_screens);
+    crate::golden::golden_screens(behind_screens);
 }
 
 /// Lets the user do `action` with the chosen task, and answers that it was done.

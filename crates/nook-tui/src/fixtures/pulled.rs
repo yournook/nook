@@ -41,5 +41,5 @@ pub(crate) fn pulled_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static 
 
 #[test]
 fn a_branch_that_was_pulled_is_in_the_details() {
-    crate::golden::golden_screens(&crate::golden::TWO, pulled_screens);
+    crate::golden::golden_screens(pulled_screens);
 }

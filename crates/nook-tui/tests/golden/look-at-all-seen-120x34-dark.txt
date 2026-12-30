@@ -32,534 +32,82 @@
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
---- styles
-0:0-0 on #1c1c2b
-0:1-4 #5b4e74 on #1c1c2b bold
-0:5-5 on #1c1c2b
-0:6-8 #5b5e73 on #1c1c2b bold
-0:9-9 on #1c1c2b
-0:10-10 on #252536
-0:11-11 #6b635b on #252536 bold
-0:12-12 on #252536
-0:13-16 #5b5e73 on #252536
-0:17-17 on #252536
-0:18-74 on #1c1c2b
-0:75-75 on #6b635b
-0:76-76 #191927 on #6b635b bold
-0:77-77 on #6b635b
-0:78-81 #191927 on #6b635b bold
-0:82-82 on #6b635b
-0:83-85 #191927 on #6b635b bold
-0:86-86 on #6b635b
-0:87-87 on #1c1c2b
-0:88-90 hover on #1c1c2b
-0:91-91 on #1c1c2b
-0:92-98 hover on #1c1c2b
-0:99-100 on #1c1c2b
-0:101-101 hover on #1c1c2b
-0:102-102 on #1c1c2b
-0:103-108 hover on #1c1c2b
-0:109-110 on #1c1c2b
-0:111-111 hover on #1c1c2b
-0:112-112 on #1c1c2b
-0:113-118 hover on #1c1c2b
-0:119-119 on #1c1c2b
-1:21-21 #323345
-2:2-3 #5b4e74 bold
-2:4-5 yellow
-2:7-7 yellow bold
-2:9-10 yellow bold
-2:12-12 yellow bold
-2:15-17 yellow bold
-2:19-22 yellow bold
-2:24-31 yellow bold
-2:33-34 yellow bold
-2:36-38 yellow bold
-2:40-44 yellow bold
-2:46-53 yellow bold
-2:55-90 yellow
-2:92-95 dim
-2:97-98 dim
-2:100-100 dim
-2:102-104 dim
-2:106-106 yellow
-2:107-107 on surface
-2:108-108 yellow on surface bold
-2:109-109 on surface
-2:110-110 yellow
-2:111-111 on surface
-2:112-112 on surface bold
-2:113-113 on surface
-2:114-115 yellow
-2:117-117 #4e6356 bold
-3:4-4 yellow
-3:6-6 green
-3:8-12 green
-3:14-14 line
-3:16-16 red bold
-3:18-22 red bold
-3:24-24 line
-3:26-26 yellow bold
-3:28-30 yellow bold
-3:32-32 line
-3:34-34 dim
-3:36-37 dim
-3:83-89 dim
-3:91-94 dim
-3:96-98 dim
-3:100-103 dim
-3:105-108 dim
-3:110-113 dim
-3:115-115 yellow
-3:116-117 #4e6356
-4:0-0 hover on #252536
-4:1-1 on #252536
-4:2-2 hover on #252536
-4:3-3 on #252536
-4:4-4 yellow
-4:5-5 on panel
-4:6-6 yellow on panel bold
-4:7-7 on panel
-4:8-16 yellow on panel bold
-4:17-114 on panel
-4:115-115 yellow
-4:117-118 #323345
-5:0-0 hover on #252536
-5:1-2 on #252536
-5:3-3 on #6b635b
-5:4-4 yellow
-5:5-6 line
-5:8-11 yellow bold
-5:13-50 line
-5:52-53 blue
-5:55-57 blue bold
-5:59-60 blue bold
-5:62-66 blue bold
-5:68-75 blue bold
-5:77-82 blue bold
-5:84-114 blue
-5:115-115 yellow
-5:116-116 #5b5e73
-5:118-118 #323345
-6:4-4 yellow
-6:5-5 line
-6:7-11 blue bold
-6:14-17 blue bold
-6:19-24 blue bold
-6:50-50 line
-6:52-52 blue
-6:53-53 on note
-6:54-59 yellow on note bold
-6:60-60 on note
-6:61-68 yellow on note bold
-6:69-69 on note
-6:70-74 yellow on note bold
-6:75-75 on note
-6:76-79 yellow on note bold
-6:80-80 on note
-6:81-84 yellow on note bold
-6:85-85 on note
-6:86-88 yellow on note bold
-6:89-89 on note
-6:90-96 yellow on note bold
-6:97-97 on note
-6:98-103 yellow on note bold
-6:104-104 on note
-6:105-107 yellow on note bold
-6:108-113 on note
-6:114-114 blue
-6:115-115 yellow
-6:118-118 #323345
-7:4-4 yellow
-7:5-5 line
-7:9-11 underlined
-7:43-48 dim
-7:50-50 line
-7:52-52 blue
-7:114-114 blue
-7:115-115 yellow
-7:116-118 #323345
-8:4-4 yellow
-8:5-5 line
-8:7-10 yellow bold
-8:12-13 yellow bold
-8:16-25 yellow
-8:28-28 dim
-8:30-31 dim
-8:33-33 dim
-8:50-50 line
-8:52-52 blue
-8:114-114 blue
-8:115-115 yellow
-9:4-4 yellow
-9:5-5 line
-9:7-7 dim
-9:9-17 yellow bold
-9:19-22 yellow bold
-9:24-30 yellow bold
-9:33-37 dim
-9:39-41 dim
-9:43-48 dim
-9:50-50 line
-9:52-52 blue
-9:54-57 red
-9:59-77 red
-9:79-81 red
-9:83-88 red
-9:114-114 blue
-9:115-115 yellow
-9:117-118 #323345
-10:4-4 yellow
-10:5-5 line
-10:50-50 line
-10:52-52 blue
-10:114-114 blue
-10:115-115 yellow
-10:116-116 #5b5e73
-10:118-118 #323345
-11:4-4 yellow
-11:5-5 line
-11:7-7 dim
-11:9-17 yellow bold
-11:19-22 yellow bold
-11:24-30 yellow bold
-11:33-37 dim
-11:39-41 dim
-11:43-45 dim
-11:47-48 dim
-11:50-50 line
-11:52-52 blue
-11:114-114 blue
-11:115-115 yellow
-11:118-118 #323345
-12:4-4 yellow
-12:5-5 line
-12:50-50 line
-12:52-52 blue
-12:54-59 red
-12:61-64 red
-12:66-72 red
-12:74-75 red
-12:77-81 red
-12:83-86 red
-12:88-94 red
-12:114-114 blue
-12:115-115 yellow
-12:116-118 #323345
-13:4-4 yellow
-13:5-5 line
-13:7-7 dim
-13:9-12 yellow bold
-13:14-17 yellow bold
-13:20-20 dim
-13:22-31 dim
-13:33-39 dim
-13:50-50 line
-13:52-52 blue
-13:114-114 blue
-13:115-115 yellow
-14:4-4 yellow
-14:5-5 line
-14:50-50 line
-14:52-52 blue
-14:114-114 blue
-14:115-115 yellow
-15:4-4 yellow
-15:5-5 line
-15:7-7 dim
-15:9-12 yellow bold
-15:14-16 yellow bold
-15:18-23 yellow bold
-15:26-34 dim
-15:36-39 dim
-15:41-44 dim
-15:46-46 dim
-15:50-50 line
-15:52-52 blue
-15:54-57 red
-15:59-77 red
-15:79-81 red
-15:83-88 red
-15:114-114 blue
-15:115-115 yellow
-16:4-4 yellow
-16:5-5 line
-16:50-50 line
-16:52-52 blue
-16:114-114 blue
-16:115-115 yellow
-17:4-4 yellow
-17:5-5 line
-17:6-6 on surface
-17:7-7 yellow on surface
-17:8-8 on surface
-17:9-14 yellow on surface bold
-17:15-15 on surface
-17:16-22 yellow on surface bold
-17:23-24 on surface
-17:25-29 dim on surface
-17:30-30 on surface
-17:31-34 dim on surface
-17:35-35 on surface
-17:36-39 dim on surface
-17:40-40 on surface
-17:41-43 dim on surface
-17:44-44 on surface
-17:45-48 dim on surface
-17:49-49 on surface
-17:50-50 line
-17:52-52 blue
-17:114-114 blue
-17:115-115 yellow
-18:4-4 yellow
-18:5-5 line
-18:6-49 on surface
-18:50-50 line
-18:52-52 blue
-18:54-59 red
-18:61-64 red
-18:66-72 red
-18:74-75 red
-18:77-81 red
-18:83-86 red
-18:88-94 red
-18:114-114 blue
-18:115-115 yellow
-19:4-4 yellow
-19:5-5 line
-19:7-11 blue bold
-19:50-50 line
-19:52-52 blue
-19:114-114 blue
-19:115-115 yellow
-20:4-4 yellow
-20:5-5 line
-20:9-9 green bold
-20:45-48 dim
-20:50-50 line
-20:52-52 blue
-20:114-114 blue
-20:115-115 yellow
-21:4-4 yellow
-21:5-5 line
-21:9-9 green bold
-21:45-48 dim
-21:50-50 line
-21:52-52 blue
-21:54-57 red
-21:59-77 red
-21:79-81 red
-21:83-88 red
-21:114-114 blue
-21:115-115 yellow
-22:4-4 yellow
-22:5-5 line
-22:9-9 green bold
-22:45-48 dim
-22:50-50 line
-22:52-52 blue
-22:114-114 blue
-22:115-115 yellow
-23:4-4 yellow
-23:5-5 line
-23:9-9 red bold
-23:11-18 red
-23:21-24 red
-23:26-29 red
-23:31-31 red
-23:45-48 dim
-23:50-50 line
-23:52-52 blue
-23:114-114 blue
-23:115-115 yellow
-24:4-4 yellow
-24:5-5 line
-24:7-13 blue bold
-24:16-16 blue bold
-24:50-50 line
-24:52-52 blue
-24:54-59 red
-24:61-64 red
-24:66-72 red
-24:74-75 red
-24:77-81 red
-24:83-86 red
-24:88-94 red
-24:114-114 blue
-24:115-115 yellow
-25:4-4 yellow
-25:5-5 line
-25:50-50 line
-25:52-52 blue
-25:114-114 blue
-25:115-115 yellow
-26:4-4 yellow
-26:5-37 line
-26:39-39 dim
-26:41-42 dim
-26:44-47 dim
-26:49-50 line
-26:52-53 blue
-26:55-57 dim
-26:59-64 dim
-26:66-67 dim
-26:70-73 bold
-26:76-76 yellow bold
-26:87-87 yellow bold
-26:96-114 blue
-26:115-115 yellow
-26:116-116 #5b5e73 on #1c1c2b
-26:117-117 on #1c1c2b
-26:118-119 #6b635b on #1c1c2b
-27:4-4 yellow
-27:7-10 bold
-27:12-12 on green
-27:13-13 ink on green bold
-27:14-14 on green
-27:15-21 ink on green bold
-27:22-22 on green
-27:23-25 ink on green bold
-27:26-26 on green
-27:27-27 ink on green bold
-27:28-28 on green
-27:31-31 on surface
-27:32-32 yellow on surface bold
-27:33-33 on surface
-27:34-39 red on surface bold
-27:40-40 on surface
-27:43-44 dim
-27:47-47 on surface
-27:48-48 yellow on surface bold
-27:49-67 on surface
-27:70-70 on surface
-27:71-71 yellow on surface bold
-27:72-87 on surface
-27:115-115 yellow
-27:116-118 on #1c1c2b
-27:119-119 #6b635b on #1c1c2b
-28:4-4 yellow
-28:115-115 yellow
-28:116-116 hover on #1c1c2b
-28:117-118 on #1c1c2b
-28:119-119 #6b635b on #1c1c2b
-29:4-4 yellow
-29:115-115 yellow
-29:116-116 hover on #1c1c2b
-29:117-118 on #1c1c2b
-29:119-119 #6b635b on #1c1c2b
-30:4-4 yellow
-30:5-5 on panel
-30:6-6 on surface
-30:7-11 yellow on surface bold
-30:12-17 on surface
-30:18-18 on panel
-30:19-19 on surface
-30:20-20 yellow on surface bold
-30:21-26 on surface
-30:27-27 on panel
-30:28-28 on surface
-30:29-31 yellow on surface bold
-30:32-37 on surface
-30:38-38 on panel
-30:39-39 on surface
-30:40-40 yellow on surface bold
-30:41-48 on surface
-30:49-49 on panel
-30:50-50 on surface
-30:51-51 yellow on surface bold
-30:52-60 on surface
-30:61-61 on panel
-30:62-62 on surface
-30:63-63 yellow on surface bold
-30:64-69 on surface
-30:70-70 on panel
-30:71-71 on surface
-30:72-72 yellow on surface bold
-30:73-78 on surface
-30:79-86 on panel
-30:87-87 dim on panel
-30:88-88 on panel
-30:89-89 dim on panel
-30:90-90 on panel
-30:91-96 dim on panel
-30:97-98 on panel
-30:99-99 dim on panel
-30:100-100 on panel
-30:101-101 dim on panel
-30:102-102 on panel
-30:103-108 dim on panel
-30:109-109 on panel
-30:110-113 dim on panel
-30:114-114 on panel
-30:115-115 yellow
-30:116-116 hover on #1c1c2b
-30:117-118 on #1c1c2b
-30:119-119 #6b635b on #1c1c2b
-31:4-115 yellow
-31:116-119 #6b635b on #1c1c2b
-32:2-2 hover
-32:4-6 hover
-32:8-8 hover
-32:10-16 hover
-32:21-21 #323345
-33:0-0 on #1c1c2b
-33:1-1 on #252536
-33:2-6 #6b635b on #252536 bold
-33:7-7 on #252536
-33:8-11 #5b5e73 on #252536
-33:12-12 on #252536
-33:13-13 on #1c1c2b
-33:14-14 on #252536
-33:15-19 #6b635b on #252536 bold
-33:20-20 on #252536
-33:21-24 #5b5e73 on #252536
-33:25-25 on #252536
-33:26-26 on #1c1c2b
-33:27-27 on #252536
-33:28-28 #6b635b on #252536 bold
-33:29-29 on #252536
-33:30-36 #5b5e73 on #252536
-33:37-37 on #252536
-33:38-38 on #1c1c2b
-33:39-39 on #252536
-33:40-40 #6b635b on #252536 bold
-33:41-41 on #252536
-33:42-47 #5b5e73 on #252536
-33:48-48 on #252536
-33:49-49 on #1c1c2b
-33:50-50 on #252536
-33:51-51 #6b635b on #252536 bold
-33:52-52 on #252536
-33:53-57 #5b5e73 on #252536
-33:58-58 on #252536
-33:59-59 on #1c1c2b
-33:60-60 on #252536
-33:61-61 #6b635b on #252536 bold
-33:62-62 on #252536
-33:63-68 #5b5e73 on #252536
-33:69-69 on #252536
-33:70-70 on #1c1c2b
-33:71-71 on #252536
-33:72-72 #6b635b on #252536 bold
-33:73-73 on #252536
-33:74-80 #5b5e73 on #252536
-33:81-81 on #252536
-33:82-82 on #1c1c2b
-33:83-83 on #252536
-33:84-84 #6b635b on #252536 bold
-33:85-85 on #252536
-33:86-89 #5b5e73 on #252536
-33:90-90 on #252536
-33:91-91 on #1c1c2b
-33:92-92 on #252536
-33:93-93 #6b635b on #252536 bold
-33:94-94 on #252536
-33:95-97 #5b5e73 on #252536
-33:98-98 on #252536
-33:99-99 on #1c1c2b
-33:100-100 on #252536
-33:101-101 #6b635b on #252536 bold
-33:102-102 on #252536
-33:103-106 #5b5e73 on #252536
-33:107-107 on #252536
-33:108-119 on #1c1c2b
+--- looks
+zffffziiizAlAjjjjAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzvvvzvvvvvvvzzvzvvvvvvzzvzvvvvvvz
+.....................b..................................................................................................
+..eeLL.M.MM.M..MMM.MMMM.MMMMMMMM.MM.MMM.MMMMM.MMMMMMMM.LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL.pppp.pp.p.ppp.LFQFLFGFLL.d..
+....L.s.sssss.y.I.IIIII.y.M.MMM.y.p.pp.............................................ppppppp.pppp.ppp.pppp.pppp.pppp.Lcc..
+wAwALEOEOOOOOOOOOEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEL.bb.
+wAABLyy.MMMM.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.mm.nnn.nn.nnnnn.nnnnnnnn.nnnnnn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmLg.b.
+....Ly.nnnnn..nnnn.nnnnnn.........................y.mDNNNNNNDNNNNNNNNDNNNNNDNNNNDNNNNDNNNDNNNNNNNDNNNNNNDNNNDDDDDDmL..b.
+....Ly...KKK...............................pppppp.y.m.............................................................mLbbb.
+....Ly.MMMM.MM..LLLLLLLLLL..p.pp.p................y.m.............................................................mL....
+....Ly.p.MMMMMMMMM.MMMM.MMMMMMM..ppppp.ppp.pppppp.y.m.HHHH.HHHHHHHHHHHHHHHHHHH.HHH.HHHHHH.........................mL.bb.
+....Ly............................................y.m.............................................................mLg.b.
+....Ly.p.MMMMMMMMM.MMMM.MMMMMMM..ppppp.ppp.ppp.pp.y.m.............................................................mL..b.
+....Ly............................................y.m.HHHHHH.HHHH.HHHHHHH.HH.HHHHH.HHHH.HHHHHHH...................mLbbb.
+....Ly.p.MMMM.MMMM..p.pppppppppp.ppppppp..........y.m.............................................................mL....
+....Ly............................................y.m.............................................................mL....
+....Ly.p.MMMM.MMM.MMMMMM..ppppppppp.pppp.pppp.p...y.m.HHHH.HHHHHHHHHHHHHHHHHHH.HHH.HHHHHH.........................mL....
+....Ly............................................y.m.............................................................mL....
+....LyFPFQQQQQQFQQQQQQQFFrrrrrFrrrrFrrrrFrrrFrrrrFy.m.............................................................mL....
+....LyFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFy.m.HHHHHH.HHHH.HHHHHHH.HH.HHHHH.HHHH.HHHHHHH...................mL....
+....Ly.nnnnn......................................y.m.............................................................mL....
+....Ly...t...................................pppp.y.m.............................................................mL....
+....Ly...t...................................pppp.y.m.HHHH.HHHHHHHHHHHHHHHHHHH.HHH.HHHHHH.........................mL....
+....Ly...t...................................pppp.y.m.............................................................mL....
+....Ly...I.HHHHHHHH..HHHH.HHHH.H.............pppp.y.m.............................................................mL....
+....Ly.nnnnnnn..n.................................y.m.HHHHHH.HHHH.HHHHHHH.HH.HHHHH.HHHH.HHHHHHH...................mL....
+....Ly............................................y.m.............................................................mL....
+....Lyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.p.pp.pppp.yy.mm.ppp.pppppp.pp..oooo..M..........M........mmmmmmmmmmmmmmmmmmmLhzkk
+....L..oooo.CxCxxxxxxxCxxxCxC..FQFJJJJJJF..pp..FQFFFFFFFFFFFFFFFFFFF..FQFFFFFFFFFFFFFFFF...........................Lzzzk
+....L..............................................................................................................Lvzzk
+....L..............................................................................................................Lvzzk
+....LEFQQQQQFFFFFFEFQFFFFFFEFQQQFFFFFFEFQFFFFFFFFEFQFFFFFFFFFEFQFFFFFFEFQFFFFFFEEEEEEEEqEqEqqqqqqEEqEqEqqqqqqEqqqqELvzzk
+....LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLkkkk
+..u.uuu.u.uuuuuuu....b..................................................................................................
+zAlllllAjjjjAzAlllllAjjjjAzAlAjjjjjjjAzAlAjjjjjjAzAlAjjjjjAzAlAjjjjjjAzAlAjjjjjjjAzAlAjjjjAzAlAjjjAzAlAjjjjAzzzzzzzzzzzz
+
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b4e74 on #1c1c2b bold
+g #5b5e73
+h #5b5e73 on #1c1c2b
+i #5b5e73 on #1c1c2b bold
+j #5b5e73 on #252536
+k #6b635b on #1c1c2b
+l #6b635b on #252536 bold
+m blue
+n blue bold
+o bold
+p dim
+q dim on panel
+r dim on surface
+s green
+t green bold
+u hover
+v hover on #1c1c2b
+w hover on #252536
+x ink on green bold
+y line
+z on #1c1c2b
+A on #252536
+B on #6b635b
+C on green
+D on note
+E on panel
+F on surface
+G on surface bold
+H red
+I red bold
+J red on surface bold
+K underlined
+L yellow
+M yellow bold
+N yellow on note bold
+O yellow on panel bold
+P yellow on surface
+Q yellow on surface bold

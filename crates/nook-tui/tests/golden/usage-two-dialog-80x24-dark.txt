@@ -22,305 +22,56 @@
       ╰─────────────────────────────────────────────────────────────────╯
 
   space keys   enter open   a approve   r reject     codex  ! limit until 10:10
---- styles
-0:0-0 on panel
-0:1-4 mauve on panel bold
-0:5-5 on panel
-0:6-8 on panel bold
-0:9-9 on panel
-0:10-10 on surface
-0:11-11 yellow on surface bold
-0:12-17 on surface
-0:18-34 on panel
-0:35-35 on yellow
-0:36-36 ink on yellow bold
-0:37-37 on yellow
-0:38-41 ink on yellow bold
-0:42-42 on yellow
-0:43-45 ink on yellow bold
-0:46-46 on yellow
-0:47-47 on panel
-0:48-50 dim on panel
-0:51-51 on panel
-0:52-58 dim on panel
-0:59-60 on panel
-0:61-61 dim on panel
-0:62-62 on panel
-0:63-68 dim on panel
-0:69-70 on panel
-0:71-71 dim on panel
-0:72-72 on panel
-0:73-78 dim on panel
-0:79-79 on panel
-1:1-5 yellow bold
-1:6-7 blue on panel
-1:8-8 on panel
-1:9-13 blue on panel bold
-1:14-14 on panel
-1:15-17 blue on panel bold
-1:18-18 on panel
-1:19-26 blue on panel bold
-1:27-27 on panel
-1:28-67 blue on panel
-1:68-68 on surface
-1:69-69 on surface bold
-1:70-70 on surface
-1:71-72 blue on panel
-2:0-0 on surface
-2:1-1 yellow on surface
-2:2-2 yellow on surface bold
-2:3-3 on surface
-2:4-5 dim on surface
-2:6-6 blue on panel
-2:7-7 on panel
-2:8-13 on panel bold
-2:14-14 on panel
-2:15-18 on panel bold
-2:19-56 on panel
-2:57-63 dim on panel
-2:64-64 on panel
-2:65-66 dim on panel
-2:67-67 on panel
-2:68-70 dim on panel
-2:71-71 on panel
-2:72-72 blue on panel
-2:73-74 yellow on surface
-2:75-75 on surface
-2:76-78 dim on surface
-2:79-79 on surface
-3:2-2 yellow bold
-3:4-5 dim
-3:6-6 blue on panel
-3:7-7 on panel
-3:8-8 blue on surface bold
-3:9-9 on surface
-3:10-10 green on surface
-3:11-20 on surface
-3:21-22 dim on surface
-3:23-26 on surface
-3:27-28 dim on surface
-3:29-29 on surface
-3:30-34 dim on surface
-3:35-39 on surface
-3:40-43 dim on surface
-3:44-46 on surface
-3:47-49 dim on surface
-3:50-50 on surface
-3:51-54 dim on surface
-3:55-70 on surface
-3:71-71 on panel
-3:72-72 blue on panel
-3:73-74 yellow
-3:76-78 dim
-4:2-2 yellow bold
-4:4-5 dim
-4:6-6 blue on panel
-4:7-31 on panel
-4:32-44 line on panel
-4:45-53 on panel
-4:54-58 dim on panel
-4:59-71 on panel
-4:72-72 blue on panel
-4:77-78 dim
-5:2-2 yellow bold
-5:4-5 dim
-5:6-6 blue on panel
-5:7-37 on panel
-5:38-44 line on panel
-5:45-53 on panel
-5:54-56 dim on panel
-5:57-57 on panel
-5:58-62 dim on panel
-5:63-71 on panel
-5:72-72 blue on panel
-5:73-74 yellow
-5:77-78 dim
-6:2-2 red bold
-6:4-5 dim
-6:6-6 blue on panel
-6:7-30 on panel
-6:31-44 line on panel
-6:45-53 on panel
-6:54-56 dim on panel
-6:57-57 on panel
-6:58-62 dim on panel
-6:63-71 on panel
-6:72-72 blue on panel
-6:76-78 dim
-7:2-2 red bold
-7:4-5 dim
-7:6-6 blue on panel
-7:7-30 on panel
-7:31-33 dim on panel
-7:34-71 on panel
-7:72-72 blue on panel
-7:77-78 dim
-8:1-5 blue bold
-8:6-6 blue on panel
-8:7-11 on panel
-8:12-12 dim on panel
-8:13-13 on panel
-8:14-16 dim on panel
-8:17-17 on panel
-8:18-19 dim on panel
-8:20-20 on panel
-8:21-27 dim on panel
-8:28-71 on panel
-8:72-72 blue on panel
-9:2-2 blue bold
-9:4-5 dim
-9:6-6 blue on panel
-9:7-71 on panel
-9:72-72 blue on panel
-9:77-78 dim
-10:2-2 blue bold
-10:4-5 dim
-10:6-6 blue on panel
-10:7-7 on panel
-10:8-12 on panel bold
-10:13-56 on panel
-10:57-63 dim on panel
-10:64-64 on panel
-10:65-66 dim on panel
-10:67-67 on panel
-10:68-70 dim on panel
-10:71-71 on panel
-10:72-72 blue on panel
-10:76-78 dim
-11:2-2 blue bold
-11:4-5 dim
-11:6-6 blue on panel
-11:7-9 on panel
-11:10-10 green on panel
-11:11-20 on panel
-11:21-21 yellow on panel bold
-11:22-22 on panel
-11:23-27 yellow on panel bold
-11:28-28 on panel
-11:29-33 yellow on panel bold
-11:34-34 on panel
-11:35-39 yellow on panel bold
-11:40-41 on panel
-11:42-45 dim on panel
-11:46-48 on panel
-11:49-51 dim on panel
-11:52-52 on panel
-11:53-56 dim on panel
-11:57-71 on panel
-11:72-72 blue on panel
-11:77-78 dim
-12:2-2 cyan bold
-12:4-5 dim
-12:6-6 blue on panel
-12:7-30 on panel
-12:31-44 yellow on panel
-12:45-45 on panel
-12:46-46 yellow on panel bold
-12:47-47 on panel
-12:48-51 yellow on panel bold
-12:52-53 on panel
-12:54-58 dim on panel
-12:59-71 on panel
-12:72-72 blue on panel
-12:77-78 dim
-13:1-5 dim bold
-13:6-6 blue on panel
-13:7-36 on panel
-13:37-44 line on panel
-13:45-53 on panel
-13:54-56 dim on panel
-13:57-57 on panel
-13:58-62 dim on panel
-13:63-71 on panel
-13:72-72 blue on panel
-14:2-2 dim bold
-14:4-5 dim
-14:6-6 blue on panel
-14:7-11 on panel
-14:12-12 dim on panel
-14:13-13 on panel
-14:14-16 dim on panel
-14:17-17 on panel
-14:18-19 dim on panel
-14:20-20 on panel
-14:21-27 dim on panel
-14:28-71 on panel
-14:72-72 blue on panel
-14:77-78 dim
-15:1-5 green bold
-15:6-6 blue on panel
-15:7-7 on panel
-15:8-9 yellow on panel bold
-15:10-10 on panel
-15:11-15 yellow on panel bold
-15:16-16 on panel
-15:17-18 yellow on panel bold
-15:19-19 on panel
-15:20-24 yellow on panel bold
-15:25-25 on panel
-15:26-28 yellow on panel bold
-15:29-29 on panel
-15:30-33 yellow on panel bold
-15:34-34 on panel
-15:35-39 yellow on panel bold
-15:40-40 on panel
-15:41-46 yellow on panel bold
-15:47-71 on panel
-15:72-72 blue on panel
-16:2-2 green bold
-16:4-5 dim
-16:6-6 blue on panel
-16:7-71 on panel
-16:72-72 blue on panel
-16:77-78 dim
-17:2-2 green bold
-17:4-5 dim
-17:6-6 blue on panel
-17:7-71 on panel
-17:72-72 blue on panel
-17:77-78 dim
-18:6-6 blue on panel
-18:7-71 on panel
-18:72-72 blue on panel
-19:6-6 blue on panel
-19:7-71 on panel
-19:72-72 blue on panel
-20:6-6 blue on panel
-20:7-7 on panel
-20:8-8 on surface
-20:9-9 yellow on surface bold
-20:10-20 on surface
-20:21-21 on panel
-20:22-22 on surface
-20:23-25 yellow on surface bold
-20:26-32 on surface
-20:33-71 on panel
-20:72-72 blue on panel
-21:6-72 blue on panel
-23:0-0 on panel
-23:1-1 on surface
-23:2-6 yellow on surface bold
-23:7-12 on surface
-23:13-13 on panel
-23:14-14 on surface
-23:15-19 yellow on surface bold
-23:20-25 on surface
-23:26-26 on panel
-23:27-27 on surface
-23:28-28 yellow on surface bold
-23:29-37 on surface
-23:38-38 on panel
-23:39-39 on surface
-23:40-40 yellow on surface bold
-23:41-48 on surface
-23:49-52 on panel
-23:53-57 dim on panel
-23:58-59 on panel
-23:60-60 yellow on panel bold
-23:61-61 on panel
-23:62-66 yellow on panel bold
-23:67-67 on panel
-23:68-72 yellow on panel bold
-23:73-73 on panel
-23:74-78 yellow on panel bold
-23:79-79 on panel
+--- looks
+poooopqqqprArrrrrrppppppppppppppppptmtmmmmtmmmtphhhphhhhhhhpphphhhhhhpphphhhhhhp
+.wwwwwbbpcccccpcccpccccccccpbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbrsrbb.......
+rzAriibpqqqqqqpqqqqpppppppppppppppppppppppppppppppppppppphhhhhhhphhphhhpbzzriiir
+..w.ffbpdrlrrrrrrrrrriirrrriiriiiiirrrrriiiirrriiiriiiirrrrrrrrrrrrrrrrpbvv.fff.
+..w.ffbpppppppppppppppppppppppppnnnnnnnnnnnnnppppppppphhhhhpppppppppppppb....ff.
+..w.ffbpppppppppppppppppppppppppppppppnnnnnnnppppppppphhhphhhhhpppppppppbvv..ff.
+..u.ffbppppppppppppppppppppppppnnnnnnnnnnnnnnppppppppphhhphhhhhpppppppppb...fff.
+..u.ffbpppppppppppppppppppppppphhhppppppppppppppppppppppppppppppppppppppb....ff.
+.aaaaabppppphphhhphhphhhhhhhppppppppppppppppppppppppppppppppppppppppppppb.......
+..a.ffbpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb....ff.
+..a.ffbpqqqqqpppppppppppppppppppppppppppppppppppppppppppphhhhhhhphhphhhpb...fff.
+..a.ffbpppkppppppppppypyyyyypyyyyypyyyyypphhhhppphhhphhhhpppppppppppppppb....ff.
+..e.ffbppppppppppppppppppppppppxxxxxxxxxxxxxxpypyyyypphhhhhpppppppppppppb....ff.
+.gggggbppppppppppppppppppppppppppppppnnnnnnnnppppppppphhhphhhhhpppppppppb.......
+..g.ffbppppphphhhphhphhhhhhhppppppppppppppppppppppppppppppppppppppppppppb....ff.
+.jjjjjbpyypyyyyypyypyyyyypyyypyyyypyyyyypyyyyyypppppppppppppppppppppppppb.......
+..j.ffbpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb....ff.
+..j.ffbpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb....ff.
+......bpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb.......
+......bpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb.......
+......bprArrrrrrrrrrrprAAArrrrrrrpppppppppppppppppppppppppppppppppppppppb.......
+......bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.......
+................................................................................
+prAAAAArrrrrrprAAAAArrrrrrprArrrrrrrrrprArrrrrrrrpppphhhhhppypyyyyypyyyyypyyyyyp
+
+a blue bold
+b blue on panel
+c blue on panel bold
+d blue on surface bold
+e cyan bold
+f dim
+g dim bold
+h dim on panel
+i dim on surface
+j green bold
+k green on panel
+l green on surface
+m ink on yellow bold
+n line on panel
+o mauve on panel bold
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t on yellow
+u red bold
+v yellow
+w yellow bold
+x yellow on panel
+y yellow on panel bold
+z yellow on surface
+A yellow on surface bold

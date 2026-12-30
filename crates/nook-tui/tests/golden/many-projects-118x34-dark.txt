@@ -32,246 +32,65 @@
   ↓ 3 more           │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
   space keys   enter open   i talk…   s stop   n new   o task
---- styles
-0:0-0 on panel
-0:1-4 mauve on panel bold
-0:5-5 on panel
-0:6-14 on panel bold
-0:15-15 on panel
-0:16-16 on surface
-0:17-17 yellow on surface bold
-0:18-23 on surface
-0:24-93 on panel
-0:94-94 dim on panel
-0:95-95 on panel
-0:96-99 dim on panel
-0:100-100 on panel
-0:101-103 dim on panel
-0:104-105 on panel
-0:106-108 dim on panel
-0:109-109 on panel
-0:110-116 dim on panel
-0:117-117 on panel
-1:21-21 line
-2:2-9 mauve bold
-2:21-21 line
-2:23-28 dim bold
-2:30-30 dim bold
-2:34-40 blue bold
-2:54-54 blue bold
-2:58-62 yellow bold
-2:64-66 yellow bold
-2:82-82 yellow bold
-2:86-90 green bold
-2:115-115 green bold
-3:21-21 line
-3:23-30 dim
-3:34-54 blue
-3:58-82 yellow
-3:86-115 green
-4:2-2 dim
-4:21-21 line
-4:33-34 blue on surface
-4:35-35 on surface
-4:36-36 blue on surface bold
-4:37-37 on surface
-4:38-38 dim on surface
-4:39-39 on surface
-4:40-49 blue on surface
-4:50-50 on surface
-4:51-52 dim on surface
-4:53-53 on surface
-4:54-55 blue on surface
-4:85-86 line
-4:88-88 green bold
-4:90-90 dim
-4:92-110 line
-4:112-113 dim
-4:115-116 line
-5:3-3 on yellow
-5:4-5 ink on yellow bold
-5:6-6 on yellow
-5:8-9 green
-5:21-21 line
-5:33-33 blue on surface
-5:34-34 on surface
-5:35-38 on surface bold
-5:39-39 on surface
-5:40-45 on surface bold
-5:46-46 on surface
-5:47-47 on surface bold
-5:48-54 on surface
-5:55-55 blue on surface
-5:85-85 line
-5:116-116 line
-6:21-21 line
-6:33-33 blue on surface
-6:34-34 on surface
-6:35-37 dim on surface
-6:38-38 on surface
-6:39-43 dim on surface
-6:44-44 on surface
-6:45-49 dim on surface
-6:50-54 on surface
-6:55-55 blue on surface
-6:85-85 line
-6:87-89 dim
-6:91-96 dim
-6:98-103 dim
-6:116-116 line
-7:2-2 dim
-7:21-21 line
-7:33-55 blue on surface
-7:85-85 line
-7:87-92 green
-7:94-99 green
-7:101-104 dim
-7:106-108 dim
-7:110-116 line
-8:4-5 blue
-8:8-9 green
-8:21-21 line
-9:21-21 line
-10:2-2 dim
-10:5-5 on reset
-10:7-7 on reset
-10:9-9 on reset
-10:11-11 on reset
-10:13-13 on reset
-10:15-15 on reset
-10:17-17 on reset
-10:19-19 on reset
-10:21-21 line
-11:4-5 blue
-11:8-9 green
-11:21-21 line
-12:21-21 line
-13:2-2 dim
-13:21-21 line
-14:3-3 on yellow
-14:4-5 ink on yellow bold
-14:6-6 on yellow
-14:8-9 green
-14:21-21 line
-15:21-21 line
-16:2-2 dim
-16:21-21 line
-17:4-5 blue
-17:8-9 green
-17:21-21 line
-18:21-21 line
-19:2-2 dim
-19:21-21 line
-20:4-5 blue
-20:8-9 green
-20:21-21 line
-21:21-21 line
-22:2-2 dim
-22:21-21 line
-23:3-3 on yellow
-23:4-5 ink on yellow bold
-23:6-6 on yellow
-23:8-9 green
-23:21-21 line
-24:21-21 line
-25:2-2 dim
-25:21-21 line
-26:4-5 blue
-26:8-9 green
-26:21-21 line
-26:22-23 blue on panel
-26:24-24 on panel
-26:25-28 blue on panel bold
-26:29-29 on panel
-26:30-30 blue on panel bold
-26:31-32 on panel
-26:33-36 blue on panel bold
-26:37-37 on panel
-26:38-43 blue on panel bold
-26:44-44 on panel
-26:45-45 blue on panel bold
-26:46-46 on panel
-26:47-117 blue on panel
-27:21-21 line
-27:22-22 blue on panel
-27:23-23 on panel
-27:24-26 dim on panel
-27:27-27 on panel
-27:28-32 dim on panel
-27:33-33 on panel
-27:34-38 dim on panel
-27:39-116 on panel
-27:117-117 blue on panel
-28:0-0 dim on surface
-28:1-1 on surface
-28:2-2 dim on surface
-28:3-3 on surface
-28:4-12 on surface bold
-28:13-20 on surface
-28:21-21 line
-28:22-22 blue on panel
-28:23-116 on panel
-28:117-117 blue on panel
-29:0-0 dim on surface
-29:1-3 on surface
-29:4-5 blue on surface
-29:6-7 on surface
-29:8-9 green on surface
-29:10-20 on surface
-29:21-21 line
-29:22-22 blue on panel
-29:23-116 on panel
-29:117-117 blue on panel
-30:21-21 line
-30:22-22 blue on panel
-30:23-23 on panel
-30:24-27 dim on panel
-30:28-28 on panel
-30:29-34 dim on panel
-30:35-35 on panel
-30:36-36 dim on panel
-30:37-37 on panel
-30:38-41 dim on panel
-30:42-42 on panel
-30:43-43 dim on panel
-30:44-44 on panel
-30:45-50 dim on panel
-30:51-51 on panel
-30:52-55 dim on panel
-30:56-116 on panel
-30:117-117 blue on panel
-31:2-2 dim
-31:4-4 dim
-31:6-9 dim
-31:21-21 line
-31:22-117 blue on panel
-32:2-2 dim
-32:4-6 dim
-32:8-8 dim
-32:10-16 dim
-32:21-21 line
-33:0-0 on panel
-33:1-1 on surface
-33:2-6 yellow on surface bold
-33:7-12 on surface
-33:13-13 on panel
-33:14-14 on surface
-33:15-19 yellow on surface bold
-33:20-25 on surface
-33:26-26 on panel
-33:27-27 on surface
-33:28-28 yellow on surface bold
-33:29-35 on surface
-33:36-36 on panel
-33:37-37 on surface
-33:38-38 yellow on surface bold
-33:39-44 on surface
-33:45-45 on panel
-33:46-46 on surface
-33:47-47 yellow on surface bold
-33:48-52 on surface
-33:53-53 on panel
-33:54-54 on surface
-33:55-55 yellow on surface bold
-33:56-61 on surface
-33:62-117 on panel
+--- looks
+rqqqqrsssssssssruzuuuuuurrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrririiiiriiirriiiriiiiiiir
+.....................o................................................................................................
+..pppppppp...........o.hhhhhh.h...bbbbbbb.............b...yyyyy.yyy...............y...lllll........................l..
+.....................o.gggggggg...aaaaaaaaaaaaaaaaaaaaa...xxxxxxxxxxxxxxxxxxxxxxxxx...kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk..
+..g..................o...........eeufujueeeeeeeeeeujjuee.............................oo.l.g.ooooooooooooooooooo.gg.oo.
+...wnnw.kk...........o...........euvvvvuvvvvvvuvuuuuuuue.............................o..............................o.
+.....................o...........eujjjujjjjjujjjjjuuuuue.............................o.ggg.gggggg.gggggg............o.
+..g..................o...........eeeeeeeeeeeeeeeeeeeeeee.............................o.kkkkkk.kkkkkk.gggg.ggg.ooooooo.
+....aa..kk...........o................................................................................................
+.....................o................................................................................................
+..g..t.t.t.t.t.t.t.t.o................................................................................................
+....aa..kk...........o................................................................................................
+.....................o................................................................................................
+..g..................o................................................................................................
+...wnnw.kk...........o................................................................................................
+.....................o................................................................................................
+..g..................o................................................................................................
+....aa..kk...........o................................................................................................
+.....................o................................................................................................
+..g..................o................................................................................................
+....aa..kk...........o................................................................................................
+.....................o................................................................................................
+..g..................o................................................................................................
+...wnnw.kk...........o................................................................................................
+.....................o................................................................................................
+..g..................o................................................................................................
+....aa..kk...........occrddddrdrrddddrddddddrdrccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+.....................ocriiiriiiiiriiiiirrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrc
+jujuvvvvvvvvvuuuuuuuuocrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrc
+juuueeuummuuuuuuuuuuuocrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrc
+.....................ocriiiiriiiiiiririiiiririiiiiiriiiirrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrc
+..g.g.gggg...........occcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+..g.ggg.g.ggggggg....o................................................................................................
+ruzzzzzuuuuuuruzzzzzuuuuuuruzuuuuuuuruzuuuuuuruzuuuuuruzuuuuuurrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+
+a blue
+b blue bold
+c blue on panel
+d blue on panel bold
+e blue on surface
+f blue on surface bold
+g dim
+h dim bold
+i dim on panel
+j dim on surface
+k green
+l green bold
+m green on surface
+n ink on yellow bold
+o line
+p mauve bold
+q mauve on panel bold
+r on panel
+s on panel bold
+t on reset
+u on surface
+v on surface bold
+w on yellow
+x yellow
+y yellow bold
+z yellow on surface bold

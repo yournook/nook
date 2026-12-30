@@ -120,7 +120,7 @@ pub(crate) fn limit_wait_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'sta
 
 #[test]
 fn a_task_at_its_limit_says_when_it_resumes_and_what_a_person_can_do() {
-    crate::golden::golden_screens(&crate::golden::ALL, limit_wait_screens);
+    crate::golden::golden_screens(limit_wait_screens);
 }
 
 const SIZE: (u16, u16) = (120, 34);

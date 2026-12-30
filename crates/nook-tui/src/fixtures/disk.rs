@@ -109,7 +109,7 @@ pub(crate) fn disk_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
 
 #[test]
 fn the_details_say_what_the_worktree_takes_on_the_disk() {
-    crate::golden::golden_screens(&crate::golden::TWO, disk_screens);
+    crate::golden::golden_screens(disk_screens);
 }
 
 #[test]

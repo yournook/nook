@@ -179,5 +179,5 @@ pub(crate) fn new_project_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'stati
 
 #[test]
 fn the_dialog_about_a_new_project_shows_its_file_and_then_the_trial_of_its_gates() {
-    crate::golden::golden_screens(&crate::golden::ALL, new_project_screens);
+    crate::golden::golden_screens(new_project_screens);
 }

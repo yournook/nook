@@ -105,7 +105,7 @@ pub(crate) fn conflicts_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static 
 /// #644, "Pictures in the tests at 80 and 120 columns"
 #[test]
 fn the_card_and_the_details_say_what_a_task_conflicts_with() {
-    crate::golden::golden_screens(&crate::golden::TWO, conflicts_screens);
+    crate::golden::golden_screens(conflicts_screens);
 }
 
 fn screen(app: &mut App) -> String {

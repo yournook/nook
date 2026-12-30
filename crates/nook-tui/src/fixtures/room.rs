@@ -61,7 +61,7 @@ fn tell_room(app: &mut App, no_room: Option<NoRoom>) {
 
 #[test]
 fn a_task_and_a_gate_say_that_they_wait_for_space_or_memory() {
-    crate::golden::golden_screens(&crate::golden::TWO, room_screens);
+    crate::golden::golden_screens(room_screens);
 }
 
 #[test]

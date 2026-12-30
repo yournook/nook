@@ -152,5 +152,5 @@ pub(crate) fn group_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static s
 
 #[test]
 fn a_group_is_in_the_list_has_a_board_of_its_own_and_is_changed_in_dialogs() {
-    crate::golden::golden_screens(&crate::golden::TWO, group_screens);
+    crate::golden::golden_screens(group_screens);
 }

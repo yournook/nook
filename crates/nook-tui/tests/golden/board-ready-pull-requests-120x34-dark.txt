@@ -32,286 +32,64 @@
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
   space keys   enter open   i talk…   s stop   X close PR   n new   o task
---- styles
-0:0-0 on panel
-0:1-4 mauve on panel bold
-0:5-5 on panel
-0:6-8 on panel bold
-0:9-9 on panel
-0:10-10 on surface
-0:11-11 yellow on surface bold
-0:12-17 on surface
-0:18-88 on panel
-0:89-95 dim on panel
-0:96-96 on panel
-0:97-101 dim on panel
-0:102-102 on panel
-0:103-105 dim on panel
-0:106-107 on panel
-0:108-110 dim on panel
-0:111-111 on panel
-0:112-118 dim on panel
-0:119-119 on panel
-1:21-21 line
-2:2-9 mauve bold
-2:21-21 line
-2:23-28 dim bold
-2:30-30 dim bold
-2:34-40 blue bold
-2:55-55 blue bold
-2:59-63 yellow bold
-2:65-67 yellow bold
-2:84-84 yellow bold
-2:88-92 green bold
-2:117-117 green bold
-3:21-21 line
-3:23-30 dim
-3:34-55 blue
-3:59-84 yellow
-3:88-117 green
-4:0-0 dim on surface
-4:1-1 on surface
-4:2-2 dim on surface
-4:3-3 on surface
-4:4-6 on surface bold
-4:7-20 on surface
-4:21-21 line
-4:33-34 blue on surface
-4:35-35 on surface
-4:36-36 blue on surface bold
-4:37-37 on surface
-4:38-39 dim on surface
-4:40-40 on surface
-4:41-41 blue on surface
-4:42-42 on surface
-4:43-45 dim on surface
-4:46-46 on surface
-4:47-47 dim on surface
-4:48-48 on surface
-4:49-50 blue on surface
-4:51-51 on surface
-4:52-53 dim on surface
-4:54-54 on surface
-4:55-56 blue on surface
-4:87-88 line
-4:90-90 green bold
-4:92-93 dim
-4:95-111 line
-4:113-115 dim
-4:117-118 line
-5:0-0 dim on surface
-5:1-3 on surface
-5:4-5 blue on surface
-5:6-7 on surface
-5:8-9 green on surface
-5:10-20 on surface
-5:21-21 line
-5:33-33 blue on surface
-5:34-34 on surface
-5:35-40 on surface bold
-5:41-41 on surface
-5:42-44 on surface bold
-5:45-45 on surface
-5:46-54 on surface bold
-5:55-55 on surface
-5:56-56 blue on surface
-5:87-87 line
-5:118-118 line
-6:21-21 line
-6:33-33 blue on surface
-6:34-34 on surface
-6:35-37 dim on surface
-6:38-38 on surface
-6:39-43 dim on surface
-6:44-44 on surface
-6:45-49 dim on surface
-6:50-55 on surface
-6:56-56 blue on surface
-6:87-87 line
-6:89-91 dim
-6:93-97 dim
-6:99-106 dim
-6:108-108 dim
-6:110-116 dim
-6:118-118 line
-7:21-21 line
-7:33-56 blue on surface
-7:87-87 line
-7:89-94 green
-7:96-101 green
-7:103-106 dim
-7:108-108 yellow
-7:109-110 yellow underlined
-7:112-115 yellow underlined
-7:117-118 line
-8:21-21 line
-9:21-21 line
-9:87-88 line
-9:90-90 green bold
-9:92-93 dim
-9:95-111 line
-9:113-115 dim
-9:117-118 line
-10:21-21 line
-10:87-87 line
-10:118-118 line
-11:21-21 line
-11:87-87 line
-11:89-89 dim
-11:91-96 dim
-11:98-104 dim
-11:106-110 dim
-11:112-113 dim
-11:115-116 dim
-11:118-118 line
-12:21-21 line
-12:87-87 line
-12:89-94 green
-12:96-101 green
-12:103-106 dim
-12:108-108 yellow
-12:109-110 yellow underlined
-12:112-115 yellow underlined
-12:117-118 line
-13:21-21 line
-14:21-21 line
-14:87-88 line
-14:90-90 green bold
-14:92-93 dim
-14:95-111 line
-14:113-115 dim
-14:117-118 line
-15:21-21 line
-15:87-87 line
-15:118-118 line
-16:21-21 line
-16:87-87 line
-16:89-89 dim
-16:91-96 dim
-16:98-104 dim
-16:106-110 dim
-16:118-118 line
-17:21-21 line
-17:87-87 line
-17:89-94 green
-17:96-101 green
-17:103-106 dim
-17:108-108 yellow
-17:109-110 yellow underlined
-17:112-115 yellow underlined
-17:117-118 line
-18:21-21 line
-19:21-21 line
-19:87-88 line
-19:90-90 green bold
-19:92-93 dim
-19:95-111 line
-19:113-115 dim
-19:117-118 line
-20:21-21 line
-20:87-87 line
-20:118-118 line
-21:21-21 line
-21:87-87 line
-21:89-89 dim
-21:91-95 dim
-21:97-99 dim
-21:101-106 dim
-21:118-118 line
-22:21-21 line
-22:87-87 line
-22:89-94 green
-22:96-101 green
-22:103-106 dim
-22:108-108 blue
-22:109-110 blue underlined
-22:112-115 blue underlined
-22:117-118 line
-23:21-21 line
-23:89-89 dim
-23:91-91 dim
-23:93-96 dim
-24:21-21 line
-25:21-21 line
-26:21-21 line
-26:22-23 blue on panel
-26:24-24 on panel
-26:25-28 blue on panel bold
-26:29-29 on panel
-26:30-31 blue on panel bold
-26:32-33 on panel
-26:34-39 blue on panel bold
-26:40-40 on panel
-26:41-43 blue on panel bold
-26:44-44 on panel
-26:45-52 blue on panel bold
-26:53-53 on panel
-26:54-57 blue on panel bold
-26:58-58 on panel
-26:59-119 blue on panel
-27:21-21 line
-27:22-22 blue on panel
-27:23-23 on panel
-27:24-26 dim on panel
-27:27-27 on panel
-27:28-32 dim on panel
-27:33-33 on panel
-27:34-38 dim on panel
-27:39-118 on panel
-27:119-119 blue on panel
-28:21-21 line
-28:22-22 blue on panel
-28:23-118 on panel
-28:119-119 blue on panel
-29:21-21 line
-29:22-22 blue on panel
-29:23-118 on panel
-29:119-119 blue on panel
-30:21-21 line
-30:22-22 blue on panel
-30:23-23 on panel
-30:24-29 dim on panel
-30:30-30 on panel
-30:31-33 dim on panel
-30:34-34 on panel
-30:35-42 dim on panel
-30:43-43 on panel
-30:44-47 dim on panel
-30:48-118 on panel
-30:119-119 blue on panel
-31:21-21 line
-31:22-119 blue on panel
-32:2-2 dim
-32:4-6 dim
-32:8-8 dim
-32:10-16 dim
-32:21-21 line
-33:0-0 on panel
-33:1-1 on surface
-33:2-6 yellow on surface bold
-33:7-12 on surface
-33:13-13 on panel
-33:14-14 on surface
-33:15-19 yellow on surface bold
-33:20-25 on surface
-33:26-26 on panel
-33:27-27 on surface
-33:28-28 yellow on surface bold
-33:29-35 on surface
-33:36-36 on panel
-33:37-37 on surface
-33:38-38 yellow on surface bold
-33:39-44 on surface
-33:45-45 on panel
-33:46-46 on surface
-33:47-47 yellow on surface bold
-33:48-57 on surface
-33:58-58 on panel
-33:59-59 on surface
-33:60-60 yellow on surface bold
-33:61-65 on surface
-33:66-66 on panel
-33:67-67 on surface
-33:68-68 yellow on surface bold
-33:69-74 on surface
-33:75-119 on panel
+--- looks
+rqqqqrsssrtxttttttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrjjjjjjjrjjjjjrjjjrrjjjrjjjjjjjr
+.....................o..................................................................................................
+..pppppppp...........o.iiiiii.i...bbbbbbb..............b...wwwww.www................w...mmmmm........................m..
+.....................o.hhhhhhhh...aaaaaaaaaaaaaaaaaaaaaa...vvvvvvvvvvvvvvvvvvvvvvvvvv...llllllllllllllllllllllllllllll..
+ktktuuutttttttttttttto...........eetftkktetkkktkteetkktee..............................oo.m.hh.ooooooooooooooooo.hhh.oo.
+kttteettnnttttttttttto...........etuuuuuutuuutuuuuuuuuute..............................o..............................o.
+.....................o...........etkkktkkkkktkkkkktttttte..............................o.hhh.hhhhh.hhhhhhhh.h.hhhhhhh.o.
+.....................o...........eeeeeeeeeeeeeeeeeeeeeeee..............................o.llllll.llllll.hhhh.vyy.yyyy.oo.
+.....................o..................................................................................................
+.....................o.................................................................oo.m.hh.ooooooooooooooooo.hhh.oo.
+.....................o.................................................................o..............................o.
+.....................o.................................................................o.h.hhhhhh.hhhhhhh.hhhhh.hh.hh.o.
+.....................o.................................................................o.llllll.llllll.hhhh.vyy.yyyy.oo.
+.....................o..................................................................................................
+.....................o.................................................................oo.m.hh.ooooooooooooooooo.hhh.oo.
+.....................o.................................................................o..............................o.
+.....................o.................................................................o.h.hhhhhh.hhhhhhh.hhhhh.......o.
+.....................o.................................................................o.llllll.llllll.hhhh.vyy.yyyy.oo.
+.....................o..................................................................................................
+.....................o.................................................................oo.m.hh.ooooooooooooooooo.hhh.oo.
+.....................o.................................................................o..............................o.
+.....................o.................................................................o.h.hhhhh.hhh.hhhhhh...........o.
+.....................o.................................................................o.llllll.llllll.hhhh.agg.gggg.oo.
+.....................o...................................................................h.h.hhhh.......................
+.....................o..................................................................................................
+.....................o..................................................................................................
+.....................occrddddrddrrddddddrdddrddddddddrddddrccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+.....................ocrjjjrjjjjjrjjjjjrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrc
+.....................ocrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrc
+.....................ocrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrc
+.....................ocrjjjjjjrjjjrjjjjjjjjrjjjjrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrc
+.....................occcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+..h.hhh.h.hhhhhhh....o..................................................................................................
+rtxxxxxttttttrtxxxxxttttttrtxtttttttrtxttttttrtxttttttttttrtxtttttrtxttttttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+
+a blue
+b blue bold
+c blue on panel
+d blue on panel bold
+e blue on surface
+f blue on surface bold
+g blue underlined
+h dim
+i dim bold
+j dim on panel
+k dim on surface
+l green
+m green bold
+n green on surface
+o line
+p mauve bold
+q mauve on panel bold
+r on panel
+s on panel bold
+t on surface
+u on surface bold
+v yellow
+w yellow bold
+x yellow on surface bold
+y yellow underlined

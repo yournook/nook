@@ -263,5 +263,5 @@ pub(crate) fn lead_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
 
 #[test]
 fn the_screens_of_a_lead_are_as_they_were_decided() {
-    crate::golden::golden_screens(&crate::golden::TWO, lead_screens);
+    crate::golden::golden_screens(lead_screens);
 }

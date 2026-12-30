@@ -192,7 +192,7 @@ pub(crate) fn sync_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
 
 #[test]
 fn the_board_the_list_and_the_text_look_as_they_are_drawn_here() {
-    crate::golden::golden_screens(&crate::golden::ALL, sync_screens);
+    crate::golden::golden_screens(sync_screens);
 }
 
 /// Tells how far the issues of the project with the space `number` are read, of which `waiting`

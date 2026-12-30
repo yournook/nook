@@ -46,5 +46,5 @@ pub(crate) fn made_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
 
 #[test]
 fn what_the_setup_made_is_in_the_details() {
-    crate::golden::golden_screens(&crate::golden::TWO, made_screens);
+    crate::golden::golden_screens(made_screens);
 }

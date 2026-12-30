@@ -244,11 +244,8 @@ pub(crate) fn look_at_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
 
 #[test]
 fn what_to_look_at_and_what_then_is_in_the_details() {
-    crate::golden::golden_screens(&crate::golden::ALL, look_at_screens);
+    crate::golden::golden_screens(look_at_screens);
     // One row less has no row of buttons.
-    for size in [(120, 25), (120, 26), (80, 25), (80, 26)] {
-        crate::golden::golden_of("look-at-some-seen", &["dark", "light"], size, || {
-            six_reasons(Scheme::Dark)
-        });
-    }
+    let sizes = [(120, 25), (120, 26), (80, 25), (80, 26)];
+    crate::golden::golden_of("look-at-some-seen", &sizes, |_| six_reasons(Scheme::Dark));
 }

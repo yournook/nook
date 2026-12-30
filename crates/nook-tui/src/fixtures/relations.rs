@@ -140,5 +140,5 @@ pub(crate) fn relations_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static 
 
 #[test]
 fn the_board_and_the_details_show_how_tasks_belong_together() {
-    crate::golden::golden_screens(&crate::golden::ALL, relations_screens);
+    crate::golden::golden_screens(relations_screens);
 }

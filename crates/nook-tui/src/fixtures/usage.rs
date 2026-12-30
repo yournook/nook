@@ -173,5 +173,5 @@ pub(crate) fn usage_of_two_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'s
 
 #[test]
 fn the_usage_of_two_kinds_is_side_by_side_or_that_of_the_one_that_needs_it_most() {
-    crate::golden::golden_screens(&crate::golden::ALL, usage_of_two_screens);
+    crate::golden::golden_screens(usage_of_two_screens);
 }

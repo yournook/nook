@@ -157,7 +157,7 @@ pub(crate) fn rerun_ci_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
 
 #[test]
 fn a_check_that_was_cut_off_is_told_from_one_that_failed_and_can_run_again() {
-    crate::golden::golden_screens(&crate::golden::TWO, rerun_ci_screens);
+    crate::golden::golden_screens(rerun_ci_screens);
 }
 
 /// The screen of `app` in 120 columns.

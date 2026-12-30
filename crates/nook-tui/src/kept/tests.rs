@@ -11,7 +11,7 @@ use crate::app::{App, Bottom, Update};
 use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::closed::Chosen;
 use crate::fixtures::*;
-use crate::golden::{TWO, golden_screens};
+use crate::golden::golden_screens;
 use crate::input::LETTER_HINT;
 use crate::parts::control;
 use crate::theme::Scheme;
@@ -817,7 +817,7 @@ fn what_was_on_the_whole_screen_is_not_written_into_other_text() {
 
 #[test]
 fn the_conversations_have_their_rows_and_a_window() {
-    golden_screens(&TWO, |scheme, size| {
+    golden_screens(|scheme, size| {
         let open = |keys: &str| {
             let mut app = shop_board(scheme, size);
             let leads = vec![

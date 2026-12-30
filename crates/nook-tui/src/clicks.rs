@@ -25,8 +25,9 @@ use crate::theme::{Depth, Scheme, Theme};
 /// A narrow list, the list, and the columns with the list of projects beside them.
 const SIZES: [(u16, u16); 3] = [(60, 24), (80, 24), (120, 34)];
 
-/// One symbol for each different thing that the mouse does. `.` is for nothing.
-const SYMBOLS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\
+/// One symbol for each different thing that the mouse does, or for each look in the golden
+/// files of the screens. `.` is for nothing.
+pub(crate) const SYMBOLS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\
                        !#$%&*+=?@^~<>()[]{}/|αβγδεζηθικλμνξοπρστυφχψωΓΔΘΛΞΠΣΦΨΩ";
 
 /// The name of a request, without what is in it.

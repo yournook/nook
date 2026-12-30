@@ -22,100 +22,42 @@
 
 
   space keys   enter open   f fix   i talk…   t resume   T retry   E add
---- styles
-0:0-0 on panel
-0:1-4 mauve on panel bold
-0:5-5 on panel
-0:6-8 on panel bold
-0:9-9 on panel
-0:10-10 on surface
-0:11-11 yellow on surface bold
-0:12-17 on surface
-0:18-38 on panel
-0:39-45 dim on panel
-0:46-46 on panel
-0:47-51 dim on panel
-0:52-52 on panel
-0:53-55 dim on panel
-0:56-57 on panel
-0:58-60 dim on panel
-0:61-61 on panel
-0:62-68 dim on panel
-0:69-70 on panel
-0:71-71 dim on panel
-0:72-72 on panel
-0:73-78 dim on panel
-0:79-79 on panel
-1:1-1 yellow bold
-1:3-6 yellow bold
-1:8-14 yellow bold
-1:16-18 yellow bold
-1:20-28 yellow bold
-1:30-37 yellow bold
-1:39-41 yellow bold
-1:43-48 yellow bold
-1:50-52 yellow bold
-1:54-57 yellow bold
-1:59-59 yellow bold
-1:61-66 yellow bold
-1:68-71 yellow bold
-1:73-78 yellow bold
-2:1-6 dim bold
-2:8-8 dim
-3:0-0 on surface
-3:1-1 red on surface
-3:2-2 red on surface bold
-3:3-3 on surface
-3:4-4 dim on surface
-3:5-7 on surface
-3:8-11 on surface bold
-3:12-12 on surface
-3:13-15 on surface bold
-3:16-16 on surface
-3:17-22 on surface bold
-3:23-23 on surface
-3:24-30 on surface bold
-3:31-41 on surface
-3:42-46 dim on surface
-3:47-47 on surface
-3:48-51 dim on surface
-3:52-52 on surface
-3:53-56 dim on surface
-3:57-57 on surface
-3:58-58 dim on surface
-3:59-59 on surface
-3:60-66 dim on surface
-3:67-67 on surface
-3:68-74 dim on surface
-3:75-75 on surface
-3:76-78 dim on surface
-3:79-79 on surface
-23:0-0 on panel
-23:1-1 on surface
-23:2-6 yellow on surface bold
-23:7-12 on surface
-23:13-13 on panel
-23:14-14 on surface
-23:15-19 yellow on surface bold
-23:20-25 on surface
-23:26-26 on panel
-23:27-27 on surface
-23:28-28 yellow on surface bold
-23:29-33 on surface
-23:34-34 on panel
-23:35-35 on surface
-23:36-36 yellow on surface bold
-23:37-43 on surface
-23:44-44 on panel
-23:45-45 on surface
-23:46-46 yellow on surface bold
-23:47-54 on surface
-23:55-55 on panel
-23:56-56 on surface
-23:57-57 yellow on surface bold
-23:58-64 on surface
-23:65-65 on panel
-23:66-66 on surface
-23:67-67 yellow on surface bold
-23:68-72 on surface
-23:73-79 on panel
+--- looks
+feeeefgggfhmhhhhhhfffffffffffffffffffffcccccccfcccccfcccffcccfcccccccffcfccccccf
+.l.llll.lllllll.lll.lllllllll.llllllll.lll.llllll.lll.llll.l.llllll.llll.llllll.
+.bbbbbb.a.......................................................................
+hjkhdhhhiiiihiiihiiiiiihiiiiiiihhhhhhhhhhhdddddhddddhddddhdhdddddddhdddddddhdddh
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+fhmmmmmhhhhhhfhmmmmmhhhhhhfhmhhhhhfhmhhhhhhhfhmhhhhhhhhfhmhhhhhhhfhmhhhhhfffffff
+
+a dim
+b dim bold
+c dim on panel
+d dim on surface
+e mauve on panel bold
+f on panel
+g on panel bold
+h on surface
+i on surface bold
+j red on surface
+k red on surface bold
+l yellow bold
+m yellow on surface bold

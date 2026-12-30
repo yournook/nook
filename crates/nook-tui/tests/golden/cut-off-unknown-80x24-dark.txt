@@ -22,256 +22,58 @@
  ┃  then  f fix   space keys   q close   tab next   i talk   c run CI again   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   i talk…   c run CI again   t resume
---- styles
-0:0-0 on #1c1c2b
-0:1-4 #5b4e74 on #1c1c2b bold
-0:5-5 on #1c1c2b
-0:6-8 #5b5e73 on #1c1c2b bold
-0:9-9 on #1c1c2b
-0:10-10 on #252536
-0:11-11 #6b635b on #252536 bold
-0:12-12 on #252536
-0:13-16 #5b5e73 on #252536
-0:17-17 on #252536
-0:18-34 on #1c1c2b
-0:35-35 on #6b635b
-0:36-36 #191927 on #6b635b bold
-0:37-37 on #6b635b
-0:38-41 #191927 on #6b635b bold
-0:42-42 on #6b635b
-0:43-45 #191927 on #6b635b bold
-0:46-46 on #6b635b
-0:47-47 on #1c1c2b
-0:48-50 hover on #1c1c2b
-0:51-51 on #1c1c2b
-0:52-58 hover on #1c1c2b
-0:59-60 on #1c1c2b
-0:61-61 hover on #1c1c2b
-0:62-62 on #1c1c2b
-0:63-68 hover on #1c1c2b
-0:69-70 on #1c1c2b
-0:71-71 hover on #1c1c2b
-0:72-72 on #1c1c2b
-0:73-78 hover on #1c1c2b
-0:79-79 on #1c1c2b
-1:1-2 yellow
-1:4-4 yellow bold
-1:6-7 yellow bold
-1:9-9 yellow bold
-1:12-17 yellow bold
-1:19-26 yellow bold
-1:28-32 yellow bold
-1:34-42 yellow bold
-1:44-54 yellow
-1:56-59 dim
-1:61-62 dim
-1:64-64 dim
-1:66-67 dim
-1:69-69 yellow
-1:70-70 on surface
-1:71-71 yellow on surface bold
-1:72-72 on surface
-1:73-73 yellow
-1:74-74 on surface
-1:75-75 on surface bold
-1:76-76 on surface
-1:77-78 yellow
-2:1-1 yellow
-2:3-3 green
-2:5-9 green
-2:11-11 line
-2:13-13 green
-2:15-19 green
-2:21-21 line
-2:23-23 dim
-2:25-27 dim
-2:29-29 line
-2:31-31 yellow bold
-2:33-34 yellow bold
-2:78-78 yellow
-3:1-1 yellow
-3:2-2 on panel
-3:3-3 yellow on panel bold
-3:4-4 on panel
-3:5-13 yellow on panel bold
-3:14-15 on panel
-3:16-17 on panel underlined
-3:18-18 on panel
-3:19-21 on panel underlined
-3:22-61 on panel
-3:62-62 on surface
-3:63-65 yellow on surface bold
-3:66-76 on surface
-3:77-77 on panel
-3:78-78 yellow
-4:1-3 yellow
-4:5-8 yellow bold
-4:10-78 yellow
-5:0-0 on #252536
-5:1-2 yellow
-5:4-8 blue bold
-5:11-14 blue bold
-5:16-21 blue bold
-5:77-78 yellow
-5:79-79 on #252536
-6:1-2 yellow
-6:6-8 underlined
-6:70-75 dim
-6:77-78 yellow
-7:1-2 yellow
-7:4-7 yellow bold
-7:9-10 yellow bold
-7:13-14 yellow
-7:17-17 dim
-7:19-20 dim
-7:22-22 dim
-7:77-78 yellow
-8:1-2 yellow
-8:3-3 on surface
-8:4-4 yellow on surface
-8:5-5 on surface
-8:6-7 yellow on surface bold
-8:8-8 on surface
-8:9-14 yellow on surface bold
-8:15-16 on surface
-8:17-20 dim on surface
-8:21-76 on surface
-8:77-78 yellow
-9:1-2 yellow
-9:3-76 on surface
-9:77-78 yellow
-10:1-2 yellow
-10:4-7 blue bold
-10:77-78 yellow
-11:1-2 yellow
-11:77-78 yellow
-12:1-65 yellow
-12:67-67 dim
-12:69-69 dim
-12:71-74 dim
-12:76-78 yellow
-13:1-1 yellow
-13:2-3 line
-13:5-8 blue bold | underlined
-13:10-16 blue bold | underlined
-13:18-20 blue bold | underlined
-13:22-77 line
-13:78-78 yellow
-14:1-1 yellow
-14:2-2 line
-14:3-3 on note
-14:4-5 yellow on note bold
-14:6-6 on note
-14:7-13 yellow on note bold
-14:14-14 on note
-14:15-18 yellow on note bold
-14:19-76 on note
-14:77-77 line
-14:78-78 yellow
-15:1-1 yellow
-15:2-2 line
-15:77-77 line
-15:78-78 yellow
-16:1-1 yellow
-16:2-2 line
-16:4-8 yellow
-16:10-16 yellow
-16:18-24 yellow
-16:26-29 yellow
-16:31-34 yellow
-16:77-77 line
-16:78-78 yellow
-17:1-1 yellow
-17:2-2 line
-17:11-15 underlined
-17:17-19 underlined
-17:77-77 line
-17:78-78 yellow
-18:1-1 yellow
-18:2-2 line
-18:77-77 line
-18:78-78 yellow
-19:1-1 yellow
-19:2-3 line
-19:5-7 dim
-19:9-14 dim
-19:16-17 dim
-19:20-23 bold
-19:26-26 yellow bold
-19:32-64 line
-19:66-68 dim
-19:70-71 dim
-19:73-74 dim
-19:76-77 line
-19:78-78 yellow
-20:1-1 yellow
-20:78-78 yellow
-21:1-1 yellow
-21:2-3 on panel
-21:4-7 on panel bold
-21:8-9 on panel
-21:10-10 yellow on panel bold
-21:11-16 on panel
-21:17-17 on surface
-21:18-22 yellow on surface bold
-21:23-28 on surface
-21:29-29 on panel
-21:30-30 on surface
-21:31-31 yellow on surface bold
-21:32-38 on surface
-21:39-39 on panel
-21:40-40 on surface
-21:41-43 yellow on surface bold
-21:44-49 on surface
-21:50-50 on panel
-21:51-51 on surface
-21:52-52 yellow on surface bold
-21:53-58 on surface
-21:59-59 on panel
-21:60-60 on surface
-21:61-61 yellow on surface bold
-21:62-75 on surface
-21:76-77 on panel
-21:78-78 yellow
-22:1-78 yellow
-23:0-0 on #1c1c2b
-23:1-1 on #252536
-23:2-6 #6b635b on #252536 bold
-23:7-7 on #252536
-23:8-11 #5b5e73 on #252536
-23:12-12 on #252536
-23:13-13 on #1c1c2b
-23:14-14 on #252536
-23:15-19 #6b635b on #252536 bold
-23:20-20 on #252536
-23:21-24 #5b5e73 on #252536
-23:25-25 on #252536
-23:26-26 on #1c1c2b
-23:27-27 on #252536
-23:28-28 #6b635b on #252536 bold
-23:29-29 on #252536
-23:30-32 #5b5e73 on #252536
-23:33-33 on #252536
-23:34-34 on #1c1c2b
-23:35-35 on #252536
-23:36-36 #6b635b on #252536 bold
-23:37-37 on #252536
-23:38-42 #5b5e73 on #252536
-23:43-43 on #252536
-23:44-44 on #1c1c2b
-23:45-45 on #252536
-23:46-46 #6b635b on #252536 bold
-23:47-47 on #252536
-23:48-50 #5b5e73 on #252536
-23:51-51 on #252536
-23:52-53 #5b5e73 on #252536
-23:54-54 on #252536
-23:55-59 #5b5e73 on #252536
-23:60-60 on #252536
-23:61-61 on #1c1c2b
-23:62-62 on #252536
-23:63-63 #6b635b on #252536 bold
-23:64-64 on #252536
-23:65-70 #5b5e73 on #252536
-23:71-71 on #252536
-23:72-79 on #1c1c2b
+--- looks
+nbbbbncccnoeoddddonnnnnnnnnnnnnnnnnpapaaaapaaapnlllnlllllllnnlnllllllnnlnlllllln
+.xx.y.yy.y..yyyyyy.yyyyyyyy.yyyyy.yyyyyyyyy.xxxxxxxxxxx.iiii.ii.i.ii.xuCuxuvuxx.
+.x.k.kkkkk.m.k.kkkkk.m.i.iii.m.y.yy...........................................x.
+.xrArAAAAAAAAArrttrtttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrruCCCuuuuuuuuuuurx.
+.xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+oxx.fffff..ffff.ffffff.......................................................xxo
+.xx...www.............................................................iiiiii.xx.
+.xx.yyyy.yy..xx..i.ii.i......................................................xx.
+.xxuBuCCuCCCCCCuujjjjuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuxx.
+.xxuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuxx.
+.xx.ffff.....................................................................xx.
+.xx..........................................................................xx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.i.i.iiii.xxx.
+.xmm.gggg.ggggggg.ggg.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmx.
+.xmqzzqzzzzzzzqzzzzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqmx.
+.xm..........................................................................mx.
+.xm.xxxxx.xxxxxxx.xxxxxxx.xxxx.xxxx..........................................mx.
+.xm........wwwww.www.........................................................mx.
+.xm..........................................................................mx.
+.xmm.iii.iiiiii.ii..hhhh..y.....mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.iii.ii.ii.mmx.
+.x............................................................................x.
+.xrrssssrrArrrrrruCCCCCuuuuuuruCuuuuuuuruCCCuuuuuuruCuuuuuuruCuuuuuuuuuuuuuurrx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+noeeeeeoddddonoeeeeeoddddonoeodddonoeodddddonoeodddoddodddddonoeoddddddonnnnnnnn
+
+a #191927 on #6b635b bold
+b #5b4e74 on #1c1c2b bold
+c #5b5e73 on #1c1c2b bold
+d #5b5e73 on #252536
+e #6b635b on #252536 bold
+f blue bold
+g blue bold | underlined
+h bold
+i dim
+j dim on surface
+k green
+l hover on #1c1c2b
+m line
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on note
+r on panel
+s on panel bold
+t on panel underlined
+u on surface
+v on surface bold
+w underlined
+x yellow
+y yellow bold
+z yellow on note bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

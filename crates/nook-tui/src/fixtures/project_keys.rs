@@ -35,7 +35,7 @@ pub(crate) fn project_key_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'st
 
 #[test]
 fn the_keys_and_the_help_name_ctrl_with_a_number_where_the_terminal_reports_it() {
-    crate::golden::golden_screens(&crate::golden::TWO, project_key_screens);
+    crate::golden::golden_screens(project_key_screens);
 }
 
 #[test]

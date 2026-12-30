@@ -66,7 +66,7 @@ pub(crate) fn stop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
 
 #[test]
 fn a_stopped_project_says_why_and_how_to_start_it_on_its_board_and_in_the_list() {
-    crate::golden::golden_screens(&crate::golden::ALL, stop_screens);
+    crate::golden::golden_screens(stop_screens);
 }
 
 /// The row of `app` in 80 columns that has `needle`.

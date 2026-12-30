@@ -22,148 +22,49 @@
 
 
   space keys   enter open   i talk…   C change   E edit   D drop   n new
---- styles
-0:0-0 on panel
-0:1-4 mauve on panel bold
-0:5-5 on panel
-0:6-8 on panel bold
-0:9-9 on panel
-0:10-10 on surface
-0:11-11 yellow on surface bold
-0:12-17 on surface
-0:18-34 on panel
-0:35-35 on yellow
-0:36-36 ink on yellow bold
-0:37-37 on yellow
-0:38-41 ink on yellow bold
-0:42-42 on yellow
-0:43-45 ink on yellow bold
-0:46-46 on yellow
-0:47-47 on panel
-0:48-50 dim on panel
-0:51-51 on panel
-0:52-58 dim on panel
-0:59-60 on panel
-0:61-61 dim on panel
-0:62-62 on panel
-0:63-68 dim on panel
-0:69-70 on panel
-0:71-71 dim on panel
-0:72-72 on panel
-0:73-78 dim on panel
-0:79-79 on panel
-1:1-5 yellow bold
-1:7-9 yellow bold
-1:11-11 dim
-2:2-2 red bold
-2:4-4 dim
-2:8-11 bold
-2:13-15 bold
-2:17-22 bold
-2:42-47 red
-2:49-54 red
-2:56-56 red
-2:58-58 red
-2:60-64 red
-2:66-68 red
-2:70-73 red
-2:77-78 dim
-3:1-7 blue bold
-3:9-9 dim
-4:2-2 blue bold
-4:4-4 dim
-4:42-44 dim
-4:46-50 dim
-4:52-56 dim
-4:58-58 dim
-4:60-60 dim
-4:62-65 dim
-4:73-78 blue bold
-5:1-6 dim bold
-5:8-8 dim
-6:0-0 on surface
-6:1-1 dim on surface
-6:2-2 dim on surface bold
-6:3-3 on surface
-6:4-4 dim on surface
-6:5-7 on surface
-6:8-11 on surface bold
-6:12-12 on surface
-6:13-15 on surface bold
-6:16-16 on surface
-6:17-24 on surface bold
-6:25-41 on surface
-6:42-46 dim on surface
-6:47-47 on surface
-6:48-51 dim on surface
-6:52-52 on surface
-6:53-53 dim on surface
-6:54-54 on surface
-6:55-55 dim on surface
-6:56-56 on surface
-6:57-62 dim on surface
-6:63-63 on surface
-6:64-64 dim on surface
-6:65-65 on surface
-6:66-66 dim on surface
-6:67-67 on surface
-6:68-72 dim on surface
-6:73-75 on surface
-6:76-78 dim on surface
-6:79-79 on surface
-7:2-2 dim bold
-7:4-4 dim
-7:42-46 dim
-7:48-51 dim
-7:53-53 dim
-7:74-78 blue bold
-8:2-2 dim bold
-8:4-4 dim
-8:42-46 dim
-8:48-51 dim
-8:53-53 dim
-8:55-55 dim
-8:57-59 dim
-8:76-78 dim
-9:2-2 dim bold
-9:4-4 dim
-9:42-45 dim
-9:47-47 dim
-9:49-54 dim
-9:76-78 dim
-10:2-2 dim bold
-10:4-4 dim
-10:6-6 line
-10:8-10 dim underlined
-10:42-46 dim
-10:48-49 dim
-10:76-78 dim
-23:0-0 on panel
-23:1-1 on surface
-23:2-6 yellow on surface bold
-23:7-12 on surface
-23:13-13 on panel
-23:14-14 on surface
-23:15-19 yellow on surface bold
-23:20-25 on surface
-23:26-26 on panel
-23:27-27 on surface
-23:28-28 yellow on surface bold
-23:29-35 on surface
-23:36-36 on panel
-23:37-37 on surface
-23:38-38 yellow on surface bold
-23:39-46 on surface
-23:47-47 on panel
-23:48-48 on surface
-23:49-49 yellow on surface bold
-23:50-55 on surface
-23:56-56 on panel
-23:57-57 on surface
-23:58-58 yellow on surface bold
-23:59-64 on surface
-23:65-65 on panel
-23:66-66 on surface
-23:67-67 yellow on surface bold
-23:68-72 on surface
-23:73-79 on panel
+--- looks
+lkkkklmmmlntnnnnnnlllllllllllllllllpipiiiipiiipleeeleeeeeeelleleeeeeelleleeeeeel
+.sssss.sss.c....................................................................
+..r.c...bbbb.bbb.bbbbbb...................qqqqqq.qqqqqq.q.q.qqqqq.qqq.qqqq...cc.
+.aaaaaaa.c......................................................................
+..a.c.....................................ccc.ccccc.ccccc.c.c.cccc.......aaaaaa.
+.dddddd.c.......................................................................
+nfgnfnnnoooonooonoooooooonnnnnnnnnnnnnnnnnfffffnffffnfnfnffffffnfnfnfffffnnnfffn
+..d.c.....................................ccccc.cccc.c....................aaaaa.
+..d.c.....................................ccccc.cccc.c.c.ccc................ccc.
+..d.c.....................................cccc.c.cccccc.....................ccc.
+..d.c.j.hhh...............................ccccc.cc..........................ccc.
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+lntttttnnnnnnlntttttnnnnnnlntnnnnnnnlntnnnnnnnnlntnnnnnnlntnnnnnnlntnnnnnlllllll
+
+a blue bold
+b bold
+c dim
+d dim bold
+e dim on panel
+f dim on surface
+g dim on surface bold
+h dim underlined
+i ink on yellow bold
+j line
+k mauve on panel bold
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r red bold
+s yellow bold
+t yellow on surface bold

@@ -89,7 +89,7 @@ pub(crate) fn prompt_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static 
 
 #[test]
 fn the_dialogs_say_what_happens_with_a_text() {
-    crate::golden::golden_screens(&crate::golden::ALL, prompt_screens);
+    crate::golden::golden_screens(prompt_screens);
 }
 
 const SIZE: (u16, u16) = (80, 24);

@@ -156,7 +156,7 @@ pub(crate) fn by_hand_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
 
 #[test]
 fn new_commits_are_on_the_card_in_the_details_and_in_the_dialog() {
-    crate::golden::golden_screens(&crate::golden::TWO, by_hand_screens);
+    crate::golden::golden_screens(by_hand_screens);
 }
 
 const SIZE: (u16, u16) = (120, 34);

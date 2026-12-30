@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use nook_test_support::{CountedIssue, FakeGitHub};
@@ -331,6 +331,29 @@ async fn tasks_in_a_project_that_has_left_the_group_count_for_the_limit() {
     assert_eq!(made(&it), [3], "it is the fifth");
 }
 
+#[tokio::test]
+async fn whether_there_is_room_again_does_not_depend_on_a_project_that_cannot_be_read() {
+    let (it, github, run) = adding_in_shop().await;
+    github.set_counted_issues(&issues(3..=8));
+    reads_with(&it, &run, Some("app"), None).await.unwrap();
+    let mut list = asked("call-1", &[3, 4, 5, 6, 7].map(|it| task(it, &[])), &[8]);
+    list.project_name = Some("app".to_owned());
+    list.left_out[0].no_room = true;
+    suggests(&it, &run, list).await.unwrap();
+    let left_of_app = async || {
+        let lead = it.lead.clone();
+        let looks = it.app.scheduler.blocking(move |this| {
+            this.without_room(&lead, 1, &app(), FromIssues::Add, &BTreeMap::new())
+        });
+        looks.await
+    };
+    let garbage = "this is no database, and long enough to be read";
+    fs::write(it.app.nook.database(&project("api")), garbage).unwrap();
+    assert_eq!(left_of_app().await.unwrap(), BTreeSet::from([8]));
+    fs::write(it.app.nook.database(&app()), garbage).unwrap();
+    left_of_app().await.unwrap_err();
+}
+
 /// docs/lead.md#what-it-may-do-without-being-asked
 #[tokio::test]
 async fn a_project_that_cannot_be_read_stops_only_what_depends_on_it() {
@@ -649,4 +672,18 @@ async fn nook_adds_nothing_of_a_list_that_the_person_asked_for_when_the_lead_lis
     assert_eq!(made(&it), [9]);
     let said = it.show().await.said.join("\n");
     assert!(said.contains("Task of 3"), "{said}");
+
+    // Whoever turns it off and on again lets go of what they were given to choose from.
+    lets(&it, FromIssues::Off).await;
+    lets(&it, FromIssues::Add).await;
+    it.ends_turn(&run).await;
+    exits(&it, &run).await;
+    it.app.scheduler.start_project(app()).await.unwrap();
+    let run = wakes(&it).await;
+    stops(&it, "app").await;
+    it.hears_nook(&run).await;
+    reads(&it, &run).await;
+    let third = asked("call-3", &[task(3, &[])], &[4, 5, 6, 7, 8]);
+    suggests(&it, &run, third).await.unwrap();
+    assert_eq!(made(&it), [9, 3]);
 }

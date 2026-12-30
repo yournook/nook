@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 
 use nook_test_support::{CountedIssue, FakeGitHub};
@@ -11,6 +12,7 @@ use super::*;
 use crate::lead::event::samples::sample_by_lead;
 use crate::lead::protocol::AskedSuggestion;
 use crate::project::group::ToGroup;
+use crate::scheduler::PlannedTask;
 use crate::task::{TaskId, TaskState, samples};
 
 /// A lead that may add tasks and that answers the message of Nook, in a project that starts none. It has
@@ -410,6 +412,38 @@ async fn an_issue_that_somebody_else_makes_a_task_of_meanwhile_gets_no_second_on
             "left out #5: it does not say when it is done"
         ]
     );
+}
+
+/// Its person has heard of it from that one only.
+#[tokio::test]
+async fn an_issue_that_another_lead_makes_a_task_of_meanwhile_is_left_out_with_that_reason() {
+    let (it, _github, run) = adding_in_shop().await;
+    is_near(&it, true);
+    let list = AskedSuggestion {
+        project_name: Some("app".to_owned()),
+        ..asked("call-1", &[task(3, &[])], &[4, 5, 6])
+    };
+    suggests(&it, &run, list).await.unwrap();
+    let by_other = ByLead {
+        lead: LeadKey::Project(app()),
+        label: "app".to_owned(),
+        conversation: 1,
+        call: "call-1".to_owned(),
+        by_itself: false,
+        reason: None,
+        reasons: BTreeMap::new(),
+    };
+    let makes = it.app.scheduler.blocking(move |this| {
+        let planned = PlannedTask {
+            issue: Some(3),
+            ..PlannedTask::default()
+        };
+        this.request_all_now(&app(), &[planned], false, None, Some(&by_other), false)
+    });
+    makes.await.unwrap();
+    is_near(&it, false);
+    looks(&it).await;
+    assert_eq!(did(&it).await[0], "left out #3: it is task 1 already");
 }
 
 /// docs/lead.md#what-it-may-do-without-being-asked

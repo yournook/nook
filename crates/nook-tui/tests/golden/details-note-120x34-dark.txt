@@ -2,10 +2,10 @@
                      │
   Pr┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃d
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ note of the agent ─────────────────────────────────────────╮┃…
-    ┃│ asked                                      │ │ The agent wrote this, and it can be wrong.                  │┃d
-    ┃│   Use the new logger in the mailer  claude │ │ A retry can hang in the mailer                              │┃
+▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ note of the agent ─────────────────────────────────────────╮┃… │
+    ┃│ asked                                      │ │ The agent wrote this, and it can be wrong.                  │┃  │
+    ┃│   Use the new logger in the mailer  claude │ │ A retry can hang in the mailer                              │┃──╯
     ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
     ┃│ ▸ note left                                │ │ If the server closes the connection while send() waits, the │┃
     ┃│   A retry can hang in the mailer           │ │ loop in src/mailer.rs never ends. I did not change it,      │┃
@@ -37,10 +37,10 @@ uggguuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
 .....................b..................................................................................................
 ..eeCC.D.DD.D..DDD.DDD.DDD.DDDDDD.DD.DDD.DDDDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.llll.ll.l.ll.CAHACABACC.d..
 ....C.n.nnnnn.t.n.nnnnn.t.D.DDD.t.l.ll.............................................lllllll.llll.lll.llll.llll.llll.Ccc..
-rvrvCzFzFFFFFFFFFzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzCp...
-rvvwCCC.DDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.tt.jjjj.jj.jjj.jjjjj.ttttttttttttttttttttttttttttttttttttttttttCf...
-....CC.jjjjj......................................C.tyEEEyEEEEEyEEEEEyEEEEEyEEEyEEyEEEyEEyEEEEEEyyyyyyyyyyyyyyyyyytCp...
-....CC.....................................llllll.C.t.............................................................tC....
+rvrvCzFzFFFFFFFFFzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzC.bb.
+rvvwCCC.DDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.tt.jjjj.jj.jjj.jjjjj.ttttttttttttttttttttttttttttttttttttttttttCf.b.
+....CC.jjjjj......................................C.tyEEEyEEEEEyEEEEEyEEEEEyEEEyEEyEEEyEEyEEEEEEyyyyyyyyyyyyyyyyyytC..b.
+....CC.....................................llllll.C.t.............................................................tCbbb.
 ....CC.DDDD.DD..CC..l.ll.l........................C.t.............................................................tC....
 ....CCAGAHHHHAHHHHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC.t.............................................................tC....
 ....CCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC.t.............................................................tC....

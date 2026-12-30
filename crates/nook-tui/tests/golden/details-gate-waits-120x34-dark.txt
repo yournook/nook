@@ -2,10 +2,10 @@
                      │
   Pr┏━ ·  Sort the results by date ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 2m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ · gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
-▌ 1 ┃ · the gates wait  mutants waits for task 19                                                   tab next task  ┃h
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃
-    ┃│ asked                                      │ │ Sort the results by date                                    │┃
-    ┃│ ▸ Sort the results by date          claude │ │                                                             │┃
+▌ 1 ┃ · the gates wait  mutants waits for task 19                                                   tab next task  ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃  │
+    ┃│ asked                                      │ │ Sort the results by date                                    │┃  │
+    ┃│ ▸ Sort the results by date          claude │ │                                                             │┃──╯
     ┃│ gates                                      │ │                                                             │┃
     ┃│   ✓ format                            2.3s │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
@@ -37,10 +37,10 @@ yfffyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 .....................b..................................................................................................
 ..eekk.l..llll.lll.lllllll.ll.llll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.nnnn.nn.n.nn.kDFDkDEDkk.d..
 ....k.r.rrrrr.x.n.nnnnn.x.n.nnn.x.n.nn.............................................nnnnn.nnnn.nn.nnnnnnnn.nn.nnnnn.kcc..
-vzvzkBmBmmmBmmmmmBmmmmBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBDFFFDDDDDDDDDDDBkt...
-vzzAkkk.llll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.xx.iiii.iii.iiiii.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxk....
-....kk.iiiii......................................k.x.............................................................xk....
-....kkDjDEEEEDEEEDEEEEEEEDEEDEEEEDDDDDDDDDDqqqqqqDk.x.............................................................xk....
+vzvzkBmBmmmBmmmmmBmmmmBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBDFFFDDDDDDDDDDDBk.bb.
+vzzAkkk.llll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.xx.iiii.iii.iiiii.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxk..b.
+....kk.iiiii......................................k.x.............................................................xk..b.
+....kkDjDEEEEDEEEDEEEEEEEDEEDEEEEDDDDDDDDDDqqqqqqDk.x.............................................................xkbbb.
 ....kk.iiiii......................................k.x.............................................................xk....
 ....kk...s...................................nnnn.k.x.............................................................xk....
 ....kk...s...................................nnnn.k.x.............................................................xk....

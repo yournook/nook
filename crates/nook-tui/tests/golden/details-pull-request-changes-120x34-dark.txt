@@ -1,16 +1,16 @@
  app                                                                                         6 need you  4 of 4 running
                      │
-  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓ 2
+  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                             f gives the review to the agent ┃──
-▌ 1 ┃ ? undecided  PR #40 changes requested                                                         tab next task  ┃h
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃…
-    ┃│ asked  from GitHub                         │ │ changes were requested on the pull request: by mika         │┃d
-    ┃│   #47 Delete accounts that were n…  claude │ │ Delete accounts never confirmed                             │┃
-    ┃│ look at  ━━  1 of 1                        │ │ changes requested, nook/12 into main, 1 commit              │┃d
-    ┃│ ▸ the review on PR #40  by mika            │ │ closes issue #47                                            │┃…
-    ┃│ gates                                      │ │                                                             │┃d
-    ┃│   ✓ test                              2.3s │ │ checks on GitHub  ✓ build  ✓ test                           │┃
-    ┃│   ✓ mutation                          2.3s │ │ review            changes requested by mika                 │┃
+▌ 1 ┃ ? undecided  PR #40 changes requested                                                         tab next task  ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
+    ┃│ asked  from GitHub                         │ │ changes were requested on the pull request: by mika         │┃  │
+    ┃│   #47 Delete accounts that were n…  claude │ │ Delete accounts never confirmed                             │┃──╯
+    ┃│ look at  ━━  1 of 1                        │ │ changes requested, nook/12 into main, 1 commit              │┃
+    ┃│ ▸ the review on PR #40  by mika            │ │ closes issue #47                                            │┃ ─╮
+    ┃│ gates                                      │ │                                                             │┃… │
+    ┃│   ✓ test                              2.3s │ │ checks on GitHub  ✓ build  ✓ test                           │┃  │
+    ┃│   ✓ mutation                          2.3s │ │ review            changes requested by mika                 │┃──╯
     ┃│ commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Delete accounts never confirmed  │ │ mika                                                        │┃
     ┃│ changes  2 files                           │ │   Two things before this can go in.                         │┃
@@ -35,17 +35,17 @@
 --- looks
 wgggwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaaaayaaaywrwrrwrwrrrrrrrw
 .....................b..................................................................................................
-..eeEE.F.FF.F..FFFFFF.FFFFFFFF.FFFFF.FFFFFFFFF.EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.llll.ll.l.lll.l.ll.ECJCECDCEE.d..
+..eeEE.F.FF.F..FFFFFF.FFFFFFFF.FFFFF.FFFFFFFFF.EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.llll.ll.l.ll.ECJCECDCEE.d..
 ....E.o.ooooo.u.o.ooooo.u.l.lll.u.F.FF.............................................l.lllll.lll.llllll.ll.lll.lllll.Ecc..
-sxsxEBHBHHHHHHHHHBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCJJJCCCCCCCCCCCBEq...
-sxxyEEE.FFFF.EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.uu.jjjj.jjjjjjj.jjj.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuEf...
-....EE.jjjjj..jjjj.jjjjjj.........................E.uAGGGGGGGAGGGGAGGGGGGGGGAGGAGGGAGGGGAGGGGGGGGAGGAGGGGAAAAAAAAAuEq...
-....EE.....................................llllll.E.u.............................................................uE....
-....EE.FFFF.FF..EE..l.ll.l........................E.u.EEEEEEE.EEEEEEEEEE.EEEEEEE.EEEE.EEEEE.E.EEEEEE..............uEq...
-....EECICJJJCJJJJJJCJJCJJCJJJCCnnCnnnnCCCCCCCCCCCCE.u.............................................................uEf...
-....EE.jjjjj......................................E.u.............................................................uEq...
-....EE...p...................................llll.E.u.............................................................uE....
-....EE...p...................................llll.E.u.EEEEEE............EEEEEEE.EEEEEEEEE.EE.EEEE.................uE....
+sxsxEBHBHHHHHHHHHBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCJJJCCCCCCCCCCCBE.bb.
+sxxyEEE.FFFF.EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.uu.jjjj.jjjjjjj.jjj.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuEf.b.
+....EE.jjjjj..jjjj.jjjjjj.........................E.uAGGGGGGGAGGGGAGGGGGGGGGAGGAGGGAGGGGAGGGGGGGGAGGAGGGGAAAAAAAAAuE..b.
+....EE.....................................llllll.E.u.............................................................uEbbb.
+....EE.FFFF.FF..EE..l.ll.l........................E.u.EEEEEEE.EEEEEEEEEE.EEEEEEE.EEEE.EEEEE.E.EEEEEE..............uE....
+....EECICJJJCJJJJJJCJJCJJCJJJCCnnCnnnnCCCCCCCCCCCCE.u.............................................................uE.bb.
+....EE.jjjjj......................................E.u.............................................................uEf.b.
+....EE...p...................................llll.E.u.............................................................uE..b.
+....EE...p...................................llll.E.u.EEEEEE............EEEEEEE.EEEEEEEEE.EE.EEEE.................uEbbb.
 ....EE.jjjjjjj..j.................................E.u.............................................................uE....
 ....EE............................................E.u.vvvv........................................................uE....
 ....EE.jjjjjjj..j.jjjjj...........................E.u.............................................................uE....

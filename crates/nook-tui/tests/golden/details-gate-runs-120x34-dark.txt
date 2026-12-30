@@ -2,10 +2,10 @@
                      │
   Pr┏━ ⠋  Replace the hand-written date parser ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 19 · 2m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
-▌ 1 ┃ ⠋ the gates run  gate 3 of 4: test                                                            tab next task  ┃h
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
-    ┃│ asked                                      │ │ the output in /logs/check-3.stdout                          │┃
-    ┃│   Replace the hand-written date p…  claude │ │                                                             │┃
+▌ 1 ┃ ⠋ the gates run  gate 3 of 4: test                                                            tab next task  ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃  │
+    ┃│ asked                                      │ │ the output in /logs/check-3.stdout                          │┃  │
+    ┃│   Replace the hand-written date p…  claude │ │                                                             │┃──╯
     ┃│ gates                                      │ │                                                             │┃
     ┃│   ✓ format                            2.3s │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
@@ -37,10 +37,10 @@ zfffzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 .....................b..................................................................................................
 ..eell.m..mmmmmmm.mmm.mmmmmmmmmmmm.mmmm.mmmmmm.lllllllllllllllllllllllllllllllllllllllllllll.oooo.oo.o.oo.lEGElEFEll.d..
 ....l.s.sssss.y.i.iiiii.y.o.ooo.y.o.oo.............................................ooooo.oooo.oo.oooooooo.oo.ooooo.lcc..
-wAwAlCnCnnnCnnnnnCnnnCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEGGGEEEEEEEEEEEClu...
-wAABlll.mmmm.llllllllllllllllllllllllllllllllllllll.yy.iii.ii.iiiii.iiiiiiii.iiiiii.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyl....
-....ll.iiiii......................................l.y.............................................................yl....
-....ll.....................................oooooo.l.y.............................................................yl....
+wAwAlCnCnnnCnnnnnCnnnCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEGGGEEEEEEEEEEECl.bb.
+wAABlll.mmmm.llllllllllllllllllllllllllllllllllllll.yy.iii.ii.iiiii.iiiiiiii.iiiiii.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyl..b.
+....ll.iiiii......................................l.y.............................................................yl..b.
+....ll.....................................oooooo.l.y.............................................................ylbbb.
 ....ll.iiiii......................................l.y.............................................................yl....
 ....ll...t...................................oooo.l.y.............................................................yl....
 ....ll...t...................................oooo.l.y.............................................................yl....

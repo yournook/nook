@@ -1,10 +1,10 @@
  app                                                 6 need you  4 of 4 running
                      │
-  Projects           │ing to the login e… Specs are approved by humans +4   12m
+  Projects           │limiting to the lo… Specs are approved by humans +4   12m
                      │ API client from t… lint: passed before, exit code 1… 50m
-▌ 1 app              │when the config fi… the task changed nothing           1h
-▌   ?6  ▸4  ·1  ✓2   │s never confirmed   high risk: deletes data            2h
-                     │tomer list as CSV   test: exit code 101               25m
+▌ 1 app              │rash when the conf… the task changed nothing           1h
+▌   ?6  ▸4  ·1  ✓2   │counts never confi… high risk: deletes data            2h
+                     │e customer list as… test: exit code 101               25m
  ●2 api              │oads to a backgrou… agent: exit code 1                 1h
   ╭─ Stop app ─────────────────────────────────────────────────────────── ✕ ─╮
   │ No agent and no gate starts in it until you start it again. A step that  │s
@@ -25,11 +25,11 @@
 --- looks
 lmmmllllllllllllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplglgglglgggggggl
 lllllllllllllllllllllr..........................................................
-llkkkkkkkklllllllllllrccc.cc.ccc.ccccc.cc.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
+llkkkkkkkklllllllllllrcccccccc.cc.ccc.ccc.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
 lllllllllllllllllllllr.ccc.cccccc.cccc.cc.eeeee.eeeeee.eeeeeee.eeee.eeee.ee.aaa.
-snhnooonnnnnnnnnnnnnnrcccc.ccc.cccccc.ccc.eee.eeee.eeeeeee.eeeeeee...........aa.
-snnpjjpnffnnhhnniinnnrc.ccccc.ccccccccc...eeee.eeeee.eeeeeee.eeee............aa.
-lllllllllllllllllllllrccccc.cccc.cc.ccc...ddddd.dddd.dddd.ddd...............aaa.
+snhnooonnnnnnnnnnnnnnrcccc.cccc.ccc.ccccc.eee.eeee.eeeeeee.eeeeeee...........aa.
+snnpjjpnffnnhhnniinnnrcccccc.ccccc.cccccc.eeee.eeeee.eeeeeee.eeee............aa.
+lllllllllllllllllllllrc.cccccccc.cccc.ccc.ddddd.dddd.dddd.ddd...............aaa.
 lrgllllllllllllllllllrcccc.cc.c.ccccccccc.dddddd.dddd.dddd.d.................aa.
 llqqlrrrrlrrrlqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnonqq..
 llqllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllqa.

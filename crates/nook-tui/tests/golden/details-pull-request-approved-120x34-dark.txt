@@ -1,21 +1,21 @@
  app                                                                                         5 need you  4 of 4 running
                      │
-  Pr┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓ 3
+  Pr┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 3
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                                                                 m merges it ┃──
-▌ 1 ┃ ✓ ready  PR #40 ✓ ready to merge                                                              tab next task  ┃h ┓
+▌ 1 ┃ ✓ ready  PR #40 ✓ ready to merge                                                              tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… ┃
-    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  ┛
-    ┃│   #47 Delete accounts that were n…  claude │ │ ✓ ready to merge, nook/12 into main, 1 commit               │┃
-    ┃│ pull request                               │ │ closes issue #47                                            │┃h
-    ┃│ ▸ #40 Delete accounts never confirmed      │ │                                                             │┃…
-    ┃│ gates                                      │ │ checks on GitHub  none                                      │┃d
-    ┃│   ✓ test                              2.3s │ │ review            approved by mika                          │┃
-    ┃│   ✓ mutation                          2.3s │ │                                                             │┃d
-    ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃…
-    ┃│   ccccccc Delete accounts never confirmed  │ │ pushed  c0de                                                │┃d
-    ┃│ changes  2 files                           │ │                                                             │┃
-    ┃│   src/export.ts                      +4 -1 │ │                                                             │┃
-    ┃│   src/main.ts                        +1 -0 │ │                                                             │┃
+    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  ┃
+    ┃│   #47 Delete accounts that were n…  claude │ │ ✓ ready to merge, nook/12 into main, 1 commit               │┃━━┛
+    ┃│ pull request                               │ │ closes issue #47                                            │┃
+    ┃│ ▸ #40 Delete accounts never confirmed      │ │                                                             │┃ ─╮
+    ┃│ gates                                      │ │ checks on GitHub  none                                      │┃… │
+    ┃│   ✓ test                              2.3s │ │ review            approved by mika                          │┃  │
+    ┃│   ✓ mutation                          2.3s │ │                                                             │┃──╯
+    ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃
+    ┃│   ccccccc Delete accounts never confirmed  │ │ pushed  c0de                                                │┃ ─╮
+    ┃│ changes  2 files                           │ │                                                             │┃… │
+    ┃│   src/export.ts                      +4 -1 │ │                                                             │┃  │
+    ┃│   src/main.ts                        +1 -0 │ │                                                             │┃──╯
     ┃│ more                                       │ │                                                             │┃
     ┃│   logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -35,22 +35,22 @@
 --- looks
 yhhhyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAytyttytyttttttty
 .....................b..................................................................................................
-..ffpp.q..qqqqqq.qqqqqqqq.qqqqq.qqqqqqqqq.pppppppppppppppppppppppppppppppppppppppppppp.nnnn.nn.n.nnn.n.nn.pEGEpEFEpp.d..
+..ffpp.q..qqqqqq.qqqqqqqq.qqqqq.qqqqqqqqq.pppppppppppppppppppppppppppppppppppppppppppppppppp.nnnn.nn.n.nn.pEGEpEFEpp.d..
 ....p.p.ppppp.x.p.ppppp.x.n.nnn.x.p.pp.................................................................n.nnnnnn.nn.pcc..
-uzuzpDrDrrrrrDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDEGGGEEEEEEEEEEEDpuze.
+uzuzpDrDrrrrrDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDEGGGEEEEEEEEEEEDpzee.
 uzzAppp.qqqq.pppppppppppppppppppppppppppppppppppppp.xx.llll.lllllll.lll.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpjze.
 ....pp.lllll..llll.llllll.........................p.x.............................................................xpzze.
-....pp.....................................nnnnnn.p.x.............................................................xp....
-....pp.llll.lllllll...............................p.x.............................................................xps...
-....ppEmEFFFEFFFFFFEFFFFFFFFEFFFFFEFFFFFFFFFEEEEEEp.x.............................................................xpg...
-....pp.lllll......................................p.x.............................................................xps...
-....pp...q...................................nnnn.p.x.............................................................xp....
-....pp...q...................................nnnn.p.x.............................................................xps...
-....pp.lllllll..l.................................p.x.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.....................xpg...
-....pp............................................p.x.nnnnnn..nnnn................................................xps...
-....pp.lllllll..l.lllll...........................p.x.............................................................xp....
-....pp......................................nn.nn.p.x.............................................................xp....
-....pp......................................nn.nn.p.x.............................................................xp....
+....pp.....................................nnnnnn.p.x.............................................................xpeee.
+....pp.llll.lllllll...............................p.x.............................................................xp....
+....ppEmEFFFEFFFFFFEFFFFFFFFEFFFFFEFFFFFFFFFEEEEEEp.x.............................................................xp.bb.
+....pp.lllll......................................p.x.............................................................xpg.b.
+....pp...q...................................nnnn.p.x.............................................................xp..b.
+....pp...q...................................nnnn.p.x.............................................................xpbbb.
+....pp.lllllll..l.................................p.x.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.....................xp....
+....pp............................................p.x.nnnnnn..nnnn................................................xp.bb.
+....pp.lllllll..l.lllll...........................p.x.............................................................xpg.b.
+....pp......................................nn.nn.p.x.............................................................xp..b.
+....pp......................................nn.nn.p.x.............................................................xpbbb.
 ....pp.llll.......................................p.x.............................................................xp....
 ....pp............................................p.x.............................................................xp....
 ....pp............................................p.x.............................................................xp....

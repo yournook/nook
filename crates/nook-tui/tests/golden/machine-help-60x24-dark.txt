@@ -3,7 +3,7 @@
  ▌│ The columns            │ gate        A command in    │m
   │ The projects           │             nook.toml that  │m
   │ Groups of projects     │             judges a        │h
-  │ The steps of a task    │             change, such as │h
+  │ The line on a card     │             change, such as │h
   │ Gates                  │             the tests.      │m
   │ Approve, reject, drop  │ on_fail     What happens if │h
  W│ Talking to the agent   │             it does not     │

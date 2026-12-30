@@ -1,16 +1,16 @@
  api                                                                                         2 need you  1 of 4 running
                      │ ■ Nook stopped the project: while task 3 ran, hooks/pre-com…. ctrl+p and then s starts it again.
-  Projects           │ Queued 0   Working              1   Needs you                          2   Ready              1
-                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-  1 app ■            │             ⠋ 3              20s   ┏ ? 1                            10m ┓   ✓ 4             1h
-    stopped 07:12    │             Task number 3          ┃ Task number 1                      ┃   Task number 4
-    ?6  ▸4  ·1  ✓2   │             the agent works        ┗ the task changed nothing           ┛   all checks passed
-                     │
-▌ 2 api ■            │                                      ✗ 2                             5m
-▌   stopped Jan 14   │                                      Task number 2
-▌   ?2  ▸1  ✓1       │                                      test: exit code 101
-                     │
-  3 website          │
+  Projects           │ Queued 0   Working              1   Needs you                2   Ready                        1
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+  1 app ■            │           ╭─ ⠋ 3 ────────── 20s ─╮ ┏━ ? 1 ━━━━━━━━━━━━━━ 10m ━┓ ╭─ ✓ 4 ─────────────────── 1h ─╮
+    stopped 07:12    │           │ Task number 3        │ ┃ Task number 1            ┃ │ Task number 4                │
+    ?6  ▸4  ·1  ✓2   │           │ the agent works      │ ┃ the task changed nothing ┃ │ all checks passed            │
+                     │           ╰──────────────────────╯ ┗ ✓agent ✓gates ?you ·PR ━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
+▌ 2 api ■            │
+▌   stopped Jan 14   │                                    ╭─ ✗ 2 ─────────────── 5m ─╮
+▌   ?2  ▸1  ✓1       │                                    │ Task number 2            │
+                     │                                    │ test: exit code 101      │
+  3 website          │                                    ╰ ✓agent ✗gates ?you ·PR ──╯
     ✓1               │
                      │
   4 docs ■           │
@@ -35,17 +35,17 @@
 --- looks
 opppooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooslsllllslllsogoggogogggggggo
 .....................m.w.wwww.wwwwwww.www.wwwwwwww.wwwww.wwww.w.wwww.wwwwwwwwwwwwwww.wwwwww.www.wwww.w.wwwwww.ww.wwwwww.
-..nnnnnnnn...........m.ffffff.f...bbbbbbb..............b...wwwww.www..........................w...jjjjj..............j..
-.....................m.eeeeeeee...aaaaaaaaaaaaaaaaaaaaaa...vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv...iiiiiiiiiiiiiiiiiiii..
-..e.....w............m.............b.e..............eee...xqyqhqqqqqqqqqqqqqqqqqqqqqqqqqqqqhhhqx...j.e.............ee...
-....vvvvvvv.vvvvv....m....................................xqrrrrqrrrrrrqrqqqqqqqqqqqqqqqqqqqqqqx........................
-...slls.aa..ee..ii...m.............eee.eeeee.eeeee........xqxxxqxxxxqxxxxxxxqxxxxxxxqqqqqqqqqqqx...eee.eeeeee.eeeeee....
-.....................m..................................................................................................
-hqhqrrrqyqqqqqqqqqqqqm......................................u.e.............................ee..........................
-hqqqxxxxxxxqxxxqxxqqqm......................................dddd.dddddd.d...............................................
-hqqsllsqccqqkkqqqqqqqm......................................ttttt.tttt.tttt.ttt.........................................
-.....................m..................................................................................................
-..e..................m..................................................................................................
+..nnnnnnnn...........m.ffffff.f...bbbbbbb..............b...wwwww.www................w...jjjjj........................j..
+.....................m.eeeeeeee...aaaaaaaaaaaaaaaaaaaaaa...vvvvvvvvvvvvvvvvvvvvvvvvvv...iiiiiiiiiiiiiiiiiiiiiiiiiiiiii..
+..e.....w............m...........mm.b.e.mmmmmmmmmm.eee.mm.xxqyqhqxxxxxxxxxxxxxxqhhhqxx.mm.j.e.mmmmmmmmmmmmmmmmmmm.ee.mm.
+....vvvvvvv.vvvvv....m...........m......................m.xqrrrrqrrrrrrqrqqqqqqqqqqqqx.m..............................m.
+...slls.aa..ee..ii...m...........m.eee.eeeee.eeeee......m.xqxxxqxxxxqxxxxxxxqxxxxxxxqx.m.eee.eeeeee.eeeeee............m.
+.....................m...........mmmmmmmmmmmmmmmmmmmmmmmm.xqkkkkkkqkkkkkkqyyyyqhhhqxxx.m.iiiiii.iiiiii.eeee.eee.mmmmmmm.
+hqhqrrrqyqqqqqqqqqqqqm..................................................................................................
+hqqqxxxxxxxqxxxqxxqqqm....................................tt.u.e.ttttttttttttttt.ee.tt..................................
+hqqsllsqccqqkkqqqqqqqm....................................t.dddd.dddddd.d............t..................................
+.....................m....................................t.ttttt.tttt.tttt.ttt......t..................................
+..e..................m....................................t.iiiiii.uuuuuu.wwww.eee.ttt..................................
 ....ii...............m..................................................................................................
 .....................m..................................................................................................
 ..e......w...........m..................................................................................................

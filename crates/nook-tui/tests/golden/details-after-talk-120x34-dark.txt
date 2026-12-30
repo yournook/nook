@@ -2,15 +2,15 @@
                      │
   Pr┏━ ✓  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✗ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  approved by you                                                                      tab next task  ┃m ┓
+▌ 1 ┃ ✓ ready  approved by you                                                                      tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ Task number 18                                              │┃… ┛
-    ┃│ ▸ Task number 18                    claude │ │ with a second line                                          │┃
-    ┃│ why it needed you                          │ │                                                             │┃h
-    ┃│ ● protected file changed  The tests are p… │ │                                                             │┃
-    ┃│   tests/login.rs                           │ │                                                             │┃
-    ┃│ ● high risk  Signing in                    │ │                                                             │┃
-    ┃│   …ver/src/authentication/session/login.rs │ │                                                             │┃
+    ┃│ asked                                      │ │ Task number 18                                              │┃… ┃
+    ┃│ ▸ Task number 18                    claude │ │ with a second line                                          │┃━━┛
+    ┃│ why it needed you                          │ │                                                             │┃
+    ┃│ ● protected file changed  The tests are p… │ │                                                             │┃ ─╮
+    ┃│   tests/login.rs                           │ │                                                             │┃  │
+    ┃│ ● high risk  Signing in                    │ │                                                             │┃  │
+    ┃│   …ver/src/authentication/session/login.rs │ │                                                             │┃──╯
     ┃│ ● gate not passed  lint: exit code 1       │ │                                                             │┃
     ┃│   lint                                     │ │                                                             │┃
     ┃│ ● no gate  The task has no gate            │ │                                                             │┃
@@ -37,15 +37,15 @@ xgggxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 .....................b..................................................................................................
 ..ffoo.p..pppp.pppppp.pp.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.llll.ll.l.lll.oDJDoDEDoo.d..
 ....o.o.ooooo.w.G.GGGGG.w.l.lll.w.l.ll........................................................lllll.l.llll.lllllll.occ..
-tytyoCqCqqqqqCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCDJJJDDDDDDDDDDDCotye.
+tytyoCqCqqqqqCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCDJJJDDDDDDDDDDDCoyee.
 tyyzooo.pppp.oooooooooooooooooooooooooooooooooooooo.ww.jjjj.jjj.jjjjj.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwoyye.
 ....oo.jjjjj......................................o.w.............................................................wotye.
-....ooDkDEEEEDEEEEEEDEEDDDDDDDDDDDDDDDDDDDDnnnnnnDo.w.............................................................wo....
-....oo.III.II.IIIIII.III..........................o.w.............................................................wor...
-....oo.H.IIIIIIIII.IIII.IIIIIII..lll.lllll.lll.ll.o.w.............................................................wo....
-....oo............................................o.w.............................................................wo....
-....oo.H.IIII.IIII..lllllll.ll....................o.w.............................................................wo....
-....oo............................................o.w.............................................................wo....
+....ooDkDEEEEDEEEEEEDEEDDDDDDDDDDDDDDDDDDDDnnnnnnDo.w.............................................................woeee.
+....oo.III.II.IIIIII.III..........................o.w.............................................................wo....
+....oo.H.IIIIIIIII.IIII.IIIIIII..lll.lllll.lll.ll.o.w.............................................................wo.bb.
+....oo............................................o.w.............................................................wo..b.
+....oo.H.IIII.IIII..lllllll.ll....................o.w.............................................................wo..b.
+....oo............................................o.w.............................................................wobbb.
 ....oo.H.IIII.III.IIIIII..lllll.llll.llll.l.......o.w.............................................................wo....
 ....oo............................................o.w.............................................................wo....
 ....oo.H.II.IIII..lll.llll.lll.ll.llll............o.w.............................................................wo....

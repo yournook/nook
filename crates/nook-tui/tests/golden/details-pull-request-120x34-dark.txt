@@ -2,15 +2,15 @@
                      │
   Pr┏━ ✓  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                                                     it cannot be merged yet ┃──
-▌ 1 ┃ ✓ ready  PR #40 ▸ waits for GitHub                                                            tab next task  ┃m ┓
+▌ 1 ┃ ✓ ready  PR #40 ▸ waits for GitHub                                                            tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ Task number 11                                              │┃b ┛
-    ┃│   Task number 11                    claude │ │                                                             │┃
-    ┃│ pull request                               │ │ GitHub was not asked yet                                    │┃h
-    ┃│ ▸ #40 Task number 11                       │ │                                                             │┃
-    ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃
-    ┃│   ccccccc Use the new logger               │ │ pushed  c0de                                                │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│ asked                                      │ │ Task number 11                                              │┃  ┃
+    ┃│   Task number 11                    claude │ │                                                             │┃━━┛
+    ┃│ pull request                               │ │ GitHub was not asked yet                                    │┃
+    ┃│ ▸ #40 Task number 11                       │ │                                                             │┃ ─╮
+    ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃  │
+    ┃│   ccccccc Use the new logger               │ │ pushed  c0de                                                │┃  │
+    ┃│ changes  1 file                            │ │                                                             │┃──╯
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
     ┃│ more                                       │ │                                                             │┃
     ┃│   logs                                     │ │                                                             │┃
@@ -37,15 +37,15 @@ xgggxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 .....................b..................................................................................................
 ..ffpp.q..qqqq.qqqqqq.qq.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.mmmm.mm.m.mm.pCECpCDCpp.d..
 ....p.p.ppppp.w.p.ppppp.w.m.mmm.w.j.jj.....................................................mm.mmmmmm.mm.mmmmmm.mmm.pcc..
-uyuypBrBrrrrrBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCEEECCCCCCCCCCCBpuye.
+uyuypBrBrrrrrBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCEEECCCCCCCCCCCBpyee.
 uyyzppp.qqqq.pppppppppppppppppppppppppppppppppppppp.ww.kkkk.kkkkkkk.kkk.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwpyye.
-....pp.kkkkk......................................p.w.............................................................wpuye.
-....pp.....................................mmmmmm.p.w.............................................................wp....
-....pp.kkkk.kkkkkkk...............................p.w.mmmmmm.mmm.mmm.mmmmm.mmm....................................wps...
-....ppClCDDDCDDDDCDDDDDDCDDCCCCCCCCCCCCCCCCCCCCCCCp.w.............................................................wp....
-....pp.kkkkkkk..k.................................p.w.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.....................wp....
-....pp............................................p.w.mmmmmm..mmmm................................................wp....
-....pp.kkkkkkk..k.kkkk............................p.w.............................................................wp....
+....pp.kkkkk......................................p.w.............................................................wpyye.
+....pp.....................................mmmmmm.p.w.............................................................wpeee.
+....pp.kkkk.kkkkkkk...............................p.w.mmmmmm.mmm.mmm.mmmmm.mmm....................................wp....
+....ppClCDDDCDDDDCDDDDDDCDDCCCCCCCCCCCCCCCCCCCCCCCp.w.............................................................wp.bb.
+....pp.kkkkkkk..k.................................p.w.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.....................wp..b.
+....pp............................................p.w.mmmmmm..mmmm................................................wp..b.
+....pp.kkkkkkk..k.kkkk............................p.w.............................................................wpbbb.
 ....pp.....................................mmm.mm.p.w.............................................................wp....
 ....pp.kkkk.......................................p.w.............................................................wp....
 ....pp............................................p.w.............................................................wp....

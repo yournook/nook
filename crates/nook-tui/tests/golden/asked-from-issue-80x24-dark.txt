@@ -1,5 +1,5 @@
  app                                                 6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate limiting to the login e… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
+ ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ task 18 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
  ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
@@ -24,7 +24,7 @@
   space more   enter open   a approve   r reject   i talk…   n new
 --- looks
 mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
-.uu.v.vv.v..vvv.vvvv.vvvvvvvv.vv.vvv.vvvvv.vv.uu.hhhh.hh.h.hhh.h.hhh.urxrursruu.
+.uu.v.vv.v..vvv.vvvv.vvvvvvvv.vv.vvv.vvvvv.vvvvvvvv.uu.hhhh.hh.h.hhh.urxrursruu.
 nu.j.jjjjj.l.t.ttttt.l.v.vvv.l.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.un
 .upwpwwwwwwwwwppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppu.
 .uuu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.

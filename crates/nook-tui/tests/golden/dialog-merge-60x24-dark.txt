@@ -1,5 +1,5 @@
  app                             5 need you  4 of 4 running
- ┏━ ✓  Delete accounts ne… ━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
+ ┏━ ✓  Delete accounts never co… ━━ task 12 · 2h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR           m merges it ┃
  ┃╭─ Merge pull request #40? ──────────────────────── ✕ ─╮┃
  ┃│ Use the new logger in the mailer                     │┃
@@ -24,7 +24,7 @@
   space more   enter open   m merge   i talk…   n new
 --- looks
 obbbooooooooooooooooooooooooooooqaqaaaaqaaaqokokkokokkkkkkko
-.gg.h..hhhhhh.hhhhhhhh.hhh.gg.eeee.ee.e.eee.e.ee.gvyvgvwvgg.
+.gg.h..hhhhhh.hhhhhhhh.hhhhh.hhh.gg.eeee.ee.e.ee.gvyvgvwvgg.
 .g.g.ggggg.n.g.ggggg.n.e.eee.n.g.gg...........e.eeeeee.ee.g.
 .giitjjjjjtjjjjtjjjjjjjtjjjjtiiiiiiiiiiiiiiiiiiiiiiiivwviig.
 .gituuutuuutuuutuuuuuutuutuuutuuuuuutttttttttttttttttttttig.

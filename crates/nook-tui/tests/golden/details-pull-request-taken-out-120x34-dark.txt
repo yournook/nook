@@ -1,16 +1,16 @@
  app                                                                                         6 need you  4 of 4 running
                      │
-  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓ 2
+  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                           m puts the same commit into the merge queue again ┃──
-▌ 1 ┃ ? undecided  PR #40 was taken out of the merge queue: failed checks                           tab next task  ┃h
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃…
-    ┃│ asked  from GitHub                         │ │ GitHub took it out of the merge queue: failed checks        │┃d
-    ┃│   #47 Delete accounts that were n…  claude │ │ Delete accounts never confirmed                             │┃
-    ┃│ look at  ━━  1 of 1                        │ │ taken out of the merge queue, nook/12 into main, 1 commit   │┃d
-    ┃│ ▸ GitHub took it out of the merge queue  … │ │ closes issue #47                                            │┃…
-    ┃│   pull request #40                         │ │                                                             │┃d
-    ┃│ gates                                      │ │ checks on GitHub  ✓ test                                    │┃
-    ┃│   ✓ test                              2.3s │ │ review            none yet                                  │┃
+▌ 1 ┃ ? undecided  PR #40 was taken out of the merge queue: failed checks                           tab next task  ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
+    ┃│ asked  from GitHub                         │ │ GitHub took it out of the merge queue: failed checks        │┃  │
+    ┃│   #47 Delete accounts that were n…  claude │ │ Delete accounts never confirmed                             │┃──╯
+    ┃│ look at  ━━  1 of 1                        │ │ taken out of the merge queue, nook/12 into main, 1 commit   │┃
+    ┃│ ▸ GitHub took it out of the merge queue  … │ │ closes issue #47                                            │┃ ─╮
+    ┃│   pull request #40                         │ │                                                             │┃… │
+    ┃│ gates                                      │ │ checks on GitHub  ✓ test                                    │┃  │
+    ┃│   ✓ test                              2.3s │ │ review            none yet                                  │┃──╯
     ┃│   ✓ mutation                          2.3s │ │                                                             │┃
     ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃
     ┃│   ccccccc Delete accounts never confirmed  │ │ pushed  c0de                                                │┃
@@ -35,17 +35,17 @@
 --- looks
 vgggvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
 .....................b..................................................................................................
-..eeDD.E.EE.E..EEEEEE.EEEEEEEE.EEEEE.EEEEEEEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.llll.ll.l.lll.l.ll.DBIBDBCBDD.d..
+..eeDD.E.EE.E..EEEEEE.EEEEEEEE.EEEEE.EEEEEEEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.llll.ll.l.ll.DBIBDBCBDD.d..
 ....D.o.ooooo.u.o.ooooo.u.l.lll.u.E.EE...........................l.llll.lll.llll.llllll.llll.lll.lllll.lllll.lllll.Dcc..
-swswDAGAGGGGGGGGGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIIIBBBBBBBBBBBADq...
-swwxDDD.EEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.uu.jjjj.jjjjjjj.jjj.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuDf...
-....DD.jjjjj..jjjj.jjjjjj.........................D.uzFFFFFFzFFFFzFFzFFFzFFzFFFzFFFFFzFFFFFFzFFFFFFzFFFFFFzzzzzzzzuDq...
-....DD.....................................llllll.D.u.............................................................uD....
-....DD.EEEE.EE..DD..l.ll.l........................D.u.DDDDD.DDD.DD.DDD.DDDDD.DDDDDD.DDDDDDD.DDDD.DDDDD.D.DDDDDD...uDq...
-....DDBHBIIIIIIBIIIIBIIBIIIBIIBIIIBIIIIIBIIIIIBBnBD.u.............................................................uDf...
-....DDBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBD.u.............................................................uDq...
-....DD.jjjjj......................................D.u.............................................................uD....
-....DD...p...................................llll.D.u.............................................................uD....
+swswDAGAGGGGGGGGGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIIIBBBBBBBBBBBAD.bb.
+swwxDDD.EEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.uu.jjjj.jjjjjjj.jjj.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuDf.b.
+....DD.jjjjj..jjjj.jjjjjj.........................D.uzFFFFFFzFFFFzFFzFFFzFFzFFFzFFFFFzFFFFFFzFFFFFFzFFFFFFzzzzzzzzuD..b.
+....DD.....................................llllll.D.u.............................................................uDbbb.
+....DD.EEEE.EE..DD..l.ll.l........................D.u.DDDDD.DDD.DD.DDD.DDDDD.DDDDDD.DDDDDDD.DDDD.DDDDD.D.DDDDDD...uD....
+....DDBHBIIIIIIBIIIIBIIBIIIBIIBIIIBIIIIIBIIIIIBBnBD.u.............................................................uD.bb.
+....DDBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBD.u.............................................................uDf.b.
+....DD.jjjjj......................................D.u.............................................................uD..b.
+....DD...p...................................llll.D.u.............................................................uDbbb.
 ....DD...p...................................llll.D.u.............................................................uD....
 ....DD.jjjjjjj..j.................................D.u.lllllllllllllllllllllllllllllllllllllll.....................uD....
 ....DD............................................D.u.llllll..llll................................................uD....

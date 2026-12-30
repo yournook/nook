@@ -1,5 +1,5 @@
  app                                                 5 need you  4 of 4 running
- ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
+ ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                   it cannot be merged yet ┃
  ┃ ✓ ready  PR #40 ▸ checks run                                tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
@@ -24,7 +24,7 @@
   space more   enter open   i talk…   n new
 --- looks
 obbbooooooooooooooooooooooooooooooooooooooooooooooooqaqaaaaqaaaqomommomommmmmmmo
-.jj.k..kkkkkk.kkkkkkkk.kkkkk.kkkkkkkkk.jjjjjjjjjj.hhhh.hh.h.hhh.h.hh.jsusjstsjj.
+.jj.k..kkkkkk.kkkkkkkk.kkkkk.kkkkkkkkk.jjjjjjjjjjjjjjjj.hhhh.hh.h.hh.jsusjstsjj.
 .j.j.jjjjj.n.j.jjjjj.n.h.hhh.n.e.ee...................hh.hhhhhh.hh.hhhhhh.hhh.j.
 .jrlrlllllrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrsuuusssssssssssrj.
 .jjj.kkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.

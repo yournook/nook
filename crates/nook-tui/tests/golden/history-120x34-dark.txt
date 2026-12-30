@@ -2,10 +2,10 @@
                      │
   Pr┏━ ✓  Task number 24 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 24 · 5m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✓ gates ─ ✓ you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  approved by you                                                                                     ┃m ┓
+▌ 1 ┃ ✓ ready  approved by you                                                                                     ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ every stop and start ──────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ 09:31  ✗ stopped     test: exit code 101                    │┃… ┛
-    ┃│   Task number 24                    claude │ │ 09:32  ↻ retried     by itself, 1 of 2                      │┃
+    ┃│ asked                                      │ │ 09:31  ✗ stopped     test: exit code 101                    │┃  ┃
+    ┃│   Task number 24                    claude │ │ 09:32  ↻ retried     by itself, 1 of 2                      │┃━━┛
     ┃│ gates                                      │ │        told: the log of the gate                            │┃
     ┃│   ✓ test                              2.3s │ │ 09:41  ✗ stopped     test: exit code 101, lint: exit code 1 │┃
     ┃│ commits  1                                 │ │ 09:42  ↻ retried     by itself, 2 of 2                      │┃
@@ -37,10 +37,10 @@ vfffvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 .....................a..................................................................................................
 ..eemm.n..nnnn.nnnnnn.nn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.kkkk.kk.k.kk.mAEAmABAmm.c..
 ....m.m.mmmmm.u.m.mmmmm.u.m.mmm.u.k.kk........................................................kkkkk.k.kkkk.kkkkkkk.mbb..
-rwrwmzozooooozzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmrwd.
+rwrwmzozooooozzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmwdd.
 rwwwmmm.nnnn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.uu.iiiii.iiii.iii.iiiii.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuumwwd.
-....mm.iiiii......................................m.u.CCCCC..C.CCCCCCC.....CCCCC.CCCC.CCCC.CCC....................umrwd.
-....mm.....................................kkkkkk.m.u.............................................................um....
+....mm.iiiii......................................m.u.CCCCC..C.CCCCCCC.....CCCCC.CCCC.CCCC.CCC....................umwwd.
+....mm.....................................kkkkkk.m.u.............................................................umddd.
 ....mm.iiiii......................................m.u........kkkkk.kkk.kkk.kk.kkk.kkkk............................um....
 ....mm...n...................................kkkk.m.u.CCCCC..C.CCCCCCC.....CCCCC.CCCC.CCCC.CCCC.CCCCC.CCCC.CCCC.C.um....
 ....mm.iiiiiii..i.................................m.u.............................................................um....

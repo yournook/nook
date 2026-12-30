@@ -3,7 +3,7 @@
  ▌│ The columns            │ ● ○         A reason not seen yet, a seen one.  │m
   │ The projects           │ a approve   Accepts every reason. Its branch is │m
   │ Groups of projects     │             then pushed, never merged.          │h
-  │ The steps of a task    │ r reject    Says what is wrong. The task stays. │h
+  │ The line on a card     │ r reject    Says what is wrong. The task stays. │h
   │ Gates                  │ f fix       The agent fixes what is wrong.      │m
   │ Approve, reject, drop  │ t resume    The agent goes on and remembers.    │h
  W│ Talking to the agent   │ T retry     It starts over, on the same files.  │

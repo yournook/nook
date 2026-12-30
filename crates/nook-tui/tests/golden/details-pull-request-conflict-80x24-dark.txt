@@ -1,5 +1,5 @@
  app                                                 6 need you  4 of 4 running
- ┏━ 4 of 6  Delete accounts never confirmed ━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
+ ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR    f lets the agent merge the base branch ┃
  ┃ ? undecided  PR #40 conflicts with main                     tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
@@ -24,7 +24,7 @@
   space more   enter open   f fix   i talk…   n new
 --- looks
 mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
-.uu.v.vv.v..vvvvvv.vvvvvvvv.vvvvv.vvvvvvvvv.uuuuu.gggg.gg.g.ggg.g.gg.uszsustsuu.
+.uu.v.vv.v..vvvvvv.vvvvvvvv.vvvvv.vvvvvvvvv.uuuuuuuuuuu.gggg.gg.g.gg.uszsustsuu.
 .u.i.iiiii.l.i.iiiii.l.g.ggg.l.v.vv....g.gggg.ggg.ggggg.ggggg.ggg.gggg.gggggg.u.
 .uqxqxxxxxxxxxqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqszzzsssssssssssqu.
 .uuu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.

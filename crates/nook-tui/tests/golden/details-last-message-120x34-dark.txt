@@ -2,10 +2,10 @@
                      │
   Pr┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃d
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ commit ccccccc ────────────────────────────────────────────╮┃…
-    ┃│ asked                                      │ │ Reading…                                                    │┃d
-    ┃│   Use the new logger in the mailer  claude │ │                                                             │┃
+▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ commit ccccccc ────────────────────────────────────────────╮┃… │
+    ┃│ asked                                      │ │ Reading…                                                    │┃  │
+    ┃│   Use the new logger in the mailer  claude │ │                                                             │┃──╯
     ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
     ┃│ ○ note left                                │ │                                                             │┃
     ┃│   A retry can hang in the mailer           │ │                                                             │┃
@@ -37,10 +37,10 @@ vgggvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 .....................b..................................................................................................
 ..eeCC.D.DD.D..DDD.DDD.DDD.DDDDDD.DD.DDD.DDDDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.mmmm.mm.m.mm.CAFACABACC.d..
 ....C.o.ooooo.u.o.ooooo.u.D.DDD.u.m.mm.............................................mmmmmmm.mmmm.mmm.mmmm.mmmm.mmmm.Ccc..
-swswCzEzEEEEEEEEEzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzCq...
-swwxCCC.DDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.uu.jjjjjj.jjjjjjj.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuCf...
-....CC.jjjjj......................................C.u.mmmmmmmm....................................................uCq...
-....CC.....................................mmmmmm.C.u.............................................................uC....
+swswCzEzEEEEEEEEEzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzC.bb.
+swwxCCC.DDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.uu.jjjjjj.jjjjjjj.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuCf.b.
+....CC.jjjjj......................................C.u.mmmmmmmm....................................................uC..b.
+....CC.....................................mmmmmm.C.u.............................................................uCbbb.
 ....CC.DDDD.DD..CC..m.mm.m........................C.u.............................................................uC....
 ....CC.m.DDDD.DDDD................................C.u.............................................................uC....
 ....CC............................................C.u.............................................................uC....

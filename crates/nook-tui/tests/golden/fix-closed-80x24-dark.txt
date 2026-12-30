@@ -1,5 +1,5 @@
  app                                                 6 need you  4 of 4 running
- ┏━ 4 of 6  Delete accounts never confirmed ━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
+ ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR        f lets the agent do it another way ┃
  ┃ ? undecided  PR #40 was closed without a merge              tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
@@ -24,7 +24,7 @@
   space more   enter open   f fix   i talk…   p pull request   n new
 --- looks
 obbbooooooooooooooooooooooooooooooooooooooooooooooooqaqaaaaqaaaqolollololllllllo
-.ww.x.xx.x..xxxxxx.xxxxxxxx.xxxxx.xxxxxxxxx.wwwww.iiii.ii.i.iii.i.ii.wuzuwuvuww.
+.ww.x.xx.x..xxxxxx.xxxxxxxx.xxxxx.xxxxxxxxx.wwwwwwwwwww.iiii.ii.i.ii.wuzuwuvuww.
 .w.k.kkkkk.n.k.kkkkk.n.i.iii.n.x.xx........i.iiii.iii.iiiii.ii.ii.iiiiiii.iii.w.
 .wsysyyyyyyyyyssssssssssssssssssssssssssssssssssssssssssssssssuzzzuuuuuuuuuuusw.
 .www.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.

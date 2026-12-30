@@ -2,15 +2,15 @@
                      │
   Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃h ┓
+▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ 3 runs, last one first · Nook told it more                  │┃d ┛
-    ┃│ ▸ Log the address of the receiver…  claude │ │ run 3, the last one  claude  resumed                        │┃
-    ┃│   the whole text for the agent             │ │ It was resumed without a text from you.                     │┃d
-    ┃│ gates  run 1 of 3                          │ │                                                             │┃…
-    ┃│   ✓ test                              2.3s │ │ The whole text that the agent got:                          │┃d
-    ┃│ commits  1                                 │ │ You go on with task 11, which had stopped. What you changed │┃
-    ┃│   ccccccc Use the new logger               │ │ is still here, in this worktree and on the branch nook/11.  │┃
+    ┃│ asked                                      │ │ 3 runs, last one first · Nook told it more                  │┃  ┃
+    ┃│ ▸ Log the address of the receiver…  claude │ │ run 3, the last one  claude  resumed                        │┃━━┛
+    ┃│   the whole text for the agent             │ │ It was resumed without a text from you.                     │┃
+    ┃│ gates  run 1 of 3                          │ │                                                             │┃ ─╮
+    ┃│   ✓ test                              2.3s │ │ The whole text that the agent got:                          │┃… │
+    ┃│ commits  1                                 │ │ You go on with task 11, which had stopped. What you changed │┃  │
+    ┃│   ccccccc Use the new logger               │ │ is still here, in this worktree and on the branch nook/11.  │┃──╯
     ┃│ changes  1 file                            │ │                                                             │┃
     ┃│   src/mailer.rs                     +12 -5 │ │ ## Where the task stands                                    │┃
     ┃│ more                                       │ │                                                             │┃
@@ -37,15 +37,15 @@ zhhhzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 .....................b..................................................................................................
 ..ffqq.r..rrr.rrr.rrr.rrrrrr.rr.rrr.rrrrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.nnnn.nn.n.nn.qFHFqFGFqq.d..
 ....q.q.qqqqq.y.q.qqqqq.y.n.nnn.y.n.nn........................................................nnnnn.n.nnnn.nnnnnnn.qcc..
-vAvAqEsEsssssEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFHHHFFFFFFFFFFFEqvAe.
+vAvAqEsEsssssEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFHHHFFFFFFFFFFFEqAee.
 vAABqqq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.yy.llll.lll.lllll.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyqjAe.
-....qq.lllll......................................q.y.n.nnnnn.nnnn.nnn.nnnnn.n.nnnn.nnnn.nn.nnnn..................yqvAe.
-....qqFmFGGGFGGGFGGGGGGGFGGFGGGFGGGGGGGGGFFppppppFq.y.lll.ll.lll.llll.lll..llllll..lllllll........................yq....
-....qq............................................q.y.nn.nnn.nnnnnnn.nnnnnnn.n.nnnn.nnnn.nnnn.....................yqt...
-....qq.lllll..lll.l.ll.l..........................q.y.............................................................yqg...
-....qq...r...................................nnnn.q.y.nnn.nnnnn.nnnn.nnnn.nnn.nnnnn.nnnn..........................yqt...
-....qq.lllllll..l.................................q.y.............................................................yq....
-....qq............................................q.y.............................................................yq....
+....qq.lllll......................................q.y.n.nnnnn.nnnn.nnn.nnnnn.n.nnnn.nnnn.nn.nnnn..................yqAAe.
+....qqFmFGGGFGGGFGGGGGGGFGGFGGGFGGGGGGGGGFFppppppFq.y.lll.ll.lll.llll.lll..llllll..lllllll........................yqeee.
+....qq............................................q.y.nn.nnn.nnnnnnn.nnnnnnn.n.nnnn.nnnn.nnnn.....................yq....
+....qq.lllll..lll.l.ll.l..........................q.y.............................................................yq.bb.
+....qq...r...................................nnnn.q.y.nnn.nnnnn.nnnn.nnnn.nnn.nnnnn.nnnn..........................yqg.b.
+....qq.lllllll..l.................................q.y.............................................................yq..b.
+....qq............................................q.y.............................................................yqbbb.
 ....qq.lllllll..l.llll............................q.y.............................................................yq....
 ....qq.....................................nnn.nn.q.y.............................................................yq....
 ....qq.llll.......................................q.y.............................................................yq....

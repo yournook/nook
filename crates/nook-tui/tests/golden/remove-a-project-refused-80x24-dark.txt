@@ -1,8 +1,8 @@
  app                                                 6 need you  4 of 4 running
                      │
-  Projects           │ing to the login e… Specs are approved by humans +4   12m
+  Projects           │limiting to the lo… Specs are approved by humans +4   12m
                      │ API client from t… lint: passed before, exit code 1… 50m
-▌ 1 app              │when the config fi… the task changed nothing           1h
+▌ 1 app              │rash when the conf… the task changed nothing           1h
 ▌ ╭─ Remove app from nook ─────────────────────────────────────────────── ✕ ─╮h
   │ /code/app                                                                │m
  ●│ Nook no longer shows it and runs no tasks in it.                         │h
@@ -25,9 +25,9 @@
 --- looks
 ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiingnggggngggnididdididddddddi
 iiiiiiiiiiiiiiiiiiiiiq..........................................................
-iihhhhhhhhiiiiiiiiiiiqbbb.bb.bbb.bbbbb.bb.ccccc.ccc.cccccccc.cc.cccccc.cc...aaa.
+iihhhhhhhhiiiiiiiiiiiqbbbbbbbb.bb.bbb.bbb.ccccc.ccc.cccccccc.cc.cccccc.cc...aaa.
 iiiiiiiiiiiiiiiiiiiiiq.bbb.bbbbbb.bbbb.bb.ccccc.cccccc.ccccccc.cccc.cccc.cc.aaa.
-rlelmmmllllllllllllllqbbbb.bbb.bbbbbb.bbb.ccc.cccc.ccccccc.ccccccc...........aa.
+rlelmmmllllllllllllllqbbbb.bbbb.bbb.bbbbb.ccc.cccc.ccccccc.ccccccc...........aa.
 rlooippppppipppippppippppiooooooooooooooooooooooooooooooooooooooooooooooolmlooa.
 iioijjjjjjjjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiioa.
 iqoiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiioa.

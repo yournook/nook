@@ -1,5 +1,5 @@
  app                             6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate lim… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
+ ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
  ┃ ? undecided  5 reasons, 4 not looked at                ┃
  ┃╭─ task ───────────────────────────────────────────────╮┃
@@ -24,7 +24,7 @@
   space more   enter open             claude work  49% 1d8h
 --- looks
 mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
-.ww.x.xx.x..xxx.xxxx.xxxx.ww.gggg.gg.g.ggg.g.ggg.wtBtwtutww.
+.ww.x.xx.x..xxx.xxxx.xxxxxxxx.x.ww.gggg.gg.g.ggg.wtBtwtutww.
 nw.i.iiiii.l.v.vvvvv.l.x.xxx.l.g.gg.......................wn
 .wrzrzzzzzzzzzrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrw.
 .www.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.

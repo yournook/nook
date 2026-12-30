@@ -1,8 +1,8 @@
  app                                                 6 need you  4 of 4 running
  Needs you 6
- ▌? 18  Add rate limiting to the login e… Specs are approved by humans +4   12m
+ ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
-  ? 14  Fix the crash when the config fi… the task changed nothing           1h
+  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
   ? 12╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮    2h
   ✗ 17│ Claude Code                                      updated 0s ago │   25m
   ! 15│ › ● default  5h    5% 3h41m     week ! 85% 1d8h                 │    1h
@@ -23,30 +23,30 @@
 
   space more   enter open   a approve   r reject   i talk…   claude  ! 85% 1d8h
 --- looks
-opppoooooooooooooooooooooooooooooooooooooooooooooooosmsmmmmsmmmsoioiioioiiiiiiio
-.vvvvv.vvv.g....................................................................
-qyzqjjqqrrrqrrrrqrrrrrrrrqrrqrrrqrrrrrqrrqyyyyyqyyyqyyyyyyyyqyyqyyyyyyqyyqqqjjjq
-..v.gg..eeeeeeeeee.eee.eee.eeeeee.eeee.ee.uuuuu.uuuuuu.uuuuuuu.uuuu.uuuu.uu.ggg.
-..v.gg..eee.eee.eeeee.eeee.eee.eeeeee.eee.uuu.uuuu.uuuuuuu.uuuuuuu...........gg.
-..v.ggbbocccccocccoccccccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb....gg.
-..t.ggboppppppoppppooooooooooooooooooooooooooooooooooooooiiiiiiioiioiiiob...ggg.
-..t.ggbodqlqqqqqqqqqqjjqqqqjjqjjjjjqqqqqzzzzqzqzzzqzzzzqqqqqqqqqqqqqqqqob....gg.
-.aaaaabooooooooooooooooooooooooonnnnnnnnnnnnnoooooooooiiiiiooooooooooooob.......
-..a.ggboooooooooooooooooooooooowwwwwwwwwwwwnnooxoxxxooiiioiiiiiooooooooob....gg.
-..a.ggboooooooooooooooooooooooonnnnnnnnnnnnnnoooooooooiiioiiiiiooooooooob...ggg.
-..a.ggbooooooooooooooooooooooooiiioooooooooooooooooooooooooooooooooooooob....gg.
-..f.ggboooooioiiioiioiiiiiiioooooooooooooooooooooooooooooooooooooooooooob....gg.
-.hhhhhbooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob.......
-..h.ggbooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob....gg.
-.kkkkkbooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob.......
-..k.ggbooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob....gg.
-..k.ggboqzqqqqqqqqqqqoqzzzqqqqqqqooooooooooooooooooooooooooooooooooooooob....gg.
+qrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqumummmmummmuqiqiiqiqiiiiiiiq
+.xxxxx.xxx.g....................................................................
+sABsjjspsjjjstttsttttsttttttttsttstttstttsAAAAAsAAAsAAAAAAAAsAAsAAAAAAsAAsssjjjs
+..x.gg..eeeeeeeeee.eee.eee.eeeeee.eeee.ee.wwwww.wwwwww.wwwwwww.wwww.wwww.ww.ggg.
+..x.gg.n.ggg.eee.eee.eeeee.eeee.eee.eeeee.www.wwww.wwwwwww.wwwwwww...........gg.
+..x.ggbbqcccccqcccqccccccccqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbstsbb....gg.
+..v.ggbqrrrrrrqrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqiiiiiiiqiiqiiiqb...ggg.
+..v.ggbqdslssssssssssjjssssjjsjjjjjsssssBBBBsBsBBBsBBBBssssssssssssssssqb....gg.
+.aaaaabqqqqqqqqqqqqqqqqqqqqqqqqqoooooooooooooqqqqqqqqqiiiiiqqqqqqqqqqqqqb.......
+..a.ggbqqqqqqqqqqqqqqqqqqqqqqqqyyyyyyyyyyyyooqqzqzzzqqiiiqiiiiiqqqqqqqqqb....gg.
+..a.ggbqqqqqqqqqqqqqqqqqqqqqqqqooooooooooooooqqqqqqqqqiiiqiiiiiqqqqqqqqqb...ggg.
+..a.ggbqqqqqqqqqqqqqqqqqqqqqqqqiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb....gg.
+..f.ggbqqqqqiqiiiqiiqiiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb....gg.
+.hhhhhbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb.......
+..h.ggbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb....gg.
+.kkkkkbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb.......
+..k.ggbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb....gg.
+..k.ggbqsBsssssssssssqsBBBsssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb....gg.
 ......bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.......
 ................................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-oqzzzzzqqqqqqoqzzzzzqqqqqqoqzqqqqqqqqqoqzqqqqqqqqoqzqqqqqqqooiiiiiiooxoxxxoxxxxo
+qsBBBBBssssssqsBBBBBssssssqsBsssssssssqsBssssssssqsBsssssssqqiiiiiiqqzqzzzqzzzzq
 
 a blue bold
 b blue on panel
@@ -61,16 +61,18 @@ j dim on surface
 k green bold
 l green on surface
 m ink on yellow bold
-n line on panel
-o on panel
-p on panel bold
-q on surface
-r on surface bold
-s on yellow
-t red bold
-u yellow
-v yellow bold
-w yellow on panel
-x yellow on panel bold
-y yellow on surface
-z yellow on surface bold
+n line
+o line on panel
+p line on surface
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u on yellow
+v red bold
+w yellow
+x yellow bold
+y yellow on panel
+z yellow on panel bold
+A yellow on surface
+B yellow on surface bold

@@ -2,10 +2,10 @@
                      │
   Pr┏━ 2 of 4  Export the customer list as CSV ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 17 · 2m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
-▌ 1 ┃ ✗ failed  lint: exit code 1                                                                   tab next task  ┃h
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of lint, standard output ──────────────────────────────╮┃
-    ┃│ asked                                      │ │ a gate did not pass: lint: exit code 1                      │┃
-    ┃│   Export the customer list as CSV   claude │ │ the output in /logs/check-2.stdout                          │┃
+▌ 1 ┃ ✗ failed  lint: exit code 1                                                                   tab next task  ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of lint, standard output ──────────────────────────────╮┃  │
+    ┃│ asked                                      │ │ a gate did not pass: lint: exit code 1                      │┃  │
+    ┃│   Export the customer list as CSV   claude │ │ the output in /logs/check-2.stdout                          │┃──╯
     ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
     ┃│ ▸ a gate did not pass  lint: exit code 1   │ │                                                             │┃
     ┃│   log of lint                              │ │                                                             │┃
@@ -37,10 +37,10 @@ vfffvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 .....................b..................................................................................................
 ..eeDD.E.EE.E..EEEEEE.EEE.EEEEEEEE.EEEE.EE.EEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.kkkk.kk.k.kk.DBKBDBCBDD.d..
 ....D.o.ooooo.u.E.EEEEE.u.H.HHH.u.k.kk...................k.kkkkk.kkk.kkkkk.kkkk.kk.kkkkkk.kkkk.kkk.kkk.kk.kkk.kkkk.Dcc..
-swswDAFAFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABKKKBBBBBBBBBBBADq...
-swwxDDD.EEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.uu.iii.ii.iiiii.iiiiiiii.iiiiii.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuD....
-....DD.iiiii......................................D.uzIzIIIIzIIIzIIIzIIIIIzIIIIIzIIIIzIIIIzIzzzzzzzzzzzzzzzzzzzzzzuD....
-....DD.....................................kkkkkk.D.u.............................................................uD....
+swswDAFAFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABKKKBBBBBBBBBBBAD.bb.
+swwxDDD.EEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.uu.iii.ii.iiiii.iiiiiiii.iiiiii.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuD..b.
+....DD.iiiii......................................D.uzIzIIIIzIIIzIIIzIIIIIzIIIIIzIIIIzIIIIzIzzzzzzzzzzzzzzzzzzzzzzuD..b.
+....DD.....................................kkkkkk.D.u.............................................................uDbbb.
 ....DD.HHHH.HH..GG..k.kk.k........................D.u.............................................................uD....
 ....DDBJBKBKKKKBKKKBKKKBKKKKBBnnnnnBnnnnBnnnnBnBBBD.u.............................................................uD....
 ....DDBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBD.u.............................................................uD....

@@ -1,16 +1,16 @@
  app                                                                                         6 need you  4 of 4 running
                      │
-  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓ 2
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃h
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃…
-    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃d
-    ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃
-    ┃│ look at  ━━────────  1 of 5                │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃d
-    ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.             │┃…
-    ┃│   docs/spec/auth.md:20                     │ │                                                             │┃d
-    ┃│ ● protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minut │┃
-    ┃│   tests/legacy_login.rs                    │ │ es, and an email is sent.                                   │┃
+▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
+    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃  │
+    ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃──╯
+    ┃│ look at  ━━────────  1 of 5                │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃
+    ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.             │┃ ─╮
+    ┃│   docs/spec/auth.md:20                     │ │                                                             │┃… │
+    ┃│ ● protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minut │┃  │
+    ┃│   tests/legacy_login.rs                    │ │ es, and an email is sent.                                   │┃──╯
     ┃│ ● high risk  A dependency changed          │ │▸+After 10 failed attempts in a minute, further attempts are │┃
     ┃│   Cargo.lock                               │ │  refused for a minute.                                      │┃
     ┃│ ● gate not passed  mutation: exit code 2   │ │                                                             │┃
@@ -35,17 +35,17 @@
 --- looks
 xgggxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxzazaaaazaaazxuxuuxuxuuuuuuux
 .....................b..................................................................................................
-..eeKK.L.LL.L..LLL.LLLL.LLLLLLLL.LL.LLL.LLLLL.LLLLLLLL.KKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.mmmm.mm.m.mmm.m.mmm.KEPEKEFEKK.d..
+..eeKK.L.LL.L..LLL.LLLL.LLLLLLLL.LL.LLL.LLLLL.LLLLLLLL.KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.mmmm.mm.m.mmm.KEPEKEFEKK.d..
 ....K.p.ppppp.w.H.HHHHH.w.L.LLL.w.m.mm.............................................mmmmmmm.mmmm.mmm.mmmm.mmmm.mmmm.Kcc..
-vyvyKCNCNNNNNNNNNCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCKt...
-vyyzKKK.LLLL.KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.ww.jjjjjjjjjjjjjjjjj.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwKf...
-....KK.jjjjj..jjjj.jjjjjj.........................K.wBMMMMMMMMMBMMMMBMMMMMMMMBMMMMMBMMMBMMMMMMMMBMMBMMMMMMBBBBBBBBwKt...
-....KK.....................................mmmmmm.K.w.jjjj.jjjjjjjjjjjjjjjjj......................................wK....
-....KK.LLLL.LL..KKwwwwwwww..m.mm.m................K.w.ll.lllll.lllll.ll.ll.lllll..................................wKt...
-....KKEOEPPPPPPPPPEPPPPEPPPPPPPEEoooooEoooEooooooEK.w.............................................................wKf...
-....KKEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK.w.............................................................wKt...
-....KK.K.LLLLLLLLL.LLLL.LLLLLLL..mmmmm.mmm.mmm.mm.K.w.IIIIIIDIDIIIIIIDIIIIIIIIDIIIDIIIIIIIDIIDIIIIIIDIIIDIIDIIIII.wK....
-....KK............................................K.w.IIIDIIIDIIDIIIIIDIIDIIIIIDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.wK....
+vyvyKCNCNNNNNNNNNCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCK.bb.
+vyyzKKK.LLLL.KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.ww.jjjjjjjjjjjjjjjjj.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwKf.b.
+....KK.jjjjj..jjjj.jjjjjj.........................K.wBMMMMMMMMMBMMMMBMMMMMMMMBMMMMMBMMMBMMMMMMMMBMMBMMMMMMBBBBBBBBwK..b.
+....KK.....................................mmmmmm.K.w.jjjj.jjjjjjjjjjjjjjjjj......................................wKbbb.
+....KK.LLLL.LL..KKwwwwwwww..m.mm.m................K.w.ll.lllll.lllll.ll.ll.lllll..................................wK....
+....KKEOEPPPPPPPPPEPPPPEPPPPPPPEEoooooEoooEooooooEK.w.............................................................wK.bb.
+....KKEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK.w.............................................................wKf.b.
+....KK.K.LLLLLLLLL.LLLL.LLLLLLL..mmmmm.mmm.mmm.mm.K.w.IIIIIIDIDIIIIIIDIIIIIIIIDIIIDIIIIIIIDIIDIIIIIIDIIIDIIDIIIII.wK..b.
+....KK............................................K.w.IIIDIIIDIIDIIIIIDIIDIIIIIDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.wKbbb.
 ....KK.K.LLLL.LLLL..m.mmmmmmmmmm.mmmmmmm..........K.wLrrrrrrArrArrrrrrArrrrrrrrArrArArrrrrrrArrrrrrrArrrrrrrrArrr.wK....
 ....KK............................................K.w.ArrrrrrrArrrArArrrrrrrAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.wK....
 ....KK.K.LLLL.LLL.LLLLLL..mmmmmmmmm.mmmm.mmmm.m...K.w.............................................................wK....

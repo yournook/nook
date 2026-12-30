@@ -1,6 +1,6 @@
  app                                                 6 need you  4 of 4 running
                      │
-  Projects           │ing to the login e… Specs are approved by humans +4   12m
+  Projects           │limiting to the lo… Specs are approved by humans +4   12m
   ╭─ Add a project ────────────────────────────────────────────────────── ✕ ─╮m
 ▌ │ A Git repository on this computer. Find it, or write its path.           │h
 ▌ │                                                                          │h
@@ -25,7 +25,7 @@
 --- looks
 klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkohohhhhohhhokfkffkfkfffffffk
 kkkkkkkkkkkkkkkkkkkkkp..........................................................
-kkiiiiiiiikkkkkkkkkkkpbbb.bb.bbb.bbbbb.bb.ccccc.ccc.cccccccc.cc.cccccc.cc...aaa.
+kkiiiiiiiikkkkkkkkkkkpbbbbbbbb.bb.bbb.bbb.ccccc.ccc.cccccccc.cc.cccccc.cc...aaa.
 kkddkeeekekeeeeeeekddddddddddddddddddddddddddddddddddddddddddddddddddddddmnmdda.
 qmdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
 qmdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.

@@ -1,5 +1,5 @@
  app                                                 1 need you  0 of 4 running
- ┏━ 1 of 1  Delete accounts never confirmed ━━━━━ task 12 · #47 · 1m ━ ? ━ ✕ ━┓
+ ┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓
  ┃ · agent ─ · gates ─ ? you ─ · PR         reopen the pull request on GitHub ┃
  ┃ ? stuck  its pull request was closed, so you decide                        ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
@@ -24,7 +24,7 @@
   space more   enter open   i talk…   n new
 --- looks
 ibbbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiikakaaaakaaakigiggigigggggggi
-.pp.q.qq.q..qqqqqq.qqqqqqqq.qqqqq.qqqqqqqqq.ppppp.ffff.ff.f.fff.f.ff.pntnpnonpp.
+.pp.q.qq.q..qqqqqq.qqqqqqqq.qqqqq.qqqqqqqqq.ppppppppppp.ffff.ff.f.ff.pntnpnonpp.
 jp.f.fffff.h.f.fffff.h.q.qqq.h.f.ff.........ffffff.fff.ffff.fffffff.ff.ffffff.pj
 .plrlrrrrrllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllp.
 .ppp.qqqq.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.

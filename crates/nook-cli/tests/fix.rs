@@ -82,7 +82,7 @@ impl GitHubProject {
     /// Like [`run`](Self::run), and waits until pull request 1 has what the agent did.
     fn run_to_pull_request(&self) -> Terminal {
         let terminal = self.run();
-        terminal.wait_for_text(LONG, "▸ waits for GitHub");
+        terminal.wait_for_text(LONG, "PR #1");
         terminal
     }
 
@@ -283,7 +283,7 @@ fn a_closed_pull_request_is_done_again_in_a_new_one() {
 
     let told = fixture.wait_for_fix("another");
     assert!(told.contains("> Closing, the limit has to stay."), "{told}");
-    terminal.wait_for_text(LONG, "▸ waits for GitHub");
+    terminal.wait_for_text(LONG, "PR #2");
     assert_eq!(fixture.github.pull_requests().len(), 2);
 }
 

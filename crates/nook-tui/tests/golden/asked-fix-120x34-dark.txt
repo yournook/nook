@@ -2,15 +2,15 @@
                      │
   Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃h ┓
+▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ 2 runs, last one first · Nook added text after the prompt   │┃d ┛
-    ┃│ ▸ fix: CI failed: test, co…  claude-poteto │ │ run 2, the last one  claude-poteto                          │┃
-    ┃│   the whole text for the agent             │ │ Nook added before the prompt: /pstack:poteto-mode           │┃d
-    ┃│ gates  run 1 of 2                          │ │ Nook wrote this prompt to fix: CI failed: test, conflict    │┃…
-    ┃│   ✓ test                              2.3s │ │ with main                                                   │┃d
-    ┃│ commits  1                                 │ │ Fix what is wrong with task 11. An agent worked on it       │┃
-    ┃│   ccccccc Use the new logger               │ │ before you, in this worktree and on the branch nook/11.     │┃
+    ┃│ asked                                      │ │ 2 runs, last one first · Nook added text after the prompt   │┃  ┃
+    ┃│ ▸ fix: CI failed: test, co…  claude-poteto │ │ run 2, the last one  claude-poteto                          │┃━━┛
+    ┃│   the whole text for the agent             │ │ Nook added before the prompt: /pstack:poteto-mode           │┃
+    ┃│ gates  run 1 of 2                          │ │ Nook wrote this prompt to fix: CI failed: test, conflict    │┃ ─╮
+    ┃│   ✓ test                              2.3s │ │ with main                                                   │┃… │
+    ┃│ commits  1                                 │ │ Fix what is wrong with task 11. An agent worked on it       │┃  │
+    ┃│   ccccccc Use the new logger               │ │ before you, in this worktree and on the branch nook/11.     │┃──╯
     ┃│ changes  1 file                            │ │                                                             │┃
     ┃│   src/mailer.rs                     +12 -5 │ │ ## The pull request conflicts with main                     │┃
     ┃│ more                                       │ │                                                             │┃
@@ -37,15 +37,15 @@ zhhhzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 .....................b..................................................................................................
 ..ffqq.r..rrr.rrr.rrr.rrrrrr.rr.rrr.rrrrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.nnnn.nn.n.nn.qFHFqFGFqq.d..
 ....q.q.qqqqq.y.q.qqqqq.y.n.nnn.y.n.nn........................................................nnnnn.n.nnnn.nnnnnnn.qcc..
-vAvAqEsEsssssEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFHHHFFFFFFFFFFFEqvAe.
+vAvAqEsEsssssEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFHHHFFFFFFFFFFFEqAee.
 vAABqqq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.yy.llll.lll.lllll.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyqjAe.
-....qq.lllll......................................q.y.n.nnnnn.nnnn.nnn.nnnnn.n.nnnn.nnnnn.nnnn.nnnnn.nnn.nnnnnn...yqvAe.
-....qqFmFGGGGFGGFGGGGGGGFGGGGGFGGGFFpppppppppppppFq.y.lll.ll.lll.llll.lll..lllllllllllll..........................yq....
-....qq............................................q.y.nnnn.nnnnn.nnnnnn.nnn.nnnnnnn.nnnnnnnnnnnnnnnnnnn...........yqt...
-....qq.lllll..lll.l.ll.l..........................q.y.nnnn.nnnnn.nnnn.nnnnnn.nn.nnnn.nn.nnnnnnn.nnnnn.nnnnnnnn....yqg...
-....qq...r...................................nnnn.q.y.nnnn.nnnn...................................................yqt...
-....qq.lllllll..l.................................q.y.............................................................yq....
-....qq............................................q.y.............................................................yq....
+....qq.lllll......................................q.y.n.nnnnn.nnnn.nnn.nnnnn.n.nnnn.nnnnn.nnnn.nnnnn.nnn.nnnnnn...yqAAe.
+....qqFmFGGGGFGGFGGGGGGGFGGGGGFGGGFFpppppppppppppFq.y.lll.ll.lll.llll.lll..lllllllllllll..........................yqeee.
+....qq............................................q.y.nnnn.nnnnn.nnnnnn.nnn.nnnnnnn.nnnnnnnnnnnnnnnnnnn...........yq....
+....qq.lllll..lll.l.ll.l..........................q.y.nnnn.nnnnn.nnnn.nnnnnn.nn.nnnn.nn.nnnnnnn.nnnnn.nnnnnnnn....yq.bb.
+....qq...r...................................nnnn.q.y.nnnn.nnnn...................................................yqg.b.
+....qq.lllllll..l.................................q.y.............................................................yq..b.
+....qq............................................q.y.............................................................yqbbb.
 ....qq.lllllll..l.llll............................q.y.............................................................yq....
 ....qq.....................................nnn.nn.q.y.............................................................yq....
 ....qq.llll.......................................q.y.............................................................yq....

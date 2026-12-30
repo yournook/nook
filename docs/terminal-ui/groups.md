@@ -9,24 +9,22 @@ The board of the group `shop`, with the projects `app` and `api` under it in the
 ```text
  shop group of 2                                                                             8 need you  5 of 8 running
                      │
-  Projects           │ Queued         1   Working              5   Needs you                  8   Ready              3
-                     │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1  shop ▾          │  · 23 · app  1m     ⠋ 22 · app        0s   ┏ ? 18 · app             12m ┓   ✓ 11 · app      5h
-▌    ?8  ▸5  ·1  ✓3  │  Update the ch…     Show unread message…   ┃ Add rate limiting to the … ┃   Use the new logge…
-▌                    │  waits for a s…     setup                  ┗ Specs are approved by … +4 ┛   every check passed
-▌   11 app           │
-▌      ?6 ▸4 ·1 ✓2   │                     ⠋ 21 · app       21m     ? 16 · app             50m     ✓ 10 · app      1d
-▌                    │                     Rework the settings…     Regenerate the API client…     Remove the unused…
-▌   12 api           │                     the agent works          lint: passed before, exit…     every check passed
-▌      ?2  ▸1  ✓1    │
-                     │                     ⠋ 20 · app        8m     ? 14 · app              1h     ✓ 4 · api       1h
-  2  website         │                     Sort the search res…     Fix the crash when the co…     Task number 4
-     ✓1              │                     the agent works          the task changed nothing       all checks passed
-                     │
-  3  docs            │                     ⠋ 19 · app        1m     ? 12 · app              2h
-     no open tasks   │                     Replace the hand-wr…     Delete accounts never con…
-                     │                     gate 2 of 4: lint        high risk: deletes data
-                     │
+  Projects           │ Queued         1   Working         5   Needs you               8   Ready                      3
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1  shop ▾          │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 · app ━ #52 ━━━━━━┓ ╭─ ✓ 11 · app ────────── 5h ─╮
+▌    ?8  ▸5  ·1  ✓3  ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
+▌                    ││ waits for a s… │ │ setup           │ ┃ Specs are approved … +4 ┃ │ every check passed         │
+▌   11 app           │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
+▌      ?6 ▸4 ·1 ✓2   │
+▌                    │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 · app ────── 50m ─╮ ╭─ ✓ 10 · app ────────── 1d ─╮
+▌   12 api           │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
+▌      ?2  ▸1  ✓1    │                   │ the agent works │ │ lint: passed before, e… │ │ every check passed         │
+                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+  2  website         │
+     ✓1              │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 · app ─ #55 ──────╮ ╭─ ✓ 4 · api ─────────── 1h ─╮
+                     │                   │ Sort the searc… │ │ Fix the crash when the… │ │ Task number 4              │
+  3  docs            │                   │ the agent works │ │ the task changed nothi… │ │ all checks passed          │
+     no open tasks   │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
 ```
 
 ## In the list

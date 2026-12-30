@@ -1,6 +1,6 @@
  app                                                                                         1 need you  0 of 4 running
                      │
-  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 1m ━ ? ━ ✕ ━┓ 0
+  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
     ┃ · agent ─ · gates ─ ? you ─ · PR                                   D gives the task up, and keeps its branch ┃──
 ▌ 1 ┃ ? stuck  its pull request was closed, so you decide                                                          ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the pull request was closed without a merge ───────────────╮┃
@@ -35,7 +35,7 @@
 --- looks
 rfffrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrnrnnrnrnnnnnnnr
 .....................b..................................................................................................
-..eeyy.z.zz.z..zzzzzz.zzzzzzzz.zzzzz.zzzzzzzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.kkkk.kk.k.kkk.k.kk.ywCwywxwyy.d..
+..eeyy.z.zz.z..zzzzzz.zzzzzzzz.zzzzz.zzzzzzzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.kkkk.kk.k.kk.ywCwywxwyy.d..
 ....y.k.kkkkk.q.k.kkkkk.q.z.zzz.q.k.kk...................................k.kkkkk.kkk.kkkk.kkk.kkk.kkkkk.kkk.kkkkkk.ycc..
 ososyuAuAAAAAuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuy....
 osstyyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.qq.iii.iiii.iiiiiii.iii.iiiiii.iiiiiii.i.iiiii.qqqqqqqqqqqqqqqqy....

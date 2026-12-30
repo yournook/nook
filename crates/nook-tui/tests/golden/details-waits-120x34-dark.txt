@@ -2,10 +2,10 @@
                      │
   Pr┏━ 1 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 10m ━ ? ━ ✕ ━┓ 1
     ┃ ? agent ─ · gates ─ · you ─ · PR                                i shows the agent, so that you can answer it ┃──
-▌ 1 ┃ ? waits for you  quiet 4m                                                                     tab next task  ┃h
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the agent waits for your answer ───────────────────────────╮┃
-    ┃│ asked                                      │ │ the agent waits for your answer                             │┃
-    ┃│   Task number 21                    claude │ │                                                             │┃
+▌ 1 ┃ ? waits for you  quiet 4m                                                                     tab next task  ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the agent waits for your answer ───────────────────────────╮┃  │
+    ┃│ asked                                      │ │ the agent waits for your answer                             │┃  │
+    ┃│   Task number 21                    claude │ │                                                             │┃──╯
     ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
     ┃│ ▸ the agent waits for your answer          │ │                                                             │┃
     ┃│ more                                       │ │                                                             │┃
@@ -37,10 +37,10 @@ rfffrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
 .....................b..................................................................................................
 ..eeyy.z.zz.z..zzzz.zzzzzz.zz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.kkkk.kk.k.kkk.ywCwywxwyy.d..
 ....y.z.zzzzz.q.k.kkkkk.q.k.kkk.q.k.kk................................k.kkkkk.kkk.kkkkkk.kk.kkkk.kkk.kkk.kkkkkk.kk.ycc..
-ososyvAvAAAAAvAAAvAAAvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvwCCCwwwwwwwwwwwvym...
-osstyyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.qq.iii.iiiii.iiiii.iii.iiii.iiiiii.qqqqqqqqqqqqqqqqqqqqqqqqqqqqy....
-....yy.iiiii......................................y.q.............................................................qy....
-....yy.....................................kkkkkk.y.q.............................................................qy....
+ososyvAvAAAAAvAAAvAAAvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvwCCCwwwwwwwwwwwvy.bb.
+osstyyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.qq.iii.iiiii.iiiii.iii.iiii.iiiiii.qqqqqqqqqqqqqqqqqqqqqqqqqqqqy..b.
+....yy.iiiii......................................y.q.............................................................qy..b.
+....yy.....................................kkkkkk.y.q.............................................................qybbb.
 ....yy.zzzz.zz..yy..k.kk.k........................y.q.............................................................qy....
 ....yywBwCCCwCCCCCwCCCCCwCCCwCCCCwCCCCCCwwwwwwwwwwy.q.............................................................qy....
 ....yy.iiii.......................................y.q.............................................................qy....

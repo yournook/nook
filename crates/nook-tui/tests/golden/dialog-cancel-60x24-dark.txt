@@ -1,9 +1,9 @@
  app                             6 need you  4 of 4 running
  Needs you 6
-  ? 18  Add rate limiting to t… Specs are approved … +4 12m
+  ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
-  ? 14  Fix the crash when the… the task changed nothi…  1h
-  ? 12  Delete accounts never … high risk: deletes data  2h
+  ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
+  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
   ╭─ Cancel task 23? ──────────────────────────────── ✕ ─╮m
   │ Update the changelog for 0.4.0                       │h
  W│                                                      │
@@ -23,30 +23,30 @@
 
   space more   enter open   i talk…   n new
 --- looks
-jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjoioiiiioiiiojejeejejeeeeeeej
-.sssss.sss.c................................................
-..s.cc..bbb.bbbb.bbbbbbbb.bb.bb.rrrrr.rrr.rrrrrrrr.r.rr.ccc.
-..s.cc..bbbbbbbbbb.bbb.bbb.bbbb.rrrrr.rrrrrr.rrrrrrr.rr.ccc.
-..s.cc..bbb.bbb.bbbbb.bbbb.bbbb.rrr.rrrr.rrrrrrr.rrrrrr..cc.
-..s.cc..bbbbbb.bbbbbbbb.bbbbb.b.rrrr.rrrrr.rrrrrrr.rrrr..cc.
-..ppjqqqqqqjqqqqjqqqjppppppppppppppppppppppppppppppppmnmppc.
-..pjkkkkkkjkkkjkkkkkkkkkjkkkjkkkkkjjjjjjjjjjjjjjjjjjjjjjjpc.
-.apjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp..
-..pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpc.
-..pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpc.
-..pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpc.
-..pjmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmjpc.
-.dpjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp..
-mfpjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpfm
-.gpjlhhhhhlhhhhhhlhhljmtttmmmmmmmmjjjjjjjjjjjjjjjjjjjjjjjp..
-..ppppppppppppppppppppppppppppppppppppppppppppppppppppppppc.
+klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkpipiiiipiiipkekeekekeeeeeeek
+.ttttt.ttt.c................................................
+..t.cc.j.ccc.bbb.bbbb.bbbbbbbbb.sssss.sss.ssssssss.s.ss.ccc.
+..t.cc..bbbbbbbbbb.bbb.bbb.bbbb.sssss.ssssss.sssssss.ss.ccc.
+..t.cc.j.ccc.bbb.bbb.bbbbb.bbbb.sss.ssss.sssssss.ssssss..cc.
+..t.cc.j.ccc.bbbbbb.bbbbbbbb.bb.ssss.sssss.sssssss.ssss..cc.
+..qqkrrrrrrkrrrrkrrrkqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnonqqc.
+..qkllllllklllklllllllllklllklllllkkkkkkkkkkkkkkkkkkkkkkkqc.
+.aqkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkq..
+..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqc.
+..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqc.
+..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqc.
+..qknnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnkqc.
+.dqkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkq..
+nfqkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqfn
+.gqkmhhhhhmhhhhhhmhhmknuuunnnnnnnnkkkkkkkkkkkkkkkkkkkkkkkq..
+..qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqc.
 ..g.cc..........................ccccc.ccccc.cccccc.......cc.
 ............................................................
 ............................................................
 ............................................................
 ............................................................
 ............................................................
-jmtttttmmmmmmjmtttttmmmmmmjmtmmmmmmmjmtmmmmmjjjjjjjjjjjjjjjj
+knuuuuunnnnnnknuuuuunnnnnnknunnnnnnnknunnnnnkkkkkkkkkkkkkkkk
 
 a blue bold
 b bold
@@ -57,14 +57,15 @@ f dim on surface
 g green bold
 h ink on red bold
 i ink on yellow bold
-j on panel
-k on panel bold
-l on red
-m on surface
-n on surface bold
-o on yellow
-p red on panel
-q red on panel bold
-r yellow
-s yellow bold
-t yellow on surface bold
+j line
+k on panel
+l on panel bold
+m on red
+n on surface
+o on surface bold
+p on yellow
+q red on panel
+r red on panel bold
+s yellow
+t yellow bold
+u yellow on surface bold

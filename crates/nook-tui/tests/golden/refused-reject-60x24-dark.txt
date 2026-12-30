@@ -1,5 +1,5 @@
  app                             6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate lim… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
+ ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
  ┃ ? undecided  5 reasons, 4 not looked at                ┃
  ┃╭─ Reject task 18 ───────────────────────────────── ✕ ─╮┃
@@ -24,7 +24,7 @@
   space more   enter open   a approve   r reject   i talk…
 --- looks
 lbbbllllllllllllllllllllllllllllnanaaaanaaanliliililiiiiiiil
-.ww.x.xx.x..xxx.xxxx.xxxx.ww.ffff.ff.f.fff.f.fff.wrzrwrsrww.
+.ww.x.xx.x..xxx.xxxx.xxxxxxxx.x.ww.ffff.ff.f.fff.wrzrwrsrww.
 mw.h.hhhhh.k.t.ttttt.k.x.xxx.k.f.ff.......................wm
 .woyoyyyyyyyyyoooooooooooooooooooooooooooooooooooooooooooow.
 .wuuovvvvvvovvvvovvouuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuursruuw.

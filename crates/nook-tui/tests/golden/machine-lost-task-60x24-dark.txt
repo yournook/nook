@@ -1,6 +1,6 @@
  on build ! · app                6 need you  4 of 4 running
  No connection to build, trying again: ssh: connect to host…
- ┏━ 1 of 6  Add rate lim… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
+ ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
  ┃ ? undecided  5 reasons, 4 not looked at                ┃
  ┃╭─ task ───────────────────────────────────────────────╮┃
@@ -25,7 +25,7 @@
 --- looks
 nllndddddndnlnbbbnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ww.wwwwwwwwww.ww.wwwwww.wwwwww.wwwwww.wwww.wwwwwww.ww.wwwww
-.xx.y.yy.y..yyy.yyyy.yyyy.xx.hhhh.hh.h.hhh.h.hhh.xuCuxuvuxx.
+.xx.y.yy.y..yyy.yyyy.yyyyyyyy.y.xx.hhhh.hh.h.hhh.xuCuxuvuxx.
 ox.j.jjjjj.m.w.wwwww.m.y.yyy.m.h.hh.......................xo
 .xsAsAAAAAAAAAssssssssssssssssssssssssssssssssssssssssssssx.
 .xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.

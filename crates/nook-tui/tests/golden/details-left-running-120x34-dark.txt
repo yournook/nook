@@ -2,15 +2,15 @@
                      │
   Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃h ┓
+▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ src/mailer.rs ─────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ Reading…                                                    │┃d ┛
-    ┃│   Use the new logger in the mailer  claude │ │                                                             │┃
-    ┃│ gates                                      │ │                                                             │┃d
-    ┃│   ✓ test                              2.3s │ │                                                             │┃…
-    ┃│ commits  1                                 │ │                                                             │┃d
-    ┃│   ccccccc Use the new logger               │ │                                                             │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│ asked                                      │ │ Reading…                                                    │┃  ┃
+    ┃│   Use the new logger in the mailer  claude │ │                                                             │┃━━┛
+    ┃│ gates                                      │ │                                                             │┃
+    ┃│   ✓ test                              2.3s │ │                                                             │┃ ─╮
+    ┃│ commits  1                                 │ │                                                             │┃… │
+    ┃│   ccccccc Use the new logger               │ │                                                             │┃  │
+    ┃│ changes  1 file                            │ │                                                             │┃──╯
     ┃│ ▸ src/mailer.rs                     +12 -5 │ │                                                             │┃
     ┃│ more                                       │ │                                                             │┃
     ┃│   still ran afterwards, logs               │ │                                                             │┃
@@ -37,15 +37,15 @@ zhhhzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 .....................b..................................................................................................
 ..ffqq.r..rrr.rrr.rrr.rrrrrr.rr.rrr.rrrrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.nnnn.nn.n.nn.qFHFqFGFqq.d..
 ....q.q.qqqqq.y.q.qqqqq.y.n.nnn.y.n.nn........................................................nnnnn.n.nnnn.nnnnnnn.qcc..
-vAvAqEsEsssssEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFHHHFFFFFFFFFFFEqvAe.
+vAvAqEsEsssssEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFHHHFFFFFFFFFFFEqAee.
 vAABqqq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.yy.lllllllllllll.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyqjAe.
-....qq.lllll......................................q.y.nnnnnnnn....................................................yqvAe.
-....qq.....................................nnnnnn.q.y.............................................................yq....
-....qq.lllll......................................q.y.............................................................yqt...
-....qq...r...................................nnnn.q.y.............................................................yqg...
-....qq.lllllll..l.................................q.y.............................................................yqt...
-....qq............................................q.y.............................................................yq....
-....qq.lllllll..l.llll............................q.y.............................................................yq....
+....qq.lllll......................................q.y.nnnnnnnn....................................................yqAAe.
+....qq.....................................nnnnnn.q.y.............................................................yqeee.
+....qq.lllll......................................q.y.............................................................yq....
+....qq...r...................................nnnn.q.y.............................................................yq.bb.
+....qq.lllllll..l.................................q.y.............................................................yqg.b.
+....qq............................................q.y.............................................................yq..b.
+....qq.lllllll..l.llll............................q.y.............................................................yqbbb.
 ....qqFmFGGGGGGGGGGGGGFFFFFFFFFFFFFFFFFFFFFpppFppFq.y.............................................................yq....
 ....qq.llll.......................................q.y.............................................................yq....
 ....qq............................................q.y.............................................................yq....

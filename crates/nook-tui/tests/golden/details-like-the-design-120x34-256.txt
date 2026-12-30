@@ -1,16 +1,16 @@
  app                                                                                         6 need you  4 of 4 running
                      │
-  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓ 2
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃h
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃…
-    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃d
-    ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃
-    ┃│ look at  ━━────────  1 of 5                │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃d
-    ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.             │┃…
-    ┃│   docs/spec/auth.md:20                     │ │                                                             │┃d
-    ┃│ ● protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minut │┃
-    ┃│   tests/legacy_login.rs                    │ │ es, and an email is sent.                                   │┃
+▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
+    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃  │
+    ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃──╯
+    ┃│ look at  ━━────────  1 of 5                │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃
+    ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.             │┃ ─╮
+    ┃│   docs/spec/auth.md:20                     │ │                                                             │┃… │
+    ┃│ ● protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minut │┃  │
+    ┃│   tests/legacy_login.rs                    │ │ es, and an email is sent.                                   │┃──╯
     ┃│ ● high risk  A dependency changed          │ │▸+After 10 failed attempts in a minute, further attempts are │┃
     ┃│   Cargo.lock                               │ │  refused for a minute.                                      │┃
     ┃│ ● gate not passed  mutation: exit code 2   │ │                                                             │┃
@@ -35,17 +35,17 @@
 --- looks
 EBBBEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEItIttttItttIEwEwwEwEwwwwwwwE
 .....................u..................................................................................................
-..CCnn.o.oo.o..ooo.oooo.oooooooo.oo.ooo.ooooo.oooooooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.aaaa.aa.a.aaa.a.aaa.nGsGnGHGnn.y..
+..CCnn.o.oo.o..ooo.oooo.oooooooo.oo.ooo.ooooo.oooooooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.aaaa.aa.a.aaa.nGsGnGHGnn.y..
 ....n.f.fffff.z.k.kkkkk.z.o.ooo.z.a.aa.............................................aaaaaaa.aaaa.aaa.aaaa.aaaa.aaaa.nxx..
-v.v.nEpEpppppppppEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEnv...
-v..Innn.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.zz.ddddddddddddddddd.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzznz...
-....nn.ddddd..dddd.dddddd.........................n.zFqqqqqqqqqFqqqqFqqqqqqqqFqqqqqFqqqFqqqqqqqqFqqFqqqqqqFFFFFFFFznv...
-....nn.....................................aaaaaa.n.z.dddd.ddddddddddddddddd......................................zn....
-....nn.oooo.oo..nnzzzzzzzz..a.aa.a................n.z.ee.eeeee.eeeee.ee.ee.eeeee..................................znv...
-....nnGrGsssssssssGssssGsssssssGGcccccGcccGccccccGn.z.............................................................znz...
-....nnGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGn.z.............................................................znv...
-....nn.n.ooooooooo.oooo.ooooooo..aaaaa.aaa.aaa.aa.n.z.llllllGlGllllllGllllllllGlllGlllllllGllGllllllGlllGllGlllll.zn....
-....nn............................................n.z.lllGlllGllGlllllGllGlllllGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG.zn....
+v.v.nEpEpppppppppEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEn.uu.
+v..Innn.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.zz.ddddddddddddddddd.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzznz.u.
+....nn.ddddd..dddd.dddddd.........................n.zFqqqqqqqqqFqqqqFqqqqqqqqFqqqqqFqqqFqqqqqqqqFqqFqqqqqqFFFFFFFFzn..u.
+....nn.....................................aaaaaa.n.z.dddd.ddddddddddddddddd......................................znuuu.
+....nn.oooo.oo..nnzzzzzzzz..a.aa.a................n.z.ee.eeeee.eeeee.ee.ee.eeeee..................................zn....
+....nnGrGsssssssssGssssGsssssssGGcccccGcccGccccccGn.z.............................................................zn.uu.
+....nnGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGn.z.............................................................znz.u.
+....nn.n.ooooooooo.oooo.ooooooo..aaaaa.aaa.aaa.aa.n.z.llllllGlGllllllGllllllllGlllGlllllllGllGllllllGlllGllGlllll.zn..u.
+....nn............................................n.z.lllGlllGllGlllllGllGlllllGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG.znuuu.
 ....nn.n.oooo.oooo..a.aaaaaaaaaa.aaaaaaa..........n.zohhhhhhFhhFhhhhhhFhhhhhhhhFhhFhFhhhhhhhFhhhhhhhFhhhhhhhhFhhh.zn....
 ....nn............................................n.z.FhhhhhhhFhhhFhFhhhhhhhFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.zn....
 ....nn.n.oooo.ooo.oooooo..aaaaaaaaa.aaaa.aaaa.a...n.z.............................................................zn....

@@ -2,10 +2,10 @@
                      │
   Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓ 1
     ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
-▌ 1 ┃ ✗ failed  checks failed: "mutants" did not finish in 45m                                      tab next task  ┃h
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of mutants, standard output ───────────────────────────╮┃
-    ┃│ asked                                      │ │ a gate ran out of time: checks failed: "mutants" did not    │┃
-    ┃│   Task number 21                    claude │ │ finish in 45m                                               │┃
+▌ 1 ┃ ✗ failed  checks failed: "mutants" did not finish in 45m                                      tab next task  ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of mutants, standard output ───────────────────────────╮┃  │
+    ┃│ asked                                      │ │ a gate ran out of time: checks failed: "mutants" did not    │┃  │
+    ┃│   Task number 21                    claude │ │ finish in 45m                                               │┃──╯
     ┃│ look at  ━━  1 of 1                        │ │ the output in /logs/check-2.stdout                          │┃
     ┃│ ▸ a gate ran out of time  checks failed: … │ │                                                             │┃
     ┃│   log of mutants                           │ │                                                             │┃
@@ -37,10 +37,10 @@ ufffuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
 .....................b..................................................................................................
 ..eeCC.D.DD.D..DDDD.DDDDDD.DD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.kkkk.kk.k.kkk.CAJACABACC.d..
 ....C.n.nnnnn.t.D.DDDDD.t.G.GGG.t.k.kk...................k.kkkkk.kkk.kkkkk.kkkk.kk.kkkkkk.kkkk.kkk.kkk.kk.kkk.kkkk.Ccc..
-rvrvCzEzEEEEEEzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzAJJJAAAAAAAAAAAzCp...
-rvvwCCC.DDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.tt.iii.ii.iiiiiiii.iiiiiiii.iiiiii.ttttttttttttttttttttttttttttC....
-....CC.iiiii......................................C.tyHyHHHHyHHHyHHHyHHyHHHHHyHHHHHHyHHHHHHHyHHHHHHHHHyHHHyHHHyyyytC....
-....CC.....................................kkkkkk.C.tyHHHHHHyHHyHHHyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyytC....
+rvrvCzEzEEEEEEzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzAJJJAAAAAAAAAAAzC.bb.
+rvvwCCC.DDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.tt.iii.ii.iiiiiiii.iiiiiiii.iiiiii.ttttttttttttttttttttttttttttC..b.
+....CC.iiiii......................................C.tyHyHHHHyHHHyHHHyHHyHHHHHyHHHHHHyHHHHHHHyHHHHHHHHHyHHHyHHHyyyytC..b.
+....CC.....................................kkkkkk.C.tyHHHHHHyHHyHHHyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyytCbbb.
 ....CC.GGGG.GG..FF..k.kk.k........................C.t.............................................................tC....
 ....CCAIAJAJJJJAJJJAJJJAJJAJJJJAAmmmmmmAmmmmmmmAmAC.t.............................................................tC....
 ....CCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC.t.............................................................tC....

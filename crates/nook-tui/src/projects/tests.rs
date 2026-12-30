@@ -888,17 +888,8 @@ fn without_color_the_count_and_the_mark_stand_out_and_the_side_with_the_keys_is_
     assert!(board_has_them[(21, 10)].modifier.contains(Modifier::DIM));
     assert!(list_has_them[(21, 10)].modifier.contains(Modifier::BOLD));
     assert!(!list_has_them[(21, 10)].modifier.contains(Modifier::DIM));
-    let heading = find(&board_has_them, "N")[0].0;
-    assert!(
-        !board_has_them.content[heading]
-            .modifier
-            .contains(Modifier::DIM)
-    );
-    assert!(
-        list_has_them.content[heading]
-            .modifier
-            .contains(Modifier::DIM)
-    );
+    assert!(!board_has_them[(60, 10)].modifier.contains(Modifier::DIM));
+    assert!(list_has_them[(60, 10)].modifier.contains(Modifier::DIM));
     let thick = |buffer: &ratatui::buffer::Buffer| {
         buffer
             .content

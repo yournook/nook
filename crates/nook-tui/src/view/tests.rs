@@ -3,8 +3,8 @@ use nook_protocol::protocol::{Response, Snapshot};
 use nook_protocol::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
 use nook_protocol::task::{Task, TaskState};
 
+use super::board::column_widths;
 use crate::app::{App, Update};
-use crate::card::CARD_HEIGHT;
 use crate::details::Pane;
 use crate::fixtures::*;
 use crate::theme::Scheme;
@@ -167,7 +167,7 @@ fn the_bottom_line_shows_only_the_keys_that_work_now() {
 }
 
 #[test]
-fn only_the_chosen_card_has_a_frame() {
+fn the_chosen_card_has_a_thick_border_and_the_others_a_thin_one() {
     let mut app = app(
         Scheme::Plain,
         vec![
@@ -179,7 +179,65 @@ fn only_the_chosen_card_has_a_frame() {
     let screen = lines(&mut app, 100, 30).join("\n");
 
     assert_eq!(screen.matches('┏').count(), 1, "{screen}");
-    assert_eq!(screen.matches('╭').count(), 0, "{screen}");
+    assert_eq!(screen.matches('╭').count(), 1, "{screen}");
+}
+
+#[test]
+fn the_columns_take_the_shares_of_the_design_and_ready_33_cells_where_there_is_room() {
+    for (total, with_a_queue, folded) in [
+        // Beside the list of projects in 118, 120, and 160 columns.
+        (96, [19, 20, 28, 29], [11, 24, 28, 33]),
+        (98, [19, 20, 28, 31], [11, 25, 29, 33]),
+        (138, [27, 35, 43, 33], [11, 36, 57, 34]),
+        // Without the list.
+        (100, [20, 20, 28, 32], [11, 25, 31, 33]),
+        (101, [20, 20, 28, 33], [11, 26, 31, 33]),
+        (103, [20, 22, 28, 33], [11, 26, 33, 33]),
+        (117, [23, 30, 31, 33], [11, 30, 43, 33]),
+        // The shares alone are enough.
+        (178, [35, 46, 56, 41], [11, 48, 75, 44]),
+    ] {
+        assert_eq!(column_widths(total, false), with_a_queue, "{total}");
+        assert_eq!(column_widths(total, true), folded, "{total}");
+    }
+}
+
+#[test]
+fn in_120_columns_a_ready_card_says_whether_its_pull_request_can_be_merged() {
+    let queued = task(40, TaskState::Queued, "waits for a slot", 1);
+    let needs_you = task(41, TaskState::Failed, "test: exit code 1", 1);
+    for (more, expected) in [
+        (
+            vec![],
+            [
+                "│ has other commits, ✓ checks… │",
+                "│ ✓ checks passed, needs an a… │",
+                "│ ✓ checks passed, draft       │",
+                "│ ▸ waits for GitHub           │",
+                "╰ ✓agent ✓gates -you ▸PR #214 ─╯",
+                "│ ▸ checks run                 │",
+                "│ ✓ ready to merge             │",
+            ],
+        ),
+        (
+            vec![queued, needs_you],
+            [
+                "│ PR #217 has other commits… │",
+                "│ PR #216 ✓ checks passed, … │",
+                "│ PR #215 ✓ checks passed, … │",
+                "│ PR #214 ▸ waits for GitHub │",
+                "╰ ✓agent ✓gates -you ▸PR ────╯",
+                "│ PR #213 ▸ checks run       │",
+                "│ PR #212 ✓ ready to merge   │",
+            ],
+        ),
+    ] {
+        let mut app = app(Scheme::Plain, [ready_pull_requests(), more].concat());
+        let screen = lines(&mut app, 120, 60).join("\n");
+        for row in expected {
+            assert!(screen.contains(row), "{row}\n{screen}");
+        }
+    }
 }
 
 #[test]
@@ -200,7 +258,7 @@ fn a_card_of_every_column_has_room_for_14_cells_of_its_title_in_every_width() {
         for tasks in [&all[..], &all[1..]] {
             let mut app = app(Scheme::Plain, tasks.to_vec());
             let screen = lines(&mut app, width, 14).join("\n");
-            let whole = screen.matches(" Fix the crash!").count();
+            let whole = screen.matches(" Fix the crash! ").count();
             assert_eq!(whole, tasks.len(), "{width}\n{screen}");
         }
     }
@@ -316,16 +374,16 @@ fn a_column_that_does_not_fit_counts_the_cards_above_and_below() {
     render(&mut app, 100, 24);
 
     let screen = lines(&mut app, 100, 24).join("\n");
-    assert!(screen.contains("↓ 8 more"), "{screen}");
+    assert!(screen.contains("↓ 9 more"), "{screen}");
 
     for _ in 0..11 {
         app.step(1);
     }
     let screen = lines(&mut app, 100, 24).join("\n");
-    assert!(screen.contains("Needs you ↑8 "), "{screen}");
+    assert!(screen.contains("Needs you ↑9 "), "{screen}");
     assert!(!screen.contains('↓'), "{screen}");
     assert!(
-        screen.contains("┏ ✗ 1 "),
+        screen.contains("┏━ ✗ 1 ━"),
         "the chosen card is in view: {screen}"
     );
 }
@@ -427,18 +485,18 @@ fn escape_sequences_direction_overrides_and_wide_characters_cannot_break_the_scr
                 }
             }
             for (area, id) in app.hits.tasks() {
-                if app.layout != crate::app::Layout::Columns || area.height != CARD_HEIGHT {
+                if app.layout != crate::app::Layout::Columns || area.height != 4 {
                     continue;
                 }
                 cards_checked += 1;
                 let at = |x, y| buffer[(x, y)].symbol().to_owned();
                 let (left, right) = (area.x, area.x + area.width - 1);
-                let (top, bottom) = (area.y, area.y + 2);
+                let (top, bottom) = (area.y, area.y + 3);
                 let chosen = app.spaces.shown().selected == Some(id);
                 let (corners, side) = if chosen {
                     (["┏", "┓", "┗", "┛"], "┃")
                 } else {
-                    ([" "; 4], " ")
+                    (["╭", "╮", "╰", "╯"], "│")
                 };
                 let found = [
                     at(left, top),
@@ -447,11 +505,13 @@ fn escape_sequences_direction_overrides_and_wide_characters_cannot_break_the_scr
                     at(right, bottom),
                 ];
                 assert_eq!(found, corners, "{width}x{height}: corners of task {id}");
-                assert_eq!(
-                    [at(left, top + 1), at(right, top + 1)],
-                    [side, side],
-                    "{width}x{height}: sides of task {id}"
-                );
+                for row in [top + 1, top + 2] {
+                    assert_eq!(
+                        [at(left, row), at(right, row)],
+                        [side, side],
+                        "{width}x{height}: sides of task {id}"
+                    );
+                }
             }
         }
     }
@@ -521,6 +581,27 @@ fn the_list_leaves_out_the_word_of_a_task_beside_the_selected_one_without_room()
     };
     assert_eq!(row(19), "  · 2   Task…after");
     assert_eq!(row(18), "  · 2   Task numb…");
+}
+
+#[test]
+fn the_list_shows_the_issue_beside_the_number_if_the_title_keeps_some_room() {
+    let mut with_issue = task(4, TaskState::Running, "", 180);
+    with_issue.issue = Some(issue(52));
+    let tasks = vec![with_issue, task(12, TaskState::Running, "", 180)];
+    let mut app = app(Scheme::Plain, tasks);
+
+    let mut row = |width, number: &str| {
+        let rows = lines(&mut app, width, 24);
+        let found = rows.iter().find(|row| row.contains(number));
+        found.unwrap_or_else(|| panic!("{rows:#?}")).clone()
+    };
+    // The reasons and the ages stay in their columns, and the other title too.
+    let wide = |start: &str| format!("{start:<42}{:<35}3m", "the agent works");
+    assert_eq!(row(80, "⠋ 12"), wide(" ▌⠋ 12  Task number 12"));
+    assert_eq!(row(80, "⠋  4"), wide("  ⠋  4 ─ #52 Task number 4"));
+    // 8 cells for the title, and one fewer.
+    assert_eq!(row(24, "⠋  4"), "  ⠋  4 ─ #52 Task nu…3m");
+    assert_eq!(row(23, "⠋  4"), "  ⠋  4  Task number…3m");
 }
 
 #[test]

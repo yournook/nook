@@ -967,16 +967,13 @@ fn a_click_opens_an_issue_and_the_page_of_the_text() {
 }
 
 #[test]
-fn a_card_says_what_changed_on_github_and_the_details_that_nook_made_the_task() {
-    for size in [WIDE, NARROW] {
+fn a_card_says_that_nook_made_its_task_and_what_changed_on_github() {
+    for (size, label) in [(WIDE, "12 ─ sync #47 ─"), (NARROW, "18 ─ sync #52 Add")] {
         let mut app = synced(Scheme::Plain, size);
         let shown = screen(&mut app, size);
+        assert!(shown.contains(label), "{shown}");
         assert!(shown.contains("issue: closed"), "{shown}");
     }
-    let mut app = synced(Scheme::Plain, WIDE);
-    press(&mut app, KeyCode::Enter);
-    let shown = screen(&mut app, WIDE);
-    assert!(shown.contains(" task 18 · sync #52 · "), "{shown}");
     let change = |change: IssueChange| {
         let task = Task {
             issue_change: change,

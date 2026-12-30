@@ -1,5 +1,5 @@
  app                                                 5 need you  4 of 4 running
- ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
+ ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR         O opens GitHub, to merge it there ┃
  ┃ ✓ ready  PR #40 has other commits, ✓ checks passed          tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
@@ -24,7 +24,7 @@
   space more   enter open   i talk…   n new
 --- looks
 nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
-.ii.j..jjjjjj.jjjjjjjj.jjjjj.jjjjjjjjj.iiiiiiiiii.gggg.gg.g.ggg.g.gg.irurirsrii.
+.ii.j..jjjjjj.jjjjjjjj.jjjjj.jjjjjjjjj.iiiiiiiiiiiiiiii.gggg.gg.g.gg.irurirsrii.
 .i.i.iiiii.m.i.iiiii.m.g.ggg.m.t.tt.........g.ggggg.ggggggg.gg.ggggg.gg.ggggg.i.
 .iqkqkkkkkqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqruuurrrrrrrrrrrqi.
 .iii.jjjj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.

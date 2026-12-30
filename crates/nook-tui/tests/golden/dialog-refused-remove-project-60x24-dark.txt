@@ -1,6 +1,6 @@
  app                             6 need you  4 of 4 running
                      │
-  Projects           │ing to t… Specs are approved … +4 12m
+  Projects           │limiting… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
 ▌ ╭─ Remove app from nook ─────────────────────────── ✕ ─╮h
 ▌ │ /code/app                                            │h
@@ -25,7 +25,7 @@
 --- looks
 hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhmfmffffmfffmhdhddhdhdddddddh
 hhhhhhhhhhhhhhhhhhhhhp......................................
-hhgggggggghhhhhhhhhhhpbbb.bb.bb.ccccc.ccc.cccccccc.c.cc.aaa.
+hhgggggggghhhhhhhhhhhpbbbbbbbbb.ccccc.ccc.cccccccc.c.cc.aaa.
 hhhhhhhhhhhhhhhhhhhhhp.bbb.bbbb.ccccc.cccccc.ccccccc.cc.aaa.
 qknnhoooooohooohoooohoooohnnnnnnnnnnnnnnnnnnnnnnnnnnnklknna.
 qknhiiiiiiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhna.

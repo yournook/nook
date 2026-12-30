@@ -1,16 +1,16 @@
  app                                                                                         1 need you  0 of 4 running
                      │
-  Projects           │ Queued 0   Working              0   Needs you                          1   Ready              2
-                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
-▌ 1 app              │                                    ┏ ? 4                            40s ┓   ✓ 3            50s
-▌   ?1  ✓2           │                                    ┃ Task number 4                      ┃   Task number 3
-                     │                                    ┗ the changes of task 2 and task 3 … ┛   every gate passed
+  Projects           │ Queued 0   Working              0   Needs you                1   Ready                        2
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+▌ 1 app              │                                    ┏━ ? 4 ━━━━━━━━━━━━━━ 40s ━┓ ╭─ ✓ 3 ────────────────── 50s ─╮
+▌   ?1  ✓2           │                                    ┃ Task number 4            ┃ │ Task number 3                │
+                     │                                    ┃ the changes of task 2 a… ┃ │ every gate passed            │
+                     │                                    ┗ ·agent ·gates ?you ·PR ━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
                      │
-                     │                                                                             ✓ 2             1m
-                     │                                                                             Task number 2
-                     │                                                                             every gate passed
-                     │
-                     │
+                     │                                                                 ╭─ ✓ 2 ─────────────────── 1m ─╮
+                     │                                                                 │ Task number 2                │
+                     │                                                                 │ every gate passed            │
+                     │                                                                 ╰ ✓agent ✓gates -you ·PR ──────╯
                      │
                      │
                      │
@@ -35,17 +35,17 @@
 --- looks
 mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqjqjjjjqjjjqmemeememeeeeeeem
 .....................k..................................................................................................
-..llllllll...........k.dddddd.d...bbbbbbb..............b...sssss.sss..........................s...hhhhh..............h..
-.....................k.cccccccc...aaaaaaaaaaaaaaaaaaaaaa...rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr...gggggggggggggggggggg..
-fofopppooooooooooooook....................................touofoooooooooooooooooooooooooooofffot...h.c............ccc...
-fooqjjqoiioooooooooook....................................toppppoppppppopoooooooooooooooooooooot........................
-.....................k....................................totttotttttttottottttototttottttototot...ccccc.cccc.cccccc....
+..llllllll...........k.dddddd.d...bbbbbbb..............b...sssss.sss................s...hhhhh........................h..
+.....................k.cccccccc...aaaaaaaaaaaaaaaaaaaaaa...rrrrrrrrrrrrrrrrrrrrrrrrrr...gggggggggggggggggggggggggggggg..
+fofopppooooooooooooook....................................ttouofottttttttttttttofffott.kk.h.c.kkkkkkkkkkkkkkkkkk.ccc.kk.
+fooqjjqoiioooooooooook....................................toppppoppppppopoooooooooooot.k..............................k.
+.....................k....................................totttotttttttottottttotottot.k.ccccc.cccc.cccccc............k.
+.....................k....................................toffffffoffffffouuuuofffottt.k.gggggg.gggggg.cccc.ccc.kkkkkkk.
 .....................k..................................................................................................
-.....................k.............................................................................h.c.............cc...
-.....................k..................................................................................................
-.....................k.............................................................................ccccc.cccc.cccccc....
-.....................k..................................................................................................
-.....................k..................................................................................................
+.....................k.................................................................kk.h.c.kkkkkkkkkkkkkkkkkkk.cc.kk.
+.....................k.................................................................k..............................k.
+.....................k.................................................................k.ccccc.cccc.cccccc............k.
+.....................k.................................................................k.gggggg.gggggg.cccc.ccc.kkkkkkk.
 .....................k..................................................................................................
 .....................k..................................................................................................
 .....................k..................................................................................................

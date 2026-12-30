@@ -1,6 +1,6 @@
  app                             6 need you  4 of 4 running
  Needs you 6
- ▌? 18  Add rate limiting to t… Specs are approved … +4 12m
+ ▌? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
   ╭─ Drop task 18? ────────────────────────────────── ✕ ─╮m
   │ Add rate limiting to the login endpoint              │h
   │                                                      │h
@@ -23,30 +23,30 @@
 
   space more   enter open   a approve   r reject   i talk…
 --- looks
-ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiinhnhhhhnhhhnididdididddddddi
-.qqqqq.qqq.b................................................
-lrsleellmmmlmmmmlmmmmmmmmlmmlmmlrrrrrlrrrlrrrrrrrrlrlrrleeel
-..ooippppippppipppioooooooooooooooooooooooooooooooooolmloob.
-..oijjjijjjjijjjjjjjjijjijjjijjjjjijjjjjjjjiiiiiiiiiiiiiiob.
-..oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiob.
-..oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiob.
-..oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiob.
-.aoiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio..
-..oidddddddiddddddiddddiddidddddidddddddidddiddddddddiiiiob.
-..oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiob.
-..oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiob.
-..oilllllllllllllllllllllllllllllllllllllllllllllllllllliob.
-.coiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio..
-..oipppippppipppipppppppippipppppppippppppipppppippppippiob.
-.foippppipppipppppippipppppppipppipppppipppppippippppippio..
-..oippippppippipppippppipppppippipppippppppppipppippppipiob.
-..oipppppipppppppipppipppppippppippippipppppipppppppipppiob.
-..oiippppppipppippipppppppipppiiiiiiiiiiiiiiiiiiiiiiiiiiio..
-..oikgggggkggggkilssslllllllliiiiiiiiiiiiiiiiiiiiiiiiiiiio..
-..oooooooooooooooooooooooooooooooooooooooooooooooooooooooo..
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjohohhhhohhhojdjddjdjdddddddj
+.rrrrr.rrr.b................................................
+mstmeemimeeemnnnmnnnnmnnnnnnnnnmsssssmsssmssssssssmsmssmeeem
+..ppjqqqqjqqqqjqqqjppppppppppppppppppppppppppppppppppmnmppb.
+..pjkkkjkkkkjkkkkkkkkjkkjkkkjkkkkkjkkkkkkkkjjjjjjjjjjjjjjpb.
+..pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpb.
+..pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpb.
+..pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpb.
+.apjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp..
+..pjdddddddjddddddjddddjddjdddddjdddddddjdddjddddddddjjjjpb.
+..pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpb.
+..pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpb.
+..pjmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmjpb.
+.cpjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp..
+..pjqqqjqqqqjqqqjqqqqqqqjqqjqqqqqqqjqqqqqqjqqqqqjqqqqjqqjpb.
+.fpjqqqqjqqqjqqqqqjqqjqqqqqqqjqqqjqqqqqjqqqqqjqqjqqqqjqqjp..
+..pjqqjqqqqjqqjqqqjqqqqjqqqqqjqqjqqqjqqqqqqqqjqqqjqqqqjqjpb.
+..pjqqqqqjqqqqqqqjqqqjqqqqqjqqqqjqqjqqjqqqqqjqqqqqqqjqqqjpb.
+..pjjqqqqqqjqqqjqqjqqqqqqqjqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjp..
+..pjlggggglggggljmtttmmmmmmmmjjjjjjjjjjjjjjjjjjjjjjjjjjjjp..
+..pppppppppppppppppppppppppppppppppppppppppppppppppppppppp..
 ............................................................
 ............................................................
-ilsssssllllllilsssssllllllilslllllllllilsllllllllilsllllllli
+jmtttttmmmmmmjmtttttmmmmmmjmtmmmmmmmmmjmtmmmmmmmmjmtmmmmmmmj
 
 a blue bold
 b dim
@@ -56,14 +56,15 @@ e dim on surface
 f green bold
 g ink on red bold
 h ink on yellow bold
-i on panel
-j on panel bold
-k on red
-l on surface
-m on surface bold
-n on yellow
-o red on panel
-p red on panel bold
-q yellow bold
-r yellow on surface
-s yellow on surface bold
+i line on surface
+j on panel
+k on panel bold
+l on red
+m on surface
+n on surface bold
+o on yellow
+p red on panel
+q red on panel bold
+r yellow bold
+s yellow on surface
+t yellow on surface bold

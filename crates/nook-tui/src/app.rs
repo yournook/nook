@@ -505,7 +505,7 @@ fn contains(overview: &Task, needle: &str, now: Now<'_>) -> bool {
     let has = |text: &str| fold(text).contains(needle);
     has(&overview.id.to_string())
         || { overview.issue.as_ref() }.is_some_and(|issue| has(&format!("#{}", issue.number)))
-        || has(&fit_reason(overview, now, usize::MAX))
+        || has(&fit_reason(overview, now, usize::MAX, true))
         || has(&reason(overview, now))
         || has(&overview.reason)
         || has(&overview.branch)

@@ -2,10 +2,10 @@
                      │
   Pr┏━ closed  4 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 1
     ┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
-▌ 1 ┃                                                                                                              ┃d
-▌   ┃ ▌-  9  Try another HTML sanitizer                      dropped  superseded by task 18                     1d ┃…
-    ┃  ✓ 25  Add a dark mode                                 merged   PR #38                                    2d ┃
-    ┃  -  8  Cache the rendered Markdown                     dropped  measured it, not worth the extra state    2d ┃
+▌ 1 ┃                                                                                                              ┃ ─╮
+▌   ┃ ▌-  9  Try another HTML sanitizer                      dropped  superseded by task 18                     1d ┃… │
+    ┃  ✓ 25  Add a dark mode                                 merged   PR #38                                    2d ┃  │
+    ┃  -  8  Cache the rendered Markdown                     dropped  measured it, not worth the extra state    2d ┃──╯
     ┃  -  7  Add a health check for the worker               cleaned  removed the worktree and deleted the mer… 3d ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
@@ -37,10 +37,10 @@ sgggssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
 .....................b..................................................................................................
 ..eejj.kkkkkk..k.kkkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjwywjwxwjj.d..
 ....j.lllll.lllllllll.lll.lllll.l.lllllll.llll.lll.lll.lllll.llll.lll.lllllll......................................jcc..
-qtqtj..............................................................................................................jo...
-qttujwnnwwnwwxxxwxxxxxxxwxxxxwxxxxxxxxxwwwwwwwwwwwwwwwwwwwwwwnnnnnnnwwnnnnnnnnnnwnnwnnnnwnnwwwwwwwwwwwwwwwwwwwwwnnwjf...
-....j..r.ll..................................................rrrrrr...ll.lll....................................ll.j....
-....j..l..l..................................................lllllll..llllllll.lll.lll.lllll.lll.lllll.lllll....ll.j....
+qtqtj..............................................................................................................j.bb.
+qttujwnnwwnwwxxxwxxxxxxxwxxxxwxxxxxxxxxwwwwwwwwwwwwwwwwwwwwwwnnnnnnnwwnnnnnnnnnnwnnwnnnnwnnwwwwwwwwwwwwwwwwwwwwwnnwjf.b.
+....j..r.ll..................................................rrrrrr...ll.lll....................................ll.j..b.
+....j..l..l..................................................lllllll..llllllll.lll.lll.lllll.lll.lllll.lllll....ll.jbbb.
 ....j..l..l..................................................lllllll..lllllll.lll.llllllll.lll.lllllll.lll.llll.ll.j....
 ....j..............................................................................................................j....
 ....j..............................................................................................................j....

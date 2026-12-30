@@ -1,6 +1,6 @@
  app                                                                                         1 need you  0 of 4 running
                      │
-  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 1m ━ ? ━ ✕ ━┓ 0
+  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                          f lets the agent do it another way ┃──
 ▌ 1 ┃ ? undecided  PR #40 was closed without a merge                                                               ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃
@@ -35,7 +35,7 @@
 --- looks
 sfffssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaausosoososooooooos
 .....................b..................................................................................................
-..eeAA.B.BB.B..BBBBBB.BBBBBBBB.BBBBB.BBBBBBBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.kkkk.kk.k.kkk.k.kk.AyFyAyzyAA.d..
+..eeAA.B.BB.B..BBBBBB.BBBBBBBB.BBBBB.BBBBBBBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.kkkk.kk.k.kk.AyFyAyzyAA.d..
 ....A.m.mmmmm.r.m.mmmmm.r.k.kkk.r.B.BB..........................................k.kkkk.kkk.kkkkk.kk.kk.kkkkkkk.kkk.Acc..
 ptptAxDxDDDDDDDDDxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxA....
 pttuAAA.BBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.rr.iiii.iiiiiii.iii.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA....

@@ -1,6 +1,6 @@
  on build · app                  6 need you  4 of 4 running
   build              │
-  Projects           │ing to t… Specs are approved … +4 12m
+  Projects           │limiting… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
 ▌ ╭─ Add a project ────────────────────────────────── ✕ ─╮h
 ▌ │ On build: find a repository, or write its path.      │h
@@ -25,7 +25,7 @@
 --- looks
 kffkeeeeekfklllkkkkkkkkkkkkkkkkkohohhhhohhhokfkffkfkfffffffk
 kkeeeeekkkkkkkkkkkkkkp......................................
-kkiiiiiiiikkkkkkkkkkkpbbb.bb.bb.ccccc.ccc.cccccccc.c.cc.aaa.
+kkiiiiiiiikkkkkkkkkkkpbbbbbbbbb.ccccc.ccc.cccccccc.c.cc.aaa.
 kkkkkkkkkkkkkkkkkkkkkp.bbb.bbbb.ccccc.cccccc.ccccccc.cc.aaa.
 qmddkeeekekeeeeeeekddddddddddddddddddddddddddddddddddmnmdda.
 qmdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.

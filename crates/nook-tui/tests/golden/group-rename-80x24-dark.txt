@@ -1,11 +1,11 @@
  shop group of 2                                     8 need you  5 of 8 running
                      │
-  Projects           │ limiting to the l… Specs are approved by humans +4   12m
+  Projects           │ rate limiting to … Specs are approved by humans +4   12m
                      │te the API client … lint: passed before, exit code 1… 50m
-▌ 1  shop ▾          │crash when the con… the task changed nothing           1h
-▌    ?8  ▸5  ·1  ✓3  │ccounts never conf… high risk: deletes data            2h
+▌ 1  shop ▾          │ the crash when th… the task changed nothing           1h
+▌    ?8  ▸5  ·1  ✓3  │ete accounts never… high risk: deletes data            2h
 ▌                    │ber 1               the task changed nothing          10m
-▌   11 app           │he customer list a… test: exit code 101               25m
+▌   11 app           │ort the customer l… test: exit code 101               25m
 ▌ ╭─ Group shop ───────────────────────────────────────────────────────── ✕ ─╮m
 ▌ │ name     shop                                                            │h
 ▌ │                                                                          │
@@ -25,12 +25,12 @@
 --- looks
 pqqqqpiiiiipiipipppppppppppppppppppppppppppppppppppptmtmmmmtmmmtpipiipipiiiiiiip
 pppppppppppppppppppppu..........................................................
-ppnnnnnnnnpppppppppppu.cccccccc.cc.ccc.cc.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
+ppnnnnnnnnpppppppppppu.cccc.cccccccc.cc.c.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
 pppppppppppppppppppppucc.ccc.ccc.cccccc.c.eeeee.eeeeee.eeeeeee.eeee.eeee.ee.aaa.
-vrjrrssssrjrrrrrrrrrruccccc.cccc.ccc.cccc.eee.eeee.eeeeeee.eeeeeee...........aa.
-vrrrtmmtrhhrrjjrrkkrruccccccc.ccccc.ccccc.eeee.eeeee.eeeeeee.eeee............aa.
+vrjrrssssrjrrrrrrrrrru.ccc.ccccc.cccc.ccc.eee.eeee.eeeeeee.eeeeeee...........aa.
+vrrrtmmtrhhrrjjrrkkrruccc.cccccccc.cccccc.eeee.eeeee.eeeeeee.eeee............aa.
 vrrrrrrrrrrrrrrrrrrrruccc.c...............eee.eeee.eeeeeee.eeeeeee..........aaa.
-vrrrjjrsssrrrrrrrrrrrucc.cccccccc.cccc.cc.ddddd.dddd.dddd.ddd...............aaa.
+vrrrjjrsssrrrrrrrrrrruccc.ccc.cccccccc.cc.ddddd.dddd.dddd.ddd...............aaa.
 vrffpgggggpggggpfffffffffffffffffffffffffffffffffffffffffffffffffffffffffrsrffa.
 vrfppppppppprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpfa.
 vrfppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppf..

@@ -1,16 +1,16 @@
  app                                                                                         6 need you  4 of 4 running
                      │
-  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓ 2
+  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                      f lets the agent merge the base branch ┃──
-▌ 1 ┃ ? undecided  PR #40 conflicts with main                                                       tab next task  ┃h
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃…
-    ┃│ asked  from GitHub                         │ │ the pull request conflicts with its base branch: main       │┃d
-    ┃│   #47 Delete accounts that were n…  claude │ │ Delete accounts never confirmed                             │┃
-    ┃│ look at  ━━  1 of 1                        │ │ conflict, nook/12 into main, 1 commit                       │┃d
-    ┃│ ▸ the pull request conflicts with its bas… │ │ closes issue #47                                            │┃…
-    ┃│   pull request #40                         │ │                                                             │┃d
-    ┃│ gates                                      │ │ checks on GitHub  ✓ build  ✓ test                           │┃
-    ┃│   ✓ test                              2.3s │ │ review            none yet                                  │┃
+▌ 1 ┃ ? undecided  PR #40 conflicts with main                                                       tab next task  ┃ ─╮
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
+    ┃│ asked  from GitHub                         │ │ the pull request conflicts with its base branch: main       │┃  │
+    ┃│   #47 Delete accounts that were n…  claude │ │ Delete accounts never confirmed                             │┃──╯
+    ┃│ look at  ━━  1 of 1                        │ │ conflict, nook/12 into main, 1 commit                       │┃
+    ┃│ ▸ the pull request conflicts with its bas… │ │ closes issue #47                                            │┃ ─╮
+    ┃│   pull request #40                         │ │                                                             │┃… │
+    ┃│ gates                                      │ │ checks on GitHub  ✓ build  ✓ test                           │┃  │
+    ┃│   ✓ test                              2.3s │ │ review            none yet                                  │┃──╯
     ┃│   ✓ mutation                          2.3s │ │ conflicts with main in                                      │┃
     ┃│ commits  1                                 │ │   src/export.ts                                             │┃
     ┃│   ccccccc Delete accounts never confirmed  │ │   src/main.ts                                               │┃
@@ -35,17 +35,17 @@
 --- looks
 vgggvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
 .....................b..................................................................................................
-..eeDD.E.EE.E..EEEEEE.EEEEEEEE.EEEEE.EEEEEEEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.llll.ll.l.lll.l.ll.DBIBDBCBDD.d..
+..eeDD.E.EE.E..EEEEEE.EEEEEEEE.EEEEE.EEEEEEEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.llll.ll.l.ll.DBIBDBCBDD.d..
 ....D.o.ooooo.u.o.ooooo.u.l.lll.u.E.EE......................................l.llll.lll.lllll.lllll.lll.llll.llllll.Dcc..
-swswDAGAGGGGGGGGGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIIIBBBBBBBBBBBADq...
-swwxDDD.EEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.uu.jjjj.jjjjjjj.jjj.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuDf...
-....DD.jjjjj..jjjj.jjjjjj.........................D.uzFFFzFFFFzFFFFFFFzFFFFFFFFFzFFFFzFFFzFFFFzFFFFFFFzFFFFzzzzzzzuDq...
-....DD.....................................llllll.D.u.............................................................uD....
-....DD.EEEE.EE..DD..l.ll.l........................D.u.DDDDDDDDD.DDDDDDD.DDDD.DDDDD.D.DDDDDD.......................uDq...
-....DDBHBIIIBIIIIBIIIIIIIBIIIIIIIIIBIIIIBIIIBIIIIBD.u.............................................................uDf...
-....DDBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBD.u.............................................................uDq...
-....DD.jjjjj......................................D.u.............................................................uD....
-....DD...p...................................llll.D.u.............................................................uD....
+swswDAGAGGGGGGGGGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABIIIBBBBBBBBBBBAD.bb.
+swwxDDD.EEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.uu.jjjj.jjjjjjj.jjj.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuDf.b.
+....DD.jjjjj..jjjj.jjjjjj.........................D.uzFFFzFFFFzFFFFFFFzFFFFFFFFFzFFFFzFFFzFFFFzFFFFFFFzFFFFzzzzzzzuD..b.
+....DD.....................................llllll.D.u.............................................................uDbbb.
+....DD.EEEE.EE..DD..l.ll.l........................D.u.DDDDDDDDD.DDDDDDD.DDDD.DDDDD.D.DDDDDD.......................uD....
+....DDBHBIIIBIIIIBIIIIIIIBIIIIIIIIIBIIIIBIIIBIIIIBD.u.............................................................uD.bb.
+....DDBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBD.u.............................................................uDf.b.
+....DD.jjjjj......................................D.u.............................................................uD..b.
+....DD...p...................................llll.D.u.............................................................uDbbb.
 ....DD...p...................................llll.D.u.DDDDDDDDD.DDDD.DDDD.DD......................................uD....
 ....DD.jjjjjjj..j.................................D.u.............................................................uD....
 ....DD............................................D.u.............................................................uD....

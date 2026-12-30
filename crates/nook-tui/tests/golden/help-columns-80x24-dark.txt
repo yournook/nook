@@ -3,7 +3,7 @@
  ▌│ The columns            │ Queued      Waits for a slot or other tasks.    │m
   │ The projects           │ Working     It runs. "quiet 4m": no output.     │m
   │ Groups of projects     │ Needs you   Waits for you to decide or answer.  │h
-  │ The steps of a task    │ Ready       Passed. Its pull request is left.   │h
+  │ The line on a card     │ Ready       Passed. Its pull request is left.   │h
   │ Gates                  │ 4 of 4      Slots in use, of all slots.         │m
   │ Approve, reject, drop  │ before      The chosen task needs this one.     │h
  W│ Talking to the agent   │ after       This one needs the chosen task.     │

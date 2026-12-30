@@ -1,11 +1,11 @@
  on deploy@build-server-17.… ! · app                 6 need you  4 of 4 running
   deploy@build-serve…│ No connection to deploy@build-…, trying again: could not…
   Projects           │
-                     │ing to the login e… Specs are approved by humans +4   12m
+                     │limiting to the lo… Specs are approved by humans +4   12m
 ▌ 1 app !            │ API client from t… lint: passed before, exit code 1… 50m
-▌   ?6  ▸4  ·1  ✓2   │when the config fi… the task changed nothing           1h
-                     │s never confirmed   high risk: deletes data            2h
- ●2 api              │tomer list as CSV   test: exit code 101               25m
+▌   ?6  ▸4  ·1  ✓2   │rash when the conf… the task changed nothing           1h
+                     │counts never confi… high risk: deletes data            2h
+ ●2 api              │e customer list as… test: exit code 101               25m
     ?2  ▸1  ✓1       │oads to a backgrou… agent: exit code 1                 1h
                      │
   3 website          │ssages in the side… setup                              0s
@@ -26,11 +26,11 @@
 oiiouuuuuuuuuuuuuuuuuuuuuuuuouoiopppoooooooooooooooosmsmmmmsmmmsoioiioioiiiiiiio
 oogggggggggggggggggggw.tt.tttttttttt.tt.ttttttttttttttt.tttttt.tttttt.ttttt.tttt
 oonnnnnnnnooooooooooow..........................................................
-ooooooooooooooooooooowccc.cc.ccc.ccccc.cc.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
+ooooooooooooooooooooowcccccccc.cc.ccc.ccc.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
 xqjqrrrqvqqqqqqqqqqqqw.ccc.cccccc.cccc.cc.eeeee.eeeeee.eeeeeee.eeee.eeee.ee.aaa.
-xqqsmmsqhhqqjjqqllqqqwcccc.ccc.cccccc.ccc.eee.eeee.eeeeeee.eeeeeee...........aa.
-ooooooooooooooooooooowc.ccccc.ccccccccc...eeee.eeeee.eeeeeee.eeee............aa.
-owioooooooooooooooooowccccc.cccc.cc.ccc...ddddd.dddd.dddd.ddd...............aaa.
+xqqsmmsqhhqqjjqqllqqqwcccc.cccc.ccc.ccccc.eee.eeee.eeeeeee.eeeeeee...........aa.
+ooooooooooooooooooooowcccccc.ccccc.cccccc.eeee.eeeee.eeeeeee.eeee............aa.
+owioooooooooooooooooowc.cccccccc.cccc.ccc.ddddd.dddd.dddd.ddd...............aaa.
 ooosmmsoffookkooooooowcccc.cc.c.ccccccccc.dddddd.dddd.dddd.d.................aa.
 ooooooooooooooooooooow..........................................................
 ooioooooooooooooooooowbbbbbb.bb.bbb.bbbbb.aaaaa..............................aa.

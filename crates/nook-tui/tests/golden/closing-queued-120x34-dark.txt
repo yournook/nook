@@ -1,6 +1,6 @@
  app                                                                                         1 need you  0 of 4 running
                      │
-  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 1m ━ ? ━ ✕ ━┓ 0
+  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
     ┃ · agent ─ · gates ─ ? you ─ · PR                                           reopen the pull request on GitHub ┃──
 ▌ 1 ┃ ? stuck  its pull request was closed, so you decide                                                          ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the pull request was closed without a merge ───────────────╮┃
@@ -35,7 +35,7 @@
 --- looks
 qfffqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsasaaaasaaasqnqnnqnqnnnnnnnq
 .....................b..................................................................................................
-..eeww.x.xx.x..xxxxxx.xxxxxxxx.xxxxx.xxxxxxxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.kkkk.kk.k.kkk.k.kk.wuAuwuvuww.d..
+..eeww.x.xx.x..xxxxxx.xxxxxxxx.xxxxx.xxxxxxxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.kkkk.kk.k.kk.wuAuwuvuww.d..
 ....w.k.kkkkk.p.k.kkkkk.p.x.xxx.p.k.kk...........................................kkkkkk.kkk.kkkk.kkkkkkk.kk.kkkkkk.wcc..
 ororwtytyyyyyttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttw....
 orrswww.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.pp.iii.iiii.iiiiiii.iii.iiiiii.iiiiiii.i.iiiii.ppppppppppppppppw....

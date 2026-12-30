@@ -337,7 +337,7 @@ pub(crate) fn window(
     (body, last)
 }
 
-/// The title, the number, the issue, the run if it is given, and the age of the task, in the upper
+/// The title, the number, the run if it is given, and the age of the task, in the upper
 /// edge of `frame`.
 fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
     let (theme, overview) = (ui.theme(), head.overview);
@@ -351,11 +351,7 @@ fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
         .map_or(String::new(), |run| format!("run {run} · "));
     let project =
         { head.project.as_ref() }.map_or_default(|name| format!("{} · ", fit(name, PROJECT_NAME)));
-    // If Nook made the task because of the label of its issue, the word is there.
-    let sync = if overview.by_label { "sync " } else { "" };
-    let issue = overview.issue.as_ref();
-    let issue = issue.map_or_default(|issue| format!("{sync}#{} · ", issue.number));
-    let right = format!(" task {} · {project}{issue}{run}{age} ", overview.id);
+    let right = format!(" task {} · {project}{run}{age} ", overview.id);
     // The title keeps ten columns, and the line of the frame is seen around the rest.
     if row.width >= columns(&right) + 15 {
         row.take_right(1);
@@ -374,7 +370,7 @@ fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
 fn steps_line(ui: &mut Ui<'_>, row: Rect, head: &Head<'_>) {
     let theme = ui.theme();
     let mut row = row.inset();
-    let steps = steps(head.overview, ui.look);
+    let steps = steps(head.overview, ui.look, " ");
     for (at, (step, style)) in steps.iter().enumerate() {
         if at > 0 {
             ui.canvas.put(row.x, row.y, " ─ ", theme.fg(Hue::Line));

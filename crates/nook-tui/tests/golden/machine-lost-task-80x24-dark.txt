@@ -1,6 +1,6 @@
  on build ! · app                                    6 need you  4 of 4 running
  No connection to build, trying again: ssh: connect to host build port 22: Oper…
- ┏━ 1 of 6  Add rate limiting to the login e… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
+ ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ task 18 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
  ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
@@ -25,7 +25,7 @@
 --- looks
 nllndddddndnlnbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ww.wwwwwwwwww.ww.wwwwww.wwwwww.wwwwww.wwww.wwwwwww.ww.wwww.wwwww.wwww.www.wwwww
-.xx.y.yy.y..yyy.yyyy.yyyyyyyy.yy.yyy.yyyyy.yy.xx.hhhh.hh.h.hhh.h.hhh.xuCuxuvuxx.
+.xx.y.yy.y..yyy.yyyy.yyyyyyyy.yy.yyy.yyyyy.yyyyyyyy.xx.hhhh.hh.h.hhh.xuCuxuvuxx.
 ox.j.jjjjj.m.w.wwwww.m.y.yyy.m.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.xo
 .xsAsAAAAAAAAAssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssx.
 .xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.

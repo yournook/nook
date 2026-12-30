@@ -31,7 +31,7 @@ aaaa............................................................................
 aaaa..uuuuuuuuuuuu.vvvvvvvv.wwwwwwwwww.xxxxxxxxxx.yyyyyyyyyyy.zzzzzzzz.AAAAAAAA.....................................aaaa
 aaaa................................................................................................................aaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBBBBBBBBBBBBBBBBBBBBBBBBBBBBBa
 
 a click: no details
   wheel: 
@@ -86,4 +86,6 @@ y click: form Some(Act(Recheck, TaskId(18)))
 z click: item Some(0); text from Some((0, 0))
   wheel: 
 A click: form Some(Act(Drop, TaskId(18)))
+  wheel: 
+B click: usage true; asks for ["RefreshUsage"]
   wheel: 

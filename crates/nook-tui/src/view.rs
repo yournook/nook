@@ -31,7 +31,7 @@ mod head;
 pub(crate) mod list;
 
 use board::board_of;
-use bottom::{bottom, foot_of};
+use bottom::{bottom, foot_of, usage_below};
 use head::head;
 use list::list;
 
@@ -106,6 +106,8 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         } else {
             last = dialog::draw(app, &mut ui, area).unwrap_or(last);
         }
+        // It is below what is open, and stays readable and can be clicked.
+        usage_below(app, &mut ui, area.row(area.height.saturating_sub(1)));
     }
     // What is said about the board does not cover the list that stands beside it.
     let said = if shows_list && !is_covered {

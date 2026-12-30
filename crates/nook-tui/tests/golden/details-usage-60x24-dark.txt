@@ -23,30 +23,30 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open             claude work  49% 1d8h
 --- looks
-mbbbmndnccccnmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
-.ww.x.xx.x..xxx.xxxx.xxxxxxxx.x.ww.gggg.gg.g.ggg.wtBtwtutww.
-nw.i.iiiii.l.v.vvvvv.l.x.xxx.l.g.gg.......................wn
-.wrzrzzzzzzzzzrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrw.
-.www.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
-.ww.eeeee..eeee.eeeeee...................................ww.
-.ww...............................................gggggg.ww.
-.ww.xxxx.xx..wwllllllll..g.gg.g..........................ww.
-.wwtAtBBBBBBBBBtBBBBtBBBBBBBtthhhhhthhhthhhhhhhhthhthhhhtww.
-.wwttttttttttttttttttttttttttttttttttttttttttttttttttttttww.
-.ww.w.xxxxxxxxx.xxxx.xxxxxxx..ggggg.ggg.ggg.ggggggg......ww.
-.ww......................................................ww.
-.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.g.gg.gggg.www.
-.wll.eeeeeeeeeeeeeeeee.lllllllllllllllllllllllllllllllllllw.
-.wlqyyyyyyyyyqyyyyqyyyyyyyyqyyyyyqyyyqyyyyyyyyqyyqyyyyyyqlw.
-.wlxjjjjjjpjjpjjjjjjpjjjjjjjjpjjpjpjjjjjjjpjjjjjjjpjjjjj.lw.
-.wl.jjjpjjjpjjjjjjjpjjjpjpjjjjjjjppppppppppppppppppppppp.lw.
-.wl......................................................lw.
-.wl......................................................lw.
-.wll.gggg.w.fffffffff.ffff.fffffff..........l.ggg.gg.gg.llw.
-.w........................................................w.
-.wrrssssrrzrrrrrrrrrrzrrrrrrrrrtBBBBBttttttrtBtttttttrrrrrw.
-.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
-mndddddnccccnmndddddnccccnmmmmmmmmmmmmkkkkkkmkkkkmmkkkmkkkkm
+nbbbnodocccconnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
+.xx.y.yy.y..yyy.yyyy.yyyyyyyy.y.xx.gggg.gg.g.ggg.xuCuxuvuxx.
+ox.j.jjjjj.m.w.wwwww.m.y.yyy.m.g.gg.......................xo
+.xsAsAAAAAAAAAssssssssssssssssssssssssssssssssssssssssssssx.
+.xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+.xx.eeeee..eeee.eeeeee...................................xx.
+.xx...............................................gggggg.xx.
+.xx.yyyy.yy..xxmmmmmmmm..g.gg.g..........................xx.
+.xxuBuCCCCCCCCCuCCCCuCCCCCCCuuiiiiiuiiiuiiiiiiiiuiiuiiiiuxx.
+.xxuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuxx.
+.xx.x.yyyyyyyyy.yyyy.yyyyyyy..ggggg.ggg.ggg.ggggggg......xx.
+.xx......................................................xx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.g.gg.gggg.xxx.
+.xmm.eeeeeeeeeeeeeeeee.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmx.
+.xmrzzzzzzzzzrzzzzrzzzzzzzzrzzzzzrzzzrzzzzzzzzrzzrzzzzzzrmx.
+.xmykkkkkkqkkqkkkkkkqkkkkkkkkqkkqkqkkkkkkkqkkkkkkkqkkkkk.mx.
+.xm.kkkqkkkqkkkkkkkqkkkqkqkkkkkkkqqqqqqqqqqqqqqqqqqqqqqq.mx.
+.xm......................................................mx.
+.xm......................................................mx.
+.xmm.gggg.x.fffffffff.ffff.fffffff..........m.ggg.gg.gg.mmx.
+.x........................................................x.
+.xssttttssAssssssssssAsssssssssuCCCCCuuuuuusuCuuuuuuusssssx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+nodddddocccconodddddocccconnnnnnnnnnnnhhhhhhnhhhhnnhhhnhhhhn
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold
@@ -55,24 +55,25 @@ d #6b635b on #252536 bold
 e blue bold
 f bold
 g dim
-h dim on surface
-i green
-j green on added
-k hover on #1c1c2b
-l line
-m on #1c1c2b
-n on #252536
-o on #6b635b
-p on added
-q on note
-r on panel
-s on panel bold
-t on surface
-u on surface bold
-v red bold
-w yellow
-x yellow bold
-y yellow on note bold
-z yellow on panel bold
-A yellow on surface
-B yellow on surface bold
+h dim on #1c1c2b
+i dim on surface
+j green
+k green on added
+l hover on #1c1c2b
+m line
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on added
+r on note
+s on panel
+t on panel bold
+u on surface
+v on surface bold
+w red bold
+x yellow
+y yellow bold
+z yellow on note bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

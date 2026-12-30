@@ -23,39 +23,39 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   t resume   i talk…      claude  ! limit until 10:00
 --- looks
-lbbblmemccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
-.tt.u.uu.u..uuuu.uuuuuu.uu.tttttttttttttttttttttttttttt.hhhh.hh.h.hh.trBrtrsrtt.
-mt.u.uuuuu.k.h.hhhhh.k.x.xxx.k.h.hh...........................................tm
+lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
+.tt.u.uu.u..uuuu.uuuuuu.uu.tttttttttttttttttttttttttttt.gggg.gg.g.gg.trCrtrsrtt.
+mt.u.uuuuu.k.g.ggggg.k.x.xxx.k.g.gg...........................................tm
 .tpvpvvvvvvvppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppt.
 .ttt.uuuu.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-.tt.fffff....................................................................tt.
-.tt...................................................................hhhhhh.tt.
-.tt.xxxx.xx..ww..h.hh.h......................................................tt.
-.ttrArBBBrBBBBBrBBBBBBBrBrBBBBBrBBrBBBrBBBBrriiiiiriiiiirrrrrrrrrrrrrrrrrrrrrtt.
+.tt.eeeee....................................................................tt.
+.tt...................................................................gggggg.tt.
+.tt.xxxx.xx..ww..g.gg.g......................................................tt.
+.ttrBrCCCrCCCCCrCCCCCCCrCrCCCCCrCCrCCCrCCCCrriiiiiriiiiirrrrrrrrrrrrrrrrrrrrrtt.
 .ttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtt.
-.tt.ffff.....................................................................tt.
+.tt.eeee.....................................................................tt.
 .tt..........................................................................tt.
 .tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-.tkk.fff.ff.ffffff.ffffffff.ffffff.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
-.tkoyyyoyyyyyoyyyyyyyoyoyyyyyoyyoyyyoyyyyyoyyyyyoyyyyyoooooooooooooooooooooookt.
+.tkk.eee.ee.eeeeee.eeeeeeee.eeeeee.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
+.tkozzzozzzzzozzzzzzzozozzzzzozzozzzozzzzzozzzzzozzzzzoooooooooooooooooooooookt.
 .tk..........................................................................kt.
 .tk..........................................................................kt.
 .tk..........................................................................kt.
 .tk..........................................................................kt.
-.tkk.hhh.hhhhhh.hh..gggg..x........kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
+.tkk.ggg.gggggg.gg..ffff..x........kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
 .t............................................................................t.
-.tppqqqqppzppppppppprBBBBBrrrrrrprBrrrrrrrprBrrrrrrprBrrrrrrrprBrrrrrrrrrpppppt.
+.tppqqqqppAppppppppprCCCCCrrrrrrprCrrrrrrrprCrrrrrrprCrrrrrrrprCrrrrrrrrrpppppt.
 .tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-lmeeeeemccccmlmeeeeemccccmlmemccccccmlmemcccccmllllljjjjjjlldldddddldddddldddddl
+lmdddddmccccmlmdddddmccccmlmdmccccccmlmdmcccccmlllllhhhhhhllylyyyyylyyyyylyyyyyl
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold
 c #5b5e73 on #252536
-d #6b635b on #1c1c2b bold
-e #6b635b on #252536 bold
-f blue bold
-g bold
-h dim
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on #1c1c2b
 i dim on surface
 j hover on #1c1c2b
 k line
@@ -72,7 +72,8 @@ u red bold
 v red on panel bold
 w yellow
 x yellow bold
-y yellow on note bold
-z yellow on panel bold
-A yellow on surface
-B yellow on surface bold
+y yellow on #1c1c2b bold
+z yellow on note bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

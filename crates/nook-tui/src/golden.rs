@@ -630,7 +630,7 @@ fn the_usage_is_in_the_last_row_and_stands_out_from_80_percent_on() {
 }
 
 #[test]
-fn the_usage_is_above_the_keys_while_a_task_is_open() {
+fn the_usage_is_not_faded_while_a_task_is_open() {
     golden_of("details-usage", &[(60, 24), (80, 24), (120, 34)], |size| {
         let mut app = details_like_the_pictures(size);
         app.accounts = with_work(work());

@@ -21,11 +21,7 @@ use ratatui::layout::Rect;
 pub(super) fn foot_of(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, last: Rect) {
     if !ui.look.has_hints {
         if app.bottom == Bottom::Keys {
-            let mut beside = last;
-            if app.shows_the_list() {
-                beside.take_left(LIST_WIDTH);
-            }
-            usage::on_the_board(app, ui, &mut beside);
+            usage_below(app, ui, last);
         }
         return;
     }
@@ -38,6 +34,14 @@ pub(super) fn foot_of(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, last: Rec
     let mut row = last;
     usage::on_the_board(app, ui, &mut row);
     ui.foot(row, &all, "");
+}
+
+/// Says only the usage in the `last` row of the board. Its place is that beside the buttons.
+pub(super) fn usage_below(app: &App, ui: &mut Ui<'_>, mut last: Rect) {
+    if !ui.look.has_hints && app.shows_the_list() {
+        last.take_left(LIST_WIDTH);
+    }
+    usage::on_the_board(app, ui, &mut last);
 }
 
 /// Draws what is said above the `last` row, from `left` cells in, or the field in

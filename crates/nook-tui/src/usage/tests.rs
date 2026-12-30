@@ -13,6 +13,7 @@ use crate::asker::Want;
 use crate::fixtures::*;
 use crate::theme::Scheme;
 
+use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{Event, KeyCode};
 use ratatui::layout::Rect;
 use ratatui::style::Modifier;
@@ -834,6 +835,61 @@ fn a_key_and_a_click_open_it_and_each_way_out_leaves_the_board_as_it_was() {
             assert!(!app.shows_usage, "{way}");
             app.pointer = None;
             assert_eq!(render(&mut app, SIZE.0, SIZE.1), before, "{way}");
+        }
+    }
+}
+
+/// Everything that is open over the board, with its name.
+fn windows(size: (u16, u16)) -> Vec<(&'static str, App)> {
+    let (overview, results) = several_signals();
+    let mut details = app(Scheme::Dark, vec![overview]);
+    render(&mut details, size.0, size.1);
+    open(&mut details, results, &named);
+    let mut closed = app(Scheme::Dark, like_the_design_with_pull_requests());
+    press_keys(&mut closed, "v");
+    vec![
+        ("a task", details),
+        (
+            "a conversation",
+            talking_like_the_design(Scheme::Dark, size),
+        ),
+        ("a lead", lead_like_the_design(Scheme::Dark, size)),
+        ("the closed tasks", closed),
+    ]
+}
+
+#[test]
+fn it_stays_readable_below_what_is_open_over_the_board() {
+    for (size, said) in [
+        ((120, 34), "claude  5% 3h41m   49% 1d8h"),
+        ((80, 24), "claude  49% 1d8h"),
+    ] {
+        let mut alone = board([5, 49]);
+        let plain = render(&mut alone, size.0, size.1);
+        let at = place(&alone);
+        let written = |shown: &Buffer| -> Vec<_> {
+            let cells = at.positions().map(|position| &shown[position]);
+            cells
+                .filter(|cell| cell.symbol() != " ")
+                .map(|cell| (cell.symbol().to_owned(), cell.fg))
+                .collect()
+        };
+        for (name, mut app) in windows(size) {
+            app.usage = Some(usage([5, 49]));
+            let shown = render(&mut app, size.0, size.1);
+            assert_eq!(written(&shown), written(&plain), "{name}: it is not faded");
+            let shown = text(&shown);
+            assert_eq!(shown.matches(said).count(), 1, "{name}: {shown}");
+
+            // What is said is in the window, so it does not take its place.
+            app.bottom = Bottom::Message("Something was said.".to_owned());
+            assert_eq!(written(&render(&mut app, size.0, size.1)), written(&plain));
+
+            click(&mut app, (at.x, at.y));
+            assert!(app.shows_usage, "{name}");
+            press_keys(&mut app, "q");
+            assert!(!app.shows_usage, "{name}");
+            assert_eq!(text(&render(&mut app, size.0, size.1)), shown, "{name}");
         }
     }
 }

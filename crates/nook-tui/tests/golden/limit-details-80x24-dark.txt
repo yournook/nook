@@ -23,20 +23,20 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space more   enter open   i talk…   t resume      claude  ! limit until 11:00
 --- looks
-jaaajkdkbbbbkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhhhhhhhjhhhhhjhhhjjhjhhjhjhhhhhhhj
-.oo.p..pppp.ppp.pppppp.ppppppp.ooooooooooooooooooooooooo.gggg.g.g.gg.omrmomnmoo.
-ko.p.ppppp.i.g.ggggg.i.g.ggg.i.g.gg................ggggg.ggg.gggggg.gg.gggggg.ok
+jaaajkckbbbbkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhhhhhhhjhhhhhjhhhjjhjhhjhjhhhhhhhj
+.oo.p..pppp.ppp.pppppp.ppppppp.ooooooooooooooooooooooooo.ffff.f.f.ff.omsmomnmoo.
+ko.p.ppppp.i.f.fffff.i.f.fff.i.f.ff................fffff.fff.ffffff.ff.ffffff.ok
 .olqlqqqqqqqllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllo.
 .ooo.pppp.ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.
-.oo.eeeee....................................................................oo.
-.oo...................................................................gggggg.oo.
+.oo.ddddd....................................................................oo.
+.oo...................................................................ffffff.oo.
 .oo.ppp.pp.ppppppp...........................................................oo.
-.oomfmnnnnnmnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoo.
-.oo.eeee.....................................................................oo.
+.oomemnnnnnmnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoo.
+.oo.dddd.....................................................................oo.
 .oo..........................................................................oo.
 .oo..........................................................................oo.
 .oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.
-.oii.eee.ee.eeeeeee.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio.
+.oii.ddd.dd.ddddddd.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio.
 .oi..........................................................................io.
 .oi..........................................................................io.
 .oi..........................................................................io.
@@ -44,17 +44,17 @@ ko.p.ppppp.i.g.ggggg.i.g.ggg.i.g.gg................ggggg.ggg.gggggg.gg.gggggg.ok
 .oi..........................................................................io.
 .oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio.
 .o............................................................................o.
-.olmrrrrrmmmmmmlmrmmmmmmmlmrmmmmmmlmrmmmmmmmmlmrmmmmmmmlmrmmmmmlmrmmmmmmmmmmmlo.
+.olmsssssmmmmmmlmsmmmmmmmlmsmmmmmmlmsmmmmmmmmlmsmmmmmmmlmsmmmmmlmsmmmmmmmmmmmlo.
 .oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.
-jkdddddkbbbbkjkdddddkbbbbkjkdkbbbbbkjkdkbbbbbbkjjjjjhhhhhhjjcjcccccjcccccjcccccj
+jkccccckbbbbkjkccccckbbbbkjkckbbbbbkjkckbbbbbbkjjjjjggggggjjrjrrrrrjrrrrrjrrrrrj
 
 a #5b5e73 on #1c1c2b bold
 b #5b5e73 on #252536
-c #6b635b on #1c1c2b bold
-d #6b635b on #252536 bold
-e blue bold
-f blue on surface
-g dim
+c #6b635b on #252536 bold
+d blue bold
+e blue on surface
+f dim
+g dim on #1c1c2b
 h hover on #1c1c2b
 i line
 j on #1c1c2b
@@ -65,4 +65,5 @@ n on surface bold
 o red
 p red bold
 q red on panel bold
-r yellow on surface bold
+r yellow on #1c1c2b bold
+s yellow on surface bold

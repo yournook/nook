@@ -21,7 +21,7 @@ a...hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.................a
 a..........................................................a
 a.........iiiiiiiii..jjjjjjjj..kkkkkkkkkkkk.llllllll.......a
 a..........................................................a
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaammmmmmmmmmmmmmmmmma
 
 a click: no details
   wheel: 
@@ -46,4 +46,6 @@ j click: form Some(Act(Reject, TaskId(18)))
 k click: menu Some(0)
   wheel: 
 l click: pane List
+  wheel: 
+m click: usage true; asks for ["RefreshUsage"]
   wheel: 

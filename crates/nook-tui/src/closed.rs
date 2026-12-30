@@ -13,6 +13,7 @@ use crate::project_group::Card;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 use crate::ui_settings::{KeyAction, Window};
+use crate::usage;
 use crate::view::list::{project_width, widths};
 
 use ratatui::crossterm::event::KeyCode;
@@ -161,14 +162,16 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         let project = (project, name_width);
         closed_row(ui, row, (overview, project), is_chosen, widths, now);
     }
-    ui.out_of_view(frame, &out_of_view(first, closed.room, tasks.len()));
+    let selected = closed.selected;
+    let hidden = out_of_view(first, closed.room, tasks.len());
+    usage::in_a_window(app, ui, frame, &hidden);
 
     if !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let mut all = vec![
             Button::of(keys, KeyAction::Menu, "more"),
             Button::of(keys, KeyAction::Back, "close"),
         ];
-        let chosen = closed.selected.and_then(|card| app.spaces.find(card));
+        let chosen = selected.and_then(|card| app.spaces.find(card));
         if let Some((_, overview)) = chosen {
             all.push(Button::of(keys, KeyAction::Open, "open"));
             let actions = Action::offered(overview).into_iter();

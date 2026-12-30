@@ -30,8 +30,8 @@ cssssssssssssssssssssssssssssssssssssssssssssc.dgggggggggggggggggggggggggggggggg
 cttttttttttttttttttttttttttttttttttttttttttttc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
 cuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
 cccccccccccccccccccccccccccccccccccccccccccccc.ddvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvddddddddddddddddd
-........................................................................................................................
-.wwwwwwwwwwww.aaaaaaaaa.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yyyyyyyyyy.zzzzzzzz.AAAAAAAAAA.BBBBBBBBBB....................
+..........................................................................................wwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+.xxxxxxxxxxxx.aaaaaaaaa.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.zzzzzzzzzz.AAAAAAAA.BBBBBBBBBB.CCCCCCCCCC....................
 
 a click: no details
   wheel: 
@@ -77,15 +77,17 @@ u click: item Some(15); text from None
   wheel: item Some(2); text from None
 v click: item Some(2); text from None
   wheel: text from Some((3, 0))
-w click: menu Some(0)
+w click: usage true; asks for ["RefreshUsage"]
   wheel: 
-x click: form Some(Act(Approve, TaskId(18)))
+x click: menu Some(0)
   wheel: 
-y click: form Some(Act(Reject, TaskId(18)))
+y click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-z click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+z click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-A click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
+A click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 
-B click: chosen Some(TaskId(16)); details of 16; item None; text from None
+B click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
+  wheel: 
+C click: chosen Some(TaskId(16)); details of 16; item None; text from None
   wheel: 

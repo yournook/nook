@@ -30,7 +30,7 @@
 │                                            │ │                                                                       │
 │                                            │ │                                                                       │
 ╰────────────────────────────────────────────╯ ╰─ all looked at ───────────────────────────────────────────────────────╯
-
+                                                                 claude  ! limit reached, no agent can work until 10:00
   space more   q close   t resume   i talk   T retry   e stderr                j k reason  ctrl+d ctrl+u scroll  / find
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnfnffffnfffnjcjccjcjcccccccj
@@ -65,7 +65,7 @@ o............................................o.g................................
 o............................................o.g.......................................................................g
 o............................................o.g.......................................................................g
 oooooooooooooooooooooooooooooooooooooooooooooo.gg.bbb.bbbbbb.bb.gggggggggggggggggggggggggggggggggggggggggggggggggggggggg
-........................................................................................................................
+.................................................................bbbbbb..s.sssss.ssssssss.ss.sssss.sss.ssss.sssss.sssss.
 jlvvvvvlllllljlvllllllljheheeeeeehjlvlllllljlvllllllljlvlllllllljjjjjjjjjjjjjjjcjcjccccccjjccccccjccccccjccccccjjcjccccj
 
 a blue bold

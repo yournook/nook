@@ -20,8 +20,8 @@ fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
 fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
 fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
 ffiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiffffffffffffffffffffffff
-................................................................................
-.jjjjjjjjjjjj.aaaaaaaaa.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.llllllllll.mmmmmmmm..
+.............................................................jjjjjjjjjjjjjjjjjj.
+.kkkkkkkkkkkk.aaaaaaaaa.llllllllllllllllllllllllllllllllll.mmmmmmmmmm.nnnnnnnn..
 
 a click: no details
   wheel: 
@@ -41,11 +41,13 @@ h click: pane Text; selects Some(Text)
   wheel: text from Some((3, 0))
 i click: item Some(2); text from None
   wheel: text from Some((3, 0))
-j click: menu Some(0)
+j click: usage true; asks for ["RefreshUsage"]
   wheel: 
-k click: form Some(Act(Approve, TaskId(18)))
+k click: menu Some(0)
   wheel: 
-l click: form Some(Act(Reject, TaskId(18)))
+l click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-m click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+m click: form Some(Act(Reject, TaskId(18)))
+  wheel: 
+n click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 

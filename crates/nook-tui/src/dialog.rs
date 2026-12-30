@@ -25,6 +25,7 @@ use crate::theme::{Hue, Theme};
 use crate::then::Then;
 use crate::ui::{Area, Does, Ui};
 use crate::ui_settings::{KeyAction, Keys, Window};
+use crate::usage;
 use crate::view::more;
 
 use ratatui::layout::Rect;
@@ -110,6 +111,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         }
         ui.moves(row, &moves_of(details, keys));
     }
+    usage::in_a_window(app, ui, frame, "");
     Some(last_row)
 }
 

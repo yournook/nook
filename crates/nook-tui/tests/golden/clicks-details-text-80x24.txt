@@ -20,8 +20,8 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 .gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
 .gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
 ..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..................
-................................................................................
-.iiiiiiiiiiii.jjjjjjjj.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.llllllllll.mmmmmmmm...
+.............................................................iiiiiiiiiiiiiiiiii.
+.jjjjjjjjjjjj.kkkkkkkk.llllllllllllllllllllllllllllllllll.mmmmmmmmmm.nnnnnnnn...
 
 a click: no details
   wheel: 
@@ -39,13 +39,15 @@ g click: selects Some(Text)
   wheel: 
 h click: item Some(2); text from None
   wheel: 
-i click: menu Some(0)
+i click: usage true; asks for ["RefreshUsage"]
   wheel: 
-j click: pane List
+j click: menu Some(0)
   wheel: 
-k click: form Some(Act(Approve, TaskId(18)))
+k click: pane List
   wheel: 
-l click: form Some(Act(Reject, TaskId(18)))
+l click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-m click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+m click: form Some(Act(Reject, TaskId(18)))
+  wheel: 
+n click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 

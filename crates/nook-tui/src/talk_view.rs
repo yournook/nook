@@ -21,6 +21,7 @@ use crate::text::width;
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Does, Ui};
 use crate::ui_settings::{KeyAction, Window};
+use crate::usage;
 
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
@@ -95,6 +96,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
         let selection = app.selection.as_mut();
         draw_changes(&mut ui.within(body), area, talk, selection, is_chosen);
     }
+    usage::in_a_window(app, ui, frame, "");
     Some(Drawn { last, cursor })
 }
 

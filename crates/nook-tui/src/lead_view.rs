@@ -13,6 +13,7 @@ use crate::talk_view::{Drawn, draw_screen};
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 use crate::ui_settings::{KeyAction, Keys, Window};
+use crate::usage;
 
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
@@ -40,7 +41,7 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
         let (all, moves) = keys_of(lead, keys);
         ui.hints(last, &all, &moves);
     }
-    outer.out_of_view(frame, &more);
+    usage::in_a_window(app, outer, frame, &more);
     Some(Drawn { last, cursor })
 }
 

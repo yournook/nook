@@ -457,6 +457,11 @@ impl App {
         match does {
             Does::Close => self.close_window(),
             Does::Key(key) => self.key(key),
+            // It is also where its key does nothing, such as in the details.
+            Does::Action(KeyAction::Usage) => {
+                self.bottom = Bottom::Keys;
+                self.open_usage();
+            }
             Does::Action(action) => self.press(Press::Do(action)),
             Does::OpenProjects => self.give_the_list_the_keys(),
             Does::Show(entry) => {

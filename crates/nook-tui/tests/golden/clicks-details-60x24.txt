@@ -20,8 +20,8 @@ fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
 fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
 fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
 ffiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiffffffffffffff
-............................................................
-.jjjjjjjjjjjj.aaaaaaaaa.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk..
+.........................................jjjjjjjjjjjjjjjjjj.
+.kkkkkkkkkkkk.aaaaaaaaa.llllllllllllllllllllllllllllllllll..
 
 a click: no details
   wheel: 
@@ -41,7 +41,9 @@ h click: pane Text; selects Some(Text)
   wheel: text from Some((3, 0))
 i click: item Some(2); text from None
   wheel: text from Some((3, 0))
-j click: menu Some(0)
+j click: usage true; asks for ["RefreshUsage"]
   wheel: 
-k click: form Some(Act(Approve, TaskId(18)))
+k click: menu Some(0)
+  wheel: 
+l click: form Some(Act(Approve, TaskId(18)))
   wheel: 

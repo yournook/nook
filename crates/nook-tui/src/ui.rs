@@ -423,12 +423,6 @@ impl Ui<'_> {
         inside
     }
 
-    /// Says in the row for messages of the window in `area` how much is out of view.
-    pub(crate) fn out_of_view(&mut self, area: Rect, says: &str) {
-        let row = area.row(area.height.saturating_sub(self.last_rows()));
-        self.put_last(&mut row.inset(), says, self.theme().fg(Hue::Dim));
-    }
-
     /// Draws the frame of a dialog, which is over everything else. A click on its cross or beside it
     /// closes it. Returns what is inside it.
     pub(crate) fn dialog(&mut self, screen: Rect, frame: Rect, title: (&str, Hue)) -> Rect {

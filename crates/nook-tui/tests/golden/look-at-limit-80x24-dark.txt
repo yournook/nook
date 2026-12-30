@@ -20,7 +20,7 @@
 │                                                                              │
 │                                                                              │
 ╰─ all looked at ──────────────────────────────────────────────────────────────╯
-
+                                                    claude  ! limit until 10:00
   space more   q close   t resume   i talk   T retry   e stderr      j k reason
 --- looks
 jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnfnffffnfffnjcjccjcjcccccccj
@@ -45,7 +45,7 @@ g..............................................................................g
 g..............................................................................g
 g..............................................................................g
 gg.bbb.bbbbbb.bb.ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
-................................................................................
+....................................................bbbbbb..s.sssss.sssss.sssss.
 jlvvvvvlllllljlvllllllljheheeeeeehjlvlllllljlvllllllljlvlllllllljjjjjcjcjccccccj
 
 a blue bold

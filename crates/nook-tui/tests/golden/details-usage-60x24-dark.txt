@@ -1,0 +1,76 @@
+ app                             6 need you  4 of 4 running
+ 1 of 6  Add rate limiting to…  task 18 · #52 · 12m   ?   ✕
+ ✓ agent ─ ✗ gates ─ ? you ─ · PR
+ ? undecided  5 reasons, 4 not looked at
+╭─ task ───────────────────────────────────────────────────╮
+│ asked  from GitHub                                       │
+│   #52 Login has no rate limit                     claude │
+│ look at  ━━────────  1 of 5                              │
+│ ▸ protected file changed  Specs are approved by humans   │
+│   docs/spec/auth.md:20                                   │
+│ ● protected file changed  Tests are not deleted          │
+│   tests/legacy_login.rs                                  │
+╰────────────────────────────────────────────── ↓ 24 more ─╯
+╭─ docs/spec/auth.md ──────────────────────────────────────╮
+│ protected file changed: Specs are approved by humans     │
+│ -After 5 failed attempts the account is locked for 15 mi │
+│ nutes, and an email is sent.                             │
+│▸+After 10 failed attempts in a minute, further attempts  │
+│ are refused for a minute.                                │
+│                                                          │
+│  The answer never says whether the email address exists. │
+╰─ next ● protected file changed  …y_login.rs ─ 5-8 of 11 ─╯
+                                      claude work  49% 1d8h
+  space more   q close   a approve all 5, 4 not looked at
+--- looks
+mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmririiiiriiirmdmddmdmdddddddm
+.v.vv.v..vvv.vvvv.vvvvvvvv.vvv..cccc.cc.c.ccc.c.ccc..pzp.pqp
+.f.fffff.j.s.sssss.j.v.vvv.j.c.cc...........................
+mxmxxxxxxxxxmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+uu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+u.aaaaa..aaaa.aaaaaa.......................................u
+u...................................................cccccc.u
+u.vvvv.vv..uujjjjjjjj..c.cc.c..............................u
+upypzzzzzzzzzpzzzzpzzzzzzzppeeeeepeeepeeeeeeeepeepeeeeeepppu
+uppppppppppppppppppppppppppppppppppppppppppppppppppppppppppu
+u.u.vvvvvvvvv.vvvv.vvvvvvv..ccccc.ccc.ccc.ccccccc..........u
+u..........................................................u
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.c.cc.cccc.uu
+jj.aaaaaaaaaaaaaaaaa.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+jlwwwwwwwwwlwwwwlwwwwwwwwlwwwwwlwwwlwwwwwwwwlwwlwwwwwwlllllj
+j.ttttttotottttttottttttttotttotttttttottottttttotttottott.j
+j.ttttttotttottotttttottotttttoooooooooooooooooooooooooooo.j
+jvggggggkggkggggggkggggggggkggkgkgggggggkgggggggkggggggggk.j
+j.gggkgggggggkgggkgkgggggggkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.j
+j..........................................................j
+j..........................................................j
+jj.cccc.u.bbbbbbbbb.bbbb.bbbbbbb..............j.ccc.cc.cc.jj
+......................................cccccc.cccc..ccc.cccc.
+mpzzzzzppppppmpzpppppppmpzphhhhhhhphhhphhphphhhphhhhhhphhpmm
+
+a blue bold
+b bold
+c dim
+d dim on panel
+e dim on surface
+f green
+g green on added
+h green on surface bold
+i ink on yellow bold
+j line
+k on added
+l on note
+m on panel
+n on panel bold
+o on removed
+p on surface
+q on surface bold
+r on yellow
+s red bold
+t red on removed
+u yellow
+v yellow bold
+w yellow on note bold
+x yellow on panel bold
+y yellow on surface
+z yellow on surface bold

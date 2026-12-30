@@ -140,7 +140,7 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
     for problem in details.pull_request_problems() {
         match problem {
             // There is nothing left to push to, and the user decides about the rest.
-            Problem::Merged => {}
+            Problem::Merged | Problem::TakenOutOfQueue(_) => {}
             Problem::Closed => found.push(Fault::Closed),
             // To solve the one that Nook found also solves this one.
             Problem::Conflict(base) if conflicting_base == Some(base) => {}

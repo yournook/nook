@@ -174,6 +174,7 @@ fn needs_care(need: &Need<'_>) -> &'static str {
             Problem::Conflict(_) => "the pull request has a conflict",
             Problem::ChangesRequested(_) => "a review of the pull request asks for changes",
             Problem::ChecksFailed(_) => "a check of the pull request failed",
+            Problem::TakenOutOfQueue(_) => "GitHub took the pull request out of the merge queue",
         },
     }
 }

@@ -167,6 +167,7 @@ fn a_plan_says_how_many_checks_passed() {
                 number: 40,
                 base: "main".to_owned(),
                 commit: "c0de".to_owned(),
+                into_queue: false,
             },
             title: "Fix it".to_owned(),
             checks,

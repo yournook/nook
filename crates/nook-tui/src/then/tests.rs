@@ -75,6 +75,7 @@ fn key_of(kind: ActionKind) -> Option<(char, Opens)> {
         ActionKind::Recheck | ActionKind::MoreTime => ('c', Action::Recheck),
         ActionKind::Update => ('U', Action::Update),
         ActionKind::OpenPullRequest => ('p', Action::PullRequest),
+        ActionKind::Merge => ('m', Action::Merge),
         ActionKind::Change => ('C', Action::Change),
         ActionKind::Drop => ('D', Action::Drop),
         ActionKind::CorrectOther

@@ -241,10 +241,21 @@ pub fn merge(
             one_line(&plan.target.base)
         ),
     }
-    let Some(method) = method.or(plan.methods.first().copied()) else {
+    let into_queue = plan.target.into_queue;
+    if into_queue && method.is_some() {
+        bail!(
+            "nothing was merged: {} has a merge queue, whose settings say how it merges, so leave \
+             out --method",
+            one_line(&plan.target.base)
+        );
+    }
+    let method = method.or(plan.methods.first().copied());
+    if method.is_none() && !into_queue {
         bail!("nothing was merged: the repository allows no way of merging");
-    };
-    if !plan.methods.contains(&method) {
+    }
+    if let Some(method) = method
+        && !plan.methods.contains(&method)
+    {
         let allowed: Vec<&str> = plan.methods.iter().map(|known| known.as_str()).collect();
         bail!(
             "nothing was merged: the repository does not allow {method}, but {}",
@@ -260,25 +271,36 @@ pub fn merge(
     })?;
     terminal::print(&if task.state == TaskState::Merged {
         format!("\nmerged pull request #{open} and closed task {id}\n")
+    } else if into_queue {
+        format!(
+            "\nput pull request #{open} into the merge queue; task {id} is closed once GitHub has \
+             merged it\n"
+        )
     } else {
         format!("\nmerged pull request #{open}, and task {id} is still open\n")
     })
 }
 
 /// What is merged where and how, and what GitHub says about it.
-fn merge_summary(plan: &MergePlan, method: MergeMethod) -> String {
+fn merge_summary(plan: &MergePlan, method: Option<MergeMethod>) -> String {
     let target = &plan.target;
+    let into = if target.into_queue {
+        &format!("the merge queue of {}", target.base)
+    } else {
+        &target.base
+    };
+    let method = method.map_or("as the merge queue is set", MergeMethod::as_str);
     let facts = [
         ["repository", &target.repository],
         [
             "pull request",
             &format!("#{} {}", target.number, plan.title),
         ],
-        ["into", &target.base],
+        ["into", into],
         ["commit", &target.commit],
         ["checks", &plan.checks_said()],
         ["review", &reviews_said(&plan.reviews)],
-        ["method", method.as_str()],
+        ["method", method],
     ];
     status::table("", &facts.map(|fact| fact.map(one_line)))
 }

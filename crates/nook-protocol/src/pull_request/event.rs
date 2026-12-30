@@ -40,7 +40,7 @@ pub mod samples {
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
     use crate::pull_request::{
-        Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome,
+        Comment, Conflict, MergeQueue, Mergeability, PullRequestCheck, PullRequestCheckOutcome,
         PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
     };
     use std::time::{Duration, UNIX_EPOCH};
@@ -112,6 +112,11 @@ pub mod samples {
             is_draft: true,
             rules: Rules::NeedsApproval,
             checks_registered: true,
+            merge_queue: MergeQueue::TakenOut {
+                id: "RFMQE_1".to_owned(),
+                commit: "01d".to_owned(),
+                reason: Some("failed checks".to_owned()),
+            },
         }
     }
 

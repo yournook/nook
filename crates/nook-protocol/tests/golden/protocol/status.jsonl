@@ -861,7 +861,13 @@
     "has_more": false,
     "is_draft": true,
     "rules": "needs_approval",
-    "checks_registered": true
+    "checks_registered": true,
+    "merge_queue": {
+      "state": "taken_out",
+      "id": "RFMQE_1",
+      "commit": "01d",
+      "reason": "failed checks"
+    }
   },
   "pull_request_unreachable": {
     "last_answer_ms": 1700000000456,

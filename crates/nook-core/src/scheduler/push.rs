@@ -36,6 +36,8 @@ enum Push {
     Over,
     /// A person had its commit merged already.
     Merged,
+    /// Its pull request is in the merge queue, and GitHub would merge it without the new commit.
+    Waits,
     /// Its branch has to be brought up to date first.
     NeedsUpdate {
         commit: String,
@@ -125,6 +127,10 @@ impl Scheduler {
                 pushing.looks_again = false;
                 Ok(())
             }
+            Ok(Push::Waits) => {
+                pushing.looks_again = false;
+                Ok(())
+            }
             Ok(Push::NeedsUpdate { commit }) => {
                 // If it is held back, the end of a run, a decision, or new room comes back here.
                 pushing.looks_again = false;
@@ -173,6 +179,8 @@ impl Scheduler {
                 }
                 Ok(Push::Merged)
             }
+            // Nook has not heard of that yet. It does within a minute, and looks again from then on.
+            Err(Error::InMergeQueue { .. }) => Ok(Push::Waits),
             Err(error) => {
                 self.leave_to_user(project, id, commit, &error, false)?;
                 Ok(Push::Over)

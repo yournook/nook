@@ -73,11 +73,16 @@ const LONGEST_BODY: usize = 65_536;
 /// they let the agent do the task again after it was closed. So is a push that failed. One
 /// that needs other tasks waits for them, see [`Task::too_early`].
 pub(crate) fn is_left_to_nook(task: &Task, history: &History) -> bool {
-    let state = task.pull_request_status.as_ref().map(|known| known.state);
+    let status = task.pull_request_status.as_ref();
+    let state = status.map(|known| known.state);
     lacks_commit(task)
         && task.too_early().is_none()
         && match state {
-            None | Some(PullRequestState::Open) => true,
+            None => true,
+            // It goes on once the pull request has left the queue, see [`MergeQueue`].
+            Some(PullRequestState::Open) => {
+                !status.is_some_and(PullRequestStatus::is_in_merge_queue)
+            }
             Some(PullRequestState::Closed) => history.replaces_closed,
             Some(PullRequestState::Merged) => false,
         }
@@ -226,7 +231,7 @@ impl Push<'_> {
     /// The task, where it would be pushed, and the open pull request of its branch.
     ///
     /// Fails with [`Error::MergedAlready`] if a person had the commit merged already: another pull
-    /// request would show it again.
+    /// request would show it again. Fails with [`Error::InMergeQueue`] if the open one is there.
     fn find(&self, store: &mut EventStore) -> Result<(Task, Target, Option<Opened>), Error> {
         let (task, target, found) = self.look(store)?;
         let open = match found {
@@ -236,6 +241,12 @@ impl Push<'_> {
             Some(Found::Open(open)) => Some(open),
             None => None,
         };
+        // Asked anew, because somebody can have queued it since the last answer.
+        if let Some(Opened { number, .. }) = open
+            && self.github(&target.repository).is_queued(number)?
+        {
+            return Err(Error::InMergeQueue { number });
+        }
         Ok((task, target, open))
     }
 

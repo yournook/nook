@@ -555,7 +555,9 @@ impl Task {
             TaskState::Failed => self.rejection().is_none(),
             TaskState::Passed => {
                 let problems = self.pull_request_problems();
-                { problems.iter() }.any(|problem| *problem != Problem::Merged)
+                { problems.iter() }.any(|problem| {
+                    !matches!(problem, Problem::Merged | Problem::TakenOutOfQueue(_))
+                })
             }
             _ => false,
         }

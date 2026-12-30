@@ -3,7 +3,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use super::*;
 use crate::event::samples::recorded;
 use crate::pull_request::event::samples::sample_pull_request;
-use crate::pull_request::{Conflict, PullRequestCheck, Review, ReviewVerdict};
+use crate::pull_request::{Conflict, MergeQueue, PullRequestCheck, Review, ReviewVerdict};
 
 fn pull_request() -> PullRequest {
     PullRequest {
@@ -28,6 +28,7 @@ fn decided() -> PullRequestStatus {
         is_draft: false,
         rules: Rules::Met,
         checks_registered: true,
+        merge_queue: MergeQueue::NoQueue,
     }
 }
 
@@ -80,6 +81,17 @@ fn each_open_pull_request_says_whether_it_can_be_merged() {
         is_draft: true,
         ..rules(Rules::NeedsApproval)
     };
+    let in_queue = |by_rules| PullRequestStatus {
+        merge_queue: MergeQueue::Queued {
+            id: "1".to_owned(),
+            commit: "c0de".to_owned(),
+        },
+        ..rules(by_rules)
+    };
+    let behind_with_queue = PullRequestStatus {
+        merge_queue: MergeQueue::NotQueued,
+        ..rules(Rules::Behind)
+    };
     let cases = [
         (with_check(decided(), Running), "▸ checks run", false),
         (passed(decided()), "✓ ready to merge", true),
@@ -100,6 +112,13 @@ fn each_open_pull_request_says_whether_it_can_be_merged() {
             "✓ checks passed, blocked by a rule",
             false,
         ),
+        // GitHub takes it from there, whatever the rules say about a merge past the queue.
+        (
+            passed(in_queue(Rules::Blocked)),
+            "▸ in the merge queue",
+            false,
+        ),
+        (behind_with_queue, "✓ ready to merge", true),
         // Nothing could have passed.
         (draft(), "draft", false),
         (rules(Rules::NeedsApproval), "needs an approval", false),

@@ -3,7 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Checks, Open, PullRequestState, Readiness, Review};
+use super::readiness::if_open;
+use super::{Checks, Open, Problem, PullRequestState, Readiness, Review};
 use crate::Error;
 use crate::event::PullRequest;
 use crate::task::{Task, TaskId, TaskState};
@@ -19,6 +20,9 @@ pub struct MergeTarget {
     pub base: String,
     /// The last commit of the pull request, which is the one that the gates ran on.
     pub commit: String,
+    /// Whether it goes into the merge queue of the base branch, and GitHub merges it from there if
+    /// it passes.
+    pub into_queue: bool,
 }
 
 /// How GitHub merges a pull request. The variants are in the order in which GitHub
@@ -68,7 +72,8 @@ pub struct MergePlan {
     /// repository.
     pub reviews: Vec<Review>,
     /// How the repository allows it to be merged. The first one is the default that GitHub
-    /// names, or else a merge commit. It is never empty.
+    /// names, or else a merge commit. It is empty only if the pull request goes into a merge queue,
+    /// whose settings say how.
     pub methods: Vec<MergeMethod>,
 }
 
@@ -93,7 +98,18 @@ impl Task {
     /// [commits of the branch](crate::by_hand) that were not taken over, and if it cannot be merged
     /// now, and says why.
     pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
-        self.to_merge(&self.pull_request_readiness())
+        let mut readiness = self.pull_request_readiness();
+        // To queue the same commit again is up to the user: the reason can have passed.
+        if let Readiness::NeedsYou(problems) = &readiness
+            && let [Problem::TakenOutOfQueue(_)] = problems[..]
+            && let Some((open, status)) = self
+                .pull_request
+                .as_ref()
+                .zip(self.pull_request_status.as_ref())
+        {
+            readiness = Readiness::Open(if_open(open, status));
+        }
+        self.to_merge(&readiness)
     }
 
     fn to_merge(&self, readiness: &Readiness<'_>) -> Result<&PullRequest, Error> {
@@ -155,6 +171,7 @@ fn stopped_by(open: &Open) -> String {
     match open.checks {
         Checks::Run => "its checks still run".to_owned(),
         Checks::Undecided => "GitHub has not decided about its last commit yet".to_owned(),
+        Checks::Queued => "it is in the merge queue already".to_owned(),
         Checks::Passed | Checks::None => open.stops.join(", "),
     }
 }

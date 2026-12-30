@@ -502,15 +502,16 @@ pub enum Request {
     /// Merges the pull request of a Passed task on GitHub. Sent only after the user has
     /// confirmed `target` or asked for the merge with a command that prints it, and
     /// refused if something else would be merged by now. It answers [`Response::Task`],
-    /// with the task closed as merged if GitHub said already that it is. After a failure
+    /// with the task closed as merged if GitHub said already that it is, and still open if the
+    /// pull request went into a merge queue. After a failure
     /// it can be sent again.
     MergePullRequest {
         project: ProjectName,
         task: TaskId,
         /// The target of the [`MergePlan`] that the user saw.
         target: MergeTarget,
-        /// One of the methods of the [`MergePlan`].
-        method: MergeMethod,
+        /// One of the methods of the [`MergePlan`], or `None` if that has none.
+        method: Option<MergeMethod>,
     },
     /// Closes the pull request of a task on GitHub without a merge. The branch and the
     /// task stay. Sent only when the user asks for it, and refused if `number` is not the

@@ -347,6 +347,42 @@ fn the_merge_command_takes_another_way_that_the_repository_allows() {
     fixture.assert_merged(&commit, "rebase");
 }
 
+#[test]
+fn the_merge_command_puts_it_into_the_merge_queue_if_there_is_one() {
+    let fixture = Fixture::new();
+    let _stop = fixture.with_checked_pull_request("SUCCESS");
+    fixture.github.have_merge_queue();
+    let commit = fixture.checked();
+
+    let merge = ["task", "merge", "1", "--pr", "1"];
+    let why = fixture.refused(&[&merge[..], &["--method", "squash"]].concat());
+    let says = "nothing was merged: main has a merge queue, whose settings say how it merges, \
+                so leave out --method";
+    assert!(why.contains(says), "{why}");
+    assert_eq!(fixture.github.queued(1), None);
+
+    let printed = fixture.nook(&merge);
+
+    let expected = format!(
+        "\
+repository    yournook/app
+pull request  #1 Add the file
+into          the merge queue of main
+commit        {commit}
+checks        ✓ 1 check passed
+review        none yet
+method        as the merge queue is set
+
+put pull request #1 into the merge queue; task 1 is closed once GitHub has merged it
+"
+    );
+    assert_eq!(printed, expected);
+    assert_eq!(fixture.github.queued(1), Some(commit));
+    fixture.assert_nothing_merged();
+    let status = fixture.nook(&["status", "1"]);
+    assert!(status.contains("in the merge queue"), "{status}");
+}
+
 /// Protects `docs/security-model.md#what-nook-protects`, "Nook never merges on its own."
 #[test]
 fn a_failed_check_stops_the_merge_command_and_the_key() {

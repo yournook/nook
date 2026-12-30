@@ -25,6 +25,7 @@ fn sample_merge_target() -> MergeTarget {
         number: 40,
         base: "main".to_owned(),
         commit: "c0ffee".to_owned(),
+        into_queue: false,
     }
 }
 
@@ -49,7 +50,7 @@ fn sample_requests() -> Vec<Request> {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
             target: sample_merge_target(),
-            method: MergeMethod::Squash,
+            method: Some(MergeMethod::Squash),
         },
         Request::ClosePullRequest {
             project: "app".parse().unwrap(),

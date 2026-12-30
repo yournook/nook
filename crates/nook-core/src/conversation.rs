@@ -245,6 +245,9 @@ fn pull_request(
             Problem::ChangesRequested(by) => {
                 let _ = write!(text, "Changes were requested by {}.", by.join(", "));
             }
+            Problem::TakenOutOfQueue(_) => {
+                let _ = write!(text, "It {problem}.");
+            }
             Problem::ChecksFailed(_) => {
                 text.push_str("These checks on GitHub failed:\n");
                 for check in status.iter().flat_map(|status| &status.checks) {

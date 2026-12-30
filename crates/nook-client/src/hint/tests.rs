@@ -266,6 +266,7 @@ fn a_cause_names_the_commands_for_the_other_machine_only_in_what_nook_wrote() {
         CauseKind::PullRequestConflict,
         CauseKind::ChangesRequested,
         CauseKind::CiFailed,
+        CauseKind::TakenOutOfQueue,
     ] {
         assert_eq!(details(kind), [HERE, HERE], "{kind:?}");
     }

@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The pull requests that the merge queue of GitHub tests together. It waits for the required jobs.
+  merge_group:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
@@ -242,7 +244,8 @@ jobs:
           path: mutants.out/*.txt
 
   # Branch protection can require this job by its name. It has to run whatever happened
-  # to the others, because a required job that is skipped counts as passed.
+  # to the others, because a required job that is skipped counts as passed. In the merge queue,
+  # it is skipped for that: it has passed for each pull request before that one gets in.
   mutants:
     name: Mutants
     needs: [list-mutants, test-unchanged, try-mutants]
@@ -299,7 +302,7 @@ jobs:
   # new one. A test in crates/nook-core/tests/repository_config.rs finds a missing crate.
   oldest-git:
     name: Oldest Git
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -316,7 +319,7 @@ jobs:
   lean:
     name: Lean
     # A nightly run or one by hand has no change to compare with.
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: contains(fromJSON('["push", "pull_request", "merge_group"]'), github.event_name)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -324,9 +327,9 @@ jobs:
           fetch-depth: 0
       - name: Check the proofs if they or the table in Rust changed
         env:
-          # The commit before the push, or the base branch, which is the first parent of
-          # the merge that GitHub makes of a pull request.
-          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+          # The commit before the push, what the merge queue puts its group on, or the base
+          # branch, which is the first parent of the merge that GitHub makes of a pull request.
+          BASE: ${{ github.event_name == 'push' && github.event.before || github.event.merge_group.base_sha || 'HEAD^1' }}
         run: bash formal/ci.sh "$BASE"
 
   # Nobody waits for the nightly run, so its failure becomes an issue. Nook makes a task of it

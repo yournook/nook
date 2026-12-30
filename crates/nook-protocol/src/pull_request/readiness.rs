@@ -50,6 +50,8 @@ pub enum Checks {
     Run,
     /// GitHub has not decided yet about the last commit.
     Undecided,
+    /// It is in the merge queue, where GitHub runs them once more before it merges.
+    Queued,
     /// Every one passed or was skipped.
     Passed,
     /// The commit has none.
@@ -68,7 +70,10 @@ impl Open {
     /// Whether GitHub has yet to decide something about it.
     #[must_use]
     pub fn waits(&self) -> bool {
-        matches!(self.checks, Checks::Run | Checks::Undecided)
+        matches!(
+            self.checks,
+            Checks::Run | Checks::Undecided | Checks::Queued
+        )
     }
 }
 
@@ -78,6 +83,7 @@ impl fmt::Display for Open {
         let checks = match self.checks {
             Checks::Run => Some("▸ checks run"),
             Checks::Undecided => Some("▸ waits for GitHub"),
+            Checks::Queued => Some("▸ in the merge queue"),
             _ if self.can_be_merged() => Some("✓ ready to merge"),
             Checks::Passed => Some("✓ checks passed"),
             // It has no checks that could have passed.
@@ -115,19 +121,26 @@ pub fn readiness<'a>(
         return Readiness::NotPushed;
     }
     // One that is closed or merged needs the user.
-    let Some(status) = status else {
-        return Readiness::Open(Open {
+    Readiness::Open(status.map_or_else(
+        || Open {
             has_other_commits: false,
             checks: Checks::Undecided,
             stops: Vec::new(),
-        });
-    };
+        },
+        |status| if_open(pull_request, status),
+    ))
+}
+
+/// How far `pull_request` is if nothing is wrong with it.
+pub(super) fn if_open(pull_request: &PullRequest, status: &PullRequestStatus) -> Open {
     let mut checks = status.checks.iter();
     let runs = checks.any(|check| check.outcome == PullRequestCheckOutcome::Running);
     let is_decided = status.checks_registered
         && status.mergeability != Mergeability::Unknown
         && status.rules != Rules::Unknown;
-    let checks = if runs {
+    let checks = if status.is_in_merge_queue() {
+        Checks::Queued
+    } else if runs {
         Checks::Run
     } else if !is_decided {
         Checks::Undecided
@@ -138,17 +151,21 @@ pub fn readiness<'a>(
     };
     let rule = match status.rules {
         Rules::NeedsApproval => Some("needs an approval".to_owned()),
+        // The merge queue brings it up to date.
+        Rules::Behind if status.has_merge_queue() => None,
         Rules::Behind => Some(format!("behind {}", status.base)),
         // A check that is required and runs blocks it too, and is shown as running.
-        Rules::Blocked if checks != Checks::Run => Some("blocked by a rule".to_owned()),
+        Rules::Blocked if !matches!(checks, Checks::Run | Checks::Queued) => {
+            Some("blocked by a rule".to_owned())
+        }
         Rules::Unknown | Rules::Met | Rules::Blocked => None,
     };
     let draft = status.is_draft.then(|| "draft".to_owned());
-    Readiness::Open(Open {
+    Open {
         has_other_commits: has_other_commits(pull_request, status),
         checks,
         stops: draft.into_iter().chain(rule).collect(),
-    })
+    }
 }
 
 /// Whether `pull_request` is open and its branch has commits that Nook did not push.

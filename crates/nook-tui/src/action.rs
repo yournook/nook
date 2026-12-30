@@ -61,8 +61,8 @@ impl Action {
         Self::Drop,
     ];
 
-    /// What the core calls it. `None` for what never [helps](nook_protocol::cause), so that the core
-    /// has no reason to name it.
+    /// What the core calls it. `None` for what the task offers whether or not the core says that it
+    /// [helps](nook_protocol::cause).
     pub(crate) fn kind(self) -> Option<ActionKind> {
         Some(match self {
             Self::Approve => ActionKind::Approve,

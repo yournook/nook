@@ -10,7 +10,8 @@ use nook_core::limit_wait::NoResume;
 use nook_core::next_start::{NextStart, StartReason, StartReport};
 use nook_core::paths::NookDir;
 use nook_core::pull_request::{
-    Checks, Mergeability, Open, Problem, PullRequestState, PullRequestStatus, Readiness, Rules,
+    Checks, MergeQueue, Mergeability, Open, Problem, PullRequestState, PullRequestStatus,
+    Readiness, Rules,
 };
 use nook_core::queue::Priority;
 use nook_core::retry::auto::AutoRetryReport;
@@ -440,6 +441,7 @@ fn the_line_about_github_says_what_the_card_says() {
         is_draft: true,
         rules: Rules::Met,
         checks_registered: true,
+        merge_queue: MergeQueue::NoQueue,
     };
     let open = Readiness::Open(Open {
         has_other_commits: false,

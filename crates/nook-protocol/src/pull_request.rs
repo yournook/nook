@@ -8,6 +8,7 @@ use crate::task::{Task, TaskState};
 pub use base::BaseBranch;
 pub use closing::YOU_DECIDE;
 pub use end::{MergeMethod, MergePlan, MergeTarget, no_open_pull_request};
+pub use queue::MergeQueue;
 pub use readiness::{
     Checks, Open, Readiness, about_other_commits, readiness, was_there_before_the_last_push,
 };
@@ -21,6 +22,7 @@ mod base;
 pub mod closing;
 pub mod end;
 pub mod event;
+mod queue;
 mod readiness;
 pub mod status;
 

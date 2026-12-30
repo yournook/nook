@@ -157,6 +157,15 @@ impl GitHub<'_> {
         })
     }
 
+    /// Asks for the `mutation` with GraphQL, whose only variable is `$input`. GitHub did it if it
+    /// names no error.
+    pub(crate) fn mutate(&self, mutation: &str, input: &Value) -> Result<(), Error> {
+        let request = json!({ "query": mutation, "variables": { "input": input } });
+        let args = ["graphql", "--input", "-"];
+        let output = self.call(&args, request.to_string().as_bytes())?;
+        self.failure(&output).map_or(Ok(()), Err)
+    }
+
     /// Runs `gh api` with `args`.
     fn call(&self, args: &[&str], input: &[u8]) -> Result<Output, Error> {
         let mut gh = Command::new("gh");

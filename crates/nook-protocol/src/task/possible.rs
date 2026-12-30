@@ -29,6 +29,7 @@ impl Task {
             }
             ActionKind::Update => self.may_need_update() && judged(Trigger::Update),
             ActionKind::OpenPullRequest => self.commit_to_push().is_ok(),
+            ActionKind::Merge => self.pull_request_to_merge().is_ok(),
             ActionKind::Change => self.state.is_pending(),
             ActionKind::Clean => now(Trigger::Clean),
             ActionKind::Drop => now(Trigger::Drop),

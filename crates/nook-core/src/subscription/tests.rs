@@ -144,6 +144,7 @@ fn ask(store: &mut EventStore, task: &Task, answers: bool) {
             is_draft: false,
             rules: Rules::Unknown,
             checks_registered: false,
+            merge_queue: crate::pull_request::MergeQueue::NoQueue,
         }))
     } else {
         Event::PullRequestUnreachable(PullRequestUnreachable {

@@ -46,7 +46,8 @@ fn whose_agent_waits(task: Task) -> Task {
     }
 }
 
-fn board(tasks: &[Task]) -> Board<u64> {
+fn board(tasks: impl IntoIterator<Item = Task>) -> Board<u64> {
+    let tasks: Vec<Task> = tasks.into_iter().collect();
     Board::of(tasks.iter().map(|task| (0, task.id.get(), task)))
 }
 
@@ -87,7 +88,7 @@ fn what_needs_a_person_or_goes_on_by_itself_comes_before_the_state() {
 #[test]
 fn decisions_come_before_what_failed_and_that_before_what_went_wrong() {
     let closed = with_pull_request(numbered(4, TaskState::Passed), PullRequestState::Closed);
-    let board = board(&[
+    let board = board(vec![
         numbered(1, TaskState::Failed),
         numbered(2, TaskState::Error),
         numbered(3, TaskState::NeedsReview),
@@ -122,7 +123,12 @@ fn what_is_queued_is_in_the_order_in_which_it_starts() {
             ..task
         }
     };
-    let board = board(&[at(1, None), at(2, Some(2)), at(3, Some(1)), at(4, None)]);
+    let board = board(vec![
+        at(1, None),
+        at(2, Some(2)),
+        at(3, Some(1)),
+        at(4, None),
+    ]);
     assert_eq!(board.column(Group::Queued), [3, 2, 1, 4]);
 }
 
@@ -139,12 +145,12 @@ fn the_tasks_of_each_project_are_together() {
 
 #[test]
 fn a_place_that_is_gone_is_the_nearest_one_that_there_is() {
-    let tasks = [
+    let tasks = vec![
         numbered(1, TaskState::Passed),
         numbered(2, TaskState::Passed),
         numbered(3, TaskState::NeedsReview),
     ];
-    let some = board(&tasks);
+    let some = board(tasks);
     assert_eq!(some.first(), Some(3));
     assert_eq!(some.position(1), Some((Group::Ready, 1)));
     for (from, to) in [
@@ -156,5 +162,5 @@ fn a_place_that_is_gone_is_the_nearest_one_that_there_is() {
     ] {
         assert_eq!(some.near(from), Some(to), "{from:?}");
     }
-    assert_eq!(board(&[]).near((Group::Ready, 0)), None);
+    assert_eq!(board(Vec::new()).near((Group::Ready, 0)), None);
 }

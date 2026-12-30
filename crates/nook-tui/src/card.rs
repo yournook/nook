@@ -8,7 +8,7 @@ use nook_client::text::{WAITS_FOR_YOU, next_start, next_start_within, quiet};
 use nook_protocol::dependency;
 use nook_protocol::hold;
 use nook_protocol::note::NOTE_LEFT;
-use nook_protocol::pull_request::{Readiness, YOU_DECIDE};
+use nook_protocol::pull_request::{PullRequestStatus, Readiness, YOU_DECIDE};
 use nook_protocol::queue::Turn;
 use nook_protocol::task::{Sign, Task, TaskState};
 
@@ -250,7 +250,14 @@ fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> 
         // It lacks the last commit.
         Readiness::NotPushed | Readiness::Merged => {
             let why = overview.push_failed.as_ref();
-            let why = why.map_or_else(String::new, |failed| format!(": {}", failed.detail));
+            let status = overview.pull_request_status.as_ref();
+            let why = match why {
+                Some(failed) => format!(": {}", failed.detail),
+                None if status.is_some_and(PullRequestStatus::is_in_merge_queue) => {
+                    " and is in the merge queue".to_owned()
+                }
+                None => String::new(),
+            };
             format!("{name} lacks the last commit{why}")
         }
     };

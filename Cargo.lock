@@ -836,17 +836,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nook-platform-experiments"
-version = "0.1.0"
-dependencies = [
- "nix",
- "nook-test-support",
- "pty-process",
- "tokio",
- "vt100",
-]
-
-[[package]]
 name = "nook-presets"
 version = "0.1.0"
 dependencies = [

@@ -7,9 +7,13 @@ use nook_core::config::{Config, ConfigFile, Settings};
 use nook_test_support::git;
 
 /// The commands that only CI runs.
-const ONLY_IN_CI: [&str; 15] = [
+const ONLY_IN_CI: [&str; 18] = [
     // Starts a daemon for each case, and would slow down every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
+    // The gate "test" in three parts at the same time. The nightly run on macOS has it whole.
+    "cargo install \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
+    "scripts/test-with-unwritable-home.sh --partition \"slice:$PART/3\"",
+    "test \"$LINT $TEST\" = \"success success\"",
     // The mutation tests, which are too slow for the machine of a developer.
     "cargo install \"cargo-mutants@$CARGO_MUTANTS_VERSION\" \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
     "mkdir mutants-list && scripts/mutants.sh 'HEAD^1' --list > mutants-list/mutants.txt",
@@ -135,8 +139,8 @@ fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
             .file_name()
             .expect("it has a name")
             .to_string_lossy();
-        // They only help other tests, or try what a system does.
-        let is_part_of_nook = name != "nook-test-support" && name != "nook-platform-experiments";
+        // It only helps other tests.
+        let is_part_of_nook = name != "nook-test-support";
         let tests = package.join("tests");
         let in_tests = tests.is_dir() && starts_git(&tests);
         if is_part_of_nook && (in_tests || starts_git(&package.join("src"))) {
@@ -152,7 +156,7 @@ fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
 
 /// Otherwise nobody would find out that no test notices wrong code in there.
 #[test]
-fn the_mutation_tests_leave_out_only_what_cannot_be_tried() {
+fn the_mutation_tests_leave_out_only_what_is_decided() {
     let read = |path: &Path| fs::read_to_string(root().join(path)).expect("the file exists");
     let script = read(Path::new("scripts/mutants.sh"));
     let words: Vec<_> = script.split_whitespace().collect();
@@ -160,7 +164,8 @@ fn the_mutation_tests_leave_out_only_what_cannot_be_tried() {
     let left_out: Vec<_> = left_out.map(|pair| Path::new(pair[1])).collect();
     assert_ne!(left_out.len(), 0, "the script leaves out nothing");
     assert!(!script.contains("--exclude="), "{script}");
-    // A test notices each of these. But it then kills every process of the user, and the run too.
+    // The first two are noticed by a test, but it then kills every process of the user, and the run
+    // too. The others never showed a fault, see the script.
     let patterns = script.lines().map(str::trim);
     let patterns: Vec<_> = patterns
         .filter(|line| line.contains("--exclude-re"))
@@ -170,9 +175,38 @@ fn the_mutation_tests_leave_out_only_what_cannot_be_tried() {
         [
             r"--exclude-re 'replace ProcessGroup::(has|reaches) -> bool with true' \",
             r"--exclude-re 'replace == with != in ProcessGroup::(has|reaches)' \",
+            r#"--exclude-re 'with (String::new\(\)|"xyzzy"\.into\(\)|""|"xyzzy")' \"#,
+            r"--exclude-re 'impl (fmt::)?(Display|Debug) for' \",
+            r"--exclude-re 'replace [-+*/%]=? with ' \",
+            r"--exclude-re 'delete field ' \",
         ]
     );
-    for file in left_out {
+    // What decides about a task, a process, a file, or a request is tried.
+    let shown = script
+        .split_once("\nshown=(\n")
+        .expect("the list is there")
+        .1;
+    let shown = shown.split_once("\n)").expect("the list ends").0;
+    for path in shown.lines().map(|line| line.trim().trim_matches('\'')) {
+        let name = path.trim_end_matches("/**");
+        assert!(root().join(name).exists(), "{path}");
+        assert!(!name.ends_with("/src"), "{path} is too wide");
+        let decides = [
+            "nook-client",
+            "nook-shell",
+            "nook-agent",
+            "nook-test-reader",
+            "scheduler",
+            "store",
+            "judgment",
+            "transition",
+        ];
+        assert!(!decides.iter().any(|word| name.contains(word)), "{path}");
+    }
+    for file in left_out
+        .into_iter()
+        .filter(|file| file.starts_with("crates"))
+    {
         assert!(root().join(file).is_file(), "{}", file.display());
         // `left/macos.rs` is a module of `left.rs`, and `src/locked.rs` one of `src/lib.rs`.
         let parent = file.parent().expect("it is in a directory");

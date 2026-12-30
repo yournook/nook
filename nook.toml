@@ -36,13 +36,13 @@ timeout = "10m"
 # One at a time over all tasks. Several at once took about 20 minutes each on 10 cores, and one alone 8.
 [[gate]]
 name = "test"
-command = "scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments"
+command = "scripts/test-with-unwritable-home.sh"
 timeout = "30m"
 exclusive = true
 
 [[gate]]
 name = "doctest"
-command = "scripts/test-with-unwritable-home.sh --doc --exclude nook-platform-experiments"
+command = "scripts/test-with-unwritable-home.sh --doc"
 timeout = "10m"
 
 # A gate that fails often names what the agent can correct without a person.

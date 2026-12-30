@@ -23,8 +23,8 @@ env:
   CARGO_NEXTEST_VERSION: 0.9.154
 
 jobs:
-  linux:
-    name: Check (ubuntu-latest)
+  lint:
+    name: Lint and try end to end
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,23 +41,53 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
-      # The experiments have their own workflow, platform-experiments.yml.
-      - name: Test with an unwritable HOME
-        run: scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments
       - name: Doctests with an unwritable HOME
-        run: scripts/test-with-unwritable-home.sh --doc --exclude nook-platform-experiments
+        run: scripts/test-with-unwritable-home.sh --doc
       - name: Check the features from end to end
         run: cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture
       - name: Test with the real cargo-mutants
         run: cargo test -p nook-cli --test mutants --locked -- --ignored
 
-  # GitHub runs few macOS jobs of an account at the same time. So a pull request takes
-  # one macOS runner, only after Linux passed, and a push to main takes none. The
-  # nightly run tests main on macOS.
+  # Together, these run every test once.
+  test:
+    name: Test (${{ matrix.part }} of 3)
+    runs-on: ubuntu-latest
+    strategy:
+      # One run names every test that fails.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: tools-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+      - name: Install cargo-nextest
+        run: cargo install "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
+      - name: Test with an unwritable HOME
+        run: scripts/test-with-unwritable-home.sh --partition "slice:$PART/3"
+
+  # Branch protection requires this job by its name. It has to run whatever happened to the
+  # others, because a required job that is skipped counts as passed.
+  linux:
+    name: Check (ubuntu-latest)
+    needs: [lint, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Judge the result
+        env:
+          LINT: ${{ needs.lint.result }}
+          TEST: ${{ needs.test.result }}
+        run: test "$LINT $TEST" = "success success"
+
+  # Only every night, on main: it takes half an hour, and no pull request waits for it.
   macos:
     name: Check (macos-latest)
-    needs: linux
-    if: github.event_name != 'push'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -73,9 +103,9 @@ jobs:
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       - name: Test with an unwritable HOME
-        run: scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments
+        run: scripts/test-with-unwritable-home.sh
       - name: Doctests with an unwritable HOME
-        run: scripts/test-with-unwritable-home.sh --doc --exclude nook-platform-experiments
+        run: scripts/test-with-unwritable-home.sh --doc
       - name: Check the features from end to end
         run: cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture
       - name: Test with the real cargo-mutants
@@ -247,11 +277,13 @@ jobs:
       - name: Check
         run: cargo check --workspace --all-targets --locked
 
+  # Only after a merge and every night, because it runs most tests once more.
   # The oldest Git that Nook supports, see docs/install.md, which Ubuntu 24.04 has. All tests
   # of the crates that start Git, also only in a test, run here, so that nobody has to name a
   # new one. A test in crates/nook-core/tests/repository_config.rs finds a missing crate.
   oldest-git:
     name: Oldest Git
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

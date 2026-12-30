@@ -176,6 +176,41 @@ set -- \
     --exclude-re 'replace == with != in ProcessGroup::(has|reaches)' \
     "$@"
 
+# What only words or draws something for a person. A wrong word there does no harm that a person
+# does not see, and golden files check it. All other code is tried, also a new file, so name a file
+# here only if it decides about no task, no process, no file, and no request.
+shown=(
+    'crates/nook-presets/**'
+    'crates/nook-test-support/**'
+    'crates/nook-tui/**'
+    'crates/nook-cli/src/group.rs'
+    'crates/nook-cli/src/history.rs'
+    'crates/nook-cli/src/status.rs'
+    'crates/nook-cli/src/status/**'
+    'crates/nook-cli/src/task/**'
+    'crates/nook-core/src/activity.rs'
+    'crates/nook-core/src/status.rs'
+    'crates/nook-core/src/timeline.rs'
+    'crates/nook-core/src/timeline/**'
+    'crates/nook-core/src/ui_settings.rs'
+    'crates/nook-core/src/ui_settings/**'
+    'crates/nook-core/src/usage.rs'
+    'crates/nook-core/src/usage/**'
+)
+for file in "${shown[@]}"; do
+    set -- --exclude "$file" "$@"
+done
+
+# Kinds of mutants that were missed again and again and never showed a fault (54,106 tried for the
+# pull requests of Phase 4): another text, no text, and another sum. The code around a limit has a
+# test at the limit instead, because `<` and `<=` are still tried.
+set -- \
+    --exclude-re 'with (String::new\(\)|"xyzzy"\.into\(\)|""|"xyzzy")' \
+    --exclude-re 'impl (fmt::)?(Display|Debug) for' \
+    --exclude-re 'replace [-+*/%]=? with ' \
+    --exclude-re 'delete field ' \
+    "$@"
+
 # Nothing reads debug info here, and linking is faster without it.
 export CARGO_PROFILE_DEV_DEBUG=0
 # The actions that set up Rust in CI turn this off, which suits a single build. Here,

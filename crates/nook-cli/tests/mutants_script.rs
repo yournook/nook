@@ -198,11 +198,19 @@ fn the_script_leaves_nothing_behind_and_exits_like_cargo_mutants() {
     } else {
         ""
     };
-    let expected = format!(
-        " --test-package nook-agent,nook-cli,nook-client,nook-core,nook-presets,nook-shell,nook-test-reader,nook-test-support,nook-tui \
-         --minimum-test-timeout 900 {kills}{left_out}--shard 0/2"
-    );
+    let expected = format!(" {kills}{left_out}--shard 0/2");
     assert!(arguments.ends_with(&expected), "{arguments}");
+    let tests = " --test-package nook-agent,nook-cli,nook-client,nook-core,nook-presets,nook-shell,nook-test-reader,nook-test-support,nook-tui \
+         --minimum-test-timeout 900 ";
+    assert!(arguments.contains(tests), "{arguments}");
+    assert!(
+        arguments.contains(" --exclude crates/nook-tui/** "),
+        "{arguments}"
+    );
+    assert!(
+        arguments.contains(" --exclude-re replace [-+*/%]=? with "),
+        "{arguments}"
+    );
     // On your own machine, `cargo mutants` runs the tests on the unchanged code.
     assert!(!arguments.contains("--baseline"), "{arguments}");
     // SIGINT still stops what the tests start.

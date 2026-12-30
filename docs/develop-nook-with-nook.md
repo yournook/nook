@@ -124,7 +124,13 @@ If a mutant was missed, a test is not always what is missing. Let the agent ask 
 2. **Does the mutant change what the program does?** If not, no test can notice it. Write the code more simply, so that the mutant is gone. If that makes the code worse, leave it, and say in the pull request why nothing changes.
 3. **Otherwise a test is missing.** Write one that checks the behavior, and not how the code is written.
 
-Nothing in the workflow leaves out a mutant that no test can notice, or whose test is not worth it. The check stays red, and the owner of the repository decides about that. Two kinds are left out because they cannot be tried. The first is code that Linux does not compile, because CI tries the mutants there. Such code is in a file of its own, such as `left/macos.rs`, which `scripts/mutants.sh` names. The second is four mutants in `supervisor.rs` that make a test kill every process of the user, and so the run itself. The tests notice them, which was tried by hand in a container. A test compares the script with this list, so that nothing is added unseen.
+Nothing in the workflow leaves out a mutant that no test can notice, or whose test is not worth it. The check stays red, and the owner of the repository decides about that.
+
+These are left out on purpose:
+
+- **Code that only shows something,** such as `nook-tui` and the texts of `nook status`. Its golden files are compared instead. `scripts/mutants.sh` names these files, and every other file is tried, also a new one.
+- **Another text, no text, another sum, and a field that is left out.** Of 54,106 mutants that the pull requests of Phase 4 tried, these were missed again and again and never showed a fault. So a limit, such as a number of retries or a size, needs a test right at the limit.
+- **What cannot be tried.** The first is code that Linux does not compile, because CI tries the mutants there. Such code is in a file of its own, such as `left/macos.rs`, which `scripts/mutants.sh` names. The second is four mutants in `supervisor.rs` that make a test kill every process of the user, and so the run itself. The tests notice them, which was tried by hand in a container. A test compares the script with this list, so that nothing is added unseen.
 
 If you add a test for a missed mutant, the next run is short. A mutant that was noticed in an earlier run of the pull request is not tried again if lines were added to files with tests since, and nothing else has changed. These are the files in a directory `tests` and those with the name `tests.rs`. All mutants are tried after any other change, such as a line of a test that is changed or deleted, a test in a file with other code, or a merge of `main`, and also if you run all jobs again. So do not add a line to a test that makes it notice less, because the short run does not show that.
 

@@ -60,7 +60,7 @@ MAC = sys.platform == "darwin"
 DEFAULT = ["size", "build", "test", "parallel", "commands", "tasks", "memory", "phase3"]
 GROUPS = [*DEFAULT, "mutants", "ci"]
 # These hold only what tests use.
-TEST_CRATES = {"nook-test-support", "nook-platform-experiments"}
+TEST_CRATES = {"nook-test-support"}
 
 results = {}
 

@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
-/// These crates only help tests, or try what a system does.
-const NOT_PART_OF_NOOK: [&str; 2] = ["nook-test-support", "nook-platform-experiments"];
+/// It only helps tests.
+const NOT_PART_OF_NOOK: &str = "nook-test-support";
 
 /// What is in the code of one file, without what is only for tests.
 #[derive(Debug, Default)]
@@ -190,7 +190,7 @@ fn nothing_that_nobody_can_look_up_is_taken_for_missing() {
     for entry in fs::read_dir(crates).expect("the crates should be listed") {
         let package = entry.expect("the entry should be read").path();
         let is_crate = package.join("Cargo.toml").is_file();
-        if !is_crate || NOT_PART_OF_NOOK.iter().any(|name| package.ends_with(name)) {
+        if !is_crate || package.ends_with(NOT_PART_OF_NOOK) {
             continue;
         }
         let before = files.len();

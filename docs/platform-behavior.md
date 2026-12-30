@@ -10,15 +10,9 @@ Sections 17 to 21 are about the disk and the memory that tasks use (#482), and w
 measured by hand. Section 22 is about a daemon that dies while it starts a step, and
 section 23 about how long it takes to measure a worktree (#534).
 
-Each experiment is a test in `crates/nook-platform-experiments/tests/`. The
-**Platform experiments** workflow runs all of them, the slow ones included, on
-macOS and Linux. It runs when the experiments or `Cargo.lock` change, and once a
-week. It prints each finding as a line that starts with the experiment's name in
-brackets. To run them locally:
-
-```sh
-cargo test -p nook-platform-experiments --locked -- --include-ignored --nocapture --test-threads=1
-```
+The programs that made these measurements are in the history of this repository, in
+`crates/nook-platform-experiments` at the commit `da9d3d28`. The tests of `nook` check
+what Nook does with the results.
 
 ## Versions
 
@@ -396,12 +390,7 @@ takes text instead of bytes and does not keep the mouse modes, which #88 needs.
 
 ## 12. Claude Code in a terminal (#87, #88)
 
-This section needs a Claude Code account, so it is a script that does not run in
-CI:
-
-```sh
-cargo run -p nook-platform-experiments --example claude_code
-```
+This section needed a Claude Code account.
 
 The results come from Claude Code 2.1.353 on macOS 26.7.4, with the settings of
 the project only. It was not run on Linux.
@@ -1175,7 +1164,7 @@ began. It runs again when the worktree is removed the next time.
 
 ### A busy machine after a crash
 
-Tests: `crates/nook-platform-experiments/tests/process_list.rs` measures the questions, and those of `left/group.rs`,
+Tests: those of `left/group.rs`,
 `recovery/unsaid.rs`, and `scheduler/look_again.rs` in `crates/nook-core/src` are about what Nook does with the answers.
 
 **On macOS, a list of all processes with their arguments is slow while many programs start,** as builds and tests do. The load of

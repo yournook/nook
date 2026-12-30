@@ -328,7 +328,18 @@ fn the_tests_on_the_unchanged_code_take_no_other_arguments() {
 fn the_diff_has_what_changed_since_the_branch_left_the_base() {
     let home = TempHome::new();
     let repo = repo(&home);
+    for name in ["one", "two"] {
+        let code = format!("fn moved_{name}() {{}}\n").repeat(9);
+        repo.write(format!("crates/nook-core/src/{name}.rs"), &code);
+    }
+    repo.commit("files that move");
     repo.git(&["checkout", "-q", "-b", "change"]);
+    for name in ["one", "two"] {
+        let [from, to] = ["", "new_"].map(|new| format!("crates/nook-core/src/{new}{name}.rs"));
+        let code = fs::read_to_string(repo.path().join(&from)).expect("it was written");
+        repo.write(&to, format!("{code}fn added_{name}() {{}}\n"));
+        repo.git(&["rm", "-q", &from]);
+    }
     repo.write("crates/nook-core/src/committed.rs", "fn committed() {}\n");
     repo.commit("a change");
     repo.git(&["checkout", "-q", "main"]);
@@ -339,6 +350,8 @@ fn the_diff_has_what_changed_since_the_branch_left_the_base() {
     repo.write("crates/nook-core/src/old.rs", "fn not_committed() {}\n");
     // Without the prefixes, cargo-mutants would not find the files.
     repo.git(&["config", "diff.noprefix", "true"]);
+    // With so many files that have moved and got another name, Git would no longer see that.
+    repo.git(&["config", "diff.renameLimit", "1"]);
     let cargo = "#!/bin/sh\n\
                  pwd -P\n\
                  for argument; do\n\
@@ -361,10 +374,13 @@ fn the_diff_has_what_changed_since_the_branch_left_the_base() {
         "+fn committed() {}",
         "+++ b/crates/nook-core/src/old.rs",
         "+fn not_committed() {}",
+        "+fn added_one() {}",
+        "+fn added_two() {}",
     ] {
         assert!(shown.lines().any(|shown| shown == line), "{line}: {shown}");
     }
     assert!(!shown.contains("of_main"), "{shown}");
+    assert!(!shown.contains("+fn moved_"), "{shown}");
 }
 
 #[test]

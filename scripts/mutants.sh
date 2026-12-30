@@ -107,8 +107,10 @@ export NOOK_TEST_TMP="$run" TMPDIR="$run"
 
 cd "$(git rev-parse --show-toplevel)"
 diff="$run/diff"
-# The options undo what the Git configuration of a developer can change.
-git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ --merge-base "$base" > "$diff"
+# The options undo what the Git configuration of a developer can change. Without -l0, Git no longer
+# looks for moved files if there are many, and all that is in them would count as changed.
+git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ --find-renames -l0 \
+    --merge-base "$base" > "$diff"
 
 # The order in which the tests start. It does not change which tests run: all of
 # them run if none fails. First the tests that the diff adds, then the unit tests

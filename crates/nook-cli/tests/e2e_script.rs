@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use nook_test_support::{TempHome, stderr_of, stdout_of, write_executable};
+use nook_test_support::{TempHome, fakes, stderr_of, stdout_of, write_executable};
 
 const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/e2e.sh");
 
@@ -16,7 +16,8 @@ fn script(home: &TempHome, nook: &Path) -> Command {
         .env("NOOK_TEST_TMP", home.path())
         .stdin(Stdio::null())
         .arg("--nook")
-        .arg(nook);
+        .arg(nook)
+        .args(["--fakes", fakes()]);
     script
 }
 

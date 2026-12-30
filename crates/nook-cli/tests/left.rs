@@ -3,12 +3,12 @@
 mod common;
 
 use std::fs;
-use std::process::{Command, id};
+use std::process::Command;
 
 use common::{LONG, StopDaemon, is_alive, running_daemon};
 use nook_test_support::{
-    TempHome, Terminal, TerminalOptions, TestRepo, run_until_stopped, stderr_of, stdout_of,
-    wait_until, wait_until_written, write_executable,
+    TempHome, Terminal, TerminalOptions, TestRepo, run_until_stopped, stay_after, stderr_of,
+    stdout_of, wait_until, wait_until_written, write_executable,
 };
 use rustix::process::Pid;
 use serde_json::{Value, json};
@@ -29,13 +29,11 @@ impl Fixture {
         // last command when the step ends. It ends when the file is gone, or with the test.
         let script = format!(
             "#!/bin/sh\n\
-             perl -e 'use POSIX; setsid(); exec @ARGV' \
-             perl -e 'open(F, q(>), $ARGV[0]); print F $$; close F; \
-             sleep 1 while kill(0, {}) && -e $ARGV[0]' \
-             \"{}.$1\" \"left-by-$1\" &\n{}\n",
-            id(),
+             file=\"{}.$1\"\n\
+             {} &\n{}\n",
             leave.display(),
-            wait_until_written(&format!("\"{}.$1\"", leave.display()))
+            stay_after("setsid pid \"$file\" while \"$file\" name \"left-by-$1\""),
+            wait_until_written("\"$file\"")
         );
         write_executable(&leave, &script);
         let leave = leave.to_str().expect("the path is UTF-8");
@@ -134,7 +132,7 @@ fn what_each_step_leaves_running_is_named_and_goes_on_and_the_task_passes() {
         let command = step["processes"][0]["command"].as_str().expect("a text");
         let by = format!("left-by-{by}");
         assert!(
-            command.starts_with("perl -e ") && command.ends_with(&by),
+            command.contains("nook-fakes stay ") && command.ends_with(&by),
             "{command}"
         );
         let line = text.lines().find(|line| line.ends_with(&by));

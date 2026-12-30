@@ -381,7 +381,7 @@ async fn a_commit_of_the_agent_is_not_called_the_work_of_a_person() {
 
 #[tokio::test]
 async fn nook_cannot_tell_whose_a_commit_is_if_something_of_the_run_still_ran() {
-    let (app, task, _process) = that_leaves("1").await;
+    let (app, task, _process) = that_leaves("").await;
     commit(&task, "added");
     let found = app.found(task.id).await;
     assert_eq!(found.describe(), "1 newer commit");
@@ -392,7 +392,7 @@ async fn nook_cannot_tell_whose_a_commit_is_if_something_of_the_run_still_ran() 
 #[tokio::test]
 async fn what_an_earlier_run_left_matters_only_as_long_as_it_runs() {
     for has_ended in [false, true] {
-        let (app, task, process) = that_leaves("1").await;
+        let (app, task, process) = that_leaves("").await;
         let id = task.id;
         commit(&task, "added");
         if has_ended {

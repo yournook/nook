@@ -9,6 +9,7 @@ use nook_agent::{Conversation, Kind, StartContext};
 use serde_json::{Value, json};
 
 use crate::agent::{quote, write_executable};
+use crate::shell::fakes;
 
 /// An agent that runs hooks. A test that gets one says what holds for all of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,18 +78,15 @@ impl FakeCli {
     #[must_use]
     pub fn write_to(dir: &Path, cli: Cli) -> Self {
         fs::create_dir_all(dir).expect("the directory should be created");
-        let script = match cli {
-            Cli::ClaudeCode => concat!(env!("CARGO_MANIFEST_DIR"), "/claude.pl"),
-            Cli::Codex => concat!(env!("CARGO_MANIFEST_DIR"), "/codex.pl"),
-            Cli::OpenCode => concat!(env!("CARGO_MANIFEST_DIR"), "/opencode.mjs"),
-        };
         let start = match cli {
-            Cli::ClaudeCode | Cli::Codex => "exec perl".to_owned(),
+            Cli::ClaudeCode => format!("exec {} claude", quote(fakes())),
+            Cli::Codex => format!("exec {} codex", quote(fakes())),
             // `scripts/mutants.sh` limits the memory, and `node` reserves more than that when
             // it starts.
             Cli::OpenCode => format!(
-                "ulimit -S -v unlimited 2>/dev/null\nexec {}",
-                quote(&node().to_string_lossy())
+                "ulimit -S -v unlimited 2>/dev/null\nexec {} {}",
+                quote(&node().to_string_lossy()),
+                quote(concat!(env!("CARGO_MANIFEST_DIR"), "/opencode.mjs"))
             ),
         };
         let fake = Self {
@@ -96,8 +94,7 @@ impl FakeCli {
             dir: dir.to_owned(),
         };
         let text = format!(
-            "#!/bin/sh\n{start} {} {} \"$@\"\n",
-            quote(script),
+            "#!/bin/sh\n{start} {} \"$@\"\n",
             quote(&dir.to_string_lossy())
         );
         write_executable(&fake.path(), &text);

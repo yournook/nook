@@ -22,8 +22,8 @@ use nook_core::service::scheduler::{NewTask, Work};
 use nook_core::system::paths::NookDir;
 use nook_protocol::event::Event;
 use nook_test_support::{
-    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, keep_printing,
-    run_until_stopped, stderr_of, test_is_there, wait_for_window_size, wait_until,
+    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, fakes, keep_printing,
+    run_until_stopped, stay_after, stderr_of, test_is_there, wait_for_window_size, wait_until,
     wait_until_exists, wait_until_written, wait_while_exists, write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
@@ -474,24 +474,20 @@ fn the_last_output_of_an_agent_is_kept_however_late_the_daemon_reads_it() {
     let fixture = Fixture::new("", "");
     // Without any `sh`: once one has run on a terminal of macOS, the end of the agent
     // waits for the reader, and nothing is lost in any case.
-    let agent = fixture.home.path().join("agent.pl");
-    let script = format!(
-        "$| = 1;\n\
-         open(my $added, '>', 'added') or die;\n\
-         print 'ready';\n\
-         until (-e '{}') {{ kill(0, {}) or die; select(undef, undef, undef, 0.02); }}\n\
-         print 'last words';\n\
-         open(my $printed, '>', '{}') or die;\n",
-        fixture.record("go").display(),
-        std::process::id(),
-        fixture.record("printed").display()
-    );
-    fs::write(&agent, script).expect("the script is written");
+    let test = std::process::id().to_string();
+    let (go, printed) = (fixture.record("go"), fixture.record("printed"));
+    let args = [
+        &["stay", &test, "touch", "added", "print", "ready"][..],
+        &["wait", go.to_str().expect("it is UTF-8")],
+        &["print", "last words"],
+        &["touch", printed.to_str().expect("it is UTF-8"), "exit"],
+    ];
     fixture.repo.write_nook_toml(&format!(
-        "[[agent]]\nname = \"fake\"\ncommand = \"perl\"\ninteractive_args = [\"{}\"]\n{PASSING}",
-        agent.display()
+        "[[agent]]\nname = \"fake\"\ncommand = {:?}\ninteractive_args = {:?}\n{PASSING}",
+        fakes(),
+        args.concat()
     ));
-    fixture.repo.commit("use an agent in Perl");
+    fixture.repo.commit("use an agent without a shell");
     let _stop = StopDaemon(&fixture.home);
     fixture.start();
     let (mut session, _writer) = fixture
@@ -552,12 +548,8 @@ fn a_signal_ends_the_client_while_the_agent_does_not_read() {
 #[test]
 fn a_job_that_nobody_reaps_does_not_spoil_a_session() {
     let script = format!(
-        "export runs=\"exec {}\"\n\
-         perl -e 'use POSIX; if (!fork) {{ setpgid(0, 0); exec $ENV{{runs}} }} \
-         setsid(); open(F, q(>), $ARGV[0]); print F $$; close F; exec $ENV{{runs}}' \
-         \"$records/parent\" &\n{}\n\
-         touch added\n",
-        run_until_stopped(),
+        "{} &\n{}\ntouch added\n",
+        stay_after("child group end setsid pid \"$records/parent\""),
         wait_until_written("\"$records/parent\"")
     );
     let fixture = Fixture::new(&script, &format!("{INTERACTIVE}{PASSING}"));

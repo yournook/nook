@@ -12,13 +12,13 @@ use std::time::Duration;
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_test_support::{
-    TempHome, TestRepo, run_until_stopped, stderr_of, wait_until, wait_until_written,
+    TempHome, TestRepo, run_until_stopped, stay_after, stderr_of, wait_until, wait_until_written,
     write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
 
-/// The process that the agent leaves. The programs of macOS, such as Perl, hide their environment,
-/// and this one does not.
+/// The process that the agent leaves. The programs of macOS hide their environment, and this one does
+/// not.
 const LEFT: &str = "leftovers::runs_until_the_test_ends";
 
 /// Where [`LEFT`] writes its ID, and the ID of the test.
@@ -49,11 +49,12 @@ fn the_next_daemon_removes_what_a_task_left_whose_daemon_was_killed() {
     let script = format!(
         "#!/bin/sh\n\
          export {FILE_VAR}=\"$TMPDIR/pid\" {TEST_VAR}={}\n\
-         perl -e 'use POSIX; setsid(); exec @ARGV' '{}' {LEFT} --exact --ignored &\n\
+         {} '{}' {LEFT} --exact --ignored &\n\
          {}\n\
          cp \"$TMPDIR/pid\" '{started}.new' && mv '{started}.new' '{started}'\n\
          exec {}\n",
         id(),
+        stay_after("setsid run"),
         this.display(),
         wait_until_written("\"$TMPDIR/pid\""),
         run_until_stopped(),

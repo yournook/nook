@@ -653,9 +653,9 @@ fn a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so() {
     let file = { fixture.home.nook_dir() }.join("projects/app/logs/1/agent.operations");
     // As if there had been many before. The hole in the file takes no space on the disk.
     let make_it_full = format!(
-        "perl -e 'open F, \"+<\", shift; seek F, {} - 1, 0; print F \"\\n\"' '{}'",
-        LIMIT - 100,
-        file.display()
+        "echo | dd of='{}' bs=1 seek={} conv=notrunc 2> /dev/null",
+        file.display(),
+        LIMIT - 100 - 1
     );
 
     fixture.run(&[

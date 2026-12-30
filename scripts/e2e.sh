@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Checks from end to end that the parts of Nook work together:
 #
-#     scripts/e2e.sh [--nook PATH] [--sshd PATH] [--all] [--keep] [--claude] [CASE ...]
+#     scripts/e2e.sh [--nook PATH] [--fakes PATH] [--sshd PATH] [--all] [--keep] [--claude] [CASE ...]
 #
 # Without a CASE, all of them run at the same time. With names, only those run, such as
 # `scripts/e2e.sh push`. `scripts/e2e.sh --list` prints the names.
 #
 #   --nook PATH  Tests this program. Otherwise the script builds the code as it is here.
+#   --fakes PATH The program nook-fakes, otherwise that of the code as it is here.
 #   --sshd PATH  The server of OpenSSH for the case `ssh`, otherwise /usr/sbin/sshd.
 #   --all        Fails if a case is left out, because this machine lacks what it needs.
 #   --keep       Keeps the files of the run if a case fails, and says where.
@@ -16,10 +17,10 @@
 # Exits with 0 only if every case ends as expected and nothing is left running. A case that is
 # left out is named as such, and not among those that ended as expected.
 #
-# Needs git, jq, and perl, lsof on macOS, and cargo without --nook. The cases of the lead also need
-# script, and the case `ssh` that, ssh, ssh-keygen, and sshd. The agent is
-# crates/nook-test-support/claude.pl, which runs hooks as Claude Code does, or lead.pl beside it for
-# a lead, or a script where the hooks do not matter. GitHub is a script too, mostly
+# Needs git and jq, lsof on macOS, and cargo without --nook and --fakes. The cases of the lead also
+# need script, and the case `ssh` that, ssh, ssh-keygen, and sshd. The agent is `claude` of
+# crates/nook-fakes, which runs hooks as Claude Code does, or `lead` of it for a lead, or a script
+# where the hooks do not matter. GitHub is a script too, mostly
 # crates/nook-test-support/src/gh.sh, so nothing leaves the machine.
 #
 # Each case has a home, a daemon, and repositories of its own, so no case can disturb
@@ -39,6 +40,7 @@ cases=(
 
 repo="$(cd "$(dirname "$0")/.." && pwd -P)"
 nook=""
+fakes=""
 sshd=/usr/sbin/sshd
 need_all=""
 keep=""
@@ -69,6 +71,10 @@ while [[ $# -gt 0 ]]; do
         nook="$(cd "$(dirname "$2")" && pwd -P)/nook"
         shift
         ;;
+    --fakes)
+        fakes="$(cd "$(dirname "${2-}")" && pwd -P)/$(basename "${2-}")"
+        shift
+        ;;
     *)
         if [[ " ${cases[*]} " != *" $1 "* ]]; then
             echo "error: there is no case \"$1\", only: ${cases[*]}" >&2
@@ -89,13 +95,14 @@ elif [[ ${#chosen[@]} -eq 0 ]]; then
     chosen=("${cases[@]}")
 fi
 
-for tool in git jq perl ${nook:-cargo} ${real_claude:+claude}; do
+for tool in git jq ${nook:-cargo} ${fakes:-cargo} ${real_claude:+claude}; do
     command -v "$tool" >/dev/null || { echo "error: $tool is not installed" >&2; exit 1; }
 done
-if [[ -z "$nook" ]]; then
-    (cd "$repo" && cargo build --quiet --locked --package nook-cli)
+if [[ -z "$nook" || -z "$fakes" ]]; then
+    (cd "$repo" && cargo build --quiet --locked --package nook-cli --package nook-fakes)
     target="$(cd "$repo" && cargo metadata --format-version 1 --no-deps | jq -r .target_directory)"
-    nook="$target/debug/nook"
+    nook="${nook:-$target/debug/nook}"
+    fakes="${fakes:-$target/debug/nook-fakes}"
 fi
 if [[ -n "$real_claude" ]]; then
     real_claude="$(command -v claude)"
@@ -121,9 +128,13 @@ run=""
 # Whether it was seen that no process of the run is left.
 has_ended=""
 
-now() { perl -MTime::HiRes=time -e 'printf "%.1f", time'; }
+# In milliseconds.
+now() { "$fakes" now; }
 
-since() { perl -MTime::HiRes=time -e 'printf "%.1fs", time - $ARGV[0]' "$1"; }
+since() {
+    local took=$(($(now) - $1))
+    printf '%d.%ds' $((took / 1000)) $((took % 1000 / 100))
+}
 
 # The processes that have $run/alive open.
 holders() {
@@ -338,8 +349,7 @@ EOF
 fake_claude() {
     mkdir "$HOME/agent"
     jq -n '$ARGS.positional | map(["Bash", { command: . }])' --args "$@" >"$HOME/agent/calls.json"
-    printf '#!/bin/sh\nexec perl %q "$HOME/agent" "$@"\n' \
-        "$repo/crates/nook-test-support/claude.pl" >"$HOME/bin/claude"
+    printf '#!/bin/sh\nexec %q claude "$HOME/agent" "$@"\n' "$fakes" >"$HOME/bin/claude"
     chmod +x "$HOME/bin/claude"
 }
 
@@ -397,8 +407,9 @@ EOF
 
 # shows <text>: whether it was drawn in the terminal. What moves the cursor counts as a space.
 shows() {
-    perl -0777 -pe 's/\e\[[0-9;?<>=]*[ -\/]*[@-~]|\e\][^\a\e]*(?:\a|\e\\)|\e./ /gs; s/\s+/ /g' \
-        "$screen_file" | grep -F -- "$1"
+    LC_ALL=C tr '\n' ' ' <"$screen_file" |
+        LC_ALL=C sed -E $'s#\e\\[[0-9;?<>=]*[ -/]*[@-~]|\e\\][^\a\e]*(\a|\e\\\\)|\e.# #g' |
+        LC_ALL=C tr -s '[:space:]' ' ' | grep -F -- "$1"
 }
 
 # close_screen [exit code]: waits until the program in the terminal has ended, with 0 if nothing else
@@ -443,10 +454,9 @@ EOF
 # of its own, $HOME/agent-<task>, so that several can run at once. As a lead, it is another fake.
 claude_for_each() {
     {
-        printf '#!/bin/sh\ncase " $* " in *" --append-system-prompt "*) exec perl %q "$@" ;; esac\n' \
-            "$repo/crates/nook-test-support/lead.pl"
+        printf '#!/bin/sh\ncase " $* " in *" --append-system-prompt "*) exec %q lead "$@" ;; esac\n' "$fakes"
         printf 'agent="$HOME/agent-${PWD##*/}"\nmkdir -p "$agent"\ncp "$HOME/agent/calls.json" "$agent"\n'
-        printf 'exec perl %q "$agent" "$@"\n' "$repo/crates/nook-test-support/claude.pl"
+        printf 'exec %q claude "$agent" "$@"\n' "$fakes"
     } >"$HOME/bin/claude"
 }
 
@@ -780,7 +790,8 @@ func TestAdd(t *testing.T) {
 }
 EOF
     hooked_project '["--", "{prompt}"]' \
-        "perl -pi -e 's/^(func TestAdd.*)/\$1\n\tt.Skip(\"flaky\")/' add_test.go" <<'EOF'
+        "awk '{ print } /^func TestAdd/ { print \"\\tt.Skip(\\\"flaky\\\")\" }' add_test.go >\"\$TMPDIR/new\" &&
+            cat \"\$TMPDIR/new\" >add_test.go" <<'EOF'
 [[gate]]
 name = "test"
 command = "grep Skip add_test.go"
@@ -874,8 +885,9 @@ EOF
 # The real clock passes the end of the limit. Nothing outside of Nook can move the one of Nook.
 case_limit() {
     local end at_ms
+    ln -s "$fakes" "$HOME/bin/nook-fakes"
     cat >"$HOME/work.sh" <<'EOF'
-perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000' >>"$HOME/started"
+nook-fakes now >>"$HOME/started"
 while [ -e "$HOME/hold" ]; do sleep 0.05; done
 echo work >>work
 EOF
@@ -1341,23 +1353,15 @@ case_removal() {
 name = "leaves-a-server"
 command = '. "$HOME/leave.sh"'
 EOF
-    # A process in a session of its own outlives the gate. It says when it is there.
-    cat >"$HOME/server.pl" <<'EOF'
-use POSIX;
-setsid();
-open my $file, '>', "$ARGV[0].part" or die $!;
-print $file "$$\n";
-close $file;
-rename "$ARGV[0].part", $ARGV[0] or die $!;
-sleep 1 while kill 0, $ARGV[1];
-EOF
-    # It ends with this script, also if something kills that.
+    ln -s "$fakes" "$HOME/bin/nook-fakes"
+    # A process in a session of its own outlives the gate. It says when it is there. It ends with this
+    # script, also if something kills that.
     echo "$NOOK_STOP_WITH_PID" >"$HOME/script"
     cat >"$HOME/leave.sh" <<'EOF'
 task=${PWD##*/}
 touch "$TMPDIR/temporary"
 echo "$TMPDIR" >"$HOME/tmp-$task"
-perl "$HOME/server.pl" "$HOME/server-$task" "$(cat "$HOME/script")" &
+nook-fakes stay "$(cat "$HOME/script")" setsid pid "$HOME/server-$task" &
 while [ ! -s "$HOME/server-$task" ]; do sleep 0.05; done
 EOF
     local task worktree
@@ -1480,64 +1484,9 @@ PermitUserRC no
 SetEnv HOME=$there
 ForceCommand $there/shell
 EOF
-    # It passes on the bytes of each connection. Once it is gone, so is every ssh and sshd. It ends
-    # with this script, also if something kills that.
-    cat >"$HOME/listen.pl" <<'EOF'
-use strict;
-use warnings;
-use IO::Select;
-use IO::Socket::INET;
-my ($sshd, $config, $log, $port) = @ARGV;
-my $listener = IO::Socket::INET->new(Listen => 10, LocalAddr => '127.0.0.1', LocalPort => 0)
-    or die "cannot listen: $!";
-setpgrp;
-$SIG{CHLD} = 'IGNORE';
-$SIG{TERM} = sub { $SIG{TERM} = 'IGNORE'; kill TERM => -$$; exit };
-open my $file, '>', "$port.part" or die $!;
-print $file $listener->sockport;
-close $file;
-rename "$port.part", $port or die $!;
-my $connections = IO::Select->new($listener);
-while (1) {
-    kill TERM => $$ unless kill 0, $ENV{NOOK_STOP_WITH_PID};
-    next unless $connections->can_read(1);
-    my $client = $listener->accept or next;
-    if (fork) {
-        close $client;
-        next;
-    }
-    $SIG{TERM} = 'DEFAULT';
-    close $listener;
-    # The sshd of macOS asks for the address of the other end, so a pair of sockets is not enough.
-    my $between = IO::Socket::INET->new(Listen => 1, LocalAddr => '127.0.0.1') or die $!;
-    my $of_sshd = IO::Socket::INET->new(
-        PeerAddr => '127.0.0.1', PeerPort => $between->sockport) or die $!;
-    my $server = $between->accept or die $!;
-    die "somebody else connected" if $server->peerport != $of_sshd->sockport;
-    unless (fork) {
-        open STDIN, '<&', $of_sshd or die $!;
-        open STDOUT, '>&', $of_sshd or die $!;
-        open STDERR, '>>', $log or die $!;
-        # sshd waits for what it starts.
-        $SIG{CHLD} = 'DEFAULT';
-        exec $sshd, '-i', '-e', '-f', $config or die $!;
-    }
-    close $of_sshd;
-    my %other = ($client => $server, $server => $client);
-    my $select = IO::Select->new($client, $server);
-    while (1) {
-        for my $from ($select->can_read) {
-            exit unless sysread $from, my $bytes, 65536;
-            while (length $bytes) {
-                my $sent = syswrite $other{$from}, $bytes or exit;
-                substr $bytes, 0, $sent, '';
-            }
-        }
-    }
-}
-EOF
     chmod +x "$there/.local/bin/nook" "$there/shell"
-    perl "$HOME/listen.pl" "$sshd" "$there/sshd_config" "$there/sshd.log" "$HOME/port" &
+    "$fakes" listen "$NOOK_STOP_WITH_PID" \
+        "$sshd" "$there/sshd_config" "$there/sshd.log" "$HOME/port" &
     local listener=$!
     wait_for test -s "$HOME/port"
     cat >"$HOME/ssh_config" <<EOF
@@ -1919,8 +1868,9 @@ end_case() {
         # What the case would have stopped itself does not count as left running.
         [[ ! -d "$HOME/there" ]] || HOME="$HOME/there" nook daemon stop
         # The program in the terminal can have ended by itself, and another process have its number.
+        # `awk` adds the newline that the files of the servers do not have.
         # shellcheck disable=SC2046 # one argument for each process
-        kill $(jobs -p) $(holders | grep -x -- "${screen:-none}") $(cat "$HOME"/server-* 2>/dev/null) 2>/dev/null
+        kill $(jobs -p) $(holders | grep -x -- "${screen:-none}") $(awk 1 "$HOME"/server-* 2>/dev/null) 2>/dev/null
         echo "the end of the log of the daemon:"
         tail -n 40 "$HOME/.nook/daemon.log"
     fi

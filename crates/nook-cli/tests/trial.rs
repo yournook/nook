@@ -11,7 +11,8 @@ use std::process::{Child, Command, Output, Stdio};
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_test_support::{
     TempHome, Terminal, TerminalOptions, TestRepo, live_processes_in_group, run_until_stopped,
-    stderr_of, stdout_of, wait_until, wait_until_written, worktree_paths, write_executable,
+    stay_after, stderr_of, stdout_of, wait_until, wait_until_written, worktree_paths,
+    write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -206,11 +207,9 @@ impl Fixture {
         let script = format!(
             "#!/bin/sh\n\
              [ -e '{0}' ] && exit\n\
-             perl -e 'use POSIX; setsid(); exec @ARGV' env -i /usr/bin/perl -e \
-             'chdir $ARGV[0]; open(F, q(>), $ARGV[1]); print F $$; close F; \
-             sleep 1 while kill 0, {1}' '{dir}' '{0}' &\n{2}\n",
+             env -i {1} &\n{2}\n",
             server.display(),
-            std::process::id(),
+            stay_after(&format!("setsid in '{dir}' pid '{}'", server.display())),
             wait_until_written(&format!("'{}'", server.display())),
         );
         write_executable(&fixture.home.path().join("serve"), &script);

@@ -3,7 +3,7 @@
 use std::os::unix::fs::OpenOptionsExt;
 use std::process::Command;
 
-use nook_test_support::{kill_process_group, wait_until_written};
+use nook_test_support::{kill_process_group, stay_after, wait_until_written};
 use rustix::fs::OFlags;
 
 use super::*;
@@ -31,7 +31,7 @@ case "$*" in
     if [ -e "$dir/hangs" ]; then hang; fi
     if [ -e "$dir/leaves" ]; then hang & fi
     if [ -e "$dir/escapes" ]; then
-        perl -e 'use POSIX; setsid(); exec @ARGV' "$0" escaped &
+        {escape} "$0" escaped &
         {wait}
     fi
     if [ -e "$dir/moves" ]; then rm "$dir/../.nook/projects.toml"; fi
@@ -59,6 +59,7 @@ fn opencode() -> Kind {
 fn with_version(version: &str) -> Fixture {
     let fixture = Fixture::new();
     let agent = OPENCODE.replace("{hang}", &run_until_stopped());
+    let agent = agent.replace("{escape}", &stay_after("setsid run"));
     let agent = agent.replace("{wait}", &wait_until_written("\"$dir/pid\""));
     write_executable(&fixture.home.path().join("opencode"), &agent);
     install(&fixture, version);

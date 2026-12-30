@@ -835,6 +835,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nook-fakes"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "serde_json",
+ "sha2",
+ "signal-hook",
+ "toml",
+]
+
+[[package]]
 name = "nook-presets"
 version = "0.1.0"
 dependencies = [
@@ -887,6 +898,7 @@ name = "nook-test-support"
 version = "0.1.0"
 dependencies = [
  "nook-agent",
+ "nook-fakes",
  "pty-process",
  "rustix",
  "serde_json",

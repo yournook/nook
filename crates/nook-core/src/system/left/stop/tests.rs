@@ -3,7 +3,7 @@
 
 use std::process::{Child, Command, Stdio};
 
-use nook_test_support::{TempHome, run_until_stopped, wait_until_exists};
+use nook_test_support::{TempHome, run_until_stopped, stay_after, wait_until_exists};
 
 use super::*;
 
@@ -63,8 +63,7 @@ impl Started {
 /// Prints a line and runs until a signal stops it. The line comes once the last program has
 /// started, because the system says less about a process that is just starting one.
 fn goes_on() -> String {
-    let test = std::process::id();
-    format!("exec perl -e 'syswrite STDOUT, qq(\\n); sleep 1 while kill 0, {test}'")
+    format!("exec {}", stay_after("say"))
 }
 
 fn ignores_sigterm() -> String {

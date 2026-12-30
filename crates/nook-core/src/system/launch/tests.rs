@@ -2,7 +2,7 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-use nook_test_support::{TempHome, is_live_process, waiter, write_executable};
+use nook_test_support::{TempHome, fakes, is_live_process, waiter, write_executable};
 use pty_process::Pty;
 use tokio::io::AsyncWriteExt as _;
 use tokio::process::Command;
@@ -13,44 +13,29 @@ use crate::system::error::describe;
 use crate::system::spawn;
 use crate::system::supervisor::{Spawned, Supervisor};
 
-/// Writes down what a process can see of how it was started. It gets the name of the file for that
-/// first. Its ID is there only in comparison with the group and the session that it leads.
+/// Writes down what a process can see of how it was started, in the file that it gets first. The shell
+/// begins, because a program in Rust ignores SIGPIPE and opens each of the first three files if it is
+/// missing, and `look` of `nook-fakes` does the rest.
 const LOOKS: &str = r#"
-use POSIX qw(:signal_h :unistd_h);
-open(my $out, '>', shift @ARGV) or die;
-print $out "args ", join(" ", map("<$_>", @ARGV)), "\n";
-print $out "$_=$ENV{$_}\n" for sort keys %ENV;
-print $out "in ", getcwd(), "\n";
-print $out "leads ", (getpgrp() == $$ ? 1 : 0), "\n";
-my @files;
-for my $fd (0 .. 255) {
-    next if $fd == fileno($out);
-    my @stat = POSIX::fstat($fd) or next;
-    # The number of the pipe that tells what a step left depends on the files of the daemon, and so
-    # does its place among those that the tests themselves got from who started them.
-    # Each terminal has another device.
-    my $device = isatty($fd) ? "terminal" : $stat[6];
-    push @files, "file " . ($fd > 9 ? "pipe" : $fd) . " mode $stat[2] device $device\n";
-}
-print $out sort @files;
-my $blocked = POSIX::SigSet->new;
-sigprocmask(SIG_BLOCK, POSIX::SigSet->new, $blocked);
-for my $signal (1 .. 31) {
-    next if $signal == SIGKILL || $signal == SIGSTOP;
-    my $old = POSIX::SigAction->new;
-    sigaction($signal, undef, $old);
-    print $out "signal $signal ", $old->handler, " ", $blocked->ismember($signal), "\n";
-}
-for my $fd (0 .. 2) {
-    print $out "terminal $fd ", (ttyname($fd) ? 1 : 0), " ";
-    print $out (isatty($fd) && tcgetpgrp($fd) == $$ ? 1 : 0), "\n";
-}
-if (isatty(0)) {
-    print $out "size ", `stty size`;
-    print $out "typed ", scalar <STDIN>;
-}
-close($out);
-exit 7;
+open=
+for file in 0 1 2; do
+    if [ -e "/dev/fd/$file" ]; then open="$open $file"; fi
+done
+{
+    echo "open$open"
+    if [ -e /proc/self/status ]; then
+        grep -E '^Sig(Blk|Ign)' /proc/self/status
+    else
+        # Nothing on macOS says it, but only a signal that is neither ignored nor blocked gets here.
+        # SIGKILL and SIGSTOP always do, and SIGCHLD is for the shell itself.
+        for signal in 1 2 3 4 5 6 7 8 10 11 12 13 14 15 16 18 19 21 22 23 24 25 26 27 28 29 30 31; do
+            trap "echo gets $signal" $signal
+            kill -$signal $$
+            trap - $signal
+        done
+    fi
+} >> "$1"
+exec "$0" look "$@"
 "#;
 
 fn null() -> Output {
@@ -79,15 +64,27 @@ async fn both(
     let mut seen = [const { String::new() }; 2];
     for (waits, seen) in [true, false].into_iter().zip(&mut seen) {
         let file = home.path().join("seen");
-        let args = ["-e", LOOKS, file.to_str().unwrap()];
-        let mut looks = command("perl", &args, home.path());
+        let args = ["-c", LOOKS, fakes(), file.to_str().unwrap()];
+        let mut looks = command("sh", &args, home.path());
         looks.args(["", "a b", "--flag", "two\nlines", "__launch"]);
         looks.env("EMPTY", "").env("LINES_OF_IT", "one\ntwo");
-        let (process, launch, _terminal) = start(looks, waits).await;
+        let (process, launch, mut terminal) = start(looks, waits).await;
         if let Some(launch) = launch {
             assert!(matches!(launch.let_go().await.unwrap(), Launched::Runs));
         }
-        assert_eq!(process.wait().await.unwrap().code(), Some(7));
+        let reads = async {
+            // On macOS, a program that a shell has become ends only once somebody has read what is on
+            // its terminal, such as the keys.
+            if let Some(terminal) = &mut terminal {
+                let _ = tokio::io::copy(terminal, &mut tokio::io::sink()).await;
+            }
+            std::future::pending::<()>().await;
+        };
+        let status = tokio::select! {
+            status = process.wait() => status,
+            () = reads => unreachable!(),
+        };
+        assert_eq!(status.unwrap().code(), Some(7));
         *seen = fs::read_to_string(&file).unwrap();
         fs::remove_file(file).unwrap();
     }
@@ -110,7 +107,7 @@ async fn a_command_sees_nothing_of_the_wait() {
 
     assert_eq!(waited, direct);
     let args = "args <> <a b> <--flag> <two\nlines> <__launch>\nEMPTY=\nLINES_OF_IT=one\ntwo\n";
-    assert!(waited.starts_with(args), "{waited}");
+    assert!(waited.contains(args), "{waited}");
     assert!(waited.contains("\nleads 1\n"), "{waited}");
     assert!(waited.contains("\nterminal 0 0 0\n"), "{waited}");
 }

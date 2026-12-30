@@ -11,8 +11,8 @@ use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
 use nook_test_support::{
-    TempHome, TestRepo, kill_process_group, run_until_stopped, stderr_of, stdout_of, wait_until,
-    wait_until_written, write_executable,
+    TempHome, TestRepo, kill_process_group, run_until_stopped, stay_after, stderr_of, stdout_of,
+    wait_until, wait_until_written, write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process_group as signal_group, test_kill_process};
 
@@ -80,16 +80,13 @@ impl Run {
              export HOME=\"$NOOK_TEST_TMP/nk1\"\n\
              '{nook}' daemon start || exit 99\n\
              cat \"$HOME/.nook/daemon.lock\" > \"$records/daemon\"\n\
-             export runs=\"exec {runs}\"\n\
-             perl -e 'use POSIX; $SIG{{$_}} = q(IGNORE) for qw(HUP INT TERM); \
-             fork and exit; setsid(); open(F, q(>), $ARGV[0]); print F $$; close F; \
-             exec $ENV{{runs}}' \"$records/detached\"\n\
+             {detaches} pid \"$records/detached\"\n\
              {waits}\n\
              touch \"$records/ready\"\n\
              {ends}\n",
             records = home.path().display(),
             nook = env!("CARGO_BIN_EXE_nook"),
-            runs = run_until_stopped(),
+            detaches = stay_after("ignore HUP ignore INT ignore TERM fork setsid"),
             waits = wait_until_written("\"$records/detached\""),
         );
         let repo = repo(&home);
@@ -204,7 +201,8 @@ fn the_script_leaves_nothing_behind_and_exits_like_cargo_mutants() {
          --minimum-test-timeout 900 ";
     assert!(arguments.contains(tests), "{arguments}");
     assert!(
-        arguments.contains(" --exclude crates/nook-tui/** "),
+        arguments.contains(" --exclude crates/nook-tui/** ")
+            && arguments.contains(" --exclude crates/nook-fakes/** "),
         "{arguments}"
     );
     assert!(

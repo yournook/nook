@@ -8,17 +8,15 @@ use std::process::Command;
 
 use common::{LONG, StopDaemon, fail, is_alive, pid_in_lock, succeed};
 use nook_test_support::{
-    TempHome, Terminal, TerminalOptions, TestRepo, wait_until, write_executable,
+    TempHome, Terminal, TerminalOptions, TestRepo, fakes, wait_until, write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::Value;
 
 const NOOK: &str = env!("CARGO_BIN_EXE_nook");
 
-/// The fake lead. It says at its beginning what it does for each line that a person types.
-const AGENT: &str = include_str!("../../nook-test-support/lead.pl");
-
-/// The project `app`, whose agent is [`AGENT`].
+/// The project `app`, whose agent is `lead` of `nook-fakes`. That says what it does for each line that
+/// a person types.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -32,9 +30,8 @@ impl Fixture {
     /// One whose agent gets these arguments, as in TOML, when a person talks with it.
     fn with(args: &str) -> Self {
         let home = TempHome::new();
-        let (agent, script) = (home.path().join("claude"), home.path().join("claude.pl"));
-        fs::write(&script, AGENT).expect("the script should be written");
-        let runs = format!("#!/bin/sh\nexec perl '{}' \"$@\"\n", script.display());
+        let agent = home.path().join("claude");
+        let runs = format!("#!/bin/sh\nexec '{}' lead \"$@\"\n", fakes());
         write_executable(&agent, &runs);
         let repo = TestRepo::init(home.path().join("app"));
         repo.set_user();

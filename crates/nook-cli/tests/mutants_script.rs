@@ -612,3 +612,192 @@ fn the_report_fails_if_not_every_mutant_has_a_result() {
         assert!(shown.contains(&says), "{what}: {shown}");
     }
 }
+
+/// A checkout with a function and its test, and what `keep` chooses in it.
+struct Checkout {
+    home: TempHome,
+    repo: TestRepo,
+}
+
+impl Checkout {
+    fn new() -> Self {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        repo.write(
+            "crates/nook-core/src/old/tests.rs",
+            "#[test]\nfn first() {}\n\n#[tokio::test]\nasync fn second() {}\n",
+        );
+        repo.commit("tests");
+        Self { home, repo }
+    }
+
+    /// Writes these lists into the directory `name`, and returns it.
+    fn lists(&self, name: &str, lists: &[(&str, &[&str])]) -> PathBuf {
+        let directory = self.home.path().join(name);
+        fs::create_dir_all(&directory).expect("the directory should be created");
+        for (list, mutants) in lists {
+            let text: String = mutants.iter().flat_map(|mutant| [mutant, "\n"]).collect();
+            fs::write(directory.join(format!("{list}.txt")), text).expect("it should be written");
+        }
+        directory
+    }
+
+    /// The lists of what to try, was caught, and was unviable, if the last run left `before`.
+    fn keep(&self, before: &Path) -> [Vec<String>; 3] {
+        let now = self.lists("now", &[("mutants", &[TWO, ONE, THREE])]);
+        let output = Command::new("bash")
+            .args([CI_SCRIPT, "keep"])
+            .args([&now, before])
+            .current_dir(self.repo.path())
+            .output()
+            .expect("the script should run");
+        assert!(output.status.success(), "{}", stderr_of(&output));
+        ["to-try", "caught", "unviable"].map(|list| {
+            let text = fs::read_to_string(now.join(format!("{list}.txt")));
+            let text = text.expect("the list is there");
+            text.lines().map(str::to_owned).collect()
+        })
+    }
+}
+
+#[test]
+fn only_what_no_test_noticed_is_tried_again_if_only_tests_were_added() {
+    let checkout = Checkout::new();
+    let nothing = checkout.home.path().join("nothing");
+    let all = [vec![ONE, TWO, THREE], vec![], vec![]];
+    assert_eq!(checkout.keep(&nothing), all);
+
+    // What the first run leaves.
+    let before = checkout.lists(
+        "before",
+        &[("caught", &[THREE, "gone"]), ("unviable", &[ONE])],
+    );
+    for list in ["source.txt", "tests.txt"] {
+        let now = checkout.home.path().join("now").join(list);
+        fs::copy(now, before.join(list)).expect("the list should be copied");
+    }
+    let rest = [vec![TWO], vec![THREE], vec![ONE]];
+    assert_eq!(checkout.keep(&before), rest);
+
+    let tests = "crates/nook-core/src/old/tests.rs";
+    let both = "#[test]\nfn first() {}\n#[tokio::test]\nasync fn second() {}\n";
+    for (path, text, expected) in [
+        (tests, format!("{both}#[test]\nfn third() {{}}\n"), &rest),
+        ("crates/nook-core/tests/all/main.rs", both.to_owned(), &rest),
+        // A test is gone, and it can have been the one that noticed a mutant.
+        (tests, "#[test]\nfn first() {}\n".to_owned(), &all),
+        (tests, both.to_owned(), &rest),
+        (
+            "crates/nook-core/src/old.rs",
+            "fn new() {}\n".to_owned(),
+            &all,
+        ),
+    ] {
+        checkout.repo.write(path, &text);
+        checkout.repo.commit("a change");
+        assert_eq!(checkout.keep(&before), *expected, "{path}: {text}");
+    }
+}
+
+#[test]
+fn the_report_counts_what_an_earlier_run_found_and_leaves_it_for_the_next_one() {
+    let checkout = Checkout::new();
+    let results = checkout.home.path().join("results");
+    let report = |unchanged: &str, tried: &str| {
+        let results = results.to_str().expect("the path is UTF-8");
+        let output = ci_script(&["report", results, "success", unchanged, tried]);
+        assert_eq!(stderr_of(&output), "");
+        (output.status.success(), stdout_of(&output))
+    };
+    let list = |to_try: &[&str]| {
+        let lists: [(&str, &[&str]); 6] = [
+            ("mutants", &[ONE, TWO, THREE]),
+            ("to-try", to_try),
+            ("caught", &[THREE]),
+            ("unviable", &[ONE]),
+            ("source", &["the code"]),
+            ("tests", &["the tests"]),
+        ];
+        checkout.lists("results/mutants-list", &lists);
+    };
+    let left = |name: &str| fs::read_to_string(results.join("mutants-result").join(name)).ok();
+
+    list(&[TWO]);
+    // Nobody knows what happened to the rest.
+    let (passed, shown) = report("skipped", "skipped");
+    assert!(!passed && shown.contains("### Not tried"), "{shown}");
+    assert_eq!(left("caught.txt"), None);
+
+    // cargo-mutants also tried one that was kept, and what it finds now counts.
+    checkout.lists(
+        "results/mutants-shard-0",
+        &[("caught", &[TWO]), ("missed", &[THREE])],
+    );
+    let (passed, shown) = report("success", "failure");
+    assert!(
+        !passed && shown.contains("| 3 | 1 | 1 | 0 | 1 | 0 |"),
+        "{shown}"
+    );
+    assert_eq!(left("caught.txt"), Some(format!("{TWO}\n")));
+
+    checkout.lists(
+        "results/mutants-shard-0",
+        &[("caught", &[TWO]), ("missed", &[])],
+    );
+    let (passed, shown) = report("success", "success");
+    assert!(
+        passed && shown.contains("| 3 | 2 | 0 | 0 | 1 | 0 |"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("2 of them were tried in an earlier run."),
+        "{shown}"
+    );
+    assert_eq!(left("caught.txt"), Some(format!("{TWO}\n{THREE}\n")));
+    assert_eq!(left("unviable.txt"), Some(format!("{ONE}\n")));
+    assert_eq!(left("source.txt"), Some("the code\n".to_owned()));
+    assert_eq!(left("tests.txt"), Some("the tests\n".to_owned()));
+
+    // Nothing is left to try, so the jobs for that did not run.
+    fs::remove_dir_all(results.join("mutants-shard-0")).expect("it should be deleted");
+    checkout.lists(
+        "results/mutants-list",
+        &[("to-try", &[]), ("caught", &[TWO, THREE])],
+    );
+    let (passed, shown) = report("skipped", "skipped");
+    assert!(
+        passed && shown.contains("| 3 | 2 | 0 | 0 | 1 | 0 |"),
+        "{shown}"
+    );
+    assert!(!report("failure", "skipped").0);
+}
+
+#[test]
+fn the_first_test_that_failed_is_named_for_each_caught_mutant() {
+    let home = TempHome::new();
+    let log = home.path().join("log");
+    fs::create_dir(&log).expect("the directory should be created");
+    for (name, text) in [
+        (
+            "a.log",
+            format!(
+                "\n*** {ONE}\n\n*** mutation diff:\n\n*** cargo nextest run\n\
+                 \x1b[32;1m        PASS\x1b[0m [   0.1s] (  1/273) nook-core a::passes\n\
+                 \x1b[31;1m        FAIL\x1b[0m [   0.2s] (  2/273) nook-core a::fails\n\
+                 \x1b[31;1m     SIGKILL\x1b[0m [   0.2s] (  3/273) nook-core a::stopped\n"
+            ),
+        ),
+        (
+            "b.log",
+            format!("*** {TWO}\n     TIMEOUT [ 300.0s] nook-cli::all b::waits\n"),
+        ),
+        ("c.log", format!("*** {THREE}\nerror: it does not build\n")),
+    ] {
+        fs::write(log.join(name), text).expect("the log should be written");
+    }
+
+    let output = ci_script(&["caught-by", home.path().to_str().expect("it is UTF-8")]);
+
+    let expected = format!("nook-core a::fails\t{ONE}\nnook-cli::all b::waits\t{TWO}\n");
+    assert_eq!(stdout_of(&output), expected);
+}

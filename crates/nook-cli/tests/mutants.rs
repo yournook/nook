@@ -188,16 +188,26 @@ struct Ci {
     report: Output,
 }
 
-/// Does what the jobs of CI do for the change since `base`.
+/// Does what the jobs of CI do for the change since `base`, after what an earlier run left.
 fn run_ci(home: &TempHome, repo: &TestRepo, base: &str) -> Ci {
     let results = home.path().join("results");
+    let before = home.path().join("before");
+    if results.exists() {
+        fs::rename(results.join("mutants-result"), &before).expect("the run left something");
+        fs::remove_dir_all(&results).expect("the directory should be deleted");
+    }
     let list = results.join("mutants-list/mutants.txt");
     let listed = run_script(home, repo, "mutants.sh", &[base, "--list"]);
     assert!(listed.status.success(), "{}", stderr_of(&listed));
     fs::create_dir_all(results.join("mutants-list")).expect("the directory should be created");
     fs::write(&list, &listed.stdout).expect("the list should be written");
 
-    let list = list.to_str().expect("the path is UTF-8");
+    let now = results.join("mutants-list");
+    let now = now.to_str().expect("the path is UTF-8");
+    let before = before.to_str().expect("the path is UTF-8");
+    let keeps = run_script(home, repo, "mutants-ci.sh", &["keep", now, before]);
+    assert!(keeps.status.success(), "{}", stderr_of(&keeps));
+    let list = &format!("{now}/to-try.txt");
     let output = stdout_of(&run_script(home, repo, "mutants-ci.sh", &["shards", list]));
     let shards = output.strip_prefix("shards=").expect("it is the output");
     let shards: Vec<usize> = serde_json::from_str(shards).expect("the shards are JSON");
@@ -222,16 +232,7 @@ fn run_ci(home: &TempHome, repo: &TestRepo, base: &str) -> Ci {
     let mut tried = Vec::new();
     for shard in &shards {
         let number = format!("{shard}/{}", shards.len());
-        let arguments = [
-            base,
-            "--skip-unchanged",
-            "--in-place",
-            "--shard",
-            &number,
-            "--sharding",
-            "round-robin",
-        ];
-        let run = run_script(home, repo, "mutants.sh", &arguments);
+        let run = run_script(home, repo, "mutants-ci.sh", &["try", base, now, &number]);
         if !run.status.success() {
             // Any other code than that of a missed mutant is a fault of the script.
             let shown = format!("{}{}", stdout_of(&run), stderr_of(&run));
@@ -300,6 +301,43 @@ fn the_shards_try_every_mutant_once_and_the_report_names_what_no_package_notices
             "{mutant}"
         );
     }
+
+    let output = repo.path().join("mutants.out");
+    let output = output.to_str().expect("the path is UTF-8");
+    let by = stdout_of(&run_script(
+        &home,
+        &repo,
+        "mutants-ci.sh",
+        &["caught-by", output],
+    ));
+    let by: Vec<_> = by
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .collect();
+    assert_ne!(by.len(), 0);
+    for (test, mutant) in by {
+        let expected = if mutant.contains("triple") {
+            "nook-cli triples"
+        } else {
+            "nook-core doubles"
+        };
+        assert_eq!(test, expected, "{mutant}");
+    }
+
+    // Only a test is added, so nothing else is tried again.
+    repo.write(
+        "crates/nook-cli/tests/forgotten.rs",
+        "#[test]\nfn is_above_7() {\n    \
+         assert_eq!([7, 8].map(nook_core::forgotten), [false, true]);\n}\n",
+    );
+    repo.commit("a test");
+    let ci = run_ci(&home, &repo, "main");
+    let report = stdout_of(&ci.report);
+    assert!(ci.report.status.success(), "{report}");
+    let mut tried = ci.tried.concat();
+    tried.sort();
+    assert_eq!(tried, forgotten, "{report}");
+    assert!(report.contains("were tried in an earlier run"), "{report}");
 }
 
 /// The test is in a package without a mutant, and seems to catch the mutants of the other one.

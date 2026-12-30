@@ -1,4 +1,4 @@
- n╭─ Retry task 17? ───────────────────────────────── ✕ ─╮d
+ a╭─ Retry task 17? ───────────────────────────────── ✕ ─╮g
  N│ Export the customer list as CSV                      │
   │                                                      │m
   │ It cannot be resumed: the record of its last         │m
@@ -23,30 +23,30 @@
   │  enter retry   esc cancel   ctrl+j new line  tab ne… │
   ╰──────────────────────────────────────────────────────╯
 --- looks
-ljbblccccclcccclccclbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnonbbfl
-.qblmmmmmmlmmmlmmmmmmmmlmmmmlmmlmmmllllllllllllllllllllllb..
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
-..blrrlrrrrrrlrrlrrrrrrrrlrrrlrrrrrrlrrlrrrlrrrrlllllllllbd.
-..blrrrrrrrrrrrrlrrlrrrrrllllllllllllllllllllllllllllllllbd.
-..blrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrlbd.
-npbllllllllllllllllllllllllllllllllllllllllllllllllllllllbgn
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
-.abllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
-..blfflffffflffffflffffflfflffflffffflffffffflfflfffflfflbd.
-..blffffflffflfffflllllllllllllllllllllllllllllllllllllllbd.
-..blnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlbd.
-..blnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlbd.
-.eblnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlb..
-..blnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlbd.
-.hblnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlb..
-..blnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlbd.
-..blnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlbd.
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
-..blllllllllnnnnnnnnlnnnnnnnlnnnnnnnlllllllllllllllllllllb..
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
-..blkiiiiikiiiiiklnsssnnnnnnnnllfffffflffflffffllffflffflb..
-lnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbll
+klbbkccccckcccckccckbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbmnmbbfk
+.pbkllllllklllkllllllllkllllkllklllkkkkkkkkkkkkkkkkkkkkkkb..
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
+..bkqqkqqqqqqkqqkqqqqqqqqkqqqkqqqqqqkqqkqqqkqqqqkkkkkkkkkbd.
+..bkqqqqqqqqqqqqkqqkqqqqqkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
+..bkqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqkbd.
+mobkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbgm
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
+.abkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb..
+..bkffkfffffkfffffkfffffkffkfffkfffffkfffffffkffkffffkffkbd.
+..bkfffffkfffkffffkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkbd.
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkbd.
+.ebkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkb..
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkbd.
+.hbkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkb..
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkbd.
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkbd.
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb..
+..bkkkkkkkkkmmmmmmmmkmmmmmmmkmmmmmmmkkkkkkkkkkkkkkkkkkkkkb..
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb..
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb..
+..bkjiiiiijiiiiijkmrrrmmmmmmmmkkffffffkfffkffffkkfffkfffkb..
+kmbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbkk
 
 a blue bold
 b blue on panel
@@ -57,13 +57,12 @@ f dim on panel
 g dim on surface
 h green bold
 i ink on blue bold
-j mauve on panel bold
-k on blue
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p red on surface
-q yellow bold
-r yellow on panel bold
-s yellow on surface bold
+j on blue
+k on panel
+l on panel bold
+m on surface
+n on surface bold
+o red on surface
+p yellow bold
+q yellow on panel bold
+r yellow on surface bold

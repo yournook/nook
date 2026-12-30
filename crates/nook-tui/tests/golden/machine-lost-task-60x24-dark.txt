@@ -1,4 +1,4 @@
- nook on build ! · app    6 need you  4/4 running  1 queued
+ on build ! · app                6 need you  4 of 4 running
  No connection to build, trying again: ssh: connect to host…
  ┏━ 1 of 6  Add rate lim… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
@@ -23,58 +23,57 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   a approve   r reject   i talk…
 --- looks
-obbbbommoeeeeeoeomocccoooqaqaaaaqaaaqommmommmmmmmoomommmmmmo
-.xx.xxxxxxxxxx.xx.xxxxxx.xxxxxx.xxxxxx.xxxx.xxxxxxx.xx.xxxxx
-.yy.z.zz.z..zzz.zzzz.zzzz.yy.iiii.ii.i.iii.i.iii.yvDvyvwvyy.
-py.k.kkkkk.n.x.xxxxx.n.z.zzz.n.i.ii.......................yp
-.ytBtBBBBBBBBBtttttttttttttttttttttttttttttttttttttttttttty.
-.yyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
-.yy.ggggg..gggg.gggggg...................................yy.
-.yy...............................................iiiiii.yy.
-.yy.zzzz.zz..yynnnnnnnn..i.ii.i..........................yy.
-.yyvCvDDDDDDDDDvDDDDvDDDDDDDvvjjjjjvjjjvjjjjjjjjvjjvjjjjvyy.
-.yyvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvyy.
-.yy.y.zzzzzzzzz.zzzz.zzzzzzz..iiiii.iii.iii.iiiiiii......yy.
-.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.i.ii.iiii.yyy.
-.ynn.ggggggggggggggggg.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnny.
-.ynsAAAAAAAAAsAAAAsAAAAAAAAsAAAAAsAAAsAAAAAAAAsAAsAAAAAAsny.
-.ynzllllllrllrllllllrllllllllrllrlrlllllllrlllllllrlllll.ny.
-.yn.lllrlllrlllllllrlllrlrlllllllrrrrrrrrrrrrrrrrrrrrrrr.ny.
-.yn......................................................ny.
-.yn......................................................ny.
-.ynn.iiii.y.hhhhhhhhh.hhhh.hhhhhhh..........n.iii.ii.ii.nny.
-.y........................................................y.
-.yttuuuuttBttttttttttBtttttttttvDDDDDvvvvvvtvDvvvvvvvttttty.
-.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
-opfffffpddddpopfffffpddddpopfpdddddddpopfpddddddpopfpdddddpo
+nllndddddndnlnbbbnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
+.ww.wwwwwwwwww.ww.wwwwww.wwwwww.wwwwww.wwww.wwwwwww.ww.wwwww
+.xx.y.yy.y..yyy.yyyy.yyyy.xx.hhhh.hh.h.hhh.h.hhh.xuCuxuvuxx.
+ox.j.jjjjj.m.w.wwwww.m.y.yyy.m.h.hh.......................xo
+.xsAsAAAAAAAAAssssssssssssssssssssssssssssssssssssssssssssx.
+.xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+.xx.fffff..ffff.ffffff...................................xx.
+.xx...............................................hhhhhh.xx.
+.xx.yyyy.yy..xxmmmmmmmm..h.hh.h..........................xx.
+.xxuBuCCCCCCCCCuCCCCuCCCCCCCuuiiiiiuiiiuiiiiiiiiuiiuiiiiuxx.
+.xxuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuxx.
+.xx.x.yyyyyyyyy.yyyy.yyyyyyy..hhhhh.hhh.hhh.hhhhhhh......xx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.h.hh.hhhh.xxx.
+.xmm.fffffffffffffffff.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmx.
+.xmrzzzzzzzzzrzzzzrzzzzzzzzrzzzzzrzzzrzzzzzzzzrzzrzzzzzzrmx.
+.xmykkkkkkqkkqkkkkkkqkkkkkkkkqkkqkqkkkkkkkqkkkkkkkqkkkkk.mx.
+.xm.kkkqkkkqkkkkkkkqkkkqkqkkkkkkkqqqqqqqqqqqqqqqqqqqqqqq.mx.
+.xm......................................................mx.
+.xm......................................................mx.
+.xmm.hhhh.x.ggggggggg.gggg.ggggggg..........m.hhh.hh.hh.mmx.
+.x........................................................x.
+.xssttttssAssssssssssAsssssssssuCCCCCuuuuuusuCuuuuuuusssssx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+noeeeeeocccconoeeeeeocccconoeoccccccconoeocccccconoeocccccon
 
 a #191927 on #6b635b bold
-b #5b4e74 on #1c1c2b bold
-c #5b5e73 on #1c1c2b bold
-d #5b5e73 on #252536
-e #694459 on #1c1c2b bold
-f #6b635b on #252536 bold
-g blue bold
-h bold
-i dim
-j dim on surface
-k green
-l green on added
-m hover on #1c1c2b
-n line
-o on #1c1c2b
-p on #252536
-q on #6b635b
-r on added
-s on note
-t on panel
-u on panel bold
-v on surface
-w on surface bold
-x red bold
-y yellow
-z yellow bold
-A yellow on note bold
-B yellow on panel bold
-C yellow on surface
-D yellow on surface bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #694459 on #1c1c2b bold
+e #6b635b on #252536 bold
+f blue bold
+g bold
+h dim
+i dim on surface
+j green
+k green on added
+l hover on #1c1c2b
+m line
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on added
+r on note
+s on panel
+t on panel bold
+u on surface
+v on surface bold
+w red bold
+x yellow
+y yellow bold
+z yellow on note bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

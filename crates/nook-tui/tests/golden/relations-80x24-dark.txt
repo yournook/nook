@@ -1,4 +1,4 @@
- nook app  ? help                   1 need you  1/4 running  5 queued  1 closed
+ app                                                 1 need you  1 of 4 running
  Needs you 1
   ✗ 6   Sort the export                   checks failed · 1 waits for this   5m
  Working 1
@@ -23,13 +23,13 @@
 
   space keys   enter open   i talk…   C change   E edit   D drop   n new
 --- looks
-jiiiijkkkjlrlllllljjjjjjjjjjjjjjjjjnhnhhhhnhhhnjeeejeeeeeeejjejeeeeeejjejeeeeeej
-.qqqqq.qqq.c....................................................................
-..p.c...bbbb.bbb.bbbbbb...................oooooo.oooooo.o.o.ooooo.ooo.oooo...cc.
+ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimhmhhhhmhhhmieieeieieeeeeeei
+.ppppp.ppp.c....................................................................
+..o.c...bbbb.bbb.bbbbbb...................nnnnnn.nnnnnn.n.n.nnnnn.nnn.nnnn...cc.
 .aaaaaaa.c......................................................................
 ..a.c.....................................ccc.ccccc.ccccc.c.c.cccc.......aaaaaa.
 .dddddd.c.......................................................................
-lfglflllmmmmlmmmlmmmmmmmmlllllllllllllllllffffflfffflflflfffffflflflffffflllfffl
+kfgkfkkkllllklllkllllllllkkkkkkkkkkkkkkkkkfffffkffffkfkfkffffffkfkfkfffffkkkfffk
 ..d.c.....................................ccccc.cccc.c....................aaaaa.
 ..d.c.....................................ccccc.cccc.c.c.ccc................ccc.
 ..d.c.....................................cccc.c.cccccc.....................ccc.
@@ -46,7 +46,7 @@ lfglflllmmmmlmmmlmmmmmmmmlllllllllllllllllffffflfffflflflfffffflflflffffflllfffl
 ................................................................................
 ................................................................................
 ................................................................................
-jlrrrrrlllllljlrrrrrlllllljlrllllllljlrlllllllljlrlllllljlrlllllljlrllllljjjjjjj
+ikqqqqqkkkkkkikqqqqqkkkkkkikqkkkkkkkikqkkkkkkkkikqkkkkkkikqkkkkkkikqkkkkkiiiiiii
 
 a blue bold
 b bold
@@ -56,13 +56,12 @@ e dim on panel
 f dim on surface
 g dim on surface bold
 h ink on yellow bold
-i mauve on panel bold
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o red
-p red bold
-q yellow bold
-r yellow on surface bold
+i on panel
+j on panel bold
+k on surface
+l on surface bold
+m on yellow
+n red
+o red bold
+p yellow bold
+q yellow on surface bold

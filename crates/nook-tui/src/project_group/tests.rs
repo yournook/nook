@@ -220,7 +220,7 @@ fn the_board_of_a_group_has_the_tasks_of_all_its_projects_and_keeps_apart_equal_
         assert!(screen.contains(card), "{card}: {screen}");
     }
     assert!(screen.contains("shop group of 2"), "{screen}");
-    let sums = "2 need you  1/8 running  1 queued  1 closed";
+    let sums = "2 need you  1 of 8 running";
     assert!(screen.contains(sums), "{screen}");
     // The row of the group has the sums too.
     assert!(screen.contains("?2  ▸1  ·1  ✓1"), "{screen}");

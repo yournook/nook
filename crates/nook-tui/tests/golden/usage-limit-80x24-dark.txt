@@ -1,4 +1,4 @@
- nook app  ? help                                       1 need you  0/4 running
+ app                                                 1 need you  0 of 4 running
  Needs you 1
  ▌! 1   Task number 1                     usage limit                        1m
 
@@ -23,9 +23,9 @@
 
   space keys   enter open   i talk…   n new         claude  ! limit until 11:00
 --- looks
-feeeefgggfhohhhhhhfffffffffffffffffffffffffffffffffffffjdjddddjdddjfbbbfbbbbbbbf
-.mmmmm.mmm.a....................................................................
-hklhchhhiiiihiiiiiihihhhhhhhhhhhhhhhhhhhhhkkkkkhkkkkkhhhhhhhhhhhhhhhhhhhhhhhhcch
+efffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeididdddidddiebebbebebbbbbbbe
+.lllll.lll.a....................................................................
+gjkgcggghhhhghhhhhhghgggggggggggggggggggggjjjjjgjjjjjggggggggggggggggggggggggccg
 ................................................................................
 ................................................................................
 ................................................................................
@@ -46,20 +46,19 @@ hklhchhhiiiihiiiiiihihhhhhhhhhhhhhhhhhhhhhkkkkkhkkkkkhhhhhhhhhhhhhhhhhhhhhhhhcch
 ................................................................................
 ................................................................................
 ................................................................................
-fhooooohhhhhhfhooooohhhhhhfhohhhhhhhfhohhhhhffffffffbbbbbbffnfnnnnnfnnnnnfnnnnnf
+egnnnnnggggggegnnnnnggggggegngggggggegngggggeeeeeeeebbbbbbeememmmmmemmmmmemmmmme
 
 a dim
 b dim on panel
 c dim on surface
 d ink on yellow bold
-e mauve on panel bold
-f on panel
-g on panel bold
-h on surface
-i on surface bold
-j on yellow
-k red on surface
-l red on surface bold
-m yellow bold
-n yellow on panel bold
-o yellow on surface bold
+e on panel
+f on panel bold
+g on surface
+h on surface bold
+i on yellow
+j red on surface
+k red on surface bold
+l yellow bold
+m yellow on panel bold
+n yellow on surface bold

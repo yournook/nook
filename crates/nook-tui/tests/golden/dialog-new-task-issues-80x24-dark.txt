@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
  Needs you 6
   ╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮m
   │  Write it   From a GitHub issue                                   ctrl+t │m
@@ -23,30 +23,30 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-ommmmopppoqxqqqqqqoooooooooooooooooslsllllslllsohhhohhhhhhhoohohhhhhhoohohhhhhho
-.ttttt.ttt.f....................................................................
-..bbocccoccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbbf.
-..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooooooooooooooooooooooovvvvvvobf.
-..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
-qwbohhhhoqiqiiiiqiiqiiiqiiiiiiqiqiiiiiiqiiqiqiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqobiq
-..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
-..bqxxxqqqrrrqrrrrrqrrrrqrrrrrrqrrrrrrrrrrqrrqrrrrrqqqqeeeqqqqqqqqqqqqqqqqqqqbf.
-.abouuuoooooooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooob..
-..bouuuoooooooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooobf.
-..bouuuoooooooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooobf.
-..bouuuoooooooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooobf.
-..bouuuooohhhhhohhhhohhhohhhhhhohhhhohhohhhhhoooooooooodddooooooooooohhhhohhobf.
-.gbouuuooohhhhhohhhohhohhhhohhhhhooooooooooooooooooooooddddddddoooooohhhhohhob..
-..bouuuooohhhhhhohhhohhhhhhhhohhhhohhohhhoooooooooooooodddddddooooooohhhhohhobf.
-.jbouuuooohhhhhhohhhhhhhhohhhhohhhhohhhhhohhhhhhhhhoooodddddddooooooohhhhohhob..
-..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
-..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
-..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob..
-..bonkkkkknkkkknoqxxxqqqqqqqqoohohoohhhhhhooooooooooooooooooooooooooooooooooob..
+nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
+.sssss.sss.f....................................................................
+..bbncccnccccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbbf.
+..bnppppppppppnmkkkkmkmkkkkkkmkkkkkmnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnuuuuuunbf.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+pvbnhhhhnpipiiiipiipiiipiiiiiipipiiiiiipiipipiiiiiipppppppppppppppppppppppppnbip
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bpwwwpppqqqpqqqqqpqqqqpqqqqqqpqqqqqqqqqqpqqpqqqqqppppeeepppppppppppppppppppbf.
+.abntttnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnndddnnnnnnnnnnnnnnnnnnnb..
+..bntttnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnndddddddnnnnnnnnnnnnnnnbf.
+..bntttnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnndddnnnnnnnnnnnnnnnnnnnbf.
+..bntttnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnndddddddnnnnnnnnnnnnnnnbf.
+..bntttnnnhhhhhnhhhhnhhhnhhhhhhnhhhhnhhnhhhhhnnnnnnnnnndddnnnnnnnnnnnhhhhnhhnbf.
+.gbntttnnnhhhhhnhhhnhhnhhhhnhhhhhnnnnnnnnnnnnnnnnnnnnnnddddddddnnnnnnhhhhnhhnb..
+..bntttnnnhhhhhhnhhhnhhhhhhhhnhhhhnhhnhhhnnnnnnnnnnnnnndddddddnnnnnnnhhhhnhhnbf.
+.jbntttnnnhhhhhhnhhhhhhhhnhhhhnhhhhnhhhhhnhhhhhhhhhnnnndddddddnnnnnnnhhhhnhhnb..
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnmkkkkkmkkkkmnpwwwppppppppnnhnhnnhhhhhhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ................................................................................
 ................................................................................
-oqxxxxxqqqqqqoqxxxxxqqqqqqoqxqqqqqqqoqxqqqqqoqxqqqqqqooooooooooooooooooooooooooo
+npwwwwwppppppnpwwwwwppppppnpwpppppppnpwpppppnpwppppppnnnnnnnnnnnnnnnnnnnnnnnnnnn
 
 a blue bold
 b blue on panel
@@ -60,15 +60,14 @@ i dim on surface
 j green bold
 k ink on blue bold
 l ink on yellow bold
-m mauve on panel bold
-n on blue
-o on panel
-p on panel bold
-q on surface
-r on surface bold
-s on yellow
-t yellow bold
-u yellow on panel
-v yellow on panel bold
-w yellow on surface
-x yellow on surface bold
+m on blue
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s yellow bold
+t yellow on panel
+u yellow on panel bold
+v yellow on surface
+w yellow on surface bold

@@ -59,11 +59,6 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     ui.fill(area, Hue::Ground);
     head(app, &board, &mut ui, area.row(0));
     let field_is_open = app.bottom.asks();
-    if field_is_open {
-        // In an open field, their keys would be letters.
-        ui.hits
-            .retain(|(_, does)| !matches!(does, Does::Key(_) | Does::Action(_)));
-    }
     let mut beside = area;
     if app.is_docked() {
         beside.take_left(LIST_WIDTH);

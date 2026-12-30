@@ -1,4 +1,4 @@
- nook shop group of 2  ? help       8 need you  5/8 running  1 queued  3 closed
+ shop group of 2                                     8 need you  5 of 8 running
  Needs you 8
  ▌? 18 · app  Add rate limiting to the l… Specs are approved by humans +4   12m
   ? 16 · app  Regenerate the API client … lint: passed before, exit code 1… 50m
@@ -23,16 +23,16 @@
 
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
-kjjjjkllllkfffffkffkfkmummmmmmkkkkkoioiiiioiiiokfffkfffffffkkfkffffffkkfkffffffk
-.sssss.sss.d....................................................................
-mtumggmgmgggmmnnnmnnnnmnnnnnnnnmnnmnnnmnnmtttttmtttmttttttttmttmttttttmttmmmgggm
-..s.dd.d.ddd..bbbbbbbbbb.bbb.bbb.bbbbbb.b.rrrrr.rrrrrr.rrrrrrr.rrrr.rrrr.rr.ddd.
-..s.dd.d.ddd..bbb.bbb.bbbbb.bbbb.bbb.bbbb.rrr.rrrr.rrrrrrr.rrrrrrr...........dd.
-..s.dd.d.ddd..bbbbbb.bbbbbbbb.bbbbb.bbbbb.rrrr.rrrrr.rrrrrrr.rrrr............dd.
-..s..d.d.ddd..bbbb.bbbbbb.b...............rrr.rrrr.rrrrrrr.rrrrrrr..........ddd.
-..q.dd.d.ddd..bbbbbb.bbb.bbbbbbbb.bbbb.bb.ppppp.pppp.pppp.ppp...............ddd.
-..q..d.d.ddd..bbbb.bbbbbb.b...............ppppp.pppp.pppp.ppp................dd.
-..q.dd.d.ddd..bbbb.bbbbb.bbbbbbb.bb.b.bbb.pppppp.pppp.pppp.p.................dd.
+jkkkkjfffffjffjfjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjniniiiiniiinjfjffjfjfffffffj
+.rrrrr.rrr.d....................................................................
+lstlgglglgggllmmmlmmmmlmmmmmmmmlmmlmmmlmmlssssslssslsssssssslsslsssssslsslllgggl
+..r.dd.d.ddd..bbbbbbbbbb.bbb.bbb.bbbbbb.b.qqqqq.qqqqqq.qqqqqqq.qqqq.qqqq.qq.ddd.
+..r.dd.d.ddd..bbb.bbb.bbbbb.bbbb.bbb.bbbb.qqq.qqqq.qqqqqqq.qqqqqqq...........dd.
+..r.dd.d.ddd..bbbbbb.bbbbbbbb.bbbbb.bbbbb.qqqq.qqqqq.qqqqqqq.qqqq............dd.
+..r..d.d.ddd..bbbb.bbbbbb.b...............qqq.qqqq.qqqqqqq.qqqqqqq..........ddd.
+..p.dd.d.ddd..bbbbbb.bbb.bbbbbbbb.bbbb.bb.ooooo.oooo.oooo.ooo...............ddd.
+..p..d.d.ddd..bbbb.bbbbbb.b...............ooooo.oooo.oooo.ooo................dd.
+..p.dd.d.ddd..bbbb.bbbbb.bbbbbbb.bb.b.bbb.oooooo.oooo.oooo.o.................dd.
 .aaaaaaa.d......................................................................
 ..a.dd.d.ddd..............................ddddd..............................dd.
 ..a.dd.d.ddd..............................ddd.ddddd.ddddd...................ddd.
@@ -46,7 +46,7 @@ mtumggmgmgggmmnnnmnnnnmnnnnnnnnmnnmnnnmnnmtttttmtttmttttttttmttmttttttmttmmmgggm
 ..h.dd.d.ddd..............................ddddd.ddddd.dddddd.................dd.
 ..h..d.d.ddd..............................ddd.dddddd.dddddd..................dd.
 ................................................................................
-kmuuuuummmmmmkmuuuuummmmmmkmummmmmmmmmkmummmmmmmmkmummmmmmmkmummmmmmmmkkkkkkkkkk
+jltttttlllllljltttttlllllljltllllllllljltlllllllljltllllllljltlllllllljjjjjjjjjj
 
 a blue bold
 b bold
@@ -57,15 +57,14 @@ f dim on panel
 g dim on surface
 h green bold
 i ink on yellow bold
-j mauve on panel bold
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r yellow
-s yellow bold
-t yellow on surface
-u yellow on surface bold
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q yellow
+r yellow bold
+s yellow on surface
+t yellow on surface bold

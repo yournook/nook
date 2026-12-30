@@ -1,4 +1,4 @@
- nook app  ? help                   1 need you  0/4 running
+ app                             1 need you  0 of 4 running
  ┏━ 1 of 1  Use the new logger … ━━ task 11 · 5h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                       ┃
  ┃ ? undecided  1 reason, all looked at                   ┃
@@ -23,56 +23,55 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   a approve   i talk…   t resume
 --- looks
-pbbbbpcccpqeqddddqpppppppppppppppppraraaaaraaarpmmmpmmmmmmmp
-.yy.z.zz.z..zzz.zzz.zzz.zzzzzz.z.yy.hhhh.hh.h.hh.yvBvyvwvyy.
-qy.j.jjjjj.o.j.jjjjj.o.z.zzz.o.h.hh.......................yq
-.ytAtAAAAAAAAAtttttttttttttttttttttttttttttttttttttttttttty.
-.yyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
-.yy.fffff................................................yy.
-.ykktlllltlltllllltlllltllltlllltlltlllltllltkkkkkkkkvwvkky.
-.yktxxxtxxxxxxtxxxxxxxtxxxxxxtxxtxxxxxxxtxxxxxxxtxxxtttttky.
-.yktxxxxxxxxxxtxxxtxxtxxxxxxtxxxxtxxxtxxxtxxxxtxxxtxxxtttky.
-.yktxxxtxxxxtxxxxtxxxxxxtxxxtxxxxxxtxxxxxxxtxxtxxxxxxttttky.
-.yktxxxtxxxxtxxxxtxxxxxxtxxxxxxxxxxxxxxxxxxtxxxxxxxxtxxxtky.
-.yktxxtxxxxtxxxtxxxxtxxxxxxtxxtxxtxxtxxtxxxxxxxtxxxtxxxxtky.
-.yktxxxxtxxxxtxxxxxxtxxxxxtttttttttttttttttttttttttttttttky.
-.yktiiiiiiitiiitiiiitiitiiiiiiittttttttttttttttttttttttttky.
-.ykttttttttttttttttttttttttttttttttttttttttttttttttttttttky.
-.ykttttttttttttttttttttttttttttttttttttttttttttttttttttttky.
-.yktsnnnnnsnnnsnnnnnstvBBBvvvvvvvvtttttttttttttttttttttttky.
-.ykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkky.
-.yo......................................................oy.
-.yoo.hhh.hhhhhh.hh..gggg..z.........ooooooooooooooooooooooy.
-.y........................................................y.
-.yttuuuuttAttttttttttvBBBBBvvvvvvtvBvvvvvvvtvBvvvvvvtttttty.
-.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
-pqeeeeeqddddqpqeeeeeqddddqpqeqdddddddqpqeqdddddqpqeqddddddqp
+obbbooooooooooooooooooooooooooooqaqaaaaqaaaqolollololllllllo
+.xx.y.yy.y..yyy.yyy.yyy.yyyyyy.y.xx.gggg.gg.g.gg.xuAuxuvuxx.
+px.i.iiiii.n.i.iiiii.n.y.yyy.n.g.gg.......................xp
+.xszszzzzzzzzzssssssssssssssssssssssssssssssssssssssssssssx.
+.xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+.xx.eeeee................................................xx.
+.xjjskkkkskkskkkkkskkkkskkkskkkkskkskkkkskkksjjjjjjjjuvujjx.
+.xjswwwswwwwwwswwwwwwwswwwwwwswwswwwwwwwswwwwwwwswwwsssssjx.
+.xjswwwwwwwwwwswwwswwswwwwwwswwwwswwwswwwswwwwswwwswwwsssjx.
+.xjswwwswwwwswwwwswwwwwwswwwswwwwwwswwwwwwwswwswwwwwwssssjx.
+.xjswwwswwwwswwwwswwwwwwswwwwwwwwwwwwwwwwwwswwwwwwwwswwwsjx.
+.xjswwswwwwswwwswwwwswwwwwwswwswwswwswwswwwwwwwswwwswwwwsjx.
+.xjswwwwswwwwswwwwwwswwwwwsssssssssssssssssssssssssssssssjx.
+.xjshhhhhhhshhhshhhhshhshhhhhhhssssssssssssssssssssssssssjx.
+.xjssssssssssssssssssssssssssssssssssssssssssssssssssssssjx.
+.xjssssssssssssssssssssssssssssssssssssssssssssssssssssssjx.
+.xjsrmmmmmrmmmrmmmmmrsuAAAuuuuuuuusssssssssssssssssssssssjx.
+.xjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjx.
+.xn......................................................nx.
+.xnn.ggg.gggggg.gg..ffff..y.........nnnnnnnnnnnnnnnnnnnnnnx.
+.x........................................................x.
+.xssttttsszssssssssssuAAAAAuuuuuusuAuuuuuuusuAuuuuuussssssx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+opdddddpccccpopdddddpccccpopdpcccccccpopdpcccccpopdpccccccpo
 
 a #191927 on #6b635b bold
-b #5b4e74 on #1c1c2b bold
-c #5b5e73 on #1c1c2b bold
-d #5b5e73 on #252536
-e #6b635b on #252536 bold
-f blue bold
-g bold
-h dim
-i dim on panel
-j green
-k green on panel
-l green on panel bold
-m hover on #1c1c2b
-n ink on green bold
-o line
-p on #1c1c2b
-q on #252536
-r on #6b635b
-s on green
-t on panel
-u on panel bold
-v on surface
-w on surface bold
-x red on panel bold
-y yellow
-z yellow bold
-A yellow on panel bold
-B yellow on surface bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on panel
+i green
+j green on panel
+k green on panel bold
+l hover on #1c1c2b
+m ink on green bold
+n line
+o on #1c1c2b
+p on #252536
+q on #6b635b
+r on green
+s on panel
+t on panel bold
+u on surface
+v on surface bold
+w red on panel bold
+x yellow
+y yellow bold
+z yellow on panel bold
+A yellow on surface bold

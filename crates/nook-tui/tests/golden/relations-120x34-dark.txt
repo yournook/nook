@@ -1,4 +1,4 @@
- nook app  ? help                                                           1 need you  1/4 running  5 queued  1 closed
+ app                                                                                         1 need you  1 of 4 running
                      │
   Projects           │ Queued         5   Working              1   Needs you                  1   Ready              0
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
@@ -33,13 +33,13 @@
   + add a project    │
   space keys   enter open   i talk…   C change   E edit   D drop   n new   o task
 --- looks
-poooopqqqpryrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppptltlllltllltpgggpgggggggppgpggggggppgpggggggp
+opppooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooslsllllslllsogoggogogggggggo
 .....................m..................................................................................................
-..nnnnnnnn...........m.ffffff.........f...bbbbbbb..............b...xxxxx.xxx..................x...kkkkk..............k..
-.....................m.eeeeeeeeeeeeeeee...aaaaaaaaaaaaaaaaaaaaaa...wwwwwwwwwwwwwwwwwwwwwwwwwwww...jjjjjjjjjjjjjjjjjjjj..
-hrhrsssrrrrrrrrrrrrrrmhrirhrrrrrrrrhhhrh...b.e...........bbbbbb.....v.e.....................ee..........................
-hrrtlltrccrrhhrrrrrrrmhrssssrsssrsssssrh............................dddd.ddd.dddddd.....................................
-.....................mhrhhhhhrhhhhrhrrrh...eee.eeeee.e.e.e.eeee.....uuuuuu.uuuuuu.u.u.uuuuu.............................
+..nnnnnnnn...........m.ffffff.........f...bbbbbbb..............b...wwwww.www..................w...kkkkk..............k..
+.....................m.eeeeeeeeeeeeeeee...aaaaaaaaaaaaaaaaaaaaaa...vvvvvvvvvvvvvvvvvvvvvvvvvvvv...jjjjjjjjjjjjjjjjjjjj..
+hqhqrrrqqqqqqqqqqqqqqmhqiqhqqqqqqqqhhhqh...b.e...........bbbbbb.....u.e.....................ee..........................
+hqqsllsqccqqhhqqqqqqqmhqrrrrqrrrqrrrrrqh............................dddd.ddd.dddddd.....................................
+.....................mhqhhhhhqhhhhqhqqqh...eee.eeeee.e.e.e.eeee.....tttttt.tttttt.t.t.ttttt.............................
 .....................m..................................................................................................
 .....................m..f.e......bbbbb..................................................................................
 .....................m..................................................................................................
@@ -66,7 +66,7 @@ hrrtlltrccrrhhrrrrrrrmhrssssrsssrsssssrh............................dddd.ddd.ddd
 .....................m..................................................................................................
 .....................m..................................................................................................
 ..e.eee.e.eeeeeee....m..................................................................................................
-pryyyyyrrrrrrpryyyyyrrrrrrpryrrrrrrrpryrrrrrrrrpryrrrrrrpryrrrrrrpryrrrrrpryrrrrrrpppppppppppppppppppppppppppppppppppppp
+oqxxxxxqqqqqqoqxxxxxqqqqqqoqxqqqqqqqoqxqqqqqqqqoqxqqqqqqoqxqqqqqqoqxqqqqqoqxqqqqqqoooooooooooooooooooooooooooooooooooooo
 
 a blue
 b blue bold
@@ -82,14 +82,13 @@ k green bold
 l ink on yellow bold
 m line
 n mauve bold
-o mauve on panel bold
-p on panel
-q on panel bold
-r on surface
-s on surface bold
-t on yellow
-u red
-v red bold
-w yellow
-x yellow bold
-y yellow on surface bold
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s on yellow
+t red
+u red bold
+v yellow
+w yellow bold
+x yellow on surface bold

@@ -21,7 +21,7 @@ fn lines(app: &mut App, width: u16, height: u16) -> Vec<String> {
 }
 
 #[test]
-fn the_head_counts_what_needs_the_user_what_runs_what_waits_and_what_is_closed() {
+fn the_head_has_the_project_what_needs_the_user_and_what_runs() {
     let mut app = app(
         Scheme::Plain,
         vec![
@@ -30,21 +30,17 @@ fn the_head_counts_what_needs_the_user_what_runs_what_waits_and_what_is_closed()
             task(3, TaskState::Failed, "failed", 1),
             task(4, TaskState::Error, "error", 1),
             task(5, TaskState::Cleaned, "removed", 1),
-            task(6, TaskState::Cleaned, "removed", 1),
         ],
     );
 
     let head = lines(&mut app, 100, 30).remove(0);
 
-    assert!(
-        head.ends_with("2 need you  1/4 running  1 queued  2 closed"),
-        "{head:?}"
-    );
-    assert!(head.starts_with(" nook app"), "{head:?}");
+    let said: Vec<&str> = head.split_whitespace().collect();
+    assert_eq!(said.join(" "), "app 2 need you 1 of 4 running");
 }
 
 #[test]
-fn the_head_leaves_out_what_is_zero_but_not_the_running_and_says_4_running_without_a_limit() {
+fn the_head_says_that_nothing_needs_the_user_and_4_running_without_a_limit() {
     let mut app = blank_app(Scheme::Plain);
     from_daemon(
         &mut app,
@@ -56,10 +52,7 @@ fn the_head_leaves_out_what_is_zero_but_not_the_running_and_says_4_running_witho
 
     let head = lines(&mut app, 100, 30).remove(0);
 
-    assert!(head.ends_with("0 running"), "{head:?}");
-    assert!(!head.contains("need you"), "{head:?}");
-    assert!(!head.contains("queued"), "{head:?}");
-    assert!(!head.contains("closed"), "{head:?}");
+    assert!(head.ends_with("nothing needs you  0 running"), "{head:?}");
 
     let mut working = blank_app(Scheme::Plain);
     from_daemon(

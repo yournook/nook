@@ -27,11 +27,11 @@ a click: row 20 │ Still open, to keep what you wrote. esc closes it.   │d [�
   wheel: 
 b click: form None
   wheel: 
-c click: asks for ["Issues"]; cursor (10, 5); row 0 nook shop      8 need you  5/8 running  1 queued  3 closed [nookshop 8 need you]; row 1 Needs you 8 [Needs you]
+c click: asks for ["Issues"]; cursor (10, 5); row 0 shop group of 2                 8 need you  5 of 8 running [shop 8 need you]; row 1 Needs you 8 [Needs you]
   wheel: 
 d click: cursor (18, 4); row 12 │ project    app   api                                 │m [│ app │]; row 21 │  enter start   esc cancel   ctrl+j new line  tab ne… │h [│ enter start esc│]
   wheel: 
-e click: board of shop, in api; chosen Some(TaskId(1)); asks for ["Agents"]; row 0 n╭─ New task · api ───────────────────────────────── ✕ ─╮d [n╭─ New task · api ───────────────────────────────── ✕ ─╮]; row 12 │ project    app   api                                 │m [│project api │]
+e click: board of shop, in api; chosen Some(TaskId(1)); asks for ["Agents"]; row 0 s╭─ New task · api ───────────────────────────────── ✕ ─╮g [s╭─ New task · api ───────────────────────────────── ✕ ─╮]; row 12 │ project    app   api                                 │m [│project api │]
   wheel: row 12 │ project    app   api                                 │m [│project app  api │]
 f click: row 12 │ project    app   api                                 │m [│ app │]; row 13 │ agent      claude   codex   tests                    │m [│agent claude │]
   wheel: 
@@ -51,7 +51,7 @@ m click: row 12 │ project    app   api                                 │m [�
   wheel: row 17 │ priority   low   normal   urgent                     │m [│ low  normal │]
 n click: row 12 │ project    app   api                                 │m [│ app │]; row 17 │ priority   low   normal   urgent                     │m [│priority urgent │]
   wheel: row 17 │ priority   low   normal   urgent                     │m [│ normal  urgent │]
-o click: cursor (10, 3); row 0 nook shop      8 need you  5/8 running  1 queued  3 closed [nookshop 8 need you]; row 1 Needs you 8 [Needs you]
+o click: cursor (10, 3); row 0 shop group of 2                 8 need you  5 of 8 running [shop 8 need you]; row 1 Needs you 8 [Needs you]
   wheel: 
 p click: asks for ["Do"]; row 21 │ Asking the daemon…                                   │h [│Asking the daemon…│]
   wheel: 

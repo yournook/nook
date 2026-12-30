@@ -1,4 +1,4 @@
- nook app       6 need you  4/4 running  1 queued  3 closed
+ app                             6 need you  4 of 4 running
  Needs you 6
   ? 18  Add rate limiting to t… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
@@ -23,30 +23,30 @@
 
   space keys   enter open   i talk…   C change   E edit
 --- looks
-kjjjjklllkkkkkkpipiiiipiiipkeeekeeeeeeekkekeeeeeekkekeeeeeek
-.ttttt.ttt.c................................................
-..t.cc..bbb.bbbb.bbbbbbbb.bb.bb.sssss.sss.ssssssss.s.ss.ccc.
-..t.cc..bbbbbbbbbb.bbb.bbb.bbbb.sssss.ssssss.sssssss.ss.ccc.
-..qqkrrrrrrkrrrrkrrrkqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnonqqc.
-..qkllllllklllklllllllllklllklllllkkkkkkkkkkkkkkkkkkkkkkkqc.
-..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqc.
-..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqc.
-.aqkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkq..
-..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqc.
-..qknnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnkqc.
-..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqc.
-..qkrrrkrrrrkrrrkrrrrrrrkrrkrrrrrrrkrrrrrrkrrrrrkrrrrkrrkqc.
-.dqkrrrrkrrrkrrrrrkrrkrrrrrrrkrrrkrrrrrkrrrrrkrrkrrrrkrrkq..
-nfqkrrkrrrrkrrkrrrkrrrrkrrrrrkrrkrrrkrrrrrrrrkrrrkrrrrkrkqfn
-.gqkrrrrrkrrrrrrrkrrrkrrrrrkrrrrkrrkrrkrrrrrkrrrrrrrkrrrkq..
-..qkkrrrrrrkrrrkrrkrrrrrrrkrrrkkkkkkkkkkkkkkkkkkkkkkkkkkkqc.
-..qkmhhhhhmhhhhhhmhhmknuuunnnnnnnnkkkkkkkkkkkkkkkkkkkkkkkqc.
-..qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq..
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjoioiiiioiiiojejeejejeeeeeeej
+.sssss.sss.c................................................
+..s.cc..bbb.bbbb.bbbbbbbb.bb.bb.rrrrr.rrr.rrrrrrrr.r.rr.ccc.
+..s.cc..bbbbbbbbbb.bbb.bbb.bbbb.rrrrr.rrrrrr.rrrrrrr.rr.ccc.
+..ppjqqqqqqjqqqqjqqqjppppppppppppppppppppppppppppppppmnmppc.
+..pjkkkkkkjkkkjkkkkkkkkkjkkkjkkkkkjjjjjjjjjjjjjjjjjjjjjjjpc.
+..pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpc.
+..pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpc.
+.apjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp..
+..pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpc.
+..pjmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmjpc.
+..pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjpc.
+..pjqqqjqqqqjqqqjqqqqqqqjqqjqqqqqqqjqqqqqqjqqqqqjqqqqjqqjpc.
+.dpjqqqqjqqqjqqqqqjqqjqqqqqqqjqqqjqqqqqjqqqqqjqqjqqqqjqqjp..
+mfpjqqjqqqqjqqjqqqjqqqqjqqqqqjqqjqqqjqqqqqqqqjqqqjqqqqjqjpfm
+.gpjqqqqqjqqqqqqqjqqqjqqqqqjqqqqjqqjqqjqqqqqjqqqqqqqjqqqjp..
+..pjjqqqqqqjqqqjqqjqqqqqqqjqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjpc.
+..pjlhhhhhlhhhhhhlhhljmtttmmmmmmmmjjjjjjjjjjjjjjjjjjjjjjjpc.
+..pppppppppppppppppppppppppppppppppppppppppppppppppppppppp..
 ............................................................
 ............................................................
 ............................................................
 ............................................................
-knuuuuunnnnnnknuuuuunnnnnnknunnnnnnnknunnnnnnnnknunnnnnnkkkk
+jmtttttmmmmmmjmtttttmmmmmmjmtmmmmmmmjmtmmmmmmmmjmtmmmmmmjjjj
 
 a blue bold
 b bold
@@ -57,15 +57,14 @@ f dim on surface
 g green bold
 h ink on red bold
 i ink on yellow bold
-j mauve on panel bold
-k on panel
-l on panel bold
-m on red
-n on surface
-o on surface bold
-p on yellow
-q red on panel
-r red on panel bold
-s yellow
-t yellow bold
-u yellow on surface bold
+j on panel
+k on panel bold
+l on red
+m on surface
+n on surface bold
+o on yellow
+p red on panel
+q red on panel bold
+r yellow
+s yellow bold
+t yellow on surface bold

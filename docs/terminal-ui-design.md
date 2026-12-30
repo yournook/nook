@@ -83,7 +83,7 @@ The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `�
 
 Both have the background `panel`.
 
-- The first row has `nook` in bold `mauve`, the name of the project in bold, and the button `? help`. At the right are the numbers: `6 need you` in bold on the background `yellow`, or `nothing needs you` in `dim`, and the rest in `dim`. While the list of projects is hidden, `●+2 elsewhere` in bold `yellow` follows: the tasks that need you in the other projects, with `●` if one of them has it in the list.
+- The first row has the name of the project in bold, with `on` and the machine before it if that is another one. At the right are `6 need you` in bold on the background `yellow`, or `nothing needs you` in `dim`, and `4 of 4 running` in `dim`. While the list of projects is hidden, `●+2 elsewhere` in bold `yellow` follows: the tasks that need you in the other projects, with `●` if one of them has it in the list.
 - The last row has the buttons of what can be done now. In the details, in the closed tasks, and in a conversation, the keys that only move are at the right, in `dim`, and go first if there is no room. On the board, `space` and `?` have those keys, and the usage of the agents is there instead.
 - The usage is at the right end of the last row of the board, in `dim`: `claude  5% 3h41m   49% 1d8h`. The 5 hours are first and the week second, without their names. A limit from 80% on has `!` in front and is bold `yellow`. Below 100 columns, only the active limit is there. Without numbers it is `claude  -`, and nothing for Codex. It has no bars. Numbers from before a failure look like any others, and after 30 minutes they go.
 - With two kinds of agents, Claude Code is first, three empty cells are between them, and the buttons up to `r reject` keep their place. If there is no room for that, each has one limit, then only the share, and then only one kind is there: one at a limit, one from 80% on, or the first.
@@ -173,15 +173,16 @@ A group is a heading in the list, and its projects are indented under it by thre
 In 80 columns, with the group folded:
 
 ```text
- nook shop group of 2  ? help       8 need you  5/8 running  1 queued  3 closed
+ shop group of 2                                     8 need you  5 of 8 running
                      │
-  Projects           │ rate limiting to … Specs are approved by humans +4   12m
-                     │te the API client … lint: passed before, exit code … 50m
-▌ 1  shop ▸          │ the crash when th… the task changed nothing           1h
-▌    ?8  ▸5  ·1  ✓3  │ete accounts never… high risk: deletes data            2h
+  Projects           │ limiting to the l… Specs are approved by humans +4   12m
+                     │te the API client … lint: passed before, exit code 1… 50m
+▌ 1  shop ▸          │crash when the con… the task changed nothing           1h
+▌    ?8  ▸5  ·1  ✓3  │ccounts never conf… high risk: deletes data            2h
                      │ber 1               the task changed nothing          10m
-  2  website         │ort the customer l… test: exit code 101               25m
+  2  website         │he customer list a… test: exit code 101               25m
      ✓1              │ber 2               test: exit code 101                5m
+                     │ge uploads to a ba… agent: exit code 1                 1h
 ```
 
 - `▾` or `▸` in `dim` follows the name of a group. The row below it has the numbers of all its projects. A group that is folded has the marks of its projects, `●`, `!`, and `■`.

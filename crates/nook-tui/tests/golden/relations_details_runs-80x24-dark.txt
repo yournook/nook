@@ -1,4 +1,4 @@
- nook app  ? help                   1 need you  1/4 running  5 queued  1 closed
+ app                                                 1 need you  1 of 4 running
  ┏━ ⠋  Parse the new config ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 2 · 4m ━ ? ━ ✕ ━┓
  ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
  ┃ ⠋ working  the agent works                                  tab next task  ┃
@@ -23,52 +23,51 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk…   s stop   n new   o task
 --- looks
-rbbbbrcccrsesddddsrrrrrrrrrrrrrrrrrtataaaataaatrppprppppppprrprpppppprrprppppppr
-.ff.g..ggggg.ggg.ggg.gggggg.ffffffffffffffffffffffffffff.jjjj.j.j.jj.fvxvfvwvff.
-.f.g.ggggg.q.j.jjjjj.q.j.jjj.q.j.jj...........................jjjjj.jjj.jjjjj.f.
-.fuhuhhhhhhhuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuvxxxvvvvvvvvvvvuf.
-sfff.gggg.fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffs
-.ff..........................................................................ff.
-.ff..........................................................................ff.
-.ff.ggggggg.gg...............................................................ff.
-.ff...o...............................................................jjjjjj.ff.
-.ff.gggggg.gg................................................................ff.
-.ff...k..............................................................jjjjjjj.ff.
-.ffvivnvwwwwvwvvwwwwwvwwwvwwwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvmmmmmmmvff.
-.fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.j.j.jjjj.fff.
-.fqq.gggg.g.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqf.
-.fq..........................................................................qf.
-.fq..........................................................................qf.
-.fq..........................................................................qf.
-.fq..........................................................................qf.
-.fq..........................................................................qf.
-.fqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqf.
-.f............................................................................f.
-.fuvxxxxxvvvvvvuvxvvvvvvvuvxxxvvvvvvuvxvvvvvvuvxvvvvvvuuuuuuuuuuuuuuulululllluf.
-.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-rseeeeesddddsrseeeeesddddsrsesdddddsrsesddddsrsesdddsrsesddddsrrrrrrrrrrrrrrrrrr
+qbbbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsasaaaasaaasqoqooqoqoooooooq
+.ee.f..fffff.fff.fff.ffffff.eeeeeeeeeeeeeeeeeeeeeeeeeeee.iiii.i.i.ii.euwueuvuee.
+.e.f.fffff.p.i.iiiii.p.i.iii.p.i.ii...........................iiiii.iii.iiiii.e.
+.etgtgggggggttttttttttttttttttttttttttttttttttttttttttttttttttuwwwuuuuuuuuuuute.
+reee.ffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeer
+.ee..........................................................................ee.
+.ee..........................................................................ee.
+.ee.fffffff.ff...............................................................ee.
+.ee...n...............................................................iiiiii.ee.
+.ee.ffffff.ff................................................................ee.
+.ee...j..............................................................iiiiiii.ee.
+.eeuhumuvvvvuvuuvvvvvuvvvuvvvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuullllllluee.
+.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.i.i.iiii.eee.
+.epp.ffff.f.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppe.
+.ep..........................................................................pe.
+.ep..........................................................................pe.
+.ep..........................................................................pe.
+.ep..........................................................................pe.
+.ep..........................................................................pe.
+.eppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppe.
+.e............................................................................e.
+.etuwwwwwuuuuuutuwuuuuuuutuwwwuuuuuutuwuuuuuutuwuuuuuutttttttttttttttktktkkkkte.
+.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+qrdddddrccccrqrdddddrccccrqrdrcccccrqrdrccccrqrdrcccrqrdrccccrqqqqqqqqqqqqqqqqqq
 
 a #191927 on #6b635b bold
-b #5b4e74 on #1c1c2b bold
-c #5b5e73 on #1c1c2b bold
-d #5b5e73 on #252536
-e #6b635b on #252536 bold
-f blue
-g blue bold
-h blue on panel bold
-i blue on surface
-j dim
-k dim bold
-l dim on panel
-m dim on surface
-n dim on surface bold
-o green bold
-p hover on #1c1c2b
-q line
-r on #1c1c2b
-s on #252536
-t on #6b635b
-u on panel
-v on surface
-w on surface bold
-x yellow on surface bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue
+f blue bold
+g blue on panel bold
+h blue on surface
+i dim
+j dim bold
+k dim on panel
+l dim on surface
+m dim on surface bold
+n green bold
+o hover on #1c1c2b
+p line
+q on #1c1c2b
+r on #252536
+s on #6b635b
+t on panel
+u on surface
+v on surface bold
+w yellow on surface bold

@@ -1,4 +1,4 @@
- nook app       6 need you  4/4 running  1 queued  3 closed
+ app                             6 need you  4 of 4 running
  ┏━ 1 of 6  Add rate lim… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
  ┃ ? undecided  5 reasons, 4 not looked at                ┃
@@ -23,55 +23,54 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   a approve   r reject   i talk…
 --- looks
-mbbbbmcccmmmmmmoaoaaaaoaaaomjjjmjjjjjjjmmjmjjjjjjmmjmjjjjjjm
-.xx.y.yy.y..yyy.yyyy.yyyy.xx.gggg.gg.g.ggg.g.ggg.xsAsxstsxx.
-nx.i.iiiii.l.u.uuuuu.l.y.yyy.l.g.gg.......................xn
-.xpzpzzzzzzzzzppppppppppppppppppppppppppppppppppppppppppppx.
-.xvvpwwwwwwpwwwwpwwpvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvstsvvx.
-.xvpqqqpqqqqpqqqqqqqqpqqpqqqpqqqqqpqqqqqqqqppppppppppppppvx.
-.xvppppppppppppppppppppppppppppppppppppppppppppppppppppppvx.
-.xvppppppppppppppppppppppppppppppppppppppppppppppppppppppvx.
-.xvpsssssssssssssssssssssssssssssssssssssssssssssssssssspvx.
-.xvpsssssssssssssssssssssssssssssssssssssssssssssssssssspvx.
-.xvpsssssssssssssssssssssssssssssssssssssssssssssssssssspvx.
-.xvppppppppppppppppppppppppppppppppppppppppppppppppppppppvx.
-.xvpwwwpwwwwpwwwpwwwwwwwpwwpwwwwwwwpwwwwwwpwwwwwpwwwwpwwpvx.
-.xvpwwwwpwwwpwwwwwpwwpwwwwwwwpwwwpwwwwwpwwwwwpwwpwwwwpwwpvx.
-.xvpwwpwwwwpwwpwwwpwwwwpwwwwwpwwpwwwpwwwwwwwwpwwwpwwwwpwpvx.
-.xvpwwwwwpwwwwwwwpwwwpwwwwwpwwwwpwwpwwpwwwwwpwwwwwwwpwwwpvx.
-.xvppwwwwwwpwwwpwwpwwwwwwwpwwwpppppppppppppppppppppppppppvx.
-.xvprkkkkkrkkkkkkrpsAAAsssssssspphhhhhhphhhphhhhpppppppppvx.
-.xvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvx.
-.xll.gggg.x.fffffffff.ffff.fffffff...........l.ggg.gg.g.llx.
-.x........................................................x.
-.xppqqqqppzppppppppppzpppppppppsAAAAAsssssspsAssssssspppppx.
-.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
-mneeeeenddddnmneeeeenddddnmnendddddddnmnenddddddnmnendddddnm
+lbbbllllllllllllllllllllllllllllnanaaaanaaanliliililiiiiiiil
+.ww.x.xx.x..xxx.xxxx.xxxx.ww.ffff.ff.f.fff.f.fff.wrzrwrsrww.
+mw.h.hhhhh.k.t.ttttt.k.x.xxx.k.f.ff.......................wm
+.woyoyyyyyyyyyoooooooooooooooooooooooooooooooooooooooooooow.
+.wuuovvvvvvovvvvovvouuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuursruuw.
+.wuopppoppppoppppppppoppopppopppppoppppppppoooooooooooooouw.
+.wuoooooooooooooooooooooooooooooooooooooooooooooooooooooouw.
+.wuoooooooooooooooooooooooooooooooooooooooooooooooooooooouw.
+.wuorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrouw.
+.wuorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrouw.
+.wuorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrouw.
+.wuoooooooooooooooooooooooooooooooooooooooooooooooooooooouw.
+.wuovvvovvvvovvvovvvvvvvovvovvvvvvvovvvvvvovvvvvovvvvovvouw.
+.wuovvvvovvvovvvvvovvovvvvvvvovvvovvvvvovvvvvovvovvvvovvouw.
+.wuovvovvvvovvovvvovvvvovvvvvovvovvvovvvvvvvvovvvovvvvovouw.
+.wuovvvvvovvvvvvvovvvovvvvvovvvvovvovvovvvvvovvvvvvvovvvouw.
+.wuoovvvvvvovvvovvovvvvvvvovvvooooooooooooooooooooooooooouw.
+.wuoqjjjjjqjjjjjjqorzzzrrrrrrrrooggggggogggoggggooooooooouw.
+.wuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuw.
+.wkk.ffff.w.eeeeeeeee.eeee.eeeeeee...........k.fff.ff.f.kkw.
+.w........................................................w.
+.wooppppooyooooooooooyooooooooorzzzzzrrrrrrorzrrrrrrrooooow.
+.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+lmdddddmccccmlmdddddmccccmlmdmcccccccmlmdmccccccmlmdmcccccml
 
 a #191927 on #6b635b bold
-b #5b4e74 on #1c1c2b bold
-c #5b5e73 on #1c1c2b bold
-d #5b5e73 on #252536
-e #6b635b on #252536 bold
-f bold
-g dim
-h dim on panel
-i green
-j hover on #1c1c2b
-k ink on red bold
-l line
-m on #1c1c2b
-n on #252536
-o on #6b635b
-p on panel
-q on panel bold
-r on red
-s on surface
-t on surface bold
-u red bold
-v red on panel
-w red on panel bold
-x yellow
-y yellow bold
-z yellow on panel bold
-A yellow on surface bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e bold
+f dim
+g dim on panel
+h green
+i hover on #1c1c2b
+j ink on red bold
+k line
+l on #1c1c2b
+m on #252536
+n on #6b635b
+o on panel
+p on panel bold
+q on red
+r on surface
+s on surface bold
+t red bold
+u red on panel
+v red on panel bold
+w yellow
+x yellow bold
+y yellow on panel bold
+z yellow on surface bold

@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
  ┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
  ┃ Their worktrees are gone. A dropped task can run again from its branch.    ┃
  ┃                                                                            ┃
@@ -23,49 +23,48 @@
 ╰──────────────────────────────────────────────────────────────────────────╯━━┛
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
-mbbbbmcccmnenddddnmmmmmmmmmmmmmmmmmoaoaaaaoaaaomlllmlllllllmmlmllllllmmlmllllllm
-.ff.gggggg..g.ggggg.ffffffffffffffffffffffffffffffffffffffffffffffffffquqfqrqff.
-nf.iiiii.iiiiiiiii.iii.iiiii.i.iiiiiii.iiii.iii.iii.iiiii.iiii.iii.iiiiiii....fn
-.f............................................................................f.
-.fqkkqkqqrrrqrrrrrrrqrrrrqrrrrrrrrrqqqqqqkkkkkkkqqkkkkkkkkkkqkkqkkkkqkkqqqqkkqf.
-.f..i.i..................................iiiiiii..iiiiiiii.iii.iii.iiiii.i.ii.f.
-.f..i.i..................................iiiiiii..iiiiiii.iii.iiiiiiii.iii.ii.f.
-.f............................................................................f.
-.f............................................................................f.
-.f............................................................................f.
-sspttttptttptttpttpttttpssssssssssssssssssssssssssssssssssssssssssssssssssss..f.
-sphhhhphpppppppppppppppppppppppppppppphhppppppppppppppppppppppppppppppppppps..f.
-spquuuuuqqqqqrrrrqqqqqqqqqqqqqqqqqqqqpptppppppppppppppppppppppppppppppppppps..f.
-spptppppppppppppppppppppppppppppppppppptppppppppppppppppppppppppppppppppppps..f.
-spptppppppppppppppppppppppppppppppppppptppppppppppppppppppppppppppppppppppps..f.
-spptppppppppppppppppppppppppppppppppppptppppppppppppppppppppppppppppppppppps..f.
-sphhhhppppppppppppppppppppppppppppppppptppppppppppppppppppppppppppppppppppps..f.
-spptptpppppppjjjjppppppppppppppppppppppttttttpttppppppppppppppppppppppppppps..f.
-sppttptppppppjjjjjjpjjjjpjjjjpppppppppppppppppppppppppppppppppppppppppppppps..f.
-sppttttttttppjjpjjjjpjjpjjjpjjjjppppppppppppppppppppppppppppppppppppppppppps..f.
-spppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppps..f.
-sppjjjjjpjpjjjjpjjpjpjpjjjpjjjjjppppjjjppjjjjjpppppppppppppppppppppppppppppsjpf.
-ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssfff.
-mneeeeenddddnmneeeeenddddnmnendddddddnmnenddddddnmnendddddnmnenddddddnmmmmmmmmmm
+lbbbllllllllllllllllllllllllllllllllllllllllllllllllnanaaaanaaanlklkklklkkkkkkkl
+.ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeptpepqpee.
+me.hhhhh.hhhhhhhhh.hhh.hhhhh.h.hhhhhhh.hhhh.hhh.hhh.hhhhh.hhhh.hhh.hhhhhhh....em
+.e............................................................................e.
+.epjjpjppqqqpqqqqqqqpqqqqpqqqqqqqqqppppppjjjjjjjppjjjjjjjjjjpjjpjjjjpjjppppjjpe.
+.e..h.h..................................hhhhhhh..hhhhhhhh.hhh.hhh.hhhhh.h.hh.e.
+.e..h.h..................................hhhhhhh..hhhhhhh.hhh.hhhhhhhh.hhh.hh.e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+rrossssosssosssossossssorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr..e.
+roggggogooooooooooooooooooooooooooooooggooooooooooooooooooooooooooooooooooor..e.
+roptttttpppppqqqqppppppppppppppppppppoosooooooooooooooooooooooooooooooooooor..e.
+roosooooooooooooooooooooooooooooooooooosooooooooooooooooooooooooooooooooooor..e.
+roosooooooooooooooooooooooooooooooooooosooooooooooooooooooooooooooooooooooor..e.
+roosooooooooooooooooooooooooooooooooooosooooooooooooooooooooooooooooooooooor..e.
+roggggooooooooooooooooooooooooooooooooosooooooooooooooooooooooooooooooooooor..e.
+roososoooooooiiiioooooooooooooooooooooossssssossooooooooooooooooooooooooooor..e.
+roossosooooooiiiiiioiiiioiiiioooooooooooooooooooooooooooooooooooooooooooooor..e.
+roossssssssooiioiiiioiioiiioiiiiooooooooooooooooooooooooooooooooooooooooooor..e.
+roooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooor..e.
+rooiiiiioioiiiioiioioioiiioiiiiiooooiiiooiiiiiooooooooooooooooooooooooooooorioe.
+rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrreee.
+lmdddddmccccmlmdddddmccccmlmdmcccccccmlmdmccccccmlmdmcccccmlmdmccccccmllllllllll
 
 a #191927 on #6b635b bold
-b #5b4e74 on #1c1c2b bold
-c #5b5e73 on #1c1c2b bold
-d #5b5e73 on #252536
-e #6b635b on #252536 bold
-f blue
-g blue bold
-h blue on panel bold
-i dim
-j dim on panel
-k dim on surface
-l hover on #1c1c2b
-m on #1c1c2b
-n on #252536
-o on #6b635b
-p on panel
-q on surface
-r on surface bold
-s yellow on panel
-t yellow on panel bold
-u yellow on surface bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue
+f blue bold
+g blue on panel bold
+h dim
+i dim on panel
+j dim on surface
+k hover on #1c1c2b
+l on #1c1c2b
+m on #252536
+n on #6b635b
+o on panel
+p on surface
+q on surface bold
+r yellow on panel
+s yellow on panel bold
+t yellow on surface bold

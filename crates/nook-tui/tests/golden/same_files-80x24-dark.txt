@@ -1,4 +1,4 @@
- nook app  ? help                      nothing needs you  2/4 running  1 queued
+ app                                          nothing needs you  2 of 4 running
  Working 2
  ▌⠋ 3   Task number 3                     the agent works                   30s
   ⠋ 1   Task number 1                     the agent works                    1m
@@ -23,9 +23,9 @@
 
   space keys   enter open   i talk…   s stop   n new   o task
 --- looks
-ihhhhijjjikmkkkkkkiiiiiiiiiiiiiiiiiiiiifffffffifffffifffiifffifffffffiififfffffi
+hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhfffffffhfffffhfffhhfhffhfhfffffffh
 .aaaaaaa.d......................................................................
-kbckgkkkllllkllllllklkkkkkkkkkkkkkkkkkkkkkgggkgggggkgggggkkkkkkkkkkkkkkkkkkkgggk
+jbcjgjjjkkkkjkkkkkkjkjjjjjjjjjjjjjjjjjjjjjgggjgggggjgggggjjjjjjjjjjjjjjjjjjjgggj
 ..a.d.....................................ddd.ddddd.ddddd....................dd.
 .eeeeee.d.......................................................................
 ..e.d.....................................dddd.d.dddd.ddd.ddd.dddddd.ddd.dd.ddd.
@@ -46,7 +46,7 @@ kbckgkkkllllkllllllklkkkkkkkkkkkkkkkkkkkkkgggkgggggkgggggkkkkkkkkkkkkkkkkkkkgggk
 ................................................................................
 ................................................................................
 ................................................................................
-ikmmmmmkkkkkkikmmmmmkkkkkkikmkkkkkkkikmkkkkkkikmkkkkkikmkkkkkkiiiiiiiiiiiiiiiiii
+hjllllljjjjjjhjllllljjjjjjhjljjjjjjjhjljjjjjjhjljjjjjhjljjjjjjhhhhhhhhhhhhhhhhhh
 
 a blue bold
 b blue on surface
@@ -55,9 +55,8 @@ d dim
 e dim bold
 f dim on panel
 g dim on surface
-h mauve on panel bold
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m yellow on surface bold
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l yellow on surface bold

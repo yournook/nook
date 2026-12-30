@@ -1,4 +1,4 @@
- nook app  ? help                   8 need you  4/4 running  1 queued  4 closed
+ app                                                 8 need you  4 of 4 running
  Needs you 8
  ▌? 24  Show the plan on the invoice      PR CI failed: test                40m
   ? 18  Add rate limiting to the login e… Specs are approved by humans +4   12m
@@ -23,16 +23,16 @@
 
   space keys   enter open   i talk…   X close PR   n new   o task
 --- looks
-kjjjjklllkmummmmmmkkkkkkkkkkkkkkkkkoioiiiioiiiokfffkfffffffkkfkffffffkkfkffffffk
-.sssss.sss.d....................................................................
-mtumggmmnnnnmnnnmnnnnmnnmnnnmnnnnnnnmmmmmmttmttmtttttttmttttmmmmmmmmmmmmmmmmgggm
-..s.dd..bbb.bbbb.bbbbbbbb.bb.bbb.bbbbb.bb.rrrrr.rrr.rrrrrrrr.rr.rrrrrr.rr...ddd.
-..s.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.rrrrr.rrrrrr.rrrrrrr.rrrr.rrrr.rr.ddd.
-..s.dd..bbb.bbb.bbbbb.bbbb.bbb.bbbbbb.bbb.rrr.rrrr.rrrrrrr.rrrrrrr...........dd.
-..s.dd..bbbbbb.bbbbbbbb.bbbbb.bbbbbbbbb...rr.rrrrrrr.rrrrrrrrr...............dd.
-..s.dd..bbb.bbb.bbb.bbbbbb.bb.bbb.bbbbbb..rr.rrrrrrrrr.rrrr.rrrr.............dd.
-..q.dd..bbbbbb.bbb.bbbbbbbb.bbbb.bb.bbb...ppppp.pppp.pppp.ppp...............ddd.
-..q.dd..bbbb.bbbbb.bbbbbbb.bb.b.bbbbbbbbb.pppppp.pppp.pppp.p.................dd.
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjniniiiiniiinjfjffjfjfffffffj
+.rrrrr.rrr.d....................................................................
+lstlggllmmmmlmmmlmmmmlmmlmmmlmmmmmmmllllllsslsslssssssslssssllllllllllllllllgggl
+..r.dd..bbb.bbbb.bbbbbbbb.bb.bbb.bbbbb.bb.qqqqq.qqq.qqqqqqqq.qq.qqqqqq.qq...ddd.
+..r.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.qqqqq.qqqqqq.qqqqqqq.qqqq.qqqq.qq.ddd.
+..r.dd..bbb.bbb.bbbbb.bbbb.bbb.bbbbbb.bbb.qqq.qqqq.qqqqqqq.qqqqqqq...........dd.
+..r.dd..bbbbbb.bbbbbbbb.bbbbb.bbbbbbbbb...qq.qqqqqqq.qqqqqqqqq...............dd.
+..r.dd..bbb.bbb.bbb.bbbbbb.bb.bbb.bbbbbb..qq.qqqqqqqqq.qqqq.qqqq.............dd.
+..p.dd..bbbbbb.bbb.bbbbbbbb.bbbb.bb.bbb...ooooo.oooo.oooo.ooo...............ddd.
+..p.dd..bbbb.bbbbb.bbbbbbb.bb.b.bbbbbbbbb.oooooo.oooo.oooo.o.................dd.
 .aaaaaaa.d......................................................................
 ..a.dd....................................ddddd..............................dd.
 ..a.dd....................................ddd.ddddd.ddddd...................ddd.
@@ -46,7 +46,7 @@ mtumggmmnnnnmnnnmnnnnmnnmnnnmnnnnnnnmmmmmmttmttmtttttttmttttmmmmmmmmmmmmmmmmgggm
 ................................................................................
 ................................................................................
 ................................................................................
-kmuuuuummmmmmkmuuuuummmmmmkmummmmmmmkmummmmmmmmmmkmummmmmkmummmmmmkkkkkkkkkkkkkk
+jltttttlllllljltttttlllllljltllllllljltlllllllllljltllllljltlllllljjjjjjjjjjjjjj
 
 a blue bold
 b bold
@@ -57,15 +57,14 @@ f dim on panel
 g dim on surface
 h green bold
 i ink on yellow bold
-j mauve on panel bold
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r yellow
-s yellow bold
-t yellow on surface
-u yellow on surface bold
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q yellow
+r yellow bold
+s yellow on surface
+t yellow on surface bold

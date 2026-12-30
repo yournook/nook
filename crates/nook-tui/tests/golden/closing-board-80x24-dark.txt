@@ -1,4 +1,4 @@
- nook app  ? help                                       2 need you  1/4 running
+ app                                                 2 need you  1 of 4 running
  Needs you 2
  ▌? 13  Delete accounts never confirmed   its pull request was closed, so y… 1m
   ? 12  Delete accounts never confirmed   its pull request was closed, so y… 1m
@@ -23,10 +23,10 @@
 
   space keys   enter open   i talk…   C change   E edit   n new   o task
 --- looks
-hgggghiiihjpjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhdddhdddddddh
-.nnnnn.nnn.c....................................................................
-jopjeejjkkkkkkjkkkkkkkkjkkkkkjkkkkkkkkkjjjooojoooojooooooojooojooooooojoojoojeej
-..n.cc..bbbbbb.bbbbbbbb.bbbbb.bbbbbbbbb...mmm.mmmm.mmmmmmm.mmm.mmmmmmm.mm.mm.cc.
+ghhhggggggggggggggggggggggggggggggggggggggggggggggggkfkffffkfffkgdgddgdgdddddddg
+.mmmmm.mmm.c....................................................................
+inoieeiijjjjjjijjjjjjjjijjjjjijjjjjjjjjiiinnninnnninnnnnnninnninnnnnnninninnieei
+..m.cc..bbbbbb.bbbbbbbb.bbbbb.bbbbbbbbb...lll.llll.lllllll.lll.lllllll.ll.ll.cc.
 .aaaaaaa.c......................................................................
 ..a..c....................................ccc.ccccc.ccccc.c.c.ccccc.ccc.cccc.cc.
 ................................................................................
@@ -46,7 +46,7 @@ jopjeejjkkkkkkjkkkkkkkkjkkkkkjkkkkkkkkkjjjooojoooojooooooojooojooooooojoojoojeej
 ................................................................................
 ................................................................................
 ................................................................................
-hjpppppjjjjjjhjpppppjjjjjjhjpjjjjjjjhjpjjjjjjjjhjpjjjjjjhjpjjjjjhjpjjjjjjhhhhhhh
+gioooooiiiiiigioooooiiiiiigioiiiiiiigioiiiiiiiigioiiiiiigioiiiiigioiiiiiiggggggg
 
 a blue bold
 b bold
@@ -54,13 +54,12 @@ c dim
 d dim on panel
 e dim on surface
 f ink on yellow bold
-g mauve on panel bold
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l on yellow
-m yellow
-n yellow bold
-o yellow on surface
-p yellow on surface bold
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k on yellow
+l yellow
+m yellow bold
+n yellow on surface
+o yellow on surface bold

@@ -1,4 +1,4 @@
- n╭─ Open an issue from the note of task 11? ──────── ✕ ─╮g
+ a╭─ Open an issue from the note of task 11? ──────── ✕ ─╮g
  ┏│ in        yournook/app                               │┓
  ┃│ Anyone who can read yournook/app can read it. Enter  │┃
  ┃│ sends it.                                            │┃
@@ -48,7 +48,7 @@ joelddddddldddldddlddddlddddddddddddldddlddddldddldddddlleoj
 .oeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeo.
 ijcccccjbbbbjijcccccjbbbbjijcjbbbbbbbjijcjbbbbbjijcjbbbbbbji
 
-a #5b4e74 on #1c1c2b bold
+a #5b5e73 on #1c1c2b bold
 b #5b5e73 on #252536
 c #6b635b on #252536 bold
 d dim on panel

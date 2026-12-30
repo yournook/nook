@@ -1,4 +1,4 @@
- nook on deploy@build-server-17.… · app  ? help       6 need you  ●+2 elsewhere
+ on deploy@build-server-17.… · app    6 need you  ●+2 elsewhere  4 of 4 running
  Needs you 6
  ▌? 18  Add rate limiting to the login e… Specs are approved by humans +4   12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
@@ -23,14 +23,14 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-lkkkklgglbbbbbbbbbbbbbbbbbbbbbbbblglmmmlnwnnnnnnlllllpjpjjjjpjjjpluuuluuuuuuuuul
-.ttttt.ttt.e....................................................................
-nvwnhhnnooonoooonoooooooonoonooonooooonoonvvvvvnvvvnvvvvvvvvnvvnvvvvvvnvvnnnhhhn
-..t.ee..cccccccccc.ccc.ccc.cccccc.cccc.cc.sssss.ssssss.sssssss.ssss.ssss.ss.eee.
-..t.ee..ccc.ccc.ccccc.cccc.ccc.cccccc.ccc.sss.ssss.sssssss.sssssss...........ee.
-..t.ee..cccccc.cccccccc.ccccc.ccccccccc...ssss.sssss.sssssss.ssss............ee.
-..r.ee..cccccc.ccc.cccccccc.cccc.cc.ccc...qqqqq.qqqq.qqqq.qqq...............eee.
-..r.ee..cccc.ccccc.ccccccc.cc.c.ccccccccc.qqqqqq.qqqq.qqqq.q.................ee.
+kggkbbbbbbbbbbbbbbbbbbbbbbbbkgklllkkkojojjjjojjjoktttktttttttttkkgkggkgkgggggggk
+.sssss.sss.e....................................................................
+muvmhhmmnnnmnnnnmnnnnnnnnmnnmnnnmnnnnnmnnmuuuuumuuumuuuuuuuumuumuuuuuumuummmhhhm
+..s.ee..cccccccccc.ccc.ccc.cccccc.cccc.cc.rrrrr.rrrrrr.rrrrrrr.rrrr.rrrr.rr.eee.
+..s.ee..ccc.ccc.ccccc.cccc.ccc.cccccc.ccc.rrr.rrrr.rrrrrrr.rrrrrrr...........ee.
+..s.ee..cccccc.cccccccc.ccccc.ccccccccc...rrrr.rrrrr.rrrrrrr.rrrr............ee.
+..q.ee..cccccc.ccc.cccccccc.cccc.cc.ccc...ppppp.pppp.pppp.ppp...............eee.
+..q.ee..cccc.ccccc.ccccccc.cc.c.ccccccccc.pppppp.pppp.pppp.p.................ee.
 .aaaaaaa.e......................................................................
 ..a.ee....................................eeeee..............................ee.
 ..a.ee....................................eee.eeeee.eeeee...................eee.
@@ -46,7 +46,7 @@ nvwnhhnnooonoooonoooooooonoonooonooooonoonvvvvvnvvvnvvvvvvvvnvvnvvvvvvnvvnnnhhhn
 ................................................................................
 ................................................................................
 ................................................................................
-lnwwwwwnnnnnnlnwwwwwnnnnnnlnwnnnnnnnlnwnnnnnlnwnnnnnnlllllllllllllllllllllllllll
+kmvvvvvmmmmmmkmvvvvvmmmmmmkmvmmmmmmmkmvmmmmmkmvmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkk
 
 a blue bold
 b blue on panel bold
@@ -58,16 +58,15 @@ g dim on panel
 h dim on surface
 i green bold
 j ink on yellow bold
-k mauve on panel bold
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red
-r red bold
-s yellow
-t yellow bold
-u yellow on panel bold
-v yellow on surface
-w yellow on surface bold
+k on panel
+l on panel bold
+m on surface
+n on surface bold
+o on yellow
+p red
+q red bold
+r yellow
+s yellow bold
+t yellow on panel bold
+u yellow on surface
+v yellow on surface bold

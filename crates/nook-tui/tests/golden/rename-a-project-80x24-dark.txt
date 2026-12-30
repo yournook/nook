@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
                      │
   Projects           │ing to the login e… Specs are approved by humans +4   12m
                      │ API client from t… lint: passed before, exit code 1… 50m
@@ -23,7 +23,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop   D remove   esc back
 --- looks
-qooooqrrrqswssssssqqqqqqqqqqqqqqqqqununnnnunnnuqiiiqiiiiiiiqqiqiiiiiiqqiqiiiiiiq
+qrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqiqiiqiqiiiiiiiq
 qqqqqqqqqqqqqqqqqqqqqv..........................................................
 qqooooooooqqqqqqqqqqqvccc.cc.ccc.ccccc.cc.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
 qqqqqqqqqqqqqqqqqqqqqv.ccc.cccccc.cccc.cc.eeeee.eeeeee.eeeeeee.eeee.eeee.ee.aaa.

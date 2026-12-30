@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
  ?╭─ issue #53 ────────────────────────────────────────────────────────── ✕ ─╮
  N│ mallory wrote it, and is no member of the repository.                    │
  ▌│ An agent would do what this text says, on your computer.                 │m
@@ -23,30 +23,30 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-qnnnnqrrrqtAttttttqqqqqqqqqqqqqqqqqvlvllllvlllvqeeeqeeeeeeeqqeqeeeeeeqqeqeeeeeeq
-.xiiqjjjjjqjjjqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiitutiit.
-.xiqmmmmmmmqmmmmmqmmmqmmmqmmqmmqmmmmmmqmmqmmmqmmmmmmmmmmmqqqqqqqqqqqqqqqqqqqqi..
-tziqyyqyyyyyqyyyyyqyyqyyyyqyyyyqyyyyqyyyyyqyyqyyyyqyyyyyyyyyqqqqqqqqqqqqqqqqqift
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iqyyqyyyyyyyqyyyyyqyyyqyyyyyyqyyqyyyqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iqwswwswwwwwwswwwswwwwwswswwwwssssssssssssssssssssssssssssssssssssssssssssqic.
-..iqhohhohhhhhhohhhohhhhhohhohhhhhhhhoooooooooooooooooooooooooooooooooooooooqic.
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-.aiqyyyqyyyyyqyyyyqyyyyqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqi..
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-.diqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqi..
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-.giqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqi..
-..iqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqi..
-..iqpkpkkkkkpqtAtttttttttttqtAAAttttttttttttttqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqi..
+pqqqppppppppppppppppppppppppppppppppppppppppppppppppulullllulllupepeepepeeeeeeep
+.wiipjjjjjpjjjpiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiistsiis.
+.wipmmmmmmmpmmmmmpmmmpmmmpmmpmmpmmmmmmpmmpmmmpmmmmmmmmmmmppppppppppppppppppppi..
+syipxxpxxxxxpxxxxxpxxpxxxxpxxxxpxxxxpxxxxxpxxpxxxxpxxxxxxxxxpppppppppppppppppifs
+..ippppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppic.
+..ipxxpxxxxxxxpxxxxxpxxxpxxxxxxpxxpxxxpppppppppppppppppppppppppppppppppppppppic.
+..ipvrvvrvvvvvvrvvvrvvvvvrvrvvvvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpic.
+..iphnhhnhhhhhhnhhhnhhhhhnhhnhhhhhhhhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpic.
+..ippppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppic.
+.aipxxxpxxxxxpxxxxpxxxxppppppppppppppppppppppppppppppppppppppppppppppppppppppi..
+..ippppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppic.
+..ippppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppic.
+..ippppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppic.
+..ippppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppic.
+.dippppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppi..
+..ippppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppic.
+.gippppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppi..
+..ipbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbppppppppppppppppppppppppppppppppic.
+..ippppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppic.
+..ippppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppi..
+..ipokokkkkkopszssssssssssspszzzsssssssssssssspppppppppppppppppppppppppppppppi..
 ..iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..
 ................................................................................
-qtAAAAAttttttqtAAAAAttttttqtAtttttttqtAtttttqtAttttttqqqqqqqqqqqqqqqqqqqqqqqqqqq
+pszzzzzsssssspszzzzzsssssspszssssssspszssssspszssssssppppppppppppppppppppppppppp
 
 a blue bold
 b blue on panel underlined
@@ -61,17 +61,16 @@ j green on panel bold
 k ink on green bold
 l ink on yellow bold
 m mauve on panel
-n mauve on panel bold
-o on added
-p on green
-q on panel
-r on panel bold
-s on removed
-t on surface
-u on surface bold
-v on yellow
-w red on removed
-x yellow bold
-y yellow on panel
-z yellow on surface
-A yellow on surface bold
+n on added
+o on green
+p on panel
+q on panel bold
+r on removed
+s on surface
+t on surface bold
+u on yellow
+v red on removed
+w yellow bold
+x yellow on panel
+y yellow on surface
+z yellow on surface bold

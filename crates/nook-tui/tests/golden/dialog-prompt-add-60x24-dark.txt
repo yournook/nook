@@ -1,4 +1,4 @@
- nook app          nothing needs you  0/4 running  1 queued
+ app                      nothing needs you  0 of 4 running
  Q╭─ Add to the next retry of task 1 ──────────────── ✕ ─╮
  ▌│ Sort the search results                              │s
   │                                                      │
@@ -23,30 +23,30 @@
   ╰──────────────────────────────────────────────────────╯
   space keys   enter open   f fix   i talk…   t resume
 --- looks
-iggggijjjiiiiiiiiiidddddddidddddidddiidddidddddddiididdddddi
-.caaibbbibbibbbibbbbibbbbbibbibbbbibiaaaaaaaaaaaaaaaaklkaa..
-kmaijjjjijjjijjjjjjijjjjjjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiaek
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiddidddidddddddiddddddiddidddidddiddddiddddddidddddiiia..
-..aiddddiddddiddddiddddiddddiddddiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia..
-..aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia..
-..aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia..
-..aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia..
-..aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia..
-..aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia..
-..aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aihfffffhfffhiknnnkkkkkkkkiiddddddidddiddddiiiiiiiiiiiia..
+hiiihhhhhhhhhhhhhhhhhhhhhhdddddddhdddddhdddhhdhddhdhdddddddh
+.caahbbbhbbhbbbhbbbbhbbbbbhbbhbbbbhbhaaaaaaaaaaaaaaaajkjaa..
+jlahiiiihiiihiiiiiihiiiiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhaej
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahddhdddhdddddddhddddddhddhdddhdddhddddhddddddhdddddhhha..
+..ahddddhddddhddddhddddhddddhddddhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
+..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
+..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
+..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
+..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
+..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
+..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahgfffffgfffghjmmmjjjjjjjjhhddddddhdddhddddhhhhhhhhhhhha..
 ..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..
-iknnnnnkkkkkkiknnnnnkkkkkkiknkkkkkiknkkkkkkkiknkkkkkkkkiiiii
+hjmmmmmjjjjjjhjmmmmmjjjjjjhjmjjjjjhjmjjjjjjjhjmjjjjjjjjhhhhh
 
 a blue on panel
 b blue on panel bold
@@ -54,11 +54,10 @@ c dim bold
 d dim on panel
 e dim on surface
 f ink on blue bold
-g mauve on panel bold
-h on blue
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m red on surface
-n yellow on surface bold
+g on blue
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l red on surface
+m yellow on surface bold

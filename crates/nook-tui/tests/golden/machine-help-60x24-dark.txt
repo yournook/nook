@@ -1,4 +1,4 @@
- nook on build · app              6 need you  ●+2 elsewhere
+ on build · app                   6 need you  ●+2 elsewhere
  N╭─ help ─────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ gate        A command in    │m
   │ The projects           │             nook.toml that  │m
@@ -23,30 +23,30 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-pnnnnphhpcccccphpqqqppppppppppppptltlllltllltpvvvpvvvvvvvvvp
-.ubbpccccpbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbrsrbb..
-rwbppppppppppppppppppppppppmpvvvvppppppppppppppppppppppppbir
-..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppbf.
-..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppbf.
-..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppbf.
-..breeeeerrrrrrrrrrrrrrrrrpmpppppppppppppppppppppppppppppbf.
-..bppppppppppppppppppppppppmpvvvvvvvpppppppppppppppppppppbf.
-.abppppppppppppppppppppppppmpppppppppppppppppppppppppppppb..
-..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppbf.
-..bppppppppppppppppppppppppmpvvvvvvppppppppppppppppppppppbf.
-..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppbf.
-..bppppppppppppppppppppppppmpvvvvvvvvppppppppppppppppppppbf.
-.gbppppppppppppppppppppppppmpppppppppppppppppppppppppppppb..
-..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppbf.
-.jbppppppppppppppppppppppppmpppppppppppppppppppppppppppppb..
-..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppbf.
-..bppppppppppppppppppppppppmpdddddddddddddddddddddddddddpbf.
-..bppppppppppppppppppppppppmpdddddddddddddddddddddddddddpb..
-..bppppppppppppppppppppppppmpppppppppppppppppppppppppppppb..
-..bpokkkkkokkkkokkkkoprxxxrrrrrrrpphphpphhhhhppppppppppppb..
-..bbbbbbbbbbbbbbbbbbbbbbbbbbphphhhhhhphhhhhhphhhhhphhhhpbb..
+ohhocccccohopppooooooooooooooooooslsllllslllsouuuouuuuuuuuuo
+.tbboccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb..
+qvboooooooooooooooooooooooomouuuuoooooooooooooooooooooooobiq
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooobf.
+..bqeeeeeqqqqqqqqqqqqqqqqqomooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomouuuuuuuooooooooooooooooooooobf.
+.aboooooooooooooooooooooooomooooooooooooooooooooooooooooob..
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomouuuuuuoooooooooooooooooooooobf.
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomouuuuuuuuoooooooooooooooooooobf.
+.gboooooooooooooooooooooooomooooooooooooooooooooooooooooob..
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooobf.
+.jboooooooooooooooooooooooomooooooooooooooooooooooooooooob..
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomodddddddddddddddddddddddddddobf.
+..boooooooooooooooooooooooomodddddddddddddddddddddddddddob..
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooob..
+..bonkkkkknkkkknkkkknoqwwwqqqqqqqoohohoohhhhhoooooooooooob..
+..bbbbbbbbbbbbbbbbbbbbbbbbbbohohhhhhhohhhhhhohhhhhohhhhobb..
 ............................................................
-prxxxxxrrrrrrprxxxxxrrrrrrprxrrrrrrrprxrrrrrprxrrrrrrppppppp
+oqwwwwwqqqqqqoqwwwwwqqqqqqoqwqqqqqqqoqwqqqqqoqwqqqqqqooooooo
 
 a blue bold
 b blue on panel
@@ -61,14 +61,13 @@ j green bold
 k ink on blue bold
 l ink on yellow bold
 m line on panel
-n mauve on panel bold
-o on blue
-p on panel
-q on panel bold
-r on surface
-s on surface bold
-t on yellow
-u yellow bold
-v yellow on panel bold
-w yellow on surface
-x yellow on surface bold
+n on blue
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s on yellow
+t yellow bold
+u yellow on panel bold
+v yellow on surface
+w yellow on surface bold

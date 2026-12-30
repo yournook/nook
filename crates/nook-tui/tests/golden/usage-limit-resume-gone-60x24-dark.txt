@@ -1,4 +1,4 @@
- n╭─ Retry task 1? ────────────────────────────────── ✕ ─╮g
+ a╭─ Retry task 1? ────────────────────────────────── ✕ ─╮g
  N│ Task number 1                                        │
  ▌│                                                      │m
   │ It cannot be resumed: the record of its last         │
@@ -23,43 +23,42 @@
   │  enter retry   esc cancel   ctrl+j new line  tab ne… │
   ╰──────────────────────────────────────────────────────╯m
 --- looks
-hfaahbbbbbhbbbbhbbhaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaajkjaach
-.mahiiiihiiiiiihihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-jlahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhadj
-..ahnnhnnnnnnhnnhnnnnnnnnhnnnhnnnnnnhnnhnnnhnnnnhhhhhhhhha..
-..ahnnnnnnnnnnnnhnnhnnnnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnha..
-..ahnnnhnnnnnhnnnnnhnnnnhnnnnnnhnhnnnhnnnnnnhnnnnhnnnnnhha..
-..ahnnnnnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahcchccccchccccchccccchcchccchccccchccccccchcchcccchccha..
-..ahccccchccchcccchhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
-..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
-..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
-..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
-..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhjjjjjjjjhjjjjjjjhjjjjjjjhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahgeeeeegeeeeeghjooojjjjjjjjhhcccccchccchcccchhccchcccha..
-hjaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaanh
+ghaagbbbbbgbbbbgbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaacg
+.laghhhhghhhhhhghgggggggggggggggggggggggggggggggggggggggga..
+ikaggggggggggggggggggggggggggggggggggggggggggggggggggggggadi
+..agmmgmmmmmmgmmgmmmmmmmmgmmmgmmmmmmgmmgmmmgmmmmggggggggga..
+..agmmmmmmmmmmmmgmmgmmmmmgggggggggggggggggggggggggggggggga..
+..agmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmga..
+..agmmmgmmmmmgmmmmmgmmmmgmmmmmmgmgmmmgmmmmmmgmmmmgmmmmmgga..
+..agmmmmmmggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agccgcccccgcccccgcccccgccgcccgcccccgcccccccgccgccccgccga..
+..agcccccgcccgccccggggggggggggggggggggggggggggggggggggggga..
+..agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga..
+..agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga..
+..agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga..
+..agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga..
+..agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggiiiiiiiigiiiiiiigiiiiiiiggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agfeeeeefeeeeefginnniiiiiiiiggccccccgcccgccccggcccgcccga..
+giaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaamg
 
 a blue on panel
 b blue on panel bold
 c dim on panel
 d dim on surface
 e ink on blue bold
-f mauve on panel bold
-g on blue
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l red on surface
-m yellow bold
-n yellow on panel bold
-o yellow on surface bold
+f on blue
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k red on surface
+l yellow bold
+m yellow on panel bold
+n yellow on surface bold

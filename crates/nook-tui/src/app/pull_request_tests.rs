@@ -47,10 +47,6 @@ fn the_head_counts_a_pull_request_that_needs_the_user_and_tab_reaches_it() {
         screen.lines().next().unwrap().contains("7 need you"),
         "{screen}"
     );
-    assert!(
-        screen.lines().next().unwrap().contains("1 closed"),
-        "{screen}"
-    );
 
     let mut reached = Vec::new();
     for _ in 0..7 {
@@ -166,7 +162,10 @@ fn a_conversation_that_waits_needs_the_user_until_the_agent_goes_on() {
     for size in [(80, 24), (120, 34)] {
         assert!(shows(&mut app, 0, "waits for you", size));
         assert!(shows(&mut app, 0, "3 need you", size));
-        assert!(shows(&mut app, 0, "1/4 running", size), "it has its slot");
+        assert!(
+            shows(&mut app, 0, "1 of 4 running", size),
+            "it has its slot"
+        );
     }
 
     act(&mut app, 2, 0, false);

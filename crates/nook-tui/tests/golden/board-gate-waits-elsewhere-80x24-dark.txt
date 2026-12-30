@@ -1,4 +1,4 @@
- nook app  ? help                                nothing needs you  1/4 running
+ app                                          nothing needs you  1 of 4 running
  Working 1
  ▌· 21  Sort the results by date          mutants waits for task 19 of web   2m
 
@@ -23,9 +23,9 @@
 
   space keys   enter open   i talk…   s stop   n new   o task
 --- looks
-hgggghiiihjljjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhheeeeeeeheeeeeheeehheeeheeeeeeeh
+ghhhggggggggggggggggggggggggggggggggggggggggggeeeeeeegeeeeegeeeggegeegegeeeeeeeg
 .aaaaaaa.d......................................................................
-jbcjffjjkkkkjkkkjkkkkkkkjkkjkkkkjjjjjjjjjjfffffffjfffffjfffjffffjffjffjfffjjjffj
+ibciffiijjjjijjjijjjjjjjijjijjjjiiiiiiiiiifffffffifffffifffiffffiffiffifffiiiffi
 ................................................................................
 ................................................................................
 ................................................................................
@@ -46,7 +46,7 @@ jbcjffjjkkkkjkkkjkkkkkkkjkkjkkkkjjjjjjjjjjfffffffjfffffjfffjffffjffjffjfffjjjffj
 ................................................................................
 ................................................................................
 ................................................................................
-hjllllljjjjjjhjllllljjjjjjhjljjjjjjjhjljjjjjjhjljjjjjhjljjjjjjhhhhhhhhhhhhhhhhhh
+gikkkkkiiiiiigikkkkkiiiiiigikiiiiiiigikiiiiiigikiiiiigikiiiiiigggggggggggggggggg
 
 a blue bold
 b cyan on surface
@@ -54,9 +54,8 @@ c cyan on surface bold
 d dim
 e dim on panel
 f dim on surface
-g mauve on panel bold
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l yellow on surface bold
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k yellow on surface bold

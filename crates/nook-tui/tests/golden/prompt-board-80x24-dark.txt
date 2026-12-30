@@ -1,4 +1,4 @@
- nook app  ? help                      nothing needs you  0/4 running  1 queued
+ app                                          nothing needs you  0 of 4 running
  Queued 1
  ▌· 1   Sort the search results           waiting for one of 3 slots        40s
 
@@ -23,9 +23,9 @@
 
   space keys   enter open   i talk…   C change   E edit   D drop   n new
 --- looks
-gffffghhhgikiiiiiigggggggggggggggggggggcccccccgcccccgcccggcccgcccccccggcgccccccg
+fgggffffffffffffffffffffffffffffffffffffffffffcccccccfcccccfcccffcfccfcfcccccccf
 .bbbbbb.a.......................................................................
-ideidiiijjjjijjjijjjjjjijjjjjjjiiiiiiiiiiidddddddidddidddiddididddddiiiiiiiidddi
+hdehdhhhiiiihiiihiiiiiihiiiiiiihhhhhhhhhhhdddddddhdddhdddhddhdhdddddhhhhhhhhdddh
 ................................................................................
 ................................................................................
 ................................................................................
@@ -46,16 +46,15 @@ ideidiiijjjjijjjijjjjjjijjjjjjjiiiiiiiiiiidddddddidddidddiddididddddiiiiiiiidddi
 ................................................................................
 ................................................................................
 ................................................................................
-gikkkkkiiiiiigikkkkkiiiiiigikiiiiiiigikiiiiiiiigikiiiiiigikiiiiiigikiiiiiggggggg
+fhjjjjjhhhhhhfhjjjjjhhhhhhfhjhhhhhhhfhjhhhhhhhhfhjhhhhhhfhjhhhhhhfhjhhhhhfffffff
 
 a dim
 b dim bold
 c dim on panel
 d dim on surface
 e dim on surface bold
-f mauve on panel bold
-g on panel
-h on panel bold
-i on surface
-j on surface bold
-k yellow on surface bold
+f on panel
+g on panel bold
+h on surface
+i on surface bold
+j yellow on surface bold

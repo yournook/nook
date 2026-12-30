@@ -1,4 +1,4 @@
- nook  ? help
+ nook
                      │
   Projects           │
                      │
@@ -33,7 +33,7 @@
   + add a project    │ shop is not in nook. n adds it.
   n add   space keys
 --- looks
-feeeefgiggggggffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+effffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 .....................h................................................................................................
 ..dddddddd...........h................................................................................................
 .....................h................................................................................................
@@ -66,14 +66,14 @@ feeeefgiggggggffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 .....................h................................................................................................
 .....................h................................................................................................
 ..b.bbb.b.bbbbbbb....h.cccc.cc.ccc.cc.ccccc.c.cccc.ccc................................................................
-fgigggggfgiiiiiggggggfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+egigggggegiiiiiggggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 
 a bold
 b dim
 c green bold
 d mauve bold
-e mauve on panel bold
-f on panel
+e on panel
+f on panel bold
 g on surface
 h yellow bold
 i yellow on surface bold

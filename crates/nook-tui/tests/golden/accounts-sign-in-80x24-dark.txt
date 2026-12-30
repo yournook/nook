@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
 ╭─ sign in to private ───────────────────────────────────────────────────── ✕ ─╮
 │Opening browser to sign in                                                    │
 │If it did not open, visit https://example.com/login?code=true                 │
@@ -23,8 +23,8 @@
 
   space keys   enter open   a approve             claude default  ! limit 3h41m
 --- looks
-feeeefgggfhlhhhhhhfffffffffffffffffjdjddddjdddjfcccfcccccccffcfccccccffcfccccccf
-aafbbbbfbbfbbfbbbbbbbfaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaahihaa
+efffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeididdddidddiececcececcccccce
+aaebbbbebbebbebbbbbbbeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaghgaa
 a..............................................................................a
 a..............................................................................a
 a..............................................................................a
@@ -43,20 +43,19 @@ a..............................................................................a
 a..............................................................................a
 a..............................................................................a
 a..............................................................................a
-ahllllllhhhhhhhhffcccccfcccccfcccfccccfccfccccccfcccccfffffffffffffffffffffffffa
+agkkkkkkggggggggeecccccecccccecccecccceccecccccceccccceeeeeeeeeeeeeeeeeeeeeeeeea
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ................................................................................
-fhlllllhhhhhhfhlllllhhhhhhfhlhhhhhhhhhffffffffffffccccccfcccccccffkfkkkkkfkkkkkf
+egkkkkkggggggegkkkkkggggggegkgggggggggeeeeeeeeeeeecccccceccccccceejejjjjjejjjjje
 
 a blue on panel
 b blue on panel bold
 c dim on panel
 d ink on yellow bold
-e mauve on panel bold
-f on panel
-g on panel bold
-h on surface
-i on surface bold
-j on yellow
-k yellow on panel bold
-l yellow on surface bold
+e on panel
+f on panel bold
+g on surface
+h on surface bold
+i on yellow
+j yellow on panel bold
+k yellow on surface bold

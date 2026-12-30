@@ -112,11 +112,14 @@ fn it_opens_at_the_topic_of_the_screen_and_each_way_out_leaves_the_screen_as_it_
 }
 
 #[test]
-fn a_click_on_its_button_opens_it_on_every_screen_also_while_the_user_types_to_the_agent() {
+fn a_click_on_its_button_opens_it_over_the_board_also_while_the_user_types_to_the_agent() {
     for size in SIZES {
         let typing = move || talking_like_the_design(Scheme::Plain, size);
         let mut all = kinds(size);
         all.push(("typing", Topic::Talking, Box::new(typing)));
+        // On the board itself, its key and the menu open it.
+        let on_the_board = ["board", "no task", "projects", "no project"];
+        all.retain(|(name, ..)| !on_the_board.contains(name));
         for (name, topic, make) in all {
             let mut app = make();
             let before = render(&mut app, size.0, size.1);

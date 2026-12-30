@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ ◆ lead      An agent that belongs to no task.   │m
   │ The projects           │ i           In the list: talks to it.           │m
@@ -23,7 +23,7 @@
 
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
-pnnnnpqqqprxrrrrrrppppppppppppppppptltlllltllltphhhphhhhhhhpphphhhhhhpphphhhhhhp
+pqqqpppppppppppppppppppppppppppppppppppppppppppppppptltlllltllltphphhphphhhhhhhp
 .ubbpccccpbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbrsrbb..
 rwbppppppppppppppppppppppppmpnpnnnnppppppppppppppppppppppppppppppppppppppppppbir
 ..bppppppppppppppppppppppppmpvpppppppppppppppppppppppppppppppppppppppppppppppbf.

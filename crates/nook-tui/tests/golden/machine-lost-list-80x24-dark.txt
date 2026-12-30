@@ -1,4 +1,4 @@
- nook on deploy@build-server-17.… ! · app     6 need you  4/4 running  1 queued
+ on deploy@build-server-17.… ! · app                 6 need you  4 of 4 running
   deploy@build-serve…│ No connection to deploy@build-…, trying again: could not…
   Projects           │
                      │ing to the login e… Specs are approved by humans +4   12m
@@ -23,7 +23,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop   D remove   esc back
 --- looks
-onnnnoiiouuuuuuuuuuuuuuuuuuuuuuuuouoiopppoooosmsmmmmsmmmsoiiioiiiiiiiooioiiiiiio
+oiiouuuuuuuuuuuuuuuuuuuuuuuuouoiopppoooooooooooooooosmsmmmmsmmmsoioiioioiiiiiiio
 oogggggggggggggggggggw.tt.tttttttttt.tt.ttttttttttttttt.tttttt.tttttt.ttttt.tttt
 oonnnnnnnnooooooooooow..........................................................
 ooooooooooooooooooooowccc.cc.ccc.ccccc.cc.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.

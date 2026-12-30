@@ -1,4 +1,4 @@
- nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
+ app                                                                                         6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working              4   Needs you                  6   Ready              2
                      │ ────────────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
@@ -33,7 +33,7 @@
   + add a project    │
   space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- looks
-.aaaa.aaa..a...............................................................ececccceccce.ddd.ddddddd..d.dddddd..d.dddddd.
+.aaa........................................................................................ececccceccce.d.dd.d.ddddddd.
 .....................d..................................................................................................
 ..aaaaaaaa...........d.bbbbbb.........b...aaaaaaa..............a...aaaaa.aaa..................a...aaaaa..............a..
 .....................d.dddddddddddddddd.................................................................................

@@ -1,4 +1,4 @@
- nook docs  ? help                                      0 need you  0/4 running
+ docs                                                0 need you  0 of 4 running
                      │
   Projects           │
                      │
@@ -23,7 +23,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop   D remove   esc back
 --- looks
-kiiiikllllkmqmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkckcccckccckkccckccccccck
+kllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkckcccckccckkckcckckccccccck
 kkkkkkkkkkkkkkkkkkkkkp..........................................................
 kkiiiiiiiikkkkkkkkkkkp..........................................................
 kkkkkkkkkkkkkkkkkkkkkp..........................................................

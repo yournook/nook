@@ -1,4 +1,4 @@
- nook app       6 need you  4/4 running  1 queued  3 closed
+ app                             6 need you  4 of 4 running
  ┏╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮┓
  ┃│ Add rate limiting to the login endpoint              │┃
  ┃│                                                      │┃
@@ -23,50 +23,49 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   a approve   r reject   i talk…
 --- looks
-kbbbbkccckkkkkkmamaaaamaaamkiiikiiiiiiikkikiiiiiikkikiiiiiik
-.tggohhhhhhhohhhhohhohhhhohhhohohhhhhhhhoggggggggggggqrqggt.
-ltgopppoppppoppppppppoppopppopppppoppppppppoooooooooooooogtl
-.tgoooooooooooooooooooooooooooooooooooooooooooooooooooooogt.
-.tgofofffffffffoffffofffffffooffffffffffffffffffffooooooogt.
-.tgououuuuuuuuuouuuuouuuuuuuoouuuuuuuuuuuuuuuuuuuuuoooooogt.
-.tgououuuuouuuuooooooooooooooouuuuuuuuuuooooooooooooooooogt.
-.tgououuuuouuuouuuuuuooooooooouuuuuuuuooooooooooooooooooogt.
-.tgououuuuuuouuuuuuuoooooooooouuuuooooooooooooooooooooooogt.
-.tgopppoppppopppoppppppoppopoppopoppppooooooooooooooooooogt.
-.tgofffffffoffofffffffofffffffofffffoffffoffffooooooooooogt.
-.tgoooooooooooooooooooooooooooooooooooooooooooooooooooooogt.
-.tgoooooooooooooooooooooooooooooooooooooooooooooooooooooogt.
-.tgoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqogt.
-.tgoooooooooooooooooooooooooooooooooooooooooooooooooooooogt.
-.tgosssossssosssosssssssossosssssssossssssosssssossssossogt.
-.tgossssosssosssssossosssssssosssosssssosssssossossssossogt.
-.tgossossssossosssossssosssssossosssossssssssosssossssosogt.
-.tgosssssosssssssosssosssssossssossossosssssosssssssosssogt.
-.tgoossssssosssossosssssssosssooooooooooooooooooooooooooogt.
-.tgonjjjjjnjjjjjjjnoqvvvqqqqqqqqooooooooooooooooooooooooogt.
-.tggggggggggggggggggggggggggggggggggggggggggggggggggggggggt.
-.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-kleeeeelddddlkleeeeelddddlkleldddddddlklelddddddlkleldddddlk
+jbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
+.sffngggggggnggggnggnggggngggngnggggggggnffffffffffffpqpffs.
+ksfnooonoooonoooooooonoonooonooooonoooooooonnnnnnnnnnnnnnfsk
+.sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sfneneeeeeeeeeneeeeneeeeeeenneeeeeeeeeeeeeeeeeeeennnnnnnfs.
+.sfntntttttttttnttttntttttttnntttttttttttttttttttttnnnnnnfs.
+.sfntnttttnttttnnnnnnnnnnnnnnnttttttttttnnnnnnnnnnnnnnnnnfs.
+.sfntnttttntttnttttttnnnnnnnnnttttttttnnnnnnnnnnnnnnnnnnnfs.
+.sfntnttttttntttttttnnnnnnnnnnttttnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sfnooonoooonooonoooooonoononoononoooonnnnnnnnnnnnnnnnnnnfs.
+.sfneeeeeeeneeneeeeeeeneeeeeeeneeeeeneeeeneeeennnnnnnnnnnfs.
+.sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sfnppppppppppppppppppppppppppppppppppppppppppppppppppppnfs.
+.sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sfnrrrnrrrrnrrrnrrrrrrrnrrnrrrrrrrnrrrrrrnrrrrrnrrrrnrrnfs.
+.sfnrrrrnrrrnrrrrrnrrnrrrrrrrnrrrnrrrrrnrrrrrnrrnrrrrnrrnfs.
+.sfnrrnrrrrnrrnrrrnrrrrnrrrrrnrrnrrrnrrrrrrrrnrrrnrrrrnrnfs.
+.sfnrrrrrnrrrrrrrnrrrnrrrrrnrrrrnrrnrrnrrrrrnrrrrrrrnrrrnfs.
+.sfnnrrrrrrnrrrnrrnrrrrrrrnrrrnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sfnmiiiiimiiiiiiimnpuuuppppppppnnnnnnnnnnnnnnnnnnnnnnnnnfs.
+.sffffffffffffffffffffffffffffffffffffffffffffffffffffffffs.
+.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+jkdddddkcccckjkdddddkcccckjkdkccccccckjkdkcccccckjkdkccccckj
 
 a #191927 on #6b635b bold
-b #5b4e74 on #1c1c2b bold
-c #5b5e73 on #1c1c2b bold
-d #5b5e73 on #252536
-e #6b635b on #252536 bold
-f dim on panel
-g green on panel
-h green on panel bold
-i hover on #1c1c2b
-j ink on green bold
-k on #1c1c2b
-l on #252536
-m on #6b635b
-n on green
-o on panel
-p on panel bold
-q on surface
-r on surface bold
-s red on panel bold
-t yellow
-u yellow on panel
-v yellow on surface bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e dim on panel
+f green on panel
+g green on panel bold
+h hover on #1c1c2b
+i ink on green bold
+j on #1c1c2b
+k on #252536
+l on #6b635b
+m on green
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r red on panel bold
+s yellow
+t yellow on panel
+u yellow on surface bold

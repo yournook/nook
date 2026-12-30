@@ -1,4 +1,4 @@
- nook api  ? help                                       2 need you  1/4 running
+ api                                                 2 need you  1 of 4 running
                      │ ■ Nook stopped the project: while t…. s starts it again.
   Projects           │
                      │                    the task changed nothing          10m
@@ -23,7 +23,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   s start   D remove   esc back
 --- looks
-ljjjjlmmmlntnnnnnnlllllllllllllllllllllllllllllllllllllpipiiiipiiipleeeleeeeeeel
+lmmmllllllllllllllllllllllllllllllllllllllllllllllllpipiiiipiiipleleeleleeeeeeel
 llllllllllllllllllllls.q.qqqq.qqqqqqq.qqq.qqqqqqqq.qqqqq.qqq.q.qqqqqq.qq.qqqqqq.
 lljjjjjjjjllllllllllls..........................................................
 llllllllllllllllllllls....................ccc.cccc.ccccccc.ccccccc..........aaa.

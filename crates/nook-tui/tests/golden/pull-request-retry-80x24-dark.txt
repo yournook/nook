@@ -1,4 +1,4 @@
- n╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮d
+ a╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮g
  N│ push      nook/11 to yournook/app, 2 commits                             │
   │ into      main                                                           │m
   │                                                                          │m
@@ -23,30 +23,30 @@
   │  enter push and open   esc cancel   tab next                             │
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 9 more ─╯
 --- looks
-mkggmhhhhmhmhhhhmhhhhhhhmhhhmhhhhmhhhmgggggggggggggggggggggggggggggggggggnonggdm
-.pgmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
-..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
-..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
-..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
-..gmmmdddddddmddmdddddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
-..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
-..gmmmdmddddddmdmddddddmdmddddmdmddddmdmddddddddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
-.agmmmdmdddddddddmdddddddmddddddmdmddddddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
-..gmmmdmdddddmdmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
-..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
-..gmmmdddddddddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
-..gmmmdddddddddddddddmddmdddmdddddddddddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
-.cgmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
-..gmmmdmdddmdddmdddddddmddmdddmddddddddmdddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
-.fgmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
-nigmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgen
-..gmnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnmgb.
-..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
-..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
-..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
-..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
-..gmljjjjjljjjjljjjljjjjlmnqqqnnnnnnnnmmdddmddddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
-mngggggggggggggggggggggggggggggggggggggggggggggggggggggggggggmdmdmmdmdmddddmggmm
+lmgglhhhhlhlhhhhlhhhhhhhlhhhlhhhhlhhhlgggggggggggggggggggggggggggggggggggnonggdl
+.pgllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllg..
+..gllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllgb.
+..gllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllgb.
+..gllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllgb.
+..gllldddddddlddldddddlllllllllllllllllllllllllllllllllllllllllllllllllllllllgb.
+..gllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllgb.
+..gllldlddddddldlddddddldlddddldlddddldlddddddddlllllllllllllllllllllllllllllgb.
+.agllldldddddddddldddddddlddddddldlddddddllllllllllllllllllllllllllllllllllllg..
+..gllldldddddldllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllgb.
+..gllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllgb.
+..gllldddddddddllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllgb.
+..gllldddddddddddddddlddldddldddddddddddlllllllllllllllllllllllllllllllllllllgb.
+.cgllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllg..
+..gllldldddldddldddddddlddldddlddddddddldddllllllllllllllllllllllllllllllllllgb.
+.fgllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllg..
+nigllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllgen
+..glnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlgb.
+..gllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllg..
+..gllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllg..
+..gllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllg..
+..gllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllg..
+..glkjjjjjkjjjjkjjjkjjjjklnqqqnnnnnnnnlldddlddddlllllllllllllllllllllllllllllg..
+lngggggggggggggggggggggggggggggggggggggggggggggggggggggggggggldldlldldlddddlggll
 
 a blue bold
 b dim
@@ -58,9 +58,9 @@ g green on panel
 h green on panel bold
 i green on surface
 j ink on green bold
-k mauve on panel bold
-l on green
-m on panel
+k on green
+l on panel
+m on panel bold
 n on surface
 o on surface bold
 p yellow bold

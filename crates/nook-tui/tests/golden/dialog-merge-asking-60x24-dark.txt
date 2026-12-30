@@ -1,4 +1,4 @@
- nook app       5 need you  4/4 running  1 queued  3 closed
+ app                             5 need you  4 of 4 running
  ┏━ ✓  Delete accounts ne… ━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR           m merges it ┃
  ┃ ✓ ready  PR #40 ✓ ready to merge        tab next task  ┃
@@ -23,52 +23,51 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   m merge   i talk…   X close PR
 --- looks
-qbbbbqcccqqqqqqsasaaaasaaasqnnnqnnnnnnnqqnqnnnnnnqqnqnnnnnnq
-.jj.k..kkkkkk.kkkkkkkk.kkk.jj.hhhh.hh.h.hhh.h.hh.jvxvjvwvjj.
-.j.j.jjjjj.p.j.jjjjj.p.h.hhh.p.j.jj...........h.hhhhhh.hh.j.
-.jumummmmmuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuvxxxvvvvvvvvvvvuj.
-.jjj.kkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
-.jj.fffff..ffff.ffffff...................................jj.
-.jj...............................................hhhhhh.jj.
-.jj.ffff.fffffff.........................................jj.
-.jjvgvwwwvwwwwwwvwwwwwwwwvwwwwwvwwwwwwwwwvvvvvvvvvvvvvvvvjj.
-.jllummmmmummmummmmummmmmmmummummmmummmulllllllllllllvwvllj.
-.jluiiiiiiuiiiiiiiuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuulj.
-.jluuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuulj.
-.jluuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuulj.
-.jlutoooootoooootuvxxxvvvvvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuulj.
-.jllllllllllllllllllllllllllllllllllllllllllllllllllllllllj.
-rjp......................................................pjr
-.jp......................................................pj.
-.jp......................................................pj.
-.jp......................................................pj.
-.jpppppppppppppppppppppppppppppppppppppppppppp.hhh.hh.h.ppj.
-.j........................................................j.
-.juvxxxxxvvvvvvuvxvvvvvvvuvxxxvvvvvvuvxvvvvvvvuvxvvvvvvuuuj.
-.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
-qreeeeerddddrqreeeeerddddrqrerdddddrqrerdddddrqrerdddddrddrq
+pbbbppppppppppppppppppppppppppppraraaaaraaarpmpmmpmpmmmmmmmp
+.ii.j..jjjjjj.jjjjjjjj.jjj.ii.gggg.gg.g.ggg.g.gg.iuwuiuvuii.
+.i.i.iiiii.o.i.iiiii.o.g.ggg.o.i.ii...........g.gggggg.gg.i.
+.itltlllllttttttttttttttttttttttttttttttttuwwwuuuuuuuuuuuti.
+.iii.jjjj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
+.ii.eeeee..eeee.eeeeee...................................ii.
+.ii...............................................gggggg.ii.
+.ii.eeee.eeeeeee.........................................ii.
+.iiufuvvvuvvvvvvuvvvvvvvvuvvvvvuvvvvvvvvvuuuuuuuuuuuuuuuuii.
+.ikktllllltllltlllltllllllltlltlllltllltkkkkkkkkkkkkkuvukki.
+.ikthhhhhhthhhhhhhtttttttttttttttttttttttttttttttttttttttki.
+.ikttttttttttttttttttttttttttttttttttttttttttttttttttttttki.
+.ikttttttttttttttttttttttttttttttttttttttttttttttttttttttki.
+.iktsnnnnnsnnnnnstuwwwuuuuuuuutttttttttttttttttttttttttttki.
+.ikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkki.
+qio......................................................oiq
+.io......................................................oi.
+.io......................................................oi.
+.io......................................................oi.
+.ioooooooooooooooooooooooooooooooooooooooooooo.ggg.gg.g.ooi.
+.i........................................................i.
+.ituwwwwwuuuuuutuwuuuuuuutuwwwuuuuuutuwuuuuuuutuwuuuuuuttti.
+.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
+pqdddddqccccqpqdddddqccccqpqdqcccccqpqdqcccccqpqdqcccccqccqp
 
 a #191927 on #6b635b bold
-b #5b4e74 on #1c1c2b bold
-c #5b5e73 on #1c1c2b bold
-d #5b5e73 on #252536
-e #6b635b on #252536 bold
-f blue bold
-g blue on surface
-h dim
-i dim on panel
-j green
-k green bold
-l green on panel
-m green on panel bold
-n hover on #1c1c2b
-o ink on green bold
-p line
-q on #1c1c2b
-r on #252536
-s on #6b635b
-t on green
-u on panel
-v on surface
-w on surface bold
-x yellow on surface bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on surface
+g dim
+h dim on panel
+i green
+j green bold
+k green on panel
+l green on panel bold
+m hover on #1c1c2b
+n ink on green bold
+o line
+p on #1c1c2b
+q on #252536
+r on #6b635b
+s on green
+t on panel
+u on surface
+v on surface bold
+w yellow on surface bold

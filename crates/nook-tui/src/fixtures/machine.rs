@@ -118,7 +118,7 @@ fn the_first_row_names_the_machine_at_every_size_and_behind_every_dialog() {
                 _ => "deploy@build-server-17.…",
             };
             let mark = if name.contains("lost") { " !" } else { "" };
-            let expected = format!(" nook on {named}{mark} · ");
+            let expected = format!(" on {named}{mark} · ");
             assert!(first.starts_with(&expected), "{name} {size:?}: {first:?}");
         }
     }
@@ -143,7 +143,7 @@ fn the_first_row_names_the_machine_at_every_size_and_behind_every_dialog() {
         let all = dialogs().into_iter().map(|(name, make)| (name, make(size)));
         for (name, app) in all.chain(others) {
             let screen = text(&render(&mut on("build", app), size.0, size.1));
-            let shows = screen.starts_with(" nook on build · ");
+            let shows = screen.starts_with(" on build · ");
             assert!(shows, "{name} {size:?}: {screen}");
             // Its last row is still there.
             assert!(screen.contains(['╰', '┗']), "{name} {size:?}: {screen}");
@@ -159,20 +159,16 @@ fn the_numbers_of_the_first_row_leave_twelve_columns_to_the_project() {
         let screen = text(&render(&mut app, width, 24));
         screen.lines().next().unwrap().to_owned()
     };
-    // " nook on build · " and the last cell take 18 columns, "  6 need you" takes 12, and the
-    // help takes 9. Two more are for the name if nothing is before the number.
-    let row = first_row("price-importer-app", 44);
-    assert_eq!(row, " nook on build · price-importe…  6 need you");
-    let row = first_row("price-importer-app", 43);
-    assert_eq!(row, " nook on build · price-importer-…  ? help");
-    // Without room for it beside twelve columns of the name, there is no help.
-    let row = first_row("price-importer-app", 42);
-    assert_eq!(row, " nook on build · price-importer-app");
+    // " on build · " and the last cell take 13 columns, and "  6 need you" takes 12.
+    let row = first_row("price-importer-app", 39);
+    assert_eq!(row, " on build · price-importe…  6 need you");
+    let row = first_row("price-importer-app", 38);
+    assert_eq!(row, " on build · price-importer-app");
     // A short name needs no more than its own columns.
-    let row = first_row("app", 35);
-    assert_eq!(row, " nook on build · app    6 need you");
-    let row = first_row("app", 34);
-    assert_eq!(row, " nook on build · app  ? help");
+    let row = first_row("app", 30);
+    assert_eq!(row, " on build · app    6 need you");
+    let row = first_row("app", 29);
+    assert_eq!(row, " on build · app");
 }
 
 #[test]
@@ -182,13 +178,13 @@ fn a_mark_in_the_first_row_says_that_the_connection_is_lost_also_above_a_dialog(
     let first = |app: &mut App| {
         let buffer = render(app, 60, 24);
         let first = text(&buffer).lines().next().unwrap().to_owned();
-        (first, buffer[(9, 0)].fg)
+        (first, buffer[(4, 0)].fg)
     };
     let (row, live) = first(&mut app);
-    assert!(row.starts_with(" nook on build · app"), "{row}");
+    assert!(row.starts_with(" on build · app"), "{row}");
     lose(&mut app);
     let (row, lost) = first(&mut app);
-    assert!(row.starts_with(" nook on build ! · app"), "{row}");
+    assert!(row.starts_with(" on build ! · app"), "{row}");
     assert_ne!(live, lost);
 }
 
@@ -197,7 +193,7 @@ fn a_name_is_shown_as_text() {
     let mut app = on("a\u{202e}b", managing(Scheme::Plain));
     for size in SIZES {
         let screen = text(&render(&mut app, size.0, size.1));
-        assert!(screen.contains("nook on a\\u{202e}b · app"), "{screen}");
+        assert!(screen.contains("on a\\u{202e}b · app"), "{screen}");
         assert!(!screen.contains('\u{202e}'), "{screen}");
     }
 }
@@ -256,7 +252,7 @@ fn a_project_that_the_daemon_refuses_is_no_broken_connection() {
     let says = "The daemon on build says: no project named \"app\" is registered. Tasks may be";
     assert!(there.contains(says), "{there}");
     assert!(there.contains("not followed"), "{there}");
-    assert!(there.starts_with(" nook on build · "), "{there}");
+    assert!(there.starts_with(" on build · "), "{there}");
     assert!(!there.to_lowercase().contains("connection"), "{there}");
     assert!(!there.contains("No open tasks."), "{there}");
 
@@ -376,11 +372,11 @@ fn what_was_typed_and_what_is_said_stay_while_the_connection_breaks_and_comes_ba
     lose(&mut app);
     let screen = text(&render(&mut app, 80, 24));
     assert!(screen.contains("quote commas"), "{screen}");
-    assert!(screen.contains("nook on build !"), "{screen}");
+    assert!(screen.contains(" on build !"), "{screen}");
     come_back(&mut app);
     let screen = text(&render(&mut app, 80, 24));
     assert!(screen.contains("quote commas"), "{screen}");
-    assert!(!screen.contains("nook on build !"), "{screen}");
+    assert!(!screen.contains(" on build !"), "{screen}");
     assert!(!screen.contains("Connected to build"), "{screen}");
     assert!(app.later.is_some(), "it is said after the dialog");
     // What waits is taken back too.

@@ -1,4 +1,4 @@
- nook app  ? help                   3 need you  3/4 running  1 queued  1 closed
+ app                                                 3 need you  3 of 4 running
  Needs you 3
  ▌? 9   Task number 9                     the task changed nothing          12m
   ✗ 6   Task number 6                     test: exit code 101               25m
@@ -23,11 +23,11 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-kjjjjklllkmtmmmmmmkkkkkkkkkkkkkkkkkoioiiiioiiiokfffkfffffffkkfkffffffkkfkffffffk
-.rrrrr.rrr.d....................................................................
-mstmgmmmnnnnmnnnnnnmnmmmmmmmmmmmmmmmmmmmmmsssmssssmsssssssmsssssssmmmmmmmmmmgggm
-..q.d...bbbb.bbbbbb.b.....................ppppp.pppp.pppp.ppp...............ddd.
-..q.d...bbbb.bbbbbb.b.....................pppppp.pppp.pppp.p.................dd.
+jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjniniiiiniiinjfjffjfjfffffffj
+.qqqqq.qqq.d....................................................................
+lrslglllmmmmlmmmmmmlmlllllllllllllllllllllrrrlrrrrlrrrrrrrlrrrrrrrllllllllllgggl
+..p.d...bbbb.bbbbbb.b.....................ooooo.oooo.oooo.ooo...............ddd.
+..p.d...bbbb.bbbbbb.b.....................oooooo.oooo.oooo.o.................dd.
 .aaaaaaa.d......................................................................
 ..c.d.....................................dddd.d.dd.dd.dddd..................dd.
 ..a.d.....................................ddd.ddddd.ddddd....................dd.
@@ -46,7 +46,7 @@ mstmgmmmnnnnmnnnnnnmnmmmmmmmmmmmmmmmmmmmmmsssmssssmsssssssmsssssssmmmmmmmmmmgggm
 ................................................................................
 ................................................................................
 ................................................................................
-kmtttttmmmmmmkmtttttmmmmmmkmtmmmmmmmkmtmmmmmkmtmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkk
+jlssssslllllljlssssslllllljlsllllllljlsllllljlslllllljjjjjjjjjjjjjjjjjjjjjjjjjjj
 
 a blue bold
 b bold
@@ -57,14 +57,13 @@ f dim on panel
 g dim on surface
 h green bold
 i ink on yellow bold
-j mauve on panel bold
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r yellow bold
-s yellow on surface
-t yellow on surface bold
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q yellow bold
+r yellow on surface
+s yellow on surface bold

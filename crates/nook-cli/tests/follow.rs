@@ -233,6 +233,5 @@ fn requested_changes_are_made_in_a_conversation_and_pushed_until_the_merge() {
     fixture.github.merge(1, Merge::Squash);
     // The details that were open say how it ended.
     terminal.wait_for_text(LONG, "✓ merged  PR #1");
-    terminal.wait_for_text(LONG, "1 closed");
     assert_eq!(fixture.task().state, TaskState::Merged);
 }

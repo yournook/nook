@@ -1,4 +1,4 @@
- nook app  ? help                                       1 need you  0/4 running
+ app                                                 1 need you  0 of 4 running
  Needs you 1
  ▌! 12  Task number 12                    2 commits by you · the check "tes… 3m
 
@@ -23,30 +23,30 @@
 
   space keys   enter open   t resume   i talk…   T retry   c recheck   D drop
 --- looks
-jhhhhjkkkjlslllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjngnggggngggnjdddjdddddddj
-.rrrrr.rrr.c....................................................................
-lpqleellmmmmlmmmmmmlmmllllllllllllllllllllplppppppplpplppplplppplppppplpppppleel
+ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmididdididddddddi
+.qqqqq.qqq.c....................................................................
+kopkeekkllllkllllllkllkkkkkkkkkkkkkkkkkkkkokoooooookookoookokoookoooookoooookeek
 ................................................................................
 ................................................................................
-..aajbbbbbjbbbbjbbjbbjbbbjbbbbbbjbbjbbbbjaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaalmlaa..
-..ajkkkkjkkkkkkjkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjja..
-..ajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjja..
-..ajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjja..
-..ajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjja..
-..ajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjja..
-..ajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjja..
-..ajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjja..
-..ajddjddddddddjddjdjdddddddddjddddjddddddjddddjdddjdddddjdddjdddddjjjjjjjjjja..
-..ajooojoooooooooojoojooojooooojoooooojoooooojooooooooooooojooooooooojjjjjjjja..
-..ajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjja..
-..ajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjja..
-..ajifffffifffffffijlssslllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjja..
+..aaibbbbbibbbbibbibbibbbibbbbbbibbibbbbiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaklkaa..
+..aijjjjijjjjjjijjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiddiddddddddiddididddddddddiddddiddddddiddddidddidddddidddidddddiiiiiiiiiia..
+..ainnninnnnnnnnnninninnninnnnninnnnnninnnnnninnnnnnnnnnnnninnnnnnnnniiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aihfffffhfffffffhikrrrkkkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
 ..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..
 ................................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-jlssssslllllljlssssslllllljlslllllllljlsllllllljlsllllllljlsllllllllljlslllllljj
+ikrrrrrkkkkkkikrrrrrkkkkkkikrkkkkkkkkikrkkkkkkkikrkkkkkkkikrkkkkkkkkkikrkkkkkkii
 
 a blue on panel
 b blue on panel bold
@@ -55,15 +55,14 @@ d dim on panel
 e dim on surface
 f ink on blue bold
 g ink on yellow bold
-h mauve on panel bold
-i on blue
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o red on panel
-p red on surface
-q red on surface bold
-r yellow bold
-s yellow on surface bold
+h on blue
+i on panel
+j on panel bold
+k on surface
+l on surface bold
+m on yellow
+n red on panel
+o red on surface
+p red on surface bold
+q yellow bold
+r yellow on surface bold

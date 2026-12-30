@@ -178,7 +178,7 @@ fn the_board_opens_in_the_terminal_of_an_agent() {
 
     let command = fixture.command(&["run", "--interactive", "Look around"]);
     let mut terminal = Terminal::spawn(command, &TerminalOptions::default());
-    terminal.wait_for_text(LONG, "nook app");
+    terminal.wait_for_text(LONG, "of 3 running");
     terminal.send(b"q");
     terminal.wait_for_text(LONG, "Press q again to leave nook.");
     terminal.send(b"q");

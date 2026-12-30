@@ -1,4 +1,4 @@
- n╭─ Try the gates? ───────────────────────────────────────────────────── ✕ ─╮g
+ s╭─ Try the gates? ───────────────────────────────────────────────────── ✕ ─╮g
   │ Added shop.                                                              │
   │ Nook can try the setup and the gates now, on the present commit, and     │
   │ then the teardown if there is one. This runs these commands of the       │
@@ -23,12 +23,12 @@
   │  y run them   n not now                                                  │
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 5 more ─╯
 --- looks
-geaagbbbgbbbgbbbbbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaacg
-..aghhhhhghhhhhgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
-..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
-..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
-..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
-..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+fgaafbbbfbbbfbbbbbbfaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaahihaacf
+..afgggggfgggggffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
+..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
+..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
+..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
+..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
 ..a..........................................................................a..
 ..a..........................................................................a..
 ..a..........................................................................a..
@@ -44,18 +44,17 @@ geaagbbbgbbbgbbbbbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaacg
 ..a..........................................................................a..
 ..a..........................................................................a..
 ..a..........................................................................a..
-..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
-..agfdfdddfddddfgikiiiiiiiiiggggggggggggggggggggggggggggggggggggggggggggggggga..
-giaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaagcgcggcgcgccccgaagg
+..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
+..afededddeddddefhjhhhhhhhhhfffffffffffffffffffffffffffffffffffffffffffffffffa..
+fhaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaafcfcffcfcfccccfaaff
 
 a blue on panel
 b blue on panel bold
 c dim on panel
 d ink on blue bold
-e mauve on panel bold
-f on blue
-g on panel
-h on panel bold
-i on surface
-j on surface bold
-k yellow on surface bold
+e on blue
+f on panel
+g on panel bold
+h on surface
+i on surface bold
+j yellow on surface bold

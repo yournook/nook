@@ -1,4 +1,4 @@
- nook  ? help
+ nook
                      │
   Projects           │
                      │
@@ -33,7 +33,7 @@
   + add a project    │
   n add   space keys
 --- looks
-eddddefhffffffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+deeeeddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 .....................g................................................................................................
 ..cccccccc...........g................................................................................................
 .....................g................................................................................................
@@ -66,13 +66,13 @@ eddddefhffffffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 .....................g................................................................................................
 .....................g................................................................................................
 ..b.bbb.b.bbbbbbb....g................................................................................................
-efhfffffefhhhhhffffffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+dfhfffffdfhhhhhffffffddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 
 a bold
 b dim
 c mauve bold
-d mauve on panel bold
-e on panel
+d on panel
+e on panel bold
 f on surface
 g yellow bold
 h yellow on surface bold

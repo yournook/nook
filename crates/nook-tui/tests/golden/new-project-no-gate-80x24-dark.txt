@@ -1,4 +1,4 @@
- n╭─ Create nook.toml ─────────────────────────────────────────────────── ✕ ─╮d
+ a╭─ Create nook.toml ─────────────────────────────────────────────────── ✕ ─╮g
   │ ~/shop/api/nook.toml                                                     │
   │ Nook recognized no known kind, from the files in the top directory only. │m
   │ [ ] rust  [ ] go  [ ] ruby  [ ] python  [ ] javascript                   │m
@@ -23,42 +23,41 @@
   │  enter create   n no file   esc cancel   ← → space  choose kinds         │
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 1 more ─╯
 --- looks
-hfbbhcccccchccccccccchbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbjkjbbdh
-hhbhiiiiiiiiiiiiiiiiiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhb..
-hhbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhba.
-hhbhnjnjnnnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhba.
-njbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhba.
-njb..........................................................................ba.
-hhb..........................................................................ba.
-hmb..........................................................................ba.
-hhb..........................................................................b..
-hhb..........................................................................ba.
-hhb..........................................................................ba.
-hhb..........................................................................ba.
-hhb..........................................................................ba.
-hhb..........................................................................b..
-hhb..........................................................................ba.
-hhb..........................................................................b..
-hhb..........................................................................ba.
-hhb..........................................................................ba.
-hhb..........................................................................b..
-hhbhllhlllhllhlllllhllhlhllllllhlllhllhllllhllhlllllhllllhlllllhlllhlllllhhhhb..
-hhbhllllhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhb..
-hhbhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhb..
-hhbhgeeeeegeeeeeeghjnjjjjjjjjjhjnnnjjjjjjjjhhdhdhdddddhhddddddhdddddhhhhhhhhhb..
-hjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbhdhdhhdhdhddddhbbhh
+ghbbgccccccgcccccccccgbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbijibbdg
+ggbghhhhhhhhhhhhhhhhhhhhgggggggggggggggggggggggggggggggggggggggggggggggggggggb..
+ggbggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggba.
+ggbgmimimmmmgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggba.
+mibggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggba.
+mib..........................................................................ba.
+ggb..........................................................................ba.
+glb..........................................................................ba.
+ggb..........................................................................b..
+ggb..........................................................................ba.
+ggb..........................................................................ba.
+ggb..........................................................................ba.
+ggb..........................................................................ba.
+ggb..........................................................................b..
+ggb..........................................................................ba.
+ggb..........................................................................b..
+ggb..........................................................................ba.
+ggb..........................................................................ba.
+ggb..........................................................................b..
+ggbgkkgkkkgkkgkkkkkgkkgkgkkkkkkgkkkgkkgkkkkgkkgkkkkkgkkkkgkkkkkgkkkgkkkkkggggb..
+ggbgkkkkgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggb..
+ggbggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggb..
+ggbgfeeeeefeeeeeefgimiiiiiiiiigimmmiiiiiiiiggdgdgdddddggddddddgdddddgggggggggb..
+gibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbgdgdggdgdgddddgbbgg
 
 a #56586d
 b blue on panel
 c blue on panel bold
 d dim on panel
 e ink on blue bold
-f mauve on panel bold
-g on blue
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l yellow on panel
-m yellow on panel bold
-n yellow on surface bold
+f on blue
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k yellow on panel
+l yellow on panel bold
+m yellow on surface bold

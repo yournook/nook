@@ -1,4 +1,4 @@
- nook app  ? help                                nothing needs you  1/4 running
+ app                                          nothing needs you  1 of 4 running
  Working 1
  ▌⠋ 36  Rework the settings page          the agent works                    3m
  Ready 7
@@ -23,9 +23,9 @@
 
   space keys   enter open   i talk…   s stop   X close PR   n new   o task
 --- looks
-ihhhhijjjikmkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiieeeeeeeieeeeeieeeiieeeieeeeeeei
+hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhheeeeeeeheeeeeheeehheheeheheeeeeeeh
 .aaaaaaa.d......................................................................
-kbckffkkllllllklllkllllllllkllllkkkkkkkkkkfffkfffffkfffffkkkkkkkkkkkkkkkkkkkkffk
+jbcjffjjkkkkkkjkkkjkkkkkkkkjkkkkjjjjjjjjjjfffjfffffjfffffjjjjjjjjjjjjjjjjjjjjffj
 .ggggg.d........................................................................
 ..g.dd....................................ddd.ddddd.dddddddd.d.dddddd.ddddd.ddd.
 ..g.dd....................................d.dddddd.ddddddd.ddddd.dd.ddddddd.ddd.
@@ -46,7 +46,7 @@ kbckffkkllllllklllkllllllllkllllkkkkkkkkkkfffkfffffkfffffkkkkkkkkkkkkkkkkkkkkffk
 ................................................................................
 ................................................................................
 ................................................................................
-ikmmmmmkkkkkkikmmmmmkkkkkkikmkkkkkkkikmkkkkkkikmkkkkkkkkkkikmkkkkkikmkkkkkkiiiii
+hjllllljjjjjjhjllllljjjjjjhjljjjjjjjhjljjjjjjhjljjjjjjjjjjhjljjjjjhjljjjjjjhhhhh
 
 a blue bold
 b blue on surface
@@ -55,9 +55,8 @@ d dim
 e dim on panel
 f dim on surface
 g green bold
-h mauve on panel bold
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m yellow on surface bold
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l yellow on surface bold

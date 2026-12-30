@@ -1,4 +1,4 @@
- nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
+ app                                                                                         6 need you  4 of 4 running
 ╭─ sign in to private ───────────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮
 │The code is not valid.                                                                                                │
 │                                                                                                                      │
@@ -33,8 +33,8 @@
   + add a project    │
   space keys   enter open   a approve   r reject      claude default  ! limit until 11:41   codex  30% 2h10m   12% 4d3h
 --- looks
-hgggghiiihjojjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhleleeeeleeelhdddhdddddddhhdhddddddhhdhddddddh
-aahbbbbhbbhbbhbbbbbbbhaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaajkjaa
+ghhhggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggkekeeeekeeekgdgddgdgdddddddg
+aagbbbbgbbgbbgbbbbbbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaa
 a......................................................................................................................a
 a......................................................................................................................a
 a......................................................................................................................a
@@ -62,11 +62,11 @@ a...............................................................................
 a......................................................................................................................a
 a......................................................................................................................a
 a......................................................................................................................a
-ammmmmmhmmmmhmmmmmhmmmmmhmmmmhmmmmhmmmmmmhmmhmmhmmmmmhmmhmmhmmmhmmmmmmmmhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha
-ajooojjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha
+allllllgllllglllllglllllgllllgllllgllllllgllgllglllllgllgllglllgllllllllggggggggggggggggggggggggggggggggggggggggggggggga
+ainnniiiiiigggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ..c.ccc.c.ccccccc....f..................................................................................................
-hjooooojjjjjjhjooooojjjjjjhjojjjjjjjjjhjojjjjjjjjhhhhhddddddhdddddddhhnhnnnnnhnnnnnhnnnnnhhhdddddhhdddhdddddhhhdddhddddh
+ginnnnniiiiiiginnnnniiiiiiginiiiiiiiiiginiiiiiiiigggggddddddgdddddddggmgmmmmmgmmmmmgmmmmmgggdddddggdddgdddddgggdddgddddg
 
 a blue on panel
 b blue on panel bold
@@ -74,12 +74,11 @@ c dim
 d dim on panel
 e ink on yellow bold
 f line
-g mauve on panel bold
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l on yellow
-m red on panel bold
-n yellow on panel bold
-o yellow on surface bold
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k on yellow
+l red on panel bold
+m yellow on panel bold
+n yellow on surface bold

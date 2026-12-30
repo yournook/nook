@@ -1,4 +1,4 @@
- n╭─ Check task 12 as its branch is now? ──────────────────────────────── ✕ ─╮g
+ a╭─ Check task 12 as its branch is now? ──────────────────────────────── ✕ ─╮g
  N│ Task number 12                                                           │
  ▌│                                                                          │m
   │ By you:                                                                  │
@@ -23,43 +23,42 @@
   ╰──────────────────────────────────────────────────────────────────────────╯
   space keys   enter open   t resume   i talk…   T retry   c recheck   D drop
 --- looks
-hfaahbbbbbhbbbbhbbhbbhbbbhbbbbbbhbbhbbbbhaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaajkjaach
-.nahiiiihiiiiiihiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-jmahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhadj
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahlllhllhlllhllllllhllllllllhllhlllhllllhlllllhlllllhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhlllllllhlllhllllhllhlllllhllhlllhllllhlllllhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhlllllllhllllhlllhllllhllllhllhlllllhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhlllllllhllllhlllhllllhllhlllhlllllhlllllhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhlllhlllllhllllhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahcchcccccccchcchchccccccccchcccchcccccchcccchccchccccchccchccccchhhhhhhhhha..
-..ahlllhllllllllllhllhlllhlllllhllllllhllllllhlllllllllllllhlllllllllhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahgeeeeegeeeeeeeghjooojjjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+ghaagbbbbbgbbbbgbbgbbgbbbgbbbbbbgbbgbbbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaacg
+.maghhhhghhhhhhghhggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+ilaggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggadi
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agkkkgkkgkkkgkkkkkkgkkkkkkkkgkkgkkkgkkkkgkkkkkgkkkkkggggggggggggggggggggggga..
+..agggkkkkkkkgkkkgkkkkgkkgkkkkkgkkgkkkgkkkkgkkkkkgggggggggggggggggggggggggggga..
+..agggkkkkkkkgkkkkgkkkgkkkkgkkkkgkkgkkkkkgggggggggggggggggggggggggggggggggggga..
+..agggkkkkkkkgkkkkgkkkgkkkkgkkgkkkgkkkkkgkkkkkggggggggggggggggggggggggggggggga..
+..agggkkkgkkkkkgkkkkggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agccgccccccccgccgcgcccccccccgccccgccccccgccccgcccgcccccgcccgcccccgggggggggga..
+..agkkkgkkkkkkkkkkgkkgkkkgkkkkkgkkkkkkgkkkkkkgkkkkkkkkkkkkkgkkkkkkkkkgggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agfeeeeefeeeeeeefginnniiiiiiiiggggggggggggggggggggggggggggggggggggggggggggga..
 ..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..
-hjooooojjjjjjhjooooojjjjjjhjojjjjjjjjhjojjjjjjjhjojjjjjjjhjojjjjjjjjjhjojjjjjjhh
+ginnnnniiiiiiginnnnniiiiiiginiiiiiiiiginiiiiiiiginiiiiiiiginiiiiiiiiiginiiiiiigg
 
 a blue on panel
 b blue on panel bold
 c dim on panel
 d dim on surface
 e ink on blue bold
-f mauve on panel bold
-g on blue
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l red on panel
-m red on surface
-n yellow bold
-o yellow on surface bold
+f on blue
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k red on panel
+l red on surface
+m yellow bold
+n yellow on surface bold

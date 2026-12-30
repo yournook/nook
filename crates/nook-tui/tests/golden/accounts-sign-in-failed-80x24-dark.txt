@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
 ╭─ sign in to private ───────────────────────────────────────────────────── ✕ ─╮
 │The code is not valid.                                                        │
 │                                                                              │
@@ -23,8 +23,8 @@
 
   space keys   enter open   a approve             claude default  ! limit 3h41m
 --- looks
-feeeefgggfhmhhhhhhfffffffffffffffffjdjddddjdddjfcccfcccccccffcfccccccffcfccccccf
-aafbbbbfbbfbbfbbbbbbbfaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaahihaa
+efffeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeididdddidddiececcececcccccce
+aaebbbbebbebbebbbbbbbeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaghgaa
 a..............................................................................a
 a..............................................................................a
 a..............................................................................a
@@ -42,22 +42,21 @@ a..............................................................................a
 a..............................................................................a
 a..............................................................................a
 a..............................................................................a
-akkkkkkfkkkkfkkkkkfkkkkkfkkkkfkkkkfkkkkkkfkkfkkfkkkkkfkkfkkfkkkfkkkkkkkkfffffffa
-ahmmmhhhhhhffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa
+ajjjjjjejjjjejjjjjejjjjjejjjjejjjjejjjjjjejjejjejjjjjejjejjejjjejjjjjjjjeeeeeeea
+aglllggggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeea
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ................................................................................
-fhmmmmmhhhhhhfhmmmmmhhhhhhfhmhhhhhhhhhffffffffffffccccccfcccccccfflflllllflllllf
+eglllllggggggeglllllggggggeglgggggggggeeeeeeeeeeeecccccceccccccceekekkkkkekkkkke
 
 a blue on panel
 b blue on panel bold
 c dim on panel
 d ink on yellow bold
-e mauve on panel bold
-f on panel
-g on panel bold
-h on surface
-i on surface bold
-j on yellow
-k red on panel bold
-l yellow on panel bold
-m yellow on surface bold
+e on panel
+f on panel bold
+g on surface
+h on surface bold
+i on yellow
+j red on panel bold
+k yellow on panel bold
+l yellow on surface bold

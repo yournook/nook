@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
  Needs you 6
  ▌? 18  Add rate limiting to the login e… Specs are approved by humans +4   12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
@@ -23,21 +23,21 @@
 
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
-nllllnooonpxppppppnnnnnnnnnnnnnnnnnrkrkkkkrkkkrngggngggggggnngnggggggnngnggggggn
-.vvvvv.vvv.e....................................................................
-pwxphhppqqqpqqqqpqqqqqqqqpqqpqqqpqqqqqpqqpwwwwwpwwwpwwwwwwwwpwwpwwwwwwpwwppphhhp
-..v.ee..dddddddddd.ddd.ddd.dddddd.dddd.dd.uuuuu.uuuuuu.uuuuuuu.uuuu.uuuu.uu.eee.
-..v.ee..ddd.ddd.ddddd.dddd.ddd.dddddd.ddd.uuu.uuuu.uuuuuuu.uuuuuuu...........ee.
-..v.ee..dddddd.dddddddd.ddddd.ddddddddd...uuuu.uuuuu.uuuuuuu.uuuu............ee.
-..t.ee..dddddd.ddd.dddddddd.dddd.dd.ddd...sssss.ssss.ssss.sss...............eee.
-..bbncccccnccccnccnccccccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbbe.
-.abnooonoooonoooooooonoonooonooooonoooooooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-.fbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
-..bnmjjjjjmjjjjjjjmnpxxxppppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
+mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmgmggmgmgggggggm
+.uuuuu.uuu.e....................................................................
+ovwohhoopppoppppoppppppppoppopppopppppoppovvvvvovvvovvvvvvvvovvovvvvvvovvooohhho
+..u.ee..dddddddddd.ddd.ddd.dddddd.dddd.dd.ttttt.tttttt.ttttttt.tttt.tttt.tt.eee.
+..u.ee..ddd.ddd.ddddd.dddd.ddd.dddddd.ddd.ttt.tttt.ttttttt.ttttttt...........ee.
+..u.ee..dddddd.dddddddd.ddddd.ddddddddd...tttt.ttttt.ttttttt.tttt............ee.
+..s.ee..dddddd.ddd.dddddddd.dddd.dd.ddd...rrrrr.rrrr.rrrr.rrr...............eee.
+..bbmcccccmccccmccmccccccmbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbopobbe.
+.abmnnnmnnnnmnnnnnnnnmnnmnnnmnnnnnmnnnnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+.fbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmljjjjjljjjjjjjlmowwwoooooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 .ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ..i.ee....................................eeeee.eeeee.eeeeee.................ee.
 ..i.ee....................................eeeee.eeeee.eeeeee.................ee.
@@ -46,7 +46,7 @@ pwxphhppqqqpqqqqpqqqqqqqqpqqpqqqpqqqqqpqqpwwwwwpwwwpwwwwwwwwpwwpwwwwwwpwwppphhhp
 ................................................................................
 ................................................................................
 ................................................................................
-npxxxxxppppppnpxxxxxppppppnpxpppppppppnpxppppppppnpxpppppppnpxppppppppnnnnnnnnnn
+mowwwwwoooooomowwwwwoooooomowooooooooomowoooooooomowooooooomowoooooooommmmmmmmmm
 
 a blue bold
 b blue on panel
@@ -59,16 +59,15 @@ h dim on surface
 i green bold
 j ink on blue bold
 k ink on yellow bold
-l mauve on panel bold
-m on blue
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r on yellow
-s red
-t red bold
-u yellow
-v yellow bold
-w yellow on surface
-x yellow on surface bold
+l on blue
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r red
+s red bold
+t yellow
+u yellow bold
+v yellow on surface
+w yellow on surface bold

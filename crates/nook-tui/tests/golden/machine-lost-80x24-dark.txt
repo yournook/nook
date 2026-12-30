@@ -1,4 +1,4 @@
- nook on build ! · app         6 need you  ●+2 elsewhere  4/4 running  1 queued
+ on build ! · app                     6 need you  ●+2 elsewhere  4 of 4 running
  No connection to build, trying again: ssh: connect to host build port 22: Oper…
  Needs you 6
  ▌? 18  Add rate limiting to the login e… Specs are approved by humans +4   12m
@@ -23,15 +23,15 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-kjjjjkffkrrrrrkrkfklllkkkkkkkkoioiiiioiiiokuuukuuuuuuuuukkfffkfffffffkkfkffffffk
-.qq.qqqqqqqqqq.qq.qqqqqq.qqqqqq.qqqqqq.qqqq.qqqqqqq.qq.qqqq.qqqqq.qqqq.qqq.qqqqq
-.ttttt.ttt.d....................................................................
-mvwmggmmnnnmnnnnmnnnnnnnnmnnmnnnmnnnnnmnnmvvvvvmvvvmvvvvvvvvmvvmvvvvvvmvvmmmgggm
-..t.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.sssss.ssssss.sssssss.ssss.ssss.ss.ddd.
-..t.dd..bbb.bbb.bbbbb.bbbb.bbb.bbbbbb.bbb.sss.ssss.sssssss.sssssss...........dd.
-..t.dd..bbbbbb.bbbbbbbb.bbbbb.bbbbbbbbb...ssss.sssss.sssssss.ssss............dd.
-..q.dd..bbbbbb.bbb.bbbbbbbb.bbbb.bb.bbb...ppppp.pppp.pppp.ppp...............ddd.
-..q.dd..bbbb.bbbbb.bbbbbbb.bb.b.bbbbbbbbb.pppppp.pppp.pppp.p.................dd.
+jffjqqqqqjqjfjkkkjjjjjjjjjjjjjjjjjjjjniniiiiniiinjtttjtttttttttjjfjffjfjfffffffj
+.pp.pppppppppp.pp.pppppp.pppppp.pppppp.pppp.ppppppp.pp.pppp.ppppp.pppp.ppp.ppppp
+.sssss.sss.d....................................................................
+luvlggllmmmlmmmmlmmmmmmmmlmmlmmmlmmmmmlmmluuuuuluuuluuuuuuuuluuluuuuuuluulllgggl
+..s.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.rrrrr.rrrrrr.rrrrrrr.rrrr.rrrr.rr.ddd.
+..s.dd..bbb.bbb.bbbbb.bbbb.bbb.bbbbbb.bbb.rrr.rrrr.rrrrrrr.rrrrrrr...........dd.
+..s.dd..bbbbbb.bbbbbbbb.bbbbb.bbbbbbbbb...rrrr.rrrrr.rrrrrrr.rrrr............dd.
+..p.dd..bbbbbb.bbb.bbbbbbbb.bbbb.bb.bbb...ooooo.oooo.oooo.ooo...............ddd.
+..p.dd..bbbb.bbbbb.bbbbbbb.bb.b.bbbbbbbbb.oooooo.oooo.oooo.o.................dd.
 .aaaaaaa.d......................................................................
 ..a.dd....................................ddddd..............................dd.
 ..a.dd....................................ddd.ddddd.ddddd...................ddd.
@@ -46,7 +46,7 @@ mvwmggmmnnnmnnnnmnnnnnnnnmnnmnnnmnnnnnmnnmvvvvvmvvvmvvvvvvvvmvvmvvvvvvmvvmmmgggm
 ................................................................................
 ................................................................................
 ................................................................................
-kmwwwwwmmmmmmkmwwwwwmmmmmmkmwmmmmmmmkmwmmmmmkmwmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkk
+jlvvvvvlllllljlvvvvvlllllljlvllllllljlvllllljlvlllllljjjjjjjjjjjjjjjjjjjjjjjjjjj
 
 a blue bold
 b bold
@@ -57,17 +57,16 @@ f dim on panel
 g dim on surface
 h green bold
 i ink on yellow bold
-j mauve on panel bold
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r red on panel bold
-s yellow
-t yellow bold
-u yellow on panel bold
-v yellow on surface
-w yellow on surface bold
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q red on panel bold
+r yellow
+s yellow bold
+t yellow on panel bold
+u yellow on surface
+v yellow on surface bold

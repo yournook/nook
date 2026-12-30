@@ -1,4 +1,4 @@
- nook app          nothing needs you  0/4 running  1 queued
+ app                      nothing needs you  0 of 4 running
  Queued 1
  ▌! 1   Sort the search results resumes at 11:01         1m
 
@@ -23,22 +23,22 @@
 
   space keys   enter open   i talk…    claude  ! limit 3h0m
 --- looks
-gffffghhhggggggggggcccccccgcccccgcccggcccgcccccccggcgccccccg
+fgggffffffffffffffffffffffcccccccfcccccfcccffcfccfcfcccccccf
 .bbbbbb.a...................................................
-jnojdjjjkkkkjkkkjkkkkkkjkkkkkkkjdddddddjddjdddddjjjjjjjjjddj
+imnidiiijjjjijjjijjjjjjijjjjjjjidddddddiddidddddiiiiiiiiiddi
 ............................................................
 ............................................................
 ............................................................
 ............................................................
-..llgmmmmgmmmmgmgmmmmgmmmmmmmmmgllllllllllllllllllllljkjll..
-..lghhhhghhhghhhhhhghhhhhhhggggggggggggggggggggggggggggggl..
-..lggggggggggggggggggggggggggggggggggggggggggggggggggggggl..
-..lggggggggggggggggggggggggggggggggggggggggggggggggggggggl..
-..lggggggggggggggggggggggggggggggggggggggggggggggggggggggl..
-..lggggggggggggggggggggggggggggggggggggggggggggggggggggggl..
-..lggggggggggggggggggggggggggggggggggggggggggggggggggggggl..
-..lgieeeeeieeieeeieeeeeeigjqqqjjjjjjjjgggggggggggggggggggl..
-..llllllllllllllllllllllllllllllllllllllllllllllllllllllll..
+..kkfllllfllllflfllllflllllllllfkkkkkkkkkkkkkkkkkkkkkijikk..
+..kfggggfgggfggggggfgggggggffffffffffffffffffffffffffffffk..
+..kffffffffffffffffffffffffffffffffffffffffffffffffffffffk..
+..kffffffffffffffffffffffffffffffffffffffffffffffffffffffk..
+..kffffffffffffffffffffffffffffffffffffffffffffffffffffffk..
+..kffffffffffffffffffffffffffffffffffffffffffffffffffffffk..
+..kffffffffffffffffffffffffffffffffffffffffffffffffffffffk..
+..kfheeeeeheeheeeheeeeeehfipppiiiiiiiifffffffffffffffffffk..
+..kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk..
 ............................................................
 ............................................................
 ............................................................
@@ -46,22 +46,21 @@ jnojdjjjkkkkjkkkjkkkkkkjkkkkkkkjdddddddjddjdddddjjjjjjjjjddj
 ............................................................
 ............................................................
 ............................................................
-gjqqqqqjjjjjjgjqqqqqjjjjjjgjqjjjjjjjgggccccccggpgpppppgppppg
+fipppppiiiiiifipppppiiiiiifipiiiiiiifffccccccffofooooofoooof
 
 a dim
 b dim bold
 c dim on panel
 d dim on surface
 e ink on red bold
-f mauve on panel bold
-g on panel
-h on panel bold
-i on red
-j on surface
-k on surface bold
-l red on panel
-m red on panel bold
-n red on surface
-o red on surface bold
-p yellow on panel bold
-q yellow on surface bold
+f on panel
+g on panel bold
+h on red
+i on surface
+j on surface bold
+k red on panel
+l red on panel bold
+m red on surface
+n red on surface bold
+o yellow on panel bold
+p yellow on surface bold

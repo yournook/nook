@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
  ┏━ 1 of 6  Add rate limiting to the login e… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
  ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
@@ -23,56 +23,55 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
-nbbbbncccnoeoddddonnnnnnnnnnnnnnnnnpapaaaapaaapnkkknkkkkkkknnknkkkkkknnknkkkkkkn
-.yy.z.zz.z..zzz.zzzz.zzzzzzzz.zz.zzz.zzzzz.zz.yy.hhhh.hh.h.hhh.h.hhh.ytBtytutyy.
-oy.j.jjjjj.m.v.vvvvv.m.z.zzz.m.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.yo
-.yqAqAAAAAAAAAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqy.
-.yyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
-.yy.fffff..ffff.ffffff.......................................................yy.
-.ywwqxxxxxxqxxxxqxxqwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwtutwwy.
-.ywqrrrqrrrrqrrrrrrrrqrrqrrrqrrrrrqrrrrrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqwy.
-.ywqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqwy.
-.ywqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqwy.
-.ywqttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttqwy.
-.ywqttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttqwy.
-.ywqttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttqwy.
-.ywqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqwy.
-.ywqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqwy.
-.ywqslllllsllllllsqtBBBttttttttqqiiiiiiqiiiqiiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqwy.
-.ywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwy.
-.ym..........................................................................my.
-.ym..........................................................................my.
-.ymm.hhhh.y.ggggggggg.gggg.ggggggg........................mmmmmmm.hhh.hh.hh.mmy.
-.y............................................................................y.
-.yqqrrrrqqAqqqqqqqqqqAqqqqqqqqqtBBBBBttttttqtBtttttttqtBBBttttttqtBttttttqqqqqy.
-.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
-noeeeeeoddddonoeeeeeoddddonoeodddddddonoeoddddddonoeodddddonoeoddddddonnnnnnnnnn
+mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
+.xx.y.yy.y..yyy.yyyy.yyyyyyyy.yy.yyy.yyyyy.yy.xx.gggg.gg.g.ggg.g.ggg.xsAsxstsxx.
+nx.i.iiiii.l.u.uuuuu.l.y.yyy.l.g.gg...........ggggggg.gggg.ggg.gggg.gggg.gggg.xn
+.xpzpzzzzzzzzzppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppx.
+.xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+.xx.eeeee..eeee.eeeeee.......................................................xx.
+.xvvpwwwwwwpwwwwpwwpvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvstsvvx.
+.xvpqqqpqqqqpqqqqqqqqpqqpqqqpqqqqqpqqqqqqqqppppppppppppppppppppppppppppppppppvx.
+.xvppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppvx.
+.xvppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppvx.
+.xvpsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssspvx.
+.xvpsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssspvx.
+.xvpsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssspvx.
+.xvppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppvx.
+.xvppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppvx.
+.xvprkkkkkrkkkkkkrpsAAAsssssssspphhhhhhphhhphhhhpppppppppppppppppppppppppppppvx.
+.xvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvx.
+.xl..........................................................................lx.
+.xl..........................................................................lx.
+.xll.gggg.x.fffffffff.ffff.fffffff........................lllllll.ggg.gg.gg.llx.
+.x............................................................................x.
+.xppqqqqppzppppppppppzpppppppppsAAAAAsssssspsAssssssspsAAAsssssspsAsssssspppppx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndnccccccnmmmmmmmmmm
 
 a #191927 on #6b635b bold
-b #5b4e74 on #1c1c2b bold
-c #5b5e73 on #1c1c2b bold
-d #5b5e73 on #252536
-e #6b635b on #252536 bold
-f blue bold
-g bold
-h dim
-i dim on panel
-j green
-k hover on #1c1c2b
-l ink on red bold
-m line
-n on #1c1c2b
-o on #252536
-p on #6b635b
-q on panel
-r on panel bold
-s on red
-t on surface
-u on surface bold
-v red bold
-w red on panel
-x red on panel bold
-y yellow
-z yellow bold
-A yellow on panel bold
-B yellow on surface bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on panel
+i green
+j hover on #1c1c2b
+k ink on red bold
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on panel
+q on panel bold
+r on red
+s on surface
+t on surface bold
+u red bold
+v red on panel
+w red on panel bold
+x yellow
+y yellow bold
+z yellow on panel bold
+A yellow on surface bold

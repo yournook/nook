@@ -1,4 +1,4 @@
- nook app  ? help                   5 need you  4/4 running  1 queued  3 closed
+ app                                                 5 need you  4 of 4 running
  ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                               m merges it ┃
  ┃╭─ Merge pull request #40? ──────────────────────────────────────────── ✕ ─╮┃
@@ -23,54 +23,53 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   m merge   i talk…   X close PR   D drop   t resume
 --- looks
-rddddrbbbrqeqaaaaqrrrrrrrrrrrrrrrrrpfpffffpfffprcccrcccccccrrcrccccccrrcrccccccr
-.ii.j..jjjjjj.jjjjjjjj.jjjjj.jjjjjjjjj.iiiiiiiiii.gggg.gg.g.ggg.g.gg.iwzwiwxwii.
-.i.i.iiiii.o.i.iiiii.o.g.ggg.o.i.ii...............................g.gggggg.gg.i.
-.ikkulllllullllulllllllullllukkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkwxwkki.
-.ikuvvvuvvvuvvvuvvvvvvuvvuvvvuvvvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikuvuvvvvvuvvvvvvuvvuvvvvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-qikuyyyuuuuusmmmmmmsuwwwwwwwwwwwwwwuwwwwwwwwuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuukiq
-.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikutnnnnntnnnnntuwzzzwwwwwwwwuuhuhuhhhhhhhuhhhuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
-.ikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkki.
-.i............................................................................i.
-.iuwzzzzzwwwwwwuwzwwwwwwwuwzzzwwwwwwuwzwwwwwwwuwzwwwwwwuwzwwwwwwwwwwuhuhuhhhhui.
-.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
-rqeeeeeqaaaaqrqeeeeeqaaaaqrqeqaaaaaqrqeqaaaaaqrqeqaaaaaqaaqrqeqaaaaqrqeqaaaaaaqr
+qbbbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqoeoeeeeoeeeoqcqccqcqcccccccq
+.hh.i..iiiiii.iiiiiiii.iiiii.iiiiiiiii.hhhhhhhhhh.ffff.ff.f.fff.f.ff.hvyvhvwvhh.
+.h.h.hhhhh.n.h.hhhhh.n.f.fff.n.h.hh...............................f.ffffff.ff.h.
+.hjjtkkkkktkkkktkkkkkkktkkkktjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjvwvjjh.
+.hjtuuutuuutuuutuuuuuutuutuuutuuuuuutttttttttttttttttttttttttttttttttttttttttjh.
+.hjttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttjh.
+.hjttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttjh.
+.hjttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttjh.
+.hjttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttjh.
+.hjttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttjh.
+.hjttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttjh.
+.hjtutuuuuutuuuuuutuutuuuuuuuttttttttttttttttttttttttttttttttttttttttttttttttjh.
+.hjttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttjh.
+.hjttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttjh.
+.hjttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttjh.
+phjtxxxtttttrllllllrtvvvvvvvvvvvvvvtvvvvvvvvtttttttttttttttttttttttttttttttttjhp
+.hjttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttjh.
+.hjttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttjh.
+.hjtsmmmmmsmmmmmstvyyyvvvvvvvvttgtgtgggggggtgggttttttttttttttttttttttttttttttjh.
+.hjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjh.
+.h............................................................................h.
+.htvyyyyyvvvvvvtvyvvvvvvvtvyyyvvvvvvtvyvvvvvvvtvyvvvvvvtvyvvvvvvvvvvtgtgtggggth.
+.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+qpdddddpaaaapqpdddddpaaaapqpdpaaaaapqpdpaaaaapqpdpaaaaapaapqpdpaaaapqpdpaaaaaapq
 
 a #b0b3be on #e3e5ec
 b #b0b3be on #eceef3 bold
 c #c1c4ce on #eceef3
-d #c6adea on #eceef3 bold
-e #cdbc9f on #e3e5ec bold
-f #f5f6f9 on #cdbc9f bold
-g dim
-h dim on panel
-i green
-j green bold
-k green on panel
-l green on panel bold
-m ink on blue bold
-n ink on green bold
-o line
-p on #cdbc9f
-q on #e3e5ec
-r on #eceef3
-s on blue
-t on green
-u on panel
-v on panel bold
-w on surface
-x on surface bold
-y yellow on panel bold
-z yellow on surface bold
+d #cdbc9f on #e3e5ec bold
+e #f5f6f9 on #cdbc9f bold
+f dim
+g dim on panel
+h green
+i green bold
+j green on panel
+k green on panel bold
+l ink on blue bold
+m ink on green bold
+n line
+o on #cdbc9f
+p on #e3e5ec
+q on #eceef3
+r on blue
+s on green
+t on panel
+u on panel bold
+v on surface
+w on surface bold
+x yellow on panel bold
+y yellow on surface bold

@@ -1,4 +1,4 @@
- n╭─ Resume task 1? ───────────────────────────────────────────────────── ✕ ─╮g
+ a╭─ Resume task 1? ───────────────────────────────────────────────────── ✕ ─╮g
  N│ Task number 1                                                            │
  ▌│                                                                          │m
   │ The usage limit of default ends 11:00, and a resume before that stops    │
@@ -23,43 +23,42 @@
   │  enter resume   esc cancel   ctrl+j new line                             │
   ╰──────────────────────────────────────────────────────────────────────────╯h
 --- looks
-hfaahbbbbbbhbbbbhbbhaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaajkjaach
-.mahiiiihiiiiiihihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-jlahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhadj
-..ahnnnhnnnnnhnnnnnhnnhnnnnnnnhnnnnhnnnnnnhnnnhnhnnnnnnhnnnnnnhnnnnhnnnnnhhhha..
-..ahnnnnnnhnhnnnhnnnnnnnnnnnnhnnnnhnnnnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahcchccccchccccchcccchcchcchcchcccchccccchcchcccccccchhhhhhhhhhhhhhhhhhhhhha..
-..ahcccchcccchcchcccccchchccchcccccccccccchcccccccchhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
-..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
-..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
-..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
-..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
-..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahccccchhhhhhhhhhhccchccchcccccccccccchhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-..ahgeeeeegeeeeeeghjooojjjjjjjjhhcccccchccchcccchhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
-hjaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaach
+ghaagbbbbbbgbbbbgbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaacg
+.laghhhhghhhhhhghgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+ikaggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggadi
+..agmmmgmmmmmgmmmmmgmmgmmmmmmmgmmmmgmmmmmmgmmmgmgmmmmmmgmmmmmmgmmmmgmmmmmgggga..
+..agmmmmmmgmgmmmgmmmmmmmmmmmmgmmmmgmmmmmggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agccgcccccgcccccgccccgccgccgccgccccgcccccgccgccccccccgggggggggggggggggggggga..
+..agccccgccccgccgccccccgcgcccgccccccccccccgccccccccgggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga..
+..agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga..
+..agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga..
+..agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga..
+..agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga..
+..agiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agcccccgggggggggggcccgcccgccccccccccccggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agfeeeeefeeeeeefginnniiiiiiiiggccccccgcccgccccggggggggggggggggggggggggggggga..
+giaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacg
 
 a blue on panel
 b blue on panel bold
 c dim on panel
 d dim on surface
 e ink on blue bold
-f mauve on panel bold
-g on blue
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l red on surface
-m yellow bold
-n yellow on panel bold
-o yellow on surface bold
+f on blue
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k red on surface
+l yellow bold
+m yellow on panel bold
+n yellow on surface bold

@@ -1,19 +1,19 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ Queued      Waits for a slot or other tasks.    │m
   │ The projects           │ Working     It runs. "quiet 4m": no output.     │m
   │ Groups of projects     │ Needs you   Waits for you to decide or answer.  │h
   │ The steps of a task    │ Ready       Passed. Its pull request is left.   │h
-  │ Gates                  │ closed      Merged, cleaned, or dropped.        │m
-  │ Approve, reject, drop  │ 4/4 running Slots in use, of all slots.         │h
- W│ Talking to the agent   │ before      The chosen task needs this one.     │
-  │ Talking to the lead    │ after       This one needs the chosen task.     │s
-  │ GitHub                 │                                                 │m
-  │ Issues                 │ tab         The next task that needs you.       │m
-  │ Agents                 │ shift+tab   The one before.                     │m
- Q│ Keys                   │ v           Lists the closed tasks.             │
-  │                        │ n           Starts a new task.                  │m
- R│                        │ claude -    The usage of your plan is unknown.  │
+  │ Gates                  │ 4 of 4      Slots in use, of all slots.         │m
+  │ Approve, reject, drop  │ before      The chosen task needs this one.     │h
+ W│ Talking to the agent   │ after       This one needs the chosen task.     │
+  │ Talking to the lead    │                                                 │s
+  │ GitHub                 │ tab         The next task that needs you.       │m
+  │ Issues                 │ shift+tab   The one before.                     │m
+  │ Agents                 │ v           Merged, cleaned, or dropped tasks.  │m
+ Q│ Keys                   │ n           Starts a new task.                  │
+  │                        │ claude -    The usage of your plan is unknown.  │m
+ R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/board.md                           │
@@ -23,30 +23,30 @@
 
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
-rpppprsssrtzttttttrrrrrrrrrrrrrrrrrvnvnnnnvnnnvrhhhrhhhhhhhrrhrhhhhhhrrhrhhhhhhr
-.wbbrccccrbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbtutbb..
-tybteeeteeeeeeetttttttttttroriiiiiirrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbjt
-..brrrrrrrrrrrrrrrrrrrrrrrrorcccccccrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
-..brrrrrrrrrrrrrrrrrrrrrrrrorxxxxxrxxxrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
-..brrrrrrrrrrrrrrrrrrrrrrrrorlllllrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
-..brrrrrrrrrrrrrrrrrrrrrrrroriiiiiirrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
-..brrrrrrrrrrrrrrrrrrrrrrrroriiiriiiiiiirrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
-.abrrrrrrrrrrrrrrrrrrrrrrrrorccccccrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrb..
-..brrrrrrrrrrrrrrrrrrrrrrrrorcccccrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
-..brrrrrrrrrrrrrrrrrrrrrrrrorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
-..brrrrrrrrrrrrrrrrrrrrrrrrorxxxrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
-..brrrrrrrrrrrrrrrrrrrrrrrrorxxxxxxxxxrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
-.gbrrrrrrrrrrrrrrrrrrrrrrrrorxrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrb..
-..brrrrrrrrrrrrrrrrrrrrrrrrorxrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
-.kbrrrrrrrrrrrrrrrrrrrrrrrrorxxxxxxrxrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrb..
-..brrrrrrrrrrrrrrrrrrrrrrrrorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbf.
-..brrrrrrrrrrrrrrrrrrrrrrrrordddddddddddddddddddddddddddddddddddddddddddddddrbf.
-..brrrrrrrrrrrrrrrrrrrrrrrrordddddddddddddddddddddrrrrrrrrrrrrrrrrrrrrrrrrrrrb..
-..brrrrrrrrrrrrrrrrrrrrrrrrorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrb..
-..brqmmmmmqmmmmqmmmmqrtzzztttttttrrhrhrrhhhhhrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrb..
+qrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqhqhhqhqhhhhhhhq
+.vbbqccccqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbstsbb..
+sxbseeeseeeeeeesssssssssssqoqiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbjs
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqcccccccqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqwwwwwqwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqlllllqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqiqiiqiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqccccccqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+.abqqqqqqqqqqqqqqqqqqqqqqqqoqcccccqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqwwwwwwwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+.gbqqqqqqqqqqqqqqqqqqqqqqqqoqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqwwwwwwqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+.kbqqqqqqqqqqqqqqqqqqqqqqqqoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqdddddddddddddddddddddddddddddddddddddddddddddddqbf.
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqdddddddddddddddddddddqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
+..bqqqqqqqqqqqqqqqqqqqqqqqqoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
+..bqpmmmmmpmmmmpmmmmpqsyyysssssssqqhqhqqhhhhhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ................................................................................
-rtzzzzzttttttrtzzzzzttttttrtztttttttttrtzttttttttrtztttttttrtzttttttttrrrrrrrrrr
+qsyyyyyssssssqsyyyyyssssssqsysssssssssqsyssssssssqsysssssssqsyssssssssqqqqqqqqqq
 
 a blue bold
 b blue on panel
@@ -63,14 +63,13 @@ l green on panel bold
 m ink on blue bold
 n ink on yellow bold
 o line on panel
-p mauve on panel bold
-q on blue
-r on panel
-s on panel bold
-t on surface
-u on surface bold
-v on yellow
-w yellow bold
-x yellow on panel bold
-y yellow on surface
-z yellow on surface bold
+p on blue
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u on yellow
+v yellow bold
+w yellow on panel bold
+x yellow on surface
+y yellow on surface bold

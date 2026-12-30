@@ -1,4 +1,4 @@
- nook app       6 need you  4/4 running  1 queued  3 closed
+ app                             6 need you  4 of 4 running
  N╭─ Open a pull request for task 11? ─────────────── ✕ ─╮
   │ push      nook/11 to yournook/app, 2 commits         │m
   │ into      main                                       │m
@@ -23,30 +23,30 @@
   ╰──────────────────────────────────────────────────────╯
   space keys   enter open   p pull request   i talk…
 --- looks
-nllllnooonnnnnnrkrkkkkrkkkrndddndddddddnndnddddddnndnddddddn
-.sggnhhhhnhnhhhhnhhhhhhhnhhhnhhhhnhhhngggggggggggggggpqpgg..
-..gnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngb.
-..gnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngb.
-..gnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngb.
-..gnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngb.
-..gnnndddndddndddnddddddnddndddndddddddnnnnnnnnnnnnnnnnnngb.
-..gnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngb.
-.agnnnddddndddnddddddddnddnddddnddddnnnnnnnnnnnnnnnnnnnnng..
-..gnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngb.
-..gnnndddddddnddndddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngb.
-..gnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngb.
-..gnnndnddddddndnddddddndnddddndnddddndnddddddddnnnnnnnnngb.
-.cgnnndndddddddddndddddddnddddddndnddddddnnnnnnnnnnnnnnnng..
-..gnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngb.
-.fgnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnng..
-pignppppppppppppppppppppppppppppppppppppppppppppppppppppngep
-..gnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnngb.
-..gnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnng..
-..gnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnng..
-..gnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnng..
-..gnmjjjjjmjjjjmjjjmjjjjmnptttppppppppnndddnddddnnnnnnnnng..
+mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmdmddmdmdddddddm
+.rggmhhhhmhmhhhhmhhhhhhhmhhhmhhhhmhhhmgggggggggggggggopogg..
+..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
+..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
+..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
+..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
+..gmmmdddmdddmdddmddddddmddmdddmdddddddmmmmmmmmmmmmmmmmmmgb.
+..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
+.agmmmddddmdddmddddddddmddmddddmddddmmmmmmmmmmmmmmmmmmmmmg..
+..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
+..gmmmdddddddmddmdddddmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
+..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
+..gmmmdmddddddmdmddddddmdmddddmdmddddmdmddddddddmmmmmmmmmgb.
+.cgmmmdmdddddddddmdddddddmddddddmdmddddddmmmmmmmmmmmmmmmmg..
+..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
+.fgmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
+oigmoooooooooooooooooooooooooooooooooooooooooooooooooooomgeo
+..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgb.
+..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
+..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
+..gmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmg..
+..gmljjjjjljjjjljjjljjjjlmosssoooooooommdddmddddmmmmmmmmmg..
 ..gggggggggggggggggggggggggggggggggggggggggggggggggggggggg..
-nptttttppppppnptttttppppppnptppppppppppppppnptpppppppnnnnnnn
+mosssssoooooomosssssoooooomosoooooooooooooomosooooooommmmmmm
 
 a blue bold
 b dim
@@ -59,12 +59,11 @@ h green on panel bold
 i green on surface
 j ink on green bold
 k ink on yellow bold
-l mauve on panel bold
-m on green
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r on yellow
-s yellow bold
-t yellow on surface bold
+l on green
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r yellow bold
+s yellow on surface bold

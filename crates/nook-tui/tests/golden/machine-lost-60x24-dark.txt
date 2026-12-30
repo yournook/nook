@@ -1,4 +1,4 @@
- nook on build ! · app            6 need you  ●+2 elsewhere
+ on build ! · app                 6 need you  ●+2 elsewhere
  No connection to build, trying again: ssh: connect to host…
  Needs you 6
  ▌? 18  Add rate limiting to t… Specs are approved … +4 12m
@@ -23,15 +23,15 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-kjjjjkffkrrrrrkrkfklllkkkkkkkkkkkoioiiiioiiiokuuukuuuuuuuuuk
-.qq.qqqqqqqqqq.qq.qqqqqq.qqqqqq.qqqqqq.qqqq.qqqqqqq.qq.qqqqq
-.ttttt.ttt.d................................................
-mvwmggmmnnnmnnnnmnnnnnnnnmnnmnnmvvvvvmvvvmvvvvvvvvmvmvvmgggm
-..t.dd..bbbbbbbbbb.bbb.bbb.bbbb.sssss.ssssss.sssssss.ss.ddd.
-..t.dd..bbb.bbb.bbbbb.bbbb.bbbb.sss.ssss.sssssss.ssssss..dd.
-..t.dd..bbbbbb.bbbbbbbb.bbbbb.b.ssss.sssss.sssssss.ssss..dd.
-..q.dd..bbbbbb.bbb.bbbbbbbb.bbb.ppppp.pppp.pppp.ppp.....ddd.
-..q.dd..bbbb.bbbbb.bbbbbbb.bb.b.pppppp.pppp.pppp.p.......dd.
+jffjqqqqqjqjfjkkkjjjjjjjjjjjjjjjjniniiiiniiinjtttjtttttttttj
+.pp.pppppppppp.pp.pppppp.pppppp.pppppp.pppp.ppppppp.pp.ppppp
+.sssss.sss.d................................................
+luvlggllmmmlmmmmlmmmmmmmmlmmlmmluuuuuluuuluuuuuuuululuulgggl
+..s.dd..bbbbbbbbbb.bbb.bbb.bbbb.rrrrr.rrrrrr.rrrrrrr.rr.ddd.
+..s.dd..bbb.bbb.bbbbb.bbbb.bbbb.rrr.rrrr.rrrrrrr.rrrrrr..dd.
+..s.dd..bbbbbb.bbbbbbbb.bbbbb.b.rrrr.rrrrr.rrrrrrr.rrrr..dd.
+..p.dd..bbbbbb.bbb.bbbbbbbb.bbb.ooooo.oooo.oooo.ooo.....ddd.
+..p.dd..bbbb.bbbbb.bbbbbbb.bb.b.oooooo.oooo.oooo.o.......dd.
 .aaaaaaa.d..................................................
 ..a.dd..........................ddddd....................dd.
 ..a.dd..........................ddd.ddddd.ddddd.........ddd.
@@ -46,7 +46,7 @@ mvwmggmmnnnmnnnnmnnnnnnnnmnnmnnmvvvvvmvvvmvvvvvvvvmvmvvmgggm
 ............................................................
 ............................................................
 ............................................................
-kmwwwwwmmmmmmkmwwwwwmmmmmmkmwmmmmmmmkmwmmmmmkmwmmmmmmkkkkkkk
+jlvvvvvlllllljlvvvvvlllllljlvllllllljlvllllljlvlllllljjjjjjj
 
 a blue bold
 b bold
@@ -57,17 +57,16 @@ f dim on panel
 g dim on surface
 h green bold
 i ink on yellow bold
-j mauve on panel bold
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r red on panel bold
-s yellow
-t yellow bold
-u yellow on panel bold
-v yellow on surface
-w yellow on surface bold
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q red on panel bold
+r yellow
+s yellow bold
+t yellow on panel bold
+u yellow on surface
+v yellow on surface bold

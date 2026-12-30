@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
                      │
   Projects           │ing to the login e… Specs are approved by humans +4   12m
   ╭─ Add a project ────────────────────────────────────────────────────── ✕ ─╮m
@@ -23,7 +23,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop   D remove   esc back
 --- looks
-ihhhhijjjikokkkkkkiiiiiiiiiiiiiiiiimgmggggmgggmifffifffffffiififfffffiififfffffi
+ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmififfififffffffi
 iiiiiiiiiiiiiiiiiiiiin..........................................................
 iihhhhhhhhiiiiiiiiiiinbbb.bb.bbb.bbbbb.bb.ccccc.ccc.cccccccc.cc.cccccc.cc...aaa.
 iiddieeeieieeeeeeeiddddddddddddddddddddddddddddddddddddddddddddddddddddddklkdda.

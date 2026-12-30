@@ -1,4 +1,4 @@
- nook on build · app      6 need you  4/4 running  1 queued
+ on build · app                  6 need you  4 of 4 running
   build              │
   Projects           │ing to t… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
@@ -23,7 +23,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   s stop
 --- looks
-onnnnoiiogggggoiopppooooosmsmmmmsmmmsoiiioiiiiiiiooioiiiiiio
+oiiogggggoiopppooooooooooooooooosmsmmmmsmmmsoioiioioiiiiiiio
 oogggggoooooooooooooot......................................
 oonnnnnnnnoooooooooootccc.cc.cc.eeeee.eee.eeeeeeee.e.ee.aaa.
 ooooooooooooooooooooot.ccc.cccc.eeeee.eeeeee.eeeeeee.ee.aaa.

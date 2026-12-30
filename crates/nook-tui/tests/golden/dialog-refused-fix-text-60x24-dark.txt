@@ -1,4 +1,4 @@
- nook app  ? help                   1 need you  0/4 running
+ app                             1 need you  0 of 4 running
  ┏╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮┓
  ┃│ Gate did not pass: test                              │┃
  ┃│                                                      │┃
@@ -23,49 +23,48 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   i talk…   t resume
 --- looks
-kbbbbkcccklelddddlkkkkkkkkkkkkkkkkkmamaaaamaaamkiiikiiiiiiik
-.sffogggoggggogggofffffffffffffffffffffffffffffffffffqrqffs.
-lsfoppppopppopppopppppoppppoooooooooooooooooooooooooooooofsl
-.sfoooooooooooooooooooooooooooooooooooooooooooooooooooooofs.
-.sfoooooooooooooooooooooooooooooooooooooooooooooooooooooofs.
-.sfoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqofs.
-.sfoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqofs.
-.sfoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqofs.
-.sfoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqofs.
-.sfoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqofs.
-.sfoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqofs.
-.sfoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqofs.
-.sfoooooooooooooooooooooooooooooooooooooooooooooooooooooofs.
-.sfooooooooonjjjjjjnoqqqqqqqoqqqqqqqooooooooooooooooooooofs.
-.sfoooooooooooooooooooooooooooooooooooooooooooooooooooooofs.
-.sfotttottttotttotttttttottotttttttottttttotttttottttottofs.
-.sfottttotttotttttottotttttttotttotttttotttttottottttottofs.
-.sfottottttottotttottttotttttottotttottttttttotttottttotofs.
-.sfotttttotttttttotttotttttottttottottotttttotttttttotttofs.
-.sfoottttttotttottotttttttotttooooooooooooooooooooooooooofs.
-.sfonjjjjjnjjjnoquuuqqqqqqqqoohhhhhhohhhohhhhoohhhohhhhoofs.
-.sffffffffffffffffffffffffffffffffffffffffffffffffffffffffs.
-.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
-kleeeeelddddlkleeeeelddddlkleldddlkleldddddlklelddddddlkkkkk
+jbbbjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
+.reenfffnffffnfffneeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeepqpeer.
+krenoooonooonooonooooonoooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnerk
+.rennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnner.
+.rennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnner.
+.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
+.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
+.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
+.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
+.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
+.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
+.renppppppppppppppppppppppppppppppppppppppppppppppppppppner.
+.rennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnner.
+.rennnnnnnnnmiiiiiimnpppppppnpppppppnnnnnnnnnnnnnnnnnnnnner.
+.rennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnner.
+.rensssnssssnsssnsssssssnssnsssssssnssssssnsssssnssssnssner.
+.renssssnsssnsssssnssnsssssssnsssnsssssnsssssnssnssssnssner.
+.renssnssssnssnsssnssssnsssssnssnsssnssssssssnsssnssssnsner.
+.rensssssnsssssssnsssnsssssnssssnssnssnsssssnsssssssnsssner.
+.rennssssssnsssnssnsssssssnsssnnnnnnnnnnnnnnnnnnnnnnnnnnner.
+.renmiiiiimiiimnptttppppppppnnggggggngggnggggnngggnggggnner.
+.reeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeer.
+.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
+jkdddddkcccckjkdddddkcccckjkdkccckjkdkccccckjkdkcccccckjjjjj
 
 a #191927 on #6b635b bold
-b #5b4e74 on #1c1c2b bold
-c #5b5e73 on #1c1c2b bold
-d #5b5e73 on #252536
-e #6b635b on #252536 bold
-f blue on panel
-g blue on panel bold
-h dim on panel
-i hover on #1c1c2b
-j ink on blue bold
-k on #1c1c2b
-l on #252536
-m on #6b635b
-n on blue
-o on panel
-p on panel bold
-q on surface
-r on surface bold
-s red
-t red on panel bold
-u yellow on surface bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue on panel
+f blue on panel bold
+g dim on panel
+h hover on #1c1c2b
+i ink on blue bold
+j on #1c1c2b
+k on #252536
+l on #6b635b
+m on blue
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r red
+s red on panel bold
+t yellow on surface bold

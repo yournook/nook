@@ -1,4 +1,4 @@
- nook app  ? help                   5 need you  4/4 running  1 queued  3 closed
+ app                                                 5 need you  4 of 4 running
  ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                               m merges it ┃
  ┃╭─ Merge pull request #40? ──────────────────────────────────────────── ✕ ─╮┃
@@ -23,30 +23,30 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   m merge   i talk…   X close PR   D drop   t resume
 --- looks
-sppppsooos.n.mmmm.ssssssssssssssssswkwkkkkwkkkwslllslllllllsslsllllllsslslllllls
-.cc.d..dddddd.dddddddd.ddddd.ddddddddd.cccccccccc.aaaa.aa.a.aaa.a.aa.cuhucuvucc.
+rooorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvkvkkkkvkkkvrlrllrlrlllllllr
+.cc.d..dddddd.dddddddd.ddddd.ddddddddd.cccccccccc.aaaa.aa.a.aaa.a.aa.cthtctutcc.
 .c.c.ccccc.m.c.ccccc.m.a.aaa.m.c.cc...............................a.aaaaaa.aa.c.
-.ceesfffffsffffsfffffffsffffseeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeuvueec.
-.cestttstttstttsttttttsttstttsttttttsssssssssssssssssssssssssssssssssssssssssec.
-.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
-.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
-.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
-.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
-.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
-.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
-.ceststttttsttttttsttstttttttssssssssssssssssssssssssssssssssssssssssssssssssec.
-.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
-.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
-.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
-.cesgggsssssqiiiiiiqsuuuuuuuuuuuuuusuuuuuuuusssssssssssssssssssssssssssssssssec.
-.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
-.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
-.cesrjjjjjrjjjjjrsuhhhuuuuuuuussbsbsbbbbbbbsbbbssssssssssssssssssssssssssssssec.
+.ceerfffffrffffrfffffffrffffreeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeetuteec.
+.cersssrsssrsssrssssssrssrsssrssssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cersrsssssrssssssrssrsssssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cergggrrrrrpiiiiiiprttttttttttttttrttttttttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cerrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
+.cerqjjjjjqjjjjjqrthhhttttttttrrbrbrbbbbbbbrbbbrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrec.
 .ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec.
 .c............................................................................c.
-.csuhhhhhuuuuuusuhuuuuuuusuhhhuuuuuusuhuuuuuuusuhuuuuuusuhuuuuuuuuuusbsbsbbbbsc.
+.crthhhhhttttttrthtttttttrthhhttttttrthtttttttrthttttttrthttttttttttrbrbrbbbbrc.
 .cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.
-s.nnnnn.mmmm.s.nnnnn.mmmm.s.n.mmmmm.s.n.mmmmm.s.n.mmmmm.mm.s.n.mmmm.s.n.mmmmmm.s
+r.nnnnn.mmmm.r.nnnnn.mmmm.r.n.mmmmm.r.n.mmmmm.r.n.mmmmm.mm.r.n.mmmm.r.n.mmmmmm.r
 
 a 103
 b 103 on 234
@@ -63,11 +63,10 @@ l 239 on 234
 m 241
 n 241 bold
 o 241 on 234 bold
-p 60 on 234 bold
-q on 111
-r on 151
-s on 234
-t on 234 bold
-u on 237
-v on 237 bold
-w on 241
+p on 111
+q on 151
+r on 234
+s on 234 bold
+t on 237
+u on 237 bold
+v on 241

@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
  Needs you 6
  ▌? 18╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮   12m
   ? 16│ Claude Code                                      updated 0s ago │1… 50m
@@ -23,30 +23,30 @@
 
   space keys   enter open   a approve   r reject    claude  ! limit until 11:41
 --- looks
-onnnnopppoqzqqqqqqoooooooooooooooooslsllllslllsohhhohhhhhhhoohohhhhhhoohohhhhhho
-.vvvvv.vvv.f....................................................................
-qyzqiibbocccccocccoccccccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbbqqqiiiq
-..v.ffboppppppoppppoooooooooooooooooooooooooooooooooooooohhhhhhhohhohhhobuu.fff.
-..v.ffboookooooooooooxoxxxxxoxxxxxoxxxxxoohhhhooohhhohhhhooooooooooooooob....ff.
-..v.ffboooooooooooooooooooooooowwwwwwwwwwwwwwoxoxxxxoohhhhhooooooooooooob....ff.
-..t.ffbooooooooooooooooooooooooooooooooommmmmooooooooohhhohhhhhooooooooob...fff.
-..t.ffboooooooooooooooooooooooommmmmmmmmmmmmmooooooooohhhohhhhhooooooooob....ff.
-.aaaaaboooooooooooooooooooooooohhhoooooooooooooooooooooooooooooooooooooob.......
-..a.ffbodqqqqqqqqqqqqzqzzzzqzzzzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqob....ff.
-..a.ffbooooohohhhohhohhhhhhhoooooooooooooooooooooooooooooooooooooooooooob...fff.
-..a.ffbooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob....ff.
-..e.ffbopppppoooooooooooooooooooooooooooooooooooooooooooohhhhhhhohhohhhob....ff.
-.gggggboookoooooooooohhooohhhohhhhhooooohhhhooohhhohhhhooooooooooooooooob.......
-..g.ffbooooohohhhohhohhhhhhhoooooooooooooooooooooooooooooooooooooooooooob....ff.
-.jjjjjboxxoxxxxxoxxoxxxxxxoxxxxoxxxoxxxxoxxxxxoxxxxxxooooooooooooooooooob.......
-..j.ffbooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob....ff.
-..j.ffbooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob....ff.
-......booooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob.......
-......booooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob.......
-......boqzqqqqqqqqoqzqqqqqqqqqqqoqzzzqqqqqqqoooooooooooooooooooooooooooob.......
-......bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbohohhhhhhohhhhhhohhhhhohhhhobb.......
+nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
+.uuuuu.uuu.f....................................................................
+pxypiibbncccccncccnccccccccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbbpppiiip
+..u.ffbnoooooonoooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhhhhhhhnhhnhhhnbtt.fff.
+..u.ffbnnnknnnnnnnnnnwnwwwwwnwwwwwnwwwwwnnhhhhnnnhhhnhhhhnnnnnnnnnnnnnnnb....ff.
+..u.ffbnnnnnnnnnnnnnnnnnnnnnnnnvvvvvvvvvvvvvvnwnwwwwnnhhhhhnnnnnnnnnnnnnb....ff.
+..s.ffbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnmmmmmnnnnnnnnnhhhnhhhhhnnnnnnnnnb...fff.
+..s.ffbnnnnnnnnnnnnnnnnnnnnnnnnmmmmmmmmmmmmmmnnnnnnnnnhhhnhhhhhnnnnnnnnnb....ff.
+.aaaaabnnnnnnnnnnnnnnnnnnnnnnnnhhhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb.......
+..a.ffbndppppppppppppypyyyypyyyypppppppppppppppppppppppppppppppppppppppnb....ff.
+..a.ffbnnnnnhnhhhnhhnhhhhhhhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb...fff.
+..a.ffbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb....ff.
+..e.ffbnooooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhhhhhhhnhhnhhhnb....ff.
+.gggggbnnnknnnnnnnnnnhhnnnhhhnhhhhhnnnnnhhhhnnnhhhnhhhhnnnnnnnnnnnnnnnnnb.......
+..g.ffbnnnnnhnhhhnhhnhhhhhhhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb....ff.
+.jjjjjbnwwnwwwwwnwwnwwwwwwnwwwwnwwwnwwwwnwwwwwnwwwwwwnnnnnnnnnnnnnnnnnnnb.......
+..j.ffbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb....ff.
+..j.ffbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb....ff.
+......bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb.......
+......bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb.......
+......bnpyppppppppnpypppppppppppnpyyypppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnb.......
+......bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnhnhhhhhhnhhhhhhnhhhhhnhhhhnbb.......
 ................................................................................
-oqzzzzzqqqqqqoqzzzzzqqqqqqoqzqqqqqqqqqoqzqqqqqqqqooohhhhhhooxoxxxxxoxxxxxoxxxxxo
+npyyyyyppppppnpyyyyyppppppnpypppppppppnpyppppppppnnnhhhhhhnnwnwwwwwnwwwwwnwwwwwn
 
 a blue bold
 b blue on panel
@@ -61,16 +61,15 @@ j green bold
 k green on panel
 l ink on yellow bold
 m line on panel
-n mauve on panel bold
-o on panel
-p on panel bold
-q on surface
-r on surface bold
-s on yellow
-t red bold
-u yellow
-v yellow bold
-w yellow on panel
-x yellow on panel bold
-y yellow on surface
-z yellow on surface bold
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s red bold
+t yellow
+u yellow bold
+v yellow on panel
+w yellow on panel bold
+x yellow on surface
+y yellow on surface bold

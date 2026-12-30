@@ -1,4 +1,4 @@
- nook app  ? help                                       1 need you  0/4 running
+ app                                                 1 need you  0 of 4 running
  Needs you 1
  ▌? 4   Task number 4                     the changes of task 2 and task 3… 40s
  Ready 2
@@ -23,9 +23,9 @@
 
   space keys   enter open   i talk…   C change   E edit   n new   o task
 --- looks
-gffffghhhginiiiiiigggggggggggggggggggggggggggggggggggggkekeeeekeeekgbbbgbbbbbbbg
-.lllll.lll.a....................................................................
-imniciiijjjjijjjjjjijiiiiiiiiiiiiiiiiiiiiimmmimmmmmmmimmimmmmimimmmimmmmimmiccci
+fgggffffffffffffffffffffffffffffffffffffffffffffffffjejeeeejeeejfbfbbfbfbbbbbbbf
+.kkkkk.kkk.a....................................................................
+hlmhchhhiiiihiiiiiihihhhhhhhhhhhhhhhhhhhhhlllhlllllllhllhllllhlhlllhllllhllhccch
 .ddddd.a........................................................................
 ..d.a.....................................aaaaa.aaaa.aaaaaa.................aaa.
 ..d.a.....................................aaaaa.aaaa.aaaaaa..................aa.
@@ -46,19 +46,18 @@ imniciiijjjjijjjjjjijiiiiiiiiiiiiiiiiiiiiimmmimmmmmmmimmimmmmimimmmimmmmimmiccci
 ................................................................................
 ................................................................................
 ................................................................................
-ginnnnniiiiiiginnnnniiiiiiginiiiiiiiginiiiiiiiiginiiiiiiginiiiiiginiiiiiiggggggg
+fhmmmmmhhhhhhfhmmmmmhhhhhhfhmhhhhhhhfhmhhhhhhhhfhmhhhhhhfhmhhhhhfhmhhhhhhfffffff
 
 a dim
 b dim on panel
 c dim on surface
 d green bold
 e ink on yellow bold
-f mauve on panel bold
-g on panel
-h on panel bold
-i on surface
-j on surface bold
-k on yellow
-l yellow bold
-m yellow on surface
-n yellow on surface bold
+f on panel
+g on panel bold
+h on surface
+i on surface bold
+j on yellow
+k yellow bold
+l yellow on surface
+m yellow on surface bold

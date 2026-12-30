@@ -1,4 +1,4 @@
- nook api  ? help                         2 need you  +6 elsewhere  1/4 running
+ api                                   2 need you  +6 elsewhere  1 of 4 running
  ■ Nook stopped the project: while task 3 …. ctrl+p and then s starts it again.
  Needs you 2
  ▌? 1   Task number 1                     the task changed nothing          10m
@@ -23,11 +23,11 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-ihhhhijjjikskkkkkkiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmiqqiqqqqqqqqqiidddidddddddi
-.p.pppp.ppppppp.ppp.pppppppp.ppppp.pppp.p.pp.pppppp.ppp.pppp.p.pppppp.pp.pppppp.
-.ppppp.ppp.c....................................................................
-krskekkkllllkllllllklkkkkkkkkkkkkkkkkkkkkkrrrkrrrrkrrrrrrrkrrrrrrrkkkkkkkkkkeeek
-..o.c...bbbb.bbbbbb.b.....................nnnnn.nnnn.nnnn.nnn................cc.
+hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlglgggglggglhpphppppppppphhdhddhdhdddddddh
+.o.oooo.ooooooo.ooo.oooooooo.ooooo.oooo.o.oo.oooooo.ooo.oooo.o.oooooo.oo.oooooo.
+.ooooo.ooo.c....................................................................
+jqrjejjjkkkkjkkkkkkjkjjjjjjjjjjjjjjjjjjjjjqqqjqqqqjqqqqqqqjqqqqqqqjjjjjjjjjjeeej
+..n.c...bbbb.bbbbbb.b.....................mmmmm.mmmm.mmmm.mmm................cc.
 .aaaaaaa.c......................................................................
 ..a.c.....................................ccc.ccccc.ccccc...................ccc.
 .fffff.c........................................................................
@@ -46,7 +46,7 @@ krskekkkllllkllllllklkkkkkkkkkkkkkkkkkkkkkrrrkrrrrkrrrrrrrkrrrrrrrkkkkkkkkkkeeek
 ................................................................................
 ................................................................................
 ................................................................................
-ikssssskkkkkkikssssskkkkkkikskkkkkkkikskkkkkikskkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiii
+hjrrrrrjjjjjjhjrrrrrjjjjjjhjrjjjjjjjhjrjjjjjhjrjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhh
 
 a blue bold
 b bold
@@ -55,15 +55,14 @@ d dim on panel
 e dim on surface
 f green bold
 g ink on yellow bold
-h mauve on panel bold
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m on yellow
-n red
-o red bold
-p yellow bold
-q yellow on panel bold
-r yellow on surface
-s yellow on surface bold
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l on yellow
+m red
+n red bold
+o yellow bold
+p yellow on panel bold
+q yellow on surface
+r yellow on surface bold

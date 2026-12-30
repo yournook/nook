@@ -1,4 +1,4 @@
- n╭─ Add to the next retry of task 1 ──────────────── ✕ ─╮d
+ a╭─ Add to the next retry of task 1 ──────────────── ✕ ─╮g
  Q│ Sort the search results                              │
  ▌│                                                      │s
   │ Nook retries the task by itself in 40s. Its agent    │
@@ -23,30 +23,30 @@
   │  enter add   esc cancel   ctrl+j new line            │
   ╰──────────────────────────────────────────────────────╯
 --- looks
-igaaibbbibbibbbibbbbibbbbbibbibbbbibiaaaaaaaaaaaaaaaaklkaadi
-.caijjjjijjjijjjjjjijjjjjjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-knaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiaek
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiddidddidddddddiddddddiddidddidddiddddiddddddidddddiiia..
-..aiddddiddddiddddiddddiddddiddddiiiiiiiiiiiiiiiiiiiiiiiia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia..
-..aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia..
-..aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia..
-..aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia..
-..aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia..
-..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aimmmimmmmimmmimmmmmmmimmimmmmmmmimmmmmmimmmmmimmmmimmia..
-..aimmmmimmmimmmmmimmimmmmmmmimmmimmmmmimmmmmimmimmmmimmia..
-..aimmimmmmimmimmmimmmmimmmmmimmimmmimmmmmmmmimmmimmmmimia..
-..aimmmmmimmmmmmmimmmimmmmmimmmmimmimmimmmmmimmmmmmmimmmia..
-..aiimmmmmmimmmimmimmmmmmmimmmiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-..aihfffffhfffhikoookkkkkkkkiiddddddidddiddddiiiiiiiiiiiia..
-ikaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaii
+hiaahbbbhbbhbbbhbbbbhbbbbbhbbhbbbbhbhaaaaaaaaaaaaaaaajkjaadh
+.cahiiiihiiihiiiiiihiiiiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+jmahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhaej
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahddhdddhdddddddhddddddhddhdddhdddhddddhddddddhdddddhhha..
+..ahddddhddddhddddhddddhddddhddddhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
+..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
+..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
+..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
+..ahjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjha..
+..ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahlllhllllhlllhlllllllhllhlllllllhllllllhlllllhllllhllha..
+..ahllllhlllhlllllhllhlllllllhlllhlllllhlllllhllhllllhllha..
+..ahllhllllhllhlllhllllhlllllhllhlllhllllllllhlllhllllhlha..
+..ahlllllhlllllllhlllhlllllhllllhllhllhlllllhlllllllhlllha..
+..ahhllllllhlllhllhlllllllhlllhhhhhhhhhhhhhhhhhhhhhhhhhhha..
+..ahgfffffgfffghjnnnjjjjjjjjhhddddddhdddhddddhhhhhhhhhhhha..
+hjaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaahh
 
 a blue on panel
 b blue on panel bold
@@ -54,12 +54,11 @@ c dim bold
 d dim on panel
 e dim on surface
 f ink on blue bold
-g mauve on panel bold
-h on blue
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m red on panel bold
-n red on surface
-o yellow on surface bold
+g on blue
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l red on panel bold
+m red on surface
+n yellow on surface bold

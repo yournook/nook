@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
  ? 3 issues wait for you · all read 40s ago                A look   S read now
  Needs you 6
  ▌? 18  Add rate limiting to the login e… Specs are app… +4 · issue: closed 12m
@@ -23,30 +23,30 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-ommmmopppoqwqqqqqqoooooooooooooooooskskkkkskkksoeeeoeeeeeeeooeoeeeeeeooeoeeeeeeo
-.t.t.tttttt.tttt.ttt.ttt.c.ccc.cccc.ccc.ccc...............qwqqqqqq.qwqqqqqqqqqq.
-.ttttt.ttt.c....................................................................
-qvwqffqqrrrqrrrrqrrrrrrrrqrrqrrrqrrrrrqrrqvvvvvqvvvqvvvvqvvqvqvvvvvvqvvvvvvqfffq
-..hhoiiiiioiiiohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhqrqhhc.
-..holllllllolllllolllolllollollollllllollolllollllllllllloooooooooooooooooooohc.
-..houuouuuuuouuuuuouuouuuuouuuuouuuuouuuuuouuouuuuouuuuuuuuuooooooooooooooooohc.
-..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
-..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
-.ahooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooh..
-..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
-..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
-..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
-..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
-.dhooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooh..
-..hobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbboooooooooooooooooooooooooooooooohc.
-.ghooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooh..
-..hoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooohc.
-..honjnjjjjjnoqwqqqqqqqqqqqoqwwwqqqqqqqqqqqqqqooooooooooooooooooooooooooooooohc.
+nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrkrkkkkrkkkrneneeneneeeeeeen
+.s.s.ssssss.ssss.sss.sss.c.ccc.cccc.ccc.ccc...............pvpppppp.pvpppppppppp.
+.sssss.sss.c....................................................................
+puvpffppqqqpqqqqpqqqqqqqqpqqpqqqpqqqqqpqqpuuuuupuuupuuuupuupupuuuuuupuuuuuupfffp
+..hhniiiiiniiinhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhpqphhc.
+..hnlllllllnlllllnlllnlllnllnllnllllllnllnlllnlllllllllllnnnnnnnnnnnnnnnnnnnnhc.
+..hnttntttttntttttnttnttttnttttnttttntttttnttnttttntttttttttnnnnnnnnnnnnnnnnnhc.
+..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+.ahnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnh..
+..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+.dhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnh..
+..hnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+.ghnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnh..
+..hnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
+..hnmjmjjjjjmnpvpppppppppppnpvvvppppppppppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhc.
 ..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..
 ................................................................................
 ................................................................................
 ................................................................................
-oqwwwwwqqqqqqoqwwwwwqqqqqqoqwqqqqqqqoqwqqqqqoqwqqqqqqooooooooooooooooooooooooooo
+npvvvvvppppppnpvvvvvppppppnpvpppppppnpvpppppnpvppppppnnnnnnnnnnnnnnnnnnnnnnnnnnn
 
 a blue bold
 b blue on panel underlined
@@ -60,14 +60,13 @@ i green on panel bold
 j ink on green bold
 k ink on yellow bold
 l mauve on panel
-m mauve on panel bold
-n on green
-o on panel
-p on panel bold
-q on surface
-r on surface bold
-s on yellow
-t yellow bold
-u yellow on panel
-v yellow on surface
-w yellow on surface bold
+m on green
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s yellow bold
+t yellow on panel
+u yellow on surface
+v yellow on surface bold

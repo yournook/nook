@@ -1,4 +1,4 @@
- n╭─ Resume task 9? ───────────────────────────────────────────────────── ✕ ─╮d
+ a╭─ Resume task 9? ───────────────────────────────────────────────────── ✕ ─╮g
  ┏│ Try another HTML sanitizer                                               │┓
  ┃│                                                                          │┃
  ┃│ What the agent changed is kept on the branch nook/9.                     │┃
@@ -48,7 +48,7 @@ kdemmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmedk
 .deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed.
 jkccccckbbbbkjkccccckbbbbkjkckbbbbbkjkckbbbkjkckbbbbkjjjjjjjjjjjjjjjjjjjjjjjjjjj
 
-a #5b4e74 on #1c1c2b bold
+a #5b5e73 on #1c1c2b bold
 b #5b5e73 on #252536
 c #6b635b on #252536 bold
 d blue

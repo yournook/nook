@@ -1,4 +1,4 @@
- n╭─ Retry task 21? ───────────────────────────────────────────────────── ✕ ─╮g
+ a╭─ Retry task 21? ───────────────────────────────────────────────────── ✕ ─╮g
  ┏│ Task number 21                                                           │┓
  ┃│                                                                          │┃
  ┃│ It cannot be resumed: the record of its last conversation is gone:       │┃
@@ -48,7 +48,7 @@ jpdlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldpj
 .pddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddp.
 ijcccccjbbbbjijcccccjbbbbjijcjbbbjijcjbbbbbjijcjbbbbbbjijcjbbbbbjijcjbbbbbbbjiii
 
-a #5b4e74 on #1c1c2b bold
+a #5b5e73 on #1c1c2b bold
 b #5b5e73 on #252536
 c #6b635b on #252536 bold
 d blue on panel

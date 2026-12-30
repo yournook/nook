@@ -100,12 +100,10 @@ fn a_task_opened_from_the_list_goes_back_to_the_list() {
 }
 
 #[test]
-fn a_click_on_the_count_opens_the_list_and_one_outside_closes_it() {
+fn a_click_on_a_task_chooses_it_and_one_outside_closes_the_list() {
     for size in SIZES {
         let mut app = board(size);
-        let count = app.hits.button(KeyCode::Char('v')).unwrap();
-        click_on(&mut app, count);
-        assert!(app.closed.is_some());
+        press_keys(&mut app, "v");
         render(&mut app, size.0, size.1);
         let row = app.hits.tasks()[2];
         click_on(&mut app, row.0);

@@ -1,4 +1,4 @@
- nook app  ? help                      nothing needs you  1/4 running  1 queued
+ app                                          nothing needs you  1 of 4 running
  Working 1
  ▌· 21  Sort the results by date          mutants waits for memory           2m
  Queued 1
@@ -23,9 +23,9 @@
 
   space keys   enter open   i talk…   s stop   n new   o task
 --- looks
-ihhhhijjjikmkkkkkkiiiiiiiiiiiiiiiiiiiiifffffffifffffifffiifffifffffffiififfffffi
+hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhfffffffhfffffhfffhhfhffhfhfffffffh
 .aaaaaaa.d......................................................................
-kbckggkkllllklllklllllllkllkllllkkkkkkkkkkgggggggkgggggkgggkggggggkkkkkkkkkkkggk
+jbcjggjjkkkkjkkkjkkkkkkkjkkjkkkkjjjjjjjjjjgggggggjgggggjgggjggggggjjjjjjjjjjjggj
 .eeeeee.d.......................................................................
 ..e.dd....................................dddddd.dd.ddddd...................ddd.
 ................................................................................
@@ -46,7 +46,7 @@ kbckggkkllllklllklllllllkllkllllkkkkkkkkkkgggggggkgggggkgggkggggggkkkkkkkkkkkggk
 ................................................................................
 ................................................................................
 ................................................................................
-ikmmmmmkkkkkkikmmmmmkkkkkkikmkkkkkkkikmkkkkkkikmkkkkkikmkkkkkkiiiiiiiiiiiiiiiiii
+hjllllljjjjjjhjllllljjjjjjhjljjjjjjjhjljjjjjjhjljjjjjhjljjjjjjhhhhhhhhhhhhhhhhhh
 
 a blue bold
 b cyan on surface
@@ -55,9 +55,8 @@ d dim
 e dim bold
 f dim on panel
 g dim on surface
-h mauve on panel bold
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m yellow on surface bold
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l yellow on surface bold

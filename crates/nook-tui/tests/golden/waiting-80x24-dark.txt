@@ -1,4 +1,4 @@
- nook app  ? help                             1 need you  0/4 running  1 queued
+ app                                                 1 need you  0 of 4 running
  Needs you 1
  ▌✗ 6   Task number 6                     test: exit code 101 · 1 waits     25m
  Queued 1
@@ -23,9 +23,9 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-hgggghiiihjpjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhdddhdddddddhhdhddddddh
-.ooooo.ooo.b....................................................................
-jmnjejjjkkkkjkkkkkkjkjjjjjjjjjjjjjjjjjjjjjmmmmmjmmmmjmmmmjmmmjmjmjmmmmmjjjjjeeej
+ghhhggggggggggggggggggggggggggggggggggggggggggggggggkfkffffkfffkgdgddgdgdddddddg
+.nnnnn.nnn.b....................................................................
+ilmieiiijjjjijjjjjjijiiiiiiiiiiiiiiiiiiiiilllllillllillllilllililillllliiiiieeei
 .cccccc.b.......................................................................
 ..c.b.....................................bbbb.b.bbbbbb...................aaaaa.
 ................................................................................
@@ -46,7 +46,7 @@ jmnjejjjkkkkjkkkkkkjkjjjjjjjjjjjjjjjjjjjjjmmmmmjmmmmjmmmmjmmmjmjmjmmmmmjjjjjeeej
 ................................................................................
 ................................................................................
 ................................................................................
-hjpppppjjjjjjhjpppppjjjjjjhjpjjjjjjjhjpjjjjjhjpjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhh
+gioooooiiiiiigioooooiiiiiigioiiiiiiigioiiiiigioiiiiiiggggggggggggggggggggggggggg
 
 a blue bold
 b dim
@@ -54,13 +54,12 @@ c dim bold
 d dim on panel
 e dim on surface
 f ink on yellow bold
-g mauve on panel bold
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l on yellow
-m red on surface
-n red on surface bold
-o yellow bold
-p yellow on surface bold
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k on yellow
+l red on surface
+m red on surface bold
+n yellow bold
+o yellow on surface bold

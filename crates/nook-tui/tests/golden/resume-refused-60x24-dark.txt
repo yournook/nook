@@ -1,4 +1,4 @@
- n╭─ Task 12 cannot be resumed ────────────────────── ✕ ─╮d
+ a╭─ Task 12 cannot be resumed ────────────────────── ✕ ─╮g
  N│ Delete accounts never confirmed                      │
   │                                                      │m
   │ What the agent changed so far is kept.               │m
@@ -23,30 +23,30 @@
   │  esc close                                           │
   ╰──────────────────────────────────────────────────────╯
 --- looks
-jibbjccccjccjccccccjccjcccccccjbbbbbbbbbbbbbbbbbbbbbblmlbbfj
-.nbjkkkkkkjkkkkkkkkjkkkkkjkkkkkkkkkjjjjjjjjjjjjjjjjjjjjjjb..
-..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbd.
-..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbd.
-..bjoooojoojoooooojoojoooooooojooojoooooojoojooojoooojjjjbd.
-lpbjoooooooooooojoojooooojjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbgl
-..bjoooooooooooooooooooooooooooooooooooooooooooooooooooojbd.
-..bjooooooooooooooooooooooooooooooooooooojoojoooojoooojjjbd.
-.abjoojooooooooojooojooooojooojoojooojooojooooojoojojooojb..
-..bjooooooooooooojoooooojoojooojoooojooojooooojoooojjjjjjbd.
-..bjooooojooojjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbd.
-..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbd.
-..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbd.
-.ebjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
-..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbd.
-.hbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
-..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbd.
-..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbd.
-..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
-..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
-..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
-..bjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
-..bjlqqqllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjb..
-jlbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbjj
+ijbbicccciccicccccciccicccccccibbbbbbbbbbbbbbbbbbbbbbklkbbfi
+.mbijjjjjjijjjjjjjjijjjjjijjjjjjjjjiiiiiiiiiiiiiiiiiiiiiib..
+..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibd.
+..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibd.
+..binnnninninnnnnninninnnnnnnninnninnnnnninninnninnnniiiibd.
+kobinnnnnnnnnnnninninnnnniiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibgk
+..binnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnibd.
+..binnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnninninnnninnnniiibd.
+.abinninnnnnnnnninnninnnnninnninninnninnninnnnninnininnnib..
+..binnnnnnnnnnnnninnnnnninninnninnnninnninnnnninnnniiiiiibd.
+..binnnnninnniiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibd.
+..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibd.
+..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibd.
+.ebiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
+..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibd.
+.hbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
+..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibd.
+..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiibd.
+..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
+..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
+..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
+..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
+..bikpppkkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
+ikbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbii
 
 a blue bold
 b blue on panel
@@ -56,12 +56,11 @@ e dim bold
 f dim on panel
 g dim on surface
 h green bold
-i mauve on panel bold
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n yellow bold
-o yellow on panel bold
-p yellow on surface
-q yellow on surface bold
+i on panel
+j on panel bold
+k on surface
+l on surface bold
+m yellow bold
+n yellow on panel bold
+o yellow on surface
+p yellow on surface bold

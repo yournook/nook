@@ -1,4 +1,4 @@
- nook on deploy@build-server… · app              6 need you
+ on deploy@build-server… · app    6 need you  ●+2 elsewhere
  Needs you 6
  ▌? 18  Add rate limiting to t… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
@@ -23,14 +23,14 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-lkkkklgglbbbbbbbbbbbbbbbbbbbblglmmmlllllllllllllpjpjjjjpjjjp
-.ttttt.ttt.e................................................
-nuvnhhnnooonoooonoooooooonoonoonuuuuunuuunuuuuuuuununuunhhhn
-..t.ee..cccccccccc.ccc.ccc.cccc.sssss.ssssss.sssssss.ss.eee.
-..t.ee..ccc.ccc.ccccc.cccc.cccc.sss.ssss.sssssss.ssssss..ee.
-..t.ee..cccccc.cccccccc.ccccc.c.ssss.sssss.sssssss.ssss..ee.
-..r.ee..cccccc.ccc.cccccccc.ccc.qqqqq.qqqq.qqqq.qqq.....eee.
-..r.ee..cccc.ccccc.ccccccc.cc.c.qqqqqq.qqqq.qqqq.q.......ee.
+kggkbbbbbbbbbbbbbbbbbbbbkgklllkkkojojjjjojjjoktttktttttttttk
+.sssss.sss.e................................................
+muvmhhmmnnnmnnnnmnnnnnnnnmnnmnnmuuuuumuuumuuuuuuuumumuumhhhm
+..s.ee..cccccccccc.ccc.ccc.cccc.rrrrr.rrrrrr.rrrrrrr.rr.eee.
+..s.ee..ccc.ccc.ccccc.cccc.cccc.rrr.rrrr.rrrrrrr.rrrrrr..ee.
+..s.ee..cccccc.cccccccc.ccccc.c.rrrr.rrrrr.rrrrrrr.rrrr..ee.
+..q.ee..cccccc.ccc.cccccccc.ccc.ppppp.pppp.pppp.ppp.....eee.
+..q.ee..cccc.ccccc.ccccccc.cc.c.pppppp.pppp.pppp.p.......ee.
 .aaaaaaa.e..................................................
 ..a.ee..........................eeeee....................ee.
 ..a.ee..........................eee.eeeee.eeeee.........eee.
@@ -46,7 +46,7 @@ nuvnhhnnooonoooonoooooooonoonoonuuuuunuuunuuuuuuuununuunhhhn
 ............................................................
 ............................................................
 ............................................................
-lnvvvvvnnnnnnlnvvvvvnnnnnnlnvnnnnnnnlnvnnnnnlnvnnnnnnlllllll
+kmvvvvvmmmmmmkmvvvvvmmmmmmkmvmmmmmmmkmvmmmmmkmvmmmmmmkkkkkkk
 
 a blue bold
 b blue on panel bold
@@ -58,15 +58,15 @@ g dim on panel
 h dim on surface
 i green bold
 j ink on yellow bold
-k mauve on panel bold
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red
-r red bold
-s yellow
-t yellow bold
+k on panel
+l on panel bold
+m on surface
+n on surface bold
+o on yellow
+p red
+q red bold
+r yellow
+s yellow bold
+t yellow on panel bold
 u yellow on surface
 v yellow on surface bold

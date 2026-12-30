@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
  ┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
  ┃╭─ Retry task 9? ────────────────────────────────────────────────────── ✕ ─╮┃
  ┃│ Try another HTML sanitizer                                               │┃
@@ -23,49 +23,48 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk…   n new   o task
 --- looks
-mbbbbmcccmnenddddnmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkkkmkkkkkkkmmkmkkkkkkmmkmkkkkkkm
-.ff.gggggg..g.ggggg.ffffffffffffffffffffffffffffffffffffffffffffffffffsusfstsff.
-nfhhqiiiiiqiiiiqiiqhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhstshhfn
-.fhqrrrqrrrrrrrqrrrrqrrrrrrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqjjqjjjjjqjjjjjqjjjjjqjjqjjjqjjjjjqjjjjjjjqjjqjjjjqjjqjjjjjqjjjqjjjjqqqqqqhf.
-.fhqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqhf.
-.fhqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqhf.
-.fhqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqhf.
-.fhqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqhf.
-.fhqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqhf.
-.fhqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqhf.
-.fhqssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqssssssssqsssssssqsssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhf.
-.fhqplllllplllllpqsuuussssssssqqjjjjjjqjjjqjjjjqqjjjqjjjjqqqqqqqqqqqqqqqqqqqqhf.
-.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.
-.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-mneeeeenddddnmneeeeenddddnmnendddddnmnendddnmnenddddnmmmmmmmmmmmmmmmmmmmmmmmmmmm
+lbbbllllllllllllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
+.ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeertrersree.
+meggphhhhhphhhhphhpggggggggggggggggggggggggggggggggggggggggggggggggggggggrsrggem
+.egpqqqpqqqqqqqpqqqqpqqqqqqqqqpppppppppppppppppppppppppppppppppppppppppppppppge.
+.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
+.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
+.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
+.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
+.egpiipiiiiipiiiiipiiiiipiipiiipiiiiipiiiiiiipiipiiiipiipiiiiipiiipiiiippppppge.
+.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
+.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
+.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
+.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
+.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
+.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
+.egprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpge.
+.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
+.egppppppppprrrrrrrrprrrrrrrprrrrrrrpppppppppppppppppppppppppppppppppppppppppge.
+.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
+.egppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppge.
+.egpokkkkkokkkkkoprtttrrrrrrrrppiiiiiipiiipiiiippiiipiiiippppppppppppppppppppge.
+.egggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggge.
+.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+lmdddddmccccmlmdddddmccccmlmdmcccccmlmdmcccmlmdmccccmlllllllllllllllllllllllllll
 
 a #191927 on #6b635b bold
-b #5b4e74 on #1c1c2b bold
-c #5b5e73 on #1c1c2b bold
-d #5b5e73 on #252536
-e #6b635b on #252536 bold
-f blue
-g blue bold
-h blue on panel
-i blue on panel bold
-j dim on panel
-k hover on #1c1c2b
-l ink on blue bold
-m on #1c1c2b
-n on #252536
-o on #6b635b
-p on blue
-q on panel
-r on panel bold
-s on surface
-t on surface bold
-u yellow on surface bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue
+f blue bold
+g blue on panel
+h blue on panel bold
+i dim on panel
+j hover on #1c1c2b
+k ink on blue bold
+l on #1c1c2b
+m on #252536
+n on #6b635b
+o on blue
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t yellow on surface bold

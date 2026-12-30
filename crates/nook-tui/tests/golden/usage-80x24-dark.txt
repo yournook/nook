@@ -1,4 +1,4 @@
- nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ app                                                 6 need you  4 of 4 running
  Needs you 6
  ▌? 18  Add rate limiting to the login e… Specs are approved by humans +4   12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
@@ -23,30 +23,30 @@
 
   space keys   enter open   a approve   r reject   i talk…   claude  ! 85% 1d8h
 --- looks
-poooopqqqprArrrrrrppppppppppppppppptmtmmmmtmmmtpiiipiiiiiiippipiiiiiippipiiiiiip
-.wwwww.www.g....................................................................
-rzArjjrrsssrssssrssssssssrssrsssrsssssrssrzzzzzrzzzrzzzzzzzzrzzrzzzzzzrzzrrrjjjr
-..w.gg..eeeeeeeeee.eee.eee.eeeeee.eeee.ee.vvvvv.vvvvvv.vvvvvvv.vvvv.vvvv.vv.ggg.
-..w.gg..eee.eee.eeeee.eeee.eee.eeeeee.eee.vvv.vvvv.vvvvvvv.vvvvvvv...........gg.
-..w.ggbbpcccccpcccpccccccccpbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbrsrbb....gg.
-..u.ggbpqqqqqqpqqqqppppppppppppppppppppppppppppppppppppppiiiiiiipiipiiipb...ggg.
-..u.ggbpdrlrrrrrrrrrrjjrrrrjjrjjjjjrrrrrAAAArArAAArAAAArrrrrrrrrrrrrrrrpb....gg.
-.aaaaabpppppppppppppppppppppppppnnnnnnnnnnnnnpppppppppiiiiipppppppppppppb.......
-..a.ggbppppppppppppppppppppppppxxxxxxxxxxxxnnppypyyyppiiipiiiiipppppppppb....gg.
-..a.ggbppppppppppppppppppppppppnnnnnnnnnnnnnnpppppppppiiipiiiiipppppppppb...ggg.
-..a.ggbppppppppppppppppppppppppiiippppppppppppppppppppppppppppppppppppppb....gg.
-..f.ggbpppppipiiipiipiiiiiiippppppppppppppppppppppppppppppppppppppppppppb....gg.
-.hhhhhbpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb.......
-..h.ggbpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb....gg.
-.kkkkkbpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb.......
-..k.ggbpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb....gg.
-..k.ggbprArrrrrrrrrrrprAAArrrrrrrpppppppppppppppppppppppppppppppppppppppb....gg.
+opppoooooooooooooooooooooooooooooooooooooooooooooooosmsmmmmsmmmsoioiioioiiiiiiio
+.vvvvv.vvv.g....................................................................
+qyzqjjqqrrrqrrrrqrrrrrrrrqrrqrrrqrrrrrqrrqyyyyyqyyyqyyyyyyyyqyyqyyyyyyqyyqqqjjjq
+..v.gg..eeeeeeeeee.eee.eee.eeeeee.eeee.ee.uuuuu.uuuuuu.uuuuuuu.uuuu.uuuu.uu.ggg.
+..v.gg..eee.eee.eeeee.eeee.eee.eeeeee.eee.uuu.uuuu.uuuuuuu.uuuuuuu...........gg.
+..v.ggbbocccccocccoccccccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb....gg.
+..t.ggboppppppoppppooooooooooooooooooooooooooooooooooooooiiiiiiioiioiiiob...ggg.
+..t.ggbodqlqqqqqqqqqqjjqqqqjjqjjjjjqqqqqzzzzqzqzzzqzzzzqqqqqqqqqqqqqqqqob....gg.
+.aaaaabooooooooooooooooooooooooonnnnnnnnnnnnnoooooooooiiiiiooooooooooooob.......
+..a.ggboooooooooooooooooooooooowwwwwwwwwwwwnnooxoxxxooiiioiiiiiooooooooob....gg.
+..a.ggboooooooooooooooooooooooonnnnnnnnnnnnnnoooooooooiiioiiiiiooooooooob...ggg.
+..a.ggbooooooooooooooooooooooooiiioooooooooooooooooooooooooooooooooooooob....gg.
+..f.ggboooooioiiioiioiiiiiiioooooooooooooooooooooooooooooooooooooooooooob....gg.
+.hhhhhbooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob.......
+..h.ggbooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob....gg.
+.kkkkkbooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob.......
+..k.ggbooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob....gg.
+..k.ggboqzqqqqqqqqqqqoqzzzqqqqqqqooooooooooooooooooooooooooooooooooooooob....gg.
 ......bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.......
 ................................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-prAAAAArrrrrrprAAAAArrrrrrprArrrrrrrrrprArrrrrrrrprArrrrrrrppiiiiiippypyyypyyyyp
+oqzzzzzqqqqqqoqzzzzzqqqqqqoqzqqqqqqqqqoqzqqqqqqqqoqzqqqqqqqooiiiiiiooxoxxxoxxxxo
 
 a blue bold
 b blue on panel
@@ -62,16 +62,15 @@ k green bold
 l green on surface
 m ink on yellow bold
 n line on panel
-o mauve on panel bold
-p on panel
-q on panel bold
-r on surface
-s on surface bold
-t on yellow
-u red bold
-v yellow
-w yellow bold
-x yellow on panel
-y yellow on panel bold
-z yellow on surface
-A yellow on surface bold
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s on yellow
+t red bold
+u yellow
+v yellow bold
+w yellow on panel
+x yellow on panel bold
+y yellow on surface
+z yellow on surface bold

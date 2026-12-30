@@ -1,4 +1,4 @@
- nook app  ? help                   1 need you  0/4 running
+ app                             1 need you  0 of 4 running
  ┏━ 1 of 1  Task number 21 ━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
  ┃ ✗ failed  checks failed: "mutants" did not finish in … ┃
@@ -23,57 +23,56 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   i talk…   t resume
 --- looks
-pbbbbpcccpqeqddddqpppppppppppppppppraraaaaraaarpmmmpmmmmmmmp
-.xx.y.yy.y..yyyy.yyyyyy.yy.xxxxxxx.jjjj.jj.j.jjj.xvCvxvwvxx.
-qx.l.lllll.o.y.yyyyy.o.A.AAA.o.j.jj.......................xq
-.xtztzzzzzztttttttttttttttttttttttttttttttttttttttttttttttx.
-.xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
-.xx.fffff................................................xx.
-.xx...............................................jjjjjj.xx.
-.xggthhhthhhhthhhtgggggggggggggggggggggggggggggggggggvwvggx.
-.xgtuuuutuuutuuutuuuuutuuuuttttttttttttttttttttttttttttttgx.
-.xgtttkkkktkkkkkkkkkkkkkkkkkkkkkktkkktkkkkkktttttttttttttgx.
-.xgttttttttttttttttttttttttttttttttttttttttttttttttttttttgx.
-.xgttttttttttttttttttttttttttttttttttttttttttttttttttttttgx.
-.xgttttttttttttttttttttttttttttttttttttttttttttttttttttttgx.
-.xgttttttttttttttttttttttttttttttttttttttttttttttttttttttgx.
-.xgttttttttttttttttttttttttttttttttttttttttttttttttttttttgx.
-.xgtsnnnnnsnnnstvCvvvvvvtvCvvvvvvtvCvvvvvvvvvvvvvvtttttttgx.
-.xggggggggggggggggggggggggggggggggggggggggggggggggggggggggx.
-.xo......................................................ox.
-.xo......................................................ox.
-.xoo.jjj.jjjjjj.jj..iiii..A.....oooooooooooooooooooooooooox.
-.x........................................................x.
-.xttuuuuttBttttttvCCCCCvvvvvvtvCvvvvvvvtvCvvvvvvttttttttttx.
-.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
-pqeeeeeqddddqpqeeeeeqddddqpqeqdddqpqeqdddddqpqeqddddddqppppp
+obbbooooooooooooooooooooooooooooqaqaaaaqaaaqolollololllllllo
+.ww.x.xx.x..xxxx.xxxxxx.xx.wwwwwww.iiii.ii.i.iii.wuBuwuvuww.
+pw.k.kkkkk.n.x.xxxxx.n.z.zzz.n.i.ii.......................wp
+.wsysyyyyyysssssssssssssssssssssssssssssssssssssssssssssssw.
+.www.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+.ww.eeeee................................................ww.
+.ww...............................................iiiiii.ww.
+.wffsgggsggggsgggsfffffffffffffffffffffffffffffffffffuvuffw.
+.wfsttttstttstttstttttsttttssssssssssssssssssssssssssssssfw.
+.wfsssjjjjsjjjjjjjjjjjjjjjjjjjjjjsjjjsjjjjjjsssssssssssssfw.
+.wfssssssssssssssssssssssssssssssssssssssssssssssssssssssfw.
+.wfssssssssssssssssssssssssssssssssssssssssssssssssssssssfw.
+.wfssssssssssssssssssssssssssssssssssssssssssssssssssssssfw.
+.wfssssssssssssssssssssssssssssssssssssssssssssssssssssssfw.
+.wfssssssssssssssssssssssssssssssssssssssssssssssssssssssfw.
+.wfsrmmmmmrmmmrsuBuuuuuusuBuuuuuusuBuuuuuuuuuuuuuusssssssfw.
+.wffffffffffffffffffffffffffffffffffffffffffffffffffffffffw.
+.wn......................................................nw.
+.wn......................................................nw.
+.wnn.iii.iiiiii.ii..hhhh..z.....nnnnnnnnnnnnnnnnnnnnnnnnnnw.
+.w........................................................w.
+.wssttttssAssssssuBBBBBuuuuuusuBuuuuuuusuBuuuuuussssssssssw.
+.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+opdddddpccccpopdddddpccccpopdpcccpopdpcccccpopdpccccccpooooo
 
 a #191927 on #6b635b bold
-b #5b4e74 on #1c1c2b bold
-c #5b5e73 on #1c1c2b bold
-d #5b5e73 on #252536
-e #6b635b on #252536 bold
-f blue bold
-g blue on panel
-h blue on panel bold
-i bold
-j dim
-k dim on panel
-l green
-m hover on #1c1c2b
-n ink on blue bold
-o line
-p on #1c1c2b
-q on #252536
-r on #6b635b
-s on blue
-t on panel
-u on panel bold
-v on surface
-w on surface bold
-x red
-y red bold
-z red on panel bold
-A yellow bold
-B yellow on panel bold
-C yellow on surface bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on panel
+g blue on panel bold
+h bold
+i dim
+j dim on panel
+k green
+l hover on #1c1c2b
+m ink on blue bold
+n line
+o on #1c1c2b
+p on #252536
+q on #6b635b
+r on blue
+s on panel
+t on panel bold
+u on surface
+v on surface bold
+w red
+x red bold
+y red on panel bold
+z yellow bold
+A yellow on panel bold
+B yellow on surface bold

@@ -1,4 +1,4 @@
- nook shop  ? help                         0 need you  ●+8 elsewhere  0 running
+ shop                                      0 need you  ●+8 elsewhere  0 running
 
 
 
@@ -23,22 +23,22 @@
 
   space keys   i talk…   n new
 --- looks
-geeeeghhhhgiliiiiiiggggggggggggggggggggggggcgccccgcccggkkkgkkkkkkkkkggcgcccccccg
+fggggffffffffffffffffffffffffffffffffffffffcfccccfcccffjjjfjjjjjjjjjffcfcccccccf
 ................................................................................
 ................................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-..aagbbbbbbgbbbbbbbbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaa..
-..aghhhhhghhhhhgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
-..agcccccgccccgccccccgcccccgcccgcccccgccccccggggggggggggggggggggggggggggggggga..
-..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
-..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
-..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
-..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
-..aggghhhghhhghhhhhhhhhhhghhghhhghhhhhhghhghhhhghhhhhhhhhhghhghhhhhhhhhhhgggga..
-..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
-..agfdddddfdddddfgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..aafbbbbbbfbbbbbbbbbfaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaahihaa..
+..afgggggfgggggffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
+..afcccccfccccfccccccfcccccfcccfcccccfccccccfffffffffffffffffffffffffffffffffa..
+..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
+..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
+..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
+..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
+..afffgggfgggfgggggggggggfggfgggfggggggfggfggggfggggggggggfggfgggggggggggffffa..
+..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
+..afedddddedddddeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
 ..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..
 ................................................................................
 ................................................................................
@@ -46,17 +46,16 @@ geeeeghhhhgiliiiiiiggggggggggggggggggggggggcgccccgcccggkkkgkkkkkkkkkggcgcccccccg
 ................................................................................
 ................................................................................
 ................................................................................
-gillllliiiiiigiliiiiiiigiliiiiiggggggggggggggggggggggggggggggggggggggggggggggggg
+fhkkkkkhhhhhhfhkhhhhhhhfhkhhhhhfffffffffffffffffffffffffffffffffffffffffffffffff
 
 a blue on panel
 b blue on panel bold
 c dim on panel
 d ink on blue bold
-e mauve on panel bold
-f on blue
-g on panel
-h on panel bold
-i on surface
-j on surface bold
-k yellow on panel bold
-l yellow on surface bold
+e on blue
+f on panel
+g on panel bold
+h on surface
+i on surface bold
+j yellow on panel bold
+k yellow on surface bold

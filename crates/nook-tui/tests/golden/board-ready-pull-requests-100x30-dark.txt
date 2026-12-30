@@ -1,4 +1,4 @@
- nook app  ? help                                                    nothing needs you  1/4 running
+ app                                                              nothing needs you  1 of 4 running
 
  Queued 0   Working              1   Needs you                           0   Ready               7
  ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ─────────────────────
@@ -29,13 +29,13 @@
 
   space keys   enter open   i talk…   s stop   X close PR   n new   o task
 --- looks
-lkkkklmmmlnrnnnnnnlllllllllllllllllllllllllllllllllllllllllllllllllllggggggglggggglgggllggglgggggggl
+klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkgggggggkgggggkgggkkgkggkgkgggggggk
 ....................................................................................................
-.ffffff.f...bbbbbbb..............b...qqqqq.qqq...........................q...jjjjj...............j..
-.eeeeeeee...aaaaaaaaaaaaaaaaaaaaaa...ppppppppppppppppppppppppppppppppppppp...iiiiiiiiiiiiiiiiiiiii..
-...........cndnhhnnnnnnnnnnnnnnhhnc...........................................j.ee............eee...
-...........cnoooooonooonooooooooonc.................................................................
-...........cnhhhnhhhhhnhhhhhnnnnnnc...........................................eee.eeeee.eeeeeeeee...
+.ffffff.f...bbbbbbb..............b...ppppp.ppp...........................p...jjjjj...............j..
+.eeeeeeee...aaaaaaaaaaaaaaaaaaaaaa...ooooooooooooooooooooooooooooooooooooo...iiiiiiiiiiiiiiiiiiiii..
+...........cmdmhhmmmmmmmmmmmmmmhhmc...........................................j.ee............eee...
+...........cmnnnnnnmnnnmnnnnnnnnnmc.................................................................
+...........cmhhhmhhhhhmhhhhhmmmmmmc...........................................eee.eeeee.eeeeeeeee...
 ....................................................................................................
 ..............................................................................j.ee............eee...
 ....................................................................................................
@@ -58,7 +58,7 @@ lkkkklmmmlnrnnnnnnlllllllllllllllllllllllllllllllllllllllllllllllllllggggggglggg
 ..............................................................................e.eeeee.ee.eeeee......
 ..............................................................................e.e.eeee..............
 ....................................................................................................
-lnrrrrrnnnnnnlnrrrrrnnnnnnlnrnnnnnnnlnrnnnnnnlnrnnnnnnnnnnlnrnnnnnlnrnnnnnnlllllllllllllllllllllllll
+kmqqqqqmmmmmmkmqqqqqmmmmmmkmqmmmmmmmkmqmmmmmmkmqmmmmmmmmmmkmqmmmmmkmqmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkk
 
 a blue
 b blue bold
@@ -70,11 +70,10 @@ g dim on panel
 h dim on surface
 i green
 j green bold
-k mauve on panel bold
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p yellow
-q yellow bold
-r yellow on surface bold
+k on panel
+l on panel bold
+m on surface
+n on surface bold
+o yellow
+p yellow bold
+q yellow on surface bold

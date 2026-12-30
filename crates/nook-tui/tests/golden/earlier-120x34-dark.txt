@@ -1,4 +1,4 @@
- nook app  ? help                                                                               2 need you  0/4 running
+ app                                                                                         2 need you  0 of 4 running
                      │
   Projects           │ Queued 0   Working              0   Needs you                          2   Ready              1
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────
@@ -33,17 +33,17 @@
   + add a project    │
   space keys   enter open   i talk…   n new   o task
 --- looks
-onnnnopppoqwqqqqqqoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooskskkkkskkksofffofffffffo
+nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrkrkkkkrkkkrnfnffnfnfffffffn
 .....................l..................................................................................................
-..mmmmmmmm...........l.eeeeee.e...bbbbbbb..............b...uuuuu.uuu..........................u...iiiii..............i..
-.....................l.dddddddd...aaaaaaaaaaaaaaaaaaaaaa...tttttttttttttttttttttttttttttttttttt...hhhhhhhhhhhhhhhhhhhh..
-gqgqrrrqqqqqqqqqqqqqql....................................vqwqgqqqqqqqqqqqqqqqqqqqqqqqqqqqqqggqv...i.d.............dd...
-gqqskksqjjqqqqqqqqqqql....................................vqrrrrqrrrrrrqrqqqqqqqqqqqqqqqqqqqqqqv........................
-.....................l....................................vqvvvqvvvvqvvvvvvvqvvqvvvvqvqvvvvvvvqv...dd.ddddd.ddd.ddd.d...
+..mmmmmmmm...........l.eeeeee.e...bbbbbbb..............b...ttttt.ttt..........................t...iiiii..............i..
+.....................l.dddddddd...aaaaaaaaaaaaaaaaaaaaaa...ssssssssssssssssssssssssssssssssssss...hhhhhhhhhhhhhhhhhhhh..
+gpgpqqqppppppppppppppl....................................upvpgpppppppppppppppppppppppppppppggpu...i.d.............dd...
+gpprkkrpjjpppppppppppl....................................upqqqqpqqqqqqpqppppppppppppppppppppppu........................
+.....................l....................................upuuupuuuupuuuuuuupuupuuuupupuuuuuuupu...dd.ddddd.ddd.ddd.d...
 .....................l..................................................................................................
-.....................l......................................u.d.............................dd..........................
+.....................l......................................t.d.............................dd..........................
 .....................l......................................cccc.cccccc.c...............................................
-.....................l......................................tttt.t.ttt.tttttt.tttttttt.tttt.tt..........................
+.....................l......................................ssss.s.sss.ssssss.ssssssss.ssss.ss..........................
 .....................l..................................................................................................
 .....................l..................................................................................................
 .....................l..................................................................................................
@@ -66,7 +66,7 @@ gqqskksqjjqqqqqqqqqqql....................................vqrrrrqrrrrrrqrqqqqqqq
 .....................l..................................................................................................
 .....................l..................................................................................................
 ..d.ddd.d.ddddddd....l..................................................................................................
-oqwwwwwqqqqqqoqwwwwwqqqqqqoqwqqqqqqqoqwqqqqqoqwqqqqqqooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+npvvvvvppppppnpvvvvvppppppnpvpppppppnpvpppppnpvppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
 
 a blue
 b blue bold
@@ -81,13 +81,12 @@ j green on surface
 k ink on yellow bold
 l line
 m mauve bold
-n mauve on panel bold
-o on panel
-p on panel bold
-q on surface
-r on surface bold
-s on yellow
-t yellow
-u yellow bold
-v yellow on surface
-w yellow on surface bold
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s yellow
+t yellow bold
+u yellow on surface
+v yellow on surface bold

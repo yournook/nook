@@ -1,4 +1,4 @@
- nook shop  ? help                         0 need you  ●+8 elsewhere  0 running
+ shop                                      0 need you  ●+8 elsewhere  0 running
 
 
 
@@ -23,14 +23,14 @@
 
   space keys   i talk…   n new
 --- looks
-ihhhhijjjjilolllllliiiiiiiiiiiiiiiiiiiiiiiieieeeeieeeiinnninnnnnnnnniieieeeeeeei
+hiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhheheeeeheeehhmmmhmmmmmmmmmhheheeeeeeeh
 ................................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-..bbicccicccccibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbblmlbb..
-..bijjjjjjjjjjjjjjjjjjjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
+..bbhccchccccchbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbklkbb..
+..bhiiiiiiiiiiiiiiiiiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhb..
+..bhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhb..
 ..b.fff.fffff.ffffff.ffffff..................................................b..
 ..b.aaa.aaaa.aaaaaa.aaaa.....................................................b..
 ..b.ddd.dddd.dddddddddd.ddddd.ddd.dddd.dd.dd.ddd.............................b..
@@ -39,14 +39,14 @@ ihhhhijjjjilolllllliiiiiiiiiiiiiiiiiiiiiiiieieeeeieeeiinnninnnnnnnnniieieeeeeeei
 ..b..........................................................................b..
 ..b..........................................................................b..
 ..b..........................................................................b..
-..biiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-..bikgggkggggkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
+..bhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhb..
+..bhjgggjggggjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ................................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-ilooooollllllilolllllllilollllliiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+hknnnnnkkkkkkhknkkkkkkkhknkkkkkhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 
 a blue bold
 b blue on panel
@@ -55,11 +55,10 @@ d dim
 e dim on panel
 f green bold
 g ink on red bold
-h mauve on panel bold
-i on panel
-j on panel bold
-k on red
-l on surface
-m on surface bold
-n yellow on panel bold
-o yellow on surface bold
+h on panel
+i on panel bold
+j on red
+k on surface
+l on surface bold
+m yellow on panel bold
+n yellow on surface bold

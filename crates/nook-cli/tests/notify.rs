@@ -208,7 +208,7 @@ fn tasks_that_waited_before_the_ui_or_the_daemon_started_are_not_told() {
     terminal.send(b"\x102\r");
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
-        (text.contains("nook other") && !text.contains("Connection lost")).then_some(())
+        (text.starts_with(" other ") && !text.contains("Connection lost")).then_some(())
     });
 
     fixture.run(&fixture.other, "breaks-the-gate");

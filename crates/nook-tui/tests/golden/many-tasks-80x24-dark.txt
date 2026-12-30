@@ -1,4 +1,4 @@
- nook app  ? help                            16 need you  8/4 running  8 queued
+ app                                                16 need you  8 of 4 running
  Needs you 16
   ✗ 40  Task number 40                    because of the test                1h
   ✗ 35  Task number 35                    because of the test               56m
@@ -23,30 +23,30 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-hgggghiiihjrjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhlfflfffflffflhdddhdddddddhhdhddddddh
-.qqqqq.qqq.cc...................................................................
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm................cc.
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm...............ccc.
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm...............ccc.
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm...............ccc.
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm...............ccc.
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm...............ccc.
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm...............ccc.
-jopjjejjkkkkjkkkkkkjkjjjjjjjjjjjjjjjjjjjjjooooooojoojooojoooojjjjjjjjjjjjjjjjeej
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm................cc.
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm...............ccc.
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm...............ccc.
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm...............ccc.
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm...............ccc.
-..n.cc..bbbb.bbbbbb.bb....................mmmmmmm.mm.mmm.mmmm...............ccc.
-..n..c..bbbb.bbbbbb.b.....................mmmmmmm.mm.mmm.mmmm...............ccc.
-..n..c..bbbb.bbbbbb.b.....................mmmmmmm.mm.mmm.mmmm................cc.
+ghhhgggggggggggggggggggggggggggggggggggggggggggggggkffkffffkfffkgdgddgdgdddddddg
+.ppppp.ppp.cc...................................................................
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll................cc.
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll...............ccc.
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll...............ccc.
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll...............ccc.
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll...............ccc.
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll...............ccc.
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll...............ccc.
+inoiieiijjjjijjjjjjijiiiiiiiiiiiiiiiiiiiiinnnnnnninninnninnnniiiiiiiiiiiiiiiieei
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll................cc.
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll...............ccc.
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll...............ccc.
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll...............ccc.
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll...............ccc.
+..m.cc..bbbb.bbbbbb.bb....................lllllll.ll.lll.llll...............ccc.
+..m..c..bbbb.bbbbbb.b.....................lllllll.ll.lll.llll...............ccc.
+..m..c..bbbb.bbbbbb.b.....................lllllll.ll.lll.llll................cc.
 .aaaaaaa.c......................................................................
 ..a.cc....................................ccc.ccccc.ccccc...................ccc.
 ..a.cc....................................ccc.ccccc.ccccc...................ccc.
 .c.cc.cccc......................................................................
 ................................................................................
-hjrrrrrjjjjjjhjrrrrrjjjjjjhjrjjjjjjjhjrjjjjjhjrjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhh
+giqqqqqiiiiiigiqqqqqiiiiiigiqiiiiiiigiqiiiiigiqiiiiiiggggggggggggggggggggggggggg
 
 a blue bold
 b bold
@@ -54,15 +54,14 @@ c dim
 d dim on panel
 e dim on surface
 f ink on yellow bold
-g mauve on panel bold
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l on yellow
-m red
-n red bold
-o red on surface
-p red on surface bold
-q yellow bold
-r yellow on surface bold
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k on yellow
+l red
+m red bold
+n red on surface
+o red on surface bold
+p yellow bold
+q yellow on surface bold

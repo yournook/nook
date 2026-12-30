@@ -1,4 +1,4 @@
- nook app  ? help                                       3 need you  0/4 running
+ app                                                 3 need you  0 of 4 running
  Needs you 3
  ▌? 14  Task number 14                    the branch was rewritten · protec… 1m
   ✗ 15  Task number 15                    2 newer commits · test: exit code… 5m
@@ -23,11 +23,11 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-hgggghiiihjqjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhccchccccccch
-.ooooo.ooo.b....................................................................
-jpqjddjjkkkkjkkkkkkjkkjjjjjjjjjjjjjjjjjjjjpppjppppppjpppjpppppppppjpjpppppppjddj
-..n.bb..aaaa.aaaaaa.aa....................m.mmmmm.mmmmmmm.m.mmmmm.mmmm.mmmmm.bb.
-..n.bb..aaaa.aaaaaa.aa....................m.mmmmmmm.mm.mmm.m.mmm.mmmmm.mmmmm.bb.
+ghhhggggggggggggggggggggggggggggggggggggggggggggggggkfkffffkfffkgcgccgcgcccccccg
+.nnnnn.nnn.b....................................................................
+iopiddiijjjjijjjjjjijjiiiiiiiiiiiiiiiiiiiioooiooooooioooioooooooooioioooooooiddi
+..m.bb..aaaa.aaaaaa.aa....................l.lllll.lllllll.l.lllll.llll.lllll.bb.
+..m.bb..aaaa.aaaaaa.aa....................l.lllllll.ll.lll.l.lll.lllll.lllll.bb.
 .eeeee.b........................................................................
 ..e.bb....................................b.bbbbbb.bb.bbb.b.b.bbbbb.bb.bbbbb.bb.
 ................................................................................
@@ -46,7 +46,7 @@ jpqjddjjkkkkjkkkkkkjkkjjjjjjjjjjjjjjjjjjjjpppjppppppjpppjpppppppppjpjpppppppjddj
 ................................................................................
 ................................................................................
 ................................................................................
-hjqqqqqjjjjjjhjqqqqqjjjjjjhjqjjjjjjjhjqjjjjjhjqjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhh
+gipppppiiiiiigipppppiiiiiigipiiiiiiigipiiiiigipiiiiiiggggggggggggggggggggggggggg
 
 a bold
 b dim
@@ -54,14 +54,13 @@ c dim on panel
 d dim on surface
 e green bold
 f ink on yellow bold
-g mauve on panel bold
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l on yellow
-m red
-n red bold
-o yellow bold
-p yellow on surface
-q yellow on surface bold
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k on yellow
+l red
+m red bold
+n yellow bold
+o yellow on surface
+p yellow on surface bold

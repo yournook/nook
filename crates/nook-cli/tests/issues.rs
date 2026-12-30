@@ -645,7 +645,7 @@ fn an_issue_like_an_option_with_escape_sequences_arrives_as_one_text() {
     terminal.wait_for_text(LONG, "\"args\" = []");
     let screen = terminal.screen_text();
     let title = "Issue #3: --dangerously-skip";
-    for intact in ["nook app", "New task for issue #3", title] {
+    for intact in [" app ", "New task for issue #3", title] {
         assert!(screen.contains(intact), "no {intact:?} on:\n{screen}");
     }
     // The user changes the name of the branch.

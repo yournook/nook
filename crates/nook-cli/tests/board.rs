@@ -472,7 +472,7 @@ fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_tha
     terminal.send(b"\x102\r");
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
-        let board = text.contains("the task of other") && text.contains("nook other");
+        let board = text.contains("the task of other") && text.starts_with(" other");
         (board && !text.contains("●2 other")).then_some(())
     });
     let screen = terminal.screen_text();
@@ -795,10 +795,10 @@ fn board_in(home: &TempHome, dir: &Path) -> Terminal {
 
 /// Waits until the first row says that the board of `project` is shown.
 fn wait_for_board_of(terminal: &Terminal, project: &str) {
-    let head = format!("nook {project}");
+    let head = format!(" {project} ");
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
-        let is_shown = text.lines().next()?.contains(&head);
+        let is_shown = text.lines().next()?.starts_with(&head);
         (is_shown && text.contains("No open tasks.")).then_some(())
     });
 }
@@ -873,7 +873,7 @@ fn after_a_group_is_gone_the_project_of_the_card_that_was_chosen_there_is_first(
     // The search chooses the card of the second project.
     let choose_other_and_leave = |terminal: Terminal| {
         terminal.send(b"/of other\r");
-        terminal.wait_for_text(LONG, "┏━ ✓ 1 · other");
+        terminal.wait_for_text(LONG, "┏ ✓ 1 · other");
         leave_and_wait(terminal);
     };
     choose_other_and_leave(terminal);
@@ -889,7 +889,9 @@ fn after_a_group_is_gone_the_project_of_the_card_that_was_chosen_there_is_first(
 
     fixture.nook(&["group", "remove", "shop"]);
     let terminal = board_in(&fixture.home, fixture.home.path());
-    terminal.wait_for_text(LONG, "nook other");
+    terminal.wait_for(LONG, |screen| {
+        screen.contents().starts_with(" other ").then_some(())
+    });
     leave_and_wait(terminal);
 }
 
@@ -937,12 +939,7 @@ fn the_board_opens_while_the_folder_of_the_last_project_is_missing() {
     let terminal = board_in(&fixture.home, fixture.home.path());
 
     terminal.wait_for(LONG, |screen| {
-        screen
-            .contents()
-            .lines()
-            .next()?
-            .contains("nook other")
-            .then_some(())
+        screen.contents().starts_with(" other ").then_some(())
     });
     terminal.send(b"\x101\r");
     wait_for_board_of(&terminal, "app");

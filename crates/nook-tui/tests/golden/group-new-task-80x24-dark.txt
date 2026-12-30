@@ -1,4 +1,4 @@
- n╭─ New task · app ───────────────────────────────────────────────────── ✕ ─╮d
+ s╭─ New task · app ───────────────────────────────────────────────────── ✕ ─╮g
  N│  Write it   From a GitHub issue                                   ctrl+t │
  ▌│                                                                          │m
   │ What should the agent do?                                                │m
@@ -23,30 +23,30 @@
   ╰──────────────────────────────────────────────────────────────────────────╯
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
-ljbblccclcccclclccclbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbmnmbbfl
-.oblkiiiiikiiklmmmmmmmmmmmmmmmmmmmmmllllllllllllllllllllllllllllllllllpppppplb..
-mqbllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbgm
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
-..blmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmlbd.
-..blmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmlbd.
-..blmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmlbd.
-..blmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmlbd.
-..blmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmlbd.
-..blmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmlbd.
-.ablmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmlb..
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
-..blppppppplllkiiiklmmmmmllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
-..blllllllllllkiiiiiiklmmmmmmmlmmmmmmmlllllllllllllllllllllllllllllllllllllllbd.
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
-..blllllllllllmggggggggggmggggggmgggmggggmgggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmlbd.
-.eblllllllllllmgggmgggggmggmgggggggggmggggggmgggggggggmmmmmmmmmmmmmmmmmmmmmmlb..
-..blllllllllllmmmmmlkiiiiiiklmmmmmmmmllllllllllllllllllllllllllllllllllllllllbd.
-.hblllllllllllmggmgggggmggggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmlb..
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
-..blkiiiiikiiiiiklmrrrmmmmmmmmllflflffffffflfffffffllffflffffllllllllllllllllbd.
+klbbkccckcccckckccckbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbmnmbbfk
+.obkjiiiiijiijkmmmmmmmmmmmmmmmmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkppppppkb..
+mqbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbgm
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkbd.
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkbd.
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkbd.
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkbd.
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkbd.
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkbd.
+.abkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkb..
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
+..bkpppppppkkkjiiijkmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
+..bkkkkkkkkkkkjiiiiiijkmmmmmmmkmmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
+..bkkkkkkkkkkkmggggggggggmggggggmgggmggggmgggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkbd.
+.ebkkkkkkkkkkkmgggmgggggmggmgggggggggmggggggmgggggggggmmmmmmmmmmmmmmmmmmmmmmkb..
+..bkkkkkkkkkkkmmmmmkjiiiiiijkmmmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
+.hbkkkkkkkkkkkmggmgggggmggggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkb..
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbd.
+..bkjiiiiijiiiiijkmrrrmmmmmmmmkkfkfkfffffffkfffffffkkfffkffffkkkkkkkkkkkkkkkkbd.
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
-lmrrrrrmmmmmmlmrrrrrmmmmmmlmrmmmmmmmmmlmrmmmmmmmmlmrmmmmmmmlmrmmmmmmmmllllllllll
+kmrrrrrmmmmmmkmrrrrrmmmmmmkmrmmmmmmmmmkmrmmmmmmmmkmrmmmmmmmkmrmmmmmmmmkkkkkkkkkk
 
 a blue bold
 b blue on panel
@@ -57,9 +57,9 @@ f dim on panel
 g dim on surface
 h green bold
 i ink on blue bold
-j mauve on panel bold
-k on blue
-l on panel
+j on blue
+k on panel
+l on panel bold
 m on surface
 n on surface bold
 o yellow bold

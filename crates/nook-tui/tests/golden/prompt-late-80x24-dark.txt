@@ -1,4 +1,4 @@
- nook app  ? help                                nothing needs you  1/4 running
+ app                                          nothing needs you  1 of 4 running
  Working 1
  ▌⠋ 1   Sort the search results           the agent works                   40s
   ╭─ Change what task 1 is asked ──────────────────────────────────────── ✕ ─╮
@@ -23,30 +23,30 @@
 
   space keys   enter open   i talk…   s stop   n new   o task
 --- looks
-ljjjjlmmmlnqnnnnnnlllllllllllllllllllllllllllllllggggggglggggglgggllggglgggggggl
+klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkgggggggkgggggkgggkkgkggkgkgggggggk
 .aaaaaaa.f......................................................................
-ndenhnnnoooonooonoooooonooooooonnnnnnnnnnnhhhnhhhhhnhhhhhnnnnnnnnnnnnnnnnnnnhhhn
-..bblcccccclcccclcccclclcclccccclbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnonbb..
-..blmmmmlmmmlmmmmmmlmmmmmmmllllllllllllllllllllllllllllllllllllllllllllllllllb..
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
-..blnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlb..
-..blnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlb..
-..blnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlb..
-..blnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlb..
-..blnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlb..
-..blnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlb..
-..blnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnlb..
-..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
-..blpppplplppplppppppplppppppplppplpplpppppppplpplppppppplppplpppppppllllllllb..
-..blkiiiiikiiiiiiklnqqqnnnnnnnnllgggggglggglgggglllllllllllllllllllllllllllllb..
+mdemhmmmnnnnmnnnmnnnnnnmnnnnnnnmmmmmmmmmmmhhhmhhhhhmhhhhhmmmmmmmmmmmmmmmmmmmhhhm
+..bbkcccccckcccckcccckckcckccccckbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbmnmbb..
+..bkllllklllkllllllklllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb..
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb..
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb..
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb..
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb..
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkb..
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkb..
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkb..
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkb..
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkb..
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkb..
+..bkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkb..
+..bkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb..
+..bkooookokoookoooooookoooooookoookookooooooookookoooooookoookoooooookkkkkkkkb..
+..bkjiiiiijiiiiiijkmpppmmmmmmmmkkggggggkgggkggggkkkkkkkkkkkkkkkkkkkkkkkkkkkkkb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ................................................................................
 ................................................................................
 ................................................................................
-lnqqqqqnnnnnnlnqqqqqnnnnnnlnqnnnnnnnlnqnnnnnnlnqnnnnnlnqnnnnnnllllllllllllllllll
+kmpppppmmmmmmkmpppppmmmmmmkmpmmmmmmmkmpmmmmmmkmpmmmmmkmpmmmmmmkkkkkkkkkkkkkkkkkk
 
 a blue bold
 b blue on panel
@@ -57,11 +57,10 @@ f dim
 g dim on panel
 h dim on surface
 i ink on blue bold
-j mauve on panel bold
-k on blue
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p red on panel bold
-q yellow on surface bold
+j on blue
+k on panel
+l on panel bold
+m on surface
+n on surface bold
+o red on panel bold
+p yellow on surface bold

@@ -246,14 +246,14 @@ fn a_task_that_goes_from_one_state_that_needs_the_user_to_another_does_not_mark(
 fn at_80_columns_the_head_says_how_many_need_the_user_elsewhere_with_a_dot_for_a_mark() {
     let mut app = four_projects(Scheme::Plain);
 
-    let head = row_with(&mut app, (80, 24), "nook");
+    let head = row_with(&mut app, (80, 24), " running");
     assert!(head.contains("●+2 elsewhere"), "{head}");
     assert!(head.contains("6 need you"), "{head}");
     let (need, elsewhere) = (head.find("need you"), head.find("+2"));
     assert!(need < elsewhere, "{head}");
 
     type_keys(&mut app, "\u{10}2\n");
-    let head = row_with(&mut app, (80, 24), "nook");
+    let head = row_with(&mut app, (80, 24), " running");
     assert!(head.contains("2 need you"), "{head}");
     assert!(
         head.contains("+6 elsewhere") && !head.contains('●'),
@@ -262,10 +262,10 @@ fn at_80_columns_the_head_says_how_many_need_the_user_elsewhere_with_a_dot_for_a
 
     // The list is not hidden, so it says it.
     let mut wide = four_projects(Scheme::Plain);
-    let head = row_with(&mut wide, (132, 40), "nook");
+    let head = row_with(&mut wide, (132, 40), " running");
     assert!(!head.contains("elsewhere"), "{head}");
     type_keys(&mut wide, "b");
-    let head = row_with(&mut wide, (132, 40), "nook");
+    let head = row_with(&mut wide, (132, 40), " running");
     assert!(head.contains("●+2 elsewhere"), "{head}");
 }
 
@@ -275,13 +275,13 @@ fn a_project_without_a_task_for_the_user_says_0_need_you_while_others_wait() {
     let web = tasks(&[(1, NeedsReview)]);
     let mut app = projects_app(Scheme::Plain, &[("api", "api", api), ("web", "web", web)]);
 
-    let head = row_with(&mut app, (80, 24), "nook");
+    let head = row_with(&mut app, (80, 24), " running");
     assert!(head.contains("0 need you  +1 elsewhere"), "{head}");
 
     type_keys(&mut app, "\u{10}2\n");
     type_keys(&mut app, "\u{10}1\n");
     becomes(&mut app, WEB, 1, Passed);
-    let head = row_with(&mut app, (80, 24), "nook");
+    let head = row_with(&mut app, (80, 24), " running");
     assert!(head.contains("nothing needs you"), "{head}");
     assert!(!head.contains("elsewhere"), "{head}");
 }

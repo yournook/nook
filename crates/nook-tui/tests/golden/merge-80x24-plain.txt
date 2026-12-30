@@ -1,4 +1,4 @@
- nook app  ? help                   5 need you  4/4 running  1 queued  3 closed
+ app                                                 5 need you  4 of 4 running
  ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
  ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR                               m merges it ┃
  ┃╭─ Merge pull request #40? ──────────────────────────────────────────── ✕ ─╮┃
@@ -23,7 +23,7 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   m merge   i talk…   X close PR   D drop   t resume
 --- looks
-.cccc.ccc..c.cccc...................c.cccc.ccc..ccc.ccccccc..c.cccccc..c.cccccc.
+.ccc.................................................c.cccc.ccc..c.cc.c.ccccccc.
 .aa.a..aaaaaa.aaaaaaaa.aaaaa.aaaaaaaaa.aaaaaaaaaa.cccc.cc.c.ccc.c.cc.a.a.a.a.aa.
 .a.........c.........c.c.ccc.c....................................c.cccccc.cc.a.
 .aaa.aaaaa.aaaa.aaaaaaa.aaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.a.aaa.

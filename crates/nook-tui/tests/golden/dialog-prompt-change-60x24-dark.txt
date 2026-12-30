@@ -1,4 +1,4 @@
- nook app       6 need you  4/4 running  1 queued  3 closed
+ app                             6 need you  4 of 4 running
  Needs you 6
   ? 18  Add rate limiting to t… Specs are approved … +4 12m
   ╭─ Change what task 23 is asked ─────────────────── ✕ ─╮m
@@ -23,30 +23,30 @@
 
   space keys   enter open   i talk…   C change   E edit
 --- looks
-nllllnooonnnnnnrkrkkkkrkkkrngggngggggggnngnggggggnngnggggggn
-.ttttt.ttt.e................................................
-..t.ee..ddd.dddd.dddddddd.dd.dd.sssss.sss.ssssssss.s.ss.eee.
-..bbnccccccnccccnccccnccnccncccccnbbbbbbbbbbbbbbbbbbbpqpbbe.
-..bnoooooonooonooooooooonooonooooonnnnnnnnnnnnnnnnnnnnnnnbe.
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-.abnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
-..bnppppppppppppppppppppppppppppppppppppppppppppppppppppnbe.
-..bnppppppppppppppppppppppppppppppppppppppppppppppppppppnbe.
-..bnppppppppppppppppppppppppppppppppppppppppppppppppppppnbe.
-..bnppppppppppppppppppppppppppppppppppppppppppppppppppppnbe.
-.fbnppppppppppppppppppppppppppppppppppppppppppppppppppppnb..
-phbnppppppppppppppppppppppppppppppppppppppppppppppppppppnbhp
-.ibnppppppppppppppppppppppppppppppppppppppppppppppppppppnb..
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-..bnmjjjjjmjjjjjjmnpuuuppppppppnnggggggngggnggggnnnnnnnnnb..
+mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmgmggmgmgggggggm
+.sssss.sss.e................................................
+..s.ee..ddd.dddd.dddddddd.dd.dd.rrrrr.rrr.rrrrrrrr.r.rr.eee.
+..bbmccccccmccccmccccmccmccmcccccmbbbbbbbbbbbbbbbbbbbopobbe.
+..bmnnnnnnmnnnmnnnnnnnnnmnnnmnnnnnmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+.abmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmoooooooooooooooooooooooooooooooooooooooooooooooooooombe.
+..bmoooooooooooooooooooooooooooooooooooooooooooooooooooombe.
+..bmoooooooooooooooooooooooooooooooooooooooooooooooooooombe.
+..bmoooooooooooooooooooooooooooooooooooooooooooooooooooombe.
+.fbmoooooooooooooooooooooooooooooooooooooooooooooooooooomb..
+ohbmoooooooooooooooooooooooooooooooooooooooooooooooooooombho
+.ibmoooooooooooooooooooooooooooooooooooooooooooooooooooomb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmljjjjjljjjjjjlmotttoooooooommggggggmgggmggggmmmmmmmmmb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ............................................................
 ............................................................
 ............................................................
-npuuuuuppppppnpuuuuuppppppnpupppppppnpuppppppppnpuppppppnnnn
+motttttoooooomotttttoooooomotooooooomotoooooooomotoooooommmm
 
 a blue bold
 b blue on panel
@@ -59,13 +59,12 @@ h dim on surface
 i green bold
 j ink on blue bold
 k ink on yellow bold
-l mauve on panel bold
-m on blue
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r on yellow
-s yellow
-t yellow bold
-u yellow on surface bold
+l on blue
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r yellow
+s yellow bold
+t yellow on surface bold

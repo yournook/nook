@@ -747,13 +747,12 @@ fn without_the_row_of_keys_the_list_has_the_keys_in_use_and_they_work() {
 #[test]
 fn a_click_on_a_button_does_the_same_as_its_changed_key() {
     let mut app = board();
-    set(&mut app, "approve = \"ctrl+y\"\nreject = []\nhelp = \"f1\"");
+    set(&mut app, "approve = \"ctrl+y\"\nreject = []");
     let shown = screen(&mut app, LARGE);
     let rows: Vec<&str> = shown.lines().collect();
     for (action, text) in [
         (KeyAction::Approve, " ctrl+y approve "),
         (KeyAction::Reject, " reject "),
-        (KeyAction::Help, " f1 help "),
     ] {
         let place = app.hits.place(&Does::Action(action)).unwrap();
         let row: Vec<char> = rows[usize::from(place.y)].chars().collect();
@@ -1472,10 +1471,8 @@ fn a_changed_key_is_typed_in_a_field_and_a_button_is_not_pressed_behind_it() {
 fn the_wheel_over_a_button_is_for_what_is_behind_it() {
     let app = &mut board();
     render(app, SIZE.0, SIZE.1);
-    let place = app.hits.place(&Does::Action(KeyAction::Closed));
-    let help = app.hits.place(&Does::Action(KeyAction::Help)).unwrap();
-    assert!(place.is_none(), "no task is closed");
-    let found = app.hits.at(Position::new(help.x, help.y), true);
+    let button = app.hits.place(&Does::Action(KeyAction::Approve)).unwrap();
+    let found = app.hits.at(Position::new(button.x, button.y), true);
     assert!(!matches!(found, Some((_, Does::Action(_)))), "{found:?}");
 }
 

@@ -1,4 +1,4 @@
- nook shop group of 2  ? help       8 need you  5/8 running  1 queued  3 closed
+ shop group of 2                                     8 need you  5 of 8 running
                      │
   Projects           │ limiting to the l… Specs are approved by humans +4   12m
                      │te the API client … lint: passed before, exit code 1… 50m
@@ -23,7 +23,7 @@
   + add a project    │
   enter board   i lead   n add   e edit   z unfold   D remove   esc back
 --- looks
-mllllmnnnnmgggggmggmgmosoooooommmmmqkqkkkkqkkkqmgggmgggggggmmgmggggggmmgmggggggm
+mnnnnmgggggmggmgmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmgmggmgmgggggggm
 mmmmmmmmmmmmmmmmmmmmmr..........................................................
 mmllllllllmmmmmmmmmmmr.cccccccc.cc.ccc.cc.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
 mmmmmmmmmmmmmmmmmmmmmrcc.ccc.ccc.cccccc.c.eeeee.eeeeee.eeeeeee.eeee.eeee.ee.aaa.

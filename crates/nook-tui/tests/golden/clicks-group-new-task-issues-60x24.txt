@@ -27,7 +27,7 @@ a click: form None
   wheel: row 8 │ #63   CSV files show broken c… bug                   │m [││]; row 9 │ #61   Search ignores accents   bug                   │h [│#61Search ignores accents│]
 b click: 
   wheel: row 8 │ #63   CSV files show broken c… bug                   │m [││]; row 9 │ #61   Search ignores accents   bug                   │h [│#61Search ignores accents│]
-c click: cursor (5, 4); row 0 n╭─ New task · app ───────────────────────────────── ✕ ─╮d [n╭─ New task · app ───────────────────────────────── ✕ ─╮]; row 1 N│  Write it   From a GitHub issue               ctrl+t │ [N│ Write it ctrl+t│]
+c click: cursor (5, 4); row 0 s╭─ New task · app ───────────────────────────────── ✕ ─╮g [s╭─ New task · app ───────────────────────────────── ✕ ─╮]; row 1 N│  Write it   From a GitHub issue               ctrl+t │ [N│ Write it ctrl+t│]
   wheel: row 8 │ #63   CSV files show broken c… bug                   │m [││]; row 9 │ #61   Search ignores accents   bug                   │h [│#61Search ignores accents│]
 d click: cursor (0, 0); row 6 │ in    app   api                                      │m [│in app │]; row 19 │  enter next   esc cancel   ← → another project       │h [│ enter next esc│]
   wheel: row 8 │ #63   CSV files show broken c… bug                   │m [││]; row 9 │ #61   Search ignores accents   bug                   │h [│#61Search ignores accents│]

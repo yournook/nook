@@ -11,6 +11,7 @@
 mod ginkgo;
 mod go;
 mod javascript;
+mod named;
 mod python;
 mod ruby;
 mod rust;

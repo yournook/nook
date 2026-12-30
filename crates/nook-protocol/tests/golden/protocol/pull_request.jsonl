@@ -30,7 +30,8 @@
     "repository": "yournook/app",
     "number": 40,
     "base": "main",
-    "commit": "c0ffee"
+    "commit": "c0ffee",
+    "into_queue": false
   },
   "method": "squash"
 }
@@ -252,7 +253,8 @@
     "repository": "yournook/app",
     "number": 40,
     "base": "main",
-    "commit": "c0ffee"
+    "commit": "c0ffee",
+    "into_queue": false
   },
   "title": "Fix it",
   "checks": 3,
@@ -357,7 +359,13 @@
     "has_more": false,
     "is_draft": true,
     "rules": "needs_approval",
-    "checks_registered": true
+    "checks_registered": true,
+    "merge_queue": {
+      "state": "taken_out",
+      "id": "RFMQE_1",
+      "commit": "01d",
+      "reason": "failed checks"
+    }
   }
 }
 {

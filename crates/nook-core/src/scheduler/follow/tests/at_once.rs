@@ -92,7 +92,8 @@ async fn a_merge_goes_by_its_own_answer_if_an_older_one_arrives_while_it_waits()
     fixture.github.set_checks(1, FAILED);
     let scheduler = fixture.scheduler.clone();
     let merge = async move {
-        let merge = scheduler.merge_pull_request(project(), id(1), target, MergeMethod::Merge);
+        let merge =
+            scheduler.merge_pull_request(project(), id(1), target, Some(MergeMethod::Merge));
         merge.await
     };
     let merge = fixture.hold("newer", merge).await;

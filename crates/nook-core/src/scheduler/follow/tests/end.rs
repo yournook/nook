@@ -23,7 +23,7 @@ impl Fixture {
     async fn confirm(&self, target: MergeTarget, method: MergeMethod) -> Result<Task, Error> {
         let merged = self
             .scheduler
-            .merge_pull_request(project(), id(1), target, method);
+            .merge_pull_request(project(), id(1), target, Some(method));
         merged.await
     }
 
@@ -61,6 +61,7 @@ async fn merges(method: MergeMethod, name: &str, parents: usize) {
         number: 1,
         base: "main".to_owned(),
         commit: commit.clone(),
+        into_queue: false,
     };
     assert_eq!(plan.target, expected);
     assert_eq!(plan.title, fixture.task().pull_request.unwrap().title);
@@ -334,6 +335,7 @@ async fn right_after_a_push_nook_waits_until_github_names_the_new_commit() {
         number: 1,
         base: "main".to_owned(),
         commit: pushed.clone(),
+        into_queue: false,
     };
     // GitHub never named this one to Nook, but what Nook pushed has it in it.
     let never_named = fixture.repo.head();

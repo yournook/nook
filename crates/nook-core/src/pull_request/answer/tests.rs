@@ -13,6 +13,8 @@ fn pull() -> Value {
         "mergeStateStatus": "UNKNOWN", "reviewDecision": null,
         "headRefOid": "c1", "baseRefName": "main",
         "baseRef": { "target": { "oid": "b1" } },
+        "isMergeQueueEnabled": false, "mergeQueueEntry": null,
+        "timelineItems": { "nodes": [] },
         "latestOpinionatedReviews": list(&json!([])),
         "reviews": list(&json!([])),
         "reviewThreads": list(&json!([])),
@@ -190,6 +192,44 @@ fn a_list_that_github_cuts_at_either_end_is_noticed() {
             cut.pointer_mut(at).unwrap()["pageInfo"][end] = json!(true);
             assert_eq!(read(cut).has_more, is_noticed, "{at} {end}");
         }
+    }
+}
+
+#[test]
+fn the_merge_queue_says_whether_it_has_the_pull_request_or_took_it_out() {
+    let said = |is_enabled: bool, entry: Value, reason: Value| {
+        let mut pull = pull();
+        pull["isMergeQueueEnabled"] = json!(is_enabled);
+        pull["mergeQueueEntry"] = entry;
+        pull["timelineItems"] = json!({ "nodes": [{ "id": "e1", "reason": reason }] });
+        read(pull).merge_queue
+    };
+    let commit = || "c1".to_owned();
+    let taken_out = |reason: Option<&str>| MergeQueue::TakenOut {
+        id: "e1".to_owned(),
+        commit: commit(),
+        reason: reason.map(str::to_owned),
+    };
+    let failed = json!("failed_checks");
+    let id = "q1".to_owned();
+    let queued = MergeQueue::Queued {
+        id,
+        commit: commit(),
+    };
+    let entry = json!({ "id": "q1" });
+    assert_eq!(said(true, entry, failed.clone()), queued);
+    assert_eq!(said(false, Value::Null, failed), MergeQueue::NoQueue);
+    for (reason, expected) in [
+        (json!("manual"), MergeQueue::NotQueued),
+        (json!("merged"), MergeQueue::NotQueued),
+        (json!("merge_conflict"), taken_out(Some("merge conflict"))),
+        (
+            json!("new\n\u{1b}[31mreason"),
+            taken_out(Some("new reason")),
+        ),
+        (Value::Null, taken_out(None)),
+    ] {
+        assert_eq!(said(true, Value::Null, reason), expected);
     }
 }
 

@@ -53,6 +53,7 @@ impl By {
             ActionKind::Recheck | ActionKind::MoreTime => Self::Act(Action::Recheck),
             ActionKind::Update => Self::Act(Action::Update),
             ActionKind::OpenPullRequest => Self::Act(Action::PullRequest),
+            ActionKind::Merge => Self::Act(Action::Merge),
             ActionKind::Change => Self::Act(Action::Change),
             ActionKind::Drop => Self::Act(Action::Drop),
             ActionKind::CorrectOther

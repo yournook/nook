@@ -108,6 +108,8 @@ fn pull_request() -> Value {
         "state": "OPEN", "isDraft": false, "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
         "reviewDecision": "REVIEW_REQUIRED", "headRefOid": "c1", "baseRefName": "main",
         "baseRef": { "target": { "oid": "b1" } },
+        "isMergeQueueEnabled": true, "mergeQueueEntry": { "id": "q1" },
+        "timelineItems": { "nodes": [{ "id": "e1", "reason": "failed_checks" }] },
         "latestOpinionatedReviews": page(false, false, &json!([opinion])),
         "reviews": page(false, false, &json!([said("Looks good")])),
         "reviewThreads": page(false, false, &json!([thread])),
@@ -140,6 +142,14 @@ fn the_status_of_a_pull_request_is_refused_if_it_cannot_be_read() {
         Allow::null(
             "data.repository.p7.baseRef.target",
             "`Ref.target` is nullable",
+        ),
+        Allow::null(
+            "data.repository.p7.mergeQueueEntry",
+            "`mergeQueueEntry` is null while it is not in the merge queue",
+        ),
+        Allow::null(
+            "data.repository.p7.timelineItems.nodes[].reason",
+            "`RemovedFromMergeQueueEvent.reason` is nullable",
         ),
         Allow::null(
             "data.repository.p7.latestOpinionatedReviews",
@@ -218,6 +228,7 @@ fn a_merge_that_github_does_not_confirm_is_refused() {
         number: 7,
         base: "main".to_owned(),
         commit: "c1".to_owned(),
+        into_queue: false,
     };
     check_github(&valid, ALLOWED, move |github| {
         github.merge(&target, MergeMethod::Squash)

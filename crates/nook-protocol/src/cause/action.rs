@@ -41,6 +41,8 @@ pub enum ActionKind {
     Update,
     /// Pushes the task, and opens a pull request if none is open.
     OpenPullRequest,
+    /// Puts the pull request into the merge queue again.
+    Merge,
     /// Takes something away from what the task waits for.
     Change,
     /// Corrects another task.

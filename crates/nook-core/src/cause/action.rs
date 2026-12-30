@@ -128,6 +128,7 @@ fn is_accepted(kind: ActionKind, task: &Task, by: &Accepted, details: &TaskDetai
         ActionKind::OpenPullRequest => {
             task.commit_to_push().is_ok() && task.too_early().is_none() && is_as_recorded
         }
+        ActionKind::Merge => task.pull_request_to_merge().is_ok(),
         ActionKind::Clean => allows(task.state, Trigger::Clean),
         // What keeps the task from being closed keeps it from being dropped too, unless that is about
         // what was merged. A drop does not ask for it.
@@ -159,7 +160,7 @@ fn before(kind: ActionKind, task: &Task, by: &Accepted) -> Vec<Action> {
     if is_about_the_commit && task.by_hand.is_some() {
         let recheck = by.recheck.then(|| Action {
             kind: ActionKind::Recheck,
-            command: command(ActionKind::Recheck, task.id),
+            command: command(ActionKind::Recheck, task),
             does: "runs the gates on the commits that a person made".to_owned(),
             goes_on: false,
         });
@@ -204,7 +205,7 @@ pub(super) fn for_causes(
             }
             vec![Action {
                 kind,
-                command: command(kind, task.id),
+                command: command(kind, task),
                 does: does(kind, cause, causes, details),
                 goes_on: false,
             }]
@@ -233,8 +234,8 @@ pub(super) fn for_causes(
 /// What helps for `cause`, the best first, whether or not it is accepted now.
 fn best_for(cause: CauseKind, task: &Task, details: &TaskDetails) -> Vec<ActionKind> {
     use ActionKind::{
-        Approve, Attach, Clean, Drop, Fix, MoreTime, OpenPullRequest, Recheck, Reject, Resume,
-        Retry, Update,
+        Approve, Attach, Clean, Drop, Fix, Merge, MoreTime, OpenPullRequest, Recheck, Reject,
+        Resume, Retry, Update,
     };
     match cause {
         // The rest of what helps names other tasks.
@@ -279,12 +280,14 @@ fn best_for(cause: CauseKind, task: &Task, details: &TaskDetails) -> Vec<ActionK
         | CauseKind::PullRequestConflict
         | CauseKind::ChangesRequested
         | CauseKind::CiFailed => vec![Fix, Resume, Drop],
+        CauseKind::TakenOutOfQueue => vec![Merge, Resume, Drop],
         CauseKind::PushFailed => vec![OpenPullRequest, Drop],
     }
 }
 
 /// The command that does it. `None` for what [`ways_on`] names, which says more than the kind.
-fn command(kind: ActionKind, id: TaskId) -> Option<String> {
+fn command(kind: ActionKind, task: &Task) -> Option<String> {
+    let id = task.id;
     let words = match kind {
         ActionKind::Attach => format!("attach {id}"),
         ActionKind::Approve => format!("approve {id}"),
@@ -296,6 +299,10 @@ fn command(kind: ActionKind, id: TaskId) -> Option<String> {
         ActionKind::MoreTime => format!("recheck {id} --more-time"),
         ActionKind::Update => format!("update {id}"),
         ActionKind::OpenPullRequest => format!("pr {id}"),
+        ActionKind::Merge => {
+            let number = task.pull_request.as_ref()?.number;
+            format!("merge {id} --pr {number}")
+        }
         ActionKind::Clean => format!("clean {id}"),
         ActionKind::Drop => format!("drop {id}"),
         ActionKind::Change
@@ -353,6 +360,7 @@ fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &Task
         (ActionKind::Update, _) => "brings the changes in and runs the gates again",
         (ActionKind::OpenPullRequest, CauseKind::PushFailed) => "tries the push again",
         (ActionKind::OpenPullRequest, _) => "opens a new pull request",
+        (ActionKind::Merge, _) => "puts the same commit into the merge queue again",
         (ActionKind::Clean, CauseKind::NotClosed) => "tries at once to close the task",
         (ActionKind::Clean, _) => "closes the task and removes its worktree",
         (ActionKind::Drop, _) => "gives the task up, and keeps its branch",

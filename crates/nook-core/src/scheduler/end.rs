@@ -29,7 +29,11 @@ impl Scheduler {
             this.ask_about(&project, id)?;
             let target = this.merge_target_now(&project, id)?;
             let task = this.open_store(&project)?.task(id)?;
-            let methods = this.github(&target.repository).merge_methods()?;
+            let methods = if target.into_queue {
+                Vec::new()
+            } else {
+                this.github(&target.repository).merge_methods()?
+            };
             let title = task.pull_request.map(|pull_request| pull_request.title);
             let status = task.pull_request_status;
             let (checks, reviews) = status.map_or_else(Default::default, |status| {
@@ -46,7 +50,8 @@ impl Scheduler {
         .await
     }
 
-    /// Merges the pull request of a Passed task on GitHub. The user has confirmed `target`.
+    /// Merges the pull request of a Passed task on GitHub with `method`, or puts it into the merge
+    /// queue of its base branch, which needs none. The user has confirmed `target`.
     /// Returns the task, which is closed as merged as soon as GitHub says that it is, and
     /// nothing keeps its worktree.
     ///
@@ -59,7 +64,7 @@ impl Scheduler {
         project: ProjectName,
         id: TaskId,
         target: MergeTarget,
-        method: MergeMethod,
+        method: Option<MergeMethod>,
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
             this.ask_about(&project, id)?;
@@ -71,8 +76,16 @@ impl Scheduler {
                          merged; look at it again"
                     )));
                 }
-                this.github(&target.repository).merge(&target, method)?;
-                tracing::info!(task = %id, number = target.number, "merged the pull request");
+                let github = this.github(&target.repository);
+                let number = target.number;
+                if target.into_queue {
+                    github.enqueue(&target)?;
+                    tracing::info!(task = %id, number, "put the pull request into the merge queue");
+                } else {
+                    let method = method.ok_or_else(|| Error::other("name the way of merging"))?;
+                    github.merge(&target, method)?;
+                    tracing::info!(task = %id, number, "merged the pull request");
+                }
             }
             this.after_the_end(&project, id)
         })

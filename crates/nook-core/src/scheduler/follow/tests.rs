@@ -48,6 +48,7 @@ mod fix;
 mod issues;
 mod job_log;
 mod label;
+mod merge_queue;
 mod names;
 mod not_closed;
 mod one_daemon;

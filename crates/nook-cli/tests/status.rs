@@ -16,8 +16,8 @@ use nook_core::issue::Issue;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
-    Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
+    Comment, Conflict, MergeQueue, Mergeability, PullRequestCheck, PullRequestCheckOutcome,
+    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
 };
 use nook_core::queue::Priority;
 use nook_core::store::EventStore;
@@ -620,6 +620,7 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
         is_draft: false,
         rules: Rules::Met,
         checks_registered: true,
+        merge_queue: MergeQueue::NotQueued,
     }
 }
 

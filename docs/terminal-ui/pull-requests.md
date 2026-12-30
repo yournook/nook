@@ -53,6 +53,7 @@ Nook asks GitHub about once a minute, and right after a push. The details show t
 | It has no checks, and it can be merged | `PR #40 ✓ ready to merge` |
 | Every check passed, and a rule stops the merge | `PR #40 ✓ checks passed, draft`, or `needs an approval`, `behind main`, `blocked by a rule` |
 | It has no checks, and a rule stops the merge | `PR #40 draft` |
+| It is in [the merge queue](#a-merge-queue) | `PR #40 ▸ in the merge queue` |
 | Its branch has commits that Nook did not push | `PR #40 has other commits, ✓ checks passed`, or what else GitHub says about them |
 
 - **Right after a push,** GitHub may not have registered the checks of the commit yet. A commit without checks counts as one without any only two minutes after Nook pushed it, and until then the card says `▸ waits for GitHub`.
@@ -67,6 +68,7 @@ The task stays Passed whatever GitHub says, but it moves to Needs you if somethi
 | `PR #40 conflicts with main` | `f`: the agent merges the base branch into the branch of the task and solves the conflict |
 | `PR #40 changes requested` | `f`: the agent does what the comments that are not resolved ask for |
 | `PR #40 CI failed: test` | `f`: the agent gets the log of the failed check and fixes it. A check that was cancelled or cut off counts as failed too. If its machine was the reason, run it again on GitHub |
+| `PR #40 was taken out of the merge queue: failed checks` | `m` puts the same commit into [the queue](#a-merge-queue) again. If the change has to be another one, `i` and then `t` talk with the agent about it |
 | `PR #40 was closed without a merge` | `f`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task. See [below](#a-pull-request-that-was-closed) |
 | `PR #40 was merged, but the task is open` | Mostly, the task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task. If Nook [could not close it](#a-merged-task-that-stays-open), the details say why, and that Nook tries again |
 
@@ -115,4 +117,13 @@ A task also stays open if its worktree cannot be removed. That is so for a workt
 
 `X` closes the pull request without a merge. You can write a reason, which becomes a comment there, and `enter` closes it. Nook does not ask whether you are sure, because a closed pull request can be opened again on GitHub. The task keeps its worktree and its branch and moves to Needs you. If the comment cannot be written, the pull request stays open, and the dialog says why.
 
-`nook task merge <id> --pr <number>` and `nook task close-pr <id> --reason <text>` do the same without a terminal. Without `--pr`, or with the number of another pull request, nothing is merged. `--method` chooses the way of merging: `merge`, `squash`, or `rebase`.
+`nook task merge <id> --pr <number>` and `nook task close-pr <id> --reason <text>` do the same without a terminal. Without `--pr`, or with the number of another pull request, nothing is merged. `--method` chooses the way of merging: `merge`, `squash`, or `rebase`. It is refused if there is a merge queue.
+
+### A merge queue
+
+If the base branch has a [merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) on GitHub, `m` and `nook task merge` put the pull request into it, and the dialog and the command say so. GitHub tests it there together with the others, merges it if it passes, and Nook then closes the task. Nook never merges past the queue.
+
+- **The settings of the queue say how it merges,** so there is no way of merging to choose. The branch need not be up to date with the base branch.
+- **While it is in the queue, Nook pushes nothing to it,** also not after `p`. GitHub would not take the new commit into the queue: it would merge the one that was queued, and the new one would be missing. Nook pushes by itself once the pull request has left the queue. To push earlier, take it out on GitHub.
+- **If GitHub takes it out,** the task moves to Needs you, and the card has the reason. That is over once the branch has a new commit or the pull request is in the queue again. If a person took it out, nothing is wrong, and the card says `✓ ready to merge` again.
+- **If somebody else pushes while it is in the queue** and GitHub merges the queued commit, Nook does not count the new one as merged. If the task has it, the task stays open.

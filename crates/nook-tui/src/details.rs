@@ -1188,6 +1188,7 @@ fn short(problem: &Problem<'_>) -> &'static str {
         Problem::Conflict(_) => "conflict",
         Problem::ChangesRequested(_) => "changes requested",
         Problem::ChecksFailed(_) => "check failed",
+        Problem::TakenOutOfQueue(_) => "taken out of the merge queue",
     }
 }
 
@@ -1279,6 +1280,9 @@ fn state_line(known: &KnownPullRequest<'_>, status: &PullRequestStatus) -> (Line
         (None, PullRequestState::Merged, _) => "merged".to_owned(),
         (None, PullRequestState::Closed, _) => "closed".to_owned(),
         (None, PullRequestState::Open, Readiness::Open(how)) => how.to_string(),
+        (None, PullRequestState::Open, _) if status.is_in_merge_queue() => {
+            "in the merge queue".to_owned()
+        }
         (None, PullRequestState::Open, _) => "open".to_owned(),
     };
     let mut text = format!("{what}, {} into {}", known.branch, status.base);

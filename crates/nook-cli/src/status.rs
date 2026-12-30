@@ -413,6 +413,7 @@ fn pull_request_line(
         return open.to_string();
     }
     let state = match status.state {
+        PullRequestState::Open if status.is_in_merge_queue() => "in the merge queue",
         PullRequestState::Open => "open",
         PullRequestState::Merged => "merged",
         PullRequestState::Closed => "closed",

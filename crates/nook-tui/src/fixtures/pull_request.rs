@@ -7,9 +7,9 @@ use nook_protocol::config::OnFail;
 use nook_protocol::event::{Event as Recorded, PullRequest, RecordedEvent};
 use nook_protocol::protocol::Response;
 use nook_protocol::pull_request::{
-    Comment, Conflict, MergeMethod, MergePlan, MergeTarget, Mergeability, Plan, PullRequestCheck,
-    PullRequestCheckOutcome, PullRequestState, PullRequestStatus, PullRequestUnreachable, Review,
-    ReviewVerdict, Rules, Target,
+    Comment, Conflict, MergeMethod, MergePlan, MergeQueue, MergeTarget, Mergeability, Plan,
+    PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+    PullRequestUnreachable, Review, ReviewVerdict, Rules, Target,
 };
 use nook_protocol::task::{Task, TaskId, TaskState};
 
@@ -47,6 +47,7 @@ pub(crate) fn github() -> PullRequestStatus {
         is_draft: false,
         rules: Rules::Met,
         checks_registered: true,
+        merge_queue: MergeQueue::NoQueue,
     }
 }
 
@@ -59,6 +60,18 @@ pub(crate) fn other_commits() -> PullRequestStatus {
     };
     let passed = with_check(theirs, "test", PullRequestCheckOutcome::Passed);
     with_review(passed, "mika", ReviewVerdict::Approved, false)
+}
+
+/// What GitHub says of pull request 40 after it threw that out of the merge queue.
+pub(crate) fn taken_out() -> PullRequestStatus {
+    PullRequestStatus {
+        merge_queue: MergeQueue::TakenOut {
+            id: "1".to_owned(),
+            commit: "c0de".to_owned(),
+            reason: Some("failed checks".to_owned()),
+        },
+        ..with_check(github(), "test", PullRequestCheckOutcome::Passed)
+    }
 }
 
 /// `status` with a check of this `outcome`.
@@ -219,6 +232,7 @@ pub(crate) fn merge_plan() -> Box<MergePlan> {
             number: 40,
             base: "main".to_owned(),
             commit: "c0de".to_owned(),
+            into_queue: false,
         },
         title: "Use the new logger in the mailer".to_owned(),
         checks: 3,
@@ -363,6 +377,7 @@ pub(crate) fn pull_request_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'s
             details(test_fails_on_github()),
         ),
         ("details-pull-request-conflict", details(main_moved_on())),
+        ("details-pull-request-taken-out", details(taken_out())),
     ]
 }
 

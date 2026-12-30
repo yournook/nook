@@ -121,6 +121,8 @@ pub enum CauseKind {
     ChangesRequested,
     /// Checks of the pull request failed.
     CiFailed,
+    /// GitHub took the pull request out of the merge queue.
+    TakenOutOfQueue,
     /// Nook could not push it, or not open its pull request. This alone does not stop the task: it
     /// stays Ready on the board.
     PushFailed,
@@ -164,6 +166,7 @@ impl CauseKind {
             Self::PullRequestConflict => "the pull request conflicts with its base branch",
             Self::ChangesRequested => "changes were requested on the pull request",
             Self::CiFailed => "CI failed",
+            Self::TakenOutOfQueue => "GitHub took it out of the merge queue",
             Self::PushFailed => "Nook could not push the task or open its pull request",
         }
     }
@@ -268,6 +271,9 @@ impl Cause {
                 Some(format!("by {}", by.join(", "))),
             ),
             Problem::ChecksFailed(names) => (CauseKind::CiFailed, Some(names.join(", "))),
+            Problem::TakenOutOfQueue(reason) => {
+                (CauseKind::TakenOutOfQueue, reason.map(str::to_owned))
+            }
         };
         Self::new(kind, detail)
     }

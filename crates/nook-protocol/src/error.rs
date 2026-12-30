@@ -97,6 +97,12 @@ pub enum Error {
         number: u64,
         id: crate::task::TaskId,
     },
+    /// GitHub merges the commit that was queued, so a push would not get into the merge.
+    #[error(
+        "pull request #{number} is in the merge queue, and GitHub would merge it without a new \
+         commit; wait until it has left the queue, or take it out on GitHub"
+    )]
+    InMergeQueue { number: u64 },
     /// What only people read: `text` says what did not work, or why a request was refused
     /// and what to do about it.
     #[error("{text}")]

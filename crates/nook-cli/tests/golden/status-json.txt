@@ -3504,7 +3504,10 @@ $ nook status 14 --json
       "has_more": false,
       "is_draft": false,
       "rules": "met",
-      "checks_registered": true
+      "checks_registered": true,
+      "merge_queue": {
+        "state": "not_queued"
+      }
     },
     "pull_request_unreachable": {
       "last_answer_ms": 1700000000000,
@@ -3673,7 +3676,10 @@ $ nook status 15 --json
       "has_more": false,
       "is_draft": false,
       "rules": "met",
-      "checks_registered": true
+      "checks_registered": true,
+      "merge_queue": {
+        "state": "not_queued"
+      }
     },
     "pull_request_unreachable": null,
     "push_failed": null,

@@ -708,10 +708,59 @@ impl FakeGitHub {
     ///
     /// Panics if there is a conflict.
     pub fn merge(&self, number: u64, how: Merge) {
+        let head = self.branch(&self.head(number));
+        self.merge_commit(number, &head.expect("the branch should exist"), how);
+    }
+
+    /// Gives `main` a merge queue, so that nothing is merged past it.
+    pub fn have_merge_queue(&self) {
+        self.set("merge-queue", Some(""));
+    }
+
+    /// The commit of pull request `number` that is in the merge queue.
+    #[must_use]
+    pub fn queued(&self, number: u64) -> Option<String> {
+        fs::read_to_string(self.part(number, "queued")).ok()
+    }
+
+    /// Queues the last commit of pull request `number`, as the button of GitHub does.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the branch does not exist.
+    pub fn enqueue(&self, number: u64) {
+        let head = self.branch(&self.head(number));
+        let head = head.expect("the branch should exist");
+        self.write_whole(&self.part(number, "queued"), &head);
+    }
+
+    /// Takes pull request `number` out of the merge queue for this `reason`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it is not there.
+    pub fn take_out(&self, number: u64, reason: &str) {
+        self.write_whole(&self.part(number, "taken-out"), reason);
+        fs::remove_file(self.part(number, "queued")).expect("it should be in the queue");
+    }
+
+    /// Merges the commit of pull request `number` that was queued, with a squash. As GitHub does,
+    /// it names the last commit of the branch afterwards, also if that is another one.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it is not in the queue.
+    pub fn merge_queued(&self, number: u64) {
+        let queued = self.queued(number).expect("it should be in the queue");
+        self.merge_commit(number, &queued, Merge::Squash);
+        fs::remove_file(self.part(number, "queued")).expect("it should be in the queue");
+    }
+
+    fn merge_commit(&self, number: u64, head: &str, how: Merge) {
         let repo = self.repository();
-        let branch = self.head(number);
-        let head = self.branch(&branch).expect("the branch should exist");
-        let tree = git(&repo, &["merge-tree", "--write-tree", "main", &head]);
+        let last = self.branch(&self.head(number));
+        let last = last.expect("the branch should exist");
+        let tree = git(&repo, &["merge-tree", "--write-tree", "main", head]);
         let mut commit = vec![
             "-c",
             "user.name=GitHub",
@@ -724,13 +773,13 @@ impl FakeGitHub {
             "-m",
         ];
         match how {
-            Merge::Commit => commit.extend(["Merge pull request", "-p", &head]),
+            Merge::Commit => commit.extend(["Merge pull request", "-p", head]),
             Merge::Squash => commit.push("Squashed"),
             Merge::Rebase => commit.push("Rebased"),
         }
         let merged = git(&repo, &commit);
         git(&repo, &["update-ref", "refs/heads/main", &merged]);
-        self.write_whole(&self.part(number, "merged-head"), &head);
+        self.write_whole(&self.part(number, "merged-head"), &last);
         self.write_whole(&self.part(number, "state"), "MERGED");
     }
 

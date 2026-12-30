@@ -72,6 +72,15 @@ status() {
     printf '"isDraft":%s,"mergeStateStatus":"%s","reviewDecision":null,' "$part" "$merge_state"
     part base main
     printf '"baseRefName":"%s","baseRef":{"target":{"oid":"%s"}},' "$part" "$base"
+    enabled=false entry=null removed=''
+    [ ! -e "$dir/merge-queue" ] || enabled=true
+    # The files have the commit that was queued, and why it was taken out.
+    part queued ''
+    [ -z "$part" ] || entry="{\"id\":\"queued-$part\"}"
+    part taken-out ''
+    [ -z "$part" ] || removed="{\"id\":\"taken-out-$part\",\"reason\":\"$part\"}"
+    printf '"isMergeQueueEnabled":%s,"mergeQueueEntry":%s,"timelineItems":{"nodes":[%s]},' \
+        "$enabled" "$entry" "$removed"
     part opinions "$none"
     printf '"latestOpinionatedReviews":%s,' "$part"
     part reviews "$none"
@@ -255,6 +264,33 @@ graphql)
     case "$request" in
     *mergeCommitAllowed*)
         printf '{"data":{"repository":%s}}' "$(cat "$dir/merge-methods")"
+        exit
+        ;;
+    esac
+    case "$request" in
+    *'{ id isInMergeQueue }'*)
+        pull=${request##*pullRequest(number: }
+        pull=${pull%%)*}
+        queued=false
+        [ ! -e "$dir/pulls/$pull.queued" ] || queued=true
+        printf '{"data":{"repository":{"pullRequest":{"id":"PR_%s","isInMergeQueue":%s}}}}' \
+            "$pull" "$queued"
+        exit
+        ;;
+    *enqueuePullRequest*)
+        pull=${request##*'"pullRequestId":"PR_'}
+        pull="$dir/pulls/${pull%%\"*}"
+        head=$(in_app rev-parse "refs/heads/$(cat "$pull.head")")
+        case "$request" in
+        *"\"expectedHeadOid\":\"$head\""*) ;;
+        *)
+            echo 'gh: Head branch was modified' >&2
+            exit 1
+            ;;
+        esac
+        rm -f -- "$pull.taken-out"
+        write_whole "$pull.queued" "$head"
+        printf '{"data":{"enqueuePullRequest":{"clientMutationId":null}}}'
         exit
         ;;
     esac
@@ -513,6 +549,10 @@ graphql)
     request=$(cat)
     pull=${4%/merge}
     pull="$dir/pulls/${pull##*/}"
+    if [ -e "$dir/merge-queue" ]; then
+        echo 'gh: Changes must be made through the merge queue (HTTP 405)' >&2
+        exit 1
+    fi
     if [ -e "$dir/refuses-merges" ]; then
         echo "gh: $(cat "$dir/refuses-merges") (HTTP 405)" >&2
         exit 1

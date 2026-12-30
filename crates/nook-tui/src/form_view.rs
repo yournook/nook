@@ -1054,13 +1054,22 @@ fn merge(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
         Some(Ok(plan)) => plan,
     };
     let target = &plan.target;
-    says.title = format!("Merge pull request #{}?", target.number);
+    says.title = if target.into_queue {
+        format!("Put pull request #{} into the merge queue?", target.number)
+    } else {
+        format!("Merge pull request #{}?", target.number)
+    };
     let mut line = |line: &str, style: Style| says.before.push((fit(line, room), style));
     line(&one_line(&plan.title), theme.bold(Hue::Text));
     line("", text);
     let commit = target.commit.get(..12).unwrap_or(&target.commit);
+    let queue = if target.into_queue {
+        "the merge queue of "
+    } else {
+        ""
+    };
     line(
-        &format!("into    {} of {}", target.base, target.repository),
+        &format!("into    {queue}{} of {}", target.base, target.repository),
         text,
     );
     line(&format!("commit  {commit}"), text);
@@ -1071,6 +1080,10 @@ fn merge(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
         line(&format!("how     {}", method_name(only)), text);
     }
     line("", text);
+    if target.into_queue {
+        line("GitHub merges it once it has passed there, as the", text);
+        line("settings of the queue say.", text);
+    }
     line("A merge cannot be undone.", theme.bold(Hue::Text));
     line(
         &format!("Nook then closes task {task}. It removes the worktree"),

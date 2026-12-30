@@ -1261,7 +1261,9 @@ impl App {
         if let Some(open) = self.form.take_if(|open| open.number == form) {
             self.go_on(open, response, goes_on);
         }
-        let said = said(purpose, response, goes_on, &self.keys());
+        let said = self
+            .said_of_queue(project, purpose, response)
+            .unwrap_or_else(|| said(purpose, response, goes_on, &self.keys()));
         self.tell_about(project, said);
     }
 
@@ -1368,6 +1370,27 @@ impl App {
         };
         self.told(project, task)
             .is_some_and(|overview| overview.commit_to_push().is_ok())
+    }
+
+    /// What is said if the confirmed pull request went into a merge queue.
+    fn said_of_queue(
+        &self,
+        project: &ProjectName,
+        purpose: Purpose,
+        response: &Response,
+    ) -> Option<Bottom> {
+        let (Purpose::Act(Action::Merge, _), Response::Task(task)) = (purpose, response) else {
+            return None;
+        };
+        let status = self.told(project, task)?.pull_request_status?;
+        let goes_there = status.has_merge_queue() && task.state != TaskState::Merged;
+        goes_there.then(|| {
+            Bottom::Message(format!(
+                "Put the pull request of task {} into the merge queue. Nook closes the task once \
+                 GitHub has merged it.",
+                task.id
+            ))
+        })
     }
 
     /// The task of `project` as it is when it is in the state that `task` says.
@@ -1568,12 +1591,15 @@ fn request_for_pull_request(
 fn request_for_merge(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
     let plan = form.merge.plan.seen();
     let plan = plan.ok_or("GitHub has just answered. Look at it first.")?;
-    let method = plan.methods.get(form.merge.at());
+    let method = plan.methods.get(form.merge.at()).copied();
+    if method.is_none() && !plan.target.into_queue {
+        return Err("The repository allows no merge.".to_owned());
+    }
     Ok(Request::MergePullRequest {
         project,
         task,
         target: plan.target.clone(),
-        method: *method.ok_or("The repository allows no merge.")?,
+        method,
     })
 }
 

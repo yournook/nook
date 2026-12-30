@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::event::{Event, PullRequest, RecordedEvent, unix_millis};
 use crate::pull_request::base::BaseBranch;
+use crate::pull_request::queue::MergeQueue;
 use crate::task::TaskState;
 
 /// A pull request as GitHub told it last.
@@ -51,6 +52,8 @@ pub struct PullRequestStatus {
     /// that Nook did not push. Until then, a commit without checks may only not have them
     /// yet.
     pub checks_registered: bool,
+    /// Where it is in the merge queue of its base branch.
+    pub merge_queue: MergeQueue,
 }
 
 /// How long GitHub may take after a push to register the checks of the commit. One that
@@ -233,6 +236,7 @@ impl PullRequestStatus {
             let known = before.reviews.iter().find(|known| known.id == review.id);
             review.is_answered = known.is_some_and(|known| known.is_answered);
         }
+        self.remember_queued(before);
         if self.commit != before.commit {
             return self;
         }
@@ -309,6 +313,8 @@ pub enum Problem<'a> {
     /// These checks failed. Several workflows can have a check of one name, which is then there for
     /// each of them.
     ChecksFailed(Vec<&'a str>),
+    /// GitHub took this commit out of the merge queue, for this reason if it named one.
+    TakenOutOfQueue(Option<&'a str>),
 }
 
 /// What the card of a task says after the number of the pull request.
@@ -320,6 +326,10 @@ impl fmt::Display for Problem<'_> {
             Self::Conflict(base) => write!(f, "conflicts with {base}"),
             Self::ChangesRequested(_) => f.write_str("changes requested"),
             Self::ChecksFailed(names) => write!(f, "CI failed: {}", names.join(", ")),
+            Self::TakenOutOfQueue(reason) => {
+                f.write_str("was taken out of the merge queue")?;
+                reason.map_or(Ok(()), |reason| write!(f, ": {reason}"))
+            }
         }
     }
 }
@@ -364,6 +374,11 @@ pub fn problems<'a>(
     let failed: Vec<&str> = failed.collect();
     if !failed.is_empty() {
         found.push(Problem::ChecksFailed(failed));
+    }
+    if let MergeQueue::TakenOut { commit, reason, .. } = &status.merge_queue
+        && *commit == status.commit
+    {
+        found.push(Problem::TakenOutOfQueue(reason.as_deref()));
     }
     found
 }

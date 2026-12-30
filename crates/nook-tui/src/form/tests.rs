@@ -7,7 +7,8 @@ use nook_protocol::fix::FixPlan;
 use nook_protocol::note_issue::IssueDraft;
 use nook_protocol::protocol::{Request, Response};
 use nook_protocol::pull_request::{
-    MergeMethod, MergePlan, Plan, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+    MergeMethod, MergePlan, MergeQueue, Plan, PullRequestCheckOutcome, PullRequestState,
+    PullRequestStatus,
 };
 use nook_protocol::queue::Priority;
 use nook_protocol::scheduler::{NewTask, Work};
@@ -391,7 +392,7 @@ fn ready_to_merge(keys: &str) -> App {
 
 /// The method that the dialog asks for.
 #[track_caller]
-fn method_sent(app: &mut App) -> MergeMethod {
+fn method_sent(app: &mut App) -> Option<MergeMethod> {
     let Request::MergePullRequest { method, .. } = only_request(app).2 else {
         panic!("another request");
     };
@@ -445,7 +446,7 @@ fn a_merge_is_sent_as_it_was_shown_and_closes_the_details() {
             project: app.spaces.shown().project.clone(),
             task: id(1),
             target: merge_plan().target,
-            method: MergeMethod::Squash,
+            method: Some(MergeMethod::Squash),
         };
         assert_eq!(sent.2, expected);
         assert!(screen(&mut app, (120, 34)).contains("Merging…"));
@@ -503,7 +504,7 @@ fn the_arrows_and_a_click_choose_how_it_is_merged() {
             press(&mut app, key);
         }
         press(&mut app, KeyCode::Enter);
-        assert_eq!(method_sent(&mut app), method, "{keys:?}");
+        assert_eq!(method_sent(&mut app), Some(method), "{keys:?}");
     }
 
     let mut app = ready_to_merge("m");
@@ -512,7 +513,7 @@ fn the_arrows_and_a_click_choose_how_it_is_merged() {
     let (x, y) = (area.x + 1, area.y);
     click(&mut app, (x, y));
     press(&mut app, KeyCode::Enter);
-    assert_eq!(method_sent(&mut app), Rebase);
+    assert_eq!(method_sent(&mut app), Some(Rebase));
 }
 
 #[test]
@@ -528,7 +529,46 @@ fn the_only_way_to_merge_is_named_and_there_is_nothing_to_choose() {
     assert!(!shown.contains("another way"), "{shown}");
     press(&mut app, KeyCode::Right);
     press(&mut app, KeyCode::Enter);
-    assert_eq!(method_sent(&mut app), MergeMethod::Rebase);
+    assert_eq!(method_sent(&mut app), Some(MergeMethod::Rebase));
+}
+
+#[test]
+fn a_merge_queue_is_named_and_leaves_no_way_to_choose() {
+    // It was thrown out once, and `m` puts it there again.
+    let mut app = app(Scheme::Plain, vec![with_status(1, taken_out(), 60)]);
+    render(&mut app, 120, 34);
+    type_keys(&mut app, "m");
+    let mut plan = merge_plan();
+    plan.target.into_queue = true;
+    plan.methods.clear();
+    let shown = give_merge_plan(&mut app, Ok(plan));
+    for part in [
+        "Put pull request #40 into the merge queue?",
+        "into    the merge queue of main of yournook/app",
+        "GitHub merges it once it has passed there",
+    ] {
+        assert!(shown.contains(part), "{part}: {shown}");
+    }
+    assert!(!shown.contains("another way"), "{shown}");
+    press(&mut app, KeyCode::Enter);
+    let sent = only_request(&mut app);
+    let Request::MergePullRequest { method, target, .. } = &sent.2 else {
+        panic!("another request");
+    };
+    assert_eq!((*method, target.into_queue), (None, true));
+
+    let queued = MergeQueue::Queued {
+        id: "2".to_owned(),
+        commit: "c0de".to_owned(),
+    };
+    let status = PullRequestStatus {
+        merge_queue: queued,
+        ..taken_out()
+    };
+    done(&mut app, sent, with_status(1, status, 1).into());
+    let said = "Put the pull request of task 1 into the merge queue. \
+                Nook closes the task once GitHub has merged it.";
+    assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
 }
 
 #[test]
@@ -554,7 +594,7 @@ fn a_merge_that_is_refused_says_why_and_asks_github_again() {
         matches!(
             request,
             Request::MergePullRequest {
-                method: MergeMethod::Merge,
+                method: Some(MergeMethod::Merge),
                 ..
             }
         ),
@@ -645,7 +685,7 @@ fn a_click_on_the_button_asks_before_it_merges() {
         assert!(shown.contains("Merge pull request #40?"), "{shown}");
         nothing_sent(&mut app);
         press(&mut app, KeyCode::Enter);
-        assert_eq!(method_sent(&mut app), MergeMethod::Squash);
+        assert_eq!(method_sent(&mut app), Some(MergeMethod::Squash));
     }
 }
 

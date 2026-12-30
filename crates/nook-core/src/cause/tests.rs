@@ -26,7 +26,9 @@ use crate::issue::known::IssueRef;
 use crate::next_start::event::samples::sample_start_failed;
 use crate::protocol::TaskNotClosed;
 use crate::pull_request::event::samples::{sample_pull_request, sample_push_failed, sample_status};
-use crate::pull_request::{Mergeability, PullRequestCheckOutcome, PullRequestState};
+use crate::pull_request::{
+    MergeQueue, Mergeability, PullRequestCheckOutcome, PullRequestState, Rules,
+};
 use crate::queue::Turn;
 use crate::start::event::samples::sample_conflict as sample_start_conflict;
 use crate::status::{IfResumed, StepLog, TaskDetails, outline};
@@ -736,6 +738,20 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "fix, resume, drop",
         ),
         (ci(&[Ci::Failed]), "ci_failed", "fix, resume, drop"),
+        (
+            ci(&[Ci::Passed]).with(|task| {
+                let status = task.pull_request_status.as_mut().unwrap();
+                status.is_draft = false;
+                status.rules = Rules::Met;
+                status.merge_queue = MergeQueue::TakenOut {
+                    id: "RFMQE_1".to_owned(),
+                    commit: status.commit.clone(),
+                    reason: Some("failed checks".to_owned()),
+                };
+            }),
+            "taken_out_of_queue",
+            "merge, resume, drop",
+        ),
     ]
 }
 
@@ -858,6 +874,7 @@ fn trigger_of(kind: ActionKind) -> Option<Trigger> {
         ActionKind::Drop => Some(Trigger::Drop),
         ActionKind::Attach
         | ActionKind::OpenPullRequest
+        | ActionKind::Merge
         | ActionKind::Change
         | ActionKind::CorrectOther
         | ActionKind::CorrectSettings
@@ -1248,6 +1265,7 @@ fn a_command_names_the_task_and_no_other_one() {
             "nook task clean 1",
             "nook task drop 1",
             "nook task fix 1",
+            "nook task merge 1 --pr 40",
             "nook task pr 1",
             "nook task recheck 1",
             "nook task recheck 1 --more-time",

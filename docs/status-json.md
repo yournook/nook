@@ -531,7 +531,10 @@ If the command fails, for example because the task does not exist, it prints not
       "has_more": false,
       "is_draft": false,
       "rules": "met",
-      "checks_registered": true
+      "checks_registered": true,
+      "merge_queue": {
+        "state": "not_queued"
+      }
     },
     "pull_request_unreachable": null,
     "push_failed": null,

@@ -3,9 +3,10 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use nook_protocol::text::plain;
+use nook_protocol::text::{plain, short_line};
 use serde::Deserialize;
 
+use super::MergeQueue;
 use super::status::{
     Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
     PullRequestStatus, Review, ReviewVerdict, Rules,
@@ -23,9 +24,14 @@ const LONGEST_COMMENT: usize = 4000;
 /// can request changes, because anyone can review in a public one. `mergeStateStatus`
 /// says whether a rule of the repository stops the merge. Every page says both whether
 /// there is one before it and one after it, so that no answer has to be read as a guess.
+/// The merge queue names no commit of the pull request, see [`MergeQueue`].
 const FRAGMENTS: &str = "fragment fields on PullRequest {
   state isDraft mergeable mergeStateStatus reviewDecision headRefOid baseRefName
   baseRef { target { oid } }
+  isMergeQueueEnabled mergeQueueEntry { id }
+  timelineItems(last: 1, itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT]) {
+    nodes { ... on RemovedFromMergeQueueEvent { id reason } }
+  }
   latestOpinionatedReviews(first: 30, writersOnly: true) {
     pageInfo { hasNextPage hasPreviousPage } nodes { id state author { login } }
   }
@@ -126,6 +132,10 @@ struct Pull {
     base_ref_name: String,
     #[serde(deserialize_with = "nullable")]
     base_ref: Option<Ref>,
+    is_merge_queue_enabled: bool,
+    #[serde(deserialize_with = "nullable")]
+    merge_queue_entry: Option<Entry>,
+    timeline_items: Nodes<Removed>,
     #[serde(deserialize_with = "nullable")]
     latest_opinionated_reviews: Option<List<Opinion>>,
     #[serde(deserialize_with = "nullable")]
@@ -152,6 +162,20 @@ struct Ref {
 #[derive(Debug, Deserialize)]
 struct Target {
     oid: String,
+}
+
+/// The place of a pull request in the merge queue.
+#[derive(Debug, Deserialize)]
+struct Entry {
+    id: String,
+}
+
+/// The last time that a pull request left the merge queue.
+#[derive(Debug, Deserialize)]
+struct Removed {
+    id: String,
+    #[serde(deserialize_with = "nullable")]
+    reason: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -307,6 +331,12 @@ impl From<Pull> for PullRequestStatus {
             comments.extend(said.comment(None, None));
         }
 
+        let merge_queue = merge_queue(
+            pull.is_merge_queue_enabled,
+            pull.merge_queue_entry,
+            pull.timeline_items.nodes.into_iter().next(),
+            &pull.head_ref_oid,
+        );
         let commit = pull.commits.nodes.into_iter().next();
         // The list can be behind the branch for a moment.
         let rollup = commit
@@ -330,6 +360,7 @@ impl From<Pull> for PullRequestStatus {
             rules,
             checks_registered: !checks.is_empty(),
             checks,
+            merge_queue,
         }
     }
 }
@@ -346,6 +377,28 @@ fn rules(merge_state: &str, review: Option<&str>) -> Rules {
         "BLOCKED" => Rules::Blocked,
         "BEHIND" => Rules::Behind,
         _ => Rules::Met,
+    }
+}
+
+/// Where a pull request is in the merge queue, with `head` as the commit that was queued.
+fn merge_queue(
+    is_enabled: bool,
+    entry: Option<Entry>,
+    removed: Option<Removed>,
+    head: &str,
+) -> MergeQueue {
+    let commit = head.to_owned();
+    match (entry, removed) {
+        (Some(Entry { id }), _) => MergeQueue::Queued { id, commit },
+        _ if !is_enabled => MergeQueue::NoQueue,
+        (None, Some(Removed { id, reason }))
+            // The first is a person, who knows it.
+            if !matches!(reason.as_deref(), Some("manual" | "merged")) =>
+        {
+            let reason = reason.map(|reason| short_line(&reason).replace('_', " "));
+            MergeQueue::TakenOut { id, commit, reason }
+        }
+        (None, _) => MergeQueue::NotQueued,
     }
 }
 

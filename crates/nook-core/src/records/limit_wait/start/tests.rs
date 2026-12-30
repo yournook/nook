@@ -172,9 +172,12 @@ fn an_agent_counts_as_started_if_its_kept_end_or_whoever_ends_the_run_says_so() 
             store.keep_end(id, kept);
         }
 
-        let found = store.end_of_start(id, failed(), has_run).unwrap();
+        let end = failed().with_failure(Some(Failure::Agent));
+        let found = store.end_of_start(id, end, has_run).unwrap();
 
         let still_waits = found.limit_step == Some(LimitStep::StillWaits);
         assert_eq!(still_waits, waits, "{kept:?} {has_run}");
+        // An agent that never started did nothing that a retry could do better.
+        assert_eq!(found.failure.is_none(), waits, "{kept:?} {has_run}");
     }
 }

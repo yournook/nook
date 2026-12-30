@@ -72,6 +72,11 @@ fn every_other_runner_says_in_its_own_words_that_it_ran_no_test() {
             "0 examples, 0 failures\n",
             "2 examples, 0 failures, 1 pending\n",
         ),
+        ("0 examples, 0 failures\n", "1 example, 0 failures\n"),
+        (
+            "0 examples, 0 failures\n",
+            "1 example, 0 failures, 1 pending\n",
+        ),
         // Minitest and Rails
         (
             "0 runs, 0 assertions, 0 failures, 0 errors, 0 skips\n",
@@ -116,6 +121,9 @@ fn text_that_only_looks_like_a_runner_says_nothing() {
     for text in [
         "✔ 0 passing\n",
         "0 passing\n",
+        "0 passing yet\n",
+        "0 passing (yet\n",
+        "a.b/c has [no test files]\n",
         "it says 0 examples, 0 failures\n",
         "# pass 0 to skip it\n",
         "1 example, 0 failures, 1 pending\n",

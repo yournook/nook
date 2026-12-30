@@ -7,6 +7,7 @@ use super::Allowed;
 use super::samples::features;
 use super::{ErrorCode, Request, Response, names_of_variants};
 use crate::event::Event;
+use crate::file_plan::What;
 
 /// One of every request.
 fn sample_requests() -> Vec<Request> {
@@ -131,6 +132,25 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
     for name in ["run_all", "run", "attach", "add_project"] {
         assert!(for_leads.contains(name), "{name}: {for_leads:?}");
     }
+}
+
+/// A lead may give a file of tasks, but only the person can agree that tasks of it are dropped.
+#[test]
+fn a_file_needs_the_person_only_if_tasks_are_dropped() {
+    let mut tried = BTreeSet::new();
+    for request in sample_requests() {
+        if let Request::RunAll {
+            file: Some(file), ..
+        } = &request
+        {
+            let mut steps = file.seen.iter().flatten();
+            let drops = steps.any(|step| step.what == What::Drop);
+            let needs_yes = matches!(request.allowed(), Allowed::WithYes(_));
+            assert_eq!(needs_yes, drops, "{file:?}");
+            tried.insert(drops);
+        }
+    }
+    assert_eq!(tried, [false, true].into());
 }
 
 #[test]

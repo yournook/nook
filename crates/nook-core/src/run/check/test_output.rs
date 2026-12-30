@@ -122,13 +122,11 @@ fn ran_tests(line: &str, words: &[&str]) -> Option<bool> {
     }
     match counts(line)?[..] {
         // RSpec. An example that is pending can have run.
-        [(0, "examples"), (0, "failures")] => Some(false),
-        [(all, "example" | "examples"), (_, "failure" | "failures")] => Some(all > 0),
         [
             (all, "example" | "examples"),
             (_, "failure" | "failures"),
-            (pending, "pending"),
-        ] => (all > pending).then_some(true),
+            ..,
+        ] => Some(all > 0),
         // Minitest, Rails, and test-unit
         [(all, "runs" | "tests"), (_, "assertions"), ref rest @ ..] => {
             let is_skipped = |kind| matches!(kind, "skips" | "omissions");

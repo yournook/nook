@@ -681,6 +681,21 @@ async fn a_result_records_what_it_ran_against_and_how_long_it_took() {
     );
 }
 
+/// A person hears of a gate that passed without a test. One that failed is wrong anyway.
+#[tokio::test]
+async fn only_a_gate_that_passed_can_have_run_no_test() {
+    let none = "echo '0 examples, 0 failures'";
+    for (command, ran_no_test) in [
+        (none.to_owned(), true),
+        ("echo '2 examples, 0 failures'".to_owned(), false),
+        (format!("{none}; exit 1"), false),
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.run(&[check("test", &command)]).await;
+        assert_eq!(fixture.results()[0].ran_no_test, ran_no_test, "{command}");
+    }
+}
+
 /// What `second` printed about `NOOK_STOPPED_CHECK_DIR`.
 const SAYS_WHERE_IT_STOPPED: &str = "echo \"stopped: ${NOOK_STOPPED_CHECK_DIR-unset}\" >> log";
 

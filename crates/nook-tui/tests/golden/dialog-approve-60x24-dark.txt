@@ -1,72 +1,76 @@
  app                             6 need you  4 of 4 running
- 1 of 6  Add rate limiting to…  task 18 · #52 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR
- ?╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮
-╭─│ Add rate limiting to the login endpoint              │─╮
-│ │                                                      │ │
-│ │ ○ protected file changed  docs/spec/auth.md:20       │ │
-│ │ ● protected file changed  tests/legacy_login.rs      │ │
-│ │ ● high risk               Cargo.lock                 │ │
-│ │ ● gate not passed         mutation                   │ │
-│ │ ● result changed          test                       │ │
-│ │ You have not looked at 4 of 5 (●).                   │ │
-╰─│ Nothing is merged. Merging stays with you.           │─╯
-╭─│                                                      │─╮
-│ │ Note, if you want to keep one                        │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │  enter approve   esc cancel                          │ │
-│ ╰──────────────────────────────────────────────────────╯ │
-│                                                          │
-╰─ next ● protected file changed  tests/legacy_login.rs ───╯
-
-  then  a approve  r reject   space more   q close
+ ┏━ 1 of 6  Add rate lim… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
+ ┃╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮┃
+ ┃│ Add rate limiting to the login endpoint              │┃
+ ┃│                                                      │┃
+ ┃│ ○ protected file changed  docs/spec/auth.md:20       │┃
+ ┃│ ● protected file changed  tests/legacy_login.rs      │┃
+ ┃│ ● high risk               Cargo.lock                 │┃
+ ┃│ ● gate not passed         mutation                   │┃
+ ┃│ ● result changed          test                       │┃
+ ┃│ You have not looked at 4 of 5 (●).                   │┃
+ ┃│ Nothing is merged. Merging stays with you.           │┃
+ ┃│                                                      │┃
+ ┃│ Note, if you want to keep one                        │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│  enter approve   esc cancel                          │┃
+ ┃╰──────────────────────────────────────────────────────╯┃
+ ┃                                                        ┃
+ ┃  then  a approve  r reject   space more   q close      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   r reject   i talk…
 --- looks
-lmmmllllllllllllllllllllllllllllphphhhhphhhplclcclclcccccccl
-.s.ss.s..sss.ssss.ssssssss.sss..bbbb.bb.b.bbb.b.bbb..nvn.non
-.d.ddddd.i.q.qqqqq.i.s.sss.i.b.bb...........................
-lueelffffffflfffflfflfffflffflflffffffffleeeeeeeeeeeenoneell
-rrelmmmlmmmmlmmmmmmmmlmmlmmmlmmmmmlmmmmmmmmllllllllllllllerr
-r.elllllllllllllllllllllllllllllllllllllllllllllllllllllle.r
-r.elclccccccccclcccclcccccccllccccccccccccccccccccllllllle.r
-r.eltltttttttttlttttltttttttlltttttttttttttttttttttlllllle.r
-rneltlttttlttttlllllllllllllllttttttttttlllllllllllllllllenr
-rneltlttttltttlttttttlllllllllttttttttlllllllllllllllllllenr
-r.eltlttttttltttttttllllllllllttttllllllllllllllllllllllle.r
-r.elmmmlmmmmlmmmlmmmmmmlmmlmlmmlmlmmmmllllllllllllllllllle.r
-rrelccccccclcclccccccclccccccclccccclcccclcccclllllllllllerr
-iielllllllllllllllllllllllllllllllllllllllllllllllllllllleii
-ikelllllllllllllllllllllllllllllllllllllllllllllllllllllleki
-i.elnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnle.i
-i.elllllllllllllllllllllllllllllllllllllllllllllllllllllle.i
-i.elllllllllllllllllllllllllllllllllllllllllllllllllllllle.i
-i.eljgggggjgggggggjlnvvvnnnnnnnnllllllllllllllllllllllllle.i
-i.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.i
-i..........................................................i
-ii.bbbb.r.aaaaaaaaa.aaaa.aaaaaaa........................iiii
-............................................................
-llmmmmllullllllllllulllllllllnvvvvvnnnnnnlnvnnnnnnnlllllllll
+mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
+.vv.w.ww.w..www.wwww.wwww.vv.eeee.ee.e.eee.e.eee.vszsvstsvv.
+nv.g.ggggg.l.u.uuuuu.l.w.www.l.e.ee.......................vn
+.vhhqiiiiiiiqiiiiqiiqiiiiqiiiqiqiiiiiiiiqhhhhhhhhhhhhstshhv.
+.vhqrrrqrrrrqrrrrrrrrqrrqrrrqrrrrrqrrrrrrrrqqqqqqqqqqqqqqhv.
+.vhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhv.
+.vhqfqfffffffffqffffqfffffffqqffffffffffffffffffffqqqqqqqhv.
+.vhqxqxxxxxxxxxqxxxxqxxxxxxxqqxxxxxxxxxxxxxxxxxxxxxqqqqqqhv.
+.vhqxqxxxxqxxxxqqqqqqqqqqqqqqqxxxxxxxxxxqqqqqqqqqqqqqqqqqhv.
+.vhqxqxxxxqxxxqxxxxxxqqqqqqqqqxxxxxxxxqqqqqqqqqqqqqqqqqqqhv.
+.vhqxqxxxxxxqxxxxxxxqqqqqqqqqqxxxxqqqqqqqqqqqqqqqqqqqqqqqhv.
+.vhqrrrqrrrrqrrrqrrrrrrqrrqrqrrqrqrrrrqqqqqqqqqqqqqqqqqqqhv.
+.vhqfffffffqffqfffffffqfffffffqfffffqffffqffffqqqqqqqqqqqhv.
+.vhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhv.
+.vhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhv.
+.vhqssssssssssssssssssssssssssssssssssssssssssssssssssssqhv.
+.vhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhv.
+.vhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhv.
+.vhqpkkkkkpkkkkkkkpqszzzssssssssqqqqqqqqqqqqqqqqqqqqqqqqqhv.
+.vhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhv.
+.v........................................................v.
+.vqqrrrrqqyqqqqqqqqqqyqqqqqqqqqszzzzzssssssqszsssssssqqqqqv.
+.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
+mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnm
 
-a bold
-b dim
-c dim on panel
-d green
-e green on panel
-f green on panel bold
-g ink on green bold
-h ink on yellow bold
-i line
-j on green
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red bold
-r yellow
-s yellow bold
-t yellow on panel
-u yellow on panel bold
-v yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e dim
+f dim on panel
+g green
+h green on panel
+i green on panel bold
+j hover on #1c1c2b
+k ink on green bold
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on green
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u red bold
+v yellow
+w yellow bold
+x yellow on panel
+y yellow on panel bold
+z yellow on surface bold

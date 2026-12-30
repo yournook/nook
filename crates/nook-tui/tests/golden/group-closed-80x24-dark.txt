@@ -1,61 +1,67 @@
  shop group of 2                                     8 need you  5 of 8 running
- closed  3 tasks                                                          ?   ✕
- Their worktrees are gone. A dropped task can run again from its branch.
-
- ▌- 9 · app  Try another HTML sanitizer  dropped  superseded by task 18      1d
-  - 8 · app  Cache the rendered Markdown dropped  measured it, not worth th… 2d
-  - 7 · app  Add a health check for the… cleaned  removed the worktree and … 3d
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  space more   q close   enter open   t resume   T retry       j k move  / find
+ ┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ ┃ Their worktrees are gone. A dropped task can run again from its branch.    ┃
+ ┃                                                                            ┃
+ ┃ ▌- 9 · app  Try another HTML sanitiz… dropped  superseded by task 18    1d ┃
+ ┃  - 8 · app  Cache the rendered Markd… dropped  measured it, not worth … 2d ┃
+ ┃  - 7 · app  Add a health check for t… cleaned  removed the worktree an… 3d ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃  space more   q close   enter open   t resume   T retry   j k move  / find ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-fggggfcccccfccfcffffffffffffffffffffffffffffffffffffjejeeeejeeejfcfccfcfcccccccf
-.aaaaaa..a.aaaaa.........................................................hkh.hih
-.bbbbb.bbbbbbbbb.bbb.bbbbb.b.bbbbbbb.bbbb.bbb.bbb.bbbbb.bbbb.bbb.bbbbbbb........
-................................................................................
-hddhdhdhdddhhiiihiiiiiiihiiiihiiiiiiiiihhdddddddhhddddddddddhddhddddhddhhhhhhddh
-..b.b.b.bbb..............................bbbbbbb..bbbbbbbb.bbb.bbb.bbbbb.bbb.bb.
-..b.b.b.bbb..............................bbbbbbb..bbbbbbb.bbb.bbbbbbbb.bbb.b.bb.
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-fhkkkkkhhhhhhfhkhhhhhhhfhkkkkkhhhhhhfhkhhhhhhhhfhkhhhhhhhffffffcfcfccccffcfccccf
+kbbbbkjjjjjkjjkjkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkjkjjkjkjjjjjjjk
+.ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeoqoeopoee.
+le.ggggg.ggggggggg.ggg.ggggg.g.ggggggg.gggg.ggg.ggg.ggggg.gggg.ggg.ggggggg....el
+.e............................................................................e.
+.eoiioioioiiioopppopppppppoppppoppppppppoiiiiiiiooiiiiiiiiiioiioiiiioiiooooiioe.
+.e..g.g.g.ggg............................ggggggg..gggggggg.ggg.ggg.ggggg.g.gg.e.
+.e..g.g.g.ggg............................ggggggg..ggggggg.ggg.gggggggg.ggg.gg.e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+.enoqqqqqoooooonoqooooooonoqqqqqoooooonoqoooooooonoqooooooonnhnhnhhhhnnhnhhhhne.
+.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+kldddddlcccclkldddddlcccclkldlccccccclkldlcccccclkldlccccclkldlccclkkkkkkkkkkkkk
 
-a blue bold
-b dim
-c dim on panel
-d dim on surface
-e ink on yellow bold
-f on panel
-g on panel bold
-h on surface
-i on surface bold
-j on yellow
-k yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue
+f blue bold
+g dim
+h dim on panel
+i dim on surface
+j hover on #1c1c2b
+k on #1c1c2b
+l on #252536
+m on #6b635b
+n on panel
+o on surface
+p on surface bold
+q yellow on surface bold

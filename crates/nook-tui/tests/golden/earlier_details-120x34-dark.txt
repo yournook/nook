@@ -1,89 +1,100 @@
  app                                                                                         1 need you  0 of 4 running
- 1 of 1  Task number 3                                                                              task 3 · 1m   ?   ✕
- ✓ agent ─ ✓ gates ─ - you ─ · PR                                      U brings the changes in and runs the gates again
- ? undecided  task 1 has commit c0de0002 now, and this one has its commit c0de0001
-╭─ task ─────────────────────────────────────╮ ╭─ an earlier task has other changes now ───────────────────────────────╮
-│ asked                                      │ │ task 1 has commit c0de0002 now, and this one has its commit c0de0001  │
-│   Task number 3                     claude │ │                                                                       │
-│ look at  ━━  1 of 1                        │ │                                                                       │
-│ ▸ an earlier task has other changes now    │ │                                                                       │
-│   task 1 has commit c0de0002 now, and thi… │ │                                                                       │
-│ more                                       │ │                                                                       │
-│   logs                                     │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-╰────────────────────────────────────────────╯ ╰─ all looked at  then  U update ───────────────────────────────────────╯
-  then  U Update   or   i Talk to the agent
-
-
-  space more   q close   t resume   o task   D drop                            j k reason  ctrl+d ctrl+u scroll  / find
+                     │
+  Pr┏━ 1 of 1  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 1m ━ ? ━ ✕ ━┓ 0
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                            U brings the changes in and runs the gates again ┃──
+▌ 1 ┃ ? undecided  task 1 has commit c0de0002 now, and this one has its commit c0de0001                            ┃
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ an earlier task has other changes now ─────────────────────╮┃
+    ┃│ asked                                      │ │ task 1 has commit c0de0002 now, and this one has its commit │┃
+    ┃│   Task number 3                     claude │ │ c0de0001                                                    │┃
+    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ an earlier task has other changes now    │ │                                                             │┃
+    ┃│   task 1 has commit c0de0002 now, and thi… │ │                                                             │┃
+    ┃│ more                                       │ │                                                             │┃
+    ┃│   logs                                     │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  U update ─────────────────────────────╯┃
+    ┃  then  U Update   or   i Talk to the agent                                                                   ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃  space more   q close   t resume   o task   D drop                  j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   U update   i talk…   n new
 --- looks
-jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjngnggggngggnjdjddjdjdddddddj
-.p.pp.p..pppp.pppppp.p..............................................................................cccc.c.c.cc..lsl.lml
-.e.eeeee.h.e.eeeee.h.c.ccc.h.c.cc......................................c.cccccc.ccc.ccccccc.cc.ccc.cccc.ccc.ccccc.ccccc.
-jqjqqqqqqqqqjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-oo.pppp.oooooooooooooooooooooooooooooooooooooo.hh.aa.aaaaaaa.aaaa.aaa.aaaaa.aaaaaaa.aaa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-o.aaaaa......................................o.h.......................................................................h
-o.....................................cccccc.o.h.......................................................................h
-o.pppp.pp..oo..c.cc.c........................o.h.......................................................................h
-olrlsslssssssslsssslssslssssslssssssslsssllllo.h.......................................................................h
-ollllllllllllllllllllllllllllllllllllllllllllo.h.......................................................................h
-o.aaaa.......................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-o............................................o.h.......................................................................h
-oooooooooooooooooooooooooooooooooooooooooooooo.hh.ccc.cccccc.cc..bbbb..p........hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-..bbbb.ififfffffi..cc..lslllllllllllllllllll............................................................................
-........................................................................................................................
-........................................................................................................................
-jlssssslllllljlsllllllljlslllllllljlslllllljlslllllljjjjjjjjjjjjjjjjjjjjjjjjjjjdjdjddddddjjddddddjddddddjddddddjjdjddddj
+sfffssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaausosoososooooooos
+.....................b..................................................................................................
+..eezz.A.AA.A..AAAA.AAAAAA.A.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.kkkk.k.k.kk.zxDxzxyxzz.d..
+....z.m.mmmmm.r.m.mmmmm.r.k.kkk.r.k.kk............................k.kkkkkk.kkk.kkkkkkk.kk.kkk.kkkk.kkk.kkkkk.kkkkk.zcc..
+ptptzwBwBBBBBBBBBwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwz....
+pttuzzz.AAAA.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.rr.ii.iiiiiii.iiii.iii.iiiii.iiiiiii.iii.rrrrrrrrrrrrrrrrrrrrrrz....
+....zz.iiiii......................................z.r.............................................................rz....
+....zz.....................................kkkkkk.z.r.............................................................rz....
+....zz.AAAA.AA..zz..k.kk.k........................z.r.............................................................rz....
+....zzxCxDDxDDDDDDDxDDDDxDDDxDDDDDxDDDDDDDxDDDxxxxz.r.............................................................rz....
+....zzxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxz.r.............................................................rz....
+....zz.iiii.......................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zz............................................z.r.............................................................rz....
+....zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.rr.kkk.kkkkkk.kk..jjjj..A........rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrz....
+....z..jjjj.vqvqqqqqqv..kk..xDxxxxxxxxxxxxxxxxxxx..................................................................z....
+....z..............................................................................................................z....
+....z..............................................................................................................z....
+....zwxDDDDDxxxxxxwxDxxxxxxxwxDxxxxxxxxwxDxxxxxxwxDxxxxxxwwwwwwwwwwwwwwwwwlwlwllllllwwllllllwllllllwllllllwwlwllllwz....
+....zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz....
+..n.nnn.n.nnnnnnn....b..................................................................................................
+sthhhhhtggggtsthhhhhtggggtsthtggggggtsthtgggggtsthtgggtsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
 
-a blue bold
-b bold
-c dim
-d dim on panel
-e green
-f ink on blue bold
-g ink on yellow bold
-h line
-i on blue
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o yellow
-p yellow bold
-q yellow on panel bold
-r yellow on surface
-s yellow on surface bold
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #6b635b on #252536 bold
+i blue bold
+j bold
+k dim
+l dim on panel
+m green
+n hover
+o hover on #1c1c2b
+p hover on #252536
+q ink on blue bold
+r line
+s on #1c1c2b
+t on #252536
+u on #6b635b
+v on blue
+w on panel
+x on surface
+y on surface bold
+z yellow
+A yellow bold
+B yellow on panel bold
+C yellow on surface
+D yellow on surface bold

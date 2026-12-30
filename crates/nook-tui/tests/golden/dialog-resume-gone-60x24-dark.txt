@@ -1,67 +1,66 @@
  a╭─ Retry task 21? ───────────────────────────────── ✕ ─╮g
- 1│ Task number 21                                       │✕
- ✓│                                                      │
- ✗│ It cannot be resumed: the record of its last         │
-╭─│ conversation is gone:                                │─╮
-│ │ /Users/mika/.claude/projects/-Users-mika-shop/0a218… │ │
-│ │ What the agent changed so far is kept.               │ │
-│ │ A new conversation starts, so it remembers nothing.  │ │
-│ │ It gets what you asked before, then what you write.  │ │
-│ │ An empty field gives it the first prompt, or what no │ │
-│ │ agent got yet.                                       │ │
-│ │                                                      │ │
-╰─│                                                      │─╯
-╭─│                                                      │─╮
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │ agent    claude   codex   tests                      │ │
-│ │                                                      │ │
-╰─│                                                      │─╯
-  │  enter retry   esc cancel   ctrl+j new line  tab ne… │
+ ┏│ Task number 21                                       │┓
+ ┃│                                                      │┃
+ ┃│ It cannot be resumed: the record of its last         │┃
+ ┃│ conversation is gone:                                │┃
+ ┃│ /Users/mika/.claude/projects/-Users-mika-shop/0a218… │┃
+ ┃│ What the agent changed so far is kept.               │┃
+ ┃│ A new conversation starts, so it remembers nothing.  │┃
+ ┃│ It gets what you asked before, then what you write.  │┃
+ ┃│ An empty field gives it the first prompt, or what no │┃
+ ┃│ agent got yet.                                       │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│ agent    claude   codex   tests                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┗│  enter retry   esc cancel   ctrl+j new line  tab ne… │┛
   ╰──────────────────────────────────────────────────────╯
 --- looks
-ijaaibbbbbibbbbibbbiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaklkaaci
-.naijjjjijjjjjjijjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiialk
-.daiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-ioaippippppppippippppppppipppippppppippipppippppiiiiiiiiiaii
-mmaippppppppppppippipppppiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiamm
-m.aippppppppppppppppppppppppppppppppppppppppppppppppppppia.m
-m.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.m
-m.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.m
-mkaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiakm
-mkaicciccccciccccciccccciccicccicccccicccccccicciccccicciakm
-m.aicccccicccicccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.m
-m.aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia.m
-mmaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiamm
-ffaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiaff
-fhaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiahf
-fhaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiahf
-f.aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia.f
-f.aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia.f
-f.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
-f.aiiiiiiiiigeeeeeegikkkkkkkikkkkkkkiiiiiiiiiiiiiiiiiiiiia.f
-f.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
-ffaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiaff
-..aigeeeeegeeeeegikqqqkkkkkkkkiiccccccicccicccciicccicccia..
-iiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaii
+gabbjcccccjccccjcccjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbblmlbbeg
+.nbjkkkkjkkkkkkjkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+hnbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbnh
+.nbjoojoooooojoojoooooooojooojoooooojoojooojoooojjjjjjjjjbn.
+.nbjoooooooooooojoojooooojjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjoooooooooooooooooooooooooooooooooooooooooooooooooooojbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjddjdddddjdddddjdddddjddjdddjdddddjdddddddjddjddddjddjbn.
+.nbjdddddjdddjddddjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjjjjjjjjjiffffffijllllllljllllllljjjjjjjjjjjjjjjjjjjjjbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjifffffifffffijlppplllllllljjddddddjdddjddddjjdddjdddjbn.
+ghbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbgg
 
-a blue on panel
-b blue on panel bold
-c dim on panel
-d green
-e ink on blue bold
-f line
-g on blue
-h on note
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m red
-n red bold
-o red on panel bold
-p yellow on panel bold
-q yellow on surface bold
+a #5b5e73 on #1c1c2b bold
+b blue on panel
+c blue on panel bold
+d dim on panel
+e hover on #1c1c2b
+f ink on blue bold
+g on #1c1c2b
+h on #252536
+i on blue
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n red
+o yellow on panel bold
+p yellow on surface bold

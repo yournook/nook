@@ -1,92 +1,103 @@
  app                                                                                         3 need you  4 of 4 running
- ⠋  Replace the hand-written date parser                                                           task 19 · 2m   ?   ✕
- ✓ agent ─ ⠋ gates ─ · you ─ · PR                                                       next: you, if anything is found
- ⠋ the gates run  gate 3 of 4: test                                                                      tab next task
-╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ────────────────────────────────────────╮
-│ asked                                      │ │ the output in /logs/check-3.stdout                                    │
-│   Replace the hand-written date p…  claude │ │                                                                       │
-│ gates                                      │ │                                                                       │
-│   ✓ format                            2.3s │ │                                                                       │
-│   ✓ lint                              2.3s │ │                                                                       │
-│ ▸ ⠋ test                            1m 20s │ │                                                                       │
-│   · mutants                                │ │                                                                       │
-│ commits  1                                 │ │                                                                       │
-│   ccccccc Use a library for dates          │ │                                                                       │
-│ changes  1 file                            │ │                                                                       │
-│   src/date.rs                     +31 -112 │ │                                                                       │
-│ more                                       │ │                                                                       │
-│   logs                                     │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-╰────────────────────────────────────────────╯ ╰───────────────────────────────────────────────────────────────────────╯
-  s Stop
-
-  space more   q close   tab next   e stderr   o task                            j k move  ctrl+d ctrl+u scroll  / find
+                     │
+  Pr┏━ ⠋  Replace the hand-written date parser ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 19 · 2m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
+▌ 1 ┃ ⠋ the gates run  gate 3 of 4: test                                                            tab next task  ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
+    ┃│ asked                                      │ │ the output in /logs/check-3.stdout                          │┃
+    ┃│   Replace the hand-written date p…  claude │ │                                                             │┃
+    ┃│ gates                                      │ │                                                             │┃
+    ┃│   ✓ format                            2.3s │ │                                                             │┃
+    ┃│   ✓ lint                              2.3s │ │                                                             │┃
+    ┃│ ▸ ⠋ test                            1m 20s │ │                                                             │┃
+    ┃│   · mutants                                │ │                                                             │┃
+    ┃│ commits  1                                 │ │                                                             │┃
+    ┃│   ccccccc Use a library for dates          │ │                                                             │┃
+    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│   src/date.rs                     +31 -112 │ │                                                             │┃
+    ┃│ more                                       │ │                                                             │┃
+    ┃│   logs                                     │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
+    ┃  s Stop                                                                                                      ┃
+    ┃                                                                                                              ┃
+    ┃  space more   q close   tab next   e stderr   o task                  j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   i talk…   s stop   n new
 --- looks
-pqqqppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppununnnnunnnupipiipipiiiiiiip
-.e..eeeeeee.eee.eeeeeeeeeeee.eeee.eeeeee...........................................................gggg.gg.g.gg..svs.sts
-.k.kkkkk.o.a.aaaaa.o.g.ggg.o.g.gg.......................................................ggggg.gggg.gg.gggggggg.gg.ggggg.
-pfpfffpfffffpfffppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppsvvvsssssssssssp
-dd.eeee.dddddddddddddddddddddddddddddddddddddd.oo.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.ooooooooooooooooooooooooooooooooooooooooo
-d.aaaaa......................................d.o.......................................................................o
-d.....................................gggggg.d.o.......................................................................o
-d.aaaaa......................................d.o.......................................................................o
-d...l...................................gggg.d.o.......................................................................o
-d...l...................................gggg.d.o.......................................................................o
-dsbscsttttssssssssssssssssssssssssssssjjsjjjsd.o.......................................................................o
-d...h.ggggggg................................d.o.......................................................................o
-d.aaaaaaa..a.................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d.aaaaaaa..a.aaaa............................d.o.......................................................................o
-d...................................ggg.gggg.d.o.......................................................................o
-d.aaaa.......................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-d............................................d.o.......................................................................o
-dddddddddddddddddddddddddddddddddddddddddddddd.ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-.rmrmmmmr...............................................................................................................
-........................................................................................................................
-psvvvvvsssssspsvssssssspsvvvsssssspsvsssssssspsvsssssspppppppppppppppppppppppppppipipiiiippiiiiiipiiiiiipiiiiiippipiiiip
+zfffzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzvzvvzvzvvvvvvvz
+.....................b..................................................................................................
+..eell.m..mmmmmmm.mmm.mmmmmmmmmmmm.mmmm.mmmmmm.lllllllllllllllllllllllllllllllllllllllllllll.oooo.oo.o.oo.lEGElEFEll.d..
+....l.s.sssss.y.i.iiiii.y.o.ooo.y.o.oo.............................................ooooo.oooo.oo.oooooooo.oo.ooooo.lcc..
+wAwAlCnCnnnCnnnnnCnnnCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEGGGEEEEEEEEEEEClu...
+wAABlll.mmmm.llllllllllllllllllllllllllllllllllllll.yy.iii.ii.iiiii.iiiiiiii.iiiiii.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyl....
+....ll.iiiii......................................l.y.............................................................yl....
+....ll.....................................oooooo.l.y.............................................................yl....
+....ll.iiiii......................................l.y.............................................................yl....
+....ll...t...................................oooo.l.y.............................................................yl....
+....ll...t...................................oooo.l.y.............................................................yl....
+....llEjEkEFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEErrErrrEl.y.............................................................yl....
+....ll...p.ooooooo................................l.y.............................................................yl....
+....ll.iiiiiii..i.................................l.y.............................................................yl....
+....ll............................................l.y.............................................................yl....
+....ll.iiiiiii..i.iiii............................l.y.............................................................yl....
+....ll...................................ooo.oooo.l.y.............................................................yl....
+....ll.iiii.......................................l.y.............................................................yl....
+....ll............................................l.y.............................................................yl....
+....ll............................................l.y.............................................................yl....
+....ll............................................l.y.............................................................yl....
+....ll............................................l.y.............................................................yl....
+....ll............................................l.y.............................................................yl....
+....ll............................................l.y.............................................................yl....
+....ll............................................l.y.............................................................yl....
+....ll............................................l.y.............................................................yl....
+....ll............................................l.y.............................................................yl....
+....lllllllllllllllllllllllllllllllllllllllllllllll.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyl....
+....l.DxDxxxxD.....................................................................................................l....
+....l..............................................................................................................l....
+....lCEGGGGGEEEEEECEGEEEEEEECEGGGEEEEEECEGEEEEEEEECEGEEEEEECCCCCCCCCCCCCCCCCqCqCqqqqCCqqqqqqCqqqqqqCqqqqqqCCqCqqqqCl....
+....llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll....
+..u.uuu.u.uuuuuuu....b..................................................................................................
+zAhhhhhAggggAzAhhhhhAggggAzAhAgggggAzAhAggggAzAhAgggAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 
-a blue bold
-b blue on surface
-c blue on surface bold
-d cyan
-e cyan bold
-f cyan on panel bold
-g dim
-h dim bold
-i dim on panel
-j dim on surface
-k green
-l green bold
-m ink on red bold
-n ink on yellow bold
-o line
-p on panel
-q on panel bold
-r on red
-s on surface
-t on surface bold
-u on yellow
-v yellow on surface bold
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #6b635b on #252536 bold
+i blue bold
+j blue on surface
+k blue on surface bold
+l cyan
+m cyan bold
+n cyan on panel bold
+o dim
+p dim bold
+q dim on panel
+r dim on surface
+s green
+t green bold
+u hover
+v hover on #1c1c2b
+w hover on #252536
+x ink on red bold
+y line
+z on #1c1c2b
+A on #252536
+B on #6b635b
+C on panel
+D on red
+E on surface
+F on surface bold
+G yellow on surface bold

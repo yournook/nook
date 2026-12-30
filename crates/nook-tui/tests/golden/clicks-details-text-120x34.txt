@@ -1,37 +1,37 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-.................................................................................................................bbb.aaa
-........................................................................................................................
-........................................................................................................................
-cccccccccccccccccccccccccccccccccccccccccccccc..........................................................................
-cccccccccccccccccccccccccccccccccccccccccccccc..ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.
-ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cccccccccccccccccccccccccccccccccccccccccccccc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cccccccccccccccccccccccccccccccccccccccccccccc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cccccccccccccccccccccccccccccccccccccccccccccc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cggggggggggggggggggggggggggggggggggggggggggggc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cggggggggggggggggggggggggggggggggggggggggggggc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cccccccccccccccccccccccccccccccccccccccccccccc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-ckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cllllllllllllllllllllllllllllllllllllllllllllc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cccccccccccccccccccccccccccccccccccccccccccccc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cooooooooooooooooooooooooooooooooooooooooooooc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cppppppppppppppppppppppppppppppppppppppppppppc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cccccccccccccccccccccccccccccccccccccccccccccc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-crrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-cccccccccccccccccccccccccccccccccccccccccccccc...sssssssssssssssssssssssssssssssssssssssssssssssssssssss................
-.......ttttttttttttttttt..uuuuuuuuuu......vvvvvvvvvvvvvvvvvvvvv..wwwwwwwwwwwwwwwwww.....................................
-........................................................................................................................
-..........................................................................................xxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
-.yyyyyyyyyyyy.zzzzzzzz.AAAAAAAAAA.BBBBBBBBBB.CCCCCCCCCCC.DDDDDDDD.EEEEEEEE..............................................
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaa.......................................................................................................bbb.aaa..aaaa
+aaaa................................................................................................................aaaa
+aaaa................................................................................................................aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.................................................................aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc..ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd..aaaa
+aaaa.ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cggggggggggggggggggggggggggggggggggggggggggggc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cggggggggggggggggggggggggggggggggggggggggggggc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.ckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cllllllllllllllllllllllllllllllllllllllllllllc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cooooooooooooooooooooooooooooooooooooooooooooc..fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc...ppppppppppppppppppppppppppppppppppppppppppppp.................aaaa
+aaaa........qqqqqqqqqqqqqqqqq..rrrrrrrrrr......sssssssssssssssssssss..tttttttttttttttttt............................aaaa
+aaaa................................................................................................................aaaa
+aaaa................................................................................................................aaaa
+aaaa..uuuuuuuuuuuu.vvvvvvvv.wwwwwwwwww.xxxxxxxxxx.yyyyyyyyyyy.zzzzzzzz.AAAAAAAA.....................................aaaa
+aaaa................................................................................................................aaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: no details
   wheel: 
@@ -63,35 +63,27 @@ n click: pane List; item Some(9); text from None
   wheel: item Some(2); text from None
 o click: pane List; item Some(10); text from None
   wheel: item Some(2); text from None
-p click: pane List; item Some(11); text from None
-  wheel: item Some(2); text from None
-q click: pane List; item Some(12); text from None
-  wheel: item Some(2); text from None
-r click: pane List; item Some(13); text from None
-  wheel: item Some(2); text from None
-s click: item Some(2); text from None
+p click: item Some(2); text from None
   wheel: 
-t click: form Some(Act(Approve, TaskId(18)))
+q click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-u click: form Some(Act(Reject, TaskId(18)))
+r click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-v click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+s click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 
-w click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
+t click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
   wheel: 
-x click: usage true; asks for ["RefreshUsage"]
+u click: menu Some(0)
   wheel: 
-y click: menu Some(0)
+v click: pane List
   wheel: 
-z click: pane List
+w click: chosen Some(TaskId(16)); details of 16; pane List; item None; text from None
   wheel: 
-A click: chosen Some(TaskId(16)); details of 16; pane List; item None; text from None
+x click: form Some(Act(Resume, TaskId(18))); asks for ["Task"]
   wheel: 
-B click: form Some(Act(Resume, TaskId(18))); asks for ["Task"]
+y click: form Some(Act(Recheck, TaskId(18)))
   wheel: 
-C click: form Some(Act(Recheck, TaskId(18)))
+z click: item Some(0); text from Some((0, 0))
   wheel: 
-D click: item Some(0); text from Some((0, 0))
-  wheel: 
-E click: form Some(Act(Drop, TaskId(18)))
+A click: form Some(Act(Drop, TaskId(18)))
   wheel: 

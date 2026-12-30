@@ -1,66 +1,72 @@
  app                                                 5 need you  5 of 4 running
- ⠋  Add rate limiting to the login endpoint  task 18 · #52 · run 2 · 4s   ?   ✕
- ⠋ agent ─ · gates ─ · you ─ · PR                               next: the gates
- ? undecided  your turn, 3 files changed                       a it is decided
-╭─ the terminal of the agent, i to type ───────────────────────────────────────╮
-│> Keep the limit at 5 attempts, as the spec says.                             │
-│                                                                              │
-╭─ what you can do here ───────────────────────────────────────────────────╮   │
-│ task 18                             go                                   │   │
-│  i         type to the agent         q         back to the details       │   │
-│  a         it is decided             ctrl+g    send ctrl+g, and type     │   │
-│  f         end talk, run gates       n         new task                  │   │
-│  s         stop                      :         type a command            │   │
-│  o         what was asked            ?         what it all means         │   │
-│  O         issue #52 on GitHub       ctrl+c x2 leave nook                │   │
-│ move                                                                     │   │
-│  j k       scroll the terminal                                           │   │
-│  gg G      to its start, its end                                         │   │
-│  ctrl+d/u  by half of its height                                         │   │
-│  d         show the changes                                              │   │
-│                                                                          │   │
-│  press a key, or ↑ ↓ and enter    esc  close                             │───╯
-╰──────────────────────────────────────────────────────────────────────────╯
-  space more   i type   f end talk, run gates   q back   d changes   s stop
+ ┏━ ⠋  Add rate limiting to the login… ━━ task 18 · #52 · run 2 · 4s ━ ? ━ ✕ ━┓
+ ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
+ ┃ ? undecided  your turn, 3 files changed                   a it is decided  ┃
+ ┃╭─ the terminal of the agent, i to type ───────────────────────────────────╮┃
+ ┃│> Keep the limit at 5 attempts, as the spec says.                         │┃
+ ┃│                                                                          │┃
+╭─ what you can do here ───────────────────────────────────────────────────╮ │┃
+│ task 18                             go                                   │ │┃
+│  i         type to the agent         q         back to the details       │ │┃
+│  a         it is decided             ctrl+g    send ctrl+g, and type     │ │┃
+│  f         end talk, run gates       n         new task                  │ │┃
+│  s         stop                      :         type a command            │ │┃
+│  o         what was asked            ?         what it all means         │ │┃
+│  O         issue #52 on GitHub       ctrl+c x2 leave nook                │ │┃
+│ move                                                                     │ │┃
+│  j k       scroll the terminal                                           │ │┃
+│  gg G      to its start, its end                                         │ │┃
+│  ctrl+d/u  by half of its height                                         │ │┃
+│  d         show the changes                                              │─╯┃
+│                                                                          │  ┃
+│  press a key, or ↑ ↓ and enter    esc  close                             │  ┃
+╰──────────────────────────────────────────────────────────────────────────╯━━┛
+  space more   enter open   i talk…   s stop   n new
 --- looks
-ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimfmffffmfffmieieeieieeeeeeei
-.h..hhh.hhhh.hhhhhhhh.hh.hhh.hhhhh.hhhhhhhh..dddd.dd.d.ddd.d.ddd.d.d.dd..kpk.klk
-.b.bbbbb.g.d.ddddd.g.d.ddd.g.d.dd...............................ddddd.ddd.ddddd.
-ioioooooooooiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiikpkkkkkkkkkkkkkkki
-gg.hhh.hhhhhhhh.hh.hhh.hhhhhh.h.hh.hhhh.gggggggggggggggggggggggggggggggggggggggg
-ga.dddd.ddd.ddddd.dd.d.ddddddddd.dd.ddd.dddd.ddddd.............................g
-g..............................................................................g
-nniooooioooioooiooiooooinnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn...g
-niccccicciiiiiiiiiiiiiiiiiiiiiiiiiiiiicciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-nikpkkkkkkkkkllllkllklllklllllkkkkkkkiioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-niioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiooooooiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-niioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-niioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-niioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-niioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiooooooiooiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-nicccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-niioioiiiiiiieeeeeeieeeieeeeeeeeiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-niiooioiiiiiieeieeeieeeeeeieeeieeeiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-niiooooooooiieeieeeeieeieeeieeeeeeiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-niioiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiin...g
-niieeeeeieieeeeieeieieieeeieeeeeiiiieeeiieeeeeiiiiiiiiiiiiiiiiiiiiiiiiiiiiingggg
-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn....
-ikpppppkkkkkkikpkkkkkkikpkkkkkkkkkkkkkkkkkkkkkikpkkkkkkikpkkkkkkkkkikpkkkkkkiiii
+nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnjnjjnjnjjjjjjjn
+.ll.m..mmm.mmmm.mmmmmmmm.mm.mmm.mmmmmm.ll.hhhh.hh.h.hhh.h.hhh.h.h.hh.lrvrlrsrll.
+.l.f.fffff.k.h.hhhhh.k.h.hhh.k.h.hh...........................hhhhh.hhh.hhhhh.l.
+.lququuuuuuuuuqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqrvrrrrrrrrrrrrrrrql.
+.lkk.mmm.mmmmmmmm.mm.mmm.mmmmmm.m.mm.mmmm.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkl.
+.lke.hhhh.hhh.hhhhh.hh.h.hhhhhhhhh.hh.hhh.hhhh.hhhhh.........................kl.
+.lk..........................................................................kl.
+ttquuuuquuuquuuquuquuuuqtttttttttttttttttttttttttttttttttttttttttttttttttttt.kl.
+tqggggqggqqqqqqqqqqqqqqqqqqqqqqqqqqqqqggqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
+tqrvrrrrrrrrrssssrssrsssrsssssrrrrrrrqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
+tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquuuuuuqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
+tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
+tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.klo
+tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
+tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquuuuuuquuqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
+tqggggqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
+tqququqqqqqqqiiiiiiqiiiqiiiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
+tqquuquqqqqqqiiqiiiqiiiiiiqiiiqiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
+tqquuuuuuuuqqiiqiiiiqiiqiiiqiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
+tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqtkkl.
+tqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt..l.
+tqqiiiiiqiqiiiiqiiqiqiqiiiqiiiiiqqqqiiiqqiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqtqql.
+ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttlll.
+nodddddocccconodddddocccconodoccccconodocccconodoccconnnnnnnnnnnnnnnnnnnnnnnnnnn
 
-a 5
-b blue bold
-c blue on panel bold
-d dim
-e dim on panel
-f ink on yellow bold
-g line
-h mauve bold
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m on yellow
-n yellow on panel
-o yellow on panel bold
-p yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e 5
+f blue bold
+g blue on panel bold
+h dim
+i dim on panel
+j hover on #1c1c2b
+k line
+l mauve
+m mauve bold
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on panel
+r on surface
+s on surface bold
+t yellow on panel
+u yellow on panel bold
+v yellow on surface bold

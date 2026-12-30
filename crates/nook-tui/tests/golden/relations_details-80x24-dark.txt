@@ -1,65 +1,69 @@
  app                                                 1 need you  1 of 4 running
- ·  Move the settings                                      task 3 · 40s   ?   ✕
- · agent ─ · gates ─ · you ─ · PR           next: the agent, once they are done
- · waiting  waits for task 2 (running)                           tab next task
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│ ▸ Move the settings                                                   claude │
-│ Depends on                                                                   │
-│   ▸ task 2  Parse the new config                                     running │
-│ Needed by                                                                    │
-│   · task 5  Drop the old settings                                    waiting │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭─ what was asked ─────────────────────────────────────────────────────────────╮
-│ Move the settings                                                            │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-
-  space more   q close   tab next   C change   E edit   o task   D drop
+ ┏━ ·  Move the settings ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 40s ━ ? ━ ✕ ━┓
+ ┃ · agent ─ · gates ─ · you ─ · PR       next: the agent, once they are done ┃
+ ┃ · waiting  waits for task 2 (running)                       tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│ ▸ Move the settings                                               claude │┃
+ ┃│ Depends on                                                               │┃
+ ┃│   ▸ task 2  Parse the new config                                 running │┃
+ ┃│ Needed by                                                                │┃
+ ┃│   · task 5  Drop the old settings                                waiting │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
+ ┃│ Move the settings                                                        │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space more   q close   tab next   C change   E edit   o task   D drop     ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   i talk…   n new
 --- looks
-jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjejeejejeeeeeeej
-.d..dddd.ddd.dddddddd......................................cccc.c.c.ccc..lol.lml
-.c.ccccc.i.c.ccccc.i.c.ccc.i.c.cc...........ccccc.ccc.cccccc.cccc.cccc.ccc.cccc.
-jfjfffffffjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlooolllllllllllj
-cc.dddd.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-c.aaaaa........................................................................c
-clblmmmmlmmmlmmmmmmmmlllllllllllllllllllllllllllllllllllllllllllllllllllgggggglc
-c.aaaaaaa.aa...................................................................c
-c...d..................................................................ccccccc.c
-c.aaaaaa.aa....................................................................c
-c...d..................................................................ccccccc.c
-c..............................................................................c
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-ii.aaaa.aaa.aaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-................................................................................
-jlooooolllllljlollllllljlooolllllljlolllllllljlolllllljlolllllljlolllllljjjjjjjj
+mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+.gg.h..hhhh.hhh.hhhhhhhh.gggggggggggggggggggggggggggggg.gggg.g.g.ggg.gqsqgqrqgg.
+.g.g.ggggg.l.g.ggggg.l.g.ggg.l.g.gg.......ggggg.ggg.gggggg.gggg.gggg.ggg.gggg.g.
+.gpipiiiiiiippppppppppppppppppppppppppppppppppppppppppppppppppqsssqqqqqqqqqqqpg.
+.ggg.hhhh.ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
+.gg.eeeee....................................................................gg.
+nggqfqrrrrqrrrqrrrrrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqjjjjjjqggn
+.gg.eeeeeee.ee...............................................................gg.
+.gg...h..............................................................ggggggg.gg.
+.gg.eeeeee.ee................................................................gg.
+.gg...h..............................................................ggggggg.gg.
+.gg..........................................................................gg.
+.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
+.gll.eeee.eee.eeeee.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllg.
+.gl..........................................................................lg.
+.gl..........................................................................lg.
+.gl..........................................................................lg.
+.gl..........................................................................lg.
+.gl..........................................................................lg.
+.gllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllg.
+.g............................................................................g.
+.gpqsssssqqqqqqpqsqqqqqqqpqsssqqqqqqpqsqqqqqqqqpqsqqqqqqpqsqqqqqqpqsqqqqqqppppg.
+.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
+mndddddnccccnmndddddnccccnmndncccccnmndncccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
 
-a blue bold
-b blue on surface
-c dim
-d dim bold
-e dim on panel
-f dim on panel bold
-g dim on surface
-h ink on yellow bold
-i line
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on surface
+g dim
+h dim bold
+i dim on panel bold
+j dim on surface
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on panel
+q on surface
+r on surface bold
+s yellow on surface bold

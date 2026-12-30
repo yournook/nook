@@ -1,69 +1,73 @@
  app                                                 3 need you  3 of 4 running
- ✓  Task number 18                                        task 18 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ✓ you ─ · PR                          next: a pull request
- ✓ ready  approved by you: The tests were wrong                  tab next task
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│ ▸ Task number 18                                                      claude │
-│ why it needed you                                                            │
-│ ● protected file changed  The tests are protected                            │
-│   tests/login.rs                                                             │
-│ ● high risk  Signing in                                                      │
-│   crates/server/src/authentication/session/login.rs                          │
-╰────────────────────────────────────────────────────────────────── ↓ 18 more ─╯
-╭─ what was asked ─────────────────────────────────────────────────────────────╮
-│ Task number 18                                                               │
-│ with a second line                                                           │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-
-  space more   q close   tab next   p pull request   i talk   t resume
+ ┏━ ✓  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ✓ you ─ · PR                      next: a pull request ┃
+ ┃ ✓ ready  approved by you: The tests were wrong              tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│ ▸ Task number 18                                                  claude │┃
+ ┃│ why it needed you                                                        │┃
+ ┃│ ● protected file changed  The tests are protected                        │┃
+ ┃│   tests/login.rs                                                         │┃
+ ┃│ ● high risk  Signing in                                                  │┃
+ ┃│   crates/server/src/authentication/session/login.rs                      │┃
+ ┃╰────────────────────────────────────────────────────────────── ↓ 18 more ─╯┃
+ ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
+ ┃│ Task number 18                                                           │┃
+ ┃│ with a second line                                                       │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space more   q close   tab next   p pull request   i talk   t resume      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   p pull request   i talk…   n new
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkoioiiiioiiiokdkddkdkdddddddk
-.g..gggg.gggggg.gg........................................cccc.cc.c.ccc..msm.mnm
-.f.fffff.j.p.ppppp.j.f.fff.j.c.cc..........................ccccc.c.cccc.ccccccc.
-khkhhhhhkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmsssmmmmmmmmmmmk
-ff.gggg.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-f.aaaaa........................................................................f
-fmbmnnnnmnnnnnnmnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmeeeeeemf
-f.rrr.rr.rrrrrr.rrr............................................................f
-f.q.rrrrrrrrr.rrrr.rrrrrrr..ccc.ccccc.ccc.ccccccccc............................f
-f..............................................................................f
-f.q.rrrr.rrrr..ccccccc.cc......................................................f
-f..............................................................................f
-fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.c.cc.cccc.ff
-jj.aaaa.aaa.aaaaa.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-................................................................................
-kmsssssmmmmmmkmsmmmmmmmkmsssmmmmmmkmsmmmmmmmmmmmmmmkmsmmmmmmkmsmmmmmmmmkkkkkkkkk
+nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
+.ii.j..jjjj.jjjjjj.jj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.gggg.gg.g.ggg.irwrirsrii.
+.i.i.iiiii.m.t.ttttt.m.i.iii.m.g.gg......................ggggg.g.gggg.ggggggg.i.
+.iqkqkkkkkqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqrwwwrrrrrrrrrrrqi.
+.iii.jjjj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
+.ii.eeeee....................................................................ii.
+.iirfrssssrssssssrssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhhhhhhrii.
+.ii.vvv.vv.vvvvvv.vvv........................................................ii.
+.ii.u.vvvvvvvvv.vvvv.vvvvvvv..ggg.ggggg.ggg.ggggggggg........................ii.
+.ii..........................................................................ii.
+.ii.u.vvvv.vvvv..ggggggg.gg..................................................ii.
+.ii..........................................................................ii.
+oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.g.gg.gggg.iiio
+.imm.eeee.eee.eeeee.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmi.
+.im..........................................................................mi.
+.im..........................................................................mi.
+.im..........................................................................mi.
+.im..........................................................................mi.
+.im..........................................................................mi.
+.immmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmi.
+.i............................................................................i.
+.iqrwwwwwrrrrrrqrwrrrrrrrqrwwwrrrrrrqrwrrrrrrrrrrrrrrqrwrrrrrrqrwrrrrrrrrqqqqqi.
+.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
+nodddddocccconodddddocccconodoccccoccccccconodoccccconodoccconnnnnnnnnnnnnnnnnnn
 
-a blue bold
-b blue on surface
-c dim
-d dim on panel
-e dim on surface
-f green
-g green bold
-h green on panel bold
-i ink on yellow bold
-j line
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red bold
-q yellow
-r yellow bold
-s yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on surface
+g dim
+h dim on surface
+i green
+j green bold
+k green on panel bold
+l hover on #1c1c2b
+m line
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on panel
+r on surface
+s on surface bold
+t red bold
+u yellow
+v yellow bold
+w yellow on surface bold

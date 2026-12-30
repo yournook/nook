@@ -1,28 +1,28 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-.................................................................................................................bbb.aaa
-........................................................................................................................
-........................................................................................................................
-cccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
-cffffffffffffffffffffffffffffffffffffffffffffc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cccccccccccccccccccccccccccccccccccccccccccccc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cccccccccccccccccccccccccccccccccccccccccccccc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cccccccccccccccccccccccccccccccccccccccccccccc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-ckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-ckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cccccccccccccccccccccccccccccccccccccccccccccc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cllllllllllllllllllllllllllllllllllllllllllllc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-cccccccccccccccccccccccccccccccccccccccccccccc.ddooooooooooooooooooooooooooooooooooooooooooooooooooooooddddddddddddddddd
-........................................................................................................................
-........ppppppppp..qqqqqqqq..rrrrrrrrrrrr.aaaaaaaaa.ssssssssss.tttttttt.uuuuuuuuuu.vvvvvvvvvvv.wwwwwwwwww.xxxxxxxx......
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaa.......................................................................................................bbb.aaa..aaaa
+aaaa................................................................................................................aaaa
+aaaa................................................................................................................aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed.aaaa
+aaaa.cffffffffffffffffffffffffffffffffffffffffffffc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd.aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd.aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd.aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd.aaaa
+aaaa.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd.aaaa
+aaaa.chhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd.aaaa
+aaaa.ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd.aaaa
+aaaa.ciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiic.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd.aaaa
+aaaa.cjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd.aaaa
+aaaa.cjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd.aaaa
+aaaa.ckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd.aaaa
+aaaa.ckkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkc.dgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd.aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.ddllllllllllllllllllllllllllllllllllllllllllllllddddddddddddddd.aaaa
+aaaa................................................................................................................aaaa
+aaaa.........mmmmmmmmm..nnnnnnnn..oooooooooooo.aaaaaaaaa.pppppppppp.qqqqqqqq.rrrrrrrrrr.sssssssssss.tttttttttt......aaaa
+aaaa................................................................................................................aaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: no details
   wheel: 
@@ -46,29 +46,21 @@ j click: item Some(4); text from None
   wheel: item Some(2); text from None
 k click: item Some(5); text from None
   wheel: item Some(2); text from None
-l click: item Some(6); text from None
-  wheel: item Some(2); text from None
-m click: item Some(7); text from None
-  wheel: item Some(2); text from None
-n click: item Some(8); text from None
-  wheel: item Some(2); text from None
-o click: item Some(2); text from None
+l click: item Some(2); text from None
   wheel: text from Some((9, 0))
-p click: form Some(Act(Approve, TaskId(18)))
+m click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-q click: form Some(Act(Reject, TaskId(18)))
+n click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-r click: menu Some(0)
+o click: menu Some(0)
   wheel: 
-s click: chosen Some(TaskId(16)); details of 16; item None; text from None
+p click: chosen Some(TaskId(16)); details of 16; item None; text from None
   wheel: 
-t click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+q click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 
-u click: form Some(Act(Resume, TaskId(18))); asks for ["Task"]
+r click: form Some(Act(Resume, TaskId(18))); asks for ["Task"]
   wheel: 
-v click: form Some(Act(Recheck, TaskId(18)))
+s click: form Some(Act(Recheck, TaskId(18)))
   wheel: 
-w click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
-  wheel: 
-x click: item Some(0); text from Some((0, 0))
+t click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
   wheel: 

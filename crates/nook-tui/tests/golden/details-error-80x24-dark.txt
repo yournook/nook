@@ -1,72 +1,77 @@
  app                                                 4 need you  3 of 4 running
- 3 of 4  Task number 22                                    task 22 · 1h   ?   ✕
- ! agent ─ · gates ─ ? you ─ · PR    t lets the agent go on in its conversation
- ! stopped  agent: exit code 1                                   tab next task
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Task number 22                                                      claude │
-│ look at  ━━  1 of 1                                                          │
-│ ▸ Nook does not know for sure what stopped it  agent: exit code 1            │
-│   log of agent                                                               │
-│ more                                                                         │
-│   logs                                                                       │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭─ log of agent, standard output ──────────────────────────────────────────────╮
-│ Nook does not know for sure what stopped it: agent: exit code 1              │
-│ the output in /logs/agent.stdout                                             │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰─ all looked at  then  t resume ──────────────────────────────────────────────╯
-
-  then  t resume   space more   q close   tab next   i talk   T retry
+ ┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ? ━ ✕ ━┓
+ ┃ ! agent ─ · gates ─ ? you ─ · PR                                           ┃
+ ┃ ! stopped  agent: exit code 1                               tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Task number 22                                                  claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ Nook does not know for sure what stopped it  agent: exit code 1        │┃
+ ┃│   log of agent                                                           │┃
+ ┃│ more                                                                     │┃
+ ┃│   logs                                                                   │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╭─ log of agent, standard output ──────────────────────────────────────────╮┃
+ ┃│ Nook does not know for sure what stopped it: agent: exit code 1          │┃
+ ┃│ the output in /logs/agent.stdout                                         │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰─ all looked at  then  t resume ──────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  then  t resume   space more   q close   tab next   i talk   T retry       ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   t resume   i talk…   T retry   n new
 --- looks
-ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimfmffffmfffmididdididddddddi
-.o.oo.o..oooo.oooooo.oo....................................cccc.cc.c.cc..kvk.klk
-.o.ooooo.g.c.ccccc.g.r.rrr.g.c.cc....c.cccc.ccc.ccccc.cc.cc.cc.ccc.cccccccccccc.
-ipipppppppiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiikvvvkkkkkkkkkkki
-nn.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-n.aaaaa........................................................................n
-n.......................................................................cccccc.n
-n.rrrr.rr..qq..c.cc.c..........................................................n
-nkukvvvvkvvvvkvvvkvvvvkvvvkvvvvkvvvvkvvvvvvvkvvkkeeeeeekeeeekeeeekekkkkkkkkkkkkn
-nkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkn
-n.aaaa.........................................................................n
-n..............................................................................n
-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-gg.aaa.aa.aaaaaa.aaaaaaaa.aaaaaa.ggggggggggggggggggggggggggggggggggggggggggggggg
-ghsssshsssshssshsssshssshsssshsssshssssssshssshsssssshsssshsssshshhhhhhhhhhhhhhg
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-gg.ccc.cccccc.cc..bbbb..r........ggggggggggggggggggggggggggggggggggggggggggggggg
-................................................................................
-iijjjjiitiiiiiiiiikvvvvvkkkkkkikvkkkkkkkikvvvkkkkkkikvkkkkkkikvkkkkkkkiiiiiiiiii
+kbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
+.ss.t.tt.t..tttt.tttttt.tt.ssssssssssssssssssssssssssss.gggg.gg.g.gg.sqAqsqrqss.
+.s.t.ttttt.j.g.ggggg.j.w.www.j.g.gg...........................................s.
+.sououuuuuuuooooooooooooooooooooooooooooooooooooooooooooooooooqAAAqqqqqqqqqqqos.
+lsss.tttt.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssl
+.ss.eeeee....................................................................ss.
+.ss...................................................................gggggg.ss.
+.ss.wwww.ww..vv..g.gg.g......................................................ss.
+.ssqzqAAAAqAAAAqAAAqAAAAqAAAqAAAAqAAAAqAAAAAAAqAAqqhhhhhhqhhhhqhhhhqhqqqqqqqqss.
+.ssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqss.
+.ss.eeee.....................................................................ss.
+.ss..........................................................................ss.
+.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+.sjj.eee.ee.eeeeee.eeeeeeee.eeeeee.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjs.
+.sjnxxxxnxxxxnxxxnxxxxnxxxnxxxxnxxxxnxxxxxxxnxxxnxxxxxxnxxxxnxxxxnxnnnnnnnnnnjs.
+.sj..........................................................................js.
+.sj..........................................................................js.
+.sj..........................................................................js.
+.sj..........................................................................js.
+.sjj.ggg.gggggg.gg..ffff..w........jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjs.
+.s............................................................................s.
+.sooppppooyoooooooooqAAAAAqqqqqqoqAqqqqqqqoqAAAqqqqqqoqAqqqqqqoqAqqqqqqqoooooos.
+.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+kldddddlcccclkldddddlcccclkldlcccccclkldlccccclkldlccccclkldlccclkkkkkkkkkkkkkkk
 
-a blue bold
-b bold
-c dim
-d dim on panel
-e dim on surface
-f ink on yellow bold
-g line
-h on note
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m on yellow
-n red
-o red bold
-p red on panel bold
-q yellow
-r yellow bold
-s yellow on note bold
-t yellow on panel bold
-u yellow on surface
-v yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on surface
+i hover on #1c1c2b
+j line
+k on #1c1c2b
+l on #252536
+m on #6b635b
+n on note
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s red
+t red bold
+u red on panel bold
+v yellow
+w yellow bold
+x yellow on note bold
+y yellow on panel bold
+z yellow on surface
+A yellow on surface bold

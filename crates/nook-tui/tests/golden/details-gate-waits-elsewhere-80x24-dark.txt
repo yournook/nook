@@ -1,69 +1,74 @@
  app                                                 3 need you  4 of 4 running
- ·  Sort the results by date                               task 21 · 2m   ?   ✕
- ✓ agent ─ · gates ─ · you ─ · PR               next: you, if anything is found
- · the gates wait  mutants waits for task 19 of web              tab next task
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│ ▸ Sort the results by date                                            claude │
-│ gates                                                                        │
-│   ✓ format                                                              2.3s │
-│   ✓ lint                                                                2.3s │
-│   ✓ test                                                                2.3s │
-│   · mutants waits for task 19 of web                                         │
-╰─────────────────────────────────────────────────────────────────── ↓ 6 more ─╯
-╭─ what was asked ─────────────────────────────────────────────────────────────╮
-│ Sort the results by date                                                     │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-
-  space more   q close   tab next   s stop   o task                    j k move
+ ┏━ ·  Sort the results by date ━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 2m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ · gates ─ · you ─ · PR           next: you, if anything is found ┃
+ ┃ · the gates wait  mutants waits for task 19 of web          tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│ ▸ Sort the results by date                                        claude │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✓ format                                                          2.3s │┃
+ ┃│   ✓ lint                                                            2.3s │┃
+ ┃│   ✓ test                                                            2.3s │┃
+ ┃│   · mutants waits for task 19 of web                                     │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 6 more ─╯┃
+ ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
+ ┃│ Sort the results by date                                                 │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space more   q close   tab next   s stop   o task                j k move ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   i talk…   s stop   n new
 --- looks
-nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
-.d..dddd.ddd.ddddddd.dd.dddd...............................ffff.ff.f.ff..psp.pqp
-.j.jjjjj.m.f.fffff.m.f.fff.m.f.ff...............fffff.ffff.ff.ffffffff.ff.fffff.
-neneeeneeeeeneeeennnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpssspppppppppppn
-cc.dddd.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-c.aaaaa........................................................................c
-cpbpqqqqpqqqpqqqqqqqpqqpqqqqppppppppppppppppppppppppppppppppppppppppppppiiiiiipc
-c.aaaaa........................................................................c
-c...k.....................................................................ffff.c
-c...k.....................................................................ffff.c
-c...k.....................................................................ffff.c
-c...g..........................................................................c
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.f.f.ffff.cc
-mm.aaaa.aaa.aaaaa.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-m..............................................................................m
-m..............................................................................m
-m..............................................................................m
-m..............................................................................m
-m..............................................................................m
-m..............................................................................m
-m..............................................................................m
-mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-................................................................................
-npsssssppppppnpspppppppnpsssppppppnpsppppppnpsppppppnnnnnnnnnnnnnnnnnnnhnhnhhhhn
+rbbbrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrprpprprpppppppr
+.gg.h..hhhh.hhh.hhhhhhh.hh.hhhh.ggggggggggggggggggggggg.jjjj.jj.j.jj.gvxvgvwvgg.
+.g.n.nnnnn.q.j.jjjjj.q.j.jjj.q.j.jj...........jjjjj.jjjj.jj.jjjjjjjj.jj.jjjjj.g.
+.guiuiiiuiiiiiuiiiiuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuvxxxvvvvvvvvvvvug.
+.ggg.hhhh.ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
+.gg.eeeee....................................................................gg.
+sggvfvwwwwvwwwvwwwwwwwvwwvwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvmmmmmmvggs
+.gg.eeeee....................................................................gg.
+.gg...o.................................................................jjjj.gg.
+.gg...o.................................................................jjjj.gg.
+.gg...o.................................................................jjjj.gg.
+.gg...k......................................................................gg.
+.ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.j.j.jjjj.ggg.
+.gqq.eeee.eee.eeeee.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqg.
+.gq..........................................................................qg.
+.gq..........................................................................qg.
+.gq..........................................................................qg.
+.gq..........................................................................qg.
+.gq..........................................................................qg.
+.gqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqg.
+.g............................................................................g.
+.guvxxxxxvvvvvvuvxvvvvvvvuvxxxvvvvvvuvxvvvvvvuvxvvvvvvuuuuuuuuuuuuuuululullllug.
+.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
+rsdddddsccccsrsdddddsccccsrsdscccccsrsdsccccsrsdscccsrrrrrrrrrrrrrrrrrrrrrrrrrrr
 
-a blue bold
-b blue on surface
-c cyan
-d cyan bold
-e cyan on panel bold
-f dim
-g dim bold
-h dim on panel
-i dim on surface
-j green
-k green bold
-l ink on yellow bold
-m line
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r on yellow
-s yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on surface
+g cyan
+h cyan bold
+i cyan on panel bold
+j dim
+k dim bold
+l dim on panel
+m dim on surface
+n green
+o green bold
+p hover on #1c1c2b
+q line
+r on #1c1c2b
+s on #252536
+t on #6b635b
+u on panel
+v on surface
+w on surface bold
+x yellow on surface bold

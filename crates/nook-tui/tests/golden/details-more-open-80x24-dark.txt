@@ -1,69 +1,74 @@
  app                                                 1 need you  0 of 4 running
- 1 of 1  Task number 21                                   task 21 · 25m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR
- ✗ failed  test: exit code 101
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│   ✗ test  exit code 101                                                 2.3s │
-│ commits  1                                                                   │
-│   ccccccc Sort the results                                                   │
-│ changes  1 file                                                              │
-│   src/search.rs                                                       +12 -4 │
-│ what the agent said                                                          │
-│ ▸ last message                                                               │
-╰───────────────────────────────────────────────────────────── ↑ 6  ↓ 11 more ─╯
-╭─ last message ───────────────────────────────────────────────────────────────╮
-│ The newest result comes first now.                                           │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰─ all looked at  then  f fix ─────────────────────────────────────────────────╯
-
-  then  f fix   space more   q close   i talk   t resume   T retry   c recheck
+ ┏━ 1 of 1  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
+ ┃ ✗ failed  test: exit code 101                                              ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│   ✗ test  exit code 101                                             2.3s │┃
+ ┃│ commits  1                                                               │┃
+ ┃│   ccccccc Sort the results                                               │┃
+ ┃│ changes  1 file                                                          │┃
+ ┃│   src/search.rs                                                   +12 -4 │┃
+ ┃│ what the agent said                                                      │┃
+ ┃│ ▸ last message                                                           │┃
+ ┃╰───────────────────────────────────────────────────────── ↑ 6  ↓ 11 more ─╯┃
+ ┃╭─ last message ───────────────────────────────────────────────────────────╮┃
+ ┃│ The newest result comes first now.                                       │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰─ all looked at  then  f fix ─────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  then  f fix   space more   q close   i talk   t resume   T retry          ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
-ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmieieeieieeeeeeei
-.o.oo.o..oooo.oooooo.oo...................................dddd.dd.d.ddd..ksk.klk
-.f.fffff.h.o.ooooo.h.q.qqq.h.d.dd...............................................
-ipippppppiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-nn.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-n...o.nnnn..nnnn.nnnn.nnn.................................................dddd.n
-n.aaaaaaa..a...................................................................n
-n..............................................................................n
-n.aaaaaaa..a.aaaa..............................................................n
-n.......................................................................ddd.dd.n
-n.aaaa.aaa.aaaaa.aaaa..........................................................n
-nkbkllllklllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkn
-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.d.d..d.dd.dddd.nn
-hh.aaaa.aaaaaaa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-hh.ddd.dddddd.dd..cccc..q.....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-................................................................................
-iijjjjiiriiiiiikssssskkkkkkikskkkkkkkikskkkkkkikskkkkkkkkikskkkkkkkikskkkkkkkkki
+lbbbllllllllllllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
+.ss.t.tt.t..tttt.tttttt.tt.sssssssssssssssssssssssssss.hhhh.hh.h.hhh.sqxqsqrqss.
+ms.i.iiiii.k.t.ttttt.k.v.vvv.k.h.hh...........................................sm
+.sououuuuuuooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooos.
+.sss.tttt.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+.ss...t.ssss..ssss.ssss.sss.............................................hhhh.ss.
+.ss.eeeeeee..e...............................................................ss.
+.ss..........................................................................ss.
+.ss.eeeeeee..e.eeee..........................................................ss.
+.ss...................................................................hhh.hh.ss.
+.ss.eeee.eee.eeeee.eeee......................................................ss.
+.ssqfqrrrrqrrrrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqss.
+.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.h.h..h.hh.hhhh.sss.
+.skk.eeee.eeeeeee.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkks.
+.sk..........................................................................ks.
+.sk..........................................................................ks.
+.sk..........................................................................ks.
+.sk..........................................................................ks.
+.sk..........................................................................ks.
+.skk.hhh.hhhhhh.hh..gggg..v.....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkks.
+.s............................................................................s.
+.sooppppoowooooooqxxxxxqqqqqqoqxqqqqqqqoqxqqqqqqoqxqqqqqqqqoqxqqqqqqqooooooooos.
+.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+lmdddddmccccmlmdddddmccccmlmdmcccmlmdmcccccmlmdmccccccmlmdmcccccmlmdmcccmlllllll
 
-a blue bold
-b blue on surface
-c bold
-d dim
-e dim on panel
-f green
-g ink on yellow bold
-h line
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m on yellow
-n red
-o red bold
-p red on panel bold
-q yellow bold
-r yellow on panel bold
-s yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on surface
+g bold
+h dim
+i green
+j hover on #1c1c2b
+k line
+l on #1c1c2b
+m on #252536
+n on #6b635b
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s red
+t red bold
+u red on panel bold
+v yellow bold
+w yellow on panel bold
+x yellow on surface bold

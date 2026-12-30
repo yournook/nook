@@ -1,94 +1,105 @@
  app                                                                                         4 need you  3 of 4 running
- 2 of 4  Task number 21                                                                           task 21 · 25m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR                             f gives the agent what is wrong, with the end of the logs
- ✗ failed  test: exit code 101                                                                           tab next task
-╭─ task ─────────────────────────────────────╮ ╭─ log of lint, standard output ────────────────────────────────────────╮
-│ asked                                      │ │ a gate did not pass: test: exit code 101                              │
-│   Task number 21                    claude │ │ the output in /logs/check-1.stdout                                    │
-│ look at  ━━  1 of 1                        │ │                                                                       │
-│ ▸ a gate did not pass  test: exit code 101 │ │                                                                       │
-│   log of lint                              │ │                                                                       │
-│   log of test                              │ │                                                                       │
-│ gates                                      │ │                                                                       │
-│   ✗ lint  exit code 1                 2.3s │ │                                                                       │
-│   ✗ test  exit code 101               2.3s │ │                                                                       │
-│ commits  1                                 │ │                                                                       │
-│   ccccccc Sort the results                 │ │                                                                       │
-│ changes  1 file                            │ │                                                                       │
-│   src/search.rs                     +12 -4 │ │                                                                       │
-│ more                                       │ │                                                                       │
-│   logs                                     │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ──────────────────────────────────────────╯
-  then  f Fix   or   i Talk to the agent    t Resume    T Retry
-
-
-  space more   q close   tab next   c recheck   e stderr   o task   D drop     j k reason  ctrl+d ctrl+u scroll  / find
+                     │
+  Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
+▌ 1 ┃ ✗ failed  test: exit code 101                                                                 tab next task  ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of lint, standard output ──────────────────────────────╮┃
+    ┃│ asked                                      │ │ a gate did not pass: test: exit code 101                    │┃
+    ┃│   Task number 21                    claude │ │ the output in /logs/check-1.stdout                          │┃
+    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ a gate did not pass  test: exit code 101 │ │                                                             │┃
+    ┃│   log of lint                              │ │                                                             │┃
+    ┃│   log of test                              │ │                                                             │┃
+    ┃│ gates                                      │ │                                                             │┃
+    ┃│   ✗ lint  exit code 1                 2.3s │ │                                                             │┃
+    ┃│   ✗ test  exit code 101               2.3s │ │                                                             │┃
+    ┃│ commits  1                                 │ │                                                             │┃
+    ┃│   ccccccc Sort the results                 │ │                                                             │┃
+    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│   src/search.rs                     +12 -4 │ │                                                             │┃
+    ┃│ more                                       │ │                                                             │┃
+    ┃│   logs                                     │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃
+    ┃  then  f Fix   or   i Talk to the agent    t Resume    T Retry                                               ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃  space more   q close   tab next   c recheck   e stderr   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhpldlddldldddddddl
-.r.rr.r..rrrr.rrrrrr.rr...........................................................................cccc.cc.c.ccc..nxn.non
-.f.fffff.i.r.rrrrr.i.u.uuu.i.c.cc.............................c.ccccc.ccc.ccccc.cccc.cc.cccccc.cccc.ccc.ccc.cc.ccc.cccc.
-lslsssssslllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllnxxxnnnnnnnnnnnl
-qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.ii.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-q.aaaaa......................................q.ikvkvvvvkvvvkvvvkvvvvvkvvvvvkvvvvkvvvvkvvvkkkkkkkkkkkkkkkkkkkkkkkkkkkkkki
-q.....................................cccccc.q.i.......................................................................i
-q.uuuu.uu..tt..c.cc.c........................q.i.......................................................................i
-qnwnxnxxxxnxxxnxxxnxxxxnneeeeeneeeeneeeeneeenq.i.......................................................................i
-qnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq.i.......................................................................i
-q............................................q.i.......................................................................i
-q.aaaaa......................................q.i.......................................................................i
-q...r.qqqq..qqqq.qqqq.q.................cccc.q.i.......................................................................i
-q...r.qqqq..qqqq.qqqq.qqq...............cccc.q.i.......................................................................i
-q.aaaaaaa..a.................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q.aaaaaaa..a.aaaa............................q.i.......................................................................i
-q.....................................ccc.cc.q.i.......................................................................i
-q.aaaa.......................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.ii.ccc.cccccc.cc..bbbb..u.....iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-..bbbb.jgjgggj..cc..nxnnnnnnnnnnnnnnnnnnn..nxnnnnnnnn..nxnnnnnnn........................................................
-........................................................................................................................
-........................................................................................................................
-lnxxxxxnnnnnnlnxnnnnnnnlnxxxnnnnnnlnxnnnnnnnnnlnxnnnnnnnnlnxnnnnnnlnxnnnnnnlllldldlddddddllddddddlddddddlddddddlldlddddl
+tfffttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
+.....................b..................................................................................................
+..eeBB.C.CC.C..CCCC.CCCCCC.CC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.kkkk.kk.k.kkk.BzIzBzAzBB.d..
+....B.n.nnnnn.s.C.CCCCC.s.F.FFF.s.k.kk...................k.kkkkk.kkk.kkkkk.kkkk.kk.kkkkkk.kkkk.kkk.kkk.kk.kkk.kkkk.Bcc..
+ququByDyDDDDDDyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyzIIIzzzzzzzzzzzyBo...
+quuvBBB.CCCC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.ss.iii.ii.iiiii.iiiiiiii.iiiiii.sssssssssssssssssssssssssssssssB....
+....BB.iiiii......................................B.sxGxGGGGxGGGxGGGxGGGGGxGGGGGxGGGGxGGGGxGGGxxxxxxxxxxxxxxxxxxxxsB....
+....BB.....................................kkkkkk.B.s.............................................................sB....
+....BB.FFFF.FF..EE..k.kk.k........................B.s.............................................................sB....
+....BBzHzIzIIIIzIIIzIIIzIIIIzzmmmmmzmmmmzmmmmzmmmzB.s.............................................................sB....
+....BBzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzB.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB.iiiii......................................B.s.............................................................sB....
+....BB...C.BBBB..BBBB.BBBB.B.................kkkk.B.s.............................................................sB....
+....BB...C.BBBB..BBBB.BBBB.BBB...............kkkk.B.s.............................................................sB....
+....BB.iiiiiii..i.................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB.iiiiiii..i.iiii............................B.s.............................................................sB....
+....BB.....................................kkk.kk.B.s.............................................................sB....
+....BB.iiii.......................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.ss.kkk.kkkkkk.kk..jjjj..F.....sssssssssssssssssssssssssssssssssB....
+....B..jjjj.wrwrrrw..kk..zIzzzzzzzzzzzzzzzzzzz..zIzzzzzzzz..zIzzzzzzz..............................................B....
+....B..............................................................................................................B....
+....B..............................................................................................................B....
+....ByzIIIIIzzzzzzyzIzzzzzzzyzIIIzzzzzzyzIzzzzzzzzzyzIzzzzzzzzyzIzzzzzzyzIzzzzzzyylylyllllllyyllllllyllllllyllllllyB....
+....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....
+..o.ooo.o.ooooooo....b..................................................................................................
+tuhhhhhuggggutuhhhhhuggggutuhugggutuhugggggutuhuggggggutuhugggggutuhuggguttttttttttttttttttttttttttttttttttttttttttttttt
 
-a blue bold
-b bold
-c dim
-d dim on panel
-e dim on surface
-f green
-g ink on blue bold
-h ink on yellow bold
-i line
-j on blue
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red
-r red bold
-s red on panel bold
-t yellow
-u yellow bold
-v yellow on note bold
-w yellow on surface
-x yellow on surface bold
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #6b635b on #252536 bold
+i blue bold
+j bold
+k dim
+l dim on panel
+m dim on surface
+n green
+o hover
+p hover on #1c1c2b
+q hover on #252536
+r ink on blue bold
+s line
+t on #1c1c2b
+u on #252536
+v on #6b635b
+w on blue
+x on note
+y on panel
+z on surface
+A on surface bold
+B red
+C red bold
+D red on panel bold
+E yellow
+F yellow bold
+G yellow on note bold
+H yellow on surface
+I yellow on surface bold

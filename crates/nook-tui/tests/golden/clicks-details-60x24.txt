@@ -1,27 +1,27 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-.....................................................bbb.aaa
-............................................................
-............................................................
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-fggggggggggggggggggggggggggggggggggggggggggggggggggggggggggf
-fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
-fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
-fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
-fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
-fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
-fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf
-ffiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiffffffffffffff
-.........................................jjjjjjjjjjjjjjjjjj.
-........kkkkkkkkk..llllllll..mmmmmmmmmmmm.aaaaaaaaa.........
+a.................................................bbb.aaa..a
+a..........................................................a
+a..........................................................a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec.a
+a.ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.fggggggggggggggggggggggggggggggggggggggggggggggggggggggf.a
+a.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.a
+a.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.a
+a.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.a
+a.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.a
+a.ffiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiffffffffffffff.a
+a..........................................................a
+a.........jjjjjjjjj..kkkkkkkk..llllllllllll.aaaaaaaaa......a
+a..........................................................a
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: no details
   wheel: 
@@ -41,11 +41,9 @@ h click: pane Text; selects Some(Text)
   wheel: text from Some((3, 0))
 i click: item Some(2); text from None
   wheel: text from Some((3, 0))
-j click: usage true; asks for ["RefreshUsage"]
+j click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-k click: form Some(Act(Approve, TaskId(18)))
+k click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-l click: form Some(Act(Reject, TaskId(18)))
-  wheel: 
-m click: menu Some(0)
+l click: menu Some(0)
   wheel: 

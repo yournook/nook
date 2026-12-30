@@ -1,72 +1,78 @@
  app                                                 6 need you  4 of 4 running
- 1 of 6  Add rate limiting to the login endpoint    task 18 · #52 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR               approve goes on, talk goes back
- ? undecided  5 reasons, all looked at
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│   tests/legacy_login.rs                                                      │
-│ ○ high risk  A dependency changed                                            │
-│   Cargo.lock                                                                 │
-│ ○ gate not passed  mutation: exit code 2                                     │
-│   mutation                                                                   │
-│ ▸ result changed  test: exit code 101 before, passed now                     │
-│   test                                                                       │
-╰───────────────────────────────────────────────────────────── ↑ 6  ↓ 18 more ─╯
-╭─ log of test, standard output ───────────────────────────────────────────────╮
-│ result changed: test: exit code 101 before, passed now                       │
-│ running 3 tests                                                              │
-│ test login_is_limited ... ok                                                 │
-│ test export_has_a_header ... FAILED                                          │
-│ test login_works ... ok                                                      │
-│                                                                              │
-│ error: test failed, to rerun pass `--lib`                                    │
-╰─ all looked at  then  a approve  r reject ───────────────────── 13-18 of 18 ─╯
-
-  then  a approve  r reject   space more   q back   tab next   i talk
+ ┏━ 1 of 6  Add rate limiting to the login e… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
+ ┃ ? undecided  5 reasons, all looked at                                      ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│   tests/legacy_login.rs                                                  │┃
+ ┃│ ○ high risk  A dependency changed                                        │┃
+ ┃│   Cargo.lock                                                             │┃
+ ┃│ ○ gate not passed  mutation: exit code 2                                 │┃
+ ┃│   mutation                                                               │┃
+ ┃│ ▸ result changed  test: exit code 101 before, passed now                 │┃
+ ┃│   test                                                                   │┃
+ ┃╰───────────────────────────────────────────────────────── ↑ 6  ↓ 18 more ─╯┃
+ ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
+ ┃│ result changed: test: exit code 101 before, passed now                   │┃
+ ┃│ test export_has_a_header ... FAILED                                      │┃
+ ┃│ test login_works ... ok                                                  │┃
+ ┃│                                                                          │┃
+ ┃│ error: test failed, to rerun pass `--lib`                                │┃
+ ┃╰─ all looked at  then  a approve  r reject ───────────────── 15-18 of 18 ─╯┃
+ ┃                                                                            ┃
+ ┃  then  a approve  r reject   space more   q back   tab next   i talk       ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkohohhhhohhhokekeekekeeeeeeek
-.r.rr.r..rrr.rrrr.rrrrrrrr.rr.rrr.rrrrr.rrrrrrrr....dddd.dd.d.ddd.d.ddd..mvm.mnm
-.g.ggggg.i.q.qqqqq.i.r.rrr.i.d.dd...............ddddddd.dddd.ddd.dddd.dddd.dddd.
-ktktttttttttkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-ii.rrrr.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-i..............................................................................i
-i.d.rrrr.rrrr..d.dddddddddd.ddddddd............................................i
-i..............................................................................i
-i.d.rrrr.rrr.rrrrrr..ddddddddd.dddd.dddd.d.....................................i
-i..............................................................................i
-imumvvvvvvmvvvvvvvmmfffffmffffmffffmfffmfffffffmffffffmfffmmmmmmmmmmmmmmmmmmmmmi
-immmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmi
-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.d.d..d.dd.dddd.ii
-aa.bbb.bb.bbbbb.bbbbbbbb.bbbbbb.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-ajssssssjssssssssjsssssjssssjssssjsssjsssssssjssssssjsssjjjjjjjjjjjjjjjjjjjjjjja
-a..............................................................................a
-a..............................................................................a
-a.pppp.ppppppppppppppppppp.ppp.pppppp..........................................a
-a..............................................................................a
-a..............................................................................a
-a.pppppp.pppp.ppppppp.pp.ppppp.pppp.ppppppp....................................a
-aa.ddd.dddddd.dd..cccc..r..........r........aaaaaaaaaaaaaaaaaaaaa.ddddd.dd.dd.aa
-................................................................................
-kkllllkktkkkkkkkkkktkkkkkkkkkmvvvvvmmmmmmkmvmmmmmmkmvvvmmmmmmkmvmmmmmmkkkkkkkkkk
+mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+.ww.x.xx.x..xxx.xxxx.xxxxxxxx.xx.xxx.xxxxx.xx.ww.hhhh.hh.h.hhh.h.hhh.wsBswstsww.
+nw.j.jjjjj.l.v.vvvvv.l.x.xxx.l.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.wn
+.wqzqzzzzzzzzzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqw.
+.wll.xxxx.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllw.
+.wl..........................................................................lw.
+.wl.h.xxxx.xxxx..h.hhhhhhhhhh.hhhhhhh........................................lw.
+.wl..........................................................................lw.
+.wl.h.xxxx.xxx.xxxxxx..hhhhhhhhh.hhhh.hhhh.h.................................lw.
+.wl..........................................................................lw.
+.wlsAsBBBBBBsBBBBBBBssiiiiisiiiisiiiisiiisiiiiiiisiiiiiisiiissssssssssssssssslw.
+.wlsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssslw.
+.wllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.h.h..h.hh.hhhh.llw.
+.wee.fff.ff.fffff.ffffffff.ffffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeew.
+.wepyyyyyypyyyyyyyypyyyyypyyyypyyyypyyypyyyyyyypyyyyyypyyypppppppppppppppppppew.
+.we.uuuu.uuuuuuuuuuuuuuuuuuu.uuu.uuuuuu......................................ew.
+.we..........................................................................ew.
+.we..........................................................................ew.
+.we.uuuuuu.uuuu.uuuuuuu.uu.uuuuu.uuuu.uuuuuuu................................ew.
+.wee.hhh.hhhhhh.hh..gggg..x..........x........eeeeeeeeeeeeeeeee.hhhhh.hh.hh.eew.
+.w............................................................................w.
+.wqqrrrrqqzqqqqqqqqqqzqqqqqqqqqsBBBBBssssssqsBssssssqsBBBssssssqsBssssssqqqqqqw.
+.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndncccnmmmmmmmmmmmmm
 
-a blue
-b blue bold
-c bold
-d dim
-e dim on panel
-f dim on surface
-g green
-h ink on yellow bold
-i line
-j on note
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p red
-q red bold
-r yellow bold
-s yellow on note bold
-t yellow on panel bold
-u yellow on surface
-v yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue
+f blue bold
+g bold
+h dim
+i dim on surface
+j green
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on note
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u red
+v red bold
+w yellow
+x yellow bold
+y yellow on note bold
+z yellow on panel bold
+A yellow on surface
+B yellow on surface bold

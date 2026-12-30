@@ -296,7 +296,7 @@ fn q_goes_one_step_back_and_the_cross_and_a_click_outside_close() {
     assert_eq!(app.bottom, crate::app::Bottom::Keys);
 
     for size in [(80, 24), SIZE] {
-        for at in [None, Some((0, 0))] {
+        for at in [None, Some((0, 5))] {
             open(&mut app, results.clone(), &named);
             let shown = text(&render(&mut app, size.0, size.1));
             click(&mut app, at.unwrap_or_else(|| place(&shown, "✕")));

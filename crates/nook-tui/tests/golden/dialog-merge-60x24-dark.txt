@@ -1,69 +1,75 @@
  app                             5 need you  4 of 4 running
- ✓  Delete accounts never conf…  task 12 · #47 · 2h   ?   ✕
- ✓ agent ─ ✓ gates ─ - you ─ ✓ PR               m merges it
- ✓╭─ Merge pull request #40? ──────────────────────── ✕ ─╮
-╭─│ Use the new logger in the mailer                     │─╮
-│ │                                                      │ │
-│ │ into    main of yournook/app                         │ │
-│ │ commit  c0de                                         │ │
-│ │ checks  ✓ 3 checks passed                            │ │
-│ │ review  approved by mika                             │ │
-│ │                                                      │ │
-│ │ A merge cannot be undone.                            │ │
-╰─│ Nook then closes task 12. It removes the worktree    │─╯
-╭─│ and deletes the branch here. The logs are kept.      │─╮
-│ │                                                      │ │
-│ │ how      squash   merge commit   rebase              │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │  enter merge   esc cancel   ← → another way          │ │
-│ ╰──────────────────────────────────────────────────────╯ │
-│                                                          │
-╰─────────────────────────────────────────────── 1-7 of 9 ─╯
-
-  space more   q close   tab next   m merge   i talk
+ ┏━ ✓  Delete accounts ne… ━━ task 12 · #47 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR           m merges it ┃
+ ┃╭─ Merge pull request #40? ──────────────────────── ✕ ─╮┃
+ ┃│ Use the new logger in the mailer                     │┃
+ ┃│                                                      │┃
+ ┃│ into    main of yournook/app                         │┃
+ ┃│ commit  c0de                                         │┃
+ ┃│ checks  ✓ 3 checks passed                            │┃
+ ┃│ review  approved by mika                             │┃
+ ┃│                                                      │┃
+ ┃│ A merge cannot be undone.                            │┃
+ ┃│ Nook then closes task 12. It removes the worktree    │┃
+ ┃│ and deletes the branch here. The logs are kept.      │┃
+ ┃│                                                      │┃
+ ┃│ how      squash   merge commit   rebase              │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│  enter merge   esc cancel   ← → another way          │┃
+ ┃╰──────────────────────────────────────────────────────╯┃
+ ┃                                                        ┃
+ ┃  space more   q close   tab next   m merge   i talk    ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   m merge   i talk…   n new
 --- looks
-mnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmqiqiiiiqiiiqmbmbbmbmbbbbbbbm
-.d..dddddd.dddddddd.ddddd.ddddd..aaaa.aa.a.aaa.a.aa..oso.opo
-.c.ccccc.j.c.ccccc.j.a.aaa.j.c.cc...............a.aaaaaa.aa.
-mfeemfffffmffffmfffffffmffffmeeeeeeeeeeeeeeeeeeeeeeeeopoeeom
-ccemnnnmnnnmnnnmnnnnnnmnnmnnnmnnnnnnmmmmmmmmmmmmmmmmmmmmmecc
-c.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.c
-c.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.c
-c.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.c
-coemmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmeoc
-c.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.c
-c.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.c
-c.emnmnnnnnmnnnnnnmnnmnnnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmme.c
-ccemmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmecc
-jjemmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmejj
-j.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.j
-j.emrrrmmmmmkggggggkmoooooooooooooomoooooooommmmmmmmmmmmme.j
-j.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.j
-j.emmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmme.j
-j.emlhhhhhlhhhhhlmosssoooooooommbmbmbbbbbbbmbbbmmmmmmmmmme.j
-j.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.j
-j..........................................................j
-jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.aaa.aa.a.jj
-............................................................
-mosssssoooooomosooooooomosssoooooomosooooooomosoooooommmmmmm
+obbbooooooooooooooooooooooooooooqaqaaaaqaaaqokokkokokkkkkkko
+.gg.h..hhhhhh.hhhhhhhh.hhh.gg.eeee.ee.e.eee.e.ee.gvyvgvwvgg.
+.g.g.ggggg.n.g.ggggg.n.e.eee.n.g.gg...........e.eeeeee.ee.g.
+.giitjjjjjtjjjjtjjjjjjjtjjjjtiiiiiiiiiiiiiiiiiiiiiiiivwviig.
+.gituuutuuutuuutuuuuuutuutuuutuuuuuutttttttttttttttttttttig.
+.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
+.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
+.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
+.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
+.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
+.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
+.gitutuuuuutuuuuuutuutuuuuuuuttttttttttttttttttttttttttttig.
+.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
+.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
+.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
+pgitxxxtttttrllllllrtvvvvvvvvvvvvvvtvvvvvvvvtttttttttttttigp
+.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
+.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
+.gitsmmmmmsmmmmmstvyyyvvvvvvvvttftftffffffftfffttttttttttig.
+.giiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiig.
+.g........................................................g.
+.gtvyyyyyvvvvvvtvyvvvvvvvtvyyyvvvvvvtvyvvvvvvvtvyvvvvvvtttg.
+.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
+opdddddpccccpopdddddpccccpopdpcccccpopdpcccccpopdpcccpoooooo
 
-a dim
-b dim on panel
-c green
-d green bold
-e green on panel
-f green on panel bold
-g ink on blue bold
-h ink on green bold
-i ink on yellow bold
-j line
-k on blue
-l on green
-m on panel
-n on panel bold
-o on surface
-p on surface bold
-q on yellow
-r yellow on panel bold
-s yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e dim
+f dim on panel
+g green
+h green bold
+i green on panel
+j green on panel bold
+k hover on #1c1c2b
+l ink on blue bold
+m ink on green bold
+n line
+o on #1c1c2b
+p on #252536
+q on #6b635b
+r on blue
+s on green
+t on panel
+u on panel bold
+v on surface
+w on surface bold
+x yellow on panel bold
+y yellow on surface bold

@@ -156,14 +156,14 @@ pub(crate) struct App {
     glance_since: Option<SystemTime>,
     /// What was just typed to choose a task or a project.
     pub(crate) digits: Option<Digits>,
-    /// The list of the closed tasks, if it is open in place of the board.
+    /// The list of the closed tasks, if it is open over the board.
     pub(crate) closed: Option<Closed>,
-    /// The details that are open in place of the board or of that list.
+    /// The details that are open over the board, or over that list.
     pub(crate) details: Option<Details>,
     /// The conversation that is open in place of the details of its task, which are
     /// behind it.
     pub(crate) talk: Option<Talk>,
-    /// The conversation with a lead that is open in place of the board,
+    /// The conversation with a lead that is open over the board or over the list of projects,
     /// never together with [`Self::talk`]. It is boxed, so that the state of the UI stays small.
     pub(crate) lead: Option<Box<LeadTalk>>,
     /// When the lead that the user typed to was gone, or when they typed last to one that is not
@@ -333,11 +333,6 @@ impl App {
             .project_form
             .as_ref()
             .is_some_and(|form| form.has_text())
-    }
-
-    /// Whether the board is on the screen, and no task, conversation, or list in place of it.
-    pub(crate) fn shows_the_board(&self) -> bool {
-        self.details.is_none() && self.closed.is_none() && self.lead.is_none()
     }
 
     /// Whether a dialog, the list of keys, the usage, or the help is over the screen.

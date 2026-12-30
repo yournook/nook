@@ -1,65 +1,69 @@
  app                                                 6 need you  4 of 4 running
- ✓  Use the new logger in the mailer                       task 11 · 5h   ?   ✕
- ✓ agent ─ ✓ gates ─ - you ─ · PR                          next: a pull request
- ✓ ready  every check passed                                     tab next task
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Use the new logger in the mailer                                    claude │
-│ gates                                                                        │
-│   ✓ test                                                                2.3s │
-│ commits  1                                                                   │
-│ ▸ ccccccc Use the new logger                                                 │
-│ changes  1 file                                                              │
-╰─────────────────────────────────────────────────────────────────── ↓ 3 more ─╯
-╭─ commit ccccccc ─────────────────────────────────────────────────────────────╮
-│ Reading…                                                                     │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-
-  space more   q close   tab next   p pull request   i talk   t resume
+ ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
+ ┃ ✓ ready  every check passed                                 tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Use the new logger in the mailer                                claude │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✓ test                                                            2.3s │┃
+ ┃│ commits  1                                                               │┃
+ ┃│ ▸ ccccccc Use the new logger                                             │┃
+ ┃│ changes  1 file                                                          │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 3 more ─╯┃
+ ┃╭─ commit ccccccc ─────────────────────────────────────────────────────────╮┃
+ ┃│ Reading…                                                                 │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space more   q close   tab next   p pull request   i talk   t resume      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   p pull request   i talk…   n new
 --- looks
-jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjdjddjdjdddddddj
-.f..fff.fff.fff.ffffff.ff.fff.ffffff.......................cccc.cc.c.cc..lol.lml
-.e.eeeee.i.e.eeeee.i.c.ccc.i.c.cc..........................ccccc.c.cccc.ccccccc.
-jgjgggggjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlooolllllllllllj
-ee.ffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-e.aaaaa........................................................................e
-e.......................................................................cccccc.e
-e.aaaaa........................................................................e
-e...f.....................................................................cccc.e
-e.aaaaaaa..a...................................................................e
-elblmmmmmmmlmmmlmmmlmmmlmmmmmmllllllllllllllllllllllllllllllllllllllllllllllllle
-e.aaaaaaa..a.aaaa..............................................................e
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.c.c.cccc.ee
-ii.aaaaaa.aaaaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-i.cccccccc.....................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-................................................................................
-jlooooolllllljlollllllljlooolllllljlolllllllllllllljlolllllljlolllllllljjjjjjjjj
+mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+.hh.i..iii.iii.iii.iiiiii.ii.iii.iiiiii.hhhhhhhhhhhhhhh.gggg.gg.g.gg.hqsqhqrqhh.
+.h.h.hhhhh.l.h.hhhhh.l.g.ggg.l.g.gg......................ggggg.g.gggg.ggggggg.h.
+.hpjpjjjjjppppppppppppppppppppppppppppppppppppppppppppppppppppqsssqqqqqqqqqqqph.
+.hhh.iiii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+.hh.eeeee....................................................................hh.
+.hh...................................................................gggggg.hh.
+.hh.eeeee....................................................................hh.
+.hh...i.................................................................gggg.hh.
+.hh.eeeeeee..e...............................................................hh.
+.hhqfqrrrrrrrqrrrqrrrqrrrqrrrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhh.
+.hh.eeeeeee..e.eeee..........................................................hh.
+.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.g.g.gggg.hhh.
+.hll.eeeeee.eeeeeee.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllh.
+.hl.gggggggg.................................................................lh.
+.hl..........................................................................lh.
+nhl..........................................................................lhn
+.hl..........................................................................lh.
+.hl..........................................................................lh.
+.hllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllh.
+.h............................................................................h.
+.hpqsssssqqqqqqpqsqqqqqqqpqsssqqqqqqpqsqqqqqqqqqqqqqqpqsqqqqqqpqsqqqqqqqqppppph.
+.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+mndddddnccccnmndddddnccccnmndnccccncccccccnmndncccccnmndncccnmmmmmmmmmmmmmmmmmmm
 
-a blue bold
-b blue on surface
-c dim
-d dim on panel
-e green
-f green bold
-g green on panel bold
-h ink on yellow bold
-i line
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on surface
+g dim
+h green
+i green bold
+j green on panel bold
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on panel
+q on surface
+r on surface bold
+s yellow on surface bold

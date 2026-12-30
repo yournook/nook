@@ -69,7 +69,7 @@ fn is_typing(app: &App) -> bool {
 fn status(app: &mut App, at: SystemTime) -> String {
     let terminal = render_at(app, at, SIZE);
     let screen = text(terminal.backend().buffer());
-    screen.lines().nth(3).unwrap().to_owned()
+    screen.lines().nth(4).unwrap().to_owned()
 }
 
 #[test]
@@ -1067,10 +1067,10 @@ fn the_screen_says_what_ends_and_what_follows() {
 
         press(&mut app, KeyCode::Char('a'));
         let decided = shown(&mut app, size);
-        let named = decided.matches(" f end talk, run gates").count();
+        let named = decided.matches(" f end talk, run gates ").count();
         assert_eq!(named, 2, "in the status and in the last row: {decided}");
         press(&mut app, KeyCode::Char('i'));
-        see(&mut app, "ctrl+g f end talk, run gates");
+        see(&mut app, " ctrl+g f end talk, run gates ");
 
         seen.push(decided);
         for screen in seen {

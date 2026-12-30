@@ -1,89 +1,101 @@
  app                                                                                  nothing needs you  0 of 4 running
- ✓  Task number 24                                                                                 task 24 · 5m   ?   ✕
- ✓ agent ─ ✓ gates ─ ✓ you ─ · PR                                                                  next: a pull request
- ✓ ready  approved by you
-╭─ task ─────────────────────────────────────╮ ╭─ every stop and start ────────────────────────────────────────────────╮
-│ asked                                      │ │ 03:01  ↻ rechecked   by you                                           │
-│   Task number 24                    claude │ │ 04:00  ✗ stopped     test: exit code 101, lint: exit code 1, end to   │
-│ gates                                      │ │                      end on Linux: did not finish in 45m              │
-│   ✓ test                              2.3s │ │ 04:01  ↻ rechecked   by you                                           │
-│ commits  1                                 │ │ 05:00  ✗ stopped     test: exit code 101, lint: exit code 1, end to   │
-│   ccccccc Add the limit                    │ │                      end on Linux: did not finish in 45m              │
-│ changes  1 file                            │ │ 05:01  ↻ rechecked   by you                                           │
-│   src/limit.rs                      +12 -5 │ │ 06:00  ✗ stopped     test: exit code 101, lint: exit code 1, end to   │
-│ history  stopped 30 times                  │ │                      end on Linux: did not finish in 45m              │
-│ ▸ every stop and start                     │ │ 06:01  ↻ rechecked   by you                                           │
-│ logs                                       │ │ 07:00  ✗ stopped     test: exit code 101, lint: exit code 1, end to   │
-│   setup                                    │ │                      end on Linux: did not finish in 45m              │
-│   agent                                    │ │ 07:01  ↻ rechecked   by you                                           │
-│                                            │ │ 08:00  ✗ stopped     test: exit code 101, lint: exit code 1, end to   │
-│                                            │ │                      end on Linux: did not finish in 45m              │
-│                                            │ │ 08:01  ↻ rechecked   by you                                           │
-│                                            │ │ 09:00  ✗ stopped     test: exit code 101, lint: exit code 1, end to   │
-│                                            │ │                      end on Linux: did not finish in 45m              │
-│                                            │ │ 09:01  ↻ rechecked   by you                                           │
-│                                            │ │ 10:00  ✗ stopped     test: exit code 101, lint: exit code 1, end to   │
-│                                            │ │                      end on Linux: did not finish in 45m              │
-│                                            │ │ 10:01  ↻ rechecked   by you                                           │
-│                                            │ │ 11:00  ✗ stopped     test: exit code 101, lint: exit code 1, end to   │
-│                                            │ │                      end on Linux: did not finish in 45m              │
-│                                            │ │ 11:01  ↻ rechecked   by you                                           │
-╰────────────────────────────────────────────╯ ╰───────────────────────────────────────────────────────── 44-60 of 62 ─╯
-  p Open a pull request    i Talk to the agent
-
-  space more   q back   t resume   o task   D drop                                  j k scroll  g G first, last  / find
+                     │
+  Pr┏━ ✓  Task number 24 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 24 · 5m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ agent ─ ✓ gates ─ ✓ you ─ · PR                                                        next: a pull request ┃──
+▌ 1 ┃ ✓ ready  approved by you                                                                                     ┃m ┓
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ every stop and start ──────────────────────────────────────╮┃  ┃
+    ┃│ asked                                      │ │ 07:00  ✗ stopped     test: exit code 101, lint: exit code   │┃… ┛
+    ┃│   Task number 24                    claude │ │                      1, end to end on Linux: did not finish │┃
+    ┃│ gates                                      │ │                      in 45m                                 │┃
+    ┃│   ✓ test                              2.3s │ │ 07:01  ↻ rechecked   by you                                 │┃
+    ┃│ commits  1                                 │ │ 08:00  ✗ stopped     test: exit code 101, lint: exit code   │┃
+    ┃│   ccccccc Add the limit                    │ │                      1, end to end on Linux: did not finish │┃
+    ┃│ changes  1 file                            │ │                      in 45m                                 │┃
+    ┃│   src/limit.rs                      +12 -5 │ │ 08:01  ↻ rechecked   by you                                 │┃
+    ┃│ history  stopped 30 times                  │ │ 09:00  ✗ stopped     test: exit code 101, lint: exit code   │┃
+    ┃│ ▸ every stop and start                     │ │                      1, end to end on Linux: did not finish │┃
+    ┃│ logs                                       │ │                      in 45m                                 │┃
+    ┃│   setup                                    │ │ 09:01  ↻ rechecked   by you                                 │┃
+    ┃│   agent                                    │ │ 10:00  ✗ stopped     test: exit code 101, lint: exit code   │┃
+    ┃│                                            │ │                      1, end to end on Linux: did not finish │┃
+    ┃│                                            │ │                      in 45m                                 │┃
+    ┃│                                            │ │ 10:01  ↻ rechecked   by you                                 │┃
+    ┃│                                            │ │ 11:00  ✗ stopped     test: exit code 101, lint: exit code   │┃
+    ┃│                                            │ │                      1, end to end on Linux: did not finish │┃
+    ┃│                                            │ │                      in 45m                                 │┃
+    ┃│                                            │ │ 11:01  ↻ rechecked   by you                                 │┃
+    ┃│                                            │ │ 12:00  ✗ stopped     test: exit code 101, lint: exit code   │┃
+    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────── 51-61 of 62 ─╯┃
+    ┃  p Open a pull request    i Talk to the agent                                                                ┃
+    ┃                                                                                                              ┃
+    ┃  space more   q back   t resume   o task   D drop                        j k scroll  g G first, last  / find ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   p pull request   i talk…   n new
 --- looks
-nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnneeeeeeeneeeeeneeenneneeneneeeeeeen
-.g..gggg.gggggg.gg.................................................................................dddd.dd.d.dd..psp.pqp
-.f.fffff.k.f.fffff.k.f.fff.k.d.dd..................................................................ddddd.d.dddd.ddddddd.
-nhnhhhhhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-kk.gggg.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.aa.bbbbb.bbbb.bbb.bbbbb.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-k.bbbbb......................................k.a.......................................................................a
-k.....................................dddddd.k.a.rrrrr..r.rrrrrrr.....rrrrr.rrrr.rrrr.rrrr.rrrrr.rrrr.rrrr.rr.rrr.rr...a
-k.bbbbb......................................k.a......................rrr.rr.rrrrrr.rrr.rrr.rrrrrr.rr.rrr..............a
-k...g...................................dddd.k.a.......................................................................a
-k.bbbbbbb..b.................................k.a.rrrrr..r.rrrrrrr.....rrrrr.rrrr.rrrr.rrrr.rrrrr.rrrr.rrrr.rr.rrr.rr...a
-k............................................k.a......................rrr.rr.rrrrrr.rrr.rrr.rrrrrr.rr.rrr..............a
-k.bbbbbbb..b.bbbb............................k.a.......................................................................a
-k.....................................ddd.dd.k.a.rrrrr..r.rrrrrrr.....rrrrr.rrrr.rrrr.rrrr.rrrrr.rrrr.rrrr.rr.rrr.rr...a
-k.bbbbbbb..bbbbbbb.bb.bbbbb..................k.a......................rrr.rr.rrrrrr.rrr.rrr.rrrrrr.rr.rrr..............a
-kpcpqqqqqpqqqqpqqqpqqqqqpppppppppppppppppppppk.a.......................................................................a
-k.bbbb.......................................k.a.rrrrr..r.rrrrrrr.....rrrrr.rrrr.rrrr.rrrr.rrrrr.rrrr.rrrr.rr.rrr.rr...a
-k............................................k.a......................rrr.rr.rrrrrr.rrr.rrr.rrrrrr.rr.rrr..............a
-k............................................k.a.......................................................................a
-k............................................k.a.rrrrr..r.rrrrrrr.....rrrrr.rrrr.rrrr.rrrr.rrrrr.rrrr.rrrr.rr.rrr.rr...a
-k............................................k.a......................rrr.rr.rrrrrr.rrr.rrr.rrrrrr.rr.rrr..............a
-k............................................k.a.......................................................................a
-k............................................k.a.rrrrr..r.rrrrrrr.....rrrrr.rrrr.rrrr.rrrr.rrrrr.rrrr.rrrr.rr.rrr.rr...a
-k............................................k.a......................rrr.rr.rrrrrr.rrr.rrr.rrrrrr.rr.rrr..............a
-k............................................k.a.......................................................................a
-k............................................k.a.rrrrr..r.rrrrrrr.....rrrrr.rrrr.rrrr.rrrr.rrrrr.rrrr.rrrr.rr.rrr.rr...a
-k............................................k.a......................rrr.rr.rrrrrr.rrr.rrr.rrrrrr.rr.rrr..............a
-k............................................k.a.......................................................................a
-k............................................k.a.rrrrr..r.rrrrrrr.....rrrrr.rrrr.rrrr.rrrr.rrrrr.rrrr.rrrr.rr.rrr.rr...a
-k............................................k.a......................rrr.rr.rrrrrr.rrr.rrr.rrrrrr.rr.rrr..............a
-k............................................k.a.......................................................................a
-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.ddddd.dd.dd.aa
-.liliiiililiiiiliiiiiiil..mjmjjjjmjjmjjjmjjjjjm.........................................................................
-........................................................................................................................
-npsssssppppppnpsppppppnpsppppppppnpsppppppnpsppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnneneneeeeeenneneneeeeeeneeeenneneeeen
+wfffwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwrrrrrrrwrrrrrwrrrwwrwrrwrwrrrrrrrw
+.....................a..................................................................................................
+..eenn.o..oooo.oooooo.oo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.llll.ll.l.ll.nBEBnBCBnn.c..
+....n.n.nnnnn.v.n.nnnnn.v.n.nnn.v.l.ll........................................................lllll.l.llll.lllllll.nbb..
+sxsxnApApppppAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAnsxd.
+sxxxnvv.oooo.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.ii.jjjjj.jjjj.jjj.jjjjj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiinxxd.
+....nv.jjjjj......................................v.i.DDDDD..D.DDDDDDD.....DDDDD.DDDD.DDDD.DDDD.DDDDD.DDDD.DDDD...insxd.
+....nv.....................................llllll.v.i......................DD.DDD.DD.DDD.DD.DDDDDD.DDD.DDD.DDDDDD.in....
+....nv.jjjjj......................................v.i......................DD.DDD.................................in....
+....nv...o...................................llll.v.i.............................................................in....
+....nv.jjjjjjj..j.................................v.i.DDDDD..D.DDDDDDD.....DDDDD.DDDD.DDDD.DDDD.DDDDD.DDDD.DDDD...in....
+....nv............................................v.i......................DD.DDD.DD.DDD.DD.DDDDDD.DDD.DDD.DDDDDD.in....
+....nv.jjjjjjj..j.jjjj............................v.i......................DD.DDD.................................in....
+....nv.....................................lll.ll.v.i.............................................................in....
+....nv.jjjjjjj..jjjjjjj.jj.jjjjj..................v.i.DDDDD..D.DDDDDDD.....DDDDD.DDDD.DDDD.DDDD.DDDDD.DDDD.DDDD...in....
+....nvBkBCCCCCBCCCCBCCCBCCCCCBBBBBBBBBBBBBBBBBBBBBv.i......................DD.DDD.DD.DDD.DD.DDDDDD.DDD.DDD.DDDDDD.in....
+....nv.jjjj.......................................v.i......................DD.DDD.................................in....
+....nv............................................v.i.............................................................in....
+....nv............................................v.i.DDDDD..D.DDDDDDD.....DDDDD.DDDD.DDDD.DDDD.DDDDD.DDDD.DDDD...in....
+....nv............................................v.i......................DD.DDD.DD.DDD.DD.DDDDDD.DDD.DDD.DDDDDD.in....
+....nv............................................v.i......................DD.DDD.................................in....
+....nv............................................v.i.............................................................in....
+....nv............................................v.i.DDDDD..D.DDDDDDD.....DDDDD.DDDD.DDDD.DDDD.DDDDD.DDDD.DDDD...in....
+....nv............................................v.i......................DD.DDD.DD.DDD.DD.DDDDDD.DDD.DDD.DDDDDD.in....
+....nv............................................v.i......................DD.DDD.................................in....
+....nv............................................v.i.............................................................in....
+....nv............................................v.i.DDDDD..D.DDDDDDD.....DDDDD.DDDD.DDDD.DDDD.DDDDD.DDDD.DDDD...in....
+....nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.lllll.ll.ll.iin....
+....n.ytyttttytyttttyttttttty..zuzuuuuzuuzuuuzuuuuuz...............................................................n....
+....n..............................................................................................................n....
+....nABEEEEEBBBBBBABEBBBBBBABEBBBBBBBBABEBBBBBBABEBBBBBBAAAAAAAAAAAAAAAAAAAAAAAmAmAmmmmmmAAmAmAmmmmmmAmmmmAAmAmmmmAn....
+....nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn....
+..q.qqq.q.qqqqqqq....a..................................................................................................
+wxhhhhhxggggxwxhhhhhxggggxwxhxggggxgggggggxwxhxgggggxwxhxgggxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 
-a blue
-b blue bold
-c blue on surface
-d dim
-e dim on panel
-f green
-g green bold
-h green on panel bold
-i ink on green bold
-j ink on mauve bold
-k line
-l on green
-m on mauve
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r red
-s yellow on surface bold
+a #323345
+b #4e6356
+c #4e6356 bold
+d #4e6356 on #252536
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #6b635b on #252536 bold
+i blue
+j blue bold
+k blue on surface
+l dim
+m dim on panel
+n green
+o green bold
+p green on panel bold
+q hover
+r hover on #1c1c2b
+s hover on #252536
+t ink on green bold
+u ink on mauve bold
+v line
+w on #1c1c2b
+x on #252536
+y on green
+z on mauve
+A on panel
+B on surface
+C on surface bold
+D red
+E yellow on surface bold

@@ -1,66 +1,70 @@
  app                                                 6 need you  4 of 4 running
- ✓  Use the new logger in the mailer                       task 11 · 5h   ?   ✕
- ✓ agent ─ ✓ gates ─ - you ─ · PR                          next: a pull request
- ✓ ready  every check passed                                     tab next task
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│ ▸ Log the address of the receiver too                          claude-poteto │
-│   the whole text for the agent                                               │
-│ gates  run 1 of 2                                                            │
-│   ✓ test                                                                2.3s │
-│ commits  1                                                                   │
-│   ccccccc Use the new logger                                                 │
-╰─────────────────────────────────────────────────────────────────── ↓ 4 more ─╯
-╭─ what was asked ─────────────────────────────────────────────────────────────╮
-│ 2 runs, last one first · Nook added text after the prompt                    │
-│ run 2, the last one  claude-poteto                                           │
-│ Nook added before the prompt, see the whole text: /pstack:poteto-mode T…     │
-│                                                                              │
-│ Log the address of the receiver too                                          │
-│                                                                              │
-│ Support needs it to find a lost mail.                                        │
-╰────────────────────────────────────────────────────────────────── 1-7 of 22 ─╯
-
-  space more   q close   tab next   p pull request   i talk   t resume
+ ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
+ ┃ ✓ ready  every check passed                                 tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│ ▸ Log the address of the receiver too                      claude-poteto │┃
+ ┃│   the whole text for the agent                                           │┃
+ ┃│ gates  run 1 of 2                                                        │┃
+ ┃│   ✓ test                                                            2.3s │┃
+ ┃│ commits  1                                                               │┃
+ ┃│   ccccccc Use the new logger                                             │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 4 more ─╯┃
+ ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
+ ┃│ 2 runs, last one first · Nook added text after the prompt                │┃
+ ┃│ run 2, the last one  claude-poteto                                       │┃
+ ┃│ Nook added before the prompt, see the whole text: /pstack:poteto-mode T… │┃
+ ┃│                                                                          │┃
+ ┃│ Log the address of the receiver too                                      │┃
+ ┃╰────────────────────────────────────────────────────────────── 1-5 of 22 ─╯┃
+ ┃                                                                            ┃
+ ┃  space more   q close   tab next   p pull request   i talk   t resume      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   p pull request   i talk…   n new
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkoioiiiioiiiokdkddkdkdddddddk
-.g..ggg.ggg.ggg.gggggg.gg.ggg.gggggg.......................cccc.cc.c.cc..mpm.mnm
-.f.fffff.j.f.fffff.j.c.ccc.j.c.cc..........................ccccc.c.cccc.ccccccc.
-khkhhhhhkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmpppmmmmmmmmmmmk
-ff.gggg.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-f.aaaaa........................................................................f
-fmbmnnnmnnnmnnnnnnnmnnmnnnmnnnnnnnnmnnnmmmmmmmmmmmmmmmmmmmmmmmmmmeeeeeeeeeeeeemf
-f..............................................................................f
-f.aaaaa..aaa.a.aa.a............................................................f
-f...g.....................................................................cccc.f
-f.aaaaaaa..a...................................................................f
-f..............................................................................f
-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.c.c.cccc.ff
-jj.aaaa.aaa.aaaaa.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-j.c.ccccc.cccc.ccc.ccccc.c.cccc.ccccc.cccc.ccccc.ccc.cccccc....................j
-j.aaa.aa.aaa.aaaa.aaa..aaaaaaaaaaaaa...........................................j
-j.cccc.ccccc.cccccc.ccc.ccccccc.ccc.ccc.ccccc.ccccc.ccccccccccccccccccc.cc.....j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-j..............................................................................j
-jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.ccc.cc.cc.jj
-................................................................................
-kmpppppmmmmmmkmpmmmmmmmkmpppmmmmmmkmpmmmmmmmmmmmmmmkmpmmmmmmkmpmmmmmmmmkkkkkkkkk
+nbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
+.ii.j..jjj.jjj.jjj.jjjjjj.jj.jjj.jjjjjj.iiiiiiiiiiiiiii.gggg.gg.g.gg.irtrirsrii.
+.i.i.iiiii.m.i.iiiii.m.g.ggg.m.g.gg......................ggggg.g.gggg.ggggggg.i.
+.iqkqkkkkkqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqrtttrrrrrrrrrrrqi.
+.iii.jjjj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
+.ii.eeeee....................................................................ii.
+.iirfrsssrsssrsssssssrssrsssrssssssssrsssrrrrrrrrrrrrrrrrrrrrrrhhhhhhhhhhhhhrii.
+.ii..........................................................................ii.
+.ii.eeeee..eee.e.ee.e........................................................ii.
+.ii...j.................................................................gggg.ii.
+.ii.eeeeeee..e...............................................................ii.
+.ii..........................................................................ii.
+.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.g.g.gggg.iii.
+.imm.eeee.eee.eeeee.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmi.
+.im.g.ggggg.gggg.ggg.ggggg.g.gggg.ggggg.gggg.ggggg.ggg.gggggg................mi.
+.im.eee.ee.eee.eeee.eee..eeeeeeeeeeeee.......................................mi.
+oim.gggg.ggggg.gggggg.ggg.ggggggg.ggg.ggg.ggggg.ggggg.ggggggggggggggggggg.gg.mio
+.im..........................................................................mi.
+.im..........................................................................mi.
+.immmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.ggg.gg.gg.mmi.
+.i............................................................................i.
+.iqrtttttrrrrrrqrtrrrrrrrqrtttrrrrrrqrtrrrrrrrrrrrrrrqrtrrrrrrqrtrrrrrrrrqqqqqi.
+.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
+nodddddocccconodddddocccconodoccccoccccccconodoccccconodoccconnnnnnnnnnnnnnnnnnn
 
-a blue bold
-b blue on surface
-c dim
-d dim on panel
-e dim on surface
-f green
-g green bold
-h green on panel bold
-i ink on yellow bold
-j line
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on surface
+g dim
+h dim on surface
+i green
+j green bold
+k green on panel bold
+l hover on #1c1c2b
+m line
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on panel
+r on surface
+s on surface bold
+t yellow on surface bold

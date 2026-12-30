@@ -1,6 +1,6 @@
 # The details of a task
 
-The details open in place of the board. The list has everything there is to look at, and the text beside or below it shows what is chosen. The most important thing is chosen first: if the task needs you, the first reason [to look at](#why-a-task-needs-you), and otherwise the pull request or the log that is being written.
+The details open over the board. The list has everything there is to look at, and the text beside or below it shows what is chosen. The most important thing is chosen first: if the task needs you, the first reason [to look at](#why-a-task-needs-you), and otherwise the pull request or the log that is being written.
 
 | Key | What it does |
 |---|---|
@@ -22,7 +22,7 @@ The details open in place of the board. The list has everything there is to look
 | `space`, `?`, `:` | As on the board |
 | `q`, `esc` | Goes one step back: from the text to the list, and from the list to the task that you came from, or else to the board or the closed tasks |
 
-A click on an item chooses it, and also opens it if it is another task, an issue, or `more`. A click on the text gives it the keys, and a click on `✕` closes the details. The wheel moves what is under the pointer.
+A click on an item chooses it, and also opens it if it is another task, an issue, or `more`. A click on the text gives it the keys, and a click on `✕` or outside closes the details. The wheel moves what is under the pointer.
 
 A drag over the text or over the reason above it [copies it](copying.md).
 

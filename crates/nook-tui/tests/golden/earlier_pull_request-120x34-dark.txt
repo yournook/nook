@@ -1,93 +1,104 @@
  app                                                                                         1 need you  0 of 4 running
- 1 of 1  Task number 3                                                                              task 3 · 1m   ?   ✕
- ✓ agent ─ ✓ gates ─ - you ─ · PR                                      U brings the changes in and runs the gates again
- ? undecided  task 1 has commit c0de0002 now, and this one has its commit c0de0001
-╭─ task ──────────────╭─ Open a pull request for task 3 all the same? ─────────────────────── ✕ ─╮─────────────────────╮
-│ asked               │ push      nook/3 to yournook/app, 2 commits                              │its commit c0de0001  │
-│   Task number 3     │ into      main                                                           │                     │
-│ look at  ━━  1 of 1 │                                                                          │                     │
-│ ▸ an earlier task ha│ It is too early: task 1 has commit c0de0002 now, and this one has its    │                     │
-│   task 1 has commit │ commit c0de0001.                                                         │                     │
-│ more                │                                                                          │                     │
-│   logs              │ Nook writes into it:                                                     │                     │
-│                     │   Use the new logger in the mailer.                                      │                     │
-│                     │                                                                          │                     │
-│                     │   Keep the messages as they are.                                         │                     │
-│                     │                                                                          │                     │
-│                     │   Checked by Nook:                                                       │                     │
-│                     │                                                                          │                     │
-│                     │   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │                     │
-│                     │   - approved: nothing needed a person                                    │                     │
-│                     │                                                                          │                     │
-│                     │ Title                                                                    │                     │
-│                     │  Use the new logger in the mailer                                        │                     │
-│                     │                                                                          │                     │
-│                     │ [ ] Open it as a draft                                                   │                     │
-│                     │                                                                          │                     │
-│                     │                                                                          │                     │
-│                     │  enter push and open   esc cancel   tab next                             │                     │
-│                     ╰──────────────────────────────────────────────────────────────────────────╯                     │
-╰────────────────────────────────────────────╯ ╰─ all looked at  then  U update ───────────────────────────────────────╯
-  then  U Update   or   i Talk to the agent
-
-
-  space more   q close   t resume   o task   D drop                            j k reason  ctrl+d ctrl+u scroll  / find
+                     │
+  Pr┏━ 1 of 1  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 1m ━ ? ━ ✕ ━┓ 0
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                            U brings the changes in and runs the gates again ┃──
+▌ 1 ┃ ? undecided  tas╭─ Open a pull request for task 3 all the same? ─────────────────────── ✕ ─╮                 ┃
+▌   ┃╭─ task ─────────│ push      nook/3 to yournook/app, 2 commits                              │────────────────╮┃
+    ┃│ asked          │ into      main                                                           │ has its commit │┃
+    ┃│   Task number 3│                                                                          │                │┃
+    ┃│ look at  ━━  1 │ It is too early: task 1 has commit c0de0002 now, and this one has its    │                │┃
+    ┃│ ▸ an earlier ta│ commit c0de0001.                                                         │                │┃
+    ┃│   task 1 has co│                                                                          │                │┃
+    ┃│ more           │ Nook writes into it:                                                     │                │┃
+    ┃│   logs         │   Use the new logger in the mailer.                                      │                │┃
+    ┃│                │                                                                          │                │┃
+    ┃│                │   Keep the messages as they are.                                         │                │┃
+    ┃│                │                                                                          │                │┃
+    ┃│                │   Checked by Nook:                                                       │                │┃
+    ┃│                │                                                                          │                │┃
+    ┃│                │   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │                │┃
+    ┃│                │   - approved: nothing needed a person                                    │                │┃
+    ┃│                │                                                                          │                │┃
+    ┃│                │ Title                                                                    │                │┃
+    ┃│                │  Use the new logger in the mailer                                        │                │┃
+    ┃│                │                                                                          │                │┃
+    ┃│                │ [ ] Open it as a draft                                                   │                │┃
+    ┃│                │                                                                          │                │┃
+    ┃╰────────────────│                                                                          │────────────────╯┃
+    ┃  then  U Update │  enter push and open   esc cancel   tab next                             │                 ┃
+    ┃                 ╰──────────────────────────────────────────────────────────────────────────╯                 ┃
+    ┃                                                                                                              ┃
+    ┃  space more   q close   t resume   o task   D drop                  j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   U update   i talk…   n new
 --- looks
-nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrjrjjjjrjjjrndnddndndddddddn
-.t.tt.t..tttt.tttttt.t..............................................................................cccc.c.c.cc..pwp.pqp
-.e.eeeee.k.e.eeeee.k.c.ccc.k.c.cc......................................c.cccccc.ccc.ccccccc.cc.ccc.cccc.ccc.ccccc.ccccc.
-nunuuuuuuuuunnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-ss.tttt.ssssssssssssssffnggggngnggggngggggggngggnggggngngggngggngggggnfffffffffffffffffffffffpqpffkkkkkkkkkkkkkkkkkkkkkk
-s.aaaaa...............fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.tttt.tt..ss..c.cc.c.fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-spvpwwpwwwwwwwpwwwwpwwfnuunuunuuunuuuuuunuuuununuuunuuuuuunuuuuuuuunuuuunuuunuuuunuuunuuunuuunnnnf.....................k
-spppppppppppppppppppppfnuuuuuunuuuuuuuuunnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.aaaa................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnndddndddndddnddddddnddndddndddddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnnddddndddnddddddddnddnddddnddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnndddddddnddndddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnndnddddddndnddddddndnddddndnddddndnddddddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnndndddddddddndddddddnddddddndnddddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppnf.....................k
-s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................fnmiiiiimiiiimiiimiiiimnpwwwppppppppnndddnddddnnnnnnnnnnnnnnnnnnnnnnnnnnnnnf.....................k
-s.....................ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.....................k
-ssssssssssssssssssssssssssssssssssssssssssssss.kk.ccc.cccccc.cc..bbbb..t........kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-..bbbb.lhlhhhhhhl..cc..pwppppppppppppppppppp............................................................................
-........................................................................................................................
-........................................................................................................................
-npwwwwwppppppnpwpppppppnpwppppppppnpwppppppnpwppppppnnnnnnnnnnnnnnnnnnnnnnnnnnndndnddddddnnddddddnddddddnddddddnndnddddn
+vfffvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvqvqqvqvqqqqqqqv
+.....................b..................................................................................................
+..eeDD.E.EE.E..EEEE.EEEEEE.E.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.kkkk.k.k.kk.DBHBDBCBDD.d..
+....D.m.mmmmm.u.m.mmmmm.u.k.kkk.u.k.kk............................k.kkkkkk.kkk.kkkkkkk.kk.kkk.kkkk.kkk.kkkkk.kkkkk.Dcc..
+rwrwDAFAFFFFFFFFFAAAAAnnAooooAoAooooAoooooooAoooAooooAoAoooAoooAoooooAnnnnnnnnnnnnnnnnnnnnnnnBCBnnAAAAAAAAAAAAAAAAAD....
+rwwxDDD.EEEE.DDDDDDDDDnAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAnuuuuuuuuuuuuuuuuuD....
+....DD.iiiii..........nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD.EEEE.EE..DD..k.nAFFAFFAFFFAFFFFFFAFFFFAFAFFFAFFFFFFAFFFFFFFFAFFFFAFFFAFFFFAFFFAFFFAFFFAAAAn................uD....
+....DDBGBHHBHHHHHHHBHHnAFFFFFFAFFFFFFFFFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DDBBBBBBBBBBBBBBBBnAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD.iiii...........nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAlllAlllAlllAllllllAllAlllAlllllllAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAllllAlllAllllllllAllAllllAllllAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAlllllllAllAlllllAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAlAllllllAlAllllllAlAllllAlAllllAlAllllllllAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAlAlllllllllAlllllllAllllllAlAllllllAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAn................uD....
+....DD................nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DD................nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn................uD....
+....DDDDDDDDDDDDDDDDDDnAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAnuuuuuuuuuuuuuuuuuD....
+....D..jjjj.ysyssssssynAztttttzttttztttzttttzABHHHBBBBBBBBAAlllAllllAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn.................D....
+....D.................nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.................D....
+....D..............................................................................................................D....
+....DABHHHHHBBBBBBABHBBBBBBBABHBBBBBBBBABHBBBBBBABHBBBBBBAAAAAAAAAAAAAAAAAlAlAllllllAAllllllAllllllAllllllAAlAllllAD....
+....DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD....
+..p.ppp.p.ppppppp....b..................................................................................................
+vwhhhhhwggggwvwhhhhhwggggwvwhwggggggwvwhwgggggwvwhwgggwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 
-a blue bold
-b bold
-c dim
-d dim on panel
-e green
-f green on panel
-g green on panel bold
-h ink on blue bold
-i ink on green bold
-j ink on yellow bold
-k line
-l on blue
-m on green
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r on yellow
-s yellow
-t yellow bold
-u yellow on panel bold
-v yellow on surface
-w yellow on surface bold
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #6b635b on #252536 bold
+i blue bold
+j bold
+k dim
+l dim on panel
+m green
+n green on panel
+o green on panel bold
+p hover
+q hover on #1c1c2b
+r hover on #252536
+s ink on blue bold
+t ink on green bold
+u line
+v on #1c1c2b
+w on #252536
+x on #6b635b
+y on blue
+z on green
+A on panel
+B on surface
+C on surface bold
+D yellow
+E yellow bold
+F yellow on panel bold
+G yellow on surface
+H yellow on surface bold

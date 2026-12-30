@@ -1,88 +1,99 @@
  app                                                                                         1 need you  0 of 4 running
- 1 of 1  Delete accounts never confirmed                                                     task 12 · #47 · 1m   ?   ✕
- · agent ─ · gates ─ ? you ─ · PR                                             D gives the task up, and keeps its branch
- ? stuck  its pull request was closed, so you decide
-╭─ task ─────────────────────────────────────╮ ╭─ the pull request was closed without a merge ─────────────────────────╮
-│ asked  from GitHub                         │ │ the pull request was closed without a merge                           │
-│   #47 Delete accounts that were n…  claude │ │                                                                       │
-│ look at  ━━  1 of 1                        │ │                                                                       │
-│ ▸ the pull request was closed without a m… │ │                                                                       │
-│ pull request  closed                       │ │                                                                       │
-│   #40 Task number 12                       │ │                                                                       │
-│ more                                       │ │                                                                       │
-│   logs                                     │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-╰────────────────────────────────────────────╯ ╰─ all looked at  then  D drop ─────────────────────────────────────────╯
-  then  D Drop   or   O Open on GitHub
-
-
-  space more   q close   C change   E edit   o task                            j k reason  ctrl+d ctrl+u scroll  / find
+                     │
+  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 1m ━ ? ━ ✕ ━┓ 0
+    ┃ · agent ─ · gates ─ ? you ─ · PR                                   D gives the task up, and keeps its branch ┃──
+▌ 1 ┃ ? stuck  its pull request was closed, so you decide                                                          ┃
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the pull request was closed without a merge ───────────────╮┃
+    ┃│ asked  from GitHub                         │ │ the pull request was closed without a merge                 │┃
+    ┃│   #47 Delete accounts that were n…  claude │ │                                                             │┃
+    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ the pull request was closed without a m… │ │                                                             │┃
+    ┃│ pull request  closed                       │ │                                                             │┃
+    ┃│   #40 Task number 12                       │ │                                                             │┃
+    ┃│ more                                       │ │                                                             │┃
+    ┃│   logs                                     │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  D drop ───────────────────────────────╯┃
+    ┃  then  D Drop   or   O Open on GitHub                                                                        ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃  space more   q close   C change   E edit   o task                  j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   i talk…   D drop   n new
 --- looks
-hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmfmffffmfffmhdhddhdhdddddddh
-.o.oo.o..oooooo.oooooooo.ooooo.ooooooooo.....................................................cccc.cc.c.ccc.c.cc..krk.klk
-.c.ccccc.g.c.ccccc.g.o.ooo.g.c.cc.............................................c.ccccc.ccc.cccc.ccc.ccc.ccccc.ccc.cccccc.
-hphppppphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-nn.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.gg.aaa.aaaa.aaaaaaa.aaa.aaaaaa.aaaaaaa.a.aaaaa.gggggggggggggggggggggggggg
-n.aaaaa..aaaa.aaaaaa.........................n.g.......................................................................g
-n.....................................cccccc.n.g.......................................................................g
-n.oooo.oo..nn..c.cc.c........................n.g.......................................................................g
-nkqkrrrkrrrrkrrrrrrrkrrrkrrrrrrkrrrrrrrkrkrrkn.g.......................................................................g
-n.aaaa.aaaaaaa..aaaaaa.......................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n.aaaa.......................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-n............................................n.g.......................................................................g
-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.gg.ccc.cccccc.cc..bbbb..o......gggggggggggggggggggggggggggggggggggggggggg
-..bbbb.jejeeeej..cc..krkkkkkkkkkkkkkkkk.................................................................................
-........................................................................................................................
-........................................................................................................................
-hkrrrrrkkkkkkhkrkkkkkkkhkrkkkkkkkkhkrkkkkkkhkrkkkkkkhhhhhhhhhhhhhhhhhhhhhhhhhhhdhdhddddddhhddddddhddddddhddddddhhdhddddh
+rfffrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrnrnnrnrnnnnnnnr
+.....................b..................................................................................................
+..eeyy.z.zz.z..zzzzzz.zzzzzzzz.zzzzz.zzzzzzzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.kkkk.kk.k.kkk.k.kk.ywCwywxwyy.d..
+....y.k.kkkkk.q.k.kkkkk.q.z.zzz.q.k.kk...................................k.kkkkk.kkk.kkkk.kkk.kkk.kkkkk.kkk.kkkkkk.ycc..
+ososyuAuAAAAAuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuy....
+osstyyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.qq.iii.iiii.iiiiiii.iii.iiiiii.iiiiiii.i.iiiii.qqqqqqqqqqqqqqqqy....
+....yy.iiiii..iiii.iiiiii.........................y.q.............................................................qy....
+....yy.....................................kkkkkk.y.q.............................................................qy....
+....yy.zzzz.zz..yy..k.kk.k........................y.q.............................................................qy....
+....yywBwCCCwCCCCwCCCCCCCwCCCwCCCCCCwCCCCCCCwCwCCwy.q.............................................................qy....
+....yy.iiii.iiiiiii..iiiiii.......................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy.iiii.......................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yy............................................y.q.............................................................qy....
+....yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.qq.kkk.kkkkkk.kk..jjjj..z......qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqy....
+....y..jjjj.vpvppppv..kk..wCwwwwwwwwwwwwwwww.......................................................................y....
+....y..............................................................................................................y....
+....y..............................................................................................................y....
+....yuwCCCCCwwwwwwuwCwwwwwwwuwCwwwwwwwwuwCwwwwwwuwCwwwwwwuuuuuuuuuuuuuuuuulululllllluullllllullllllulllllluululllluy....
+....yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy....
+..m.mmm.m.mmmmmmm....b..................................................................................................
+rshhhhhsggggsrshhhhhsggggsrshsgggggsrshsggggsrshsgggsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
 
-a blue bold
-b bold
-c dim
-d dim on panel
-e ink on red bold
-f ink on yellow bold
-g line
-h on panel
-i on panel bold
-j on red
-k on surface
-l on surface bold
-m on yellow
-n yellow
-o yellow bold
-p yellow on panel bold
-q yellow on surface
-r yellow on surface bold
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #6b635b on #252536 bold
+i blue bold
+j bold
+k dim
+l dim on panel
+m hover
+n hover on #1c1c2b
+o hover on #252536
+p ink on red bold
+q line
+r on #1c1c2b
+s on #252536
+t on #6b635b
+u on panel
+v on red
+w on surface
+x on surface bold
+y yellow
+z yellow bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

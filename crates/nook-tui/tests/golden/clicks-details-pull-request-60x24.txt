@@ -1,27 +1,27 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-.....................................................bbb.aaa
-............................................................
-............................................ccccccccccccccc.
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-dffffffffffffffffffffffffffffffffffffffffffffffffffffffffffd
-dggggggggggggggggggggggggggggggggggggggggggggggggggggggggggd
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-............................................................
-.jjjjjjjjjjjj.aaaaaaaaa.cccccccccc.kkkkkkkkk.llllllll.......
+a.................................................bbb.aaa..a
+a..........................................................a
+a.........................................ccccccccccccccc..a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.deeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeed.a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.dffffffffffffffffffffffffffffffffffffffffffffffffffffffd.a
+a.dggggggggggggggggggggggggggggggggggggggggggggggggggggggd.a
+a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddd.a
+a.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.a
+a.hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih.a
+a.hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih.a
+a.hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih.a
+a.hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih.a
+a.hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih.a
+a.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.a
+a..........................................................a
+a..jjjjjjjjjjjj.aaaaaaaaa.cccccccccc.kkkkkkkkk.llllllll....a
+a..........................................................a
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: no details
   wheel: 
@@ -38,9 +38,9 @@ f click: item Some(2); text from None
 g click: item Some(3); text from None
   wheel: item Some(2); text from None
 h click: pane Text
-  wheel: text from Some((5, 30))
+  wheel: text from Some((3, 0))
 i click: pane Text; selects Some(Text)
-  wheel: text from Some((5, 30))
+  wheel: text from Some((3, 0))
 j click: menu Some(0)
   wheel: 
 k click: form Some(Act(Merge, TaskId(12))); asks for ["MergePlan"]

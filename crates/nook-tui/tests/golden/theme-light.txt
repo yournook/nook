@@ -1,20 +1,20 @@
 hue      fg       bold          edge     ground              filled              filled, faded
-ground   #eff1f5  #eff1f5 bold  #eff1f5  #3c3f58 on #eff1f5  #ffffff on #eff1f5  #f7f8fa on #eff1f5
-panel    #e6e9ef  #e6e9ef bold  #e6e9ef  #3c3f58 on #e6e9ef  #ffffff on #e6e9ef  #f7f8fa on #ebedf2
-surface  #ccd0da  #ccd0da bold  #ccd0da  #3c3f58 on #ccd0da  #ffffff on #ccd0da  #f7f8fa on #dee1e8
-hover    #bcc0cc  #bcc0cc bold  #bcc0cc  #3c3f58 on #bcc0cc  #ffffff on #bcc0cc  #f7f8fa on #d6d9e1
-text     #3c3f58  #3c3f58 bold  #3c3f58  #3c3f58 on #3c3f58  #ffffff on #3c3f58  #f7f8fa on #9698a7
-dim      #6c6f85  #6c6f85 bold  #6c6f85  #3c3f58 on #6c6f85  #ffffff on #6c6f85  #f7f8fa on #aeb0bd
-line     #9ca0b0  #9ca0b0 bold  #9ca0b0  #3c3f58 on #9ca0b0  #ffffff on #9ca0b0  #f7f8fa on #c6c9d3
-red      #c20c35  #c20c35 bold  #c20c35  #3c3f58 on #c20c35  #ffffff on #c20c35  #f7f8fa on #d97f95
-yellow   #8f5a00  #8f5a00 bold  #8f5a00  #3c3f58 on #8f5a00  #ffffff on #8f5a00  #f7f8fa on #bfa67b
-green    #2b7a1b  #2b7a1b bold  #2b7a1b  #3c3f58 on #2b7a1b  #ffffff on #2b7a1b  #f7f8fa on #8db688
-blue     #1e5ce0  #1e5ce0 bold  #1e5ce0  #3c3f58 on #1e5ce0  #ffffff on #1e5ce0  #f7f8fa on #87a7eb
-cyan     #0f7478  #0f7478 bold  #0f7478  #3c3f58 on #0f7478  #ffffff on #0f7478  #f7f8fa on #7fb3b7
-mauve    #7a2fd6  #7a2fd6 bold  #7a2fd6  #3c3f58 on #7a2fd6  #ffffff on #7a2fd6  #f7f8fa on #b590e6
-ink      #ffffff  #ffffff bold  #ffffff  #3c3f58 on #ffffff  #ffffff on #ffffff  #f7f8fa on #f7f8fa
-added    #d5ecd0  #d5ecd0 bold  #d5ecd0  #3c3f58 on #d5ecd0  #ffffff on #d5ecd0  #f7f8fa on #e2efe3
-removed  #f5d5dc  #f5d5dc bold  #f5d5dc  #3c3f58 on #f5d5dc  #ffffff on #f5d5dc  #f7f8fa on #f2e3e9
-note     #f3e5c3  #f3e5c3 bold  #f3e5c3  #3c3f58 on #f3e5c3  #ffffff on #f3e5c3  #f7f8fa on #f1ebdc
+ground   #eff1f5  #eff1f5 bold  #eff1f5  #3c3f58 on #eff1f5  #ffffff on #eff1f5  #f5f6f9 on #eff1f5
+panel    #e6e9ef  #e6e9ef bold  #e6e9ef  #3c3f58 on #e6e9ef  #ffffff on #e6e9ef  #f5f6f9 on #eceef3
+surface  #ccd0da  #ccd0da bold  #ccd0da  #3c3f58 on #ccd0da  #ffffff on #ccd0da  #f5f6f9 on #e3e5ec
+hover    #bcc0cc  #bcc0cc bold  #bcc0cc  #3c3f58 on #bcc0cc  #ffffff on #bcc0cc  #f5f6f9 on #dde0e7
+text     #3c3f58  #3c3f58 bold  #3c3f58  #3c3f58 on #3c3f58  #ffffff on #3c3f58  #f5f6f9 on #b0b3be
+dim      #6c6f85  #6c6f85 bold  #6c6f85  #3c3f58 on #6c6f85  #ffffff on #6c6f85  #f5f6f9 on #c1c4ce
+line     #9ca0b0  #9ca0b0 bold  #9ca0b0  #3c3f58 on #9ca0b0  #ffffff on #9ca0b0  #f5f6f9 on #d2d5dd
+red      #c20c35  #c20c35 bold  #c20c35  #3c3f58 on #c20c35  #ffffff on #c20c35  #f5f6f9 on #dfa1b2
+yellow   #8f5a00  #8f5a00 bold  #8f5a00  #3c3f58 on #8f5a00  #ffffff on #8f5a00  #f5f6f9 on #cdbc9f
+green    #2b7a1b  #2b7a1b bold  #2b7a1b  #3c3f58 on #2b7a1b  #ffffff on #2b7a1b  #f5f6f9 on #aac7a9
+blue     #1e5ce0  #1e5ce0 bold  #1e5ce0  #3c3f58 on #1e5ce0  #ffffff on #1e5ce0  #f5f6f9 on #a6bdee
+cyan     #0f7478  #0f7478 bold  #0f7478  #3c3f58 on #0f7478  #ffffff on #0f7478  #f5f6f9 on #a1c5c9
+mauve    #7a2fd6  #7a2fd6 bold  #7a2fd6  #3c3f58 on #7a2fd6  #ffffff on #7a2fd6  #f5f6f9 on #c6adea
+ink      #ffffff  #ffffff bold  #ffffff  #3c3f58 on #ffffff  #ffffff on #ffffff  #f5f6f9 on #f5f6f9
+added    #d5ecd0  #d5ecd0 bold  #d5ecd0  #3c3f58 on #d5ecd0  #ffffff on #d5ecd0  #f5f6f9 on #e6efe8
+removed  #f5d5dc  #f5d5dc bold  #f5d5dc  #3c3f58 on #f5d5dc  #ffffff on #f5d5dc  #f5f6f9 on #f1e7ec
+note     #f3e5c3  #f3e5c3 bold  #f3e5c3  #3c3f58 on #f3e5c3  #ffffff on #f3e5c3  #f5f6f9 on #f0ede4
 
 selected #ffffff on #1e5ce0

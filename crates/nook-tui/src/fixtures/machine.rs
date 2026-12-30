@@ -145,9 +145,8 @@ fn the_first_row_names_the_machine_at_every_size_and_behind_every_dialog() {
             let screen = text(&render(&mut on("build", app), size.0, size.1));
             let shows = screen.starts_with(" on build · ");
             assert!(shows, "{name} {size:?}: {screen}");
-            // Its lower edge is still there.
-            let has_edge = name == "closed" || screen.contains(['╰', '┗']);
-            assert!(has_edge, "{name} {size:?}: {screen}");
+            // Its last row is still there.
+            assert!(screen.contains(['╰', '┗']), "{name} {size:?}: {screen}");
         }
     }
 }

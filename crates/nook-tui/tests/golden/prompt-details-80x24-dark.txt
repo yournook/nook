@@ -1,66 +1,70 @@
  app                                          nothing needs you  0 of 4 running
- ✗  Sort the search results                                task 1 · 20s   ?   ✕
- ✓ agent ─ ✗ gates ─ · you ─ · PR                    next: the agent, by itself
- ✗ failed  test: exit code 1 · retry in 40s
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Keep ties in the order of their names.                              claude │
-│ why it stopped                                                               │
-│   test: exit code 1                                                          │
-│ gates                                                                        │
-│ ▸ ✗ test  exit code 1                                                   2.3s │
-│ more                                                                         │
-╰─────────────────────────────────────────────────────────────────── ↓ 1 more ─╯
-╭─ log of test, standard output ───────────────────────────────────────────────╮
-│ the output in /logs/check-1.stdout                                           │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-
-  space more   q close   f fix   i talk   t resume   T retry   E add   j k move
+ ┏━ ✗  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━ task 1 · 20s ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ · you ─ · PR                next: the agent, by itself ┃
+ ┃ ✗ failed  test: exit code 1 · retry in 40s                                 ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Keep ties in the order of their names.                          claude │┃
+ ┃│ why it stopped                                                           │┃
+ ┃│   test: exit code 1                                                      │┃
+ ┃│ gates                                                                    │┃
+ ┃│ ▸ ✗ test  exit code 1                                               2.3s │┃
+ ┃│ more                                                                     │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 1 more ─╯┃
+ ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
+ ┃│ the output in /logs/check-1.stdout                                       │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space more   q close   f fix   i talk   t resume   T retry   E add        ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   f fix   i talk…   t resume   T retry   n new
 --- looks
-hiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhdddddddhdddddhdddhhdhddhdhdddddddh
-.m..mmmm.mmm.mmmmmm.mmmmmmm................................cccc.c.c.ccc..jpj.jkj
-.f.fffff.g.m.mmmmm.g.c.ccc.g.c.cc....................ccccc.ccc.cccccc.cc.cccccc.
-hnhnnnnnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-ll.mmmm.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-l.aaaaa........................................................................l
-l.......................................................................cccccc.l
-l.mmm.mm.mmmmmmm...............................................................l
-l..............................................................................l
-l.aaaaa........................................................................l
-ljbjojoooojjoooojoooojojjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjeeeejl
-l.aaaa.........................................................................l
-llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.c.c.cccc.ll
-gg.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.gggggggggggggggggggggggggggggggggggggggggggggggg
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-g..............................................................................g
-gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
-................................................................................
-hjpppppjjjjjjhjpjjjjjjjhjpjjjjjhjpjjjjjjhjpjjjjjjjjhjpjjjjjjjhjpjjjjjhhdhdhddddh
+kaaakkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiiiiiiikiiiiikiiikkikiikikiiiiiiik
+.pp.q..qqqq.qqq.qqqqqq.qqqqqqq.pppppppppppppppppppppppp.ffff.f.f.fff.pntnpnonpp.
+lp.h.hhhhh.j.q.qqqqq.j.f.fff.j.f.ff................fffff.fff.ffffff.ff.ffffff.pl
+.pmrmrrrrrrmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp.
+.ppp.qqqq.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.
+.pp.ddddd....................................................................pp.
+.pp...................................................................ffffff.pp.
+.pp.qqq.qq.qqqqqqq...........................................................pp.
+.pp..........................................................................pp.
+.pp.ddddd....................................................................pp.
+.ppnensnssssnnssssnssssnsnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnggggnpp.
+.pp.dddd.....................................................................pp.
+.ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.f.f.ffff.ppp.
+.pjj.ddd.dd.ddddd.dddddddd.dddddd.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.
+.pj..........................................................................jp.
+.pj..........................................................................jp.
+.pj..........................................................................jp.
+.pj..........................................................................jp.
+.pj..........................................................................jp.
+.pjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjp.
+.p............................................................................p.
+.pmntttttnnnnnnmntnnnnnnnmntnnnnnmntnnnnnnmntnnnnnnnnmntnnnnnnnmntnnnnnmmmmmmmp.
+.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.
+klccccclbbbblklccccclbbbblklclbbblklclbbbbblklclbbbbbblklclbbbbblklclbbblkkkkkkk
 
-a blue bold
-b blue on surface
-c dim
-d dim on panel
-e dim on surface
-f green
-g line
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l red
-m red bold
-n red on panel bold
-o red on surface bold
-p yellow on surface bold
+a #5b5e73 on #1c1c2b bold
+b #5b5e73 on #252536
+c #6b635b on #252536 bold
+d blue bold
+e blue on surface
+f dim
+g dim on surface
+h green
+i hover on #1c1c2b
+j line
+k on #1c1c2b
+l on #252536
+m on panel
+n on surface
+o on surface bold
+p red
+q red bold
+r red on panel bold
+s red on surface bold
+t yellow on surface bold

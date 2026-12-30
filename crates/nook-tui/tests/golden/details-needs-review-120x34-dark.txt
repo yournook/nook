@@ -1,100 +1,111 @@
  app                                                                                         4 need you  3 of 4 running
- 1 of 4  Task number 18                                                                           task 18 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                       approve goes on, talk goes back
- ? undecided  4 reasons, 3 not looked at
-╭─ task ─────────────────────────────────────╮ ╭─ tests/login.rs ──────────────────────────────────────────────────────╮
-│ asked                                      │ │ protected file changed: The tests are protected                       │
-│   Task number 18                    claude │ │ file tests/login.rs                                                   │
-│ look at  ━━──────  1 of 4                  │ │ @@ -1,3 +1,3 @@ fn a                                                  │
-│ ▸ protected file changed  The tests are p… │ │  a line                                                               │
-│   tests/login.rs                           │ │ -the old line                                                         │
-│ ● high risk  Signing in                    │ │ +the new line                                                         │
-│   …ver/src/authentication/session/login.rs │ │                                                                       │
-│ ● gate not passed  lint: exit code 1       │ │                                                                       │
-│   lint                                     │ │                                                                       │
-│ ● no gate  The task has no gate            │ │                                                                       │
-│ risk  high                                 │ │                                                                       │
-│   Signing in                          high │ │                                                                       │
-│   Pictures are seen by users        medium │ │                                                                       │
-│ gates                                      │ │                                                                       │
-│   ✓ test                              2.3s │ │                                                                       │
-│   ✗ lint  exit code 1                 2.3s │ │                                                                       │
-│ commits  2                                 │ │                                                                       │
-│   ccccccc Add the rate limit               │ │                                                                       │
-│   ccccccc Fix the test                     │ │                                                                       │
-│ changes  3 files                           │ │                                                                       │
-│   …authentication/session/login.rs  +41 -3 │ │                                                                       │
-│   assets/logo.png                   binary │ │                                                                       │
-│   tests/login.rs                    +1 -20 │ │                                                                       │
-│ more                                       │ │                                                                       │
-╰───────────────────────────────── ↓ 1 more ─╯ ╰─ next ● high risk  crates/server/src/authentication/session/login.rs ─╯
-  then  a Approve all 4    r Reject   or   i Talk to the agent
-        3 not looked at yet
-
-  space more   q close   tab next   t resume   c recheck   o task   D drop     j k reason  ctrl+d ctrl+u scroll  / find
+                     │
+  Pr┏━ 1 of 4  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
+▌ 1 ┃ ? undecided  4 reasons, 3 not looked at                                                                      ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ tests/login.rs ────────────────────────────────────────────╮┃
+    ┃│ asked                                      │ │ protected file changed: The tests are protected             │┃
+    ┃│   Task number 18                    claude │ │ file tests/login.rs                                         │┃
+    ┃│ look at  ━━──────  1 of 4                  │ │ @@ -1,3 +1,3 @@ fn a                                        │┃
+    ┃│ ▸ protected file changed  The tests are p… │ │  a line                                                     │┃
+    ┃│   tests/login.rs                           │ │ -the old line                                               │┃
+    ┃│ ● high risk  Signing in                    │ │ +the new line                                               │┃
+    ┃│   …ver/src/authentication/session/login.rs │ │                                                             │┃
+    ┃│ ● gate not passed  lint: exit code 1       │ │                                                             │┃
+    ┃│   lint                                     │ │                                                             │┃
+    ┃│ ● no gate  The task has no gate            │ │                                                             │┃
+    ┃│ risk  high                                 │ │                                                             │┃
+    ┃│   Signing in                          high │ │                                                             │┃
+    ┃│   Pictures are seen by users        medium │ │                                                             │┃
+    ┃│ gates                                      │ │                                                             │┃
+    ┃│   ✓ test                              2.3s │ │                                                             │┃
+    ┃│   ✗ lint  exit code 1                 2.3s │ │                                                             │┃
+    ┃│ commits  2                                 │ │                                                             │┃
+    ┃│   ccccccc Add the rate limit               │ │                                                             │┃
+    ┃│   ccccccc Fix the test                     │ │                                                             │┃
+    ┃│ changes  3 files                           │ │                                                             │┃
+    ┃╰───────────────────────────────── ↓ 5 more ─╯ ╰─ next ● high risk  …er/src/authentication/session/login.rs ─╯┃
+    ┃  then  a Approve all 4    r Reject   or   i Talk to the agent                                                ┃
+    ┃        3 not looked at yet                                                                                   ┃
+    ┃                                                                                                              ┃
+    ┃  space more   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-opppooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooootktkkkktkkktoeoeeoeoeeeeeeeo
-.z.zz.z..zzzz.zzzzzz.zz...........................................................................dddd.dd.d.ddd..rDr.rsr
-.g.ggggg.l.v.vvvvv.l.z.zzz.l.d.dd.......................................................ddddddd.dddd.ddd.dddd.dddd.dddd.
-oBoBBBBBBBBBoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
-yy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.ll.aaaaaaaaaaaaaa.lllllllllllllllllllllllllllllllllllllllllllllllllllllll
-y.aaaaa......................................y.lnAAAAAAAAAnAAAAnAAAAAAAAnAAAnAAAAAnAAAnAAAAAAAAAnnnnnnnnnnnnnnnnnnnnnnnl
-y.....................................dddddd.y.l.aaaa.aaaaaaaaaaaaaa...................................................l
-y.zzzz.zz..yyllllll..d.dd.d..................y.l.cc.cccc.cccc.cc.cc.c..................................................l
-yrCrDDDDDDDDDrDDDDrDDDDDDDrrfffrfffffrfffrffry.l.......................................................................l
-yrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrry.l.wwwwqwwwqwwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.l
-y.y.zzzz.zzzz..ddddddd.dd....................y.l.iiiimiiimiiiimmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.l
-y............................................y.l.......................................................................l
-y.y.zzzz.zzz.zzzzzz..ddddd.dddd.dddd.d.......y.l.......................................................................l
-y............................................y.l.......................................................................l
-y.y.zz.zzzz..ddd.dddd.ddd.dd.dddd............y.l.......................................................................l
-y.aaaa..aaaa.................................y.l.......................................................................l
-y.......................................dddd.y.l.......................................................................l
-y.....................................dddddd.y.l.......................................................................l
-y.aaaaa......................................y.l.......................................................................l
-y...h...................................dddd.y.l.......................................................................l
-y...v.uuuu..uuuu.uuuu.u.................dddd.y.l.......................................................................l
-y.aaaaaaa..a.................................y.l.......................................................................l
-y............................................y.l.......................................................................l
-y............................................y.l.......................................................................l
-y.aaaaaaa..a.aaaaa...........................y.l.......................................................................l
-y.....................................ddd.dd.y.l.......................................................................l
-y.....................................dddddd.y.l.......................................................................l
-y.....................................dd.ddd.y.l.......................................................................l
-y.aaaa.......................................y.l.......................................................................l
-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.d.d.dddd.yy.ll.dddd.y.bbbb.bbbb....................................................ll
-..bbbb.rDrjjjjjjjrjjjrjr..rDrxxxxxxr..dd..rDrrrrrrrrrrrrrrrrrrr.........................................................
-........y.yyy.yyyyyy.yy.yyy.............................................................................................
-........................................................................................................................
-orDDDDDrrrrrrorDrrrrrrrorDDDrrrrrrorDrrrrrrrrorDrrrrrrrrrorDrrrrrrorDrrrrrrooooeoeoeeeeeeooeeeeeeoeeeeeeoeeeeeeooeoeeeeo
+wfffwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaaaayaaaywtwttwtwtttttttw
+.....................b..................................................................................................
+..eeJJ.K.KK.K..KKKK.KKKKKK.KK.JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ.llll.ll.l.lll.JDODJDEDJJ.d..
+....J.o.ooooo.v.G.GGGGG.v.K.KKK.v.l.ll.............................................lllllll.llll.lll.llll.llll.llll.Jcc..
+uxuxJBMBMMMMMMMMMBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBJs...
+uxxyJJJ.KKKK.JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ.vv.iiiiiiiiiiiiii.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvJ....
+....JJ.iiiii......................................J.vALLLLLLLLLALLLLALLLLLLLLALLLALLLLLALLLALLLLLLLLLAAAAAAAAAAAAAvJ....
+....JJ.....................................llllll.J.v.iiii.iiiiiiiiiiiiii.........................................vJ....
+....JJ.KKKK.KK..JJvvvvvv..l.ll.l..................J.v.kk.kkkk.kkkk.kk.kk.k........................................vJ....
+....JJDNDOOOOOOOOODOOOODOOOOOOODDnnnDnnnnnDnnnDnnDJ.v.............................................................vJ....
+....JJDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDJ.v.HHHHCHHHCHHHHCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.vJ....
+....JJ.J.KKKK.KKKK..lllllll.ll....................J.v.qqqqzqqqzqqqqzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.vJ....
+....JJ............................................J.v.............................................................vJ....
+....JJ.J.KKKK.KKK.KKKKKK..lllll.llll.llll.l.......J.v.............................................................vJ....
+....JJ............................................J.v.............................................................vJ....
+....JJ.J.KK.KKKK..lll.llll.lll.ll.llll............J.v.............................................................vJ....
+....JJ.iiii..iiii.................................J.v.............................................................vJ....
+....JJ.......................................llll.J.v.............................................................vJ....
+....JJ.....................................llllll.J.v.............................................................vJ....
+....JJ.iiiii......................................J.v.............................................................vJ....
+....JJ...p...................................llll.J.v.............................................................vJ....
+....JJ...G.FFFF..FFFF.FFFF.F.................llll.J.v.............................................................vJ....
+....JJ.iiiiiii..i.................................J.v.............................................................vJ....
+....JJ............................................J.v.............................................................vJ....
+....JJ............................................J.v.............................................................vJ....
+....JJ.iiiiiii..i.iiiii...........................J.v.............................................................vJ....
+....JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ.l.l.llll.JJ.vv.llll.J.jjjj.jjjj..........................................vvJ....
+....J..jjjj.DODrrrrrrrDrrrDrD..DODIIIIIID..ll..DODDDDDDDDDDDDDDDDDDD...............................................J....
+....J........J.JJJ.JJJJJJ.JJ.JJJ...................................................................................J....
+....J..............................................................................................................J....
+....JBDOOOOODDDDDDBDODDDDDDDBDOOODDDDDDBDODDDDDDDDBDODDDDDDDDDBDODDDDDDBDODDDDDDBBmBmBmmmmmmBBmmmmmmBmmmmmmBmmmmmmBJ....
+....JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ....
+..s.sss.s.sssssss....b..................................................................................................
+wxhhhhhxggggxwxhhhhhxggggxwxhxgggggggxwxhxggggggxwxhxgggggxwxhxgggxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 
-a blue bold
-b bold
-c cyan
-d dim
-e dim on panel
-f dim on surface
-g green
-h green bold
-i green on added
-j green on surface bold
-k ink on yellow bold
-l line
-m on added
-n on note
-o on panel
-p on panel bold
-q on removed
-r on surface
-s on surface bold
-t on yellow
-u red
-v red bold
-w red on removed
-x red on surface bold
-y yellow
-z yellow bold
-A yellow on note bold
-B yellow on panel bold
-C yellow on surface
-D yellow on surface bold
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #6b635b on #252536 bold
+i blue bold
+j bold
+k cyan
+l dim
+m dim on panel
+n dim on surface
+o green
+p green bold
+q green on added
+r green on surface bold
+s hover
+t hover on #1c1c2b
+u hover on #252536
+v line
+w on #1c1c2b
+x on #252536
+y on #6b635b
+z on added
+A on note
+B on panel
+C on removed
+D on surface
+E on surface bold
+F red
+G red bold
+H red on removed
+I red on surface bold
+J yellow
+K yellow bold
+L yellow on note bold
+M yellow on panel bold
+N yellow on surface
+O yellow on surface bold

@@ -1,79 +1,89 @@
  app                                                                                         6 need you  4 of 4 running
- 1 of 6  Add rate limiting to the login endpoint                                            task 18 · #52 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                       approve goes on, talk goes back
- ? undecided  5 reasons, 4 not looked at
-╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ───────────────────────────────────────────────────╮
-│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans                  │
-│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                                │
-│ look at  ━━────────  1 of 5                │ │ @@ -18,9 +18,9 @@ ## Login                                            │
-│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.                       │
-│   docs/spec/auth.md:20                     │ │                                                                       │
-│ ● protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minutes, and an │
-│   tests/legacy_login.rs                    │ │  email is sent.                                                       │
-│ ● high risk  A dependency changed          │ │▸+After 10 failed attempts in a minute, further attempts are refused f │
-│   Cargo.lock                               │ │ or a minute.                                                          │
-│ ● gate not passed  mutation: exit code 2   │ │                                                                       │
-│   mutation                                 │ │  The answer never says whether the email address exists.              │
-│ ● result changed  test: exit code 101 bef… │ │                                                                       │
-│   test                                     │ │ -Example: the sixth attempt with a correct password is refused.       │
-│ gates                                      │ │ +Example: the eleventh attempt within a minute is refused.            │
-│   ✓ format                            2.3s │ │                                                                       │
-│   ✓ lint                              2.3s │ │                                                                       │
-│   ✓ test                              2.3s │ │                                                                       │
-╰──────────────────────────────── ↓ 14 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ────────────────╯
-
-  then  a approve  r reject   space more   q close   tab next   i talk   t resume   c recheck   O GitHub   o task
+                     │
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
+▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃h
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃…
+    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃d
+    ┃│   #52 Login has no rate limit       claude │ │  A login needs an email address and a password.             │┃
+    ┃│ look at  ━━────────  1 of 5                │ │                                                             │┃d
+    ┃│ ▸ protected file changed  Specs are appro… │ │ -After 5 failed attempts the account is locked for 15 minut │┃…
+    ┃│   docs/spec/auth.md:20                     │ │ es, and an email is sent.                                   │┃d
+    ┃│ ● protected file changed  Tests are not d… │ │▸+After 10 failed attempts in a minute, further attempts are │┃
+    ┃│   tests/legacy_login.rs                    │ │  refused for a minute.                                      │┃
+    ┃│ ● high risk  A dependency changed          │ │                                                             │┃
+    ┃│   Cargo.lock                               │ │  The answer never says whether the email address exists.    │┃
+    ┃│ ● gate not passed  mutation: exit code 2   │ │                                                             │┃
+    ┃│   mutation                                 │ │ -Example: the sixth attempt with a correct password is refu │┃
+    ┃│ ● result changed  test: exit code 101 bef… │ │ sed.                                                        │┃
+    ┃│   test                                     │ │ +Example: the eleventh attempt within a minute is refused.  │┃
+    ┃╰──────────────────────────────── ↓ 18 more ─╯ ╰─ next ● protected file changed  …acy_login.rs ─ 3-11 of 11 ─╯┃
+    ┃                                                                                                              ┃
+    ┃  then  a approve  r reject   space more   q close   tab next   i talk   t resume   c recheck   O GitHub      ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-nooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnsjsjjjjsjjjsneneeneneeeeeeen
-.w.ww.w..www.wwww.wwwwwwww.ww.www.wwwww.wwwwwwww............................................dddd.dd.d.ddd.d.ddd..qAq.qrq
-.g.ggggg.k.t.ttttt.k.w.www.k.d.dd.......................................................ddddddd.dddd.ddd.dddd.dddd.dddd.
-nynyyyyyyyyynnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-vv.wwww.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.kk.aaaaaaaaaaaaaaaaa.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-v.aaaaa..aaaa.aaaaaa.........................v.kmxxxxxxxxxmxxxxmxxxxxxxxmxxxxxmxxxmxxxxxxxxmxxmxxxxxxmmmmmmmmmmmmmmmmmmk
-v.....................................dddddd.v.k.aaaa.aaaaaaaaaaaaaaaaa................................................k
-v.wwww.ww..vvkkkkkkkk..d.dd.d................v.k.cc.ccccc.ccccc.cc.cc.ccccc............................................k
-vqzqAAAAAAAAAqAAAAqAAAAAAAqqfffffqfffqffffffqv.k.......................................................................k
-vqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqv.k.......................................................................k
-v.v.wwwwwwwww.wwww.wwwwwww..ddddd.ddd.ddd.dd.v.k.uuuuuupupuuuuuupuuuuuuuupuuupuuuuuuupuupuuuuuupuuupuupuuuuuuuupuuupuu.k
-v............................................v.k.puuuuupuupuuuuupppppppppppppppppppppppppppppppppppppppppppppppppppppp.k
-v.v.wwww.wwww..d.dddddddddd.ddddddd..........v.kwiiiiiiliiliiiiiiliiiiiiiiliililiiiiiiiliiiiiiiliiiiiiiiliiiliiiiiiili.k
-v............................................v.k.iililiiiiiiilllllllllllllllllllllllllllllllllllllllllllllllllllllllll.k
-v.v.wwww.www.wwwwww..ddddddddd.dddd.dddd.d...v.k.......................................................................k
-v............................................v.k.......................................................................k
-v.v.wwwwww.wwwwwww..ddddd.dddd.dddd.ddd.dddd.v.k.......................................................................k
-v............................................v.k.uuuuuuuuupuuupuuuuupuuuuuuupuuuupupuuuuuuupuuuuuuuupuupuuuuuuuupppppp.k
-v.aaaaa......................................v.k.iiiiiiiiiliiiliiiiiiiiliiiiiiiliiiiiililiiiiiiliiliiiiiiiilllllllllll.k
-v...h...................................dddd.v.k.......................................................................k
-v...h...................................dddd.v.k.......................................................................k
-v...h...................................dddd.v.k.......................................................................k
-vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.d.dd.dddd.vv.kk.dddd.v.bbbbbbbbb.bbbb.bbbbbbb........................kkkkkkkkkkkkkkkkk
-........................................................................................................................
-nnoooonnynnnnnnnnnnynnnnnnnnnqAAAAAqqqqqqnqAqqqqqqqnqAAAqqqqqqnqAqqqqqqnqAqqqqqqqqnqAqqqqqqqqqnqAqqqqqqqqnqAqqqqqqnnnnnn
+tgggttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtqtqqtqtqqqqqqqt
+.....................b..................................................................................................
+..eeFF.G.GG.G..GGG.GGGG.GGGGGGGG.GG.GGG.GGGGG.GGGGGGGG.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.llll.ll.l.lll.l.lll.FBKBFBCBFF.d..
+....F.n.nnnnn.s.D.DDDDD.s.G.GGG.s.l.ll.............................................lllllll.llll.lll.llll.llll.llll.Fcc..
+ruruFyIyIIIIIIIIIyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyFp...
+ruuvFFF.GGGG.FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.ss.jjjjjjjjjjjjjjjjj.ssssssssssssssssssssssssssssssssssssssssssFf...
+....FF.jjjjj..jjjj.jjjjjj.........................F.sxHHHHHHHHHxHHHHxHHHHHHHHxHHHHHxHHHxHHHHHHHHxHHxHHHHHHxxxxxxxxsFp...
+....FF.....................................llllll.F.s.............................................................sF....
+....FF.GGGG.GG..FFssssssss..l.ll.l................F.s.............................................................sFp...
+....FFBJBKKKKKKKKKBKKKKBKKKKKKKBBmmmmmBmmmBmmmmmmBF.s.EEEEEEAEAEEEEEEAEEEEEEEEAEEEAEEEEEEEAEEAEEEEEEAEEEAEEAEEEEE.sFf...
+....FFBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBF.s.EEEAEEEAEEAEEEEEAEEAEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.sFp...
+....FF.F.GGGGGGGGG.GGGG.GGGGGGG..lllll.lll.lll.ll.F.sGoooooowoowoooooowoooooooowoowowooooooowooooooowoooooooowooo.sF....
+....FF............................................F.s.wooooooowooowowooooooowwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.sF....
+....FF.F.GGGG.GGGG..l.llllllllll.lllllll..........F.s.............................................................sF....
+....FF............................................F.s.............................................................sF....
+....FF.F.GGGG.GGG.GGGGGG..lllllllll.llll.llll.l...F.s.............................................................sF....
+....FF............................................F.s.EEEEEEEEEAEEEAEEEEEAEEEEEEEAEEEEAEAEEEEEEEAEEEEEEEEAEEAEEEE.sF....
+....FF.F.GGGGGG.GGGGGGG..lllll.llll.llll.lll.llll.F.s.EEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.sF....
+....FF............................................F.s.ooooooooowooowoooooooowooooooowoooooowowoooooowoowoooooooow.sF....
+....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.l.ll.llll.FF.ss.llll.F.kkkkkkkkk.kkkk.kkkkkkk................s.llll.ll.ll.ssF....
+....F..............................................................................................................F....
+....FyyzzzzyyIyyyyyyyyyyIyyyyyyyyyBKKKKKBBBBBByBKBBBBBBByBKKKBBBBBByBKBBBBBByBKBBBBBBBByBKBBBBBBBBByBKBBBBBBBByyyyyF....
+....FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF....
+..p.ppp.p.ppppppp....b..................................................................................................
+tuiiiiiuhhhhutuiiiiiuhhhhutuiuhhhhhhhutuiuhhhhhhutuiuhhhhhutuiuhhhuttttttttttttttttttttttttttttttttttttttttttttttttttttt
 
-a blue bold
-b bold
-c cyan
-d dim
-e dim on panel
-f dim on surface
-g green
-h green bold
-i green on added
-j ink on yellow bold
-k line
-l on added
-m on note
-n on panel
-o on panel bold
-p on removed
-q on surface
-r on surface bold
-s on yellow
-t red bold
-u red on removed
-v yellow
-w yellow bold
-x yellow on note bold
-y yellow on panel bold
-z yellow on surface
-A yellow on surface bold
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73
+g #5b5e73 on #1c1c2b bold
+h #5b5e73 on #252536
+i #6b635b on #252536 bold
+j blue bold
+k bold
+l dim
+m dim on surface
+n green
+o green on added
+p hover
+q hover on #1c1c2b
+r hover on #252536
+s line
+t on #1c1c2b
+u on #252536
+v on #6b635b
+w on added
+x on note
+y on panel
+z on panel bold
+A on removed
+B on surface
+C on surface bold
+D red bold
+E red on removed
+F yellow
+G yellow bold
+H yellow on note bold
+I yellow on panel bold
+J yellow on surface
+K yellow on surface bold

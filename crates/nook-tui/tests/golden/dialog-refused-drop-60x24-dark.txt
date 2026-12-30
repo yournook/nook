@@ -1,71 +1,75 @@
  app                             6 need you  4 of 4 running
- 1 of 6  Add rate limiting to…  task 18 · #52 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR
- ?╭─ Drop task 18? ────────────────────────────────── ✕ ─╮
-╭─│ Add rate limiting to the login endpoint              │─╮
-│ │                                                      │ │
-│ │ The worktree is removed.                             │ │
-│ │ The branch nook/18 and the logs are kept.            │ │
-│ │ Uncommitted changes are committed to the branch.     │ │
-│ │ Ignored files, such as build output, are deleted.    │ │
-│ │                                                      │ │
-│ │ Why, if you want to keep a note                      │ │
-╰─│                                                      │─╯
-╭─│                                                      │─╮
-│ │ the task was changed by another client while this di │ │
-│ │ alog was open, so nothing was done; close it with es │ │
-│ │ c, look at the task again in its details, and then d │ │
-│ │ ecide whether you still want to do this, because the │ │
-│ │  answer may be another one                           │ │
-│ │  enter drop   esc cancel                             │ │
-│ ╰──────────────────────────────────────────────────────╯ │
-╰─ next ● protected file changed  tests/legacy_login.rs ───╯
-
-  then  a approve  r reject   space more   q close
+ ┏━ 1 of 6  Add rate lim… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
+ ┃╭─ Drop task 18? ────────────────────────────────── ✕ ─╮┃
+ ┃│ Add rate limiting to the login endpoint              │┃
+ ┃│                                                      │┃
+ ┃│ The worktree is removed.                             │┃
+ ┃│ The branch nook/18 and the logs are kept.            │┃
+ ┃│ Uncommitted changes are committed to the branch.     │┃
+ ┃│ Ignored files, such as build output, are deleted.    │┃
+ ┃│                                                      │┃
+ ┃│ Why, if you want to keep a note                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│ the task was changed by another client while this di │┃
+ ┃│ alog was open, so nothing was done; close it with es │┃
+ ┃│ c, look at the task again in its details, and then d │┃
+ ┃│ ecide whether you still want to do this, because the │┃
+ ┃│  answer may be another one                           │┃
+ ┃│  enter drop   esc cancel                             │┃
+ ┃╰──────────────────────────────────────────────────────╯┃
+ ┃  then  a approve  r reject   space more   q close      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   r reject   i talk…
 --- looks
-ijjjiiiiiiiiiiiiiiiiiiiiiiiiiiiinfnffffnfffnicicciciccccccci
-.s.ss.s..sss.ssss.ssssssss.sss..bbbb.bb.b.bbb.b.bbb..lul.lml
-.d.ddddd.g.o.ooooo.g.s.sss.g.b.bb...........................
-itppiqqqqiqqqqiqqqipppppppppppppppppppppppppppppppppplmlppii
-rrpijjjijjjjijjjjjjjjijjijjjijjjjjijjjjjjjjiiiiiiiiiiiiiiprr
-r.piiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip.r
-r.piiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip.r
-r.piiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip.r
-rlpiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiplr
-rlpiccccccciccccccicccciccicccccicccccccicccicccccccciiiiplr
-r.piiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip.r
-r.piiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip.r
-rrpilllllllllllllllllllllllllllllllllllllllllllllllllllliprr
-ggpiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiipgg
-ghpiqqqiqqqqiqqqiqqqqqqqiqqiqqqqqqqiqqqqqqiqqqqqiqqqqiqqiphg
-g.piqqqqiqqqiqqqqqiqqiqqqqqqqiqqqiqqqqqiqqqqqiqqiqqqqiqqip.g
-g.piqqiqqqqiqqiqqqiqqqqiqqqqqiqqiqqqiqqqqqqqqiqqqiqqqqiqip.g
-g.piqqqqqiqqqqqqqiqqqiqqqqqiqqqqiqqiqqiqqqqqiqqqqqqqiqqqip.g
-g.piiqqqqqqiqqqiqqiqqqqqqqiqqqiiiiiiiiiiiiiiiiiiiiiiiiiiip.g
-g.pikeeeeekeeeekiluuulllllllliiiiiiiiiiiiiiiiiiiiiiiiiiiip.g
-g.pppppppppppppppppppppppppppppppppppppppppppppppppppppppp.g
-gg.bbbb.r.aaaaaaaaa.aaaa.aaaaaaa........................gggg
-............................................................
-iijjjjiitiiiiiiiiiitiiiiiiiiiluuuuullllllilullllllliiiiiiiii
+kbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkhkhhkhkhhhhhhhk
+.vv.w.ww.w..www.wwww.wwww.vv.eeee.ee.e.eee.e.eee.vqyqvqrqvv.
+lv.g.ggggg.j.s.sssss.j.w.www.j.e.ee.......................vl
+.vttnuuuunuuuunuuunttttttttttttttttttttttttttttttttttqrqttv.
+.vtnooonoooonoooooooonoonooonooooonoooooooonnnnnnnnnnnnnntv.
+.vtnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnntv.
+.vtnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnntv.
+.vtnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnntv.
+.vtnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnntv.
+.vtnfffffffnffffffnffffnffnfffffnfffffffnfffnffffffffnnnntv.
+.vtnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnntv.
+.vtnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnntv.
+.vtnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqntv.
+.vtnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnntv.
+.vtnuuunuuuunuuunuuuuuuunuunuuuuuuunuuuuuunuuuuunuuuunuuntv.
+.vtnuuuunuuunuuuuunuunuuuuuuunuuunuuuuunuuuuunuunuuuunuuntv.
+.vtnuunuuuunuunuuunuuuunuuuuunuunuuunuuuuuuuunuuunuuuununtv.
+.vtnuuuuunuuuuuuunuuunuuuuunuuuunuunuunuuuuunuuuuuuunuuuntv.
+.vtnnuuuuuunuuunuunuuuuuuunuuunnnnnnnnnnnnnnnnnnnnnnnnnnntv.
+.vtnpiiiiipiiiipnqyyyqqqqqqqqnnnnnnnnnnnnnnnnnnnnnnnnnnnntv.
+.vttttttttttttttttttttttttttttttttttttttttttttttttttttttttv.
+.vnnoooonnxnnnnnnnnnnxnnnnnnnnnqyyyyyqqqqqqnqyqqqqqqqnnnnnv.
+.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
+kldddddlcccclkldddddlcccclkldlccccccclkldlcccccclkldlccccclk
 
-a bold
-b dim
-c dim on panel
-d green
-e ink on red bold
-f ink on yellow bold
-g line
-h on note
-i on panel
-j on panel bold
-k on red
-l on surface
-m on surface bold
-n on yellow
-o red bold
-p red on panel
-q red on panel bold
-r yellow
-s yellow bold
-t yellow on panel bold
-u yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e dim
+f dim on panel
+g green
+h hover on #1c1c2b
+i ink on red bold
+j line
+k on #1c1c2b
+l on #252536
+m on #6b635b
+n on panel
+o on panel bold
+p on red
+q on surface
+r on surface bold
+s red bold
+t red on panel
+u red on panel bold
+v yellow
+w yellow bold
+x yellow on panel bold
+y yellow on surface bold

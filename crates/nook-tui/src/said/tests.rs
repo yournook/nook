@@ -56,6 +56,8 @@ const PLACES: [Place; 6] = {
     };
     let details = Place {
         keys: "\n",
+        y: 29,
+        free: (5, 115),
         ..board
     };
     let small = Place {
@@ -72,6 +74,8 @@ const PLACES: [Place; 6] = {
     };
     let small_details = Place {
         keys: "\n",
+        y: 20,
+        free: (2, 78),
         ..small
     };
     [board, list, details, small, small_list, small_details]

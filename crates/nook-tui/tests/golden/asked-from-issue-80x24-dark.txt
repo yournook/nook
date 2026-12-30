@@ -1,69 +1,74 @@
  app                                                 6 need you  4 of 4 running
- 1 of 6  Add rate limiting to the login endpoint    task 18 · #52 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ? you ─ · PR               approve goes on, talk goes back
- ? undecided  5 reasons, 4 not looked at
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked  from GitHub                                                           │
-│ ▸ #52 Login has no rate limit                                         claude │
-│ look at  ━━────────  1 of 5                                                  │
-│ ○ protected file changed  Specs are approved by humans                       │
-│   docs/spec/auth.md:20                                                       │
-│ ● protected file changed  Tests are not deleted                              │
-│   tests/legacy_login.rs                                                      │
-╰────────────────────────────────────────────────────────────────── ↓ 24 more ─╯
-╭─ issue #52 ──────────────────────────────────────────────────────────────────╮
-│ #52 Login has no rate limit                                                  │
-│ https://github.com/yournook/app/issues/52                                    │
-│                                                                              │
-│ An attacker can try passwords as fast as the server answers.                 │
-│                                                                              │
-│ Limit the attempts per email address. The spec in docs/spec/auth.md says 5   │
-│ attempts.                                                                    │
-╰─ next ● protected file changed  tests/legacy_login.rs ─────────── 1-6 of 11 ─╯
-
-  then  a approve  r reject   space more   q close   tab next   i talk
+ ┏━ 1 of 6  Add rate limiting to the login e… ━━ task 18 · #52 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
+ ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                                       │┃
+ ┃│ ▸ #52 Login has no rate limit                                     claude │┃
+ ┃│ look at  ━━────────  1 of 5                                              │┃
+ ┃│ ○ protected file changed  Specs are approved by humans                   │┃
+ ┃│   docs/spec/auth.md:20                                                   │┃
+ ┃│ ● protected file changed  Tests are not deleted                          │┃
+ ┃│   tests/legacy_login.rs                                                  │┃
+ ┃╰────────────────────────────────────────────────────────────── ↓ 24 more ─╯┃
+ ┃╭─ issue #52 ──────────────────────────────────────────────────────────────╮┃
+ ┃│ #52 Login has no rate limit                                              │┃
+ ┃│ https://github.com/yournook/app/issues/52                                │┃
+ ┃│                                                                          │┃
+ ┃│ An attacker can try passwords as fast as the server answers.             │┃
+ ┃│                                                                          │┃
+ ┃╰─ next ● protected file changed  tests/legacy_login.rs ─────── 1-5 of 11 ─╯┃
+ ┃                                                                            ┃
+ ┃  then  a approve  r reject   space more   q close   tab next   i talk      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjejeejejeeeeeeej
-.q.qq.q..qqq.qqqq.qqqqqqqq.qq.qqq.qqqqq.qqqqqqqq....dddd.dd.d.ddd.d.ddd..lsl.lml
-.g.ggggg.i.o.ooooo.i.q.qqq.i.d.dd...............ddddddd.dddd.ddd.dddd.dddd.dddd.
-jrjrrrrrrrrrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-pp.qqqq.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
-p.aaaaa..aaaa.aaaaaa...........................................................p
-plblmmmlmmmmmlmmmlmmlmmmmlmmmmmlllllllllllllllllllllllllllllllllllllllllfffffflp
-p.qqqq.qq..ppiiiiiiii..d.dd.d..................................................p
-p.d.qqqqqqqqq.qqqq.qqqqqqq..ddddd.ddd.dddddddd.dd.dddddd.......................p
-p..............................................................................p
-p.p.qqqqqqqqq.qqqq.qqqqqqq..ddddd.ddd.ddd.ddddddd..............................p
-p..............................................................................p
-ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.d.dd.dddd.pp
-ii.aaaaa.aaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-i..............................................................................i
-ii.dddd.p.ccccccccc.cccc.ccccccc........................iiiiiiiiiii.ddd.dd.dd.ii
-................................................................................
-jjkkkkjjrjjjjjjjjjjrjjjjjjjjjlssssslllllljlsllllllljlssslllllljlslllllljjjjjjjjj
+mbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+.uu.v.vv.v..vvv.vvvv.vvvvvvvv.vv.vvv.vvvvv.vv.uu.hhhh.hh.h.hhh.h.hhh.urxrursruu.
+nu.j.jjjjj.l.t.ttttt.l.v.vvv.l.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.un
+.upwpwwwwwwwwwppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppu.
+.uuu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+.uu.eeeee..eeee.eeeeee.......................................................uu.
+.uurfrsssrsssssrsssrssrssssrsssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrriiiiiiruu.
+.uu.vvvv.vv..uullllllll..h.hh.h..............................................uu.
+.uu.h.vvvvvvvvv.vvvv.vvvvvvv..hhhhh.hhh.hhhhhhhh.hh.hhhhhh...................uu.
+.uu..........................................................................uu.
+.uu.u.vvvvvvvvv.vvvv.vvvvvvv..hhhhh.hhh.hhh.hhhhhhh..........................uu.
+.uu..........................................................................uu.
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.h.hh.hhhh.uuu.
+.ull.eeeee.eee.lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllu.
+.ul..........................................................................lu.
+.ul..........................................................................lu.
+.ul..........................................................................lu.
+.ul..........................................................................lu.
+.ul..........................................................................lu.
+.ull.hhhh.u.ggggggggg.gggg.ggggggg........................lllllll.hhh.hh.hh.llu.
+.u............................................................................u.
+.uppqqqqppwppppppppppwppppppppprxxxxxrrrrrrprxrrrrrrrprxxxrrrrrrprxrrrrrrpppppu.
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndncccnmmmmmmmmmmmmm
 
-a blue bold
-b blue on surface
-c bold
-d dim
-e dim on panel
-f dim on surface
-g green
-h ink on yellow bold
-i line
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o red bold
-p yellow
-q yellow bold
-r yellow on panel bold
-s yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on surface
+g bold
+h dim
+i dim on surface
+j green
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t red bold
+u yellow
+v yellow bold
+w yellow on panel bold
+x yellow on surface bold

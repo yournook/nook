@@ -12,13 +12,13 @@ aabjjjjjjjjjjjjjjjjjjjjjjjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabkkkkkkkkkkkkkkkkkkkkkkkbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aablllllllllllllllllllllllbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabmmmmmmmmmmmmmmmmmmmmmmmbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
-anbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbna
-aobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbboa
-aobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbboa
-aobbbbbbbbbbbbbbbbbbbbbbbbbbbpppppppppppppppppppppppppppbboa
-aobbbbbbbbbbbbbbbbbbbbbbbbbbbpppppppppppppppppppppppppppbboa
-aobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbboa
-aobbpppppppppppppppppbooooooooooobbbbbbbbbbbbbbbbbbbbbbbbboa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbnnnnnnnnnnnnnnnnnbaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -49,9 +49,5 @@ l click: help Some(Agents)
   wheel: help Some(Talking)
 m click: help Some(Keys)
   wheel: help Some(Talking)
-n click: help None; selects Some(Note)
-  wheel: help Some(Talking)
-o click: help None; selects Some(Text)
-  wheel: help Some(Talking)
-p click: bottom Done { text: "Opening the page in the browser.", since: None }; asks for ["Open"]
+n click: bottom Done { text: "Opening the page in the browser.", since: None }; asks for ["Open"]
   wheel: help Some(Talking)

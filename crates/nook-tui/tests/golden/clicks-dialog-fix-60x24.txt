@@ -12,28 +12,26 @@ aa........................................................aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
-ab........................................................ba
-ab..ccccccccccc.dddddddd.eeeeeeee.ffffffffffffffff........ba
-ag........................................................ga
-agggggggggggggggggggggggggggggggggggggggggggggggggggggggggga
-agggggggggggggggggggggggggggggggggggggggggggggggggggggggggga
-agggggggggggggggggggggggggggggggggggggggggggggggggggggggggga
-agggggggggggggggggggggggggggggggggggggggggggggggggggggggggga
+aa........................................................aa
+aa..bbbbbbbbbbb.cccccccc.dddddddd.eeeeeeeeeeeeeeee........aa
+aa........................................................aa
+aaaffffffffffffffffffffffffffffffffffffffffffffffffffffffaaa
+aaaffffffffffffffffffffffffffffffffffffffffffffffffffffffaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: form None
   wheel: 
-b click: form None; selects Some(Note)
+b click: asks for ["Do"]; row 15 ┃│ Asking the daemon…                                   │┃ [┃│Asking the daemon…│┃]
   wheel: 
-c click: asks for ["Do"]; row 15 │ │ Asking the daemon…                                   │ │ [│Asking the daemon…│]
-  wheel: 
-d click: asks for ["Agents"]; cursor (5, 10); row 3 ✗╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮ [✗╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮]; row 4 ╭─│ Gate did not pass: test                              │─╮ [╭─│Gate did not pass: test│─╮]
-  wheel: row 15 │ │  enter fix   e edit   i talk   f run as asked        │ │ [│ enter fix eeditif│]
-e click: bottom Message("Starting a conversation about task 21."); form None; asks for ["Talk"]; selects Some(Note)
-  wheel: row 15 │ │  enter fix   e edit   i talk   f run as asked        │ │ [│ enter fix eitalkf│]
-f click: form Some(Act(Retry, TaskId(21))); asks for ["Agents"]; cursor (5, 9); row 1 1╭─ Retry task 21? ───────────────────────────────── ✕ ─╮✕ [1╭─ Retry task 21? ───────────────────────────────── ✕ ─╮✕]; row 2 ✓│ Task number 21                                       │ [│Task number 21│]
-  wheel: row 15 │ │  enter fix   e edit   i talk   f run as asked        │ │ [│ enter fix eifrun as asked│]
-g click: form None; selects Some(Text)
+c click: asks for ["Agents"]; cursor (5, 10); row 3 ┃╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮┃ [┃╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮┃]; row 4 ┃│ Gate did not pass: test                              │┃ [┃│Gate did not pass: test│┃]
+  wheel: row 15 ┃│  enter fix   e edit   i talk   f run as asked        │┃ [┃│ enter fix eeditif│┃]
+d click: bottom Message("Starting a conversation about task 21."); form None; asks for ["Talk"]; selects Some(Note)
+  wheel: row 15 ┃│  enter fix   e edit   i talk   f run as asked        │┃ [┃│ enter fix eitalkf│┃]
+e click: form Some(Act(Retry, TaskId(21))); asks for ["Agents"]; cursor (5, 9); row 1 ┏╭─ Retry task 21? ───────────────────────────────── ✕ ─╮┓ [┏╭─ Retry task 21? ───────────────────────────────── ✕ ─╮┓]; row 2 ┃│ Task number 21                                       │┃ [┃│Task number 21│┃]
+  wheel: row 15 ┃│  enter fix   e edit   i talk   f run as asked        │┃ [┃│ enter fix eifrun as asked│┃]
+f click: form None; selects Some(Text)
   wheel: 

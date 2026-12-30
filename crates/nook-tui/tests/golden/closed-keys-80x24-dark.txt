@@ -1,64 +1,70 @@
  app                                                 6 need you  4 of 4 running
- closed  3 tasks                                                          ?   ✕
- Their worktrees are gone. A dropped task can run again from its branch.
-
- ▌- 9  Try another HTML sanitizer        dropped  superseded by task 18      1d
-  - 8  Cache the rendered Markdown       dropped  measured it, not worth th… 2d
-  - 7  Add a health check for the worker cleaned  removed the worktree and … 3d
-
-
-
-╭─ what you can do here ───────────────────────────────────────────────────╮
-│ task 9                              go                                   │
-│  enter     open                      q         back to the board         │
-│  t         resume the conversation   n         new task                  │
-│  T         retry in a new one        /         find a task               │
-│  o         what was asked            :         type a command            │
-│ move                                 ?         what it all means         │
-│  j k       task                      ctrl+c x2 leave nook                │
-│  gg G      first, last task                                              │
-│  ctrl+d/u  by half of the list                                           │
-│                                                                          │
-│  press a key, or ↑ ↓ and enter    esc  close                             │
-╰──────────────────────────────────────────────────────────────────────────╯
-  space more   q close   enter open   t resume   T retry       j k move  / find
+ ┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ ┃ Their worktrees are gone. A dropped task can run again from its branch.    ┃
+ ┃                                                                            ┃
+ ┃ ▌- 9  Try another HTML sanitizer      dropped  superseded by task 18    1d ┃
+ ┃  - 8  Cache the rendered Markdown     dropped  measured it, not worth … 2d ┃
+ ┃  - 7  Add a health check for the wor… cleaned  removed the worktree an… 3d ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+╭─ what you can do here ───────────────────────────────────────────────────╮  ┃
+│ task 9                              go                                   │  ┃
+│  enter     open                      q         back to the board         │  ┃
+│  t         resume the conversation   n         new task                  │  ┃
+│  T         retry in a new one        /         find a task               │  ┃
+│  o         what was asked            :         type a command            │  ┃
+│ move                                 ?         what it all means         │  ┃
+│  j k       task                      ctrl+c x2 leave nook                │  ┃
+│  gg G      first, last task                                              │  ┃
+│  ctrl+d/u  by half of the list                                           │  ┃
+│                                                                          │  ┃
+│  press a key, or ↑ ↓ and enter    esc  close                             │d ┃
+╰──────────────────────────────────────────────────────────────────────────╯━━┛
+  space more   enter open   a approve   r reject   i talk…   n new
 --- looks
-ghhhggggggggggggggggggggggggggggggggggggggggggggggggkfkffffkfffkgdgddgdgdddddddg
-.aaaaaa..a.aaaaa.........................................................ini.iji
-.ccccc.ccccccccc.ccc.ccccc.c.ccccccc.cccc.ccc.ccc.ccccc.cccc.ccc.ccccccc........
-................................................................................
-ieeieiijjjijjjjjjjijjjjijjjjjjjjjiiiiiiiieeeeeeeiieeeeeeeeeeieeieeeeieeiiiiiieei
-..c.c....................................ccccccc..cccccccc.ccc.ccc.ccccc.ccc.cc.
-..c.c....................................ccccccc..ccccccc.ccc.cccccccc.ccc.c.cc.
-................................................................................
-................................................................................
-................................................................................
-llgmmmmgmmmgmmmgmmgmmmmgllllllllllllllllllllllllllllllllllllllllllllllllllll....
-lgbbbbgbggggggggggggggggggggggggggggggbbgggggggggggggggggggggggggggggggggggl....
-lginnnnniiiiijjjjiiiiiiiiiiiiiiiiiiiiggmgggggggggggggggggggggggggggggggggggl....
-lggmgggggggggggggggggggggggggggggggggggmgggggggggggggggggggggggggggggggggggl....
-lggmgggggggggggggggggggggggggggggggggggmgggggggggggggggggggggggggggggggggggl....
-lggmgggggggggggggggggggggggggggggggggggmgggggggggggggggggggggggggggggggggggl....
-lgbbbbgggggggggggggggggggggggggggggggggmgggggggggggggggggggggggggggggggggggl....
-lggmgmgggggggddddggggggggggggggggggggggmmmmmmgmmgggggggggggggggggggggggggggl....
-lggmmgmggggggddddddgddddgddddggggggggggggggggggggggggggggggggggggggggggggggl....
-lggmmmmmmmmggddgddddgddgdddgddddgggggggggggggggggggggggggggggggggggggggggggl....
-lggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggl....
-lggdddddgdgddddgddgdgdgdddgdddddggggdddggdddddgggggggggggggggggggggggggggggl....
-llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll....
-ginnnnniiiiiiginiiiiiiiginnnnniiiiiiginiiiiiiiiginiiiiiiiggggggdgdgddddggdgddddg
+lbbbllllllllllllllllllllllllllllllllllllllllllllllllnanaaaanaaanlklkklklkkkkkkkl
+.ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeptpepqpee.
+me.hhhhh.hhhhhhhhh.hhh.hhhhh.h.hhhhhhh.hhhh.hhh.hhh.hhhhh.hhhh.hhh.hhhhhhh....em
+.e............................................................................e.
+.epjjpjppqqqpqqqqqqqpqqqqpqqqqqqqqqppppppjjjjjjjppjjjjjjjjjjpjjpjjjjpjjppppjjpe.
+.e..h.h..................................hhhhhhh..hhhhhhhh.hhh.hhh.hhhhh.h.hh.e.
+.e..h.h..................................hhhhhhh..hhhhhhh.hhh.hhhhhhhh.hhh.hh.e.
+.e............................................................................e.
+.e............................................................................e.
+.e............................................................................e.
+rrossssosssosssossossssorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr..e.
+roggggogooooooooooooooooooooooooooooooggooooooooooooooooooooooooooooooooooor..e.
+roptttttpppppqqqqppppppppppppppppppppoosooooooooooooooooooooooooooooooooooor..e.
+roosooooooooooooooooooooooooooooooooooosooooooooooooooooooooooooooooooooooor..e.
+roosooooooooooooooooooooooooooooooooooosooooooooooooooooooooooooooooooooooor..e.
+roosooooooooooooooooooooooooooooooooooosooooooooooooooooooooooooooooooooooor..e.
+roggggooooooooooooooooooooooooooooooooosooooooooooooooooooooooooooooooooooor..e.
+roososoooooooiiiioooooooooooooooooooooossssssossooooooooooooooooooooooooooor..e.
+roossosooooooiiiiiioiiiioiiiioooooooooooooooooooooooooooooooooooooooooooooor..e.
+roossssssssooiioiiiioiioiiioiiiiooooooooooooooooooooooooooooooooooooooooooor..e.
+roooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooor..e.
+rooiiiiioioiiiioiioioioiiioiiiiiooooiiiooiiiiiooooooooooooooooooooooooooooorioe.
+rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrreee.
+lmdddddmccccmlmdddddmccccmlmdmcccccccmlmdmccccccmlmdmcccccmlmdmcccmlllllllllllll
 
-a blue bold
-b blue on panel bold
-c dim
-d dim on panel
-e dim on surface
-f ink on yellow bold
-g on panel
-h on panel bold
-i on surface
-j on surface bold
-k on yellow
-l yellow on panel
-m yellow on panel bold
-n yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue
+f blue bold
+g blue on panel bold
+h dim
+i dim on panel
+j dim on surface
+k hover on #1c1c2b
+l on #1c1c2b
+m on #252536
+n on #6b635b
+o on panel
+p on surface
+q on surface bold
+r yellow on panel
+s yellow on panel bold
+t yellow on surface bold

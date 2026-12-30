@@ -1,66 +1,66 @@
  a╭─ Resume task 21? ──────────────────────────────── ✕ ─╮g
- 1│ Task number 21                                       │✕
- ✓│                                                      │
- ✗│ What the agent changed so far is kept.               │
-╭─│ The branch nook/11 cannot be pushed, because the     │─╮
-│ │ repository has no remote that git may push to; add   │ │
-│ │ one with `git remote add origin <url>`, or choose    │ │
-│ │ one with `git config remote.pushDefault <name>`, log │ │
-│ │ in with `gh auth login` if it is on GitHub, and then │ │
-│ │ open this dialog again                               │ │
-│ │                                                      │ │
-│ │  Keep the old name                                   │ │
-╰─│                                                      │─╯
-╭─│                                                      │─╮
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │ agent   …                                            │ │
-│ │                                                      │ │
-╰─│                                                      │─╯
-  │  enter try again   esc cancel   ctrl+j new line      │
+ ┏│ Task number 21                                       │┓
+ ┃│                                                      │┃
+ ┃│ What the agent changed so far is kept.               │┃
+ ┃│ The branch nook/11 cannot be pushed, because the     │┃
+ ┃│ repository has no remote that git may push to; add   │┃
+ ┃│ one with `git remote add origin <url>`, or choose    │┃
+ ┃│ one with `git config remote.pushDefault <name>`, log │┃
+ ┃│ in with `gh auth login` if it is on GitHub, and then │┃
+ ┃│ open this dialog again                               │┃
+ ┃│                                                      │┃
+ ┃│  Keep the old name                                   │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│ agent   …                                            │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┗│  enter try again   esc cancel   ctrl+j new line      │┛
   ╰──────────────────────────────────────────────────────╯
 --- looks
-ijaaibbbbbbibbbbibbbiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaklkaaci
-.naijjjjijjjjjjijjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiialk
-.daiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-ioaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiaii
-mmaioooiooooooioooooooiooooooiooioooooooioooooooioooiiiiiamm
-m.aiooooooooooioooiooiooooooiooooioooioooiooooioooioooiiia.m
-m.aioooiooooiooooiooooooioooiooooooioooooooiooiooooooiiiia.m
-m.aioooiooooiooooiooooooiooooooooooooooooooiooooooooioooia.m
-mkaiooiooooioooiooooiooooooiooiooiooiooioooooooioooiooooiakm
-mkaiooooiooooiooooooioooooiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiakm
-m.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.m
-m.aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia.m
-mmaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiamm
-ffaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiaff
-fhaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiahf
-fhaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiahf
-f.aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia.f
-f.aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia.f
-f.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
-f.aiccccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
-f.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
-ffaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiaff
-..aigeeeeegeeegeeeeegikpppkkkkkkkkiiccccccicccicccciiiiiia..
-iiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaii
+gabbjccccccjccccjcccjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbblmlbbeg
+.nbjkkkkjkkkkkkjkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+hnbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbnh
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjooojoooooojooooooojoooooojoojooooooojooooooojooojjjjjbn.
+.nbjoooooooooojooojoojoooooojoooojooojooojoooojooojooojjjbn.
+.nbjooojoooojoooojoooooojooojoooooojooooooojoojoooooojjjjbn.
+.nbjooojoooojoooojoooooojoooooooooooooooooojoooooooojooojbn.
+.nbjoojoooojooojoooojoooooojoojoojoojoojooooooojooojoooojbn.
+.nbjoooojoooojoooooojooooojjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjdddddjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjifffffifffifffffijlppplllllllljjddddddjdddjddddjjjjjjbn.
+ghbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbgg
 
-a blue on panel
-b blue on panel bold
-c dim on panel
-d green
-e ink on blue bold
-f line
-g on blue
-h on note
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m red
-n red bold
+a #5b5e73 on #1c1c2b bold
+b blue on panel
+c blue on panel bold
+d dim on panel
+e hover on #1c1c2b
+f ink on blue bold
+g on #1c1c2b
+h on #252536
+i on blue
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n red
 o red on panel bold
 p yellow on surface bold

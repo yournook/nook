@@ -1428,11 +1428,11 @@ fn who_types_reads_and_clicks_the_keys_in_use_that_need_a_ctrl_g_first() {
     set(&mut app, "[keys.talk]\ndecided = \"y\"\nfinish = \"w\"");
     type_keys(&mut app, "i");
     let row = screen(&mut app, LARGE);
-    assert!(row.contains(" ctrl+g y it is decided"), "{row}");
+    assert!(row.contains(" ctrl+g y it is decided "), "{row}");
     press(&mut app, control('g'));
     type_keys(&mut app, "yi");
     let row = screen(&mut app, LARGE);
-    assert!(row.contains(" ctrl+g w end talk, run gates"), "{row}");
+    assert!(row.contains(" ctrl+g w end talk, run gates "), "{row}");
 
     // In a conversation, `enter` is of the program, whatever opens it.
     let mut lead = beside(Window::Lead);

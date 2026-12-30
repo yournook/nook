@@ -1,91 +1,102 @@
  app                                                                                         1 need you  0 of 4 running
- 1 of 1  Delete accounts never confirmed                                                     task 12 · #47 · 1m   ?   ✕
- ✓ agent ─ ✓ gates ─ - you ─ ? PR                                                    f lets the agent do it another way
- ? undecided  PR #40 was closed without a merge
-╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ────────────────────────────────────────────────────╮
-│ asked  from GitHub                         │ │ the pull request was closed without a merge                           │
-│   #47 Delete accounts that were n…  claude │ │ Task number 12                                                        │
-│ look at  ━━  1 of 1                        │ │ closed, nook/12 into main                                             │
-│ ▸ the pull request was closed without a m… │ │ closes issue #47                                                      │
-│   pull request #40                         │ │                                                                       │
-│ more                                       │ │ checks on GitHub  none                                                │
-│   logs                                     │ │ review            none yet                                            │
-│                                            │ │                                                                       │
-│                                            │ │ https://github.com/yournook/app/pull/40                               │
-│                                            │ │ pushed  c0de                                                          │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ──────────────────────────────────────────╯
-  then  f Fix   or   i Talk to the agent    p Open a pull request    O Open on GitHub
-
-
-  space more   q close   o task   D drop                                       j k reason  ctrl+d ctrl+u scroll  / find
+                     │
+  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · #47 · 1m ━ ? ━ ✕ ━┓ 0
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                          f lets the agent do it another way ┃──
+▌ 1 ┃ ? undecided  PR #40 was closed without a merge                                                               ┃
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃
+    ┃│ asked  from GitHub                         │ │ the pull request was closed without a merge                 │┃
+    ┃│   #47 Delete accounts that were n…  claude │ │ Task number 12                                              │┃
+    ┃│ look at  ━━  1 of 1                        │ │ closed, nook/12 into main                                   │┃
+    ┃│ ▸ the pull request was closed without a m… │ │ closes issue #47                                            │┃
+    ┃│   pull request #40                         │ │                                                             │┃
+    ┃│ more                                       │ │ checks on GitHub  none                                      │┃
+    ┃│   logs                                     │ │ review            none yet                                  │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │ https://github.com/yournook/app/pull/40                     │┃
+    ┃│                                            │ │ pushed  c0de                                                │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃
+    ┃  then  f Fix   or   i Talk to the agent    p Open a pull request    O Open on GitHub                         ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃  space more   q close   o task   D drop                             j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   f fix   i talk…   p pull request   n new
 --- looks
-klllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkogoggggogggokdkddkdkdddddddk
-.q.qq.q..qqqqqq.qqqqqqqq.qqqqq.qqqqqqqqq.....................................................cccc.cc.c.ccc.c.cc..mum.mnm
-.e.eeeee.h.e.eeeee.h.c.ccc.h.q.qq....................................................c.cccc.ccc.ccccc.cc.cc.ccccccc.ccc.
-kskssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
-pp.qqqq.pppppppppppppppppppppppppppppppppppppp.hh.aaaa.aaaaaaa.aaa.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-p.aaaaa..aaaa.aaaaaa.........................p.hjrrrjrrrrjrrrrrrrjrrrjrrrrrrjrrrrrrrjrjrrrrrjjjjjjjjjjjjjjjjjjjjjjjjjjjh
-p.....................................cccccc.p.h.......................................................................h
-p.qqqq.qq..pp..c.cc.c........................p.h.ppppppp.ppppppp.pppp.pppp.............................................h
-pmtmuuumuuuumuuuuuuumuuumuuuuuumuuuuuuumumuump.h.......................................................................h
-pmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmp.h.......................................................................h
-p.aaaa.......................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.ccccccccccccccccccccccccccccccccccccccc...............................h
-p............................................p.h.cccccc..cccc..........................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-p............................................p.h.......................................................................h
-pppppppppppppppppppppppppppppppppppppppppppppp.hh.ccc.cccccc.cc..bbbb..q.....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-..bbbb.ififffi..cc..mummmmmmmmmmmmmmmmmmm..mummmmmmmmmmmmmmmmmmmmm..mummmmmmmmmmmmmmmm..................................
-........................................................................................................................
-........................................................................................................................
-kmuuuuummmmmmkmummmmmmmkmummmmmmkmummmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkdkdkddddddkkddddddkddddddkddddddkkdkddddk
+sfffssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaausosoososooooooos
+.....................b..................................................................................................
+..eeAA.B.BB.B..BBBBBB.BBBBBBBB.BBBBB.BBBBBBBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.kkkk.kk.k.kkk.k.kk.AyFyAyzyAA.d..
+....A.m.mmmmm.r.m.mmmmm.r.k.kkk.r.B.BB..........................................k.kkkk.kkk.kkkkk.kk.kk.kkkkkkk.kkk.Acc..
+ptptAxDxDDDDDDDDDxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxA....
+pttuAAA.BBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.rr.iiii.iiiiiii.iii.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA....
+....AA.iiiii..iiii.iiiiii.........................A.rwCCCwCCCCwCCCCCCCwCCCwCCCCCCwCCCCCCCwCwCCCCCwwwwwwwwwwwwwwwwwrA....
+....AA.....................................kkkkkk.A.r.............................................................rA....
+....AA.BBBB.BB..AA..k.kk.k........................A.r.AAAAAAA.AAAAAAA.AAAA.AAAA...................................rA....
+....AAyEyFFFyFFFFyFFFFFFFyFFFyFFFFFFyFFFFFFFyFyFFyA.r.............................................................rA....
+....AAyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyA.r.............................................................rA....
+....AA.iiii.......................................A.r.............................................................rA....
+....AA............................................A.r.............................................................rA....
+....AA............................................A.r.............................................................rA....
+....AA............................................A.r.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.....................rA....
+....AA............................................A.r.kkkkkk..kkkk................................................rA....
+....AA............................................A.r.............................................................rA....
+....AA............................................A.r.............................................................rA....
+....AA............................................A.r.............................................................rA....
+....AA............................................A.r.............................................................rA....
+....AA............................................A.r.............................................................rA....
+....AA............................................A.r.............................................................rA....
+....AA............................................A.r.............................................................rA....
+....AA............................................A.r.............................................................rA....
+....AA............................................A.r.............................................................rA....
+....AA............................................A.r.............................................................rA....
+....AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.rr.kkk.kkkkkk.kk..jjjj..B.....rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA....
+....A..jjjj.vqvqqqv..kk..yFyyyyyyyyyyyyyyyyyyy..yFyyyyyyyyyyyyyyyyyyyyy..yFyyyyyyyyyyyyyyyy........................A....
+....A..............................................................................................................A....
+....A..............................................................................................................A....
+....AxyFFFFFyyyyyyxyFyyyyyyyxyFyyyyyyxyFyyyyyyxxxxxxxxxxxxxxxxxxxxxxxxxxxxlxlxllllllxxllllllxllllllxllllllxxlxllllxA....
+....AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA....
+..n.nnn.n.nnnnnnn....b..................................................................................................
+sthhhhhtggggtsthhhhhtggggtsthtgggtsthtgggggtsthtggggtgggggggtsthtgggtsssssssssssssssssssssssssssssssssssssssssssssssssss
 
-a blue bold
-b bold
-c dim
-d dim on panel
-e green
-f ink on blue bold
-g ink on yellow bold
-h line
-i on blue
-j on note
-k on panel
-l on panel bold
-m on surface
-n on surface bold
-o on yellow
-p yellow
-q yellow bold
-r yellow on note bold
-s yellow on panel bold
-t yellow on surface
-u yellow on surface bold
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #6b635b on #252536 bold
+i blue bold
+j bold
+k dim
+l dim on panel
+m green
+n hover
+o hover on #1c1c2b
+p hover on #252536
+q ink on blue bold
+r line
+s on #1c1c2b
+t on #252536
+u on #6b635b
+v on blue
+w on note
+x on panel
+y on surface
+z on surface bold
+A yellow
+B yellow bold
+C yellow on note bold
+D yellow on panel bold
+E yellow on surface
+F yellow on surface bold

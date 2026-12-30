@@ -10,8 +10,6 @@ The first limit is that of 5 hours, and the second that of a week.
 
 From 80% on, or if the agent says so, a limit has `!` in front and stands out. Below 100 columns, only one limit is there: the one that Claude Code marks, or the one of which you have used the most of Codex. The usage stays in its place whichever task is chosen. If there is not enough room for all buttons, the last ones are left out, and `space` lists them all. While you type after `/` or `:`, the field has the whole row. If you [hide the keys in that row](settings.md#without-the-row-of-keys), a message is there in place of the usage too.
 
-While a task, a conversation, a lead, or the list of closed tasks is open, the usage is at the right of the row above the keys. A message takes its place there.
-
 `claude  -` says that Nook asks Claude Code but has no numbers: there was no answer yet, the first try failed, the last numbers are too old, or every limit has started again since. Without numbers of Codex, the row says nothing about it, and [the dialog](#all-limits) says why.
 
 If a later try fails, for example because the computer is busy, the last numbers stay until they are 30 minutes old. They look the same on the board. After that they could be far from the truth, and they go.

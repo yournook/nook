@@ -1,92 +1,104 @@
  app                                                                                         7 need you  4 of 4 running
- 5 of 7  Use the new logger in the mailer                                                          task 11 · 5h   ?   ✕
- ✓ agent ─ ✓ gates ─ ? you ─ · PR                                                       approve goes on, talk goes back
- ? undecided  1 reason, all looked at
-╭─ task ─────────────────────────────────────╮ ╭─ note of the agent ───────────────────────────────────────────────────╮
-│ asked                                      │ │ The agent wrote this, and it can be wrong.                            │
-│   Use the new logger in the mailer  claude │ │ A retry can hang in the mailer                                        │
-│ look at  ━━  1 of 1                        │ │                                                                       │
-│ ▸ note left                                │ │ If the server closes the connection while send() waits, the loop in   │
-│   A retry can hang in the mailer           │ │ src/mailer.rs never ends. I did not change it, because the task is    │
-│ gates                                      │ │ about the logger. It needs an issue of its own.                       │
-│   ✓ test                              2.3s │ │                                                                       │
-│ commits  1                                 │ │                                                                       │
-│   ccccccc Use the new logger               │ │                                                                       │
-│ changes  1 file                            │ │                                                                       │
-│   src/mailer.rs                     +12 -5 │ │                                                                       │
-│ more                                       │ │                                                                       │
-│   what the agent said, logs                │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-│                                            │ │                                                                       │
-╰────────────────────────────────────────────╯ ╰─ all looked at  then  a approve ──────────────────────────────────────╯
-  then  a Approve   or   i Talk to the agent    r Reject
-
-
-  space more   q close   tab next   t resume   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find
+                     │
+  Pr┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
+▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃d
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ note of the agent ─────────────────────────────────────────╮┃…
+    ┃│ asked                                      │ │ The agent wrote this, and it can be wrong.                  │┃d
+    ┃│   Use the new logger in the mailer  claude │ │ A retry can hang in the mailer                              │┃
+    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ note left                                │ │ If the server closes the connection while send() waits, the │┃
+    ┃│   A retry can hang in the mailer           │ │ loop in src/mailer.rs never ends. I did not change it,      │┃
+    ┃│ gates                                      │ │ because the task is about the logger. It needs an issue of  │┃
+    ┃│   ✓ test                              2.3s │ │ its own.                                                    │┃
+    ┃│ commits  1                                 │ │                                                             │┃
+    ┃│   ccccccc Use the new logger               │ │                                                             │┃
+    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
+    ┃│ more                                       │ │                                                             │┃
+    ┃│   what the agent said, logs                │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  a approve ────────────────────────────╯┃
+    ┃  then  a Approve   or   i Talk to the agent    r Reject                                                      ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃  space more   q close   tab next   t resume   o task   D drop       j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   a approve   i talk…   r reject   n new
 --- looks
-lmmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllphphhhhphhhpldlddldldddddddl
-.r.rr.r..rrr.rrr.rrr.rrrrrr.rr.rrr.rrrrrr..........................................................cccc.cc.c.cc..nvn.non
-.e.eeeee.i.e.eeeee.i.r.rrr.i.c.cc.......................................................ccccccc.cccc.ccc.cccc.cccc.cccc.
-ltltttttttttllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-qq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.ii.aaaa.aa.aaa.aaaaa.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-q.aaaaa......................................q.iksssksssssksssssksssssksssksskssskssksssssskkkkkkkkkkkkkkkkkkkkkkkkkkkki
-q.....................................cccccc.q.i.......................................................................i
-q.rrrr.rr..qq..c.cc.c........................q.i.......................................................................i
-qnunvvvvnvvvvnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq.i.......................................................................i
-qnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnq.i.......................................................................i
-q.aaaaa......................................q.i.......................................................................i
-q...f...................................cccc.q.i.......................................................................i
-q.aaaaaaa..a.................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q.aaaaaaa..a.aaaa............................q.i.......................................................................i
-q.....................................ccc.cc.q.i.......................................................................i
-q.aaaa.......................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-q............................................q.i.......................................................................i
-qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.ii.ccc.cccccc.cc..bbbb..r.........iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-..bbbb.jgjgggggggj..cc..nvnnnnnnnnnnnnnnnnnnn..nvnnnnnnnn...............................................................
-........................................................................................................................
-........................................................................................................................
-lnvvvvvnnnnnnlnvnnnnnnnlnvvvnnnnnnlnvnnnnnnnnlnvnnnnnnlnvnnnnnnlllllllllllllllldldlddddddllddddddlddddddlddddddlldlddddl
+uggguuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuwawaaaawaaawuquqququqqqqqqqu
+.....................b..................................................................................................
+..eeCC.D.DD.D..DDD.DDD.DDD.DDDDDD.DD.DDD.DDDDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.llll.ll.l.ll.CAHACABACC.d..
+....C.n.nnnnn.t.n.nnnnn.t.D.DDD.t.l.ll.............................................lllllll.llll.lll.llll.llll.llll.Ccc..
+rvrvCzFzFFFFFFFFFzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzCp...
+rvvwCCC.DDDD.CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.tt.jjjj.jj.jjj.jjjjj.ttttttttttttttttttttttttttttttttttttttttttCf...
+....CC.jjjjj......................................C.tyEEEyEEEEEyEEEEEyEEEEEyEEEyEEyEEEyEEyEEEEEEyyyyyyyyyyyyyyyyyytCp...
+....CC.....................................llllll.C.t.............................................................tC....
+....CC.DDDD.DD..CC..l.ll.l........................C.t.............................................................tC....
+....CCAGAHHHHAHHHHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC.t.............................................................tC....
+....CCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC.t.............................................................tC....
+....CC.jjjjj......................................C.t.............................................................tC....
+....CC...o...................................llll.C.t.............................................................tC....
+....CC.jjjjjjj..j.................................C.t.............................................................tC....
+....CC............................................C.t.............................................................tC....
+....CC.jjjjjjj..j.jjjj............................C.t.............................................................tC....
+....CC.....................................lll.ll.C.t.............................................................tC....
+....CC.jjjj.......................................C.t.............................................................tC....
+....CC............................................C.t.............................................................tC....
+....CC............................................C.t.............................................................tC....
+....CC............................................C.t.............................................................tC....
+....CC............................................C.t.............................................................tC....
+....CC............................................C.t.............................................................tC....
+....CC............................................C.t.............................................................tC....
+....CC............................................C.t.............................................................tC....
+....CC............................................C.t.............................................................tC....
+....CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.tt.lll.llllll.ll..kkkk..D.........tttttttttttttttttttttttttttttC....
+....C..kkkk.xsxsssssssx..ll..AHAAAAAAAAAAAAAAAAAAA..AHAAAAAAAA.....................................................C....
+....C..............................................................................................................C....
+....C..............................................................................................................C....
+....CzAHHHHHAAAAAAzAHAAAAAAAzAHHHAAAAAAzAHAAAAAAAAzAHAAAAAAzAHAAAAAAzzzzzzmzmzmmmmmmzzmmmmmmzmmmmmmzmmmmmmzzmzmmmmzC....
+....CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC....
+..p.ppp.p.ppppppp....b..................................................................................................
+uviiiiivhhhhvuviiiiivhhhhvuvivhhhhhhhvuvivhhhhhvuvivhhhhhhvuvivhhhvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
 
-a blue bold
-b bold
-c dim
-d dim on panel
-e green
-f green bold
-g ink on green bold
-h ink on yellow bold
-i line
-j on green
-k on note
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q yellow
-r yellow bold
-s yellow on note bold
-t yellow on panel bold
-u yellow on surface
-v yellow on surface bold
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73
+g #5b5e73 on #1c1c2b bold
+h #5b5e73 on #252536
+i #6b635b on #252536 bold
+j blue bold
+k bold
+l dim
+m dim on panel
+n green
+o green bold
+p hover
+q hover on #1c1c2b
+r hover on #252536
+s ink on green bold
+t line
+u on #1c1c2b
+v on #252536
+w on #6b635b
+x on green
+y on note
+z on panel
+A on surface
+B on surface bold
+C yellow
+D yellow bold
+E yellow on note bold
+F yellow on panel bold
+G yellow on surface
+H yellow on surface bold

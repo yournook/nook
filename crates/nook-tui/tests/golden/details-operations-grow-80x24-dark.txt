@@ -1,66 +1,70 @@
  app                                          nothing needs you  1 of 4 running
- ⠋  Task number 11                                         task 11 · 5m   ?   ✕
- ⠋ agent ─ · gates ─ · you ─ · PR                               next: the gates
- ⠋ working  the agent works
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Fix it                                                              claude │
-│ what the agent did  0 refused, 60 others                                     │
-│ ▸ every operation                                                         60 │
-│ logs                                                                         │
-│   setup                                                                      │
-│   agent                                                                      │
-╰──────────────────────────────────────────────────────────────────────────────╯
-╭─ every operation ────────────────────────────────────────────────────────────╮
-│ The agent said this before each operation. Nook cannot see what a script     │
-│ does that the agent started.                                                 │
-│ ✗ command   git push origin HEAD                                             │
-│   read      src/part_57.rs                                                   │
-│   edit      src/part_58.rs                                                   │
-│   command   cargo test --workspace 2>&1 | tail -40                           │
-│   web       https://docs.rs/tracing                                          │
-╰──────────────────────────────────────────────────────────────── 56-60 of 60 ─╯
-
-  space more   q close   s stop   o task         j k move  ctrl+d ctrl+u scroll
+ ┏━ ⠋  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓
+ ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
+ ┃ ⠋ working  the agent works                                                 ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Fix it                                                          claude │┃
+ ┃│ what the agent did  0 refused, 60 others                                 │┃
+ ┃│ ▸ every operation                                                     60 │┃
+ ┃│ logs                                                                     │┃
+ ┃│   setup                                                                  │┃
+ ┃│   agent                                                                  │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╭─ every operation ────────────────────────────────────────────────────────╮┃
+ ┃│ The agent said this before each operation. Nook cannot see what a script │┃
+ ┃│ does that the agent started.                                             │┃
+ ┃│   edit      src/part_58.rs                                               │┃
+ ┃│   command   cargo test --workspace 2>&1 | tail -40                       │┃
+ ┃│   web       https://docs.rs/tracing                                      │┃
+ ┃╰──────────────────────────────────────────────────────────── 58-60 of 60 ─╯┃
+ ┃                                                                            ┃
+ ┃  space more   q close   s stop   o task     j k move  ctrl+d ctrl+u scroll ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   i talk…   s stop   n new
 --- looks
-jkkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjfffffffjfffffjfffjjfjffjfjfffffffj
-.b..bbbb.bbbbbb.bb.........................................eeee.ee.e.ee..lpl.lml
-.b.bbbbb.h.e.eeeee.h.e.eee.h.e.ee...............................eeeee.eee.eeeee.
-jcjcccccccjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-aa.bbbb.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-a.bbbbb........................................................................a
-a.......................................................................eeeeee.a
-a.bbbb.bbb.bbbbb.bbb..b.bbbbbbbb.bb.bbbbbb.....................................a
-aldlmmmmmlmmmmmmmmmlllllllllllllllllllllllllllllllllllllllllllllllllllllllllggla
-a.bbbb.........................................................................a
-a..............................................................................a
-a..............................................................................a
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-hh.bbbbb.bbbbbbbbb.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-hioooioooooiooooiooooiooooooiooooiooooooooooiooooiooooooioooiooooioiooooooiiiiih
-hiooooiooooioooioooooiooooooooiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiih
-h.n.nnnnnnn...nnn.nnnn.nnnnnn.nnnn.............................................h
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-h..............................................................................h
-hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.eeeee.ee.ee.hh
-................................................................................
-jlppppplllllljlpllllllljlplllllljlplllllljjjjjjjjfjfjffffjjffffffjffffffjffffffj
+maaammmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkkkkkkkmkkkkkmkkkmmkmkkmkmkkkkkkkm
+.dd.e..eeee.eeeeee.ee.ddddddddddddddddddddddddddddddddd.hhhh.hh.h.hh.dqtqdqrqdd.
+nd.e.eeeee.l.h.hhhhh.l.h.hhh.l.h.hh...........................hhhhh.hhh.hhhhh.dn
+.dpfpfffffffppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppd.
+.ddd.eeee.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.
+.dd.eeeee....................................................................dd.
+.dd...................................................................hhhhhh.dd.
+.dd.eeee.eee.eeeee.eee..e.eeeeeeee.ee.eeeeee.................................dd.
+.ddqgqrrrrrqrrrrrrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqjjqdd.
+.dd.eeee.....................................................................dd.
+.dd..........................................................................dd.
+.dd..........................................................................dd.
+.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.
+.dll.eeeee.eeeeeeeee.llllllllllllllllllllllllllllllllllllllllllllllllllllllllld.
+.dlosssosssssossssossssossssssossssossssssssssossssossssssosssossssosossssssold.
+.dlossssossssosssosssssossssssssooooooooooooooooooooooooooooooooooooooooooooold.
+.dl..........................................................................ld.
+.dl..........................................................................ld.
+.dl..........................................................................ld.
+.dlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.hhhhh.hh.hh.lld.
+.d............................................................................d.
+.dpqtttttqqqqqqpqtqqqqqqqpqtqqqqqqpqtqqqqqqppppipipiiiippiiiiiipiiiiiipiiiiiipd.
+.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.
+mncccccnbbbbnmncccccnbbbbnmncnbbbbbnmncnbbbbnmncnbbbnmmmmmmmmmmmmmmmmmmmmmmmmmmm
 
-a blue
-b blue bold
-c blue on panel bold
-d blue on surface
-e dim
-f dim on panel
-g dim on surface
-h line
-i on note
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n red
-o yellow on note bold
-p yellow on surface bold
+a #5b5e73 on #1c1c2b bold
+b #5b5e73 on #252536
+c #6b635b on #252536 bold
+d blue
+e blue bold
+f blue on panel bold
+g blue on surface
+h dim
+i dim on panel
+j dim on surface
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on note
+p on panel
+q on surface
+r on surface bold
+s yellow on note bold
+t yellow on surface bold

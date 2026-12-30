@@ -1,66 +1,66 @@
  a╭─ Retry task 21? ───────────────────────────────── ✕ ─╮g
- 1│ Task number 21                                       │✕
- ✓│                                                      │
- ✗│ What the agent changed so far is kept.               │
-╭─│ A new conversation starts, so it remembers nothing.  │─╮
-│ │ It gets what you asked before, then what you write.  │ │
-│ │ An empty field gives it the first prompt, or what no │ │
-│ │ agent got yet.                                       │ │
-│ │  Try again                                           │ │
-│ │                                                      │ │
-│ │                                                      │ │
-│ │                                                      │ │
-╰─│                                                      │─╯
-╭─│                                                      │─╮
-│ │                                                      │ │
-│ │ agent    claude   codex   tests                      │ │
-│ │                                                      │ │
-│ │ the task was changed by another client while this di │ │
-│ │ alog was open, so nothing was done; close it with es │ │
-│ │ c, look at the task again in its details, and then d │ │
-│ │ ecide whether you still want to do this, because the │ │
-╰─│  answer may be another one                           │─╯
-  │  enter retry   esc cancel   ctrl+j new line  tab ne… │
+ ┏│ Task number 21                                       │┓
+ ┃│                                                      │┃
+ ┃│ What the agent changed so far is kept.               │┃
+ ┃│ A new conversation starts, so it remembers nothing.  │┃
+ ┃│ It gets what you asked before, then what you write.  │┃
+ ┃│ An empty field gives it the first prompt, or what no │┃
+ ┃│ agent got yet.                                       │┃
+ ┃│  Try again                                           │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│                                                      │┃
+ ┃│ agent    claude   codex   tests                      │┃
+ ┃│                                                      │┃
+ ┃│ the task was changed by another client while this di │┃
+ ┃│ alog was open, so nothing was done; close it with es │┃
+ ┃│ c, look at the task again in its details, and then d │┃
+ ┃│ ecide whether you still want to do this, because the │┃
+ ┃│  answer may be another one                           │┃
+ ┗│  enter retry   esc cancel   ctrl+j new line  tab ne… │┛
   ╰──────────────────────────────────────────────────────╯
 --- looks
-ijaaibbbbbibbbbibbbiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaklkaaci
-.naijjjjijjjjjjijjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiialk
-.daiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
-ioaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiaii
-mmaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiamm
-m.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.m
-m.aiccicccccicccccicccccicciccciccccciccccccciccicccciccia.m
-m.aicccccicccicccciiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.m
-mkaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiakm
-mkaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiakm
-m.aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia.m
-m.aikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkia.m
-mmaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiamm
-ffaikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiaff
-fhaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiahf
-fhaiiiiiiiiigeeeeeegikkkkkkkikkkkkkkiiiiiiiiiiiiiiiiiiiiiahf
-f.aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia.f
-f.aioooiooooioooioooooooiooioooooooiooooooioooooiooooiooia.f
-f.aiooooioooioooooiooioooooooioooioooooioooooiooiooooiooia.f
-f.aiooiooooiooioooiooooioooooiooioooiooooooooioooiooooioia.f
-f.aioooooioooooooioooioooooiooooiooiooioooooioooooooioooia.f
-ffaiiooooooioooiooioooooooioooiiiiiiiiiiiiiiiiiiiiiiiiiiiaff
-..aigeeeeegeeeeegikpppkkkkkkkkiiccccccicccicccciicccicccia..
-iiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaii
+gabbjcccccjccccjcccjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbblmlbbeg
+.nbjkkkkjkkkkkkjkkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+hnbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbnh
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjddjdddddjdddddjdddddjddjdddjdddddjdddddddjddjddddjddjbn.
+.nbjdddddjdddjddddjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjlllllllllllllllllllllllllllllllllllllllllllllllllllljbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjjjjjjjjjiffffffijllllllljllllllljjjjjjjjjjjjjjjjjjjjjbn.
+.nbjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjooojoooojooojooooooojoojooooooojoooooojooooojoooojoojbn.
+.nbjoooojooojooooojoojooooooojooojooooojooooojoojoooojoojbn.
+.nbjoojoooojoojooojoooojooooojoojooojoooooooojooojoooojojbn.
+.nbjooooojooooooojooojooooojoooojoojoojooooojooooooojooojbn.
+.nbjjoooooojooojoojooooooojooojjjjjjjjjjjjjjjjjjjjjjjjjjjbn.
+.nbjifffffifffffijlppplllllllljjddddddjdddjddddjjdddjdddjbn.
+ghbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbgg
 
-a blue on panel
-b blue on panel bold
-c dim on panel
-d green
-e ink on blue bold
-f line
-g on blue
-h on note
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m red
-n red bold
+a #5b5e73 on #1c1c2b bold
+b blue on panel
+c blue on panel bold
+d dim on panel
+e hover on #1c1c2b
+f ink on blue bold
+g on #1c1c2b
+h on #252536
+i on blue
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n red
 o red on panel bold
 p yellow on surface bold

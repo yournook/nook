@@ -1,70 +1,75 @@
  app                                                 3 need you  4 of 4 running
- ⠋  Replace the hand-written date parser                   task 19 · 2m   ?   ✕
- ✓ agent ─ ⠋ gates ─ · you ─ · PR               next: you, if anything is found
- ⠋ the gates run  gate 3 of 4: test                              tab next task
-╭─ task ───────────────────────────────────────────────────────────────────────╮
-│ asked                                                                        │
-│   Replace the hand-written date parser                                claude │
-│ gates                                                                        │
-│   ✓ format                                                              2.3s │
-│   ✓ lint                                                                2.3s │
-│ ▸ ⠋ test                                                              1m 20s │
-│   · mutants                                                                  │
-╰─────────────────────────────────────────────────────────────────── ↓ 6 more ─╯
-╭─ log of test, standard output ───────────────────────────────────────────────╮
-│ the output in /logs/check-3.stdout                                           │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-╰──────────────────────────────────────────────────────────────────────────────╯
-
-  space more   q close   tab next   s stop   e stderr   o task         j k move
+ ┏━ ⠋  Replace the hand-written date parser ━━━━━━━━━━━ task 19 · 2m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR           next: you, if anything is found ┃
+ ┃ ⠋ the gates run  gate 3 of 4: test                          tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│   Replace the hand-written date parser                            claude │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✓ format                                                          2.3s │┃
+ ┃│   ✓ lint                                                            2.3s │┃
+ ┃│ ▸ ⠋ test                                                          1m 20s │┃
+ ┃│   · mutants                                                              │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 6 more ─╯┃
+ ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
+ ┃│ the output in /logs/check-3.stdout                                       │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space more   q close   tab next   s stop   e stderr   o task     j k move ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space more   enter open   i talk…   s stop   n new
 --- looks
-opppoooooooooooooooooooooooooooooooooooooooooooooooosmsmmmmsmmmsoioiioioiiiiiiio
-.e..eeeeeee.eee.eeeeeeeeeeee.eeee.eeeeee...................gggg.gg.g.gg..qtq.qrq
-.k.kkkkk.n.a.aaaaa.n.g.ggg.n.g.gg...............ggggg.gggg.gg.gggggggg.gg.ggggg.
-ofofffofffffofffooooooooooooooooooooooooooooooooooooooooooooooooqtttqqqqqqqqqqqo
-dd.eeee.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-d.aaaaa........................................................................d
-d.......................................................................gggggg.d
-d.aaaaa........................................................................d
-d...l.....................................................................gggg.d
-d...l.....................................................................gggg.d
-dqbqcqrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqjjqjjjqd
-d...h.ggggggg..................................................................d
-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.g.g.gggg.dd
-nn.aaa.aa.aaaaa.aaaaaaaa.aaaaaa.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-n..............................................................................n
-n..............................................................................n
-n..............................................................................n
-n..............................................................................n
-n..............................................................................n
-n..............................................................................n
-n..............................................................................n
-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
-................................................................................
-oqtttttqqqqqqoqtqqqqqqqoqtttqqqqqqoqtqqqqqqoqtqqqqqqqqoqtqqqqqqooooooooioioiiiio
+sbbbssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaausqsqqsqsqqqqqqqs
+.hh.i..iiiiiii.iii.iiiiiiiiiiii.iiii.iiiiii.hhhhhhhhhhh.kkkk.kk.k.kk.hwywhwxwhh.
+.h.o.ooooo.r.e.eeeee.r.k.kkk.r.k.kk...........kkkkk.kkkk.kk.kkkkkkkk.kk.kkkkk.h.
+.hvjvjjjvjjjjjvjjjvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvwyyywwwwwwwwwwwvh.
+.hhh.iiii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+.hh.eeeee....................................................................hh.
+thh...................................................................kkkkkk.hht
+.hh.eeeee....................................................................hh.
+.hh...p.................................................................kkkk.hh.
+.hh...p.................................................................kkkk.hh.
+.hhwfwgwxxxxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwnnwnnnwhh.
+.hh...l.kkkkkkk..............................................................hh.
+.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.k.k.kkkk.hhh.
+.hrr.eee.ee.eeeee.eeeeeeee.eeeeee.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrh.
+.hr..........................................................................rh.
+.hr..........................................................................rh.
+.hr..........................................................................rh.
+.hr..........................................................................rh.
+.hr..........................................................................rh.
+.hrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrh.
+.h............................................................................h.
+.hvwyyyyywwwwwwvwywwwwwwwvwyyywwwwwwvwywwwwwwvwywwwwwwwwvwywwwwwwvvvvmvmvmmmmvh.
+.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+stdddddtcccctstdddddtcccctstdtccccctstdtcccctstdtccctsssssssssssssssssssssssssss
 
-a blue bold
-b blue on surface
-c blue on surface bold
-d cyan
-e cyan bold
-f cyan on panel bold
-g dim
-h dim bold
-i dim on panel
-j dim on surface
-k green
-l green bold
-m ink on yellow bold
-n line
-o on panel
-p on panel bold
-q on surface
-r on surface bold
-s on yellow
-t yellow on surface bold
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on surface
+g blue on surface bold
+h cyan
+i cyan bold
+j cyan on panel bold
+k dim
+l dim bold
+m dim on panel
+n dim on surface
+o green
+p green bold
+q hover on #1c1c2b
+r line
+s on #1c1c2b
+t on #252536
+u on #6b635b
+v on panel
+w on surface
+x on surface bold
+y yellow on surface bold

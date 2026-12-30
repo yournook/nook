@@ -838,60 +838,6 @@ fn a_key_and_a_click_open_it_and_each_way_out_leaves_the_board_as_it_was() {
     }
 }
 
-/// Everything that is open in place of the board, with its name.
-fn windows(size: (u16, u16)) -> Vec<(&'static str, App)> {
-    let (overview, results) = several_signals();
-    let mut details = app(Scheme::Dark, vec![overview]);
-    render(&mut details, size.0, size.1);
-    open(&mut details, results, &named);
-    let mut closed = app(Scheme::Dark, like_the_design_with_pull_requests());
-    press_keys(&mut closed, "v");
-    vec![
-        ("a task", details),
-        (
-            "a conversation",
-            talking_like_the_design(Scheme::Dark, size),
-        ),
-        ("a lead", lead_like_the_design(Scheme::Dark, size)),
-        ("the closed tasks", closed),
-    ]
-}
-
-#[test]
-fn it_stays_above_the_keys_while_something_is_open_in_place_of_the_board() {
-    const SAID: &str = "claude  5% 3h41m   49% 1d8h";
-    let size = (120, 34);
-    for (name, mut app) in windows(size) {
-        app.usage = Some(usage([5, 49]));
-        let [keys, above] = rows(&mut app, size);
-        assert!(above.ends_with(SAID), "{name}: {above:?}");
-        assert!(!keys.contains(SAID), "{name}: {keys:?}");
-
-        app.bottom = Bottom::Message("Something was said.".to_owned());
-        assert_eq!(rows(&mut app, size), [&*keys, "Something was said."]);
-        assert_eq!(app.hits.button(KeyCode::Char('u')), None, "{name}");
-        app.bottom = Bottom::Keys;
-
-        render(&mut app, size.0, size.1);
-        let at = place(&app);
-        click(&mut app, (at.x, at.y));
-        assert!(app.shows_usage, "{name}");
-        press_keys(&mut app, "q");
-        assert!(!app.shows_usage, "{name}");
-        assert_eq!(rows(&mut app, size), [keys, above], "{name}");
-    }
-}
-
-/// How much of a list is out of view keeps a place beside it.
-#[test]
-fn it_is_not_over_what_a_window_says_in_the_same_row() {
-    let mut app = app(Scheme::Dark, like_the_design_with_pull_requests());
-    app.usage = Some(usage([5, 49]));
-    press_keys(&mut app, "v");
-    let [_, above] = rows(&mut app, (120, 8));
-    assert!(above.contains(" more  claude  5%"), "{above:?}");
-}
-
 #[test]
 fn it_opens_beside_the_list_of_projects_also_while_that_has_the_keys() {
     let size = (118, 34);

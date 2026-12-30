@@ -1,94 +1,106 @@
  app                                                                                         3 need you  3 of 4 running
- ✓  Task number 18                                                                                task 18 · 12m   ?   ✕
- ✓ agent ─ ✗ gates ─ ✓ you ─ · PR                                                                  next: a pull request
- ✓ ready  approved by you: The tests were wrong                                                          tab next task
-╭─ task ─────────────────────────────────────╮ ╭─ what was asked ──────────────────────────────────────────────────────╮
-│ asked                                      │ │ Task number 18                                                        │
-│ ▸ Task number 18                    claude │ │ with a second line                                                    │
-│ why it needed you                          │ │                                                                       │
-│ ● protected file changed  The tests are p… │ │                                                                       │
-│   tests/login.rs                           │ │                                                                       │
-│ ● high risk  Signing in                    │ │                                                                       │
-│   …ver/src/authentication/session/login.rs │ │                                                                       │
-│ ● gate not passed  lint: exit code 1       │ │                                                                       │
-│   lint                                     │ │                                                                       │
-│ ● no gate  The task has no gate            │ │                                                                       │
-│ risk  high                                 │ │                                                                       │
-│   Signing in                          high │ │                                                                       │
-│   Pictures are seen by users        medium │ │                                                                       │
-│ gates                                      │ │                                                                       │
-│   ✓ test                              2.3s │ │                                                                       │
-│   ✗ lint  exit code 1                 2.3s │ │                                                                       │
-│ commits  2                                 │ │                                                                       │
-│   ccccccc Add the rate limit               │ │                                                                       │
-│   ccccccc Fix the test                     │ │                                                                       │
-│ changes  3 files                           │ │                                                                       │
-│   …authentication/session/login.rs  +41 -3 │ │                                                                       │
-│   assets/logo.png                   binary │ │                                                                       │
-│   tests/login.rs                    +1 -20 │ │                                                                       │
-│ more                                       │ │                                                                       │
-│   decision, logs                           │ │                                                                       │
-╰────────────────────────────────────────────╯ ╰───────────────────────────────────────────────────────────────────────╯
-  p Open a pull request    i Talk to the agent
-
-  space more   q close   tab next   t resume   o task   D drop                   j k move  ctrl+d ctrl+u scroll  / find
+                     │
+  Pr┏━ ✓  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ agent ─ ✗ gates ─ ✓ you ─ · PR                                                        next: a pull request ┃──
+▌ 1 ┃ ✓ ready  approved by you: The tests were wrong                                                tab next task  ┃m ┓
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃  ┃
+    ┃│ asked                                      │ │ Task number 18                                              │┃… ┛
+    ┃│ ▸ Task number 18                    claude │ │ with a second line                                          │┃
+    ┃│ why it needed you                          │ │                                                             │┃h
+    ┃│ ● protected file changed  The tests are p… │ │                                                             │┃
+    ┃│   tests/login.rs                           │ │                                                             │┃
+    ┃│ ● high risk  Signing in                    │ │                                                             │┃
+    ┃│   …ver/src/authentication/session/login.rs │ │                                                             │┃
+    ┃│ ● gate not passed  lint: exit code 1       │ │                                                             │┃
+    ┃│   lint                                     │ │                                                             │┃
+    ┃│ ● no gate  The task has no gate            │ │                                                             │┃
+    ┃│ risk  high                                 │ │                                                             │┃
+    ┃│   Signing in                          high │ │                                                             │┃
+    ┃│   Pictures are seen by users        medium │ │                                                             │┃
+    ┃│ gates                                      │ │                                                             │┃
+    ┃│   ✓ test                              2.3s │ │                                                             │┃
+    ┃│   ✗ lint  exit code 1                 2.3s │ │                                                             │┃
+    ┃│ commits  2                                 │ │                                                             │┃
+    ┃│   ccccccc Add the rate limit               │ │                                                             │┃
+    ┃│   ccccccc Fix the test                     │ │                                                             │┃
+    ┃│ changes  3 files                           │ │                                                             │┃
+    ┃│   …authentication/session/login.rs  +41 -3 │ │                                                             │┃
+    ┃╰───────────────────────────────── ↓ 4 more ─╯ ╰─────────────────────────────────────────────────────────────╯┃
+    ┃  p Open a pull request    i Talk to the agent                                                                ┃
+    ┃                                                                                                              ┃
+    ┃  space more   q close   tab next   t resume   o task   D drop         j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + add a project    │
+  space more   enter open   p pull request   i talk…   n new
 --- looks
-opppooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooskskkkkskkksododdododddddddo
-.g..gggg.gggggg.gg................................................................................cccc.cc.c.ccc..qxq.qrq
-.f.fffff.l.u.uuuuu.l.f.fff.l.c.cc..................................................................ccccc.c.cccc.ccccccc.
-ohohhhhhooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooqxxxqqqqqqqqqqqo
-ff.gggg.ffffffffffffffffffffffffffffffffffffff.ll.aaaa.aaa.aaaaa.lllllllllllllllllllllllllllllllllllllllllllllllllllllll
-f.aaaaa......................................f.l.......................................................................l
-fqbqrrrrqrrrrrrqrrqqqqqqqqqqqqqqqqqqqqeeeeeeqf.l.......................................................................l
-f.www.ww.wwwwww.www..........................f.l.......................................................................l
-f.v.wwwwwwwww.wwww.wwwwwww..ccc.ccccc.ccc.cc.f.l.......................................................................l
-f............................................f.l.......................................................................l
-f.v.wwww.wwww..ccccccc.cc....................f.l.......................................................................l
-f............................................f.l.......................................................................l
-f.v.wwww.www.wwwwww..ccccc.cccc.cccc.c.......f.l.......................................................................l
-f............................................f.l.......................................................................l
-f.v.ww.wwww..ccc.cccc.ccc.cc.cccc............f.l.......................................................................l
-f.aaaa..aaaa.................................f.l.......................................................................l
-f.......................................cccc.f.l.......................................................................l
-f.....................................cccccc.f.l.......................................................................l
-f.aaaaa......................................f.l.......................................................................l
-f...g...................................cccc.f.l.......................................................................l
-f...u.tttt..tttt.tttt.t.................cccc.f.l.......................................................................l
-f.aaaaaaa..a.................................f.l.......................................................................l
-f............................................f.l.......................................................................l
-f............................................f.l.......................................................................l
-f.aaaaaaa..a.aaaaa...........................f.l.......................................................................l
-f.....................................ccc.cc.f.l.......................................................................l
-f.....................................cccccc.f.l.......................................................................l
-f.....................................cc.ccc.f.l.......................................................................l
-f.aaaa.......................................f.l.......................................................................l
-f............................................f.l.......................................................................l
-ffffffffffffffffffffffffffffffffffffffffffffff.lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
-.mimiiiimimiiiimiiiiiiim..njnjjjjnjjnjjjnjjjjjn.........................................................................
-........................................................................................................................
-oqxxxxxqqqqqqoqxqqqqqqqoqxxxqqqqqqoqxqqqqqqqqoqxqqqqqqoqxqqqqqqoooooooooooooooooodododdddooddddddoddddddoddddddoododdddo
+xgggxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxzazaaaazaaazxsxssxsxsssssssx
+.....................b..................................................................................................
+..ffoo.p..pppp.pppppp.pp.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.llll.ll.l.lll.oDJDoDEDoo.d..
+....o.o.ooooo.w.G.GGGGG.w.o.ooo.w.l.ll........................................................lllll.l.llll.lllllll.occ..
+tytyoCqCqqqqqCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCDJJJDDDDDDDDDDDCotye.
+tyyzooo.pppp.oooooooooooooooooooooooooooooooooooooo.ww.jjjj.jjj.jjjjj.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwoyye.
+....oo.jjjjj......................................o.w.............................................................wotye.
+....ooDkDEEEEDEEEEEEDEEDDDDDDDDDDDDDDDDDDDDnnnnnnDo.w.............................................................wo....
+....oo.III.II.IIIIII.III..........................o.w.............................................................wor...
+....oo.H.IIIIIIIII.IIII.IIIIIII..lll.lllll.lll.ll.o.w.............................................................wo....
+....oo............................................o.w.............................................................wo....
+....oo.H.IIII.IIII..lllllll.ll....................o.w.............................................................wo....
+....oo............................................o.w.............................................................wo....
+....oo.H.IIII.III.IIIIII..lllll.llll.llll.l.......o.w.............................................................wo....
+....oo............................................o.w.............................................................wo....
+....oo.H.II.IIII..lll.llll.lll.ll.llll............o.w.............................................................wo....
+....oo.jjjj..jjjj.................................o.w.............................................................wo....
+....oo.......................................llll.o.w.............................................................wo....
+....oo.....................................llllll.o.w.............................................................wo....
+....oo.jjjjj......................................o.w.............................................................wo....
+....oo...p...................................llll.o.w.............................................................wo....
+....oo...G.FFFF..FFFF.FFFF.F.................llll.o.w.............................................................wo....
+....oo.jjjjjjj..j.................................o.w.............................................................wo....
+....oo............................................o.w.............................................................wo....
+....oo............................................o.w.............................................................wo....
+....oo.jjjjjjj..j.jjjjj...........................o.w.............................................................wo....
+....oo.....................................lll.ll.o.w.............................................................wo....
+....ooooooooooooooooooooooooooooooooooo.l.l.llll.oo.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwo....
+....o.AuAuuuuAuAuuuuAuuuuuuuA..BvBvvvvBvvBvvvBvvvvvB...............................................................o....
+....o..............................................................................................................o....
+....oCDJJJJJDDDDDDCDJDDDDDDDCDJJJDDDDDDCDJDDDDDDDDCDJDDDDDDCDJDDDDDDCCCCCCCCmCmCmmmmCCmmmmmmCmmmmmmCmmmmmmCCmCmmmmCo....
+....oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo....
+..r.rrr.r.rrrrrrr....b..................................................................................................
+xyiiiiiyhhhhyxyiiiiiyhhhhyxyiyhhhhyhhhhhhhyxyiyhhhhhyxyiyhhhyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
-a blue bold
-b blue on surface
-c dim
-d dim on panel
-e dim on surface
-f green
-g green bold
-h green on panel bold
-i ink on green bold
-j ink on mauve bold
-k ink on yellow bold
-l line
-m on green
-n on mauve
-o on panel
-p on panel bold
-q on surface
-r on surface bold
-s on yellow
-t red
-u red bold
-v yellow
-w yellow bold
-x yellow on surface bold
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #4e6356 on #252536
+f #5b4e74 bold
+g #5b5e73 on #1c1c2b bold
+h #5b5e73 on #252536
+i #6b635b on #252536 bold
+j blue bold
+k blue on surface
+l dim
+m dim on panel
+n dim on surface
+o green
+p green bold
+q green on panel bold
+r hover
+s hover on #1c1c2b
+t hover on #252536
+u ink on green bold
+v ink on mauve bold
+w line
+x on #1c1c2b
+y on #252536
+z on #6b635b
+A on green
+B on mauve
+C on panel
+D on surface
+E on surface bold
+F red
+G red bold
+H yellow
+I yellow bold
+J yellow on surface bold

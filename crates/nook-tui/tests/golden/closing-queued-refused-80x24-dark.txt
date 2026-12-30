@@ -24,28 +24,28 @@
   space keys   enter open   i talk…   D drop   C change   E edit   n new
 --- looks
 jbbbbjcccjkekddddkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhhhjhhhhhhhj
-.rr.s.ss.s..ssssss.ssssssss.sssss.sssssssss.rrrrrrrrrrr.gggg.gg.g.gg.rovoroporr.
-kr.g.ggggg.i.g.ggggg.i.s.sss.i.g.gg.........gggggg.ggg.gggg.ggggggg.gg.gggggg.rk
-.rmtmtttttmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmr.
-.rrr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
-.rr.fffff..ffff.ffffff.......................................................rr.
-.rr...qqq.............................................................gggggg.rr.
-.rr.ssss.ss..rr..g.gg.g......................................................rr.
-.rrouovvvovvvvovvvvvvvovvvovvvvvvovvvvvvvovovvvvvoooooooooooooooooooooooooooorr.
-.rr.ss.ss.ssssssss...........................................................rr.
-.rr..........................................................................rr.
-.rr.sssss.sssss.sss.ssssss.ssss.sssssss......................................rr.
-.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.g.g.gggg.rrr.
-.rii.fff.ffff.fffffff.fff.ffffff.fffffff.f.fffff.iiiiiiiiiiiiiiiiiiiiiiiiiiiiir.
-.ri..........................................................................ir.
-.ri..........................................................................ir.
-.ri..........................................................................ir.
-.ri..........................................................................ir.
-.ri..........................................................................ir.
-.rii.ggg.gggggg.gg.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiir.
-.r............................................................................r.
-.rmmnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmovvvvvoooooomovooooooommmmmmmmmmmr.
-.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
+.qq.r.rr.r..rrrrrr.rrrrrrrr.rrrrr.rrrrrrrrr.qqqqqqqqqqq.gggg.gg.g.gg.qouoqopoqq.
+kq.g.ggggg.i.g.ggggg.i.r.rrr.i.g.gg.........gggggg.ggg.gggg.ggggggg.gg.gggggg.qk
+.qmsmsssssmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmq.
+.qqq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
+.qq.fffff..ffff.ffffff.......................................................qq.
+.qq...................................................................gggggg.qq.
+.qq.rrrr.rr..qq..g.gg.g......................................................qq.
+.qqotouuuouuuuouuuuuuuouuuouuuuuuouuuuuuuououuuuuooooooooooooooooooooooooooooqq.
+.qq.rr.rr.rrrrrrrr...........................................................qq.
+.qq..........................................................................qq.
+.qq.rrrrr.rrrrr.rrr.rrrrrr.rrrr.rrrrrrr......................................qq.
+.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.g.g.gggg.qqq.
+.qii.fff.ffff.fffffff.fff.ffffff.fffffff.f.fffff.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiq.
+.qi..........................................................................iq.
+.qi..........................................................................iq.
+.qi..........................................................................iq.
+.qi..........................................................................iq.
+.qi..........................................................................iq.
+.qii.ggg.gggggg.gg.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiq.
+.q............................................................................q.
+.qmmnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmouuuuuoooooomouooooooommmmmmmmmmmq.
+.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.
 jkeeeeekddddkjkeeeeekddddkjkekdddddkjkekddddkjkekddddddkjkekddddkjkekdddkjjjjjjj
 
 a #191927 on #6b635b bold
@@ -64,9 +64,8 @@ m on panel
 n on panel bold
 o on surface
 p on surface bold
-q underlined
-r yellow
-s yellow bold
-t yellow on panel bold
-u yellow on surface
-v yellow on surface bold
+q yellow
+r yellow bold
+s yellow on panel bold
+t yellow on surface
+u yellow on surface bold

@@ -303,10 +303,6 @@ impl App {
                 let name = format!("{name} on GitHub");
                 entries.push(acts(keys, KeyAction::Page, name));
             }
-            if let Some(number) = self.current_number() {
-                let name = format!("show {}", number.name());
-                entries.push(acts(keys, KeyAction::Number, name));
-            }
             entries.extend(self.what_is_left_of(overview));
             if !entries.is_empty() {
                 all.push(Section {
@@ -314,12 +310,6 @@ impl App {
                     entries,
                 });
             }
-        }
-        if let Some(talk) = self.chosen_talk() {
-            all.push(Section {
-                title: format!("conversation {}", talk.number),
-                entries: vec![acts(keys, KeyAction::Open, "read it")],
-            });
         }
         for (title, entries) in [("move", self.moves_here()), ("go", self.ways())] {
             if !entries.is_empty() {
@@ -388,7 +378,7 @@ impl App {
         }
         match &self.details {
             Some(details) => moves_of(details, keys),
-            None if self.chosen().is_none() && self.chosen_talk().is_none() => Vec::new(),
+            None if self.chosen().is_none() => Vec::new(),
             None if self.closed.is_some() => {
                 let mut entries = moves_with(keys, STEPS, "task");
                 entries.extend(moves_with(keys, ENDS, "first, last task"));

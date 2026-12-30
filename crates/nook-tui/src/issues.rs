@@ -31,8 +31,6 @@ pub(crate) enum Way {
     Pick,
     /// From this issue, and the user can change it.
     Issue(Issue),
-    /// The user looks at what a task of each marked issue would be.
-    Review,
 }
 
 /// How far the list of the open issues is.
@@ -62,7 +60,7 @@ pub(crate) struct Picker {
     /// What the user wrote without an issue.
     pub(crate) written: Field,
     /// What the user made of the texts of issues, by their numbers.
-    drafts: BTreeMap<u64, Field>,
+    pub(crate) drafts: BTreeMap<u64, Field>,
 }
 
 impl Picker {
@@ -138,7 +136,7 @@ impl Form {
             Way::Issue(issue) if text.text() != self.first => {
                 self.picker.drafts.insert(issue.number, text);
             }
-            Way::Issue(_) | Way::Pick | Way::Review => {}
+            Way::Issue(_) | Way::Pick => {}
         }
         self.first.clear();
         self.suggest_branch("");
@@ -215,14 +213,9 @@ impl App {
         tasks.map(|overview| overview.id).max()
     }
 
-    /// Goes on with the marked issues, or else with the chosen one: to its text, or to the
-    /// task that it has already. Returns whether the dialog is done.
+    /// Goes on with the chosen issue: to its text, or to the task that it has already. Returns whether the dialog is done.
     pub(crate) fn pick(&mut self, form: &mut Form) -> bool {
         form.error = None;
-        if !form.review.marked.is_empty() {
-            self.show_review(form);
-            return false;
-        }
         if matches!(form.picker.listing, Some(Listing::Failed(_))) {
             // What was missing may be there now.
             self.ask_for_issues(form);

@@ -249,3 +249,18 @@ fn what_to_look_at_and_what_then_is_in_the_details() {
     let sizes = [(120, 25), (120, 26), (80, 25), (80, 26)];
     crate::golden::golden_of("look-at-some-seen", &sizes, |_| six_reasons(Scheme::Dark));
 }
+
+/// The board behind the open details of `app`, which has what was read for them.
+pub(crate) fn behind_the_details(mut app: App) -> App {
+    press_keys(&mut app, "q");
+    app.settle_details();
+    app
+}
+
+/// The board with the task `overview` alone, after an answer about it.
+pub(crate) fn answered(scheme: Scheme, overview: Task, results: Results) -> App {
+    let mut app = app(scheme, vec![overview]);
+    app.settle_details();
+    give_results(&mut app, results);
+    app
+}

@@ -306,3 +306,18 @@ fn a_merged_task_is_in_the_list_with_its_pull_request() {
         assert!(row.ends_with("2d"), "{row}");
     }
 }
+
+#[test]
+fn a_list_with_nothing_in_it_offers_no_key_to_move() {
+    let mut app = app(Scheme::Plain, vec![]);
+    render(&mut app, 120, 34);
+    press_keys(&mut app, "v");
+    let shown = screen(&mut app, (120, 34));
+    assert!(shown.contains("No task is closed yet."), "{shown}");
+
+    press_keys(&mut app, " ");
+    let menu = screen(&mut app, (160, 60));
+
+    assert!(app.is_covered(), "{menu}");
+    assert!(!menu.contains("by half of the list"), "{menu}");
+}

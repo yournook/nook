@@ -5,19 +5,19 @@
   │                                                      │h
  ▌│ find  a word of the title, a label, or a number      │h
   │                                                      │m
-  │ [ ] #63   CSV files show brok… bug                   │h
- W│ [ ] #61   Search ignores acce… bug                   │
-  │ [ ] #60   Send a receipt afte… feature               │s
-  │ [ ] #58   The sidebar jumps w… bug                   │m
-  │ [ ] #57   Support login with … feature               │m
-  │     #55   Crash when the conf… bug           task 14 │m
- Q│     #52   Login has no rate l… security      task 18 │
-  │     #49   Export the customer… feature       task 17 │m
- R│     #47   Delete accounts tha… privacy       task 12 │
+  │ #63   CSV files show broken c… bug                   │h
+ W│ #61   Search ignores accents   bug                   │
+  │ #60   Send a receipt after a … feature               │s
+  │ #58   The sidebar jumps when … bug                   │m
+  │ #57   Support login with a pa… feature               │m
+  │ #55   Crash when the config f… bug           task 14 │m
+ Q│ #52   Login has no rate limit  security      task 18 │
+  │ #49   Export the customer lis… feature       task 17 │m
+ R│ #47   Delete accounts that we… privacy       task 12 │
   │                                                      │h
   │                                                      │d
   │                                                      │
-  │  enter next   ctrl+s mark several   esc cancel   ↑ … │
+  │  enter next   esc cancel   ↑ ↓  choose               │
   ╰──────────────────────────────────────────────────────╯
 
 
@@ -26,23 +26,23 @@
 ommmmopppooooooslsllllslllsohhhohhhhhhhoohohhhhhhoohohhhhhho
 .ttttt.ttt.f................................................
 ..bbocccoccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbbf.
-..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooouuuuuuobf.
+..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooovvvvvvobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 qwbohhhhoqiqiiiiqiiqiiiqiiiiiiqiqiiiiiiqiiqiqiiiiiiqqqqqobiq
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
-..bqrqrqyyyqqqrrrqrrrrrqrrrrqrrrrrqeeeqqqqqqqqqqqqqqqqqqqbf.
-.abooooovvvoooooooooooooooooooooooodddooooooooooooooooooob..
-..booooovvvoooooooooooooooooooooooodddddddooooooooooooooobf.
-..booooovvvoooooooooooooooooooooooodddooooooooooooooooooobf.
-..booooovvvoooooooooooooooooooooooodddddddooooooooooooooobf.
-..booooovvvooohhhhhohhhhohhhohhhhhodddooooooooooohhhhohhobf.
-.gbooooovvvooohhhhhohhhohhohhhhohhoddddddddoooooohhhhohhob..
-..booooovvvooohhhhhhohhhohhhhhhhhhodddddddooooooohhhhohhobf.
-.jbooooovvvooohhhhhhohhhhhhhhohhhhodddddddooooooohhhhohhob..
+..bqxxxqqqrrrqrrrrrqrrrrqrrrrrrqrrqeeeqqqqqqqqqqqqqqqqqqqbf.
+.abouuuoooooooooooooooooooooooooooodddooooooooooooooooooob..
+..bouuuoooooooooooooooooooooooooooodddddddooooooooooooooobf.
+..bouuuoooooooooooooooooooooooooooodddooooooooooooooooooobf.
+..bouuuoooooooooooooooooooooooooooodddddddooooooooooooooobf.
+..bouuuooohhhhhohhhhohhhohhhhhhohhodddooooooooooohhhhohhobf.
+.gbouuuooohhhhhohhhohhohhhhohhhhhooddddddddoooooohhhhohhob..
+..bouuuooohhhhhhohhhohhhhhhhhohhhhodddddddooooooohhhhohhobf.
+.jbouuuooohhhhhhohhhhhhhhohhhhohhhodddddddooooooohhhhohhob..
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooob..
-..bonkkkkknkkkknoqxxxxxxqqqqqqqqqqqqqqoqxxxqqqqqqqqoohohob..
+..bonkkkkknkkkknoqxxxqqqqqqqqoohohoohhhhhhooooooooooooooob..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ............................................................
 ............................................................
@@ -68,8 +68,7 @@ q on surface
 r on surface bold
 s on yellow
 t yellow bold
-u yellow on panel bold
-v yellow on panel underlined
+u yellow on panel
+v yellow on panel bold
 w yellow on surface
 x yellow on surface bold
-y yellow on surface bold | underlined

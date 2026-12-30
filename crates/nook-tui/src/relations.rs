@@ -201,13 +201,12 @@ impl App {
         true
     }
 
-    /// Opens the task, the issue, or the page that the chosen item of the details is about.
+    /// Opens the task or the page that the chosen item of the details is about.
     /// Returns whether it is about one.
     pub(crate) fn follow_item(&mut self) -> bool {
         let item = self.details.as_ref().and_then(Details::current);
         match item.and_then(Item::leads_to) {
             Some(LeadsTo::Task(id)) => self.open_related(id),
-            Some(LeadsTo::Issue(number)) => self.show_number(number),
             Some(LeadsTo::Page(url)) => self.open_if_on_github("the page", url),
             None => return false,
         }

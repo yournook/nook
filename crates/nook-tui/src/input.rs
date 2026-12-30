@@ -9,7 +9,6 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, LeaveKey};
-use crate::closed::Chosen;
 use crate::details::{Details, Pane};
 use crate::field::Typed;
 use crate::form::Purpose;
@@ -34,7 +33,6 @@ pub(crate) const LETTER_HINT: &str = "The keys are English letters. Switch the i
 pub(crate) enum Top {
     Help(Topic),
     Usage,
-    Number,
     /// The issues that wait for a person.
     Agree,
     Form,
@@ -65,17 +63,6 @@ impl App {
             Event::FocusLost => self.notifier.has_focus = Some(false),
             _ => {}
         }
-        let is_nothing = match &event {
-            Event::Key(key) => key.kind == KeyEventKind::Release,
-            Event::Mouse(mouse) => {
-                matches!(mouse.kind, MouseEventKind::Moved | MouseEventKind::Up(_))
-            }
-            Event::Paste(_) => false,
-            Event::FocusGained | Event::FocusLost | Event::Resize(..) => true,
-        };
-        if let Some(closed) = self.closed.as_mut().filter(|_| !is_nothing) {
-            closed.is_untouched = false;
-        }
         if self.ends_selection(&event) || self.sign_in_event(&event) || self.talk_event(&event) {
             return;
         }
@@ -103,7 +90,6 @@ impl App {
         }
         match self.bottom {
             _ if self.shows_usage => Top::Usage,
-            _ if self.number.is_some() => Top::Number,
             _ if self.agree.is_some() => Top::Agree,
             _ if self.form.is_some() => Top::Form,
             _ if self.behind.is_some() => Top::Behind,
@@ -129,7 +115,6 @@ impl App {
             || self.account_dialog.question.is_some()
             || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
         let types = has_field
-            && self.number.is_none()
             && self.new_project.is_none()
             && self.behind.as_ref().is_none_or(|open| open.has_field());
         if !types {
@@ -191,7 +176,6 @@ impl App {
         match top {
             Top::Help(topic) => self.help_key(topic, key),
             Top::Usage => self.usage_key(key),
-            Top::Number => self.number_key(key),
             Top::Agree => self.agree_key(key),
             Top::Form => self.form_key(key),
             Top::Behind => self.behind_key(key),
@@ -313,12 +297,10 @@ impl App {
         }
     }
 
-    /// Finds again what was looked for last, in the details, in a conversation, or among the tasks.
+    /// Finds again what was looked for last, in the details or among the tasks.
     pub(crate) fn find_next(&mut self, forward: bool) {
         if self.details.is_some() {
             self.find_in_text(None, forward);
-        } else if self.kept().is_some() {
-            self.find_in_kept(None, forward);
         } else if let Some(text) = self.search.clone() {
             self.find(&text, forward);
         }
@@ -355,8 +337,6 @@ impl App {
                 }
                 if finds && self.details.is_some() {
                     self.find_in_text(Some(&text), true);
-                } else if finds && self.kept().is_some() {
-                    self.find_in_kept(Some(&text), true);
                 } else if finds {
                     self.find(&text, true);
                     self.search = Some(text);
@@ -420,10 +400,6 @@ impl App {
         if self.top() == Top::Waits {
             self.bottom = Bottom::Keys;
         }
-        if self.number.is_some() {
-            // The field of the dialog behind it cannot be seen.
-            return;
-        }
         if self.shows_usage {
             self.paste_into_question(pasted);
         } else if self.form.is_some() {
@@ -466,7 +442,6 @@ impl App {
 
     /// Does what a click on `place` does.
     fn click(&mut self, place: Option<(Rect, Does)>) {
-        let on = place.as_ref().and_then(|(area, _)| self.card_under(*area));
         let does = place.map_or(Does::Nothing, |(_, does)| does);
         self.digits = None;
         self.look_at_the_board();
@@ -490,12 +465,6 @@ impl App {
             Does::Close => self.close_window(),
             Does::Key(key) => self.key(key),
             Does::Action(action) => self.press(Press::Do(action)),
-            Does::Number(number) => {
-                if let Some(card) = on {
-                    self.turn_to(card.space);
-                }
-                self.show_number(number);
-            }
             Does::OpenProjects => self.give_the_list_the_keys(),
             Does::Show(entry) => {
                 self.show_entry(&entry);
@@ -504,9 +473,8 @@ impl App {
             Does::Fold(group) => self.switch_fold(&group),
             Does::AddProject => self.open_project_form(Change::Add),
             Does::Task(card) if self.chosen_card() == Some(card) => self.open_details(),
-            Does::Task(card) if self.closed.is_some() => self.select_closed(Chosen::Task(card)),
+            Does::Task(card) if self.closed.is_some() => self.select_closed(card),
             Does::Task(card) => self.choose(card),
-            Does::Kept(lead, number) => self.click_kept(Chosen::Talk(lead, number)),
             Does::Item(at) => {
                 if let Some(details) = &mut self.details {
                     details.pane = Pane::List;
@@ -537,8 +505,6 @@ impl App {
             | Does::Method(_)
             | Does::Priority(_)
             | Does::After(_)
-            | Does::Mark(_)
-            | Does::Planned(_)
             | Does::Tab(_)
             | Does::Pick(_)) => self.click_in_form(does),
             Does::Nothing
@@ -549,23 +515,11 @@ impl App {
         }
     }
 
-    /// The card that the number in `area` is on, if it is on one.
-    fn card_under(&self, area: Rect) -> Option<Card> {
-        let from_above = self.hits.places.iter().rev();
-        let mut there = from_above.filter(|(it, _)| it.contains(area.as_position()));
-        let below = there.find(|(_, does)| !matches!(does, Does::Number(_)));
-        match below {
-            Some((_, Does::Task(card))) => Some(*card),
-            _ => None,
-        }
-    }
-
     /// Closes what is open over the board, or only what is on top of that.
     fn close_window(&mut self) {
         match self.top() {
             Top::Help(_) => self.help = None,
             Top::Usage => self.leave_usage(),
-            Top::Number => self.number = None,
             Top::Agree => self.agree = None,
             Top::Menu => self.menu = None,
             Top::Form => self.close_form(),
@@ -575,7 +529,6 @@ impl App {
             Top::Lead => self.leave_lead(),
             _ if self.talk.is_some() => self.leave_talk(),
             _ if self.details.is_some() => self.details = None,
-            _ if self.leave_kept() => {}
             _ => self.closed = None,
         }
     }
@@ -584,7 +537,6 @@ impl App {
     fn open_page_of_window(&mut self) {
         match self.top() {
             Top::Help(topic) => self.read_more(topic),
-            Top::Number => self.open_page_of_number(),
             Top::Agree => self.open_page_of_agreement(),
             _ => {}
         }
@@ -601,7 +553,6 @@ impl App {
         let rows = steps * WHEEL_ROWS;
         match self.top() {
             Top::Help(topic) => return self.help = Some(topic.step(steps)),
-            Top::Number => return self.scroll_number(rows),
             Top::Agree => return self.scroll_agreement(steps),
             // The row stays while a question is about it or a sign-in covers it.
             Top::Usage if self.account_dialog.question.is_some() || self.sign_in.is_some() => {
@@ -612,7 +563,6 @@ impl App {
             Top::Behind => return self.scroll_behind(steps),
             Top::ProjectForm => return self.scroll_project_form(steps),
             Top::NewProject => return self.scroll_new_project(steps),
-            Top::Closed if self.kept().is_some() => return self.scroll_kept(rows),
             _ => {}
         }
         match does {

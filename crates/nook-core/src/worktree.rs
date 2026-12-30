@@ -62,7 +62,6 @@ mod entry;
 pub(crate) mod event;
 mod gone;
 mod inventory;
-pub(crate) mod measure;
 mod prepare;
 pub(crate) mod protocol;
 pub(crate) mod reclaim;

@@ -13,6 +13,7 @@ use crate::event::{StateChanged, Verdict};
 use crate::logging::logged;
 use crate::task_log;
 use crate::transition::Trigger;
+use crate::worktree::reclaim::tests::{IN_THE_WAY, once_out_is_gone};
 
 #[test]
 fn nothing_is_removed_for_a_project_whose_disk_is_away() {
@@ -416,6 +417,23 @@ async fn output_that_nobody_decided_about_stays_and_the_task_says_where() {
         .unwrap();
     assert!(!temporary.exists());
     assert!(place.join("tool/.git/objects").exists());
+}
+
+/// Git sees a difference, so nobody can say that it is not needed, and its place is taken.
+#[tokio::test]
+async fn output_that_cannot_get_back_stays_and_the_task_says_where() {
+    let app = App::that_builds();
+    let task = app.run("pass").await;
+    once_out_is_gone(&task.worktree, "src/file", IN_THE_WAY);
+
+    app.reclaim_all().await;
+
+    let details = app.scheduler.task_details(&app.project, task.id);
+    let [place] = &details.await.unwrap().kept_output[..] else {
+        panic!("it was kept");
+    };
+    assert!(place.join("built").exists());
+    assert!(!task.worktree.join("out/built").exists());
 }
 
 /// The daemon makes a worktree and then records that, so it can be killed in between.

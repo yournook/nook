@@ -1,8 +1,6 @@
-use nook_core::config::OnFail;
 use nook_core::event::CheckStarted;
 use nook_core::protocol::{Response, Snapshot};
 use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
-use nook_core::status::UnfinishedState;
 use nook_core::task::{Task, TaskState};
 
 use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
@@ -12,7 +10,6 @@ use super::column_widths;
 use crate::app::{App, Update};
 use crate::details::Pane;
 use crate::fixtures::*;
-use crate::reader::Results;
 use crate::theme::Scheme;
 use crate::ui::Does;
 
@@ -196,211 +193,7 @@ fn the_chosen_card_has_a_thick_border_and_the_others_a_thin_one() {
     let screen = lines(&mut app, 100, 30).join("\n");
 
     assert_eq!(screen.matches('┏').count(), 1, "{screen}");
-    assert_eq!(
-        screen.matches('╭').count(),
-        1 + 1,
-        "the detail box has one too"
-    );
-}
-
-/// The rows inside the box under the board.
-fn boxed(app: &mut App, width: u16) -> Vec<String> {
-    let rows = lines(app, width, 34);
-    let inside = rows[27..31].iter();
-    inside
-        .map(|row| row.trim_matches(['│', ' ']).to_owned())
-        .collect()
-}
-
-#[test]
-fn the_box_under_the_board_shows_the_reason_until_the_results_were_read() {
-    let mut chosen = task(9, TaskState::Failed, "gate lint failed: exit code 101", 90);
-    chosen.prompt = Some("Add rate limiting\nto the login endpoint".to_owned());
-    let results = checked(results(&chosen), "lint", 101, OnFail::Fail);
-    let mut app = app(Scheme::Plain, vec![chosen]);
-
-    let before = boxed(&mut app, 120);
-    give_results(&mut app, results);
-    let after = boxed(&mut app, 120);
-
-    let (reason, asked) = (
-        "gate lint failed: exit code 101",
-        "Add rate limiting to the login endpoint",
-    );
-    assert_eq!(before, [reason, "", "", asked]);
-    assert_eq!(after[0], format!("look at  ● a gate did not pass {reason}"));
-    assert_eq!(after[1], "");
-    assert!(after[2].starts_with("gates  ✗ lint  "), "{after:?}");
-    assert!(after[2].ends_with("no changes yet"), "{after:?}");
-    assert_eq!(after[3], asked);
-}
-
-#[test]
-fn the_box_shows_the_signals_the_gates_and_how_much_changed() {
-    let (overview, results) = several_signals();
-    let mut app = app(Scheme::Plain, vec![overview]);
-    // The list of projects takes 22 columns, and the box has the rest.
-    render(&mut app, 142, 34);
-    give_results(&mut app, results);
-
-    let [first, second, gates, _] = &boxed(&mut app, 142)[..] else {
-        panic!()
-    };
-
-    assert!(
-        first.starts_with("look at  ● protected file changed tests/login.rs   ● high risk …"),
-        "{first}"
-    );
-    assert!(
-        second.starts_with("● gate not passed lint   ● no gate"),
-        "{second}"
-    );
-    assert!(gates.starts_with("gates  ✓ test  ✗ lint  "), "{gates}");
-    assert!(gates.ends_with("2 commits, 3 files"), "{gates}");
-}
-
-#[test]
-fn signals_and_gates_that_do_not_fit_in_the_box_are_not_lost_without_a_word() {
-    let (overview, mut results) = several_signals();
-    let again = results.details.signals.clone();
-    results.details.signals.extend(again);
-    for number in 0..20 {
-        results = checked(results, &format!("a-gate-{number}"), 0, OnFail::Fail);
-    }
-    let mut app = app(Scheme::Plain, vec![overview]);
-    render(&mut app, 120, 34);
-    give_results(&mut app, results);
-
-    let rows = boxed(&mut app, 100);
-
-    assert!(rows[1].ends_with('…'), "{rows:?}");
-    assert!(rows[2].contains("✗ lint"), "what failed stays: {rows:?}");
-    assert!(rows[2].contains(" more  "), "{rows:?}");
-}
-
-/// The row of the gates in the box of the only task, on a screen without colors that
-/// is `width` columns wide.
-fn gates_in_the_box((overview, results): (Task, Results), width: u16) -> String {
-    let mut app = app(Scheme::Plain, vec![overview]);
-    render(&mut app, width, 34);
-    app.settle_details();
-    give_results(&mut app, results);
-    boxed(&mut app, width).remove(2)
-}
-
-#[test]
-fn the_box_names_the_gates_that_have_not_run_with_marks_of_their_own() {
-    let runs = gates_in_the_box(third_gate_runs(), 120);
-    let all = "gates  ✓ format  ✓ lint  ⠋ test 1m 20s  · mutants  ";
-    assert!(runs.starts_with(all), "{runs}");
-
-    let failed = gates_in_the_box(second_gate_failed(), 120);
-    let all = "gates  ✓ format  ✗ lint  - mutants did not run  - coverage did not run  ";
-    assert!(failed.starts_with(all), "{failed}");
-
-    // One that waits for another task is not one that only has not run yet.
-    let waits = gates_in_the_box(last_gate_waits(None), 120);
-    let all = "gates  ✓ format  ✓ lint  ✓ test  · mutants waits  ";
-    assert!(waits.starts_with(all), "{waits}");
-    assert_eq!(waits.matches("mutants").count(), 1, "{waits}");
-}
-
-#[test]
-fn the_box_shows_only_the_gates_after_the_one_that_runs_as_still_to_come() {
-    // The results are those from before the third gate began.
-    let (overview, results) = third_gate_runs();
-    let gates = ["test", "mutants", "coverage"].map(|name| (name, UnfinishedState::ToCome));
-    let results = unfinished(results, &gates);
-    let runs = gates_in_the_box((overview, results.clone()), 120);
-    let all = "gates  ✓ format  ✓ lint  ⠋ test 1m 20s  · mutants  · coverage  ";
-    assert!(runs.starts_with(all), "{runs}");
-
-    // Between two gates, all of them are still to come.
-    let between = Task {
-        running_check: None,
-        ..third_gate_runs().0
-    };
-    let row = gates_in_the_box((between, results), 120);
-    let all = "gates  ✓ format  ✓ lint  · test  · mutants  · coverage  ";
-    assert!(row.starts_with(all), "{row}");
-}
-
-#[test]
-fn the_box_shows_only_the_gates_of_the_last_run() {
-    let (overview, results) = third_gate_runs();
-    let mut results = unfinished(results, &[("old", UnfinishedState::DidNotRun)]);
-    let old = results.details.unfinished_checks.clone();
-    results.details.runs = 2;
-    let mut results = unfinished(results, &[("new", UnfinishedState::ToCome)]);
-    results.details.unfinished_checks.extend(old);
-    let between = Task {
-        running_check: None,
-        ..overview
-    };
-
-    let row = gates_in_the_box((between, results), 120);
-
-    assert!(row.starts_with("gates  · new   "), "{row}");
-    assert!(!row.contains("old"), "{row}");
-}
-
-#[test]
-fn without_room_the_gates_that_passed_leave_the_box_first_and_then_those_to_come() {
-    let long = |word: &str| format!("{word} of the gates with a name");
-    let gates = ["one", "two", "bad", "now", "next", "final"];
-    let (mut overview, _) = third_gate_runs();
-    overview.running_check = verifying(19, (4, 6, &long("now")), 1).running_check;
-    let mut all = results(&overview);
-    for (name, code) in [("one", 0), ("two", 0), ("bad", 1)] {
-        all = checked(all, &long(name), code, OnFail::Fail);
-    }
-    let to_come = ["next", "final"].map(long);
-    let to_come = to_come.each_ref();
-    let to_come = to_come.map(|name| (name.as_str(), UnfinishedState::ToCome));
-    // The one that runs is in the overview.
-    let runs = long("now");
-    let runs = [(runs.as_str(), UnfinishedState::Running)];
-    let all = unfinished(all, &[&runs[..], &to_come[..]].concat());
-
-    let mut shown: Vec<String> = Vec::new();
-    for width in (118..=260).rev() {
-        let row = gates_in_the_box((overview.clone(), all.clone()), width);
-        let names = gates.iter().filter(|name| row.contains(&long(name)));
-        let mut names = names.copied().collect::<Vec<_>>().join(" ");
-        if let Some((_, more)) = row.split_once('+') {
-            names = format!("{names} +{}", more.split(' ').next().unwrap());
-        }
-        if shown.last() != Some(&names) {
-            shown.push(names);
-        }
-    }
-
-    assert_eq!(
-        shown,
-        [
-            "one two bad now next final",
-            "one bad now next final +1",
-            "bad now next final +2",
-            "bad now next +3",
-            "bad now +4",
-            "bad +5",
-        ]
-    );
-}
-
-#[test]
-fn the_box_is_left_out_when_the_height_has_no_room_for_it_and_one_card() {
-    let tasks = vec![task(1, TaskState::Failed, "a", 1)];
-    let mut app = app(Scheme::Plain, tasks);
-    let mut with_box = |height| {
-        let screen = lines(&mut app, 100, height).join("\n");
-        screen.contains("─ task 1  Task number 1")
-    };
-
-    // Above the cards, a card, the box with its border, and the last two rows.
-    assert!(with_box(4 + 4 + 6 + 2));
-    assert!(!with_box(4 + 4 + 6 + 2 - 1));
-    assert!(!with_box(10));
+    assert_eq!(screen.matches('╭').count(), 1, "{screen}");
 }
 
 #[test]
@@ -595,13 +388,13 @@ fn a_column_that_does_not_fit_counts_the_cards_above_and_below() {
     render(&mut app, 100, 24);
 
     let screen = lines(&mut app, 100, 24).join("\n");
-    assert!(screen.contains("↓ 10 more"), "{screen}");
+    assert!(screen.contains("↓ 9 more"), "{screen}");
 
     for _ in 0..11 {
         app.step(1);
     }
     let screen = lines(&mut app, 100, 24).join("\n");
-    assert!(screen.contains("Needs you ↑10 "), "{screen}");
+    assert!(screen.contains("Needs you ↑9 "), "{screen}");
     assert!(!screen.contains('↓'), "{screen}");
     assert!(
         screen.contains("┏━ ✗ 1 ━"),

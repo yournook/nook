@@ -4,22 +4,22 @@ a..........................................................a
 a..........................................................a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
-a.cdddeeeddddddddddddddddddddddddddddddddddddddddddddddddc.a
+a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
-a.cffffffffffffffffffffffffffffffffffffffffffffffffffffffc.a
-a.cffffffffffffffffffffffffffffffffffffffffffffffffffffffc.a
+a.ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec.a
+a.ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
-a.gggggggggggggggggggggggggggggggggggggggggggggggggggggggg.a
-a.ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg.a
-a.giiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiig.a
-a.giiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiig.a
-a.giiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiig.a
-a.giiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiig.a
-a.ggjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjgggggggggggggg.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.fggggggggggggggggggggggggggggggggggggggggggggggggggggggf.a
+a.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.a
+a.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.a
+a.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.a
+a.fhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhf.a
+a.ffiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiffffffffffffff.a
 a..........................................................a
-a.........kkkkkkkkk..llllllll..mmmmmmmmmmmm.aaaaaaaaa......a
+a.........jjjjjjjjj..kkkkkkkk..llllllllllll.aaaaaaaaa......a
 a..........................................................a
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
@@ -31,21 +31,19 @@ c click:
   wheel: item Some(2); text from None
 d click: item Some(0)
   wheel: item Some(2); text from None
-e click: number Some(Asked(TaskId(18), 52))
+e click: item Some(2); text from None
   wheel: item Some(2); text from None
-f click: item Some(2); text from None
-  wheel: item Some(2); text from None
-g click: pane Text
+f click: pane Text
   wheel: text from Some((3, 0))
-h click: pane Text; selects Some(Note)
+g click: pane Text; selects Some(Note)
   wheel: text from Some((3, 0))
-i click: pane Text; selects Some(Text)
+h click: pane Text; selects Some(Text)
   wheel: text from Some((3, 0))
-j click: item Some(2); text from None
+i click: item Some(2); text from None
   wheel: text from Some((3, 0))
-k click: form Some(Act(Approve, TaskId(18)))
+j click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-l click: form Some(Act(Reject, TaskId(18)))
+k click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-m click: menu Some(0)
+l click: menu Some(0)
   wheel: 

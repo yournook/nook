@@ -67,7 +67,6 @@ impl Patience {
             | Request::ListIssues { .. }
             | Request::ReadIssue { .. }
             | Request::SyncIssues { .. }
-            | Request::PlanIssues { .. }
             | Request::PlanAgreement { .. }
             | Request::AgreeToIssue { .. }
             | Request::StartConversation { .. }

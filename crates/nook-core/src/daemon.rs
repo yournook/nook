@@ -78,9 +78,6 @@ const CONFLICTS_INTERVAL: Duration = Duration::from_mins(5);
 /// issues of its projects.
 const WAKE_INTERVAL: Duration = Duration::from_mins(5);
 
-/// How often is looked for worktrees to measure if no run ends.
-const MEASURE_INTERVAL: Duration = Duration::from_mins(10);
-
 /// The longest socket path that binds, in bytes without the terminating NUL:
 /// `sizeof(sockaddr_un.sun_path)` minus one, which is 104 - 1 on macOS and
 /// 108 - 1 on Linux (`docs/platform-behavior.md`, section 3).
@@ -323,7 +320,7 @@ impl Daemon {
     /// are free, also later in a project that could not be read, retries the failed tasks whose
     /// settings say so, pushes the tasks that pass, follows the pull requests on GitHub, writes
     /// the states of the tasks to their issues, removes what tasks no longer need, also what an earlier daemon had no time for, makes room on a disk that
-    /// is too full and starts the tasks that wait for it, measures the worktrees, looks for commits
+    /// is too full and starts the tasks that wait for it, looks for commits
     /// that a person added to the branches of tasks, finds out how
     /// much of a plan is used while a client shows it, and serves clients until `SIGTERM` or `SIGINT`, or
     /// until a client of a newer protocol version meets a daemon with no active task. Then it
@@ -368,7 +365,6 @@ impl Daemon {
         reclaiming.spawn(scheduler.reclaim_unused(RECLAIM_INTERVAL, std::time::SystemTime::now));
         reclaiming.spawn(self.scheduler.clone().remove_leftovers(LEFTOVERS_INTERVAL));
         reclaiming.spawn(self.scheduler.clone().wait_for_room(LOOK_AGAIN));
-        reclaiming.spawn(self.scheduler.clone().measure_worktrees(MEASURE_INTERVAL));
         reclaiming.spawn(self.scheduler.clone().look_for_commits(COMMITS_INTERVAL));
         let scheduler = self.scheduler.clone();
         reclaiming.spawn(scheduler.look_for_conflicts(CONFLICTS_INTERVAL));

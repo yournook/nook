@@ -54,8 +54,6 @@ Nook says `usage limit` only if the agent itself recorded that it stopped there.
 
 One minute after the limit is over, Nook resumes the task. Until then it is in the group Queued of the board and needs nobody. Its card, its details, and `nook status` say when it goes on:
 
-![The board with a task that stopped at its usage limit, and says when it resumes](../images/terminal-ui/limit-board.svg)
-
 - **This is no automatic retry.** It needs no `[retry]` in a `nook.toml`, and it does not count as one.
 - **The agent goes on in its conversation,** and is told that the limit is over. If the conversation cannot go on, the agent starts a new one and gets what you asked for before. If the agent finds that out only after it has started, and a Git setting, a hook, or the default branch changed by then, the task ends in an Error instead. The details and `nook status 1` say why.
 - **It waits for a slot** like every other task. If several tasks wait for the same limit, the free slots and [the priorities](../task-model.md#which-task-is-next) decide which one goes on first.
@@ -70,8 +68,6 @@ You can do something else at any time:
 | Resume it now, for example because credits pay for more | [`t`](resume.md) | `nook task resume 1` |
 | Keep it from resuming by itself | `s` | `nook task no-resume 1` |
 | Add to what the agent is told | [`E`](prompt.md#before-nook-resumes-a-task) | `nook task prompt 1 "..."` |
-
-![The dialog that keeps a task from resuming by itself](../images/terminal-ui/limit-no-resume.svg)
 
 After `s`, the task needs you, and `t` still resumes it. If its agent stops at a limit after that, Nook plans the next resume again.
 

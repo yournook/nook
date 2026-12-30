@@ -25,7 +25,7 @@ fn with_a_pulled_branch() -> (Task, Results) {
 }
 
 /// The screen of [`with_a_pulled_branch`], by the name of the picture.
-pub(crate) fn pulled_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+fn pulled_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let (overview, results) = with_a_pulled_branch();
     let (tasks, _) = like_the_design();
     let mut app = app(scheme, tasks);

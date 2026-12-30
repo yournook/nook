@@ -18,7 +18,6 @@ mod asked;
 mod asker;
 mod behind;
 mod behind_view;
-mod below;
 mod by_hand;
 mod canvas;
 mod card;
@@ -41,7 +40,6 @@ mod help_view;
 mod input;
 mod issues;
 mod issues_view;
-mod kept;
 mod keys;
 mod last;
 mod late_answer;
@@ -57,7 +55,6 @@ mod new_project_view;
 mod no_resume;
 mod notice;
 mod notify;
-mod number;
 mod parts;
 mod patch;
 mod preview;
@@ -74,8 +71,6 @@ mod rerun_ci;
 mod resume;
 mod resume_view;
 mod retry_stop;
-mod review;
-mod review_view;
 mod said;
 mod schedule;
 mod schedule_view;
@@ -491,9 +486,6 @@ fn event_loop(
 mod fixtures;
 #[cfg(test)]
 mod golden;
-#[cfg(test)]
-mod picture;
-
 /// Has the threads do what the app wants.
 fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Followers) {
     if let Some(last) = app.newly_open() {

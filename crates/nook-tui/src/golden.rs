@@ -218,7 +218,7 @@ pub(crate) fn golden_screens_at<'a>(
     }
 }
 
-/// The screens that a feature gives by name, for these files and for the pictures. The test
+/// The screens that a feature gives by name, for these files. The test
 /// that calls this can be next to the screens.
 pub(crate) fn golden_screens(screens: impl Fn(Scheme, (u16, u16)) -> Vec<(&'static str, App)>) {
     golden_screens_at(&SIZES, screens);
@@ -295,7 +295,7 @@ fn more_tasks_than_rows_scroll_to_the_chosen_one_and_count_the_rest() {
     golden("many-tasks", &SIZES, &many(), 7);
 }
 
-/// The board that the pictures show, with the results of the chosen task.
+/// The board that most of the files show, with the results of the chosen task.
 fn like_the_pictures(size: (u16, u16)) -> App {
     let (tasks, results) = like_the_design();
     let mut app = app(Scheme::Dark, tasks);
@@ -320,7 +320,7 @@ fn with_usage(size: (u16, u16), shares: [u32; 2]) -> App {
 }
 
 #[test]
-fn the_board_of_the_pictures_has_the_results_of_the_chosen_task_below() {
+fn the_board_is_like_the_design() {
     golden_of("like-the-design", &SIZES, like_the_pictures);
 }
 
@@ -600,8 +600,6 @@ fn the_details_of_a_pull_request_say_what_github_says_and_what_waits_for_the_use
     let make = |size| review_details(Scheme::Dark, size, ready.clone());
     after_keys("merge", make, "m");
     after_keys("close", make, "X");
-    after_keys("show-pull-request", make, "P");
-    after_keys("show-issue", like_the_pictures, "P");
     for (name, status) in cases {
         golden_of(name, &SIZES, |size| {
             review_details(Scheme::Dark, size, status.clone())
@@ -748,16 +746,9 @@ fn languages() -> Vec<Task> {
 }
 
 #[test]
-fn text_of_every_language_is_cut_and_wrapped_on_the_board() {
+fn text_of_every_language_is_cut_on_the_board() {
     for size in SIZES {
         golden_in("languages", PLAIN, size, board_of(&languages(), 0, size));
-    }
-    // The box under the board wraps the prompt of the chosen task. The newest
-    // task, which has the last language, is the first.
-    for (moves, (language, _)) in LANGUAGES.iter().rev().enumerate() {
-        let name = format!("wrapped-{}", language.to_lowercase().replace(' ', "-"));
-        let size = (100, 24);
-        golden_in(&name, PLAIN, size, board_of(&languages(), moves, size));
     }
 }
 

@@ -23,30 +23,30 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-rpppprsssrrrrrrvmvmmmmvmmmvrgggrgggggggrrgrggggggrrgrggggggr
-.zzzzz.zzz.e................................................
-..z.ee.n.jjj.ddd.dddd.ddddddddd.yyyyy.yyyyy.yyyyyyy.yyy.eee.
-..z.ee..dddddddddd.ddd.ddd.dddd.yyyyy.yyyyy.yyyyyyy.yyy.eee.
-..z.ee.n.jjj.ddd.ddd.ddddd.dddd.yyy.yyyy.yyyyyyy.yyyyyy..ee.
-..z.ee.n.jjj.dddddd.dddddddd.dd.yyyyy.yyyyy.yyyyyyy.yyy..ee.
-twxthhtotiiituuuuuutuuutuuuuuuutwwwwwtwwwwtwwwwtwwwttttthhht
-..bbrcccccrccccrccrccccccrbbbbbbbbbbbbbbbbbbbbbbbbbbbtutbbe.
-.abrssssssrsssrssssssssrssssrssrsssrrrrrrrrrrrrrrrrrrrrrrb..
-..brrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbe.
-..brrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbe.
-..brrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbe.
-..brgggggggrgggggrgggggrgggrgggrgggggggrrrrrrrrrrrrrrrrrrbe.
-.fbrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrb..
-..brrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrbe.
-.kbrqlllllqlllllllqrtAAAttttttttrrrrrrrrrrrrrrrrrrrrrrrrrb..
+pnnnnpqqqpppppptktkkkktkkktpgggpgggggggppgpggggggppgpggggggp
+.xxxxx.xxx.e................................................
+..x.ee.l.eee.ddd.dddd.ddddddddd.wwwww.wwwww.wwwwwww.www.eee.
+..x.ee..dddddddddd.ddd.ddd.dddd.wwwww.wwwww.wwwwwww.www.eee.
+..x.ee.l.eee.ddd.ddd.ddddd.dddd.www.wwww.wwwwwww.wwwwww..ee.
+..x.ee.l.eee.dddddd.dddddddd.dd.wwwww.wwwww.wwwwwww.www..ee.
+ruvrhhrmrhhhrssssssrsssrsssssssruuuuuruuuuruuuuruuurrrrrhhhr
+..bbpcccccpccccpccpccccccpbbbbbbbbbbbbbbbbbbbbbbbbbbbrsrbbe.
+.abpqqqqqqpqqqpqqqqqqqqpqqqqpqqpqqqppppppppppppppppppppppb..
+..bppppppppppppppppppppppppppppppppppppppppppppppppppppppbe.
+..bppppppppppppppppppppppppppppppppppppppppppppppppppppppbe.
+..bppppppppppppppppppppppppppppppppppppppppppppppppppppppbe.
+..bpgggggggpgggggpgggggpgggpgggpgggggggppppppppppppppppppbe.
+.fbppppppppppppppppppppppppppppppppppppppppppppppppppppppb..
+..bppppppppppppppppppppppppppppppppppppppppppppppppppppppbe.
+.ibpojjjjjojjjjjjjopryyyrrrrrrrrpppppppppppppppppppppppppb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbe.
-..k.ee..........................eeeee.eeeee.eeeeee.......ee.
+..i.ee..........................eeeee.eeeee.eeeeee.......ee.
 ............................................................
 ............................................................
 ............................................................
 ............................................................
 ............................................................
-rtAAAAAttttttrtAAAAAttttttrtAtttttttrtAtttttrtAttttttrrrrrrr
+pryyyyyrrrrrrpryyyyyrrrrrrpryrrrrrrrpryrrrrrpryrrrrrrppppppp
 
 a blue bold
 b blue on panel
@@ -56,22 +56,20 @@ e dim
 f dim bold
 g dim on panel
 h dim on surface
-i dim on surface underlined
-j dim underlined
-k green bold
-l ink on blue bold
-m ink on yellow bold
-n line
-o line on surface
-p mauve on panel bold
-q on blue
-r on panel
-s on panel bold
-t on surface
-u on surface bold
-v on yellow
-w red on surface
-x red on surface bold
-y yellow
-z yellow bold
-A yellow on surface bold
+i green bold
+j ink on blue bold
+k ink on yellow bold
+l line
+m line on surface
+n mauve on panel bold
+o on blue
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t on yellow
+u red on surface
+v red on surface bold
+w yellow
+x yellow bold
+y yellow on surface bold

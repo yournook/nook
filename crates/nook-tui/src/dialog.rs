@@ -19,7 +19,6 @@ use crate::details::{Details, Item, LOOK_AT, Looked, Pane, Status, TextState, To
 use crate::doc::{LineKind, Pager, Row as TextRow};
 use crate::keys::{Press, label, moving, with_find};
 use crate::motion::{Mark, Motion};
-use crate::number::{Numbered, link, link_in_title, link_lines};
 use crate::parts::{Button, columns, scrolled};
 use crate::project_group::Card;
 use crate::reach;
@@ -408,8 +407,7 @@ fn status_line(ui: &mut Ui<'_>, mut row: Rect, head: &Head<'_>) {
     said.take_right(1);
     ui.put_next(&mut said, &name, theme.bold(head.status_hue));
     said.take_left(2);
-    let to = Numbered::in_reason(head.overview);
-    ui.put_linked(&mut said, &status.more, theme.fg(Hue::Text), to.as_ref());
+    ui.put(said, &status.more, theme.fg(Hue::Text));
 }
 
 /// The border of a part, which has a color while the part has the keys.
@@ -627,19 +625,14 @@ fn item_line(ui: &mut Ui<'_>, mut row: Rect, item: &Item, chosen: bool) {
         }
         row.take_left(2);
     }
-    // The text of a note is from the agent, so a number in it is no link.
-    let (beside, in_text) = match item.number.as_ref() {
-        Some(number @ Numbered::FromNote(..)) => (Some(number), None),
-        number => (None, number),
-    };
     let dim = theme.fg(Hue::Dim);
     let runs = item.runs_since.map(|since| motion.running_for(since));
     let time = runs.or_else(|| item.found_at.map(|since| motion.ago(since)));
     let right = time.as_deref().unwrap_or(&item.right);
     let right = fit(right, usize::from(row.width / 3));
     if !right.is_empty() {
-        let mut at = row.take_right(columns(&right));
-        ui.put_linked(&mut at, &right, dim, beside);
+        let at = row.take_right(columns(&right));
+        ui.put(at, &right, dim);
         row.take_right(2);
     }
     let room = usize::from(row.width);
@@ -648,7 +641,7 @@ fn item_line(ui: &mut Ui<'_>, mut row: Rect, item: &Item, chosen: bool) {
     } else {
         fit(&item.text, room)
     };
-    ui.put_linked(&mut row, &text, style, in_text);
+    ui.put_next(&mut row, &text, style);
     row.take_left(2);
     ui.put(row, &item.beside, dim);
 }
@@ -656,7 +649,7 @@ fn item_line(ui: &mut Ui<'_>, mut row: Rect, item: &Item, chosen: bool) {
 /// The style of a line, and its background if it has one.
 fn line_style(theme: Theme, kind: LineKind) -> (Style, Option<Hue>) {
     match kind {
-        LineKind::Plain | LineKind::Issue => (theme.fg(Hue::Text), None),
+        LineKind::Plain => (theme.fg(Hue::Text), None),
         LineKind::Added => (theme.fg(Hue::Green), Some(Hue::Added)),
         LineKind::Removed => (theme.fg(Hue::Red), Some(Hue::Removed)),
         LineKind::Hunk => (theme.fg(Hue::Cyan), None),
@@ -702,9 +695,6 @@ fn draw_text(
     };
     let title = format!("{}{stream}", item.title);
     let mut inside = ui.titled(area, (&THIN, border), (&title, Hue::Blue));
-    if let Some(number) = &item.number {
-        link_in_title(ui, (area, &title), number);
-    }
     let room = inside.inset();
     if room.is_empty() {
         return String::new();
@@ -712,17 +702,7 @@ fn draw_text(
     let most = usize::from(inside.height / 2);
     let rows = wrap_between_words(&details.note(now.at), room.width.into(), most);
     let note = inside.take_top(u16::try_from(rows.len()).unwrap_or(u16::MAX));
-    let from_note = item
-        .number
-        .as_ref()
-        .filter(|number| matches!(number, Numbered::FromNote(..)));
-    draw_note(
-        ui,
-        note,
-        &rows,
-        still_in(&mut selection, Place::Note),
-        from_note,
-    );
+    draw_note(ui, note, &rows, still_in(&mut selection, Place::Note));
 
     let said = match details.text() {
         None | Some(TextState::Reading) => "Reading…".to_owned(),
@@ -745,7 +725,6 @@ fn draw_text(
         return String::new();
     }
     let search = details.search.clone();
-    let issue = details.issue();
     let still = still_in(&mut selection, Place::Text);
     let (pager, span) = match (still, details.pager()) {
         (Some(still), _) => still,
@@ -756,21 +735,16 @@ fn draw_text(
     ui.hits.push((text, Does::Text(Place::Text)));
     let marks = (search.as_deref(), span);
     let hint = pager_rows(ui, inside, pager, marks);
-    if let Some(issue) = issue {
-        link_lines(ui, text, pager, &issue);
-    }
     ui.hint(area, &hint);
     hint
 }
 
 /// Draws the `rows` of what is said above the text in `area`, or what stands still of it.
-/// The number of `to` in them can be clicked.
 fn draw_note(
     ui: &mut Ui<'_>,
     area: Rect,
     rows: &[String],
     still: Option<(&mut Pager, Option<Span>)>,
-    to: Option<&Numbered>,
 ) {
     if rows.is_empty() {
         return;
@@ -789,11 +763,6 @@ fn draw_note(
     } else {
         for (row, at) in rows.iter().zip(area.rows()) {
             ui.put(at, row, style);
-        }
-    }
-    if let Some(to) = to {
-        for (row, at) in rows.iter().zip(area.rows()) {
-            link(&mut ui.canvas, ui.look, (at.x, at.y, row), to, ui.hits);
         }
     }
 }

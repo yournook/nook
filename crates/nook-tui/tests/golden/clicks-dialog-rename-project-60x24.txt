@@ -1,9 +1,8 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aa...................................................aaa..aa
-aa........................................................aa
-aa........................................................aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
@@ -22,10 +21,11 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: project form false
   wheel: 
-b click: cursor (13, 11); row 3 │ API cli… every check passed, bu… 50m [│]; row 4 ▌ 1 app              │rash whe… the task changed nothi…  1h [▌app│]
+b click: cursor (13, 10); row 4 ▌ 1 app              │rash whe… the task changed nothi…  1h [▌app│]; row 5 ▌   ?6  ▸4  ·1  ✓2   │counts n… every check passed, bu…  2h [▌ ?6 │]
   wheel: 
 c click: project form false
-  wheel: row 18 │  enter save   esc cancel   tab  group                │ [│ enter save esccancel│]
+  wheel: row 17 │  enter save   esc cancel   tab  group                │d [│ enter save esccancel│]

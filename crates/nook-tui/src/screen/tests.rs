@@ -67,7 +67,7 @@ fn a_frame_is_one_write_and_leaves_the_cursor_where_the_user_types() {
 
 #[test]
 fn the_terminal_gets_every_cluster_that_is_drawn_and_the_borders_in_their_place() {
-    let (width, height) = (100, 40);
+    let (width, height) = (220, 40);
     for (language, words) in LANGUAGES {
         let writes = RefCell::new(Vec::new());
         let viewport = Viewport::Fixed(Rect::new(0, 0, width, height));
@@ -81,17 +81,17 @@ fn the_terminal_gets_every_cluster_that_is_drawn_and_the_borders_in_their_place(
         let mut seen = vt100::Parser::new(size(height), size(width), 0);
         seen.process(&writes.borrow().concat());
         let rows: Vec<String> = seen.screen().rows(0, width).collect();
-        // The reason is in the first row of the box under the board.
-        let title = |row: &String| row.starts_with("╭─ task 1  Task");
-        let at = rows.iter().position(title).unwrap() + 1;
+        // The reason is in the second row below the top of the card, which is the chosen one.
+        let at = rows.iter().position(|row| row.contains('┏')).unwrap() + 2;
         // The emulator does not join emoji, and shows a family in parts.
         if language != "a family" {
             assert!(rows[at].contains(words), "{language}: {}", rows[at]);
         }
-        let border = seen
-            .screen()
-            .cell(u16::try_from(at).unwrap(), width - 1)
-            .unwrap();
-        assert_eq!(border.contents(), "│", "{language}: {}", rows[at]);
+        let cell = |row: usize, column| {
+            let row = u16::try_from(row).unwrap();
+            seen.screen().cell(row, column).unwrap().contents()
+        };
+        let corner = (0..width).find(|&column| cell(at - 2, column) == "┓");
+        assert_eq!(cell(at, corner.unwrap()), "┃", "{language}: {}", rows[at]);
     }
 }

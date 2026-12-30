@@ -40,8 +40,6 @@ mod daemon;
 mod decide;
 #[path = "../details.rs"]
 mod details;
-#[path = "../disk.rs"]
-mod disk;
 #[path = "../drop.rs"]
 mod drop;
 #[path = "../during.rs"]
@@ -72,6 +70,8 @@ mod interactive;
 mod issues;
 #[path = "../judgment.rs"]
 mod judgment;
+#[path = "../kept_output.rs"]
+mod kept_output;
 #[path = "../launch.rs"]
 mod launch;
 #[path = "../lead.rs"]
@@ -146,8 +146,6 @@ mod run_file;
 mod sandbox;
 #[path = "../scope.rs"]
 mod scope;
-#[path = "../several_issues.rs"]
-mod several_issues;
 #[path = "../starts_of_git.rs"]
 mod starts_of_git;
 #[path = "../status.rs"]

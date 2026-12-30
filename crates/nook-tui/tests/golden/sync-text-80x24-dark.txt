@@ -23,30 +23,30 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-qooooqrrrqsyssssssqqqqqqqqqqqqqqqqqulullllullluqeeeqeeeeeeeqqeqeeeeeeqqeqeeeeeeq
-.v.v.vvvvvv.vvvv.vvv.vvv.c.ccc.cccc.ccc.ccc...............syssssss.syssssssssss.
-.vvvvv.vvv.c....................................................................
-sxysffsmsggggsgggstttsttttsttttttttsttsttsxxxxxsxxxxxsxxxxxsxsxxxxxxsxxxxxxsfffs
-..iiqjjjjjqjjjqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiistsiic.
-..iqnnnnnnnqnnnnnqnnnqnnnqnnqnnqnnnnnnqnnqnnnqnnnnnnnnnnnqqqqqqqqqqqqqqqqqqqqic.
-..iqwwqwwwwwqwwwwwqwwqwwwwqwwwwqwwwwqwwwwwqwwqwwwwqwwwwwwwwwqqqqqqqqqqqqqqqqqic.
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-.aiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqi..
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-.diqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqi..
-..iqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-.hiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqi..
-..iqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iqpkpkkkkkpqsysssssssssssqsyyyssssssssssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqic.
-..iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..
+pnnnnpqqqprxrrrrrrppppppppppppppppptktkkkktkkktpeeepeeeeeeeppepeeeeeeppepeeeeeep
+.u.u.uuuuuu.uuuu.uuu.uuu.c.ccc.cccc.ccc.ccc...............rxrrrrrr.rxrrrrrrrrrr.
+.uuuuu.uuu.c....................................................................
+rwxrffrlrffffrfffrsssrssssrssssssssrssrssrwwwwwrwwwwwrwwwwwrwrwwwwwwrwwwwwwrfffr
+..hhpiiiiipiiiphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrsrhhc.
+..hpmmmmmmmpmmmmmpmmmpmmmpmmpmmpmmmmmmpmmpmmmpmmmmmmmmmmmpppppppppppppppppppphc.
+..hpvvpvvvvvpvvvvvpvvpvvvvpvvvvpvvvvpvvvvvpvvpvvvvpvvvvvvvvvppppppppppppppppphc.
+..hpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
+..hpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
+.ahpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppph..
+..hpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
+..hpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
+..hpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
+..hpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
+.dhpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppph..
+..hpbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpppppppppppppppppppppppppppppppphc.
+.ghpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppph..
+..hpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppphc.
+..hpojojjjjjoprxrrrrrrrrrrrprxxxrrrrrrrrrrrrrrppppppppppppppppppppppppppppppphc.
+..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..
 ................................................................................
 ................................................................................
 ................................................................................
-qsyyyyyssssssqsyyyyyssssssqsysssssssqsysssssqsyssssssqqqqqqqqqqqqqqqqqqqqqqqqqqq
+prxxxxxrrrrrrprxxxxxrrrrrrprxrrrrrrrprxrrrrrprxrrrrrrppppppppppppppppppppppppppp
 
 a blue bold
 b blue on panel underlined
@@ -54,22 +54,21 @@ c dim
 d dim bold
 e dim on panel
 f dim on surface
-g dim on surface underlined
-h green bold
-i green on panel
-j green on panel bold
-k ink on green bold
-l ink on yellow bold
-m line on surface
-n mauve on panel
-o mauve on panel bold
-p on green
-q on panel
-r on panel bold
-s on surface
-t on surface bold
-u on yellow
-v yellow bold
-w yellow on panel
-x yellow on surface
-y yellow on surface bold
+g green bold
+h green on panel
+i green on panel bold
+j ink on green bold
+k ink on yellow bold
+l line on surface
+m mauve on panel
+n mauve on panel bold
+o on green
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t on yellow
+u yellow bold
+v yellow on panel
+w yellow on surface
+x yellow on surface bold

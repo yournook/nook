@@ -299,7 +299,6 @@ fn described(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> T
         left_running: Vec::new(),
         pulled: Vec::new(),
         made_by_setup: Vec::new(),
-        disk: None,
         conflicts: None,
         kept_output: Vec::new(),
         logs: Vec::new(),

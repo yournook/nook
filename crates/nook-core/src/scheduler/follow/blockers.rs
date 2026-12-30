@@ -103,7 +103,7 @@ impl<'a> Blockers<'a> {
 
 /// Asks GitHub what became of `issues`, which have no task. `base` is the base branch of the
 /// repository of `github`, if its commit is wanted for those that are done.
-pub(in crate::scheduler) fn ask_for<'a>(
+fn ask_for<'a>(
     github: &GitHub<'_>,
     base: Option<&str>,
     issues: impl IntoIterator<Item = &'a IssueRef>,

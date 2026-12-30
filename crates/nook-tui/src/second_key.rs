@@ -10,7 +10,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
 use crate::app::{App, Bottom};
-use crate::closed;
 use crate::input::Top;
 use crate::keys::{Press, named};
 use crate::parts::Button;
@@ -42,8 +41,6 @@ pub(crate) struct FirstKey {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Chosen {
     task: Option<Card>,
-    /// In the list of the closed tasks, which has conversations too.
-    row: Option<closed::Chosen>,
     shown: Entry,
     lead: Option<LeadKey>,
 }
@@ -52,7 +49,6 @@ impl App {
     fn chosen_there(&self) -> Chosen {
         Chosen {
             task: self.current_card(),
-            row: { self.closed.as_ref() }.and_then(|closed| closed.selected.clone()),
             shown: self.spaces.shown_entry(),
             lead: self.lead.as_ref().map(|lead| lead.of.clone()),
         }

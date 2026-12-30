@@ -39,7 +39,6 @@ use crate::prompt_form;
 use crate::reader::Reading;
 use crate::rerun_ci;
 use crate::resume::{ForResume, text_for_retry};
-use crate::review::{Review, why_none};
 use crate::schedule::Schedule;
 use crate::ui::Does;
 
@@ -142,7 +141,6 @@ pub(crate) struct Form {
     /// Where the text of a new task comes from.
     pub(crate) way: Way,
     pub(crate) picker: Picker,
-    pub(crate) review: Review,
     pub(crate) group: ForGroup,
     /// Whether a new task begins a conversation with its agent.
     pub(crate) talks: bool,
@@ -283,7 +281,6 @@ impl Form {
             schedule: Schedule::default(),
             way: Way::Write,
             picker: Picker::new(),
-            review: Review::default(),
             group: ForGroup::default(),
             talks: false,
             more_time: false,
@@ -308,7 +305,6 @@ impl Form {
                 &[Row::Find, Row::Project]
             }
             Purpose::New if self.way == Way::Pick => &[Row::Find],
-            Purpose::New if self.way == Way::Review => &[Row::Agent],
             // The text of an issue is for its own project.
             Purpose::New if self.way == Way::Write && self.group.has_projects => &[
                 Row::Text,
@@ -374,8 +370,7 @@ impl Form {
             Purpose::Act(Action::Merge, _) => self.merge.plan.said.is_none(),
             Purpose::Act(Action::Fix, _) => self.fix.plan.said.is_none(),
             Purpose::Issue(_) => self.issue.draft.said.is_none(),
-            Purpose::New => self.way == Way::Review && self.review.is_reading,
-            Purpose::Act(..) => false,
+            Purpose::New | Purpose::Act(..) => false,
         }
     }
 
@@ -386,7 +381,6 @@ impl Form {
             || self.fix.plan.is_refused()
             || self.resume.possible.is_refused()
             || self.issue.draft.is_refused()
-            || self.way == Way::Review && self.review.failure.is_some()
     }
 
     /// Whether `response` is what the dialog shows before it is confirmed.
@@ -400,7 +394,6 @@ impl Form {
                 | (Purpose::Act(Action::Fix, _), Response::FixPlan(_))
                 | (Purpose::Act(Action::Resume, _), Response::TaskDetails(_))
                 | (Purpose::Issue(_), Response::IssueDraft(_))
-                | (Purpose::New, Response::IssuesPlanned { .. })
         )
     }
 
@@ -412,10 +405,8 @@ impl Form {
             (_, Ok(Response::FixPlan(plan))) => self.take_fix_plan(Ok(plan)),
             (_, Ok(Response::TaskDetails(details))) => self.take_possible(Ok(&details)),
             (_, Ok(Response::IssueDraft(draft))) => self.take_issue_draft(Ok(draft)),
-            (_, Ok(Response::IssuesPlanned { issues })) => self.review.take(Ok(issues)),
             // Only a plan comes here.
             (_, Ok(_)) => {}
-            (Purpose::New, Err(error)) => self.review.take(Err(error)),
             (Purpose::Act(Action::Merge, _), Err(error)) => self.take_merge_plan(Err(error)),
             (Purpose::Act(Action::Fix, _), Err(error)) => self.take_fix_plan(Err(error)),
             (Purpose::Act(Action::Resume, _), Err(error)) => self.take_possible(Err(error)),
@@ -540,7 +531,6 @@ impl Form {
             || self.own_branch().is_some()
             || !self.scope.text().is_empty()
             || self.schedule.change().is_some()
-            || !self.review.marked.is_empty()
             || self.group.has_text()
     }
 
@@ -772,13 +762,9 @@ impl App {
         self.bottom = Bottom::Keys;
     }
 
-    /// Finds out what a pull request, a merge, a fix, an issue, or the tasks of several
-    /// issues would be, or whether a task can be resumed, if `form` is for one.
+    /// Finds out what a pull request, a merge, a fix, or an issue would
+    /// be, or whether a task can be resumed, if `form` is for one.
     fn ask_for_plan(&mut self, form: &mut Form) {
-        if form.way == Way::Review {
-            self.ask_for_review(form);
-            return;
-        }
         let error = self.ensure_same_version().err();
         let can_ask = error.is_none();
         let project = self.spaces.shown().project.clone();
@@ -896,7 +882,6 @@ impl App {
                     Purpose::Act(Action::Approve | Action::PullRequest | Action::Fix, _)
                 );
                 let picks = form.way == Way::Pick;
-                let reviews = form.way == Way::Review;
                 if let KeyCode::Char(key) = code
                     && form.row.is_none()
                     && matches!(form.purpose, Purpose::Act(Action::Fix, _))
@@ -914,16 +899,6 @@ impl App {
                     {
                         self.switch_tab(&mut form);
                     }
-                    KeyCode::Char('s') if key.modifiers == KeyModifiers::CONTROL && picks => {
-                        if let Some(number) = form.picker.chosen().map(|issue| issue.number) {
-                            self.mark(&mut form, number);
-                        }
-                    }
-                    KeyCode::Char(letter) if reviews && key.modifiers.is_empty() => {
-                        self.review_key(&mut form, letter);
-                    }
-                    KeyCode::Down if reviews => self.step_in_review(&mut form, 1),
-                    KeyCode::Up if reviews => self.step_in_review(&mut form, -1),
                     KeyCode::Down if picks => form.picker.step(1),
                     KeyCode::Up if picks => form.picker.step(-1),
                     KeyCode::Tab => form.next_row(!shift),
@@ -1031,10 +1006,6 @@ impl App {
         let (action, task) = match form.purpose {
             Purpose::Act(action, task) => (action, task),
             Purpose::Issue(task) => return request_for_issue(form, project, task),
-            Purpose::New if form.way == Way::Review => {
-                form.ensure_agent(&self.spaces.shown().label)?;
-                return self.request_for_review(form, project, agent().as_deref());
-            }
             Purpose::New => {
                 if is_empty && !form.talks {
                     return Err("The prompt is empty.".to_owned());
@@ -1048,7 +1019,7 @@ impl App {
                 let branch = form.own_branch().map(str::to_owned);
                 let issue = match &form.way {
                     Way::Issue(issue) => Some(issue.clone()),
-                    Way::Write | Way::Pick | Way::Review => None,
+                    Way::Write | Way::Pick => None,
                 };
                 let work = if form.talks {
                     Work::Conversation((!is_empty).then(|| text.to_owned()))
@@ -1269,7 +1240,6 @@ impl App {
                 self.changes_answered(talk, Ok((computation, changes)));
             }
             (Then::Changes { talk }, Err(error)) => self.changes_answered(talk, Err(error)),
-            (Then::Kept { number }, got) => self.kept_answered(number, got),
             (Then::Lead(about), got) => self.lead_answered(about, got),
             (Then::LeadMay { form }, got) => self.lead_may_answered(form, got),
             (Then::Sync(about), got) => self.sync_answered(about, got),
@@ -1293,9 +1263,6 @@ impl App {
         purpose: Purpose,
         response: &Response,
     ) {
-        if let Response::TasksRefused { mistakes } = response {
-            return self.was_refused(form, project, purpose, &why_none(mistakes));
-        }
         let goes_on = self.can_be_pushed_after(project, purpose, response);
         if let Some(open) = self.form.take_if(|open| open.number == form) {
             self.go_on(open, response, goes_on);
@@ -1349,10 +1316,6 @@ impl App {
             Response::Task(task) => task,
             Response::TaskDecided { task, .. } => task.as_ref(),
             Response::TaskDropped(dropped) => dropped.task.as_ref(),
-            Response::TasksRequested { tasks } => match tasks.first() {
-                Some(first) => &first.task,
-                None => return,
-            },
             _ => return,
         };
         if purpose == Purpose::New {
@@ -1499,14 +1462,8 @@ impl App {
                 Does::Tab(issues) => app.show_tab(form, issues),
                 Does::Pick(at) => {
                     form.picker.at = at;
-                    let marked = form.picker.chosen().map(|issue| issue.number);
-                    match marked.filter(|_| !form.review.marked.is_empty()) {
-                        Some(number) => app.mark(form, number),
-                        None => return app.pick(form),
-                    }
+                    return app.pick(form);
                 }
-                Does::Mark(number) => app.mark(form, number),
-                Does::Planned(number) => form.review.choose(number),
                 Does::Row(row) => {
                     form.row = Some(row);
                     if row == Row::After {
@@ -1566,8 +1523,6 @@ impl App {
                 app.step_in_list(form, steps);
             } else if form.way == Way::Pick {
                 form.picker.step(steps);
-            } else if form.way == Way::Review {
-                app.step_in_review(form, steps);
             } else {
                 form.scroll = form.scroll.saturating_add_signed(steps.signum());
             }
@@ -1778,11 +1733,6 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool, keys: &Keys) -> Bo
             return Bottom::Message(text);
         }
         Response::TaskDropped(ended) => (ended.task.as_ref(), Some(said_of_drop(ended, keys))),
-        Response::TasksRequested { tasks } => {
-            let ids: Vec<String> = tasks.iter().map(|it| it.task.id.to_string()).collect();
-            let tasks = if ids.len() == 1 { "task" } else { "tasks" };
-            return Bottom::done(format!("Created {tasks} {}.", ids.join(", ")));
-        }
         Response::IssueOpened(opened) => {
             let number = opened.issue.number;
             return Bottom::done(match purpose.task() {

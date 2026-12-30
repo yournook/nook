@@ -484,17 +484,20 @@ fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_tha
 }
 
 #[test]
-fn the_box_below_shows_the_gates_and_the_changes_of_the_chosen_task() {
+fn open_details_show_the_gates_and_the_changes_as_soon_as_there_are_any() {
     let fixture = Fixture::new(&FakeAgent::new().write("change.txt", "changed\n"));
     let _stop = fixture.daemon();
     fixture.nook(&["run", "change a file"]);
     let terminal = fixture.board(&size(30, 120));
 
-    // The board is open while the task runs, so the results are read again.
+    terminal.wait_for_text(LONG, "change a file");
+    // They can be open while the task runs, so the results are read again.
+    terminal.send(b"\r");
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
-        (text.contains("gates  ✓ test") && text.contains("1 commit, 1 file")).then_some(())
+        (text.contains("✓ test") && text.contains("change.txt")).then_some(())
     });
+    terminal.esc_until_gone(LONG, "change.txt");
     leave(&terminal);
 }
 
@@ -872,7 +875,7 @@ fn after_a_group_is_gone_the_project_of_the_card_that_was_chosen_there_is_first(
     // The search chooses the card of the second project.
     let choose_other_and_leave = |terminal: Terminal| {
         terminal.send(b"/of other\r");
-        terminal.wait_for_text(LONG, "task 1 · other");
+        terminal.wait_for_text(LONG, "┏━ ✓ 1 · other");
         leave_and_wait(terminal);
     };
     choose_other_and_leave(terminal);

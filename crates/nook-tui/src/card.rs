@@ -20,7 +20,6 @@ use crate::app::Group;
 use crate::by_hand;
 use crate::canvas::{THICK, THIN};
 use crate::motion::Mark;
-use crate::number::Numbered;
 use crate::parts::{Look, columns};
 use crate::relations::{Relations, why_it_waits};
 use crate::retry_stop::{HELD, is_held};
@@ -580,8 +579,7 @@ pub(crate) fn draw(
         ui.canvas.put(top.x, top.y, " ", dim);
         top.take_left(2);
         let label = format!(" {label}");
-        // Only the label of the issue has its number.
-        ui.put_linked(&mut top, &label, dim, Numbered::issue_of(overview).as_ref());
+        ui.put_next(&mut top, &label, dim);
     }
     if has_room(&labels, false) {
         ui.canvas.put(top.x, top.y, " ", dim);
@@ -608,8 +606,7 @@ pub(crate) fn draw(
     let [title_style, reason_style] = text_styles(theme, overview, chosen);
     ui.put(inside.row(1), title(overview), title_style);
     let reason = fit_reason(overview, now, inside.width.into(), number.is_none());
-    let to = Numbered::in_reason(overview).filter(|_| number.is_none());
-    ui.put_linked(&mut inside.row(2), &reason, reason_style, to.as_ref());
+    ui.put(inside.row(2), &reason, reason_style);
 
     let mut row = area.inset().row(3);
     if has_steps {
@@ -617,12 +614,10 @@ pub(crate) fn draw(
         if let Some(number) = &number {
             steps[3].0.push_str(number);
         }
-        // Only the last step can have a number.
-        let to = Numbered::pull_request_of(overview);
         for (step, style) in steps {
             ui.canvas.put(row.x, row.y, " ", style);
             row.take_left(1);
-            ui.put_linked(&mut row, &step, style, to.as_ref());
+            ui.put_next(&mut row, &step, style);
         }
         ui.canvas.put(row.x, row.y, " ", dim);
         row.take_left(2);

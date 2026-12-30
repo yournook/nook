@@ -1,4 +1,5 @@
 use std::sync::LazyLock;
+use std::time::Instant;
 
 use nook_core::cause::{Action as Helps, CauseKind};
 use nook_core::config::OnFail;
@@ -17,11 +18,12 @@ use super::*;
 use crate::app::{App, Update};
 use crate::fixtures::*;
 use crate::form::Purpose;
-use crate::keys::action_with;
+use crate::keys::{action_with, letter};
 use crate::reader::{Read, Results};
 use crate::session::What;
 use crate::theme::Scheme;
 use crate::ui::Does;
+use crate::{TICK, patience};
 
 /// Wide enough that nothing is left out.
 const LARGE: (u16, u16) = (400, 60);
@@ -1089,4 +1091,141 @@ fn a_key_after_then_needs_the_room_of_its_letter_and_its_name() {
     let width = columns("then  O GitHub");
     assert!(page.fits(width));
     assert!(!page.fits(width - 1));
+}
+
+/// Two tasks in the list, of which task 2 is above, chosen, and was just drawn.
+fn list() -> App {
+    let tasks = vec![failed(1).0, failed(2).0];
+    let mut app = app(Scheme::Plain, tasks);
+    render(&mut app, 80, 24);
+    app.settle_details();
+    app
+}
+
+fn at(app: &mut App, millis: u64) {
+    render_at(app, now() + Duration::from_millis(millis), (80, 24));
+}
+
+#[test]
+fn the_list_reads_what_helps_once_the_choice_stands_still() {
+    let mut app = list();
+    at(&mut app, 0);
+    assert_eq!(app.wanted(), None);
+    assert_eq!(patience(&app, Instant::now()), Duration::from_millis(200));
+    at(&mut app, 150);
+    assert_eq!(app.wanted(), None);
+    assert_eq!(patience(&app, Instant::now()), Duration::from_millis(50));
+
+    // Somebody who moves on asks for nothing.
+    press(&mut app, KeyCode::Char('j'));
+    app.settle_details();
+    assert_eq!(app.wanted(), None);
+    at(&mut app, 160);
+    at(&mut app, 359);
+    assert_eq!(app.wanted(), None);
+    at(&mut app, 360);
+    let wanted = app.wanted().unwrap();
+    assert_eq!(wanted.task.get(), 1);
+    assert_eq!(patience(&app, Instant::now()), TICK);
+    // It is one request, however long it takes.
+    at(&mut app, 5000);
+    assert_eq!(app.wanted(), Some(wanted));
+
+    give_results(&mut app, failed(1).1);
+    let shown = text(&render(&mut app, 80, 24));
+    assert!(shown.contains("enter open   f fix   i talk"), "{shown}");
+    // The board reads it at once.
+    press(&mut app, KeyCode::Char('k'));
+    app.settle_details();
+    render(&mut app, 120, 34);
+    assert_eq!(app.wanted().unwrap().task.get(), 2);
+}
+
+#[test]
+fn a_clock_that_was_set_back_does_not_keep_the_list_from_reading() {
+    let mut app = list();
+    at(&mut app, 5000);
+    // The time of the first drawing was before that.
+    press(&mut app, KeyCode::Char('j'));
+    app.settle_details();
+    at(&mut app, 5000);
+    assert_eq!(app.wanted(), None);
+    at(&mut app, 0);
+    assert_eq!(app.wanted().unwrap().task.get(), 1);
+}
+
+#[test]
+fn the_list_reads_nothing_for_a_task_that_needs_nobody() {
+    let mut app = app(
+        Scheme::Plain,
+        vec![task(1, TaskState::Queued, "waits for a slot", 60)],
+    );
+    render(&mut app, 80, 24);
+    app.settle_details();
+    at(&mut app, 0);
+    at(&mut app, 5000);
+    assert_eq!(app.wanted(), None);
+    assert_eq!(patience(&app, Instant::now()), TICK);
+}
+
+#[test]
+fn the_chosen_task_is_read_again_when_something_else_changes_what_helps() {
+    let (overview, results) = failed(1);
+    let mut app = answered(Scheme::Plain, overview, results);
+    render(&mut app, 120, 34);
+    let before = app.wanted().unwrap().revision;
+    from_daemon(&mut app, Update::Message(Response::Pong));
+    assert_eq!(app.wanted().unwrap().revision, before);
+    from_daemon(
+        &mut app,
+        Update::Message(Response::ProjectStop { stop: None }),
+    );
+    assert_ne!(app.wanted().unwrap().revision, before);
+}
+
+/// What a key opens, in words.
+fn opens(mut app: App, key: char) -> String {
+    press(&mut app, KeyCode::Char(key));
+    let form = app.form.as_ref().map(|form| form.purpose);
+    let behind = app.spaces.shown().behind_asked.len();
+    format!("{form:?} {behind} {}", app.talk.is_some())
+}
+
+/// The last row, the list of keys, and the keys themselves say the same as the details.
+#[test]
+fn every_way_to_a_person_has_the_same_keys_on_the_board_as_in_the_details() {
+    for (number, way) in ways().iter().enumerate() {
+        let mut details = details_of_way(way);
+        render(&mut details, LARGE.0, LARGE.1);
+        let mut board = behind_the_details(details_of_way(way));
+        let shown = text(&render(&mut board, LARGE.0, LARGE.1));
+        let kinds: Vec<_> = way.needs_you().causes.iter().map(|it| it.kind).collect();
+        let told = format!("way {number}, {kinds:?}:\n{shown}");
+        let labels = |app: &App| {
+            let entries = app.sections().into_iter().flat_map(|it| it.entries);
+            let labels = entries.map(|it| it.label).filter(|it| it.len() == 1);
+            labels.collect::<Vec<_>>()
+        };
+        let (in_the_details, on_the_board) = (labels(&details), labels(&board));
+        // On the board, it asks who to talk to.
+        assert!(on_the_board.contains(&"i".to_owned()), "{told}");
+        assert!(board.hits.button(KeyCode::Char('i')).is_some(), "{told}");
+        for action in Action::ALL.map(letter).into_iter().chain(['B']) {
+            let is_in = |labels: &[String]| labels.contains(&action.to_string());
+            assert_eq!(
+                is_in(&on_the_board),
+                is_in(&in_the_details),
+                "the list and {action}, {told}"
+            );
+            // A merge that is not possible now has a button in the details that says why.
+            let has = |app: &App| app.hits.button(KeyCode::Char(action)).is_some();
+            if action != 'm' || !Action::merge_waits(&way.task) {
+                assert_eq!(has(&board), has(&details), "a button {action}, {told}");
+            }
+            if has(&board) {
+                let by_details = opens(details.clone(), action);
+                assert_eq!(opens(board.clone(), action), by_details, "{action}, {told}");
+            }
+        }
+    }
 }

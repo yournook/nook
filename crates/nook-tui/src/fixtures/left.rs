@@ -48,7 +48,7 @@ fn with_processes_left() -> (Task, Results) {
 
 /// The screens of [`with_processes_left`], by the name of the picture: what the teardown may have
 /// left, what the gate left, and what the setup left.
-pub(crate) fn left_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+fn left_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let details = |keys| {
         let (overview, results) = with_processes_left();
         let (tasks, _) = like_the_design();

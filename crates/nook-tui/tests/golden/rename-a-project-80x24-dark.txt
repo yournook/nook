@@ -1,23 +1,23 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
                      │
   Projects           │limiting to the lo… every check passed, but Specs ar… 12m
-        ╭─ Project app ──────────────────────────────────────────── ✕ ─╮pa… 50m
-▌ 1 app │ name     app                                                 │     1h
-▌   ?6  │ folder   /code/app                                           │is…  2h
-        │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, 1 not   │    25m
- ●2 api │          fully measured, the oldest 3h ago                   │     1h
-    ?2  │                                                              │
-        │ group    no group                                            │     0s
-  3 webs│ A project is in one group at most. Its board shows the tasks │    21m
-    ✓1  │ of its projects together.                                    │     8m
-        │                                                              │     1m
-  4 docs│ the lead may, without being asked                            │
-    no o│ issues        …                                              │     1m
-        │ needs you     …                                              │
-        │               never merges, approves, or drops               │     5h
-        │                                                              │     1d
-        │  enter save   esc cancel   tab  group                        │
+                     │ API client from t… every check passed, but lint: pa… 50m
+▌ 1 app ╭─ Project app ──────────────────────────────────────────── ✕ ─╮     1h
+▌   ?6  │ name     app                                                 │is…  2h
+        │ folder   /code/app                                           │    25m
+ ●2 api │                                                              │     1h
+    ?2  │ group    no group                                            │
+        │ A project is in one group at most. Its board shows the tasks │     0s
+  3 webs│ of its projects together.                                    │    21m
+    ✓1  │                                                              │     8m
+        │ the lead may, without being asked                            │     1m
+  4 docs│ issues        …                                              │
+    no o│ needs you     …                                              │     1m
+        │               never merges, approves, or drops               │
+        │                                                              │     5h
+        │  enter save   esc cancel   tab  group                        │     1d
         ╰──────────────────────────────────────────────────────────────╯
+                     │
                      │
                      │
   + add a project    │
@@ -26,23 +26,23 @@
 mkkkkmnnnmosoooooommmmmmmmmmmmmmmmmqjqjjjjqjjjqmfffmfffffffmmfmffffffmmfmffffffm
 mmmmmmmmmmmmmmmmmmmmmr..........................................................
 mmkkkkkkkkmmmmmmmmmmmrbbbbbbbb.bb.bbb.bbb.ccccc.ccccc.ccccccc.ccc.ccccc.ccc.aaa.
-mmmmmmmmddmeeeeeeemeeemddddddddddddddddddddddddddddddddddddddddddddopoddccc.aaa.
-sogopppodmmmmmmmmmoooooooooooooooooooooooooooooooooooooooooooooooooooomd.....aa.
-sooqjjqodmffffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmdccc..aa.
-mmmmmmmmdmffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd....aaa.
+mmmmmmmmmmmmmmmmmmmmmr.bbb.bbbbbb.bbbb.bb.ccccc.ccccc.ccccccc.ccc.ccccc.ccc.aaa.
+sogopppoddmeeeeeeemeeemddddddddddddddddddddddddddddddddddddddddddddopodd.....aa.
+sooqjjqodmmmmmmmmmoooooooooooooooooooooooooooooooooooooooooooooooooooomdccc..aa.
+mmmmmmmmdmffffffmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd....aaa.
 mrfmmmmmdmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd.....aa.
-mmmqjjqmdmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd........
-mmmmmmmmdmmmmmmmmmoooooooooooooooooooooooooooooooooooooooooooooooooooomd.....aa.
+mmmqjjqmdmmmmmmmmmoooooooooooooooooooooooooooooooooooooooooooooooooooomd........
+mmmmmmmmdmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd.....aa.
 mmfmmmmmdmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd....aaa.
 mmmmhhmmdmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd.....aa.
 mmmmmmmmdmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd.....aa.
-mmfmmmmmdmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd........
+mmfmmmmmdmmmmmmmmmmmmmmmfmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd........
 mmmmffmfdmmmmmmmmmmmmmmmfmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd.....aa.
-mmmmmmmmdmmmmmmmmmmmmmmmfmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd........
-mmmmmmmmdmmmmmmmmmmmmmmmfffffmfffffffmfffffffffmffmfffffmmmmmmmmmmmmmmmd.....aa.
+mmmmmmmmdmmmmmmmmmmmmmmmfffffmfffffffmfffffffffmffmfffffmmmmmmmmmmmmmmmd........
 mmmmmmmmdmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmd.....aa.
-mmmmmmmmdmliiiiiliiiilmosssoooooooommfffmmfffffmmmmmmmmmmmmmmmmmmmmmmmmd........
+mmmmmmmmdmliiiiiliiiilmosssoooooooommfffmmfffffmmmmmmmmmmmmmmmmmmmmmmmmd.....aa.
 mmmmmmmmdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd........
+mmmmmmmmmmmmmmmmmmmmmr..........................................................
 mmmmmmmmmmmmmmmmmmmmmr..........................................................
 mmmmmmmmmmmmmmmmmmmmmr..........................................................
 mmfmfffmfmfffffffmmmmr..........................................................

@@ -610,8 +610,7 @@ async fn who_follows_the_project_hears_when_its_tasks_wait_for_room() {
         reason: fixture.short_text(),
         short: format!("3.1 GB free on {}", fixture.app.nook.root().display()),
     };
-    // What the worktrees take comes after everything else.
-    while no_room(&live) != [Some(expected.clone())] || live.disk().is_none() {
+    while no_room(&live) != [Some(expected.clone())] {
         let next = timeout(DEADLINE, follows.next()).await;
         next.expect("it is told")
             .unwrap()

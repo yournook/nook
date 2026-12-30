@@ -127,13 +127,10 @@ fn an_agent_that_stops_at_a_limit_says_so_and_the_board_says_when_it_ends() {
     // The fake agent does not answer the question for the usage.
     let terminal = fixture.open();
     terminal.wait_for_text(LONG, "limit reached, no agent can work until Jan 1");
-    // The details below the board say both, and the card has room for the time only. The last row
-    // has the third one.
+    // The card has room for the time only, and the last row has it too.
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
-        let is_told = text.contains("usage limit · resumes Jan 1")
-            && text.matches("Jan 1").count() == 3
-            && !text.contains(FAILED);
+        let is_told = text.matches("Jan 1").count() == 2 && !text.contains(FAILED);
         is_told.then_some(())
     });
     terminal.send(b"t");

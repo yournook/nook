@@ -205,8 +205,7 @@ impl Received {
             | Response::NoRoom { .. }
             | Response::RulesPutOff { .. }
             | Response::TasksNotClosed { .. }
-            | Response::Conflicts { .. }
-            | Response::WorktreesDisk { .. } => {}
+            | Response::Conflicts { .. } => {}
             other => panic!("unexpected message {other:?}"),
         }
     }

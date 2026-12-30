@@ -20,30 +20,6 @@ In the dialog for a new task, `ctrl+t` or a click on `From a GitHub issue` lists
 - An issue that has a task already gets another one.
 - If the issue does not exist, was moved to another repository, or is a pull request, or if `gh` is missing or not logged in, the command says so and creates no task.
 
-## Several issues at once
-
-In the same list, `ctrl+s` marks the chosen issue, or takes its mark away. A click on its box does the same, and so does a click on any row once there is a mark. The marks stay while you search or look at the other tab. With at least one mark, `enter` shows the tasks that would be created, one for each marked issue. Nothing exists yet.
-
-The tasks are in the order in which they start: each one after those that it waits for, then the highest priority, then the lowest issue number. An urgent task takes the ones that it waits for with it to the front. A task that waits for one that is already on the board can start later than its place says. Each row has the title, the author, what the task waits for, and its priority.
-
-| Key | What it does |
-| --- | --- |
-| `up` `down` | Choose a task |
-| `p` | Gives it the next priority: normal, urgent, low |
-| `o` | Shows the whole text of its issue. A click on the number does the same |
-| `x` | Takes it out |
-| `a` | Adds the open issues that block one of the tasks and are not marked |
-| `left` `right` | Choose the agent for all of them |
-| `ctrl+t` | Goes back to the list, with the marks |
-| `enter` | Creates all of them |
-
-- What a task waits for comes from GitHub, as for [tasks from a label](#issues-that-block-each-other). A marked issue that blocks another one makes its task wait. So does an issue that has a task already.
-- **A blocker that is not marked holds nothing back.** The dialog names it, and `a` adds it. A blocker in another repository, or one that was closed as not planned, cannot be added. The dialog names it too, and no task waits for it, also not later.
-- An issue that has a task cannot be marked. If it gets one while the dialog is open, it is left out, and the dialog says so.
-- An agent gets the text of each issue, so read it first. An author who is not an owner, a member, or a collaborator of the repository stands out as `not a member`.
-- Either all tasks are created or none. If something is wrong, the dialog says what, and stays. That is also so if the title or the text of an issue is not the one that the dialog had: Nook then reads the issues again, and you can look at the new text.
-- Each branch gets its name from the title, and the prompt is the text of the issue. To change one of them, start that task alone, without a mark.
-
 ## Tasks from a label
 
 Nook can read the open issues with a label once a minute and make a task of each of them, so you can plan on GitHub. The task is the one that `nook run --issue` makes. This is off until you turn it on in the `nook.toml` of the repository, or in `~/.nook/nook.toml` for every project:
@@ -130,7 +106,7 @@ An issue is blocked by what GitHub lists under "Blocked by", and by the issues i
 | Has no task and was closed as not planned, or as a duplicate | Needs you. Remove the blocker on GitHub, reopen it, or drop the task |
 | Cannot be read, such as a pull request or an issue in a repository that your login cannot see | Waits, and says why |
 
-- The box below the board, the details, and `nook status` name the issue if a dependency comes from GitHub, as in `waits for task 12 (running, #4 on GitHub), #5 (open)`. One without an issue is one that a person added, and Nook never removes it because of GitHub.
+- The details and `nook status` name the issue if a dependency comes from GitHub, as in `waits for task 12 (running, #4 on GitHub), #5 (open)`. One without an issue is one that a person added, and Nook never removes it because of GitHub.
 - What comes from GitHub ends only there. `nook task change --not-after` refuses to remove it.
 - If issues block each other in a circle, their tasks go on waiting for what they waited for before, and an issue without a task gets none. `nook status` and [the list of `A`](#the-issues-that-wait-for-you) name the issues, such as `in a circle: #7 needs #9 needs #7`. The same goes for a circle with a dependency that a person added.
 - If you drop the task of a blocker that is still open, the tasks behind it need you, as with [any other task](board.md#a-task-that-waits-for-others).

@@ -1691,7 +1691,7 @@ fn an_approval_from_the_list_waits_until_the_reasons_were_shown() {
     let (overview, results) = several_signals();
     let mut app = app(Scheme::Plain, vec![overview.clone()]);
     render(&mut app, size.0, size.1);
-    assert_eq!(app.wanted(), None, "the list has no box");
+    assert_eq!(app.wanted(), None, "the choice was just made");
 
     press(&mut app, KeyCode::Char('a'));
     assert_eq!(app.wanted().unwrap().task, overview.id);
@@ -1729,6 +1729,33 @@ fn an_approval_from_the_list_waits_until_the_reasons_were_shown() {
         },
     };
     assert_eq!(request, expected);
+}
+
+/// Whoever is faster than the screen has not seen them, although they were read.
+#[test]
+fn an_approval_from_the_board_waits_until_its_dialog_has_shown_the_reasons() {
+    let size = (120, 34);
+    let (overview, results) = several_signals();
+    let mut app = app(Scheme::Plain, vec![overview]);
+    render(&mut app, size.0, size.1);
+    give_results(&mut app, results);
+    render(&mut app, size.0, size.1);
+
+    press(&mut app, KeyCode::Char('a'));
+    press(&mut app, KeyCode::Enter);
+    nothing_sent(&mut app);
+    let shown = screen(&mut app, size);
+    for line in [
+        "The reasons have just been read. Look at them first.",
+        "● protected file changed  tests/login.rs",
+        "● no gate                 The task has no gate",
+    ] {
+        assert!(shown.contains(line), "{line}: {shown}");
+    }
+
+    press(&mut app, KeyCode::Enter);
+    let (_, _, request) = only_request(&mut app);
+    assert!(matches!(request, Request::DecideTask { .. }), "{request:?}");
 }
 
 #[test]

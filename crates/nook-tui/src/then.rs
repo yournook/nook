@@ -441,54 +441,6 @@ impl<'a> Then<'a> {
         }
     }
 
-    /// What goes on, each with its button if it has a key, as far as `width` has room for `then`
-    /// and for all of it. Also how wide that is, which is 0 if not even the first one fits.
-    fn whole(&self, width: u16) -> (Vec<(&Step, Option<Button>)>, u16) {
-        let mut used = columns("then");
-        let mut all = Vec::new();
-        for step in self.goes_on() {
-            let small =
-                { self.button(step) }.map(|(_, small, _)| talk::as_on_the_board(small, self.keys));
-            // Two cells are before each. A button counts its two of the ground.
-            let wanted = match &small {
-                Some(small) => small.width(),
-                None => columns(&step.does).saturating_add(2),
-            };
-            let with_it = used.saturating_add(wanted);
-            if with_it > width {
-                break;
-            }
-            used = with_it;
-            all.push((step, small));
-        }
-        let used = if all.is_empty() { 0 } else { used };
-        (all, used)
-    }
-
-    /// How many of `width` columns [`Self::draw_whole`] takes.
-    pub(crate) fn whole_width(&self, width: u16) -> u16 {
-        self.whole(width).1
-    }
-
-    /// `then` with what goes on in `row`. What does not fit is left out from the end, and nothing
-    /// is cut.
-    pub(crate) fn draw_whole(&self, ui: &mut Ui<'_>, mut row: Rect) {
-        let theme = ui.theme();
-        let (all, _) = self.whole(row.width);
-        if !all.is_empty() {
-            ui.put_next(&mut row, "then", theme.bold(Hue::Text));
-        }
-        for (step, small) in all {
-            row.take_left(2);
-            match small {
-                Some(small) => put_key(ui, &mut row, &small),
-                None => {
-                    ui.put_next(&mut row, &step.does, theme.fg(Hue::Text));
-                }
-            }
-        }
-    }
-
     /// A small button for everything that has a key and can be done now, in the order of the
     /// details.
     pub(crate) fn buttons(&self) -> Vec<Button> {

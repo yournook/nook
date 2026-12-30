@@ -157,8 +157,6 @@ async fn a_client_hears_whatever_a_look_at_its_project_finds() {
     let mut client = client.unwrap();
     let never = Response::Conflicts(FoundConflicts::default());
     assert!(client.next().await.unwrap().contains(&never));
-    // That there are no worktrees.
-    client.next().await.unwrap();
     let looks = &app.scheduler.0.conflicts;
     let failed = |why: &str| FoundConflicts::failed(SystemTime::UNIX_EPOCH, why.to_owned());
     looks.tell(&"other".parse().unwrap(), failed("of another one"));

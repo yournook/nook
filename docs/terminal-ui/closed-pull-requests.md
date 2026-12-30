@@ -11,7 +11,7 @@ When the pull request of a task is closed without a merge, the task moves to Nee
 
 A drop comes first: if two of these are true, the task is dropped.
 
-The details of the task say so as long as you have not decided, and so does the dialog of `P`. Nook does not make the label, so add it to the repository first.
+The details of the task say so as long as you have not decided. Nook does not make the label, so add it to the repository first.
 
 - **Only the label, the state of the issue, and the command count.** Nook decides nothing from the other words of a comment, and nothing with an AI.
 - **It can happen days later.** Nook asks about once a minute, for as long as the task waits for you. It asks for all such pull requests in the same request as for the open ones, but in a part of its own, so what GitHub cannot say about a closed one holds up no open one.
@@ -108,7 +108,7 @@ The task then stays under Needs you, and the details and `nook status <task-id>`
 | Something else goes on: the task is being pushed, its last run is not quite over, or Nook makes or removes another worktree of the project | Tries again in the next minute |
 | Anything else, for example a mistake in `nook.toml`, a lock of Git that somebody holds, a file, a directory, or a branch that cannot be read now, a submodule that Git cannot read, or no answer from GitHub | Tries again, at first in the next minute and later about every ten. The reason stays in sight until it works. A restart of the daemon begins this anew, and so does another label or another person who closes the issue |
 
-As long as the task waits, the details and the dialog of `P` name only the ways that still work. For one that was refused, they say that Nook does not try it again and that `D` drops the task.
+As long as the task waits, the details name only the ways that still work. For one that was refused, they say that Nook does not try it again and that `D` drops the task.
 
 **A drop that does not happen changes nothing.** Before Nook commits anything, it looks for everything that could refuse the drop. So the branch, what is staged, and your files are as before, whether Nook leaves the task to you or tries again.
 
@@ -136,4 +136,4 @@ Nobody looks at the worktree before such a drop. So apart from ignored files, ev
 
 ## What Nook says about it
 
-The details have a section `rules about the closed pull request`. It names the rule, the pull request, and who set the label, closed the issue, or wrote the comment, with the beginning of the reason. It stays after the task is closed and after a retry. As long as a comment can have the task done again, the details and the dialog of `P` say how. What Nook tries again is there only as long as that is so, and an open screen changes by itself when it begins or ends. `nook status <task-id>` has the same, and `--json` has [`closing_rules`, `drop_rules`, `takes_a_comment`, and `rule_put_off`](../status-json/pull-request.md). If Nook [writes to the issue](issues.md#the-state-of-a-task-on-its-issue), its comment says that the task was given up and because of which rule.
+The details have a section `rules about the closed pull request`. It names the rule, the pull request, and who set the label, closed the issue, or wrote the comment, with the beginning of the reason. It stays after the task is closed and after a retry. As long as a comment can have the task done again, the details say how. What Nook tries again is there only as long as that is so, and an open screen changes by itself when it begins or ends. `nook status <task-id>` has the same, and `--json` has [`closing_rules`, `drop_rules`, `takes_a_comment`, and `rule_put_off`](../status-json/pull-request.md). If Nook [writes to the issue](issues.md#the-state-of-a-task-on-its-issue), its comment says that the task was given up and because of which rule.

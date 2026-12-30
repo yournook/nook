@@ -24,12 +24,12 @@
                      ││   </details>                                                             │
                      ││                                                                          │
                      ││ Title                                                                    │
-                     ││  Use the new logger in the mailer                                        │─────────────────────╮
-                     ││                                                                          │                     │
-                     ││ [ ] Open it as a draft                                                   │                     │
-                     ││                                                                          │                     │
-                     ││                                                                          │                     │
-                     ││  enter push and open   esc cancel   tab next                             │─────────────────────╯
+                     ││  Use the new logger in the mailer                                        │
+                     ││                                                                          │
+                     ││ [ ] Open it as a draft                                                   │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││  enter push and open   esc cancel   tab next                             │
   + add a project    │╰──────────────────────────────────────────────────────────────────────────╯
   space keys   enter open   p pull request   i talk…   D drop   t resume   n new   o task
 --- looks
@@ -59,12 +59,12 @@ drrtkktraarrddrriirrrlgpppcccccccpccpcccccpppppppppppppppppppppppppppppppppppppp
 .....................lgpppccccccccccpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppg......................
 .....................lgppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppg......................
 .....................lgppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppg......................
-.....................lgprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpggggggggggggggggggggggg
-.....................lgppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppgpppppppppppppppppppppg
-.....................lgppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppgpppppppppppppppppppppg
-.....................lgppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppgpppppppppppppppppppppg
-.....................lgppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppgpppppppppppppppppppppg
-.....................lgpojjjjjojjjjojjjojjjjopruuurrrrrrrrppcccpccccpppppppppppppppppppppppppppppggggggggggggggggggggggg
+.....................lgprrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpg......................
+.....................lgppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppg......................
+.....................lgppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppg......................
+.....................lgppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppg......................
+.....................lgppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppg......................
+.....................lgpojjjjjojjjjojjjojjjjopruuurrrrrrrrppcccpccccpppppppppppppppppppppppppppppg......................
 ..b.bbb.b.bbbbbbb....lgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg......................
 pruuuuurrrrrrpruuuuurrrrrrprurrrrrrrrrrrrrrprurrrrrrrprurrrrrrprurrrrrrrrprurrrrrprurrrrrrpppppppppppppppppppppppppppppp
 

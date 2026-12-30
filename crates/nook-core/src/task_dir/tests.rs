@@ -108,8 +108,6 @@ fn what_nook_moved_out_of_the_worktree_goes_only_if_nobody_needs_it() {
     assert!(place.join("tool").exists());
     assert_eq!(kept(), [&*place]);
     assert_eq!(settle(), [&*place]);
-    let of_all = || kept_of_all(&fixture.nook, &fixture.project);
-    assert_eq!(of_all(), [(fixture.id, vec![place.clone()])]);
 
     // It cannot be moved there, so it stays where it is, with the mark.
     fs::remove_dir_all(of_the_project.join("7.kept")).unwrap();
@@ -124,15 +122,6 @@ fn what_nook_moved_out_of_the_worktree_goes_only_if_nobody_needs_it() {
     assert!(named.join("tool").exists() && !dir.join("other").exists());
     assert_eq!(kept(), [of_the_project.join("7.kept"), named.clone()]);
     assert!(names(&dir, &fixture.project, whose));
-    // The other task has only what nobody keeps, and the last name is of none.
-    let first = TaskId::new(3).unwrap();
-    make(&of_the_project.join("3.kept/2"));
-    make(&of_the_project.join("9"));
-    make(&of_the_project.join("trial.kept/1"));
-    let of_first = vec![of_the_project.join("3.kept/2")];
-    assert_eq!(of_all(), [(first, of_first), (fixture.id, kept())]);
-    let none = "none".parse().unwrap();
-    assert_eq!(kept_of_all(&fixture.nook, &none), []);
 
     // Nobody can say whose it is without the mark.
     fs::remove_file(of_the_project.join("7.kept")).unwrap();

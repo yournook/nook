@@ -44,7 +44,6 @@ impl Request {
             | Self::ListIssues { project, .. }
             | Self::ReadIssue { project, .. }
             | Self::SyncIssues { project, .. }
-            | Self::PlanIssues { project, .. }
             | Self::PlanAgreement { project, .. }
             | Self::AgreeToIssue { project, .. }
             | Self::StartConversation { project, .. }

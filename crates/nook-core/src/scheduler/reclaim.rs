@@ -184,13 +184,6 @@ impl Scheduler {
     /// Removes the output of task `id` that the next run makes again, unless somebody has gone
     /// on with the task meanwhile. Returns the directories that are gone.
     pub(super) fn reclaim(&self, project: &ProjectName, id: TaskId) -> Result<Vec<PathBuf>, Error> {
-        let removed = self.reclaim_now(project, id);
-        // Also if it failed: it settles first what an earlier one left.
-        self.look_at_kept(project);
-        removed
-    }
-
-    fn reclaim_now(&self, project: &ProjectName, id: TaskId) -> Result<Vec<PathBuf>, Error> {
         let nook = &self.0.nook;
         let (registered, loaded) = load_project(nook, project)?;
         let store = self.open_store(project)?;
@@ -218,7 +211,6 @@ impl Scheduler {
             }
         };
         let mut removed = Vec::new();
-        let mut changing = None;
         let dirs = loaded.config.reclaim.iter();
         for (git, dir) in dirs.filter_map(|dir| Some((git.as_ref()?, dir))) {
             let Some(output) = Output::find(git, dir, &kept)? else {
@@ -228,9 +220,7 @@ impl Scheduler {
                 // Before it is gone, so that Nook can be killed at any time.
                 note_setup(&nook.setup_again(project, id), dir)?;
             }
-            let changing = changing.get_or_insert_with(|| self.begin_change(project, id));
             let (moved, compared) = output.move_to(&mut trash)?;
-            changing.has_changed |= moved != Moved::Back;
             match moved {
                 Moved::Out => removed.push(dir.clone()),
                 Moved::Back => {}
@@ -254,7 +244,6 @@ impl Scheduler {
             }
             compared?;
         }
-        drop(changing);
         // The task can go on while the output is deleted. The index of the next run has the same
         // path as that of `git`, so that one goes first.
         drop(git);
@@ -266,10 +255,7 @@ impl Scheduler {
 
 /// The settings with which the worktree was prepared, which are those of the first run, and the
 /// paths that Nook put there and that nothing makes again.
-pub(super) fn settings_and_kept<'a>(
-    history: &'a History,
-    config: &'a Config,
-) -> (&'a Worktree, Vec<PathBuf>) {
+fn settings_and_kept<'a>(history: &'a History, config: &'a Config) -> (&'a Worktree, Vec<PathBuf>) {
     let settings = history.worktree().unwrap_or(&config.worktree);
     let mut kept: Vec<PathBuf> = prepared::paths(settings).collect();
     if let Some(placed) = &history.placed {

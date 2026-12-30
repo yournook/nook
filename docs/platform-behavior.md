@@ -7,8 +7,7 @@ sections 7 to 12 are for the interactive sessions of Phase 2 (#86). Sections 13 
 15 are about terminals and section 14 about pipes. These were measured by hand.
 Section 16 is about what a step leaves running, and the tests of `nook` check it.
 Sections 17 to 21 are about the disk and the memory that tasks use (#482), and were
-measured by hand. Section 22 is about a daemon that dies while it starts a step, and
-section 23 about how long it takes to measure a worktree (#534).
+measured by hand. Section 22 is about a daemon that dies while it starts a step.
 
 The programs that made these measurements are in the history of this repository, in
 `crates/nook-platform-experiments` at the commit `da9d3d28`. The tests of `nook` check
@@ -1228,28 +1227,3 @@ at the latest. If everything was said at the start and what was proven has ended
 again at least once a minute for as long as the start is planned.
 
 **The log of the daemon** says how long each of these questions took if that was a second or more, and whether it was given up then.
-
-## 23. Measuring a worktree
-
-Measured on 2026-12-27 on the Mac of section 17, on APFS, with a debug build, while other tasks
-could use the machine. The worktree had 100,000 files of 10 bytes in 1,000 directories, and the system had
-their entries in its cache. To repeat it:
-
-```sh
-cargo test -p nook-core --lib how_long_100_000 -- --ignored --nocapture
-```
-
-| | Time |
-| --- | --- |
-| Without rests | 0.28 s |
-| As the daemon does it, with rests | 1.7 s |
-
-- The first row is also the most CPU time that it can take, because one thread does it. So a
-  measure takes about a sixth of one core, for 2 s. A day before, while others were building, it
-  was 0.35 s and 2.9 s.
-- It was not measured with an empty cache or on Linux. There the bursts take longer, and the rests
-  grow with them.
-
-**Decision.** Nook works for 5 ms and then rests four times as long as it has worked, at most 1 s.
-macOS and Linux have no common way to give one thread a low priority without `unsafe` code, and the
-priority of the process would count for the agents too, because they inherit it.

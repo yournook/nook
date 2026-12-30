@@ -1362,3 +1362,36 @@ fn the_work_of_an_agent_can_be_in_a_worktree_until_that_is_removed() {
         assert_eq!(history.has_run_here, has_run, "{from} {trigger}");
     }
 }
+
+#[test]
+fn a_worktree_is_recorded_until_a_drop_and_its_base_stays() {
+    let step = |from, trigger| {
+        Event::StateChanged(StateChanged::new(from, trigger, "why".to_owned()).unwrap())
+    };
+    let made = || {
+        Event::WorktreeCreated(WorktreeCreated {
+            base_commit: "ba5e".to_owned(),
+            contains: Vec::new(),
+            from_github: None,
+        })
+    };
+    let events = [
+        (Event::TaskCreated(created("nook/1")), false, false),
+        (made(), true, true),
+        (
+            step(TaskState::Preparing, Trigger::PreparationFailed),
+            true,
+            true,
+        ),
+        (step(TaskState::Error, Trigger::Drop), false, true),
+        (step(TaskState::Dropped, Trigger::Retry), false, true),
+        (made(), true, true),
+    ];
+    let mut so_far = Vec::new();
+    for (event, has_one, has_base) in events {
+        so_far.push(event);
+        let history = History::read(recorded(so_far.clone()));
+        assert_eq!(history.has_recorded_worktree(), has_one);
+        assert_eq!(history.base_commit.is_some(), has_base);
+    }
+}

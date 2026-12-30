@@ -15,8 +15,6 @@ In all of them, the agent works alone, and every gate runs after it ends. You ca
 
 ## Before a task has started
 
-![The dialog with the text that the task is asked, to be changed](../images/terminal-ui/prompt-change.png)
-
 - **The field has the text of now.** Change it, and press `enter`. `nook task prompt` replaces the whole text.
 - **The task keeps its place in the queue,** and everything else that you chose for it.
 - **If the task starts while the dialog is open,** the daemon refuses the text and says so. The agent never gets a part of it, and what you wrote stays in the dialog until you close it. The same goes if somebody else changed the text meanwhile, also with [a file that was given again](../task-files.md#giving-a-file-again). The dialog then shows how theirs begins, and a second `enter` replaces it with yours.
@@ -26,8 +24,6 @@ In all of them, the agent works alone, and every gate runs after it ends. You ca
 A task that has run before and waits to run again keeps its text, unless Nook began that run by itself. What the first run was asked never changes.
 
 ## Before an automatic retry
-
-![The dialog that adds a text to the next retry, and says when that starts](../images/terminal-ui/prompt-add.png)
 
 - **The retry does not start earlier,** and your text is no retry of its own. It counts for nothing in `max` of `[retry]`.
 - **The agent gets it once.** You can add more than one text. The agent gets all of them, in order.

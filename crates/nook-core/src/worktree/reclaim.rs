@@ -14,7 +14,6 @@ use std::path::{Path, PathBuf};
 use rustix::fs::{AtFlags, Dir, Mode, open, openat, statat};
 use rustix::io::Errno;
 
-use super::measure::Pace;
 use super::walk::{Seen, walk};
 use crate::Error;
 use crate::delete::NO_LINK;
@@ -67,7 +66,7 @@ impl<'a> Output<'a> {
         };
         let status = status(git)?;
         // Last, because it takes the longest, and somebody could make one meanwhile.
-        if can_have_repository(&inside, dir, &mut || ControlFlow::Continue(())) {
+        if can_have_repository(&inside, dir) {
             return Ok(None);
         }
         Ok(Some(Self {
@@ -98,10 +97,9 @@ impl<'a> Output<'a> {
             Error::failed(what, io::Error::from(error))
         })?;
         let after = status(git);
-        let mut go_on = || ControlFlow::Continue(());
         if after.as_ref().is_ok_and(|after| *after == before)
             && { trash.open(&place) }
-                .is_ok_and(|inside| !can_have_repository(&inside, Path::new(&name), &mut go_on))
+                .is_ok_and(|inside| !can_have_repository(&inside, Path::new(&name)))
             && trash.clear(&place).is_ok()
         {
             return Ok((Moved::Out, Ok(())));
@@ -115,31 +113,6 @@ impl<'a> Output<'a> {
             },
         };
         Ok((moved, after.map(drop)))
-    }
-}
-
-/// Whether [`Output::find`] would find `dir` now, for somebody who only wants to know. If `pace`
-/// ends it, this says no.
-///
-/// # Errors
-///
-/// Fails as [`Output::find`] does, and also if `dir` cannot be searched: that can be over soon.
-pub(crate) fn can_go(
-    git: &TaskGit,
-    dir: &Path,
-    kept: &[PathBuf],
-    pace: &mut Pace<'_>,
-) -> Result<bool, Error> {
-    let Some((_, _, inside)) = ignored(git, dir, kept)? else {
-        return Ok(false);
-    };
-    match has_repository(&inside, &mut || pace.step()) {
-        Ok(has) => Ok(!has),
-        Err(Errno::CANCELED) => Ok(false),
-        Err(error) => Err(Error::failed(
-            format!("could not search {} for a repository", dir.display()),
-            io::Error::from(error),
-        )),
     }
 }
 
@@ -166,12 +139,8 @@ fn ignored(git: &TaskGit, dir: &Path, kept: &[PathBuf]) -> Result<Option<LookedU
 }
 
 /// Whether `inside`, which is `dir`, can have a repository. What cannot be searched can have one.
-fn can_have_repository(
-    inside: &OwnedFd,
-    dir: &Path,
-    step: &mut dyn FnMut() -> ControlFlow<()>,
-) -> bool {
-    let can_have = has_repository(inside, step).unwrap_or(true);
+fn can_have_repository(inside: &OwnedFd, dir: &Path) -> bool {
+    let can_have = has_repository(inside).unwrap_or(true);
     if can_have {
         tracing::debug!("kept {}, which can have a repository", dir.display());
     }
@@ -218,15 +187,10 @@ fn look_up(worktree: &Path, dir: &Path) -> Result<Option<LookedUp>, Errno> {
 
 /// Whether a `.git` is anywhere below `dir`: the directory of a repository, or the file of a
 /// worktree or a submodule. Git says nothing about a repository in a directory that it ignores,
-/// and its commits may be nowhere else. No link is followed. It fails if `step`, which is asked
-/// before each entry, ends it.
-fn has_repository(dir: &OwnedFd, step: &mut dyn FnMut() -> ControlFlow<()>) -> Result<bool, Errno> {
+/// and its commits may be nowhere else. No link is followed.
+fn has_repository(dir: &OwnedFd) -> Result<bool, Errno> {
     let mut found = Ok(false);
     let _ = walk(dir, (), &mut |(), seen| {
-        if step().is_break() {
-            found = Err(Errno::CANCELED);
-            return ControlFlow::Break(());
-        }
         found = match seen {
             Seen::Entry { name, .. } if name == c".git" => Ok(true),
             Seen::Entry { .. } => return ControlFlow::Continue(Some(())),
@@ -241,7 +205,6 @@ fn has_repository(dir: &OwnedFd, step: &mut dyn FnMut() -> ControlFlow<()>) -> R
 pub(crate) mod tests {
     use std::fs;
     use std::os::unix::fs::{PermissionsExt, symlink};
-    use std::time::Duration;
 
     use nook_test_support::{TempHome, TestRepo};
     use rustix::fs::{mkdirat, unlinkat};
@@ -487,25 +450,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn who_only_wants_to_know_can_end_the_search() {
-        let fixture = Fixture::new();
-        let mut asked = 0;
-        for may_ask in 0..=2 {
-            asked = 0;
-            let mut go_on = || {
-                asked += 1;
-                asked <= may_ask
-            };
-            let mut pace = Pace::new(Duration::ZERO, &mut go_on);
-            let found = can_go(&fixture.git, Path::new("out"), &[], &mut pace).unwrap();
-            // There are a directory and a file in it.
-            assert_eq!(found, may_ask == 2);
-            assert_eq!(pace.step().is_break(), may_ask < 2 || asked > 2);
-        }
-        assert_eq!(asked, 3);
-    }
-
-    #[test]
     fn output_that_cannot_be_searched_stays() {
         let fixture = Fixture::new();
         let deep = fixture.path("out/deep");
@@ -516,15 +460,8 @@ pub(crate) mod tests {
             return;
         }
         let found = fixture.find("out").is_some();
-        let mut go_on = || true;
-        let mut pace = Pace::new(Duration::MAX, &mut go_on);
-        let mut can_go = || can_go(&fixture.git, Path::new("out"), &[], &mut pace);
-        let asked = can_go();
         set(0o700);
         assert!(!found);
-        let says = asked.unwrap_err().to_string();
-        assert_eq!(says, "could not search out for a repository");
-        assert!(can_go().unwrap());
         assert!(fixture.find("out").is_some());
     }
 

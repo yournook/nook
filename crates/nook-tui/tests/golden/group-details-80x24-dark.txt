@@ -24,28 +24,28 @@
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
 nbbbbnccccnlllllnllnlnoeoddddonnnnnpapaaaapaaapnlllnlllllllnnlnllllllnnlnlllllln
-.yy.z.zz.z..zzz.zzzz.zzzzzzzz.zz.zzz.zzzzz.zz.yy.hhhh.hh.h.hhh.h.hhh.yuDuyuvuyy.
-oy.j.jjjjj.m.w.wwwww.m.z.zzz.m.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.yo
-.ysBsBBBBBBBBBssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssy.
-.yyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
-.yy.fffff..ffff.ffffff.......................................................yy.
-.yy...xxx.............................................................hhhhhh.yy.
-.yy.zzzz.zz..yymmmmmmmm..h.hh.h..............................................yy.
-.yyuCuDDDDDDDDDuDDDDuDDDDDDDuuiiiiiuiiiuiiiiiiiiuiiuiiiiiiuuuuuuuuuuuuuuuuuuuyy.
-.yyuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuyy.
-.yy.y.zzzzzzzzz.zzzz.zzzzzzz..hhhhh.hhh.hhh.hhhhhhh..........................yy.
-.yy..........................................................................yy.
-.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.h.hh.hhhh.yyy.
-.ymm.fffffffffffffffff.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmy.
-.ymrAAAAAAAAArAAAArAAAAAAAArAAAAArAAArAAAAAAAArAArAAAAAArrrrrrrrrrrrrrrrrrrrrmy.
-.ymzkkkkkkqkkqkkkkkkqkkkkkkkkqkkqkqkkkkkkkqkkkkkkkqkkkkkkkkqkkkqkkkkkkkqkkkq.my.
-.ym.kqkkkkkkkqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.my.
-.ym..........................................................................my.
-.ym..........................................................................my.
-.ymm.hhhh.y.ggggggggg.gggg.ggggggg........................mmmmmmm.hhh.hh.hh.mmy.
-.y............................................................................y.
-.yssttttssBssssssssssBsssssssssuDDDDDuuuuuusuDuuuuuuusuDDDuuuuuusuDuuuuuusssssy.
-.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
+.xx.y.yy.y..yyy.yyyy.yyyyyyyy.yy.yyy.yyyyy.yy.xx.hhhh.hh.h.hhh.h.hhh.xuCuxuvuxx.
+ox.j.jjjjj.m.w.wwwww.m.y.yyy.m.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.xo
+.xsAsAAAAAAAAAssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssx.
+.xxx.yyyy.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+.xx.fffff..ffff.ffffff.......................................................xx.
+.xx...................................................................hhhhhh.xx.
+.xx.yyyy.yy..xxmmmmmmmm..h.hh.h..............................................xx.
+.xxuBuCCCCCCCCCuCCCCuCCCCCCCuuiiiiiuiiiuiiiiiiiiuiiuiiiiiiuuuuuuuuuuuuuuuuuuuxx.
+.xxuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuxx.
+.xx.x.yyyyyyyyy.yyyy.yyyyyyy..hhhhh.hhh.hhh.hhhhhhh..........................xx.
+.xx..........................................................................xx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.h.hh.hhhh.xxx.
+.xmm.fffffffffffffffff.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmx.
+.xmrzzzzzzzzzrzzzzrzzzzzzzzrzzzzzrzzzrzzzzzzzzrzzrzzzzzzrrrrrrrrrrrrrrrrrrrrrmx.
+.xmykkkkkkqkkqkkkkkkqkkkkkkkkqkkqkqkkkkkkkqkkkkkkkqkkkkkkkkqkkkqkkkkkkkqkkkq.mx.
+.xm.kqkkkkkkkqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.mx.
+.xm..........................................................................mx.
+.xm..........................................................................mx.
+.xmm.hhhh.x.ggggggggg.gggg.ggggggg........................mmmmmmm.hhh.hh.hh.mmx.
+.x............................................................................x.
+.xssttttssAssssssssssAsssssssssuCCCCCuuuuuusuCuuuuuuusuCCCuuuuuusuCuuuuuusssssx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
 noeeeeeoddddonoeeeeeoddddonoeodddddddonoeoddddddonoeodddddonoeoddddddonnnnnnnnnn
 
 a #191927 on #6b635b bold
@@ -71,10 +71,9 @@ t on panel bold
 u on surface
 v on surface bold
 w red bold
-x underlined
-y yellow
-z yellow bold
-A yellow on note bold
-B yellow on panel bold
-C yellow on surface
-D yellow on surface bold
+x yellow
+y yellow bold
+z yellow on note bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

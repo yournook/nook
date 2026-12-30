@@ -24,12 +24,12 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  T Retry                                                                                                     ┃   │
-    ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   C change   E add   o task   D drop            j k move  ctrl+d ctrl+u scroll  / find ┃   │
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
+    ┃  T Retry                                                                                                     ┃
+    ┃                                                                                                              ┃
+    ┃  space keys   q close   C change   E add   o task   D drop            j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
   space keys   enter open   i talk…   C change   T retry   E add   D drop   n new   o task
 --- looks
@@ -59,12 +59,12 @@ rvvvkkk.llll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.tt.iiii.iii.iiiii.tttttttttt
 ....kk............................................k.t.............................................................tk....
 ....kk............................................k.t.............................................................tk....
 ....kk............................................k.t.............................................................tk....
-....kk............................................k.t.............................................................tkqqqq
-....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttkuuuq
-....k.wswsssssw....................................................................................................kuuuq
-....k..............................................................................................................kquuq
-....kxyBBBBByyyyyyxyByyyyyyyxyByyyyyyyyxyByyyyyxyByyyyyyxyByyyyyyxxxxxxxxxxxmxmxmmmmxxmmmmmmxmmmmmmxmmmmmmxxmxmmmmxkuuuq
-....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqqqq
+....kk............................................k.t.............................................................tk....
+....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttk....
+....k.wswsssssw....................................................................................................k....
+....k..............................................................................................................k....
+....kxyBBBBByyyyyyxyByyyyyyyxyByyyyyyyyxyByyyyyxyByyyyyyxyByyyyyyxxxxxxxxxxxmxmxmmmmxxmmmmmmxmmmmmmxmmmmmmxxmxmmmmxk....
+....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....
 ..p.ppp.p.ppppppp....a..................................................................................................
 uvhhhhhvggggvuvhhhhhvggggvuvhvgggggvuvhvggggggvuvhvgggggvuvhvgggvuvhvggggvuvhvgggvuvhvggggvuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
 

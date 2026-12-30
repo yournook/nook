@@ -23,30 +23,30 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk…   n new   o task
 --- looks
-lbbbblccclmemddddmlllllllllllllllllllllllllllllllllllllnanaaaanaaanljjjljjjjjjjl
-.uu.v.vv.v..vvvv.vvvvvv.vv.uuuuuuuuuuuuuuuuuuuuuuuuuuuu.hhhh.hh.h.hh.uszsustsuu.
-mu.i.iiiii.k.i.iiiii.k.h.hhh.k.v.vv...........................................um
-.upxpxxxxxxxxxpprrprrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppu.
-.uuu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
-.uu.fffff....................................................................uu.
-.uu...................................................................hhhhhh.uu.
-.uu.vvvv.vv..uu..h.hh.h......................................................uu.
-.uusyszzzszzzzszzzzzzzszzzszzzzzzzszzzszzzzszzzzzzszzzzzszzzszzzzszzzszzzzzzsuu.
-.uussssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuu.
-.uu..........................................................................uu.
-.uu..........................................................................uu.
-.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.h.h.hhhh.uuu.
-.ukk.gggg.ggggggg.ggg.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkku.
-.ukowwwowwwwowwwwwwwowwwowwwwwwwowwwowwwwowwwwwwowwwwwowwwowwwwowwwowwwwwooooku.
-.ukowwwwwwowwwowwwwwwwwowwwowwwwwwwowwwwowwwwwwowwwwwwwwwwowwwwwwwwwoooooooooku.
-.uk..........................................................................ku.
-.uk.uuuuuuu.uuuuuuu.uuuu.uuuu................................................ku.
-.uk..........................................................................ku.
-.ukk.hhh.hhhhhh.hh.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.hhh.hh.h.kku.
-.u............................................................................u.
-.uppqqqqppppppppppppppppppppppppppppppppppppppszzzzzsssssspszssssssspszsssssspu.
-.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
-lmeeeeemddddmlmeeeeemddddmlmemdddddmlmemdddmlmemddddmlllllllllllllllllllllllllll
+kbbbbkcccklelddddlkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkiiikiiiiiiik
+.ss.t.tt.t..tttt.tttttt.tt.ssssssssssssssssssssssssssss.gggg.gg.g.gg.sqxqsqrqss.
+ls.h.hhhhh.j.h.hhhhh.j.g.ggg.j.t.tt...........................................sl
+.sovovvvvvvvvvoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooos.
+.sss.tttt.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+.ss.fffff....................................................................ss.
+.ss...................................................................gggggg.ss.
+.ss.tttt.tt..ss..g.gg.g......................................................ss.
+.ssqwqxxxqxxxxqxxxxxxxqxxxqxxxxxxxqxxxqxxxxqxxxxxxqxxxxxqxxxqxxxxqxxxqxxxxxxqss.
+.ssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqss.
+.ss..........................................................................ss.
+.ss..........................................................................ss.
+.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.g.g.gggg.sss.
+.sjj.ffff.fffffff.fff.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjs.
+.sjnuuunuuuunuuuuuuunuuunuuuuuuunuuunuuuunuuuuuunuuuuunuuunuuuunuuunuuuuunnnnjs.
+.sjnuuuuuunuuunuuuuuuuunuuunuuuuuuunuuuunuuuuuunuuuuuuuuuunuuuuuuuuunnnnnnnnnjs.
+.sj..........................................................................js.
+.sj.sssssss.sssssss.ssss.ssss................................................js.
+.sj..........................................................................js.
+.sjj.ggg.gggggg.gg.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.ggg.gg.g.jjs.
+.s............................................................................s.
+.sooppppooooooooooooooooooooooooooooooooooooooqxxxxxqqqqqqoqxqqqqqqqoqxqqqqqqos.
+.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+kleeeeelddddlkleeeeelddddlkleldddddlkleldddlklelddddlkkkkkkkkkkkkkkkkkkkkkkkkkkk
 
 a #191927 on #6b635b bold
 b #5b4e74 on #1c1c2b bold
@@ -54,23 +54,21 @@ c #5b5e73 on #1c1c2b bold
 d #5b5e73 on #252536
 e #6b635b on #252536 bold
 f blue bold
-g blue bold | underlined
-h dim
-i green
-j hover on #1c1c2b
-k line
-l on #1c1c2b
-m on #252536
-n on #6b635b
-o on note
-p on panel
-q on panel bold
-r on panel underlined
-s on surface
-t on surface bold
-u yellow
-v yellow bold
-w yellow on note bold
-x yellow on panel bold
-y yellow on surface
-z yellow on surface bold
+g dim
+h green
+i hover on #1c1c2b
+j line
+k on #1c1c2b
+l on #252536
+m on #6b635b
+n on note
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s yellow
+t yellow bold
+u yellow on note bold
+v yellow on panel bold
+w yellow on surface
+x yellow on surface bold

@@ -23,30 +23,30 @@
 
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
-onnnnoppporzrrrrrroooooooooooooooootktkkkktkkktoeeeoeeeeeeeooeoeeeeeeooeoeeeeeeo
-.xxxxx.xxx.c....................................................................
-ryzrffrmrgggrsssrssssrssssssssrssrsssrsssryyyyyryyyyyryyyyyyyryyyryyyyyryyyrfffr
-..x.cc..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.wwwww.wwwww.wwwwwww.www.wwwww.www.ccc.
-..x.cc.l.hhh.bbb.bbb.bbbbb.bbbb.bbb.bbbbb.www.wwww.wwwwwww.wwwwwww...........cc.
-..uuovvvvovvvvovvvouuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuursruuc.
-..uopppoppppoppppppppoppopppopppppoppppppppoooooooooooooooooooooooooooooooooouc.
-..uoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooouc.
-.auoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooou..
-..uoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooouc.
-..uoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooouc.
-..uoeeeeeeeoeeeeeeoeeeeoeeoeeeeeoeeeeeeeoeeeoeeeeeeeeoooooooooooooooooooooooouc.
-..uoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooouc.
-.duoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooou..
-..uorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrouc.
-.iuoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooou..
-..uoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooouc.
-..uoqjjjjjqjjjjqorzzzrrrrrrrroooooooooooooooooooooooooooooooooooooooooooooooouc.
-..uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu..
+mllllmnnnmpxppppppmmmmmmmmmmmmmmmmmririiiiriiirmeeemeeeeeeemmemeeeeeemmemeeeeeem
+.vvvvv.vvv.c....................................................................
+pwxpffpkpfffpqqqpqqqqpqqqqqqqqpqqpqqqpqqqpwwwwwpwwwwwpwwwwwwwpwwwpwwwwwpwwwpfffp
+..v.cc..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.uuuuu.uuuuu.uuuuuuu.uuu.uuuuu.uuu.ccc.
+..v.cc.j.ccc.bbb.bbb.bbbbb.bbbb.bbb.bbbbb.uuu.uuuu.uuuuuuu.uuuuuuu...........cc.
+..ssmttttmttttmtttmsssssssssssssssssssssssssssssssssssssssssssssssssssssspqpssc.
+..smnnnmnnnnmnnnnnnnnmnnmnnnmnnnnnmnnnnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsc.
+..smmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsc.
+.asmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmms..
+..smmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsc.
+..smmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsc.
+..smeeeeeeemeeeeeemeeeemeemeeeeemeeeeeeemeeemeeeeeeeemmmmmmmmmmmmmmmmmmmmmmmmsc.
+..smmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsc.
+.dsmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmms..
+..smppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppmsc.
+.gsmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmms..
+..smmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsc.
+..smohhhhhohhhhompxxxppppppppmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsc.
+..ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss..
 ................................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-orzzzzzrrrrrrorzzzzzrrrrrrorzrrrrrrrrrorzrrrrrrrrorzrrrrrrrorzrrrrrrrroooooooooo
+mpxxxxxppppppmpxxxxxppppppmpxpppppppppmpxppppppppmpxpppppppmpxppppppppmmmmmmmmmm
 
 a blue bold
 b bold
@@ -54,23 +54,21 @@ c dim
 d dim bold
 e dim on panel
 f dim on surface
-g dim on surface underlined
-h dim underlined
-i green bold
-j ink on red bold
-k ink on yellow bold
-l line
-m line on surface
-n mauve on panel bold
-o on panel
-p on panel bold
-q on red
-r on surface
-s on surface bold
-t on yellow
-u red on panel
-v red on panel bold
-w yellow
-x yellow bold
-y yellow on surface
-z yellow on surface bold
+g green bold
+h ink on red bold
+i ink on yellow bold
+j line
+k line on surface
+l mauve on panel bold
+m on panel
+n on panel bold
+o on red
+p on surface
+q on surface bold
+r on yellow
+s red on panel
+t red on panel bold
+u yellow
+v yellow bold
+w yellow on surface
+x yellow on surface bold

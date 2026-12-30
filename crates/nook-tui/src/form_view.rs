@@ -23,12 +23,10 @@ use crate::issues::Way;
 use crate::issues_view;
 use crate::keys::fill;
 use crate::no_resume;
-use crate::number::{Numbered, link};
 use crate::parts::{Button, Look, buttons, columns, edge_hint, out_of_view};
 use crate::prompt_form;
 use crate::rerun_ci;
 use crate::resume_view::{self, Drawn};
-use crate::review_view;
 use crate::schedule_view;
 use crate::text::{fit, fit_end, width, wrap, wrap_words};
 use crate::theme::{Hue, Theme};
@@ -83,15 +81,10 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
         schedule_view::draw(app, &mut form, ui, screen)
     } else if form.way == Way::Pick {
         issues_view::draw(app, &mut form, ui, screen)
-    } else if form.way == Way::Review {
-        review_view::draw(app, &mut form, ui, screen);
-        None
     } else {
         draw_form(app, &mut form, ui, screen)
     };
     // Without room for a dialog, nothing was shown, and it has no places.
-    form.review.is_shown =
-        form.way == Way::Review && !form.review.is_reading && ui.hits.len() > places;
     let says_it = is_on_top
         && form.schedule.list.is_none()
         && form.way != Way::Pick
@@ -160,9 +153,8 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
     let height = (fixed + field_rows + shown).min(screen.height);
     let frame = centered(screen, frame_width, height);
     let mut ui = ui.within(frame);
-    let number = numbered(app, form);
     let title = app.titled(&says.title, form.task());
-    ui.form(screen, frame, (&title, hue), number.as_ref());
+    ui.form(screen, frame, (&title, hue));
     let Ui { canvas, hits, .. } = &mut ui;
 
     let row = |y: u16, height: u16| Rect {
@@ -184,12 +176,6 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
         let mut y = frame.y + 1;
         for (line, style) in &says.before {
             canvas.put(frame.x + 2, y, line, *style);
-            // Another line can have a title that a person wrote.
-            let names_it = line.starts_with(FROM_ISSUE) || line.starts_with(INTO_NUMBER);
-            if let Some(number) = number.as_ref().filter(|_| names_it) {
-                let line = (frame.x + 2, y, line.as_str());
-                link(&mut canvas, look, line, number, hits);
-            }
             y += 1;
         }
         if form.purpose == Purpose::New {
@@ -236,14 +222,6 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
     cursor
 }
 
-/// The pull request or the issue whose number the dialog names.
-fn numbered(app: &App, form: &Form) -> Option<Numbered> {
-    if let Way::Issue(issue) = &form.way {
-        return Some(Numbered::Listed(issue.clone()));
-    }
-    Numbered::pull_request_of(app.spaces.shown().live.task(form.task()?)?)
-}
-
 /// The title of an issue, above its text, in `area`. Returns where the cursor belongs,
 /// if the title has the keys.
 fn title_row(
@@ -269,10 +247,6 @@ fn title_row(
     let at = field(canvas, theme, value, &mut form.issue.title, "");
     at.filter(|_| has_the_keys)
 }
-
-/// How the lines begin that name an issue or a pull request.
-const FROM_ISSUE: &str = "From issue #";
-const INTO_NUMBER: &str = "into      #";
 
 /// What is above the field for the note of a dropped task.
 const WHY: &str = "Why, if you want to keep a note";
@@ -722,9 +696,9 @@ fn new_task(form: &Form, theme: Theme, room: usize) -> Says {
     let (title, ask) = match &form.way {
         Way::Issue(issue) => (
             format!("New task for issue #{}", issue.number),
-            format!("{FROM_ISSUE}{}. Change the text as you like.", issue.number),
+            format!("From issue #{}. Change the text as you like.", issue.number),
         ),
-        Way::Write | Way::Pick | Way::Review => (
+        Way::Write | Way::Pick => (
             "New task".to_owned(),
             "What should the agent do?".to_owned(),
         ),
@@ -1033,7 +1007,7 @@ fn pull_request(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize)
         text,
     );
     match target.pull_request {
-        Some(number) => line(&format!("{INTO_NUMBER}{number} {}", plan.title), text),
+        Some(number) => line(&format!("into      #{number} {}", plan.title), text),
         None => line(&format!("into      {}", target.base), text),
     }
     if plan.from_base > 0 {

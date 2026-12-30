@@ -184,7 +184,7 @@ fn s_keeps_a_task_from_resuming_after_a_question_and_says_how_it_goes_on() {
         assert!(app.form.is_none());
         let said = "Nook does not resume task 1 by itself. t resumes it.";
         assert_shows(&mut app, said);
-        assert_shows(&mut app, "no resume by itself: you turned that off");
+        assert_shows(&mut app, "no resume by itself: yo…");
     }
 }
 
@@ -284,10 +284,12 @@ fn a_person_reads_in_which_way_the_task_waits_and_whether_it_needs_them() {
             false,
         ),
     ] {
-        let mut app = start(overview, "");
-        assert_shows(&mut app, says);
+        let mut app = start(overview.clone(), "");
         let shown = screen(&mut app);
         assert_eq!(shown.contains("1 need you"), needs, "{says}\n{shown}");
+        // The card has room for a part of it only.
+        open(&mut app, results(&overview), &named);
+        assert_shows(&mut app, says);
     }
 }
 

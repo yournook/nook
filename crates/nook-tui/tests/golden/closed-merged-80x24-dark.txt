@@ -23,12 +23,12 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk…   X close PR   n new   o task
 --- looks
-nbbbbncccnoeoddddonnnnnnnnnnnnnnnnnpapaaaapaaapnlllnlllllllnnlnllllllnnlnlllllln
-.ff.gggggg..g.ggggg.ffffffffffffffffffffffffffffffffffffffffffffffffffrtrfrsrff.
-of.hhhhh.hhhhhhhhh.hhh.hhhhh.h.hhhhhhh.hhhh.hhh.hhh.hhhhh.hhhh.hhh.hhhhhhh....fo
+mbbbbmcccmnenddddnmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkkkmkkkkkkkmmkmkkkkkkmmkmkkkkkkm
+.ff.gggggg..g.ggggg.ffffffffffffffffffffffffffffffffffffffffffffffffffqsqfqrqff.
+nf.hhhhh.hhhhhhhhh.hhh.hhhhh.h.hhhhhhh.hhhh.hhh.hhh.hhhhh.hhhh.hhh.hhhhhhh....fn
 .f............................................................................f.
-.frjjrrjrrsssrsssssssrssssrsssssssssrrrrrjjjjjjjrrjjjjjjjjjjrjjrjjjjrjjrrrrjjrf.
-.f..m.hh.................................mmmmmm...kk.kkk...................hh.f.
+.fqjjqqjqqrrrqrrrrrrrqrrrrqrrrrrrrrrqqqqqjjjjjjjqqjjjjjjjjjjqjjqjjjjqjjqqqqjjqf.
+.f..l.hh.................................llllll...hh.hhh...................hh.f.
 .f..h..h.................................hhhhhhh..hhhhhhhh.hhh.hhh.hhhhh.h.hh.f.
 .f..h..h.................................hhhhhhh..hhhhhhh.hhh.hhhhhhhh.hhh.hh.f.
 .f............................................................................f.
@@ -44,9 +44,9 @@ of.hhhhh.hhhhhhhhh.hhh.hhhhh.h.hhhhhhh.hhhh.hhh.hhh.hhhhh.hhhh.hhh.hhhhhhh....fo
 .f............................................................................f.
 .f............................................................................f.
 .f............................................................................f.
-.fqrtttttrrrrrrqrtrrrrrrrqrtttttrrrrrrqrtrrrrrrrrqrtrrrrrrrqqiqiqiiiiqqiqiiiiqf.
+.fpqsssssqqqqqqpqsqqqqqqqpqsssssqqqqqqpqsqqqqqqqqpqsqqqqqqqppipipiiiippipiiiipf.
 .ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.
-noeeeeeoddddonoeeeeeoddddonoeodddddonoeodddddoddonoeodddonoeoddddonnnnnnnnnnnnnn
+mneeeeenddddnmneeeeenddddnmnendddddnmnendddddnddnmnendddnmnenddddnmmmmmmmmmmmmmm
 
 a #191927 on #6b635b bold
 b #5b4e74 on #1c1c2b bold
@@ -58,13 +58,12 @@ g blue bold
 h dim
 i dim on panel
 j dim on surface
-k dim underlined
-l hover on #1c1c2b
-m mauve
-n on #1c1c2b
-o on #252536
-p on #6b635b
-q on panel
-r on surface
-s on surface bold
-t yellow on surface bold
+k hover on #1c1c2b
+l mauve
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on panel
+q on surface
+r on surface bold
+s yellow on surface bold

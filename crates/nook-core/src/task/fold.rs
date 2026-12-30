@@ -18,7 +18,7 @@ use crate::queue::{PrioritySource, Turn, arrange};
 use crate::refs;
 use crate::retry::auto::AutoRetries;
 use crate::taken_in;
-use crate::task::{LimitStop, Task, TaskId, TaskState, Worktrees};
+use crate::task::{LimitStop, Task, TaskId, TaskState};
 
 /// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
 /// creation is not known is left out.
@@ -143,7 +143,6 @@ impl Task {
             stopped_by: None,
             not_closed: None,
             conflicts: None,
-            worktrees: Worktrees::default(),
         }
     }
 
@@ -218,7 +217,6 @@ impl Task {
                 self.has_own_prompt = true;
             }
             Event::AccountTaken(taken) => self.account = taken.account.as_ref().map(|it| it.id),
-            Event::WorktreeCreated(_) => self.worktrees.note_made(),
             // Whose they are has to be found out anew.
             Event::BranchLeft(_) => self.by_hand = None,
             Event::CommitsFound(found) => self.find_commits(found),
@@ -229,6 +227,7 @@ impl Task {
             | Event::ProcessGroupStarted(_)
             | Event::ProcessesLeft(_)
             | Event::StartFound(_)
+            | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)
             | Event::AgentPrompted(_)
             | Event::AgentExtended(_)
@@ -332,17 +331,11 @@ impl Task {
     /// An event of this `kind` cannot be read, for the `reason`. Returns whether the task has another
     /// state because of that.
     pub(crate) fn miss(&mut self, kind: &str, reason: String) -> bool {
-        match kind {
-            "state_changed" => {
-                self.lose_state(reason);
-                true
-            }
-            "worktree_created" => {
-                self.worktrees.note_made();
-                false
-            }
-            _ => false,
+        let is_change = kind == "state_changed";
+        if is_change {
+            self.lose_state(reason);
         }
+        is_change
     }
 
     /// Its state is not known anymore, because the event that changed it cannot be read.
@@ -381,9 +374,6 @@ impl Task {
             self.turn = Some(Box::new(Turn::new(at)));
         } else if let Some(turn) = &mut self.turn {
             turn.conflict = None;
-        }
-        if change.to == TaskState::Dropped {
-            self.worktrees.note_dropped();
         }
         if change.to == TaskState::Running {
             self.was_uncommitted = self.is_uncommitted;

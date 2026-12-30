@@ -257,7 +257,7 @@ fn start_lines(run: &AgentReport) -> Vec<Line> {
 fn issue_lines(issue: &Issue) -> Vec<Line> {
     let heading = format!("#{} {}", issue.number, issue.title);
     let rest = format!("{}\n\n{}", issue.url, issue.body);
-    let mut lines = vec![(LineKind::Issue, heading)];
+    let mut lines = vec![(LineKind::Plain, heading)];
     lines.extend(all_lines(LineKind::Plain, &rest));
     lines
 }

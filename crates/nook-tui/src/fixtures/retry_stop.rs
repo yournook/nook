@@ -340,7 +340,7 @@ fn a_task_whose_retry_is_held_back_says_so_and_what_to_do() {
     ] {
         let overview = in_state(state);
         let mut app = held(Scheme::Plain, SIZE, overview.clone(), "");
-        let shown = screen(&mut app);
+        let shown = text(&render(&mut app, 240, 34));
         assert!(shown.contains(says), "{says}\n{shown}");
         // The smallest screen has room for both.
         let mut app = held_and_open(Scheme::Plain, (80, 24), &overview);

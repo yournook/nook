@@ -1,7 +1,5 @@
 //! Drawing the dialogs about a project.
 
-use std::iter;
-
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -13,7 +11,7 @@ use crate::may_form::{self, Focus, Part};
 use crate::parts::{
     Button, Look, buttons, edge_hint, error_below_list, out_of_view, row_ground, scrolled,
 };
-use crate::project_form::{Change, PATH_HINT, ProjectForm, disk};
+use crate::project_form::{Change, PATH_HINT, ProjectForm};
 use crate::retry_stop;
 use crate::text::{fit, fit_end, wrap_words};
 use crate::theme::{Hue, Theme};
@@ -77,7 +75,7 @@ fn draw_add(
     }
     let frame = centered(screen, width, height);
     let mut ui = ui.within(frame);
-    ui.form(screen, frame, ("Add a project", Hue::Blue), None);
+    ui.form(screen, frame, ("Add a project", Hue::Blue));
     let Ui { canvas, hits, .. } = &mut ui;
     let row = |y: u16| Rect {
         x: frame.x + 2,
@@ -314,14 +312,6 @@ fn about(app: &App, form: &ProjectForm, theme: Theme, room: usize, most: usize) 
         }
     } else {
         let mut lines = vec![(Line::Field("name", ""), text), (Line::Folder, dim)];
-        let space = match &form.change {
-            Change::Rename(project) => app.spaces.by_project(project),
-            _ => None,
-        };
-        let told = space.and_then(|space| space.live.disk());
-        let rows = disk::rows(told.map(|told| &told.all), value_room(room), app.clock);
-        let rows = iter::once("disk").chain(iter::repeat("")).zip(rows);
-        lines.extend(rows.map(|(name, row)| (Line::Disk(name, row), dim)));
         lines.extend([(Line::Text(String::new()), text), (Line::Group, text)]);
         let group = form.group.as_ref().filter(|group| group.has_keys);
         let listed = group.map_or(0, |group| group.rows().len().min(most));
@@ -408,7 +398,7 @@ fn draw_about(
     }
     let frame = centered(screen, width, height);
     let mut ui = ui.within(frame);
-    ui.form(screen, frame, (&title, hue), None);
+    ui.form(screen, frame, (&title, hue));
     let Ui { canvas, hits, .. } = &mut ui;
     let buttons_at = frame.bottom().saturating_sub(2);
     let errors_at = buttons_at.saturating_sub(len(error.len()));
@@ -462,10 +452,6 @@ fn draw_about(
                     canvas.put(frame.x + 2, y, "folder", *style);
                     let path = fit_end(&form.folder, value_room(room));
                     canvas.put(frame.x + 3 + VALUE_AT, y, &path, theme.fg(Hue::Text));
-                }
-                Line::Disk(name, row) => {
-                    canvas.put(frame.x + 2, y, name, *style);
-                    canvas.put(frame.x + 3 + VALUE_AT, y, row, theme.fg(Hue::Text));
                 }
             }
         }
@@ -595,8 +581,6 @@ enum Line {
     Field(&'static str, &'static str),
     /// Where the repository is.
     Folder,
-    /// One of the rows about the disk, with its name.
-    Disk(&'static str, String),
     /// The group of the project.
     Group,
     /// One of the rows that are in view of the list of groups.
@@ -610,10 +594,7 @@ enum Line {
 impl Line {
     /// Whether it only tells something, so that it can be left out on a small screen.
     fn can_go(&self) -> bool {
-        matches!(
-            self,
-            Self::Text(_) | Self::Folder | Self::Disk(..) | Self::Never
-        )
+        matches!(self, Self::Text(_) | Self::Folder | Self::Never)
     }
 }
 

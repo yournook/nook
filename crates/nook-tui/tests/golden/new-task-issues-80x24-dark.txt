@@ -5,19 +5,19 @@
   │                                                                          │h
   │ find  a word of the title, a label, or a number                          │h
   │                                                                          │m
-  │ [ ] #63   CSV files show broken characters in Exc… bug                   │h
- W│ [ ] #61   Search ignores accents                   bug                   │
-  │ [ ] #60   Send a receipt after a payment           feature               │s
-  │ [ ] #58   The sidebar jumps when a message arrives bug                   │m
-  │ [ ] #57   Support login with a passkey             feature               │m
-  │     #55   Crash when the config file is empty      bug           task 14 │m
- Q│     #52   Login has no rate limit                  security      task 18 │
-  │     #49   Export the customer list as CSV          feature       task 17 │m
- R│     #47   Delete accounts that were never confirm… privacy       task 12 │
+  │ #63   CSV files show broken characters in Excel    bug                   │h
+ W│ #61   Search ignores accents                       bug                   │
+  │ #60   Send a receipt after a payment               feature               │s
+  │ #58   The sidebar jumps when a message arrives     bug                   │m
+  │ #57   Support login with a passkey                 feature               │m
+  │ #55   Crash when the config file is empty          bug           task 14 │m
+ Q│ #52   Login has no rate limit                      security      task 18 │
+  │ #49   Export the customer list as CSV              feature       task 17 │m
+ R│ #47   Delete accounts that were never confirmed    privacy       task 12 │
   │                                                                          │h
   │                                                                          │d
   │                                                                          │
-  │  enter next   ctrl+s mark several   esc cancel   ↑ ↓  choose             │
+  │  enter next   esc cancel   ↑ ↓  choose                                   │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
@@ -26,23 +26,23 @@
 ommmmopppoqxqqqqqqoooooooooooooooooslsllllslllsohhhohhhhhhhoohohhhhhhoohohhhhhho
 .ttttt.ttt.f....................................................................
 qwbbocccoccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbbiq
-..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooooooooooooooooooooooouuuuuuobf.
+..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooooooooooooooooooooooovvvvvvobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..bohhhhoqiqiiiiqiiqiiiqiiiiiiqiqiiiiiiqiiqiqiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
-..bqrqrqyyyqqqrrrqrrrrrqrrrrqrrrrrrqrrrrrrrrrrqrrqrrrrqeeeqqqqqqqqqqqqqqqqqqqbf.
-.abooooovvvoooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooob..
-..booooovvvoooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooobf.
-..booooovvvoooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooobf.
-..booooovvvoooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooobf.
-..booooovvvooohhhhhohhhhohhhohhhhhhohhhhohhohhhhhoooooodddooooooooooohhhhohhobf.
-.gbooooovvvooohhhhhohhhohhohhhhohhhhhooooooooooooooooooddddddddoooooohhhhohhob..
-..booooovvvooohhhhhhohhhohhhhhhhhohhhhohhohhhoooooooooodddddddooooooohhhhohhobf.
-.jbooooovvvooohhhhhhohhhhhhhhohhhhohhhhohhhhhohhhhhhhhodddddddooooooohhhhohhob..
+..bqxxxqqqrrrqrrrrrqrrrrqrrrrrrqrrrrrrrrrrqrrqrrrrrqqqqeeeqqqqqqqqqqqqqqqqqqqbf.
+.abouuuoooooooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooob..
+..bouuuoooooooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooobf.
+..bouuuoooooooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooobf.
+..bouuuoooooooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooobf.
+..bouuuooohhhhhohhhhohhhohhhhhhohhhhohhohhhhhoooooooooodddooooooooooohhhhohhobf.
+.gbouuuooohhhhhohhhohhohhhhohhhhhooooooooooooooooooooooddddddddoooooohhhhohhob..
+..bouuuooohhhhhhohhhohhhhhhhhohhhhohhohhhoooooooooooooodddddddooooooohhhhohhobf.
+.jbouuuooohhhhhhohhhhhhhhohhhhohhhhohhhhhohhhhhhhhhoooodddddddooooooohhhhohhob..
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob..
-..bonkkkkknkkkknoqxxxxxxqqqqqqqqqqqqqqoqxxxqqqqqqqqoohohoohhhhhhooooooooooooob..
+..bonkkkkknkkkknoqxxxqqqqqqqqoohohoohhhhhhooooooooooooooooooooooooooooooooooob..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ................................................................................
 ................................................................................
@@ -68,8 +68,7 @@ q on surface
 r on surface bold
 s on yellow
 t yellow bold
-u yellow on panel bold
-v yellow on panel underlined
+u yellow on panel
+v yellow on panel bold
 w yellow on surface
 x yellow on surface bold
-y yellow on surface bold | underlined

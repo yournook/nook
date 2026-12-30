@@ -52,7 +52,6 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Changes { .. }, _) => "Changes",
         (Then::Lead(_), _) => "Lead",
         (Then::LeadMay { .. }, _) => "LeadMay",
-        (Then::Kept { .. }, _) => "Kept",
         (Then::Sync(_), _) => "Sync",
         (Then::Tried, Want::Open(_)) => "Open",
         (Then::Tried, Want::Daemon(request)) if matches!(**request, Request::UseAccount(_)) => {
@@ -66,7 +65,7 @@ fn name_of(ask: &Ask) -> &'static str {
 /// because what is chosen in it is seen nowhere else.
 fn state_with_dialog(app: &mut App, size: (u16, u16)) -> Vec<String> {
     let mut all = state_of(app, size);
-    if app.number.is_none() && app.has_dialog() {
+    if app.has_dialog() {
         let terminal = render_at(app, now(), size);
         all.push(format!("cursor {}", terminal.backend().cursor_position()));
         let buffer = terminal.backend().buffer();
@@ -108,7 +107,6 @@ fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
         format!("menu {:?}", app.menu_place()),
         format!("help {:?}", app.help),
         format!("usage {}", app.shows_usage),
-        format!("number {:?}", app.number.as_ref().map(|open| &open.about)),
         format!("issues that wait {}", reads_issues(app)),
         format!("form {:?}", app.form.as_ref().map(|form| form.purpose)),
         format!("stuck tasks {:?}", app.behind.as_ref().map(|it| it.step)),
@@ -470,14 +468,8 @@ fn a_click_on_an_account_is_for_its_row() {
 }
 
 #[test]
-fn a_click_is_never_for_what_is_behind_a_question_or_a_number() {
+fn a_click_is_never_for_what_is_behind_a_question() {
     map("approve-over-details", after(details, "a"));
-    map("number-over-talk", after(changes, "P"));
-    map("number-over-approve", |size| {
-        let mut app = after(details, "a")(size);
-        app.show_current_number();
-        app
-    });
 }
 
 #[test]
@@ -516,14 +508,6 @@ fn a_click_in_the_dialog_about_a_new_project_is_for_the_kind_or_the_button_that_
     });
     map_of("new-project-trial", &sizes, state_with_dialog, |_| {
         trying(Scheme::Plain)
-    });
-}
-
-#[test]
-fn a_click_before_several_tasks_are_created_is_for_the_task_or_the_link_that_is_drawn_there() {
-    map_of("review", &[(60, 24)], state_with_dialog, |size| {
-        let mut screens = review_screens(Scheme::Plain, size).into_iter();
-        screens.find(|(name, _)| *name == "review").unwrap().1
     });
 }
 

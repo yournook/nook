@@ -16,7 +16,6 @@ use anyhow::Context;
 use clap::Args;
 use nook_core::config::OnFail;
 use nook_core::conflicts::TaskConflicts;
-use nook_core::disk_use::ProjectDiskUse;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
     Risk, Signal, Subject, Verdict,
@@ -46,8 +45,8 @@ use serde::Serialize;
 use nook_client::clock::{Now, TimeZone};
 use nook_client::conflicts::describe;
 use nook_client::text::{
-    KEPT_ADVICE, MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, disk_use, left_command, made_rule,
-    next_start, one_line, project_disk_use, quiet,
+    KEPT_ADVICE, MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, left_command, made_rule, next_start,
+    one_line, quiet,
 };
 use nook_client::{self as client, Address};
 
@@ -88,10 +87,6 @@ pub const JSON_VERSION: u32 = 2;
 /// last, why not later, and which of them have no task yet. After that, it says which agents
 /// of the project lack a `kind` that Nook knows.
 ///
-/// Once Nook has measured a worktree, the list and the task say what is on the disk, how much
-/// of that Nook can remove at most before the worktrees go, and how old the numbers are. Files
-/// that are clones of others free less.
-///
 /// If the task needs you, its details say why, where you can see that, and what you can do, with
 /// what helps best first. Nook names no command there that it would refuse for what it knows.
 ///
@@ -128,7 +123,6 @@ struct List {
     issues: Option<Box<IssueSync>>,
     stop: Option<Box<Stop>>,
     retry_stop: Option<RetryStop>,
-    disk: Option<Box<ProjectDiskUse>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -171,7 +165,7 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, next, issues, stop, retry_stop, hints, disk) =
+        let (mut tasks, next, issues, stop, retry_stop, hints) =
             match here.connection.request(&request)? {
                 Response::Tasks {
                     tasks,
@@ -180,8 +174,7 @@ pub fn status(
                     stop,
                     retry_stop,
                     hints,
-                    disk,
-                } => (tasks, next, issues, stop, retry_stop, hints, disk),
+                } => (tasks, next, issues, stop, retry_stop, hints),
                 other => return Err(client::unexpected(other)),
             };
         if closed {
@@ -194,7 +187,6 @@ pub fn status(
                 issues,
                 stop,
                 retry_stop,
-                disk,
             };
             to_json(&here.project, list)?
         } else if closed {
@@ -205,10 +197,6 @@ pub fn status(
             if let Some(issues) = issues {
                 let issues = issues_text(&issues, SystemTime::now());
                 let _ = write!(text, "\n{issues}");
-            }
-            if let Some(disk) = disk.filter(|disk| disk.oldest_measured_at.is_some()) {
-                let disk = project_disk_use(&disk, SystemTime::now());
-                let _ = write!(text, "\ndisk: {disk}\n");
             }
             // A nook.toml that is not valid is reported where it matters, by `nook run`.
             for hint in hints {
@@ -515,7 +503,6 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         left_running,
         pulled,
         made_by_setup,
-        disk: _,
         kept_output,
         conflicts,
         logs,
@@ -630,7 +617,6 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         pull_request_status,
         pull_request_unreachable,
         push_failed,
-        disk,
         ..
     } = details;
     let problems = details.pull_request_problems();
@@ -664,7 +650,6 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         // It is about the earlier tasks or the base branch, and names them itself.
         ("built on", task.about_earlier.clone()),
         ("worktree", worktree),
-        ("disk", disk.as_ref().map(|disk| disk_use(disk, now))),
         ("agent", agent.as_ref().map(|agent| format!("{agent}{how}"))),
         ("resume", details.about_resume()),
         (

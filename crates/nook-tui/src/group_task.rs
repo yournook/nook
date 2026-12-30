@@ -14,7 +14,6 @@ use crate::form_view::chips;
 use crate::issues::{Listing, Picker, Way};
 use crate::parts::Look;
 use crate::project_group::Card;
-use crate::review::Review;
 use crate::space::Space;
 use crate::text::fit;
 use crate::ui::Does;
@@ -43,7 +42,6 @@ pub(crate) struct ForGroup {
 #[cfg_attr(test, derive(Clone))]
 struct Aside {
     picker: Picker,
-    review: Review,
     /// The tasks to wait for.
     after: BTreeSet<TaskId>,
 }
@@ -52,7 +50,6 @@ impl Default for Aside {
     fn default() -> Self {
         Self {
             picker: Picker::new(),
-            review: Review::default(),
             after: BTreeSet::new(),
         }
     }
@@ -61,7 +58,7 @@ impl Default for Aside {
 impl Aside {
     /// Whether there is a text or an issue to start a task from.
     fn has_work(&self) -> bool {
-        self.picker.has_text() || !self.review.marked.is_empty()
+        self.picker.has_text()
     }
 }
 
@@ -209,7 +206,7 @@ impl App {
     }
 
     /// Goes on once `task` was started from the dialog `open`: to that task, or to what the
-    /// user wrote or marked for another project.
+    /// user wrote for another project.
     pub(crate) fn go_on_after_new(&mut self, task: TaskId, open: Form) {
         self.details = None;
         self.close_talk();
@@ -227,7 +224,7 @@ impl App {
         }
     }
 
-    /// Opens the dialog again with what the user wrote or marked in `open` for another project
+    /// Opens the dialog again with what the user wrote in `open` for another project
     /// than the shown one, where tasks were started. Returns whether there is such a project.
     fn go_on_with_the_rest(&mut self, started: (Card, bool), open: Form) -> bool {
         // A project can have left the group meanwhile.
@@ -245,7 +242,7 @@ impl App {
         let label = &self.spaces.shown().label;
         let says = format!("Started in {before}. This is left for {label}.");
         if let Some(form) = &mut self.form {
-            (form.picker, form.review) = (rest.picker, rest.review);
+            form.picker = rest.picker;
             form.schedule.after = rest.after;
             form.chosen = open.chosen;
             form.group.aside = aside;
@@ -277,7 +274,6 @@ impl App {
         form.agents = None;
         let mut aside = form.group.aside.remove(&number).unwrap_or_default();
         std::mem::swap(&mut form.picker, &mut aside.picker);
-        std::mem::swap(&mut form.review, &mut aside.review);
         std::mem::swap(&mut form.schedule.after, &mut aside.after);
         // The text without an issue is for whichever project is chosen.
         std::mem::swap(&mut form.picker.written, &mut aside.picker.written);

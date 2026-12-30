@@ -887,8 +887,6 @@ impl TaskRun<'_> {
                 config: loaded.config.teardown.clone(),
                 environment,
                 logs,
-                // This is part of a run, during which nobody measures the worktree.
-                begins: &|| {},
             };
             let place = worktree::Place {
                 lock: &lock,

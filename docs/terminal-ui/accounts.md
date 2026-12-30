@@ -4,9 +4,7 @@ If you have two accounts of Claude Code, of Codex, or of a provider that you use
 
 The login that the agent has without Nook is the account `default`. It is always there, and Nook leaves it as it is. There is one choice for each kind of agent, and it holds for all projects on the machine.
 
-`u`, or a click on the usage in the last row of the board, opens the dialog with the accounts:
-
-![The dialog with the accounts: Claude Code has the accounts default, which is at its limit, and work, and Codex has the account default](../images/terminal-ui/accounts.svg)
+`u`, or a click on the usage in the last row of the board, opens the dialog with the accounts.
 
 `●` marks the account that new agents use, and `›` the row that has the keys. Below the accounts are [all limits](usage.md#all-limits) of the chosen one, and what a change does.
 
@@ -19,11 +17,9 @@ The login that the agent has without Nook is the account `default`. It is always
 | `r` | Asks every account for its usage |
 | `u`, `q`, `esc`, a click on `✕` or outside | Closes the dialog |
 
-With more than one account of a kind, the last row of the board has the name of the chosen one (not for [OpenCode](#opencode)), and [the details](details.md#what-was-asked) of a task say which account each run used:
+With more than one account of a kind, the last row of the board has the name of the chosen one (not for [OpenCode](#opencode)), and [the details](details.md#what-was-asked) of a task say which account each run used.
 
-![The board, whose last row has the name of the account and its usage](../images/terminal-ui/accounts-board.svg)
-
-In a window of 80 columns, [the dialog](../images/terminal-ui/accounts-80-columns.svg) covers most of the board, and [the last row](../images/terminal-ui/accounts-board-80-columns.svg) has only one limit.
+In a window of 80 columns, the dialog covers most of the board, and the last row has only one limit.
 
 ## Add an account
 

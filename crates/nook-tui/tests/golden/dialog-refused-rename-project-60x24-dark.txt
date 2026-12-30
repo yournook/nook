@@ -1,50 +1,50 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
-  ╭─ Project app ──────────────────────────────────── ✕ ─╮
+                     │
+  ╭─ Project app ──────────────────────────────────── ✕ ─╮m
   │ name     app 2                                       │m
-  │ folder   /code/app                                   │m
-▌ │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, │h
-▌ │          1 not fully measured, the oldest 3h ago     │h
-  │                                                      │m
- ●│ group    no group                                    │h
-  │ A project is in one group at most. Its board shows   │
-  │ the tasks of its projects together.                  │s
-  │                                                      │m
+▌ │ folder   /code/app                                   │h
+▌ │                                                      │h
+  │ group    no group                                    │m
+ ●│ A project is in one group at most. Its board shows   │h
+  │ the tasks of its projects together.                  │
+  │                                                      │s
   │ the lead may, without being asked                    │m
   │ issues        …                                      │m
-  │ needs you     …                                      │
-  │               never merges, approves, or drops       │m
-  │ The task was changed by another client while this    │
-  │ dialog was open, so nothing was done; close it with  │h
-  │ esc, look at the task again in its details, and then │d
-  │ decide whether you still want to do this, because    │
+  │ needs you     …                                      │m
+  │               never merges, approves, or drops       │
+  │ The task was changed by another client while this    │m
+  │ dialog was open, so nothing was done; close it with  │
+  │ esc, look at the task again in its details, and then │h
+  │ decide whether you still want to do this, because    │d
   │ the answer may be another one                        │
   │  enter save   esc cancel   tab  group                │
   ╰──────────────────────────────────────────────────────╯
+                     │
   + add a project    │
   enter board   i lead   n add   e edit   s stop
 --- looks
 iggggijjjiiiiiimfmffffmfffmidddidddddddiididdddddiididdddddi
-iibbicccccccicccibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbklkbb..
+iiiiiiiiiiiiiiiiiiiiio......................................
+iibbicccccccicccibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbklkbba.
 iibiiiiiiiiikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiba.
-iibiddddddiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
-pkbiddddiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
+pkbiddddddiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
 pkbiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
-iibiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
-iobiiiiiiiiikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiba.
+iibiiiiiiiiikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiba.
+iobiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
 iibiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
 iibiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
 iibiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
-iibiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
 iibiiiiiiiiiiiiiiidiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
-iibiiiiiiiiiiiiiiidiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiib..
-iibiiiiiiiiiiiiiiidddddidddddddidddddddddiddidddddiiiiiiiba.
-iibinnninnnninnninnnnnnninninnnnnnninnnnnninnnnninnnniiiib..
-iibinnnnnninnninnnnninninnnnnnninnninnnnninnnnninninnnniiba.
+iibiiiiiiiiiiiiiiidiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiba.
+iibiiiiiiiiiiiiiiidddddidddddddidddddddddiddidddddiiiiiiib..
+iibinnninnnninnninnnnnnninninnnnnnninnnnnninnnnninnnniiiiba.
+iibinnnnnninnninnnnninninnnnnnninnninnnnninnnnninninnnniib..
 iibinnnninnnninninnninnnninnnnninninnninnnnnnnninnninnnniba.
-iibinnnnnninnnnnnninnninnnnninnnninninninnnnninnnnnnniiiib..
+iibinnnnnninnnnnnninnninnnnninnnninninninnnnninnnnnnniiiiba.
 iibinnninnnnnninnninninnnnnnninnniiiiiiiiiiiiiiiiiiiiiiiib..
 iibiheeeeeheeeehikpppkkkkkkkkiidddiidddddiiiiiiiiiiiiiiiib..
 iibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
+iiiiiiiiiiiiiiiiiiiiio......................................
 iididddididddddddiiiio......................................
 ikpppppkkkkkkkikpkkkkkkikpkkkkkikpkkkkkkikpkkkkkkiiiiiiiiiii
 

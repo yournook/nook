@@ -12,7 +12,6 @@ use crate::app::{App, Bottom, LeaveKey};
 use crate::field::Field;
 use crate::form::Purpose;
 use crate::input::Top;
-use crate::kept::KeptView;
 use crate::then::of_key;
 
 /// How many cards `half_down` and `half_up` move.
@@ -239,19 +238,19 @@ impl App {
             // Only a click comes here then, on a button for a key of the lead.
             return None;
         }
-        let searches = self.searches_on(screen);
+        let searches = self.searches();
         let does = |screen| self.settings.keys().action(screen, key, searches);
         let action = match screen {
             // While an agent works, one about the result says why nothing can be decided yet.
             Screen::Talk => does(screen).or_else(|| does(Screen::Ended)),
             _ => does(screen),
         }?;
-        self.counts_on(screen, action).then_some(action)
+        Some(action)
     }
 
     /// What can follow the key `first` on `screen`, each with what it does then.
     pub(crate) fn after(&self, screen: Screen, first: Key) -> Vec<(Key, KeyAction)> {
-        let (keys, searches) = (self.settings.keys(), self.searches_on(screen));
+        let (keys, searches) = (self.settings.keys(), self.searches());
         let mut all = keys.after(screen, first, searches);
         // The same as for one key. What `first` does alone while the agent works comes before.
         if screen == Screen::Talk
@@ -260,26 +259,14 @@ impl App {
         {
             all = keys.after(Screen::Ended, first, searches);
         }
-        all.retain(|(_, action)| self.counts_on(screen, *action));
         all
     }
 
-    /// The conversation that is read, if `screen` shows it.
-    fn kept_on(&self, screen: Screen) -> Option<&KeptView> {
-        self.kept().filter(|_| screen == Screen::Closed)
-    }
-
-    fn searches_on(&self, screen: Screen) -> bool {
-        match (self.kept_on(screen), &self.details) {
-            (Some(view), _) => view.search.is_some(),
-            (None, Some(details)) => details.search.is_some(),
-            (None, None) => self.search.is_some(),
+    fn searches(&self) -> bool {
+        match &self.details {
+            Some(details) => details.search.is_some(),
+            None => self.search.is_some(),
         }
-    }
-
-    fn counts_on(&self, screen: Screen, action: KeyAction) -> bool {
-        let kept = self.kept_on(screen);
-        kept.is_none_or(|view| Self::works_in_kept(view, action))
     }
 
     /// Does what was clicked or chosen in the list of keys.
@@ -359,7 +346,6 @@ impl App {
             }
             KeyAction::Asked => self.show_asked(),
             KeyAction::Page => self.open_page(),
-            KeyAction::Number => self.show_current_number(),
             KeyAction::IssueFromNote => self.offer_issue_from_chosen_note(),
             KeyAction::Behind => self.show_behind(),
             KeyAction::Approve

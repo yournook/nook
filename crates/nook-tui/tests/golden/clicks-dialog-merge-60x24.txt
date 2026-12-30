@@ -1,7 +1,7 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aa.........bbbbbbbbbbbbbbbb..........................aaa..aa
+aa...................................................aaa..aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
@@ -13,10 +13,10 @@ aa........................................................aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
-aa...................cccccccccccccc.dddddddd..............aa
+aa...................bbbbbbbbbbbbbb.cccccccc..............aa
 aa........................................................aa
 aa........................................................aa
-aa..eeeeeeeeeeeee.ffffffffffff............................aa
+aa..ddddddddddddd.eeeeeeeeeeee............................aa
 aa........................................................aa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -25,13 +25,11 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: form None
   wheel: 
-b click: number Some(PullRequest(TaskId(12), 40))
-  wheel: 
-c click: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how merge commit │┃]
+b click: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how merge commit │┃]
   wheel: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how squash  merge commit │┃]
-d click: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how rebase │┃]
+c click: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how rebase │┃]
   wheel: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how squash  rebase │┃]
-e click: asks for ["Do"]; row 18 ┃│ Merging…                                             │┃ [┃│Merging…│┃]
+d click: asks for ["Do"]; row 18 ┃│ Merging…                                             │┃ [┃│Merging…│┃]
   wheel: 
-f click: form None; selects Some(Text)
+e click: form None; selects Some(Text)
   wheel: row 18 ┃│  enter merge   esc cancel   ← → another way          │┃ [┃│ enter merge esccancel│┃]

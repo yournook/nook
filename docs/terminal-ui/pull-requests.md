@@ -97,21 +97,6 @@ A task also stays open if its worktree cannot be removed. That is so for a workt
 - **If the worktree has no branch checked out,** as in the middle of a rebase or after `git checkout origin/main`, nothing closes the task, because the worktree can have work that is on no branch. Finish or abort what is in progress there, or switch the worktree back to the branch of the task. Then run `nook task clean <task-id>` again. The command and `nook status <task-id>` say this too.
 - **Once nothing is in the way anymore,** the next try closes the task as merged, and it leaves the board.
 
-## Look at a pull request or an issue
-
-A number that is underlined, such as `PR #40` or `issue #52`, can be clicked: on a card, in the lists, in the details, and in a dialog. A click opens a dialog with what Nook knows about it, and the screen behind stays as it is. `P` opens the same dialog for the chosen task.
-
-- **For a pull request,** it has the title, the state, the checks, the reviews, and the comments. They are from the last time that Nook asked GitHub, and the dialog says so if GitHub does not answer. It changes when Nook hears something new.
-- **For an issue,** it has the title and the text. If a task was started from the issue, this is the text that Nook recorded then, and the dialog says that it can be old. Of an issue that was opened [from a note](notes.md#an-issue-from-a-note), Nook knows only the number and the page.
-
-| Key | What it does |
-|---|---|
-| `enter`, `O` | Opens the page on GitHub in the browser, as a click on its address does. The dialog stays open |
-| `j`, `k`, `down`, `up`, `ctrl+d`, `ctrl+u`, `g`, `G`, `home`, `end` | Scrolls a long text, as the wheel does |
-| `esc`, `q`, `P` | Closes the dialog, as a click on `✕` or outside does |
-
-A number in a text that you, an agent, or somebody on GitHub wrote is not underlined and cannot be clicked, because Nook does not know what it is about. `O` on the board and in the details goes straight to the browser.
-
 ## Merge or close it
 
 `m` merges the pull request of the chosen task, on the board and in the details. The row of the state in the details says whether that is possible now, such as `✓ ready to merge`, or why not, such as `▸ checks run` or `CI failed: test`. At the top right is `m merges it` or `it cannot be merged yet`, or what a fix would do if something is wrong. The details also have a button. If the pull request cannot be merged now, the button is dim and says `Merge, not yet`, or `no merge` in a small window. If [somebody else pushed to it](#after-the-pull-request-is-open), it says `Merge, not here`, and at the top right is `O opens GitHub, to merge it there`. Pressing it, or `m`, says why.

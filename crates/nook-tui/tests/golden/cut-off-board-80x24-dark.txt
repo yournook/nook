@@ -23,12 +23,12 @@
 
   space keys   enter open   i talk…   X close PR   n new   o task
 --- looks
-ihhhhijjjikqkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmiccciccccccci
-.ooooo.ooo.b....................................................................
-kpqkddkkllllkllllllkllkkkkkkkkkkkkkkkkkkkkrrkrrrkppkpppkpppkpkppppppkpppppkpkddk
-..o.bb..aaaa.aaaaaa.aa....................ss.sss.nn.nnn.nnnn.nn.nnnnnnn.nnnn.bb.
-.fffff.b........................................................................
-..f.bb....................................ee.eee.b.bbbbbb.bbb................bb.
+hgggghiiihjpjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhccchccccccch
+.nnnnn.nnn.b....................................................................
+jopjddjjkkkkjkkkkkkjkkjjjjjjjjjjjjjjjjjjjjoojooojoojooojooojojoooooojooooojojddj
+..n.bb..aaaa.aaaaaa.aa....................mm.mmm.mm.mmm.mmmm.mm.mmmmmmm.mmmm.bb.
+.eeeee.b........................................................................
+..e.bb....................................bb.bbb.b.bbbbbb.bbb................bb.
 ................................................................................
 ................................................................................
 ................................................................................
@@ -46,24 +46,21 @@ kpqkddkkllllkllllllkllkkkkkkkkkkkkkkkkkkkkrrkrrrkppkpppkpppkpkppppppkpppppkpkddk
 ................................................................................
 ................................................................................
 ................................................................................
-ikqqqqqkkkkkkikqqqqqkkkkkkikqkkkkkkkikqkkkkkkkkkkikqkkkkkikqkkkkkkiiiiiiiiiiiiii
+hjpppppjjjjjjhjpppppjjjjjjhjpjjjjjjjhjpjjjjjjjjjjhjpjjjjjhjpjjjjjjhhhhhhhhhhhhhh
 
 a bold
 b dim
 c dim on panel
 d dim on surface
-e dim underlined
-f green bold
-g ink on yellow bold
-h mauve on panel bold
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m on yellow
-n yellow
-o yellow bold
-p yellow on surface
-q yellow on surface bold
-r yellow on surface underlined
-s yellow underlined
+e green bold
+f ink on yellow bold
+g mauve on panel bold
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l on yellow
+m yellow
+n yellow bold
+o yellow on surface
+p yellow on surface bold

@@ -4,7 +4,6 @@ use std::path::PathBuf;
 
 use nook_core::fix::FixPlan;
 use nook_core::issue::OpenIssues;
-use nook_core::issue::plan::PlannedIssue;
 use nook_core::note_issue::IssueDraft;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
@@ -80,13 +79,6 @@ pub(crate) fn issues(form: u64, issues: Answered<OpenIssues>) -> Answer {
     )
 }
 
-pub(crate) fn issues_planned(form: u64, issues: Answered<Vec<PlannedIssue>>) -> Answer {
-    answer(
-        Then::Plan { form },
-        issues.map(|issues| Got::Response(Response::IssuesPlanned { issues })),
-    )
-}
-
 pub(crate) fn agents(form: u64, agents: Answered<Vec<String>>) -> Answer {
     answer(Then::Agents { form }, agents.map(Got::Agents))
 }
@@ -137,8 +129,6 @@ pub(crate) enum Asked {
     Issue(ProjectName, TaskId, Option<u32>),
     /// The open issues.
     Issues,
-    /// What a task of each of these issues would be.
-    Several(Vec<u64>),
     Repositories,
     /// That the daemon does it.
     Do(ProjectName, Purpose, Box<Request>),
@@ -169,7 +159,6 @@ pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
             Request::PlanFix { project, task, .. } => (form, Asked::Fix(project, task)),
             Request::ShowTask { project, task } => (form, Asked::Resume(project, task)),
             Request::DraftIssue { project, task, run } => (form, Asked::Issue(project, task, run)),
-            Request::PlanIssues { numbers, .. } => (form, Asked::Several(numbers)),
             other => panic!("no plan is asked for with {other:?}"),
         },
         (Then::Issues { form }, _) => (form, Asked::Issues),
@@ -200,7 +189,6 @@ pub(crate) fn refused(form: u64, asked: Asked, why: &str) -> Answer {
         Asked::Resume(..) => resume(form, Err(why)),
         Asked::Issue(..) => issue_draft(form, Err(why)),
         Asked::Issues => issues(form, Err(why)),
-        Asked::Several(_) => issues_planned(form, Err(why)),
         Asked::Repositories => repositories(form, Err(why)),
         Asked::Do(project, purpose, _) => done(form, project, purpose, Err(why)),
         Asked::Project(work) => project_changed(form, work.change(), Err(why)),
@@ -225,7 +213,6 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
             issue_draft(form, Ok(Box::new(draft)))
         }
         Asked::Issues => issues(form, Ok(super::issues())),
-        Asked::Several(numbers) => issues_planned(form, Ok(super::planned(&numbers))),
         Asked::Repositories => repositories(form, Ok(super::repositories())),
         Asked::Do(project, purpose, _) => {
             let id = purpose.task().map_or(1, TaskId::get);

@@ -23,30 +23,30 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   m merge   i talk…   X close PR   D drop   t resume
 --- looks
-tqqqqtpppt.o.nnnn.tttttttttttttttttxlxllllxlllxtmmmtmmmmmmmttmtmmmmmmttmtmmmmmmt
-.cc.d..dddddd.dddddddd.ddddd.ddddddddd.cccccccccccccccc.aaaa.aa.a.aa.cvivcvwvcc.
-.c.c.ccccc.n.c.ccccc.n.a.aaa.n.c.cc...............................a.aaaaaa.aa.c.
-.ceetffffftggggtgggggggtgggfteeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeevwveec.
-.cetuuutuuutuuutuuuuuutuutuuutuuuuuutttttttttttttttttttttttttttttttttttttttttec.
-.cettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttec.
-.cettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttec.
-.cettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttec.
-.cettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttec.
-.cettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttec.
-.cettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttec.
-.cetutuuuuutuuuuuutuutuuuuuuuttttttttttttttttttttttttttttttttttttttttttttttttec.
-.cettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttec.
-.cettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttec.
-.cettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttec.
-.cethhhtttttrjjjjjjrtvvvvvvvvvvvvvvtvvvvvvvvtttttttttttttttttttttttttttttttttec.
-.cettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttec.
-.cettttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttec.
-.cetskkkkkskkkkkstviiivvvvvvvvttbtbtbbbbbbbtbbbttttttttttttttttttttttttttttttec.
+sppppsooos.n.mmmm.ssssssssssssssssswkwkkkkwkkkwslllslllllllsslsllllllsslslllllls
+.cc.d..dddddd.dddddddd.ddddd.ddddddddd.cccccccccccccccc.aaaa.aa.a.aa.cuhucuvucc.
+.c.c.ccccc.m.c.ccccc.m.a.aaa.m.c.cc...............................a.aaaaaa.aa.c.
+.ceesfffffsffffsfffffffsffffseeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeuvueec.
+.cestttstttstttsttttttsttstttsttttttsssssssssssssssssssssssssssssssssssssssssec.
+.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
+.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
+.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
+.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
+.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
+.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
+.ceststttttsttttttsttstttttttssssssssssssssssssssssssssssssssssssssssssssssssec.
+.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
+.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
+.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
+.cesgggsssssqiiiiiiqsuuuuuuuuuuuuuusuuuuuuuusssssssssssssssssssssssssssssssssec.
+.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
+.cessssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssec.
+.cesrjjjjjrjjjjjrsuhhhuuuuuuuussbsbsbbbbbbbsbbbssssssssssssssssssssssssssssssec.
 .ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec.
 .c............................................................................c.
-.ctviiiiivvvvvvtvivvvvvvvtviiivvvvvvtvivvvvvvvtvivvvvvvtvivvvvvvvvvvtbtbtbbbbtc.
+.csuhhhhhuuuuuusuhuuuuuuusuhhhuuuuuusuhuuuuuuusuhuuuuuusuhuuuuuuuuuusbsbsbbbbsc.
 .cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.
-t.ooooo.nnnn.t.ooooo.nnnn.t.o.nnnnn.t.o.nnnnn.t.o.nnnnn.nn.t.o.nnnn.t.o.nnnnnn.t
+s.nnnnn.mmmm.s.nnnnn.mmmm.s.n.mmmmm.s.n.mmmmm.s.n.mmmmm.mm.s.n.mmmm.s.n.mmmmmm.s
 
 a 103
 b 103 on 234
@@ -54,21 +54,20 @@ c 151
 d 151 bold
 e 151 on 234
 f 151 on 234 bold
-g 151 on 234 bold | underlined
-h 223 on 234 bold
-i 223 on 237 bold
-j 233 on 111 bold
-k 233 on 151 bold
-l 234 on 241 bold
-m 239 on 234
-n 241
-o 241 bold
-p 241 on 234 bold
-q 60 on 234 bold
-r on 111
-s on 151
-t on 234
-u on 234 bold
-v on 237
-w on 237 bold
-x on 241
+g 223 on 234 bold
+h 223 on 237 bold
+i 233 on 111 bold
+j 233 on 151 bold
+k 234 on 241 bold
+l 239 on 234
+m 241
+n 241 bold
+o 241 on 234 bold
+p 60 on 234 bold
+q on 111
+r on 151
+s on 234
+t on 234 bold
+u on 237
+v on 237 bold
+w on 241

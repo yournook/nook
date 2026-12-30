@@ -24,23 +24,23 @@
                      │
                      │
                      │
-                     │╭─ task 4  Task number 4 ────────────────────────────────────────────────────────────────────────╮
-                     ││ the last changes of task 1 conflict in src/lib.rs                                              │
-                     ││                                                                                                │
-                     ││                                                                                                │
-                     ││ Task number 4 with a second line                                                               │
-                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
   + add a project    │
   space keys   enter open   i talk…   n new   o task
 --- looks
-onnnnopppoqyqqqqqqoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooskskkkkskkksofffofffffffo
+onnnnopppoqwqqqqqqoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooskskkkkskkksofffofffffffo
 .....................l..................................................................................................
 ..mmmmmmmm...........l.eeeeee.e...bbbbbbb..............b...uuuuu.uuu................u...iiiii........................i..
 .....................l.dddddddd...aaaaaaaaaaaaaaaaaaaaaa...tttttttttttttttttttttttttt...hhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..
-gqgqrrrqqqqqqqqqqqqqql....................................xxqyqgqxxxxxxxxxxxxxxxqggqxx.ll.i.d.lllllllllllllllllll.dd.ll.
-gqqskksqjjqqqqqqqqqqql....................................xqrrrrqrrrrrrqrqqqqqqqqqqqqx.l..............................l.
-.....................l....................................xqxxxqxxxxqxxxxxxxqxxqxxxxqx.l.dd.ddddd.ddd.ddd.ddddd.dd.dd.l.
-.....................l....................................xqjjjjjjqjjjjjjqggggqgggqxxx.l.hhhhhh.hhhhhh.dddd.ddd.lllllll.
+gqgqrrrqqqqqqqqqqqqqql....................................vvqwqgqvvvvvvvvvvvvvvvqggqvv.ll.i.d.lllllllllllllllllll.dd.ll.
+gqqskksqjjqqqqqqqqqqql....................................vqrrrrqrrrrrrqrqqqqqqqqqqqqv.l..............................l.
+.....................l....................................vqvvvqvvvvqvvvvvvvqvvqvvvvqv.l.dd.ddddd.ddd.ddd.ddddd.dd.dd.l.
+.....................l....................................vqjjjjjjqjjjjjjqggggqgggqvvv.l.hhhhhh.hhhhhh.dddd.ddd.lllllll.
 .....................l..................................................................................................
 .....................l....................................ll.u.d.lllllllllllllll.dd.ll..................................
 .....................l....................................l.cccc.cccccc.c............l..................................
@@ -59,14 +59,14 @@ gqqskksqjjqqqqqqqqqqql....................................xqrrrrqrrrrrrqrqqqqqqq
 .....................l..................................................................................................
 .....................l..................................................................................................
 .....................l..................................................................................................
-.....................lvvowwwwowoowwwwowwwwwwowovvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-.....................lvovvvovvvvovvvvvvvovvovvvvovovvvvvvvvovvovvvvvvvvvvoooooooooooooooooooooooooooooooooooooooooooooov
-.....................lvoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooov
-.....................lvoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooov
-.....................lvoffffoffffffofoffffofoffffffoffffooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooov
-.....................lvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+.....................l..................................................................................................
+.....................l..................................................................................................
+.....................l..................................................................................................
+.....................l..................................................................................................
+.....................l..................................................................................................
+.....................l..................................................................................................
 ..d.ddd.d.ddddddd....l..................................................................................................
-oqyyyyyqqqqqqoqyyyyyqqqqqqoqyqqqqqqqoqyqqqqqoqyqqqqqqooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
+oqwwwwwqqqqqqoqwwwwwqqqqqqoqwqqqqqqqoqwqqqqqoqwqqqqqqooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo
 
 a blue
 b blue bold
@@ -89,7 +89,5 @@ r on surface bold
 s on yellow
 t yellow
 u yellow bold
-v yellow on panel
-w yellow on panel bold
-x yellow on surface
-y yellow on surface bold
+v yellow on surface
+w yellow on surface bold

@@ -48,9 +48,6 @@ pub struct Teardown<'a> {
     /// The log directory of the task, from
     /// [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
     pub logs: PathBuf,
-    /// Called right before the first file in the worktree can go, also if the task is not closed in
-    /// the end. If the close is refused before that, or no worktree is there, it is not called.
-    pub begins: &'a (dyn Fn() + Sync),
 }
 
 /// Runs `teardown` in the worktree of `task` and removes the worktree, also if the teardown
@@ -106,7 +103,6 @@ pub(super) fn tear_down(
         });
     };
     let submodules = check_removable(git, untracked_prepared, before, keeper)?;
-    (teardown.begins)();
     let Some(config) = &teardown.config else {
         teardown.empty(store, task);
         // Somebody can have worked in it meanwhile.

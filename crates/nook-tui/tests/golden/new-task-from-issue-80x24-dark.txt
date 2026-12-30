@@ -23,51 +23,49 @@
   ╰──────────────────────────────────────────────────────────────────────────╯
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
-nllllnooonqwqqqqqqnnnnnnnnnnnnnnnnnskskkkkskkksngggngggggggnngnggggggnngnggggggn
-.tbbncccnccccncccndddddndddnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb..
-qvbnqqqqqqqqqqnmjjjjmjmjjjjjjmjjjjjmnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnuuuuuunbhq
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-..bnnnnnnpppppnpppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-..bnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnbe.
-..bnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnbe.
-..bnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnbe.
-.abnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnb..
-..bnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnbe.
-..bnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnbe.
-..bnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnbe.
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-.fbnnnnnnnnnnnmjjjjjjmnqqqqqqqnqqqqqqqnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-.ibnnnnnnnnnnnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnb..
-..bnnnnnnnnnnnqhhhqhhhhhqhhqhhhhhhhhhqhhhhhhqhhhhhhhhhqqqqqqqqqqqqqqqqqqqqqqnbe.
-..bnnnnnnnnnnnqqqqqnmjjjjjjmnqqqqqqqqnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbe.
-..bnnnnnnnnnnnqhhqhhhhhqhhhhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnb..
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
-..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
-..bnmjjjjjmjjjjjmnqwwwqqqqqqqqnnggggggngggnggggnngggnggggnnnnnnnnnnnnnnnnnnnnb..
+mkkkkmnnnmouoooooommmmmmmmmmmmmmmmmqjqjjjjqjjjqmfffmfffffffmmfmffffffmmfmffffffm
+.rbbmcccmccccmcccmcccccmcccmbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbopobb..
+otbmoooooooooomliiiililiiiiiiliiiiilmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmssssssmbgo
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+..bmoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooombd.
+..bmoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooombd.
+..bmoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooombd.
+.abmoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomb..
+..bmoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooombd.
+..bmoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooombd.
+..bmoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooombd.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+.ebmmmmmmmmmmmliiiiiilmooooooomooooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+.hbmmmmmmmmmmmoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooomb..
+..bmmmmmmmmmmmogggogggggoggogggggggggoggggggogggggggggoooooooooooooooooooooombd.
+..bmmmmmmmmmmmooooomliiiiiilmoooooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+..bmmmmmmmmmmmoggogggggoggggoooooooooooooooooooooooooooooooooooooooooooooooomb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmliiiiiliiiiilmouuuoooooooommffffffmfffmffffmmfffmffffmmmmmmmmmmmmmmmmmmmmb..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
-nqwwwwwqqqqqqnqwwwwwqqqqqqnqwqqqqqqqqqnqwqqqqqqqqnqwqqqqqqqnqwqqqqqqqqnnnnnnnnnn
+mouuuuuoooooomouuuuuoooooomouooooooooomouoooooooomouooooooomouoooooooommmmmmmmmm
 
 a blue bold
 b blue on panel
 c blue on panel bold
-d blue on panel bold | underlined
-e dim
-f dim bold
-g dim on panel
-h dim on surface
-i green bold
-j ink on blue bold
-k ink on yellow bold
-l mauve on panel bold
-m on blue
-n on panel
-o on panel bold
-p on panel underlined
-q on surface
-r on surface bold
-s on yellow
-t yellow bold
-u yellow on panel bold
-v yellow on surface
-w yellow on surface bold
+d dim
+e dim bold
+f dim on panel
+g dim on surface
+h green bold
+i ink on blue bold
+j ink on yellow bold
+k mauve on panel bold
+l on blue
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r yellow bold
+s yellow on panel bold
+t yellow on surface
+u yellow on surface bold

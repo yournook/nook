@@ -37,7 +37,7 @@ Every key and everything you paste goes to the agent, also `ctrl+c` and `esc`. O
 | `q`, `esc` | Goes back to the details and ends nothing. The agent goes on, and `i` comes back to it |
 | `d` | Shows [the changes](#the-changes) in place of the screen of the agent, or goes back. In a window of 100 columns or more both are there, and `d` chooses the one that the next keys scroll |
 | `j`, `k`, `down`, `up`, `ctrl+d`, `ctrl+u`, `g g`, `G` | Scrolls the changes, or what the agent printed before |
-| `s`, `n`, `o`, `O`, `P`, `space`, `?`, `:` | As in the details |
+| `s`, `n`, `o`, `O`, `space`, `?`, `:` | As in the details |
 
 The line above the screen of the agent says where the conversation stands:
 

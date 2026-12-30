@@ -1,4 +1,5 @@
-use nook_core::dependency::{BlockerStatus, Holder};
+use nook_core::dependency::{Blocker, BlockerStatus, Holder};
+use nook_core::issue::known::IssueRef;
 use nook_core::protocol::{Response, Snapshot};
 use nook_core::queue::{Priority, TakenOver};
 use nook_core::status::StartedAt;
@@ -215,7 +216,7 @@ fn tasks_that_wait_are_in_the_order_in_which_they_start() {
 }
 
 #[test]
-fn a_search_finds_what_a_card_says_and_what_is_below_the_board() {
+fn a_search_finds_what_a_card_says_and_the_state_of_what_it_waits_for() {
     for (needle, found) in [
         ("task 6 failed", 7),
         ("after #9", 8),
@@ -470,4 +471,38 @@ fn tab_ends_the_way_back_and_changes_nothing_if_no_task_needs_the_user() {
     assert_eq!(app.spaces.shown().selected, Some(id(3)));
     press(&mut app, KeyCode::Esc);
     assert_eq!(open_task(&app), Some(3));
+}
+
+#[test]
+fn the_details_tell_what_became_of_an_issue_without_a_task() {
+    let why = "no answer".to_owned();
+    let elsewhere = Blocker {
+        issue: IssueRef {
+            repository: Some("acme/api".to_owned()),
+            number: 5,
+        },
+        status: BlockerStatus::Open,
+    };
+    let overview = Task {
+        blocked_by: vec![
+            elsewhere,
+            blocker(6, BlockerStatus::Completed { base_commit: None }),
+            blocker(7, BlockerStatus::NotPlanned),
+            blocker(8, BlockerStatus::Unreadable { why }),
+        ],
+        ..waits_for(1, &[], None)
+    };
+    let shown = results(&overview);
+    let mut app = app(Scheme::Dark, vec![overview]);
+    render(&mut app, 120, 34);
+    open(&mut app, shown, &named);
+    let shown = text(&render(&mut app, 120, 34));
+    for says in [
+        "· issue acme/api#5                  open │",
+        "✓ issue #6                        closed │",
+        "- issue #7                   not planned │",
+        "! issue #8                     not known │",
+    ] {
+        assert!(shown.contains(says), "{says}\n{shown}");
+    }
 }

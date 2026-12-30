@@ -340,8 +340,8 @@ pub(crate) fn review_details(scheme: Scheme, size: (u16, u16), status: PullReque
     app
 }
 
-/// The screens of [`review_details`], by the name of the picture: what GitHub says, what
-/// would be fixed, and what the pull request says when its number is clicked.
+/// The screens of [`review_details`], by the name of the picture: what GitHub says, and
+/// what would be fixed.
 pub(crate) fn pull_request_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let details = |status| review_details(scheme, size, status);
     let after = |mut app: App, keys| {
@@ -350,7 +350,6 @@ pub(crate) fn pull_request_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'s
     };
     let fix = || after(details(failed_and_in_conflict()), "f");
     let closed = in_state(github(), PullRequestState::Closed);
-    let clicked = after(details(mika_asks_for_changes()), "P");
     vec![
         ("fix-pull-request", fix()),
         ("fix-edit", after(fix(), "e")),
@@ -359,7 +358,6 @@ pub(crate) fn pull_request_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'s
             "details-pull-request-other-commits",
             details(other_commits()),
         ),
-        ("show-pull-request-changes", clicked),
         (
             "details-pull-request-changes",
             details(mika_asks_for_changes()),

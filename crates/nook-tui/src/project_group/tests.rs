@@ -935,33 +935,6 @@ fn a_stopped_project_of_the_group_is_named_on_its_board_and_a_lost_one_matters_m
 }
 
 #[test]
-fn a_click_on_the_number_of_a_card_shows_that_of_its_project() {
-    let with_issue = |number| Task {
-        issue: Some(issue(number)),
-        ..task(1, NeedsReview, "why", 60)
-    };
-    let mut app = all_in_shop(&[("api", vec![with_issue(52)]), ("web", vec![with_issue(55)])]);
-    render(&mut app, 160, 40);
-    let web = app
-        .hits
-        .place(&Does::Task(card_in(&app, "web", 1)))
-        .unwrap();
-    let numbers = app.hits.places.iter();
-    let mut numbers = numbers.filter(|(_, does)| matches!(does, Does::Number(_)));
-    let number = numbers.find(|(at, _)| web.contains(at.as_position()));
-    let at = number.unwrap().0;
-
-    click(&mut app, (at.x, at.y));
-
-    assert_eq!(app.spaces.shown().project, name("web"));
-    let dialog = screen(&mut app, (160, 40));
-    assert!(dialog.contains("Crash when the config file"), "{dialog}");
-    // It shows the number and chooses nothing.
-    type_keys(&mut app, "\u{1b}");
-    assert_eq!(chosen_card(&app), "api 1");
-}
-
-#[test]
 fn the_wheel_and_the_arrows_move_over_the_cards_of_all_projects() {
     let mut app = all_in_shop(&[
         ("api", tasks(&[(1, NeedsReview)])),

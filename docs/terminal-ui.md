@@ -51,7 +51,7 @@ Each feature has a page of its own:
 - [Gates](terminal-ui/gates.md): the commands that judge a change
 - [What a step leaves running](terminal-ui/left-running.md): processes that go on after the setup, the agent, or a gate has ended
 - [What the setup made](terminal-ui/made-by-setup.md): files that are left out of the change, and what to add to the `.gitignore`
-- [What is on the disk](terminal-ui/disk.md): what a worktree and all those of a project take, and how much of that can go
+- [What Nook took out of a worktree and keeps](terminal-ui/kept-output.md): build output that Nook did not delete, because you may need it
 - [Agents](terminal-ui/agents.md): the programs that write the code
 - [What an agent can read](terminal-ui/reach.md): its own project, and when it is more than that
 - [Notifications](terminal-ui/notifications.md): how you hear that a task needs you
@@ -176,8 +176,6 @@ These were sections of this page. Each name keeps old links working and leads to
 
 #### [After the pull request is open]
 
-#### [Look at a pull request or an issue]
-
 #### [Merge or close it]
 
 ### [Gates]
@@ -220,7 +218,6 @@ These were sections of this page. Each name keeps old links working and leads to
 [Pull requests]: terminal-ui/pull-requests.md
 [What the pull request says]: terminal-ui/pull-requests.md#what-the-pull-request-says
 [After the pull request is open]: terminal-ui/pull-requests.md#after-the-pull-request-is-open
-[Look at a pull request or an issue]: terminal-ui/pull-requests.md#look-at-a-pull-request-or-an-issue
 [Merge or close it]: terminal-ui/pull-requests.md#merge-or-close-it
 [Gates]: terminal-ui/gates.md
 [Gates that did not finish]: terminal-ui/gates.md#gates-that-did-not-finish

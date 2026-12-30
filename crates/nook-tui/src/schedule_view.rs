@@ -107,7 +107,7 @@ pub(crate) fn draw(
         _ => "The new task starts after".to_owned(),
     };
     let title = app.titled(&title, None);
-    ui.form(screen, frame, (&title, Hue::Blue), None);
+    ui.form(screen, frame, (&title, Hue::Blue));
     let Ui { canvas, hits, .. } = &mut ui;
     let row = |y: u16| Rect {
         x: frame.x + 2,

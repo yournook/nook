@@ -24,27 +24,27 @@
   space keys   enter open   m merge   i talk…   X close PR
 --- looks
 pbbbbpcccppppppraraaaaraaarpmmmpmmmmmmmppmpmmmmmmppmpmmmmmmp
-.ii.j..jjjjjj.jjjjjjjj.jjjjj.jjj.ii.gggg.gg.g.gg.ivyvivwvii.
+.ii.j..jjjjjj.jjjjjjjj.jjjjj.jjj.ii.gggg.gg.g.gg.iuxuiuvuii.
 .i.i.iiiii.o.i.iiiii.o.g.ggg.o.i.ii...........g.gggggg.gg.i.
-.itltlllllttuutuuuttttttttttttttttttttttttvyyyvvvvvvvvvvvti.
+.itltlllllttttttttttttttttttttttttttttttttuxxxuuuuuuuuuuuti.
 .iii.jjjj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
 .ii.fffff..ffff.ffffff...................................ii.
-.ikktllllltllltlllltllllllltlltlllltllltkkkkkkkkkkkkkvwvkki.
-.iktxxxtxxxxxxtxxxxxxxtxxxxxxtxxtxxxxxxxtxxxxxxxtxxxtttttki.
-.iktxxxxxxxxxxtxxxtxxtxxxxxxtxxxxtxxxtxxxtxxxxtxxxtxxxtttki.
-.iktxxxtxxxxtxxxxtxxxxxxtxxxtxxxxxxtxxxxxxxtxxtxxxxxxttttki.
-.iktxxxtxxxxtxxxxtxxxxxxtxxxxxxxxxxxxxxxxxxtxxxxxxxxtxxxtki.
-.iktxxtxxxxtxxxtxxxxtxxxxxxtxxtxxtxxtxxtxxxxxxxtxxxtxxxxtki.
-.iktxxxxtxxxxtxxxxxxtxxxxxtttttttttttttttttttttttttttttttki.
+.ikktllllltllltlllltllllllltlltlllltllltkkkkkkkkkkkkkuvukki.
+.iktwwwtwwwwwwtwwwwwwwtwwwwwwtwwtwwwwwwwtwwwwwwwtwwwtttttki.
+.iktwwwwwwwwwwtwwwtwwtwwwwwwtwwwwtwwwtwwwtwwwwtwwwtwwwtttki.
+.iktwwwtwwwwtwwwwtwwwwwwtwwwtwwwwwwtwwwwwwwtwwtwwwwwwttttki.
+.iktwwwtwwwwtwwwwtwwwwwwtwwwwwwwwwwwwwwwwwwtwwwwwwwwtwwwtki.
+.iktwwtwwwwtwwwtwwwwtwwwwwwtwwtwwtwwtwwtwwwwwwwtwwwtwwwwtki.
+.iktwwwwtwwwwtwwwwwwtwwwwwtttttttttttttttttttttttttttttttki.
 .ikthhhhhhhthhhthhhhhhhttttttttttttttttttttttttttttttttttki.
 .ikttttttttttttttttttttttttttttttttttttttttttttttttttttttki.
 qikttttttttttttttttttttttttttttttttttttttttttttttttttttttkiq
-.iktsnnnnnsnnnsnnnnnstvyyyvvvvvvvvtttttttttttttttttttttttki.
+.iktsnnnnnsnnnsnnnnnstuxxxuuuuuuuutttttttttttttttttttttttki.
 .ikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkki.
 .io......................................................oi.
 .ioooooooooooooooooooooooooooooooooooooooooooo.ggg.gg.g.ooi.
 .i........................................................i.
-.itvyyyyyvvvvvvtvyvvvvvvvtvyyyvvvvvvtvyvvvvvvvtvyvvvvvvttti.
+.ituxxxxxuuuuuutuxuuuuuuutuxxxuuuuuutuxuuuuuuutuxuuuuuuttti.
 .iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
 pqeeeeeqddddqpqeeeeeqddddqpqeqdddddqpqeqdddddqpqeqdddddqddqp
 
@@ -68,8 +68,7 @@ q on #252536
 r on #6b635b
 s on green
 t on panel
-u on panel underlined
-v on surface
-w on surface bold
-x red on panel bold
-y yellow on surface bold
+u on surface
+v on surface bold
+w red on panel bold
+x yellow on surface bold

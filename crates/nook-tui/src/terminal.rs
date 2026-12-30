@@ -1,10 +1,9 @@
 //! Taking the terminal over, and giving it back.
 
-use std::cell::Cell;
 use std::ffi::OsStr;
 use std::io::{self, Stdout};
 use std::mem::ManuallyDrop;
-use std::panic::{self, AssertUnwindSafe};
+use std::panic;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -87,9 +86,6 @@ pub(crate) fn with_terminal<T>(
     let previous: Arc<Hook> = Arc::from(panic::take_hook());
     let for_panics = Arc::clone(&previous);
     panic::set_hook(Box::new(move |info| {
-        if CATCHES.get() {
-            return;
-        }
         give_back();
         for_panics(info);
     }));
@@ -150,19 +146,6 @@ pub(crate) fn give_back() {
 
 struct Guard {
     previous: Arc<Hook>,
-}
-
-thread_local! {
-    /// Whether a panic of this thread is no reason to give the terminal back.
-    static CATCHES: Cell<bool> = const { Cell::new(false) };
-}
-
-/// Does `work`, whose panic is not the end of the UI. It is `None` then.
-pub(crate) fn catching<T>(work: impl FnOnce() -> T) -> Option<T> {
-    let before = CATCHES.replace(true);
-    let done = panic::catch_unwind(AssertUnwindSafe(work));
-    CATCHES.set(before);
-    done.ok()
 }
 
 impl Drop for Guard {

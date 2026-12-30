@@ -23,30 +23,30 @@
 
   space keys   enter open   p pull request   i talk…
 --- looks
-rpppprsssrrrrrrvnvnnnnvnnnvreeereeeeeeerrereeeeeerrereeeeeer
-.zzzzz.zzz.c................................................
-..z.cc.o.ggg.bbb.bbbb.bbbbbbbbb.yyyyy.yyyyy.yyyyyyy.yyy.ccc.
-..z.cc..bbbbbbbbbb.bbb.bbb.bbbb.yyyyy.yyyyy.yyyyyyy.yyy.ccc.
-..z.cc.o.ggg.bbb.bbb.bbbbb.bbbb.yyy.yyyy.yyyyyyy.yyyyyy..cc.
-..z.cc.o.ggg.bbbbbb.bbbbbbbb.bb.yyyyy.yyyyy.yyyyyyy.yyy..cc.
-..x.cc.o.ggg.bbbbbb.bbb.bbbbbbb.wwwww.wwww.wwww.www.....ccc.
-..iirjjjjrjjjjrjjrjjrjjjjrjjjjjjjrjjjjriiiiiiiiiiiiiitutiic.
-.airrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrri..
-..irrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrric.
-..irrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrric.
-..ireeeeeeereereeeeeeereeereeeeeeereereeeeeeerrrrrrrrrrrric.
-..irrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrric.
-.dirrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrri..
-..irqmmmmmqmmmmqrtAAAttttttttrrrrrrrrrrrrrrrrrrrrrrrrrrrric.
-.hiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..
-tkltffttuuutuuutuuutuuuuuutuututffffftffffftfffffftttttttfft
-..h.cc..........................ccccc.ccccc.cccccc.......cc.
+qooooqrrrqqqqqqumummmmummmuqeeeqeeeeeeeqqeqeeeeeeqqeqeeeeeeq
+.yyyyy.yyy.c................................................
+..y.cc.n.ccc.bbb.bbbb.bbbbbbbbb.xxxxx.xxxxx.xxxxxxx.xxx.ccc.
+..y.cc..bbbbbbbbbb.bbb.bbb.bbbb.xxxxx.xxxxx.xxxxxxx.xxx.ccc.
+..y.cc.n.ccc.bbb.bbb.bbbbb.bbbb.xxx.xxxx.xxxxxxx.xxxxxx..cc.
+..y.cc.n.ccc.bbbbbb.bbbbbbbb.bb.xxxxx.xxxxx.xxxxxxx.xxx..cc.
+..w.cc.n.ccc.bbbbbb.bbb.bbbbbbb.vvvvv.vvvv.vvvv.vvv.....ccc.
+..hhqiiiiqiiiiqiiqiiqiiiiqiiiiiiiqiiiiqhhhhhhhhhhhhhhstshhc.
+.ahqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqh..
+..hqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhc.
+..hqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhc.
+..hqeeeeeeeqeeqeeeeeeeqeeeqeeeeeeeqeeqeeeeeeeqqqqqqqqqqqqhc.
+..hqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhc.
+.dhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqh..
+..hqplllllpllllpqszzzssssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqhc.
+.ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..
+sjksffsstttstttstttsttttttsttstsfffffsfffffsffffffsssssssffs
+..g.cc..........................ccccc.ccccc.cccccc.......cc.
 ............................................................
 ............................................................
 ............................................................
 ............................................................
 ............................................................
-rtAAAAAttttttrtAAAAAttttttrtAttttttttttttttrtAtttttttrrrrrrr
+qszzzzzssssssqszzzzzssssssqszssssssssssssssqszsssssssqqqqqqq
 
 a blue bold
 b bold
@@ -54,24 +54,23 @@ c dim
 d dim bold
 e dim on panel
 f dim on surface
-g dim underlined
-h green bold
-i green on panel
-j green on panel bold
-k green on surface
-l green on surface bold
-m ink on green bold
-n ink on yellow bold
-o line
-p mauve on panel bold
-q on green
-r on panel
-s on panel bold
-t on surface
-u on surface bold
-v on yellow
-w red
-x red bold
-y yellow
-z yellow bold
-A yellow on surface bold
+g green bold
+h green on panel
+i green on panel bold
+j green on surface
+k green on surface bold
+l ink on green bold
+m ink on yellow bold
+n line
+o mauve on panel bold
+p on green
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u on yellow
+v red
+w red bold
+x yellow
+y yellow bold
+z yellow on surface bold

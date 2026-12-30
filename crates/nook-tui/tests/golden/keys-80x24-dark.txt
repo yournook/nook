@@ -12,59 +12,58 @@
 │  t         resume the conversation   :         type a command            │ 8m
 │  o         what was asked            ?         what it all means         │ 1m
 │  O         issue #52 on GitHub       v         closed tasks              │
-│  P         show issue #52            ctrl+p    projects                  │ 1m
-│ move                                 h         projects too              │
-│  j k       card                      b         hide or show the list     │ 5h
-│  gg G      first, last card          ctrl+j/k  next, previous project    │ 1d
-│  ctrl+d/u  3 cards down, up          u         usage of your plan        │
-│  0-9       a task by its number      q q       leave nook                │
+│ move                                 ctrl+p    projects                  │ 1m
+│  j k       card                      h         projects too              │
+│  gg G      first, last card          b         hide or show the list     │ 5h
+│  ctrl+d/u  3 cards down, up          ctrl+j/k  next, previous project    │ 1d
+│  0-9       a task by its number      u         usage of your plan        │
+│                                      q q       leave nook                │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
-jiiiijkkkjltlllllljjjjjjjjjjjjjjjjjngnggggngggnjdddjdddddddjjdjddddddjjdjddddddj
-.ppppp.ppp.c....................................................................
-lstleelhlffflmmmlmmmmlmmmmmmmmlmmlmmmlmmmlssssslssssslssssssslssslssssslsssleeel
-..p.cc..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.ooooo.ooooo.ooooooo.ooo.ooooo.ooo.ccc.
-qqjrrrrjrrrjrrrjrrjrrrrjqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.cc.
-qjaaaajaajjjjjjjjjjjjjjjjjjjjjjjjjjjjjaajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq.cc.
-qjltttttlllllmmmmlllllllllllllllllllljjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjqccc.
-qjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrrrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq.cc.
-qjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrrrrrrrrrjjjjjjjjjjjjjjjjjjjjjjjjjjjq....
-qjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq.cc.
-qjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjqccc.
-qjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq.cc.
-qjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq.cc.
-qjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq....
-qjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrrrrrrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq.cc.
-qjaaaajjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq....
-qjjrjrjjjjjjjddddjjjjjjjjjjjjjjjjjjjjjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq.cc.
-qjjrrjrjjjjjjddddddjddddjddddjjjjjjjjjjrrrrrrrrjjdddddjddddddddjdddddddjjjjq.cc.
-qjjrrrrrrrrjjdjdddddjdddddjddjjjjjjjjjjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq....
-qjjrrrjjjjjjjdjddddjddjdddjddddddjjjjjjrjrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq....
-qjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq....
-qjjdddddjdjddddjddjdjdjdddjdddddjjjjdddjjdddddjjjjjjjjjjjjjjjjjjjjjjjjjjjjjq....
-qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq....
-jltttttlllllljltttttlllllljltllllllllljltlllllllljltllllllljltlllllllljjjjjjjjjj
+ihhhhijjjikskkkkkkiiiiiiiiiiiiiiiiimfmffffmfffmidddidddddddiididdddddiididdddddi
+.ooooo.ooo.c....................................................................
+krskeekgkeeeklllkllllkllllllllkllklllklllkrrrrrkrrrrrkrrrrrrrkrrrkrrrrrkrrrkeeek
+..o.cc..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.nnnnn.nnnnn.nnnnnnn.nnn.nnnnn.nnn.ccc.
+ppiqqqqiqqqiqqqiqqiqqqqipppppppppppppppppppppppppppppppppppppppppppppppppppp.cc.
+piaaaaiaaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiaaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip.cc.
+pikssssskkkkkllllkkkkkkkkkkkkkkkkkkkkiiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiipccc.
+piiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiqqqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip.cc.
+piiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiqqqqqqqqqiiiiiiiiiiiiiiiiiiiiiiiiiiip....
+piiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip.cc.
+piiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiipccc.
+piiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip.cc.
+piiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip.cc.
+piiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip....
+piaaaaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiqqqqqqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip.cc.
+piiqiqiiiiiiiddddiiiiiiiiiiiiiiiiiiiiiiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip....
+piiqqiqiiiiiiddddddiddddiddddiiiiiiiiiiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip.cc.
+piiqqqqqqqqiididddddidddddiddiiiiiiiiiiqqqqqqqqiidddddiddddddddidddddddiiiip.cc.
+piiqqqiiiiiiididdddiddidddiddddddiiiiiiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip....
+piiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiqiqiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip....
+piiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiip....
+piidddddididdddiddidididddidddddiiiidddiidddddiiiiiiiiiiiiiiiiiiiiiiiiiiiiip....
+pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp....
+ikssssskkkkkkikssssskkkkkkikskkkkkkkkkikskkkkkkkkikskkkkkkkikskkkkkkkkiiiiiiiiii
 
 a blue on panel bold
 b bold
 c dim
 d dim on panel
 e dim on surface
-f dim on surface underlined
-g ink on yellow bold
-h line on surface
-i mauve on panel bold
-j on panel
-k on panel bold
-l on surface
-m on surface bold
-n on yellow
-o yellow
-p yellow bold
-q yellow on panel
-r yellow on panel bold
-s yellow on surface
-t yellow on surface bold
+f ink on yellow bold
+g line on surface
+h mauve on panel bold
+i on panel
+j on panel bold
+k on surface
+l on surface bold
+m on yellow
+n yellow
+o yellow bold
+p yellow on panel
+q yellow on panel bold
+r yellow on surface
+s yellow on surface bold

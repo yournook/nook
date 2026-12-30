@@ -161,17 +161,6 @@ fn drop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     };
     let of = |overview: &Task, reports, keys| details(scheme, size, overview, reports, keys);
     let left = || vec![report(not_planned(), Some(why))];
-    let left_before = Task {
-        closing: Some(Box::new(Closing {
-            left: vec![NotDropped {
-                rule: not_planned(),
-                why: why.to_owned(),
-                refused: false,
-                about_close: false,
-            }],
-        })),
-        ..closed_task(true)
-    };
     let refused = "the worktree was not removed, because it is locked";
     let refused_for = |rules: &[AppliedRule]| {
         let left = rules.iter().map(|rule| NotDropped {
@@ -187,7 +176,6 @@ fn drop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
         }
     };
     let for_the_label = refused_for(std::slice::from_ref(&label));
-    let for_both = refused_for(&[label.clone(), not_planned()]);
     let was_refused = vec![report(label.clone(), Some(refused))];
     let [held, stuck] = queued_and_closed();
     let [held_waiting, stuck_waiting] = waiting_and_closed();
@@ -212,11 +200,7 @@ fn drop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     known.details.rule_put_off = Some(why.clone());
     open(&mut put_off, known, &named);
     press_keys(&mut put_off, "k");
-    // The dialog is open already when the daemon says it.
-    let mut number_put_off = of(&closed_task(true), vec![], "P");
-    tell_put_off(&mut number_put_off, &[(12, &why)]);
     vec![
-        ("closing-number-put-off", number_put_off),
         // The details begin with the pull request, and what the rules did is above it.
         ("closing-details", of(&closed_task(true), vec![], "")),
         ("closing-put-off", put_off),
@@ -224,7 +208,6 @@ fn drop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
             "closing-refused",
             of(&for_the_label, was_refused.clone(), ""),
         ),
-        ("closing-number-refused", of(&for_both, vec![], "P")),
         ("closing-no-issue", of(&closed_task(false), vec![], "")),
         ("closing-queued", queued),
         (
@@ -238,8 +221,6 @@ fn drop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
         ),
         ("closing-board", board),
         ("closing-left", of(&closed_task(true), left(), "k")),
-        ("closing-number", of(&closed_task(true), vec![], "P")),
-        ("closing-number-left", of(&left_before, left(), "P")),
         (
             "closing-dropped",
             of(
@@ -355,18 +336,16 @@ fn nobody_is_told_how_to_let_a_rule_drop_a_task_that_it_cannot_drop() {
     let by_issue = "closes its issue as not planned";
     let again = "Nook does the task again by itself";
     let shown = |overview: &Task| {
-        ["P", ""].map(|keys| {
-            let app = &mut details(Scheme::Plain, (120, 34), overview, vec![], keys);
-            let text = text(&render(app, 120, 34));
-            [by_label, by_issue, again].map(|hint| text.contains(hint))
-        })
+        let app = &mut details(Scheme::Plain, (120, 34), overview, vec![], "");
+        let text = text(&render(app, 120, 34));
+        [by_label, by_issue, again].map(|hint| text.contains(hint))
     };
-    assert_eq!(shown(&closed_task(true)), [[true; 3]; 2]);
+    assert_eq!(shown(&closed_task(true)), [true; 3]);
     let decided = Task {
         closing: None,
         ..closed_task(true)
     };
-    assert_eq!(shown(&decided), [[false; 3]; 2]);
+    assert_eq!(shown(&decided), [false; 3]);
     // The user has to decide about a drop first, but another one still counts.
     let unclear = NotDropped {
         rule: applies(CloseRule::IssueNotPlanned { issue: 47 }, "mika"),
@@ -380,7 +359,7 @@ fn nobody_is_told_how_to_let_a_rule_drop_a_task_that_it_cannot_drop() {
         })),
         ..closed_task(true)
     };
-    assert_eq!(shown(&left), [[true, true, false]; 2]);
+    assert_eq!(shown(&left), [true, true, false]);
     // No rule reads an issue of another repository.
     let elsewhere = Task {
         issue: Some(Issue {
@@ -389,7 +368,7 @@ fn nobody_is_told_how_to_let_a_rule_drop_a_task_that_it_cannot_drop() {
         }),
         ..closed_task(true)
     };
-    assert_eq!(shown(&elsewhere), [[true, false, true]; 2]);
+    assert_eq!(shown(&elsewhere), [true, false, true]);
 }
 
 /// Its card says when Nook goes on, and the details also say what can drop it before that.
@@ -407,7 +386,7 @@ fn a_task_that_waits_for_its_limit_shows_its_closed_pull_request_too() {
     assert!(!crate::card::needs_you(&both));
     let mut board = app(Scheme::Plain, vec![both.clone()]);
     let board = text(&render(&mut board, 120, 34));
-    assert!(board.contains("resumes at"), "{board}");
+    assert!(board.contains("resumes 11:01"), "{board}");
 
     let mut known = results(&both);
     let why = "Nook could not drop the task yet, and tries again: the disk is full";

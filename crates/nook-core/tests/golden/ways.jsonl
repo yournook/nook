@@ -76,7 +76,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -353,7 +352,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -650,7 +648,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -957,7 +954,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -1250,7 +1246,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -1516,7 +1511,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -1797,7 +1791,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -2019,7 +2012,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -2278,7 +2270,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -2520,7 +2511,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -2749,7 +2739,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -2984,7 +2973,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -3198,7 +3186,6 @@
     "conflicts": null,
     "decision": null,
     "diff": null,
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -3427,7 +3414,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -3662,7 +3648,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -3897,7 +3882,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -4132,7 +4116,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -4371,7 +4354,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -4606,7 +4588,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -4841,7 +4822,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -5075,7 +5055,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -5318,7 +5297,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -5548,7 +5526,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -5781,7 +5758,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -6022,7 +5998,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -6284,7 +6259,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -6529,7 +6503,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -6777,7 +6750,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -7061,7 +7033,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -7344,7 +7315,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -7663,7 +7633,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -7930,7 +7899,6 @@
     "conflicts": null,
     "decision": null,
     "diff": null,
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -8178,7 +8146,6 @@
     "conflicts": null,
     "decision": null,
     "diff": null,
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -8424,7 +8391,6 @@
     "conflicts": null,
     "decision": null,
     "diff": null,
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -8665,7 +8631,6 @@
     "conflicts": null,
     "decision": null,
     "diff": null,
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -8924,7 +8889,6 @@
     "conflicts": null,
     "decision": null,
     "diff": null,
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -9182,7 +9146,6 @@
     "conflicts": null,
     "decision": null,
     "diff": null,
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -9390,7 +9353,6 @@
     "conflicts": null,
     "decision": null,
     "diff": null,
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -9601,7 +9563,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -9865,7 +9826,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -10140,7 +10100,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -10392,7 +10351,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -10638,7 +10596,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -10885,7 +10842,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -11110,7 +11066,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -11335,7 +11290,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -11574,7 +11528,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -11821,7 +11774,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -12055,7 +12007,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -12367,7 +12318,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -12588,7 +12538,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -12829,7 +12778,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -13072,7 +13020,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -13459,7 +13406,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -13837,7 +13783,6 @@
     "conflicts": null,
     "decision": null,
     "diff": null,
-    "disk": null,
     "drop_rules": [
       {
         "refused": true,
@@ -14265,7 +14210,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -14646,7 +14590,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -15033,7 +14976,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -15416,7 +15358,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -15799,7 +15740,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -16189,7 +16129,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -16607,7 +16546,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -16824,7 +16762,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -17051,7 +16988,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -17301,7 +17237,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -17557,7 +17492,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -17792,7 +17726,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -18221,7 +18154,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -18562,7 +18494,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -18865,7 +18796,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -19186,7 +19116,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -19511,7 +19440,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -19836,7 +19764,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -20195,7 +20122,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,
@@ -20538,7 +20464,6 @@
         }
       ]
     },
-    "disk": null,
     "drop_rules": [],
     "from_file": null,
     "has_base_commits": false,

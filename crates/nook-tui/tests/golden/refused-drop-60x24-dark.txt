@@ -23,50 +23,49 @@
 
   space keys   enter open   a approve   r reject   i talk…
 --- looks
-lkkkklmmmllllllqiqiiiiqiiiqldddldddddddlldlddddddlldlddddddl
-.ttttt.ttt.b................................................
-ouvoeeojofffopppoppppopppppppppouuuuuouuuuuouuuuuuuouuuoeeeo
-..rrlsssslsssslssslrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrroporrb.
-..rlmmmlmmmmlmmmmmmmmlmmlmmmlmmmmmlmmmmmmmmllllllllllllllrb.
-..rllllllllllllllllllllllllllllllllllllllllllllllllllllllrb.
-..rllllllllllllllllllllllllllllllllllllllllllllllllllllllrb.
-..rllllllllllllllllllllllllllllllllllllllllllllllllllllllrb.
-.arllllllllllllllllllllllllllllllllllllllllllllllllllllllr..
-..rldddddddlddddddlddddlddldddddldddddddldddlddddddddllllrb.
-..rllllllllllllllllllllllllllllllllllllllllllllllllllllllrb.
-..rllllllllllllllllllllllllllllllllllllllllllllllllllllllrb.
-..rloooooooooooooooooooooooooooooooooooooooooooooooooooolrb.
-.crllllllllllllllllllllllllllllllllllllllllllllllllllllllr..
-..rlssslsssslssslssssssslsslssssssslsssssslssssslsssslsslrb.
-.grlsssslssslssssslsslssssssslssslssssslssssslsslsssslsslr..
-..rlsslsssslsslssslsssslssssslsslssslsssssssslssslsssslslrb.
-..rlssssslssssssslssslssssslsssslsslsslssssslssssssslssslrb.
-..rllsssssslssslsslssssssslssslllllllllllllllllllllllllllr..
-..rlnhhhhhnhhhhnlovvvoooooooollllllllllllllllllllllllllllr..
-..rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr..
+kjjjjklllkkkkkkphphhhhphhhpkdddkdddddddkkdkddddddkkdkddddddk
+.sssss.sss.b................................................
+ntuneenineeenooonoooonooooooooontttttntttttntttttttntttneeen
+..qqkrrrrkrrrrkrrrkqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnonqqb.
+..qklllkllllkllllllllkllklllklllllkllllllllkkkkkkkkkkkkkkqb.
+..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqb.
+..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqb.
+..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqb.
+.aqkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkq..
+..qkdddddddkddddddkddddkddkdddddkdddddddkdddkddddddddkkkkqb.
+..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqb.
+..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqb.
+..qknnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnkqb.
+.cqkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkq..
+..qkrrrkrrrrkrrrkrrrrrrrkrrkrrrrrrrkrrrrrrkrrrrrkrrrrkrrkqb.
+.fqkrrrrkrrrkrrrrrkrrkrrrrrrrkrrrkrrrrrkrrrrrkrrkrrrrkrrkq..
+..qkrrkrrrrkrrkrrrkrrrrkrrrrrkrrkrrrkrrrrrrrrkrrrkrrrrkrkqb.
+..qkrrrrrkrrrrrrrkrrrkrrrrrkrrrrkrrkrrkrrrrrkrrrrrrrkrrrkqb.
+..qkkrrrrrrkrrrkrrkrrrrrrrkrrrkkkkkkkkkkkkkkkkkkkkkkkkkkkq..
+..qkmgggggmggggmknuuunnnnnnnnkkkkkkkkkkkkkkkkkkkkkkkkkkkkq..
+..qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq..
 ............................................................
 ............................................................
-lovvvvvoooooolovvvvvoooooolovooooooooolovoooooooolovoooooool
+knuuuuunnnnnnknuuuuunnnnnnknunnnnnnnnnknunnnnnnnnknunnnnnnnk
 
 a blue bold
 b dim
 c dim bold
 d dim on panel
 e dim on surface
-f dim on surface underlined
-g green bold
-h ink on red bold
-i ink on yellow bold
-j line on surface
-k mauve on panel bold
-l on panel
-m on panel bold
-n on red
-o on surface
-p on surface bold
-q on yellow
-r red on panel
-s red on panel bold
-t yellow bold
-u yellow on surface
-v yellow on surface bold
+f green bold
+g ink on red bold
+h ink on yellow bold
+i line on surface
+j mauve on panel bold
+k on panel
+l on panel bold
+m on red
+n on surface
+o on surface bold
+p on yellow
+q red on panel
+r red on panel bold
+s yellow bold
+t yellow on surface
+u yellow on surface bold

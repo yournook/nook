@@ -1,11 +1,9 @@
-//! Drawing the whole screen: the first row, the board or the list, the box under
-//! the board, and the last rows.
+//! Drawing the whole screen: the first row, the board or the list, and the last
+//! rows.
 
 use std::time::{Duration, SystemTime};
 
 use nook_client::clock::Now;
-use nook_core::event::CheckOutcome;
-use nook_core::status::UnfinishedState;
 use nook_core::task::Task;
 use nook_core::ui_settings::KeyAction;
 use ratatui::Frame;
@@ -14,29 +12,23 @@ use ratatui::style::{Modifier, Style};
 
 use crate::app::{App, Board, Bottom, Group, Layout, LeaveKey, Link};
 use crate::canvas::Canvas;
-use crate::card::{self, CARD_HEIGHT, Standing, age, fit_reason, reason, text_styles, title};
+use crate::card::{self, CARD_HEIGHT, Standing, age, fit_reason, text_styles, title};
 use crate::form_view::centered;
 use crate::input::Top;
 use crate::keys::{fill, name};
 use crate::motion::{Mark, Motion};
-use crate::number::Numbered;
 use crate::parts::{Button, Look, columns, message, scrolled};
 use crate::project_group::Card;
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
-use crate::reader::Results;
 use crate::relations::{Relations, with_notes};
 use crate::space::{Space, Spaces};
-use crate::text::{fit, width, wrap};
+use crate::text::{fit, width};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
-use crate::then::Then;
 use crate::ui::{Area, Does, Hits, Ui};
 use crate::{
-    agree_view, behind_view, below, closed, dialog, form_view, help_view, lead_view, menu,
-    new_project_view, notice, number, project_form_view, projects_view, talk, talk_view, usage,
+    agree_view, behind_view, closed, dialog, form_view, help_view, lead_view, menu,
+    new_project_view, notice, project_form_view, projects_view, talk, talk_view, usage,
 };
-
-/// How tall the box under the board is, with its border.
-const BOX_HEIGHT: u16 = 6;
 
 /// How wide the folded column of the queued tasks is.
 const FOLDED_WIDTH: u16 = 11;
@@ -57,10 +49,6 @@ const NEEDS_YOU_KEEPS: u16 = 28;
 
 /// What Working keeps, which gives room only after Needs you: `the agent works` still fits.
 const WORKING_KEEPS: u16 = 20;
-
-/// The rows above the cards: the first row, an empty one, and the heading with its
-/// rule.
-const ABOVE_CARDS: u16 = 4;
 
 /// The fewest columns that the issue leaves to the title in a row of the list.
 const TITLE_BESIDE_ISSUE: usize = 8;
@@ -189,8 +177,7 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     help_view::draw(app, ui, area);
     agree_view::draw(app, ui, area);
     // It can be over a dialog that asks before something is done.
-    number::draw(app, ui, area);
-    cursor.filter(|_| app.number.is_none()).or(in_the_usage)
+    cursor.or(in_the_usage)
 }
 
 /// How long it is until a mark on the screen turns, if one does. A dialog can be over
@@ -419,18 +406,10 @@ fn board_of(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area: Rect)
     let widths = column_widths(area.width, folded);
     // One row below the first one is there also while nothing is said in it.
     area.take_top(notice::rows(app).saturating_sub(1));
-    let below_body = ui.last_rows();
-    let has_box = area.height >= ABOVE_CARDS + CARD_HEIGHT + BOX_HEIGHT + below_body;
     area.take_top(2);
-    area.take_bottom(below_body);
-    let below = if has_box { BOX_HEIGHT } else { 0 };
-    let below = area.take_bottom(below);
+    area.take_bottom(ui.last_rows());
     for (group, width) in Group::COLUMNS.into_iter().zip(widths) {
         draw_column(app, board.column(group), group, ui, area.take_left(width));
-    }
-    let selected = app.spaces.selected();
-    if has_box && let Some((space, overview)) = selected.and_then(|card| app.spaces.find(card)) {
-        box_below(app, (space, overview), ui, below);
     }
 }
 
@@ -514,204 +493,6 @@ fn related(space: &Space, overview: &Task, selected: Option<Card>) -> Relations 
     let selected = selected.filter(|card| card.space == space.number);
     let selected = selected.and_then(|card| space.live.task(card.task));
     Relations::of(overview, selected, &space.live)
-}
-
-/// The box under the board with more of the chosen task.
-fn box_below(app: &App, (space, overview): (&Space, &Task), ui: &mut Ui<'_>, area: Rect) {
-    let theme = ui.theme();
-    let hue = Standing::of(overview).hue;
-    ui.fill(area, Hue::Panel);
-    let project = app.names(space).map(|label| format!(" · {label}"));
-    let project = project.unwrap_or_default();
-    let heading = format!("task {}{project}  {}", overview.id, title(overview));
-    // Behind a dialog about another project, what is read is of a task of that one.
-    let is_of_it = space.number == app.spaces.shown().number;
-    let results = app.glance().filter(|_| is_of_it);
-    let keys = app.settings.keys();
-    let then = results.and_then(|it| Then::read(it, overview, 0, false, keys));
-    // For the list of projects and in a field, the keys mean something else.
-    let has_the_keys = !app.list_has_keys() && !app.bottom.asks();
-    let mut inner = below::frame(ui, area, (&heading, hue), then.as_ref(), has_the_keys);
-    inner.take_left(1);
-    inner.take_right(2);
-    let top = inner.take_top(2);
-    let reasons = results.and_then(|it| Some(it.reasons(it.needs_you(overview)?, &space.looked)));
-    if let Some(reasons) = reasons {
-        // The reasons are about the commit from before, or about what GitHub said last.
-        let new = crate::by_hand::note(overview);
-        let as_of = card::as_of(overview, app.now().at);
-        let first = [new, as_of].into_iter().flatten().collect::<Vec<_>>();
-        below::look_at(ui, top, &reasons, &first.join(" · "));
-    } else {
-        let [_, style] = text_styles(theme, overview, false);
-        let pull_request = Numbered::in_reason(overview);
-        let lines = wrap(&reason(overview, app.now()), top.width.into(), 2);
-        for (line, mut row) in lines.iter().zip(top.rows()) {
-            ui.put_linked(&mut row, line, style, pull_request.as_ref());
-        }
-    }
-    if let Some(results) = results {
-        gates(overview, results, ui, inner.row(0));
-    }
-    let mut row = inner.row(1);
-    if let Some(issue) = Numbered::issue_of(overview) {
-        let mut name = issue.name();
-        if overview.by_label {
-            // A narrow card has no room for the word.
-            name = name.replace("issue", "sync");
-        }
-        ui.put_linked(&mut row, &name, theme.fg(Hue::Blue), Some(&issue));
-        row.take_left(2);
-    }
-    let asked = overview.prompt.as_deref().unwrap_or("not recorded");
-    ui.put(row, asked, theme.fg(Hue::Dim));
-}
-
-/// A gate in the box under the board.
-struct Gate<'a> {
-    mark: &'static str,
-    name: &'a str,
-    /// What is said after the name, which is never cut before it.
-    more: String,
-    hue: Hue,
-    place: Place,
-}
-
-/// Which gates leave the box first if there is no room for all of them.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Place {
-    Passed,
-    NotRun,
-    /// It failed, runs, or waits for another task.
-    Matters,
-}
-
-/// The gates of the last run in the order they run. `results` can still be those from
-/// before the gate of `overview` began.
-fn gates_of<'a>(overview: &'a Task, results: &'a Results, motion: Motion) -> Vec<Gate<'a>> {
-    let details = &results.details;
-    let run = details.checked_run();
-    let ended = { details.checks.iter() }
-        .filter(|check| check.run == run)
-        .map(|check| {
-            let (mark, hue, place) = match check.result.outcome {
-                CheckOutcome::Passed => ("✓", Hue::Green, Place::Passed),
-                CheckOutcome::Failed | CheckOutcome::TimedOut => ("✗", Hue::Red, Place::Matters),
-            };
-            Gate {
-                mark,
-                name: &check.result.name,
-                more: String::new(),
-                hue,
-                place,
-            }
-        });
-    let runs = overview.running_check.as_ref().map(|check| {
-        let known = results.running_gate.as_ref();
-        let known = known.filter(|gate| gate.name == check.name);
-        let time = known.map(|gate| format!(" {}", motion.running_for(gate.since)));
-        Gate {
-            mark: motion.symbol(Mark::Runs),
-            name: &check.name,
-            more: time.unwrap_or_default(),
-            hue: Hue::Cyan,
-            place: Place::Matters,
-        }
-    });
-    let waits = overview.waiting_check.as_ref().map(|check| Gate {
-        mark: "·",
-        name: &check.name,
-        more: " waits".to_owned(),
-        hue: Hue::Dim,
-        place: Place::Matters,
-    });
-    let current = runs.or(waits);
-    let unfinished: Vec<_> = { details.unfinished_checks.iter() }
-        .filter(|check| check.run == run)
-        .collect();
-    // Those up to the current one have their turn already.
-    let begun = current.as_ref().and_then(|current| {
-        let at = unfinished.iter().position(|is| is.name == current.name);
-        at.map(|at| at + 1)
-    });
-    let not_run = unfinished.into_iter().skip(begun.unwrap_or(0));
-    let not_run = not_run.filter_map(|check| {
-        let (mark, more) = match check.state {
-            UnfinishedState::ToCome => ("·", ""),
-            UnfinishedState::DidNotRun => ("-", " did not run"),
-            UnfinishedState::Running | UnfinishedState::Stopped | UnfinishedState::Waiting => {
-                return None;
-            }
-        };
-        Some(Gate {
-            mark,
-            name: &check.name,
-            more: more.to_owned(),
-            hue: Hue::Dim,
-            place: Place::NotRun,
-        })
-    });
-    ended.chain(current).chain(not_run).collect()
-}
-
-/// The gates of the last run, and at the right how much the task changed. If there
-/// is no room for all gates, those that passed are counted, and then those that did not
-/// run.
-fn gates(overview: &Task, results: &Results, ui: &mut Ui<'_>, mut row: Rect) {
-    let theme = ui.theme();
-    let details = &results.details;
-    let dim = theme.fg(Hue::Dim);
-    let count = |count: usize, name: &str| {
-        let plural = if count == 1 { "" } else { "s" };
-        format!("{count} {name}{plural}")
-    };
-    let changed = match (&details.diff, &results.commits) {
-        (None, _) => "no changes yet".to_owned(),
-        (Some(diff), Ok(commits)) => format!(
-            "{}, {}",
-            count(commits.len(), "commit"),
-            count(diff.files.len(), "file")
-        ),
-        (Some(diff), Err(_)) => count(diff.files.len(), "file"),
-    };
-    ui.put_last(&mut row, &changed, dim);
-    row.take_right(2);
-    let room = usize::from(row.width);
-    ui.put_next(&mut row, "gates", dim);
-    row.take_left(2);
-
-    let mut all = gates_of(overview, results, ui.look.motion);
-    if all.is_empty() {
-        ui.put(row, "none has run", dim);
-        return;
-    }
-    let total = all.len();
-    let room_for_more = |shown: usize| if shown < total { 8 } else { 0 };
-    let wanted = |gates: &[Gate<'_>]| -> usize {
-        let names = gates
-            .iter()
-            .map(|gate| width(gate.name) + width(&gate.more) + 4);
-        7 + names.sum::<usize>() + room_for_more(gates.len())
-    };
-    while wanted(&all) > room + 2 && all.len() > 1 {
-        let first = all.iter().map(|gate| gate.place).min();
-        let last = all.iter().rposition(|gate| Some(gate.place) == first);
-        all.remove(last.unwrap_or(0));
-    }
-    for gate in &all {
-        let left = usize::from(row.width.saturating_sub(2));
-        let left = left.saturating_sub(room_for_more(all.len()));
-        // A long name leaves the room to what is said after it.
-        let name = fit(gate.name, left.saturating_sub(width(&gate.more)));
-        let text = fit(&format!("{name}{}", gate.more), left);
-        let text = format!("{} {text}", gate.mark);
-        ui.put_next(&mut row, &text, theme.fg(gate.hue));
-        row.take_left(2);
-    }
-    if all.len() < total {
-        let more = format!("+{} more", total - all.len());
-        ui.canvas.put(row.x, row.y, &more, dim);
-    }
 }
 
 /// A row of the list.
@@ -887,8 +668,7 @@ fn task_row(
         left.take_left(1);
         ui.put_next(&mut left, "─", theme.fg(Hue::Line));
         left.take_left(1);
-        let to = Numbered::issue_of(overview);
-        ui.put_linked(&mut left, &issue, dim, to.as_ref());
+        ui.put_next(&mut left, &issue, dim);
         left.take_left(1);
     } else {
         // A short number leaves its room empty.
@@ -896,13 +676,12 @@ fn task_row(
     }
     let [title_style, reason_style] = text_styles(theme, overview, chosen);
     ui.put(left, title(overview), title_style);
-    let mut right = rest.inset();
+    let right = rest.inset();
     let notes = relations.notes(overview);
     let reason = with_notes(notes, right.width.into(), |room| {
         fit_reason(overview, now, room, true)
     });
-    let to = Numbered::in_reason(overview);
-    ui.put_linked(&mut right, &reason, reason_style, to.as_ref());
+    ui.put(right, &reason, reason_style);
 }
 
 /// What can be done on the board.

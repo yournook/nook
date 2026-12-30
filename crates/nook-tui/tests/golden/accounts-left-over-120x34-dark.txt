@@ -24,80 +24,77 @@
                      │    │ Adding or removing work did not come to its end, so no agent    │
                      │    │ uses it. D deletes what is left.                                │
                      │    │                                                                 │
-                     │╭─ t│  D delete   r ask again   esc close                             │hen  a approve  r reject ─╮
-                     ││ lo╰─────────────────────────────────────────────────────────────────╯                          │
-                     ││          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock            …  │
-                     ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
-                     ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
-                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+                     │    │  D delete   r ask again   esc close                             │
+                     │    ╰─────────────────────────────────────────────────────────────────╯
+                     │                                         ↓ 1 more
+                     │
+                     │
+                     │
   + add a project    │
   space keys   enter open   a approve   r reject   i talk…    claude  ! limit until 11:41   codex  30% 2h10m   12% 4d3h
 --- looks
-vuuuuvwwwvxGxxxxxxvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvzqzqqqqzqqqzvjjjvjjjjjjjvvjvjjjjjjvvjvjjjjjjv
-.....................r..................................................................................................
-..tttttttt...........r.iiiiii.........i...bbbbbbb.........b...CCCCC.CCC...............C...nnnnn......................n..
-.....................r.hhhhhhhhhhhhhhhh...aaaaaaaaaaaaaaaaa...BBBBBBBBBBBBBBBBBBBBBBBBB...mmmmmmmmmmmmmmmmmmmmmmmmmmmm..
-kxkxyyyxxxxxxxxxxxxxxrrr.i.hh.rrrr.hh.rr.rr.b.hh.rrrrr.hh.rr.FFxGxkkxFxlllxFFFFFFxkkkxFF.rr.n.hh.rrrrrrrrrrrrrrrr.hh.rr.
-kxxzqqzxffxxkkxxppxxxrr................r.r.................r.FxyyyxyyyyxyyyyyyyyxyyxyyxF.r............................r.
-.....................rr.hhccvdddddvdddvddddddddvccccccccccccccccccccccccccccccccccccccccxyxcchhh.hhhhh.hhhhhh.........r.
-.....................rrrrrcvwwwwwwvwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvjjjjjjjvjjvjjjvcmmmm.mmmmmm.hhhh.hhh.rrrrr.
-.....................r....cvvvovvvvvvvvvvEvEEEEEvEEEEEvEEEEEvvjjjjvvvjjjvjjjjvvvvvvvvvvvvvvvc...........................
-.....................r....cvvvvvvvvvvvvvvvvvvvvvvvvDDDDDDDDDDDDDDvEvEEEEvvjjjjjvvvvvvvvvvvvvc.hh.rrrrrrrrrrrrrrrr.hh.rr.
-.....................r....cvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvsssssvvvvvvvvvjjjvjjjjjvvvvvvvvvc.........................r.
-.....................r....cvvvvvvvvvvvvvvvvvvvvvvvvssssssssssssssvvvvvvvvvjjjvjjjjjvvvvvvvvvchhh.hhhhh.hhhhhh.........r.
-.....................r....cvvvvvvvvvvvvvvvvvvvvvvvvjjjvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvcmmmm.mmmmmm.hhhh.hhh.rrrrr.
-.....................r....cvgxxxxxxxxxxxxGxGGGGxGGGGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxvc...........................
-.....................r....cvvvvvjvjjjvjjvjjjjjjjvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc...........................
-.....................r....cvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc...........................
-.....................r....cvwwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvjjjjjjjvjjvjjjvc...........................
-.....................r....cvvvovvvvvvvvvvjjvvvjjjvjjjjjvvvvvjjjjvvvjjjvjjjjvvvvvvvvvvvvvvvvvc...........................
-.....................r....cvvvvvvvvvvvvvvvvvvvvvvvvvvvvvsssssssssvvvvvvvvvjjjjjvvvvvvvvvvvvvc...........................
-.....................r....cvvvvvvvvvvvvvvvvvvvvvvvvvvssssssssssssvvvvvvvvvjjjvjjjjjvvvvvvvvvc...........................
-.....................r....cvvvvvjvjjjvjjvjjjjjjjvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc...........................
-.....................r....cvEEvEEEEEvEEvEEEEEEvEEEEvEEEvEEEEvEEEEEvEEEEEEvvvvvvvvvvvvvvvvvvvc...........................
-.....................r....cvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc...........................
-.....................r....cvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc...........................
-.....................r....cvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc...........................
-.....................r....cvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc...........................
-.....................rDDvEcvxGxxxxxxxxvxGxxxxxxxxxxxvxGGGxxxxxxxvvvvvvvvvvvvvvvvvvvvvvvvvvvvcwwwvvEvvvvvvvvvvEvvvvvvvvDD
-.....................rDvEEcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccvvvvvvvvvvvvvvvvvvvvvvvvvvD
-.....................rDvvvvvvvvvvDvwwwwwwwwwvwwwwvwwwwwwwvjjjjjjjjjjjjjjjjjjjjjvvvDvwwwwvwwwwvjjjjjjjjjjvvvvvvvvvvvvjvvD
-.....................rDvjjjjjvvovoooooovvovoooovvovoooovvAvAAAAAAAAvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvjvjjjjjjjjvjvjjjjjvvD
-.....................rDveeeeeveeevvjjjvjjjjvjjjjjjjjvjjvjjjvjjjjjvjjjjjjjjvvjjvjjjjjjjjvjjjvjjjvjjjjjjjjjvjjvjjjjvjjjvvD
-.....................rDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD
-..h.hhh.h.hhhhhhh....r..................................................................................................
-vxGGGGGxxxxxxvxGGGGGxxxxxxvxGxxxxxxxxxvxGxxxxxxxxvxGxxxxxxxvvvjjjjjjvvEvEEEEEvEEEEEvEEEEEvvvjjjjjvvjjjvjjjjjvvvjjjvjjjjv
+tsssstuuutvDvvvvvvtttttttttttttttttttttttttttttttttttttttttttttttttttttttttxoxooooxoooxtiiitiiiiiiittitiiiiiittitiiiiiit
+.....................p..................................................................................................
+..rrrrrrrr...........p.hhhhhh.........h...bbbbbbb.........b...zzzzz.zzz...............z...lllll......................l..
+.....................p.gggggggggggggggg...aaaaaaaaaaaaaaaaa...yyyyyyyyyyyyyyyyyyyyyyyyy...kkkkkkkkkkkkkkkkkkkkkkkkkkkk..
+jvjvwwwvvvvvvvvvvvvvvppp.h.gg.pppp.gg.pp.pp.b.gg.ppppp.gg.pp.CCvDvjjvCvjjjvCCCCCCvjjjvCC.pp.l.gg.pppppppppppppppp.gg.pp.
+jvvxooxveevvjjvvnnvvvpp................p.p.................p.CvwwwvwwwwvwwwwwwwwvwwvwwvC.p............................p.
+.....................pp.ggcctdddddtdddtddddddddtccccccccccccccccccccccccccccccccccccccccvwvccggg.ggggg.gggggg.........p.
+.....................pppppctuuuuuutuuuuttttttttttttttttttttttttttttttttttttttiiiiiiitiitiiitckkkk.kkkkkk.gggg.ggg.ppppp.
+.....................p....ctttmttttttttttBtBBBBBtBBBBBtBBBBBttiiiitttiiitiiiitttttttttttttttc...........................
+.....................p....cttttttttttttttttttttttttAAAAAAAAAAAAAAtBtBBBBttiiiiitttttttttttttc.gg.pppppppppppppppp.gg.pp.
+.....................p....ctttttttttttttttttttttttttttttttttqqqqqtttttttttiiitiiiiitttttttttc.........................p.
+.....................p....cttttttttttttttttttttttttqqqqqqqqqqqqqqtttttttttiiitiiiiitttttttttcggg.ggggg.gggggg.........p.
+.....................p....cttttttttttttttttttttttttiiittttttttttttttttttttttttttttttttttttttckkkk.kkkkkk.gggg.ggg.ppppp.
+.....................p....ctfvvvvvvvvvvvvDvDDDDvDDDDvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvtc...........................
+.....................p....ctttttitiiitiitiiiiiiittttttttttttttttttttttttttttttttttttttttttttc...........................
+.....................p....ctttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc...........................
+.....................p....ctuuuuuttttttttttttttttttttttttttttttttttttttttttttiiiiiiitiitiiitc...........................
+.....................p....ctttmttttttttttiitttiiitiiiiitttttiiiitttiiitiiiitttttttttttttttttc...........................
+.....................p....ctttttttttttttttttttttttttttttqqqqqqqqqtttttttttiiiiitttttttttttttc...........................
+.....................p....cttttttttttttttttttttttttttqqqqqqqqqqqqtttttttttiiitiiiiitttttttttc...........................
+.....................p....ctttttitiiitiitiiiiiiittttttttttttttttttttttttttttttttttttttttttttc...........................
+.....................p....ctBBtBBBBBtBBtBBBBBBtBBBBtBBBtBBBBtBBBBBtBBBBBBtttttttttttttttttttc...........................
+.....................p....ctttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc...........................
+.....................p....ctttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc...........................
+.....................p....ctttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc...........................
+.....................p....ctttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc...........................
+.....................p....ctvDvvvvvvvvtvDvvvvvvvvvvvtvDDDvvvvvvvttttttttttttttttttttttttttttc...........................
+.....................p....ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc...........................
+.....................p.........................................g.g.gggg.................................................
+.....................p..................................................................................................
+.....................p..................................................................................................
+.....................p..................................................................................................
+..g.ggg.g.ggggggg....p..................................................................................................
+tvDDDDDvvvvvvtvDDDDDvvvvvvtvDvvvvvvvvvtvDvvvvvvvvtvDvvvvvvvtttiiiiiittBtBBBBBtBBBBBtBBBBBtttiiiiittiiitiiiiitttiiitiiiit
 
 a blue
 b blue bold
 c blue on panel
 d blue on panel bold
-e blue on panel underlined
-f blue on surface
-g blue on surface bold
-h dim
-i dim bold
-j dim on panel
-k dim on surface
-l dim on surface underlined
-m green
-n green bold
-o green on panel
-p green on surface
-q ink on yellow bold
-r line
-s line on panel
-t mauve bold
-u mauve on panel bold
-v on panel
-w on panel bold
-x on surface
-y on surface bold
-z on yellow
-A red on panel
-B yellow
-C yellow bold
-D yellow on panel
-E yellow on panel bold
-F yellow on surface
-G yellow on surface bold
+e blue on surface
+f blue on surface bold
+g dim
+h dim bold
+i dim on panel
+j dim on surface
+k green
+l green bold
+m green on panel
+n green on surface
+o ink on yellow bold
+p line
+q line on panel
+r mauve bold
+s mauve on panel bold
+t on panel
+u on panel bold
+v on surface
+w on surface bold
+x on yellow
+y yellow
+z yellow bold
+A yellow on panel
+B yellow on panel bold
+C yellow on surface
+D yellow on surface bold

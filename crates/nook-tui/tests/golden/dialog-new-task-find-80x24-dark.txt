@@ -5,8 +5,8 @@
   │                                                                          │h
  ▌│ find  log                                                                │h
   │                                                                          │m
-  │ [ ] #57   Support login with a passkey             feature               │h
- W│     #52   Login has no rate limit                  security      task 18 │
+  │ #57   Support login with a passkey                 feature               │h
+ W│ #52   Login has no rate limit                      security      task 18 │
   │                                                                          │s
   │                                                                          │m
   │                                                                          │m
@@ -17,7 +17,7 @@
   │                                                                          │h
   │                                                                          │d
   │                                                                          │
-  │  enter next   ctrl+s mark several   esc cancel   ↑ ↓  choose             │
+  │  enter next   esc cancel   ↑ ↓  choose                                   │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
@@ -26,12 +26,12 @@
 ommmmopppoqxqqqqqqoooooooooooooooooslsllllslllsohhhohhhhhhhoohohhhhhhoohohhhhhho
 .ttttt.ttt.f....................................................................
 ..bbocccoccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbbf.
-..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooooooooooooooooooooooouuuuuuobf.
+..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooooooooooooooooooooooovvvvvvobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 qwbohhhhoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqobiq
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
-..bqrqrqyyyqqqrrrrrrrqrrrrrqrrrrqrqrrrrrrrqqqqqqqqqqqqqeeeeeeeqqqqqqqqqqqqqqqbf.
-.abooooovvvooohhhhhohhhohhohhhhohhhhhooooooooooooooooooddddddddoooooohhhhohhob..
+..bqxxxqqqrrrrrrrqrrrrrqrrrrqrqrrrrrrrqqqqqqqqqqqqqqqqqeeeeeeeqqqqqqqqqqqqqqqbf.
+.abouuuooohhhhhohhhohhohhhhohhhhhooooooooooooooooooooooddddddddoooooohhhhohhob..
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
@@ -42,7 +42,7 @@ qwbohhhhoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqobiq
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob..
-..bonkkkkknkkkknoqxxxxxxqqqqqqqqqqqqqqoqxxxqqqqqqqqoohohoohhhhhhooooooooooooob..
+..bonkkkkknkkkknoqxxxqqqqqqqqoohohoohhhhhhooooooooooooooooooooooooooooooooooob..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ................................................................................
 ................................................................................
@@ -68,8 +68,7 @@ q on surface
 r on surface bold
 s on yellow
 t yellow bold
-u yellow on panel bold
-v yellow on panel underlined
+u yellow on panel
+v yellow on panel bold
 w yellow on surface
 x yellow on surface bold
-y yellow on surface bold | underlined

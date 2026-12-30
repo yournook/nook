@@ -126,7 +126,6 @@ use crate::behind::{Behind, Way};
 use crate::changes::ChangesSoFar;
 use crate::commits::TaskCommit;
 use crate::conflicts::FoundConflicts;
-use crate::disk_use::{ProjectDiskUse, WorktreesDisk};
 use crate::engine::Engine;
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::file_plan::{GivenFile, Step};
@@ -134,7 +133,6 @@ use crate::fix::{Fault, FixPlan};
 use crate::init::Draft;
 use crate::issue::agreement::AgreementPlan;
 use crate::issue::known::IssueSync;
-use crate::issue::plan::PlannedIssue;
 use crate::issue::{Issue, NamedIssue, OpenIssues};
 pub use crate::lead::did::LeadDid;
 pub use crate::lead::event::ByLead;
@@ -475,15 +473,6 @@ pub enum Request {
     /// [`Response::IssuesSynced`].
     SyncIssues {
         project: ProjectName,
-    },
-    /// Asks GitHub for several open issues and for what blocks each of them, so that a person
-    /// can look at them before [`Request::RunAll`] makes a task of each. It answers
-    /// [`Response::IssuesPlanned`], or with which one is not there.
-    PlanIssues {
-        /// The project of the repository.
-        project: ProjectName,
-        /// The numbers of the issues.
-        numbers: Vec<u64>,
     },
     /// Asks GitHub for an open issue, so that a person can read its text and agree to it. It
     /// answers [`Response::AgreementPlan`], or with why there is none.
@@ -1123,9 +1112,6 @@ pub enum Response {
         /// [`Config::kind_hints`](crate::config::Config::kind_hints). It is empty if they
         /// cannot be read.
         hints: Vec<String>,
-        /// What the worktrees take on the disk, or `None` if they could not be found.
-        #[serde(default)]
-        disk: Option<Box<ProjectDiskUse>>,
     },
     TaskDetails(Box<TaskDetails>),
     TaskText(TextPiece),
@@ -1158,11 +1144,6 @@ pub enum Response {
     IssueSync {
         /// `None` if Nook does not read them.
         issues: Option<IssueSync>,
-    },
-    /// The answer to [`Request::PlanIssues`].
-    IssuesPlanned {
-        /// The issues, in the order in which they were asked for.
-        issues: Vec<PlannedIssue>,
     },
     /// The answer to [`Request::PlanAgreement`].
     AgreementPlan(Box<AgreementPlan>),
@@ -1305,8 +1286,6 @@ pub enum Response {
         /// One for each of them, ordered by ID.
         tasks: Vec<TaskNotClosed>,
     },
-    /// What the worktrees of a project take on the disk, in a subscription.
-    WorktreesDisk(WorktreesDisk),
     /// What was found last about conflicts between the tasks of a project, in a subscription.
     Conflicts(FoundConflicts),
     Usage {

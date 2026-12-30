@@ -23,30 +23,30 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   i talk…   t resume   D drop   X close PR
 --- looks
-obbbbocccopepddddpoooooooooooooooooqaqaaaaqaaaqommmommmmmmmoomommmmmmoomommmmmmo
-.yy.z.zz.z..zzzzzz.zzzzzzzz.zzzzz.zzzzzzzzz.yyyyyyyyyyy.iiii.ii.i.ii.yvDvyvwvyy.
-.y.k.kkkkk.n.k.kkkkk.n.i.iii.n.z.zz...........................................y.
-.ysBsBBBBBBBBBssuusuuussssssssssssssssssssssssssssssssssssssssvDDDvvvvvvvvvvvsy.
-.yyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
-pyy.fffff..ffff.ffffff.......................................................yyp
-.yy...xxx.............................................................iiiiii.yy.
-.yy.zzzz.zz..yy..i.ii.i......................................................yy.
-.yyvCvDDvDDDDDDvvjjjjvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvyy.
-.yyvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvyy.
-.yy.fffff....................................................................yy.
-.yy...l.................................................................iiii.yy.
-.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.i.i.iiii.yyy.
-.ynn.gggg.ggggggg.ggg.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnny.
-.ynrAArAAAAAAArAAAArrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrny.
-.yn..........................................................................ny.
-.yn.yyyyy.yyyyyyy.yyyyyyy.yyyy.yyyyy.y.yyyyyy................................ny.
-.yn........xxxxx.xxx.........................................................ny.
-.yn..........................................................................ny.
-.ynn.iii.iiiiii.ii..hhhh..z.....nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.iii.ii.ii.nny.
-.y............................................................................y.
-.yssttttssBssssssvDDDDDvvvvvvsvDvvvvvvvsvDDDvvvvvvsvDvvvvvvsvDvvvvvvvvssssssssy.
-.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
-opeeeeepddddpopeeeeepddddpopepdddpopepdddddpopepddddddpopepddddpopepdddddpddpooo
+nbbbbncccnoeoddddonnnnnnnnnnnnnnnnnpapaaaapaaapnlllnlllllllnnlnllllllnnlnlllllln
+.vv.w.ww.w..wwwwww.wwwwwwww.wwwww.wwwwwwwww.vvvvvvvvvvv.hhhh.hh.h.hh.vtAtvtutvv.
+.v.j.jjjjj.m.j.jjjjj.m.h.hhh.m.w.ww...........................................v.
+.vryryyyyyyyyyrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtAAAtttttttttttrv.
+.vvv.wwww.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
+ovv.fffff..ffff.ffffff.......................................................vvo
+.vv...................................................................hhhhhh.vv.
+.vv.wwww.ww..vv..h.hh.h......................................................vv.
+.vvtztAAtAAAAAAttiiiittttttttttttttttttttttttttttttttttttttttttttttttttttttttvv.
+.vvttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvv.
+.vv.fffff....................................................................vv.
+.vv...k.................................................................hhhh.vv.
+.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.h.h.hhhh.vvv.
+.vmm.ffff.fffffff.fff.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmv.
+.vmqxxqxxxxxxxqxxxxqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqmv.
+.vm..........................................................................mv.
+.vm.vvvvv.vvvvvvv.vvvvvvv.vvvv.vvvvv.v.vvvvvv................................mv.
+.vm..........................................................................mv.
+.vm..........................................................................mv.
+.vmm.hhh.hhhhhh.hh..gggg..w.....mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.hhh.hh.hh.mmv.
+.v............................................................................v.
+.vrrssssrryrrrrrrtAAAAAttttttrtAtttttttrtAAAttttttrtAttttttrtAttttttttrrrrrrrrv.
+.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
+noeeeeeoddddonoeeeeeoddddonoeodddonoeodddddonoeoddddddonoeoddddonoeodddddoddonnn
 
 a #191927 on #6b635b bold
 b #5b4e74 on #1c1c2b bold
@@ -54,27 +54,24 @@ c #5b5e73 on #1c1c2b bold
 d #5b5e73 on #252536
 e #6b635b on #252536 bold
 f blue bold
-g blue bold | underlined
-h bold
-i dim
-j dim on surface
-k green
-l green bold
-m hover on #1c1c2b
-n line
-o on #1c1c2b
-p on #252536
-q on #6b635b
-r on note
-s on panel
-t on panel bold
-u on panel underlined
-v on surface
-w on surface bold
-x underlined
-y yellow
-z yellow bold
-A yellow on note bold
-B yellow on panel bold
-C yellow on surface
-D yellow on surface bold
+g bold
+h dim
+i dim on surface
+j green
+k green bold
+l hover on #1c1c2b
+m line
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on note
+r on panel
+s on panel bold
+t on surface
+u on surface bold
+v yellow
+w yellow bold
+x yellow on note bold
+y yellow on panel bold
+z yellow on surface
+A yellow on surface bold

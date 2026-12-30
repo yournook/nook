@@ -91,7 +91,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     let height = height.min(HEIGHT).min(screen.height);
     let frame = centered(screen, width, height);
     let mut ui = ui.within(frame);
-    let mut inside = ui.form(screen, frame, (says.title, Hue::Blue), None);
+    let mut inside = ui.form(screen, frame, (says.title, Hue::Blue));
     let last = inside.take_bottom(1).inset();
     let used = ui.buttons(last, &says.buttons);
     if matches!(&open.step, Step::File(choice) if !choice.sending) {

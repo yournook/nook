@@ -245,12 +245,8 @@ fn a_focused_test_is_on_the_card_and_in_the_details() {
     screen(&mut app);
     give_results(&mut app, results.clone());
     let shown = screen(&mut app);
-    for says in [
-        "every check passed, but only foc…",
-        "● test focused cart/cart_test.go:33",
-    ] {
-        assert!(shown.contains(says), "no {says:?} on:\n{shown}");
-    }
+    let says = "every check passed, but only foc…";
+    assert!(shown.contains(says), "no {says:?} on:\n{shown}");
 
     open(&mut app, results, &named);
     let shown = screen(&mut app);

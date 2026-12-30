@@ -93,7 +93,7 @@ fn several() -> FoundConflicts {
     found
 }
 
-pub(crate) fn conflicts_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static str, App)> {
+fn conflicts_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static str, App)> {
     vec![
         ("conflicts", board(scheme, one())),
         ("conflicts-several", board(scheme, several())),

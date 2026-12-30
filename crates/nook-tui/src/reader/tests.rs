@@ -648,7 +648,7 @@ fn what_was_told_is_told_again_only_if_it_may_not_be_shown_anymore() {
     wait_for_two_more(&files, is_count);
     assert_eq!(files.lock().unwrap().times(is_text), 1);
 
-    // The box under the board does not count, and details that are opened again have only
+    // A choice on the board does not count, and details that are opened again have only
     // the number from before.
     (now.counts, now.source, now.reading) = (None, Some(a_log()), 2);
     want.send(Some(now.clone())).unwrap();

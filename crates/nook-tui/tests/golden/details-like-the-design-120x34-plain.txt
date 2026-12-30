@@ -24,12 +24,12 @@
     ┃│   ✗ mutation  exit code 2             2.3s │ │                                                             │┃
     ┃│ commits  3                                 │ │                                                             │┃
     ┃│   ccccccc Limit the login attempts per em… │ │                                                             │┃
-    ┃╰──────────────────────────────── ↓ 12 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────╯┃t ─╮
-    ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃   │
-    ┃        4 not looked at yet                                                                                   ┃…  │
-    ┃                                                                                                              ┃s  │
-    ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃…  │
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+    ┃╰──────────────────────────────── ↓ 12 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────╯┃
+    ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃
+    ┃        4 not looked at yet                                                                                   ┃
+    ┃                                                                                                              ┃
+    ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
   space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- looks
@@ -40,7 +40,7 @@
 b.b.a.a.aaaaaaaaa..................................................................................................a.bb.
 b...aaa.aaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bb.aaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbab.b.
 ....aa.aaaaa..aaaa.aaaaaa.........................a.b.aaaaaaaaa.aaaa.aaaaaaaa.aaaaa.aaa.aaaaaaaa.aa.aaaaaa........ba..b.
-....aa...ccc...............................bbbbbb.a.b.aaaa.aaaaaaaaaaaaaaaaa......................................babbb.
+....aa.....................................bbbbbb.a.b.aaaa.aaaaaaaaaaaaaaaaa......................................babbb.
 ....aa.aaaa.aa....bbbbbbbb..b.bb.b................a.b.............................................................ba....
 ....aa...aaaaaaaaa.aaaa.aaaaaaa..bbbbb.bbb.bbbbbb.a.b.............................................................ba.bb.
 ....aa............................................a.b.............................................................bab.b.
@@ -59,15 +59,14 @@ b...aaa.aaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bb.aaaaaaaaaaaaaaaaa.bbbbbbb
 ....aa...a...................................bbbb.a.b.............................................................ba....
 ....aa.aaaaaaa..a.................................a.b.............................................................ba....
 ....aa............................................a.b.............................................................ba....
-....aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.b.bb.bbbb.aa.bb.bbbb...aaaaaaaaa.aaaa.aaaaaaa........................bbbbbbbab.bb
-....a..aaaa..a.aaaaaaa.aaa.a....a.aaaaaa...bb...a......................a...........................................a...b
-....a..............................................................................................................ab..b
-....a..............................................................................................................ab..b
-....a..aaaaa........a.........aaa........a..........a...........a........a........b.b.bbbbbb..bbbbbb.bbbbbb.bbbbbb.ab..b
-....aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbb
+....aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.b.bb.bbbb.aa.bb.bbbb...aaaaaaaaa.aaaa.aaaaaaa........................bbbbbbba....
+....a..aaaa..a.aaaaaaa.aaa.a....a.aaaaaa...bb...a......................a...........................................a....
+....a..............................................................................................................a....
+....a..............................................................................................................a....
+....a..aaaaa........a.........aaa........a..........a...........a........a........b.b.bbbbbb..bbbbbb.bbbbbb.bbbbbb.a....
+....aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa....
 ..b.bbb.b.bbbbbbb....b..................................................................................................
 ..bbbbb.bbbb...bbbbb.bbbb...b.bbbbbbb...b.bbbbbb...b.bbbbb...b.bbbbbb...b.bbbbbbb...b.bbbb...b.bbb...b.bbbb.............
 
 a bold
 b dim
-c underlined

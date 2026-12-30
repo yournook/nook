@@ -4,7 +4,6 @@ use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use super::Scheduler;
-use super::disk::Which;
 use super::retry::retry_by_the_user;
 use super::retry_stop::Asked;
 use super::run_again::GoesOn;
@@ -19,7 +18,7 @@ use crate::status::{self, IfResumed, TaskDetails, TaskReport, UnfinishedState};
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
-use crate::{resume, retry_stop};
+use crate::{resume, retry_stop, task_dir};
 
 /// A project with its settings, or why they cannot be read.
 type Settings = Result<(Project, LoadedConfig), String>;
@@ -237,7 +236,6 @@ impl Scheduler {
         });
         let (mut details, if_resumed, accepted, mut task) = read.await?;
         details.worktree_now = worktree_now;
-        details.disk = Which::of(&task).and_then(|which| self.disk_use(project, id, which));
         details.take_resume(if_resumed);
         let activity = self.activities(project).await.get(&id).copied();
         let mut checks = details.unfinished_checks.iter();
@@ -253,7 +251,7 @@ impl Scheduler {
         details.task.needs_you = needs_you(&task, &accepted, &details).map(Box::new);
         let project = project.clone();
         let told = self.blocking(move |this| {
-            details.kept_output = this.kept_output(&project, id);
+            details.kept_output = task_dir::kept(&this.0.nook, &project, id.into());
             details
         });
         Ok(told.await)

@@ -368,7 +368,6 @@ const GITHUB: Page = Page {
         says("PR", "Nook pushes a task that passed, and opens one."),
         says("<pull_request>", "Does so by hand, once you confirm."),
         says("<page>", "Opens the PR or issue on GitHub."),
-        says("<number>", "Shows it here. Or click its #40."),
         says(
             "review",
             "If it asks for changes, or a check fails, the task needs you. \

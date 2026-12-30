@@ -12,8 +12,7 @@ use crate::space::Spaces;
 use crate::theme::{Depth, Scheme, Theme};
 
 /// An app that follows several projects, `(name, label, tasks)` for each, in this
-/// order, with the first one shown. Each has its tasks as after a snapshot, and the
-/// [worktrees](eight_worktrees) of the pictures.
+/// order, with the first one shown. Each has its tasks as after a snapshot.
 pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<Task>)]) -> App {
     let mut spaces = Spaces::new();
     for (name, label, _) in projects {
@@ -31,8 +30,6 @@ pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<Task>)])
             used: 0,
         };
         app.daemon(number, Update::Message(Response::Slots(slots)));
-        let disk = Response::WorktreesDisk(eight_worktrees());
-        app.daemon(number, Update::Message(disk));
     }
     app
 }

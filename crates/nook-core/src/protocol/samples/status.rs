@@ -11,7 +11,6 @@ use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
 use crate::conflicts::samples::sample_conflicts;
 use crate::dependency::Holder;
-use crate::disk_use::samples::{sample_disk_use, sample_project_disk_use};
 use crate::during::event::samples::sample_no_result;
 use crate::during::{GatesDuring, HearsGates};
 use crate::event::{Decider, Decision, RefChange, Verdict};
@@ -239,7 +238,6 @@ fn sample_details() -> TaskDetails {
             new: Some("c0ffee".to_owned()),
         }],
         made_by_setup: sample_entries(),
-        disk: Some(sample_disk_use()),
         conflicts: Some(sample_conflicts()),
         kept_output: vec!["/n/tmp/app/7.kept/1".into()],
         logs: vec![
@@ -323,7 +321,6 @@ pub(crate) fn all() -> Samples {
                 stop: Some(Box::new(sample_stop())),
                 retry_stop: Some(sample_retry_stop()),
                 hints: vec!["the agent \"main\" has no `kind`".to_owned()],
-                disk: Some(Box::new(sample_project_disk_use())),
             },
             Response::TaskDetails(Box::new(sample_details())),
         ],

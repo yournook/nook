@@ -24,12 +24,12 @@
   space keys   i talk…   n new
 --- looks
 maaaambbbmndnccccnmmmmmmmmmmmmmmmmmmmmmkkkkkkkmkkkkkmkkkmmkkkmkkkkkkkmmkmkkkkkkm
-.gg.h..hhhhhh.hhhhhhhh.hhhhh.hhhhhhhhh.gggggggggggggggg.gggg.gg.g.gg.gpspgpqpgg.
+.gg.h..hhhhhh.hhhhhhhh.hhhhh.hhhhhhhhh.gggggggggggggggg.gggg.gg.g.gg.gprpgpqpgg.
 .g.g.ggggg.l.g.ggggg.l.g.ggg.l.g.gg...........gggggg.ggg.ggggg.ggg.ggg.gggggg.g.
 .gojojjjjjjjoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooog.
 .ggg.hhhh.ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
 .gg.eeeee..eeee.eeeeee.......................................................gg.
-.gg...rrr.............................................................gggggg.gg.
+.gg...................................................................gggggg.gg.
 .gg.eee.ee.eee.eeeeeee.......................................................gg.
 .gg..........................................................................gg.
 .gg.eeeee.eeeee.eee.eeeeee.eeee.eeeeeee......................................gg.
@@ -44,7 +44,7 @@ maaaambbbmndnccccnmmmmmmmmmmmmmmmmmmmmmkkkkkkkmkkkkkmkkkmmkkkmkkkkkkkmmkmkkkkkkm
 .gl..........................................................................lg.
 .gllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllg.
 .g............................................................................g.
-.gopsssssppppppopspppppppopsppppppppopspppppppopsppppppppopsppppppoooioioiiiiog.
+.goprrrrrppppppoprpppppppoprppppppppoprpppppppoprppppppppoprppppppoooioioiiiiog.
 .gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
 mndddddnccccnmndncccccnmndncccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
 
@@ -65,5 +65,4 @@ n on #252536
 o on panel
 p on surface
 q on surface bold
-r underlined
-s yellow on surface bold
+r yellow on surface bold

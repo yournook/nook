@@ -24,23 +24,23 @@
                      │
                      │
                      │
-                     │╭─ task 9  Task number 9 ────────────────────────────────────────────────────────────────────────╮
-                     ││ the task changed nothing                                                                       │
-                     ││                                                                                                │
-                     ││                                                                                                │
-                     ││ Task number 9 with a second line                                                               │
-                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
   + add a project    │
   space keys   enter open   i talk…   n new   o task
 --- looks
-qppppqrrrqsCssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqumummmmummmuqhhhqhhhhhhhqqhqhhhhhhqqhqhhhhhhq
+qppppqrrrqsAssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqumummmmummmuqhhhqhhhhhhhqqhqhhhhhhqqhqhhhhhhq
 .....................n..................................................................................................
 ..oooooooo...........n.gggggg.........g...bbbbbbb.........b...yyyyy.yyy...............y...kkkkk......................k..
 .....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaa...xxxxxxxxxxxxxxxxxxxxxxxxx...jjjjjjjjjjjjjjjjjjjjjjjjjjjj..
-isistttssssssssssssssnnn.g.f.nnnn.fff.nn.nn.e.f.nnnnnn.ff.nn.BBsCsisBBBBBBBBBBBBBsiiisBB.nn.k.f.nnnnnnnnnnnnnnnnn.ff.nn.
-issummusccssiissllsssnn................n.n.................n.BsttttsttttttstsssssssssssB.n............................n.
-.....................nn.fffff.fff.f.ff.n.n.ffff.f.ff.ff.ff.n.BsBBBsBBBBsBBBBBBBsBBBBBBsB.n.fff.ffffff.ffffff..........n.
-.....................nnnnnnnnnnnnnnnnnnn.nnnnnnnnnnnnnnnnnnn.BsllllllsllllllsCCCCsiiisBB.n.jjjjjj.jjjjjj.ffff.fff.nnnnn.
+isistttssssssssssssssnnn.g.f.nnnn.fff.nn.nn.e.f.nnnnnn.ff.nn.zzsAsiszzzzzzzzzzzzzsiiiszz.nn.k.f.nnnnnnnnnnnnnnnnn.ff.nn.
+issummusccssiissllsssnn................n.n.................n.zsttttsttttttstsssssssssssz.n............................n.
+.....................nn.fffff.fff.f.ff.n.n.ffff.f.ff.ff.ff.n.zszzzszzzzszzzzzzzszzzzzzsz.n.fff.ffffff.ffffff..........n.
+.....................nnnnnnnnnnnnnnnnnnn.nnnnnnnnnnnnnnnnnnn.zsllllllsllllllsAAAAsiiiszz.n.jjjjjj.jjjjjj.ffff.fff.nnnnn.
 .....................n..................................................................................................
 .....................n...................nn.b.f.nnnnnn.ff.nn.vv.w.f.vvvvvvvvvvvvv.fff.vv................................
 .....................n...................n.................n.v.dddd.dddddd.d...........v................................
@@ -59,14 +59,14 @@ issummusccssiissllsssnn................n.n.................n.Bsttttsttttttstssss
 .....................n..................................................................................................
 .....................n..................................................................................................
 .....................n..................................................................................................
-.....................nzzqAAAAqAqqAAAAqAAAAAAqAqzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
-.....................nzqzzzqzzzzqzzzzzzzqzzzzzzzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz
-.....................nzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz
-.....................nzqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz
-.....................nzqhhhhqhhhhhhqhqhhhhqhqhhhhhhqhhhhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz
-.....................nzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
 ..f.fff.f.fffffff....n..................................................................................................
-qsCCCCCssssssqsCCCCCssssssqsCsssssssqsCsssssqsCssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+qsAAAAAssssssqsAAAAAssssssqsAsssssssqsAsssssqsAssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
 
 a blue
 b blue bold
@@ -93,7 +93,5 @@ v red
 w red bold
 x yellow
 y yellow bold
-z yellow on panel
-A yellow on panel bold
-B yellow on surface
-C yellow on surface bold
+z yellow on surface
+A yellow on surface bold

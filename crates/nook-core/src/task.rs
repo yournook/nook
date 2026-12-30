@@ -6,7 +6,6 @@ pub(crate) mod history;
 mod lost_conversation;
 mod needs;
 mod stopped_by;
-mod worktrees;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -47,7 +46,6 @@ use crate::taken_in::TakenTask;
 pub use lost_conversation::BeforeResume;
 pub use needs::{Need, NotClosed};
 pub use stopped_by::StoppedBy;
-pub use worktrees::Worktrees;
 
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -484,10 +482,6 @@ pub struct Task {
     /// nothing that is not merged. Only such a client knows it too.
     #[serde(skip)]
     pub conflicts: Option<Box<TaskConflicts>>,
-    /// The worktrees that it has had. Only the daemon looks for them on the disk, so a
-    /// [`Snapshot`](crate::protocol::Snapshot) does not have them.
-    #[serde(skip)]
-    pub worktrees: Worktrees,
 }
 
 impl Task {
@@ -636,7 +630,7 @@ pub(crate) mod samples {
     use std::path::PathBuf;
     use std::time::UNIX_EPOCH;
 
-    use super::{Task, TaskId, TaskState, Worktrees};
+    use super::{Task, TaskId, TaskState};
     use crate::event::IssueChange;
     use crate::limit_wait::LimitWait;
     use crate::queue::{Priority, PrioritySource};
@@ -705,7 +699,6 @@ pub(crate) mod samples {
             stopped_by: None,
             not_closed: None,
             conflicts: None,
-            worktrees: Worktrees::default(),
         }
     }
 }

@@ -10,7 +10,6 @@
 
 pub(crate) mod trash;
 
-use std::collections::BTreeSet;
 use std::ffi::{CStr, OsStr};
 use std::fmt;
 use std::fs;
@@ -175,20 +174,6 @@ pub(crate) fn kept(nook: &NookDir, project: &ProjectName, whose: Whose) -> Vec<P
     let mut all = trash::all_kept(&dir);
     all.extend(trash::all_stuck(&dir));
     all
-}
-
-/// What is [`kept`] of each task of `project`, if it is any, ordered by ID.
-pub(crate) fn kept_of_all(nook: &NookDir, project: &ProjectName) -> Vec<(TaskId, Vec<PathBuf>)> {
-    // Without this directory, no task has ever had one. If it cannot be read, no task can run.
-    let entries = fs::read_dir(nook.tmp().join(project.as_str()));
-    let names = entries.into_iter().flatten().flatten();
-    let ids = names.filter_map(|entry| {
-        let name = entry.file_name().into_string().ok()?;
-        name.strip_suffix(".kept").unwrap_or(&name).parse().ok()
-    });
-    let ids: BTreeSet<TaskId> = ids.collect();
-    let all = { ids.into_iter() }.map(|id| (id, kept(nook, project, id.into())));
-    all.filter(|(_, kept)| !kept.is_empty()).collect()
 }
 
 /// Does with what Nook has moved out of a worktree of `whose` what [`remove`] does, also if the

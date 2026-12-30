@@ -23,17 +23,17 @@
 
   space keys   enter open   i talk…   C change   E edit   D drop   n new
 --- looks
-lkkkklmmmlntnnnnnnlllllllllllllllllpipiiiipiiipleeeleeeeeeelleleeeeeelleleeeeeel
-.sssss.sss.c....................................................................
-..r.c...bbbb.bbb.bbbbbb...................qqqqqq.qqqqqq.q.q.qqqqq........aaaaaa.
+kjjjjklllkmsmmmmmmkkkkkkkkkkkkkkkkkohohhhhohhhokeeekeeeeeeekkekeeeeeekkekeeeeeek
+.rrrrr.rrr.c....................................................................
+..q.c...bbbb.bbb.bbbbbb...................pppppp.pppppp.p.p.ppppp........aaaaaa.
 .aaaaaaa.c......................................................................
 ..a.c.....................................ccc.ccccc.ccccc.c.c.cccc.ccc.cccc..cc.
 .dddddd.c.......................................................................
 ..d.c.....................................ccccc.cccc.c.c.cccccc.c.c.ccccc...ccc.
 ..d.c.....................................ccccc.cccc.c......................ccc.
 ..d.c.....................................ccccc.cccc.c.c.ccc................ccc.
-nfgnfnnnoooonooonoooooonnnnnnnnnnnnnnnnnnnffffnfnffffffnnnnnnnnnnnnnnnnnnnnnfffn
-..d.c.j.hhh...............................ccccc.cc..........................ccc.
+mfgmfmmmnnnnmnnnmnnnnnnmmmmmmmmmmmmmmmmmmmffffmfmffffffmmmmmmmmmmmmmmmmmmmmmfffm
+..d.c.i.ccc...............................ccccc.cc..........................ccc.
 ................................................................................
 ................................................................................
 ................................................................................
@@ -46,7 +46,7 @@ nfgnfnnnoooonooonoooooonnnnnnnnnnnnnnnnnnnffffnfnffffffnnnnnnnnnnnnnnnnnnnnnfffn
 ................................................................................
 ................................................................................
 ................................................................................
-lntttttnnnnnnlntttttnnnnnnlntnnnnnnnlntnnnnnnnnlntnnnnnnlntnnnnnnlntnnnnnlllllll
+kmsssssmmmmmmkmsssssmmmmmmkmsmmmmmmmkmsmmmmmmmmkmsmmmmmmkmsmmmmmmkmsmmmmmkkkkkkk
 
 a blue bold
 b bold
@@ -55,16 +55,15 @@ d dim bold
 e dim on panel
 f dim on surface
 g dim on surface bold
-h dim underlined
-i ink on yellow bold
-j line
-k mauve on panel bold
-l on panel
-m on panel bold
-n on surface
-o on surface bold
-p on yellow
-q red
-r red bold
-s yellow bold
-t yellow on surface bold
+h ink on yellow bold
+i line
+j mauve on panel bold
+k on panel
+l on panel bold
+m on surface
+n on surface bold
+o on yellow
+p red
+q red bold
+r yellow bold
+s yellow on surface bold

@@ -133,7 +133,7 @@ fn place(of: &LeadKey) -> &'static str {
 }
 
 /// How a person gets all of the conversation `number` with the lead `of` a project or a group.
-pub(crate) fn prints(of: &LeadKey, number: u32) -> String {
+fn prints(of: &LeadKey, number: u32) -> String {
     let (place, command) = (place(of), command(of));
     format!("{place}, `{command} log {number}` prints what was on its screen.")
 }

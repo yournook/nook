@@ -26,30 +26,30 @@
   space keys   enter open   a approve   r reject   i talk…   t resume
 --- looks
 obbbbocccopepddddpoooooooooooooooooqaqaaaaqaaaqommmommmmmmmoomommmmmmoomommmmmmo
-.zz.A.AA.A..AAA.AAAA.AAAAAAAA.AA.AAA.AAAAA.AAAAAAAA.zz.hhhh.hh.h.hhh.zuEuzuvuzz.
-pz.j.jjjjj.n.w.wwwww.n.A.AAA.n.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.zp
-.ztCtCCCCCCCCCttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttz.
-.zzz.AAAA.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.
-.zz.fffff..ffff.ffffff.......................................................zz.
-.zz...yyy.............................................................hhhhhh.zz.
-.zz.AAAA.AA..zznnnnnnnn..h.hh.h..............................................zz.
-.zzuDuEEEEEEEEEuEEEEuEEEEEEEuuiiiiiuiiiuiiiiiiiiuiiuiiiiiiuuuuuuuuuuuuuuuuuuuzz.
-.zzuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuzz.
-.zz.z.AAAAAAAAA.AAAA.AAAAAAA..hhhhh.hhh.hhh.hhhhhhh..........................zz.
-.zz..........................................................................zz.
-.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.h.hh.hhhh.zzz.
-.znn.fffffffffffffffff.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnz.
-.znsBBBBBBBBBsBBBBsBBBBBBBBsBBBBBsBBBsBBBBBBBBsBBsBBBBBBsssssssssssssssssssssnz.
-.znAkkkkkkrkkrkkkkkkrkkkkkkkkrkkrkrkkkkkkkrkkkkkkkrkkkkkkkkrkkkrkkkkkkkrkkkr.nz.
-.zn.krkkkkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.nz.
-.zn..........................................................................nz.
-.zn..........................................................................nz.
-.znn.hhhh.z.ggggggggg.gggg.ggggggg........................nnnnnnn.hhh.hh.hh.nnz.
-.z..gggg.uEulllllllulllulu..uEuxxxxxxu..hh..uEuuuuuuuuuuuuuuuuuuu.............z.
-.z........z.zzz.zzzzzz.zz.zzz.................................................z.
-.z............................................................................z.
-.ztuEEEEEuuuuuutuEuuuuuuutuEEEuuuuuutuEuuuuuuuutuEuuuuuuuuutuEuuuuuutuEuuuuuutz.
-.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.
+.yy.z.zz.z..zzz.zzzz.zzzzzzzz.zz.zzz.zzzzz.zzzzzzzz.yy.hhhh.hh.h.hhh.yuDuyuvuyy.
+py.j.jjjjj.n.w.wwwww.n.z.zzz.n.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.yp
+.ytBtBBBBBBBBBtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttty.
+.yyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
+.yy.fffff..ffff.ffffff.......................................................yy.
+.yy...................................................................hhhhhh.yy.
+.yy.zzzz.zz..yynnnnnnnn..h.hh.h..............................................yy.
+.yyuCuDDDDDDDDDuDDDDuDDDDDDDuuiiiiiuiiiuiiiiiiiiuiiuiiiiiiuuuuuuuuuuuuuuuuuuuyy.
+.yyuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuyy.
+.yy.y.zzzzzzzzz.zzzz.zzzzzzz..hhhhh.hhh.hhh.hhhhhhh..........................yy.
+.yy..........................................................................yy.
+.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.h.hh.hhhh.yyy.
+.ynn.fffffffffffffffff.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnny.
+.ynsAAAAAAAAAsAAAAsAAAAAAAAsAAAAAsAAAsAAAAAAAAsAAsAAAAAAsssssssssssssssssssssny.
+.ynzkkkkkkrkkrkkkkkkrkkkkkkkkrkkrkrkkkkkkkrkkkkkkkrkkkkkkkkrkkkrkkkkkkkrkkkr.ny.
+.yn.krkkkkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.ny.
+.yn..........................................................................ny.
+.yn..........................................................................ny.
+.ynn.hhhh.y.ggggggggg.gggg.ggggggg........................nnnnnnn.hhh.hh.hh.nny.
+.y..gggg.uDulllllllulllulu..uDuxxxxxxu..hh..uDuuuuuuuuuuuuuuuuuuu.............y.
+.y........y.yyy.yyyyyy.yy.yyy.................................................y.
+.y............................................................................y.
+.ytuDDDDDuuuuuutuDuuuuuuutuDDDuuuuuutuDuuuuuuuutuDuuuuuuuuutuDuuuuuutuDuuuuuuty.
+.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
 opeeeeepddddpopeeeeepddddpopepdddddddpopepddddddpopepdddddpopepddddddpoooooooooo
 
 a #191927 on #6b635b bold
@@ -76,10 +76,9 @@ u on surface
 v on surface bold
 w red bold
 x red on surface bold
-y underlined
-z yellow
-A yellow bold
-B yellow on note bold
-C yellow on panel bold
-D yellow on surface
-E yellow on surface bold
+y yellow
+z yellow bold
+A yellow on note bold
+B yellow on panel bold
+C yellow on surface
+D yellow on surface bold

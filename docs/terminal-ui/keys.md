@@ -20,7 +20,7 @@ A change applies at once, also while a dialog or the list of keys is open, and t
 |---|---|
 | `[keys.board]` | On the board, and in every window whose own table has no line about the action |
 | `[keys.details]` | In [the details of a task](details.md) |
-| `[keys.closed]` | In the list of [the closed tasks](closed-tasks.md), and in a conversation that you read there |
+| `[keys.closed]` | In the list of [the closed tasks](closed-tasks.md) |
 | `[keys.talk]` | In [the conversation with an agent](talking.md), after `ctrl+g` |
 | `[keys.lead]` | In [the conversation with a lead](lead.md), after `ctrl+g` |
 | `[keys.projects]` | In [the list of projects](projects.md), while it has the keys |
@@ -149,7 +149,6 @@ The last column says in which tables a name can be besides `[keys.board]`, which
 | `talk_to_group` | `i g` | talk to the lead of the group | board |
 | `asked` | `o` | what the task was asked | board, details, closed, talk |
 | `page` | `O` | open the pull request or the issue on GitHub | board, details, closed, talk |
-| `number` | `P` | show the pull request or the issue | board, details, closed, talk |
 | `issue_from_note` | `I` | open an issue from the note | board, details, closed, talk |
 | `behind` | `B` | plan what is stuck behind the task | board, details, closed, talk |
 | `approve` | `a` | approve | board, details, closed, talk |

@@ -70,7 +70,6 @@ pub(crate) mod samples {
     use crate::conflicts::FoundConflicts;
     use crate::conflicts::samples::sample_found;
     use crate::dependency::Holder;
-    use crate::disk_use::samples::sample_worktrees_disk;
     use crate::earlier::Earlier;
     use crate::earlier::event::samples::sample_conflict;
     use crate::event::CheckStarted;
@@ -94,7 +93,7 @@ pub(crate) mod samples {
     use crate::taken_in::event::samples::sample_taken_in;
     use crate::taken_in::{TakenTask, Turned};
     use crate::task::event::samples::sample_limit;
-    use crate::task::{BeforeResume, LimitStop, StoppedBy, Task, TaskId, TaskState, Worktrees};
+    use crate::task::{BeforeResume, LimitStop, StoppedBy, Task, TaskId, TaskState};
 
     fn sample_activity() -> Activity {
         Activity {
@@ -189,7 +188,6 @@ pub(crate) mod samples {
             stopped_by: Some(StoppedBy::Preparation),
             not_closed: None,
             conflicts: None,
-            worktrees: Worktrees::default(),
         }
     }
 
@@ -267,7 +265,6 @@ pub(crate) mod samples {
                     },
                 ],
             },
-            Response::WorktreesDisk(sample_worktrees_disk()),
             Response::Conflicts(sample_found()),
             Response::Conflicts(FoundConflicts::default()),
         ]

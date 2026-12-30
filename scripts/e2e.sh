@@ -1730,7 +1730,7 @@ EOF
     project web <"$HOME/nook.toml"
     cd "$HOME/app"
     run_task 0 "Before there was a group"
-    of_app() { (cd "$HOME/app" && nook status --json | jq 'del(.disk)'); }
+    of_app() { (cd "$HOME/app" && nook status --json); }
     before="$(of_app)"
     nook group add shop
     cd "$HOME/web"

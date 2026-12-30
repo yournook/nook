@@ -152,7 +152,6 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "update_task",
         "merge_pull_request",
         "attach",
-        "plan_issues",
         "plan_agreement",
         "agree_to_issue",
         "find_repositories",

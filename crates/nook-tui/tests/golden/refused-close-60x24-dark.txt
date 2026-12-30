@@ -24,27 +24,27 @@
   space keys   enter open   m merge   i talk…   X close PR
 --- looks
 mbbbbmcccmmmmmmoaoaaaaoaaaomjjjmjjjjjjjmmjmjjjjjjmmjmjjjjjjm
-.gg.h..hhhhhh.hhhhhhhh.hhhhh.hhh.gg.ffff.ff.f.ff.gtytgtutgg.
+.gg.h..hhhhhh.hhhhhhhh.hhhhh.hhh.gg.ffff.ff.f.ff.gswsgstsgg.
 .g.g.ggggg.l.g.ggggg.l.f.fff.l.g.gg...........f.ffffff.ff.g.
-.gpipiiiiipprrprrrpppppppppppppppppppppppptyyytttttttttttpg.
-.gvvpwwwwwpxxxxpxxxxxxxpxxxpvvvvvvvvvvvvvvvvvvvvvvvvvtutvvg.
-.gvpqqqqqqpqqqqqqqqpqqqqqpqqqqqqqqqppppppppppppppppppppppvg.
-.gvppppppppppppppppppppppppppppppppppppppppppppppppppppppvg.
-.gvppppppppppppppppppppppppppppppppppppppppppppppppppppppvg.
-.gvppppppppppppppppppppppppppppppppppppppppppppppppppppppvg.
-.gvppppppppppppppppppppppppppppppppppppppppppppppppppppppvg.
-.gvppppppppppppppppppppppppppppppppppppppppppppppppppppppvg.
-.gvpttttttttttttttttttttttttttttttttttttttttttttttttttttpvg.
-.gvppppppppppppppppppppppppppppppppppppppppppppppppppppppvg.
-.gvpwwwpwwwwpwwwpwwwwwwwpwwpwwwwwwwpwwwwwwpwwwwwpwwwwpwwpvg.
-.gvpwwwwpwwwpwwwwwpwwpwwwwwwwpwwwpwwwwwpwwwwwpwwpwwwwpwwpvg.
-ngvpwwpwwwwpwwpwwwpwwwwpwwwwwpwwpwwwpwwwwwwwwpwwwpwwwwpwpvgn
-.gvpwwwwwpwwwwwwwpwwwpwwwwwpwwwwpwwpwwpwwwwwpwwwwwwwpwwwpvg.
-.gvppwwwwwwpwwwpwwpwwwwwwwpwwwpppppppppppppppppppppppppppvg.
-.gvpskkkkkskkkkkskksptyyyttttttttppppppppppppppppppppppppvg.
-.gvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvg.
+.gpipiiiiippppppppppppppppppppppppppppppppswwwssssssssssspg.
+.guupvvvvvpvvvvpvvvvvvvpvvvpuuuuuuuuuuuuuuuuuuuuuuuuustsuug.
+.gupqqqqqqpqqqqqqqqpqqqqqpqqqqqqqqqppppppppppppppppppppppug.
+.guppppppppppppppppppppppppppppppppppppppppppppppppppppppug.
+.guppppppppppppppppppppppppppppppppppppppppppppppppppppppug.
+.guppppppppppppppppppppppppppppppppppppppppppppppppppppppug.
+.guppppppppppppppppppppppppppppppppppppppppppppppppppppppug.
+.guppppppppppppppppppppppppppppppppppppppppppppppppppppppug.
+.gupsssssssssssssssssssssssssssssssssssssssssssssssssssspug.
+.guppppppppppppppppppppppppppppppppppppppppppppppppppppppug.
+.gupvvvpvvvvpvvvpvvvvvvvpvvpvvvvvvvpvvvvvvpvvvvvpvvvvpvvpug.
+.gupvvvvpvvvpvvvvvpvvpvvvvvvvpvvvpvvvvvpvvvvvpvvpvvvvpvvpug.
+ngupvvpvvvvpvvpvvvpvvvvpvvvvvpvvpvvvpvvvvvvvvpvvvpvvvvpvpugn
+.gupvvvvvpvvvvvvvpvvvpvvvvvpvvvvpvvpvvpvvvvvpvvvvvvvpvvvpug.
+.guppvvvvvvpvvvpvvpvvvvvvvpvvvpppppppppppppppppppppppppppug.
+.guprkkkkkrkkkkkrkkrpswwwssssssssppppppppppppppppppppppppug.
+.guuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuug.
 .g........................................................g.
-.gptyyyyyttttttptytttttttptyyyttttttptytttttttptyttttttpppg.
+.gpswwwwwsssssspswssssssspswwwsssssspswssssssspswsssssspppg.
 .gggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
 mneeeeenddddnmneeeeenddddnmnendddddnmnendddddnmnendddddnddnm
 
@@ -65,11 +65,9 @@ n on #252536
 o on #6b635b
 p on panel
 q on panel bold
-r on panel underlined
-s on red
-t on surface
-u on surface bold
-v red on panel
-w red on panel bold
-x red on panel bold | underlined
-y yellow on surface bold
+r on red
+s on surface
+t on surface bold
+u red on panel
+v red on panel bold
+w yellow on surface bold

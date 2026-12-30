@@ -18,7 +18,7 @@ const WIDE: (u16, u16) = (132, 40);
 const WITH_NUMBER: &str = "ctrl+1-9";
 
 /// What names `ctrl` with a number, in a terminal that reports it.
-pub(crate) fn project_key_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+fn project_key_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let after = |keys| {
         let mut app = grouped(scheme);
         app.keyboard = Keyboard::Exact;
@@ -657,22 +657,12 @@ fn ctrl_p_and_then_a_number_goes_to_a_project_with_ctrl_and_without() {
 }
 
 #[test]
-fn p_alone_still_opens_a_pull_request_and_the_other_p_shows_it() {
+fn p_alone_still_opens_a_pull_request() {
     let mut app = shop_and_docs();
     type_keys(&mut app, "12p");
     let asked = app.asks.pop().map(answers::asked);
     assert!(matches!(asked, Some((_, Asked::PullRequest(..)))));
     assert!(!app.list_has_keys());
-
-    let mut app = grouped(Scheme::Plain);
-    let mut passed = task(9, Passed, "why", 60);
-    passed.pull_request = like_the_design_with_pull_requests()
-        .into_iter()
-        .find_map(|task| task.pull_request);
-    put(&mut app, passed);
-    app.spaces.shown_mut().select(id(9));
-    type_keys(&mut app, "P");
-    assert!(app.number.is_some() && !app.list_has_keys());
 }
 
 #[test]

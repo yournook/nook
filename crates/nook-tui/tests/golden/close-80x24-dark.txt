@@ -24,27 +24,27 @@
   space keys   enter open   m merge   i talk…   X close PR   D drop   t resume
 --- looks
 obbbbocccopepddddpoooooooooooooooooqaqaaaaqaaaqolllollllllloololllllloolollllllo
-.ii.j..jjjjjj.jjjjjjjj.jjjjj.jjjjjjjjj.iiiiiiiiiiiiiiii.gggg.gg.g.gg.ivAvivwvii.
+.ii.j..jjjjjj.jjjjjjjj.jjjjj.jjjjjjjjj.iiiiiiiiiiiiiiii.gggg.gg.g.gg.iuyuiuvuii.
 .i.i.iiiii.n.i.iiiii.n.g.ggg.n.i.ii...............................g.gggggg.gg.i.
-.irkrkkkkkrrttrtttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvAAAvvvvvvvvvvvri.
+.irkrkkkkkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrruyyyuuuuuuuuuuuri.
 .iii.jjjj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
 .ii.fffff..ffff.ffffff.......................................................ii.
-.ixxryyyyyrzzzzrzzzzzzzrzzzrxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxvwvxxi.
-.ixrssssssrssssssssrsssssrsssssssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrxi.
-.ixrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrxi.
-.ixrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrxi.
-.ixrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrxi.
-.ixrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrxi.
-.ixrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrxi.
-.ixrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvrxi.
-.ixrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrxi.
-pixrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrxip
-.ixrummmmmummmmmummurvAAAvvvvvvvvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrxi.
-.ixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxi.
+.iwwrxxxxxrxxxxrxxxxxxxrxxxrwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwuvuwwi.
+.iwrssssssrssssssssrsssssrsssssssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwi.
+.iwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwi.
+.iwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwi.
+.iwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwi.
+.iwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwi.
+.iwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwi.
+.iwruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuurwi.
+.iwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwi.
+piwrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwip
+.iwrtmmmmmtmmmmmtmmtruyyyuuuuuuuurrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrwi.
+.iwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwi.
 .in..........................................................................ni.
 .innnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.ggg.gg.g.nni.
 .i............................................................................i.
-.irvAAAAAvvvvvvrvAvvvvvvvrvAAAvvvvvvrvAvvvvvvvrvAvvvvvvrvAvvvvvvvvvvrhrhrhhhhri.
+.iruyyyyyuuuuuuruyuuuuuuuruyyyuuuuuuruyuuuuuuuruyuuuuuuruyuuuuuuuuuurhrhrhhhhri.
 .iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
 opeeeeepddddpopeeeeepddddpopepdddddpopepdddddpopepdddddpddpopepddddpopepddddddpo
 
@@ -67,11 +67,9 @@ p on #252536
 q on #6b635b
 r on panel
 s on panel bold
-t on panel underlined
-u on red
-v on surface
-w on surface bold
-x red on panel
-y red on panel bold
-z red on panel bold | underlined
-A yellow on surface bold
+t on red
+u on surface
+v on surface bold
+w red on panel
+x red on panel bold
+y yellow on surface bold

@@ -10,7 +10,6 @@ use nook_core::task::{Task, TaskId};
 use nook_core::ui_settings::KeyAction;
 
 use crate::app::{App, Board, Bottom, Group, around};
-use crate::closed::Closed;
 use crate::keys::{fill, label as key_of};
 use crate::last::Last;
 use crate::project_form::Change;
@@ -497,7 +496,6 @@ impl App {
             || self.talk.is_some()
             || self.form.is_some()
             || self.behind.is_some()
-            || self.number.is_some()
             || self.agree.is_some()
     }
 
@@ -511,7 +509,7 @@ impl App {
         if let Some(task) = self.spaces.sync_group(stays) {
             self.open_followed(task);
         }
-        let closed = self.closed.as_ref().and_then(Closed::card);
+        let closed = self.closed.as_ref().and_then(|closed| closed.selected);
         if let Some(card) = closed.filter(|_| !self.is_pinned()) {
             self.turn_to(card.space);
         }

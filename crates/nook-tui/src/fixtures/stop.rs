@@ -51,7 +51,7 @@ fn after_keys(scheme: Scheme, size: (u16, u16), keys: &str) -> App {
     app
 }
 
-pub(crate) fn stop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+fn stop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let after = |keys| after_keys(scheme, size, keys);
     let mut stops = managing(scheme);
     press_keys(&mut stops, "\u{10}s");

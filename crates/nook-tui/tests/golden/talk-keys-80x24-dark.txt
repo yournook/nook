@@ -4,6 +4,7 @@
  ┃ ? undecided  your turn, 3 files changed                   a it is decided  ┃
  ┃╭─ the terminal of the agent, i to type ───────────────────────────────────╮┃
  ┃│> Keep the limit at 5 attempts, as the spec says.                         │┃
+ ┃│                                                                          │┃
 ╭─ what you can do here ───────────────────────────────────────────────────╮ │┃
 │ task 18                             go                                   │ │┃
 │  i         type to the agent         q         back to the details       │ │┃
@@ -12,7 +13,6 @@
 │  s         stop                      :         type a command            │ │┃
 │  o         what was asked            ?         what it all means         │ │┃
 │  O         issue #52 on GitHub       ctrl+c x2 leave nook                │ │┃
-│  P         show issue #52                                                │ │┃
 │ move                                                                     │ │┃
 │  j k       scroll the terminal                                           │ │┃
 │  gg G      to its start, its end                                         │ │┃
@@ -29,15 +29,15 @@ obbbbocccopepddddpoooooooooooooooooqaqaaaaqaaaqokkkokkkkkkkookokkkkkkookokkkkkko
 .mrvrvvvvvvvvvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrswsssssssssssssssrm.
 .mll.nnn.nnnnnnnn.nn.nnn.nnnnnn.n.nn.nnnn.llllllllllllllllllllllllllllllllllllm.
 .mlf.iiii.iii.iiiii.ii.i.iiiiiiiii.ii.iii.iiii.iiiii.........................lm.
+.ml..........................................................................lm.
 uurvvvvrvvvrvvvrvvrvvvvruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.lm.
 urhhhhrhhrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhhrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru.lm.
 urswsssssssssttttsttstttstttttsssssssrrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru.lm.
 urrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvvvvvvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru.lm.
 urrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru.lm.
-urrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru.lm.
 urrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru.lmp
+urrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru.lm.
 urrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvvvvvvrvvrrrrrrrrrrrrrrrrrrrrrrrrrrru.lm.
-urrvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru.lm.
 urhhhhrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru.lm.
 urrvrvrrrrrrrjjjjjjrjjjrjjjjjjjjrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru.lm.
 urrvvrvrrrrrrjjrjjjrjjjjjjrjjjrjjjrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrru.lm.

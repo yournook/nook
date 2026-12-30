@@ -19,90 +19,91 @@
     ┃│                                                       │ │      /// How often one address can try to log in │┃
     ┃│                                                       │ │ .                                                │┃
     ┃│                                                       │ │      pub fn attempts(&self) -> u32 {             │┃
+    ┃│                                                       │ │ -        10                                      │┃
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮│┃
 │ task 18                             move                                go                                     ││┃
 │  i         type to the agent         j k       scroll the changes        q         back to the details         ││┃
 │  a         it is decided             gg G      to its start, its end     ctrl+g    send ctrl+g, and type       ││┃
 │  f         end talk, run gates       ctrl+d/u  by half of its height     n         new task                    ││┃
-│  s         stop                      d         scroll the terminal       :         type a command              ││┃───╮
-│  o         what was asked                                                ?         what it all means           ││┃   │
-│  O         issue #52 on GitHub                                           ctrl+c x2 leave nook                  │╯┃   │
-│  P         show issue #52                                                                                      │ ┃   │
-│                                                                                                                │ ┃…  │
-│  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛───╯
+│  s         stop                      d         scroll the terminal       :         type a command              ││┃
+│  o         what was asked                                                ?         what it all means           │╯┃
+│  O         issue #52 on GitHub                                           ctrl+c x2 leave nook                  │ ┃
+│                                                                                                                │ ┃
+│  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   space keys   enter open   i talk…   s stop   n new   o task
 --- looks
-CggggCiiiCDkDjjjjDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEaEaaaaEaaaECxxxCxxxxxxxCCxCxxxxxxCCxCxxxxxxC
+BffffBhhhBCjCiiiiCBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBDaDaaaaDaaaDBwwwBwwwwwwwBBwBwwwwwwBBwBwwwwwwB
 .....................b..................................................................................................
-..eeAA.B..BBB.BBBB.BBBBBBBB.BB.BBB.BBBBB.BBBBBBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.uuuu.uu.u.uuu.u.u.uu.AHLHAHIHAA.d..
-....A.r.rrrrr.z.u.uuuuu.z.u.uuu.z.u.uu.............................................................uuuuu.uuu.uuuuu.Acc..
-yDyDAGKGKKKKKKKKKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGHLHHHHHHHHHHHHHHHGA.bb.
-yDDEAzz.BBB.BBBBBBBB.BB.BBB.BBBBBB.B.BB.BBBB.zzzzzzzzzzzzzzzzz.qq.rrrrrrr.rr.rrr..r.rrrrr.qqqqqqqqqqqqqqqqqqqqqqqqqAh.b.
-....Azn.uuuu.uuu.uuuuu.uu.u.uuuuuuuuu.uu.uuu.uuuu.uuuuu......z.q.r.rrrrrrrrrrrrrrrrr..rr.rr.......................qA..b.
-....Az.......................................................z.q.tt.ttttt.ttttt.tt................................qAbbb.
-....Azn......................................................z.q..................................................qA....
-....Az.......................................................z.q..................................................qA.bb.
-....Az............................mm.ll......................z.q.wwwwwwFwFwwwwwwFwwwwwwwwFwwwwwwFwFwwwwwwwFwwwFww.qAh.b.
-....Az.......................................................z.q.wwwwwFwwFwwwwwwwFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.qA..b.
-....Az.......................................................z.q.wwwwFwwFwwwwwwwwFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.qAbbb.
-....Az.......................................................z.q..................................................qA....
-....Az.......................................................z.q..................................................qA....
-....Azpppppppppppppppppppppppppppppppppppppppppppppppppppppppz.q..................................................qA....
-....Azppppp..................................................z.q.r.rrrrrrrrrrrrrrrrr..rr.rr.......................qA....
-....Azo......................................................z.q.tt.ttttt.ttttt.tt.tttt.ttttttttt.t...............qA....
-....Az.......................................................z.q..................................................qA....
-....Az.......................................................z.q..................................................qA....
-....Az.......................................................z.q..................................................qA....
-JJGKKKKGKKKGKKKGKKGKKKKGJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJqA....
-JGssssGssGGGGGGGGGGGGGGGGGGGGGGGGGGGGGssssGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGssGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGJqA....
-JGHLHHHHHHHHHIIIIHIIHIIIHIIIIIHHHHHHHGGKGKGGGGGGGvvvvvvGvvvGvvvvvvvGGGGGGGGKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGJqA....
-JGGKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGKKGKGGGGGGvvGvvvGvvvvvvGvvvGvvvGGGGGKKKKKKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGJqA....
-JGGKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGKKKKKKKKGGvvGvvvvGvvGvvvGvvvvvvGGGGGKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGJqA....
-JGGKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGJqAffff
-JGGKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGJqACCCf
-JGGKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGKKKKKKGKKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGJqACCCf
-JGGKGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGJ.ACCCf
-JGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGJGAxCCf
-JGGvvvvvGvGvvvvGvvGvGvGvvvGvvvvvGGGGvvvGGvvvvvGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGJAAffff
-JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ......
-CDkkkkkDjjjjDCDkkkkkDjjjjDCDkDjjjjjDCDkDjjjjDCDkDjjjDCDkDjjjjDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
+..eezz.A..AAA.AAAA.AAAAAAAA.AA.AAA.AAAAA.AAAAAAAA.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.tttt.tt.t.ttt.t.t.tt.zHMHzHIHzz.d..
+....z.q.qqqqq.y.t.ttttt.y.t.ttt.y.t.tt.............................................................ttttt.ttt.ttttt.zcc..
+xCxCzFLFLLLLLLLLLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFHMHHHHHHHHHHHHHHHFz.bb.
+xCCDzyy.AAA.AAAAAAAA.AA.AAA.AAAAAA.A.AA.AAAA.yyyyyyyyyyyyyyyyy.pp.qqqqqqq.qq.qqq..q.qqqqq.pppppppppppppppppppppppppzg.b.
+....zym.tttt.ttt.ttttt.tt.t.ttttttttt.tt.ttt.tttt.ttttt......y.p.q.qqqqqqqqqqqqqqqqq..qq.qq.......................pz..b.
+....zy.......................................................y.p.ss.sssss.sssss.ss................................pzbbb.
+....zym......................................................y.p..................................................pz....
+....zy.......................................................y.p..................................................pz.bb.
+....zy............................ll.kk......................y.p.vvvvvvEvEvvvvvvEvvvvvvvvEvvvvvvEvEvvvvvvvEvvvEvv.pzg.b.
+....zy.......................................................y.p.vvvvvEvvEvvvvvvvEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.pz..b.
+....zy.......................................................y.p.vvvvEvvEvvvvvvvvEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.pzbbb.
+....zy.......................................................y.p..................................................pz....
+....zy.......................................................y.p..................................................pz....
+....zyoooooooooooooooooooooooooooooooooooooooooooooooooooooooy.p..................................................pz....
+....zyooooo..................................................y.p.q.qqqqqqqqqqqqqqqqq..qq.qq.......................pz....
+....zyn......................................................y.p.ss.sssss.sssss.ss.ssss.sssssssss.s...............pz....
+....zy.......................................................y.p..................................................pz....
+....zy.......................................................y.p..................................................pz....
+....zy.......................................................y.p..................................................pz....
+....zy.......................................................y.p.JGGGGGGGGJJGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG.pz....
+KKFLLLLFLLLFLLLFLLFLLLLFKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKpz....
+KFrrrrFrrFFFFFFFFFFFFFFFFFFFFFFFFFFFFFrrrrFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFrrFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKpz....
+KFHMHHHHHHHHHIIIIHIIHIIIHIIIIIHHHHHHHFFLFLFFFFFFFuuuuuuFuuuFuuuuuuuFFFFFFFFLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKpz....
+KFFLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFLLFLFFFFFFuuFuuuFuuuuuuFuuuFuuuFFFFFLLLLLLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKpz....
+KFFLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFLLLLLLLLFFuuFuuuuFuuFuuuFuuuuuuFFFFFLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKpz....
+KFFLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKpz....
+KFFLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKpz....
+KFFLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFLLLLLLFLLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFK.z....
+KFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKFz....
+KFFuuuuuFuFuuuuFuuFuFuFuuuFuuuuuFFFFuuuFFuuuuuFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFKzz....
+KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK......
+BCjjjjjCiiiiCBCjjjjjCiiiiCBCjCiiiiiCBCjCiiiiCBCjCiiiCBCjCiiiiCBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
 
 a #191927 on #6b635b bold
 b #323345
 c #4e6356
 d #4e6356 bold
 e #5b4e74 bold
-f #5b4e74 on #1c1c2b
-g #5b4e74 on #1c1c2b bold
-h #5b5e73
-i #5b5e73 on #1c1c2b bold
-j #5b5e73 on #252536
-k #6b635b on #252536 bold
-l 1
-m 2
-n 5
-o 5 bold
-p 8
-q blue
-r blue bold
-s blue on panel bold
-t cyan
-u dim
-v dim on panel
-w green on added
-x hover on #1c1c2b
-y hover on #252536
-z line
-A mauve
-B mauve bold
-C on #1c1c2b
-D on #252536
-E on #6b635b
-F on added
-G on panel
+f #5b4e74 on #1c1c2b bold
+g #5b5e73
+h #5b5e73 on #1c1c2b bold
+i #5b5e73 on #252536
+j #6b635b on #252536 bold
+k 1
+l 2
+m 5
+n 5 bold
+o 8
+p blue
+q blue bold
+r blue on panel bold
+s cyan
+t dim
+u dim on panel
+v green on added
+w hover on #1c1c2b
+x hover on #252536
+y line
+z mauve
+A mauve bold
+B on #1c1c2b
+C on #252536
+D on #6b635b
+E on added
+F on panel
+G on removed
 H on surface
 I on surface bold
-J yellow on panel
-K yellow on panel bold
-L yellow on surface bold
+J red on removed
+K yellow on panel
+L yellow on panel bold
+M yellow on surface bold

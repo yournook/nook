@@ -6,18 +6,18 @@
   │ find  a word of the title, a label, or a number                          │h
   │ in    app   api                                                          │m
   │                                                                          │m
-  │ [ ] #63   CSV files show broken characters in Exc… bug                   │m
-  │ [ ] #61   Search ignores accents                   bug                   │h
- W│ [ ] #60   Send a receipt after a payment           feature               │
-  │ [ ] #58   The sidebar jumps when a message arrives bug                   │s
-  │ [ ] #57   Support login with a passkey             feature               │m
-  │     #55   Crash when the config file is empty      bug           task 14 │m
-  │     #52   Login has no rate limit                  security      task 18 │m
-  │     #49   Export the customer list as CSV          feature       task 17 │s
- Q│     #47   Delete accounts that were never confirm… privacy       task 12 │
+  │ #63   CSV files show broken characters in Excel    bug                   │m
+  │ #61   Search ignores accents                       bug                   │h
+ W│ #60   Send a receipt after a payment               feature               │
+  │ #58   The sidebar jumps when a message arrives     bug                   │s
+  │ #57   Support login with a passkey                 feature               │m
+  │ #55   Crash when the config file is empty          bug           task 14 │m
+  │ #52   Login has no rate limit                      security      task 18 │m
+  │ #49   Export the customer list as CSV              feature       task 17 │s
+ Q│ #47   Delete accounts that were never confirmed    privacy       task 12 │
   │                                                                          │m
  R│                                                                          │
-  │  enter next   ctrl+s mark several   esc cancel   ↑ ↓  choose             │h
+  │  enter next   esc cancel   ↑ ↓  choose                                   │h
   ╰──────────────────────────────────────────────────────────────────────────╯d
   ✓  4 · api  Task number 4               all checks passed                  1h
 
@@ -26,23 +26,23 @@
 ommmmoppppohhhhhohhohoqxqqqqqqoooooslsllllslllsohhhohhhhhhhoohohhhhhhoohohhhhhho
 .ttttt.ttt.f....................................................................
 qwbbocccoccccococccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbbiq
-..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooooooooooooooooooooooouuuuuuobf.
+..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooooooooooooooooooooooovvvvvvobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..bohhhhoqiqiiiiqiiqiiiqiiiiiiqiqiiiiiiqiiqiqiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqobf.
 ..bohhooonkkknoqqqqqooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
-..bqrqrqyyyqqqrrrqrrrrrqrrrrqrrrrrrqrrrrrrrrrrqrrqrrrrqeeeqqqqqqqqqqqqqqqqqqqbf.
-..booooovvvoooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooobf.
-.abooooovvvoooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooob..
-..booooovvvoooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooobf.
-..booooovvvoooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooobf.
-..booooovvvooohhhhhohhhhohhhohhhhhhohhhhohhohhhhhoooooodddooooooooooohhhhohhobf.
-..booooovvvooohhhhhohhhohhohhhhohhhhhooooooooooooooooooddddddddoooooohhhhohhobf.
-..booooovvvooohhhhhhohhhohhhhhhhhohhhhohhohhhoooooooooodddddddooooooohhhhohhobf.
-.gbooooovvvooohhhhhhohhhhhhhhohhhhohhhhohhhhhohhhhhhhhodddddddooooooohhhhohhob..
+..bqxxxqqqrrrqrrrrrqrrrrqrrrrrrqrrrrrrrrrrqrrqrrrrrqqqqeeeqqqqqqqqqqqqqqqqqqqbf.
+..bouuuoooooooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooobf.
+.abouuuoooooooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooob..
+..bouuuoooooooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooobf.
+..bouuuoooooooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooobf.
+..bouuuooohhhhhohhhhohhhohhhhhhohhhhohhohhhhhoooooooooodddooooooooooohhhhohhobf.
+..bouuuooohhhhhohhhohhohhhhohhhhhooooooooooooooooooooooddddddddoooooohhhhohhobf.
+..bouuuooohhhhhhohhhohhhhhhhhohhhhohhohhhoooooooooooooodddddddooooooohhhhohhobf.
+.gbouuuooohhhhhhohhhhhhhhohhhhohhhhohhhhhohhhhhhhhhoooodddddddooooooohhhhohhob..
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 .jboooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob..
-..bonkkkkknkkkknoqxxxxxxqqqqqqqqqqqqqqoqxxxqqqqqqqqoohohoohhhhhhooooooooooooobf.
+..bonkkkkknkkkknoqxxxqqqqqqqqoohohoohhhhhhooooooooooooooooooooooooooooooooooobf.
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbf.
 ..j..f.f.fff..............................fff.ffffff.ffffff..................ff.
 ................................................................................
@@ -68,8 +68,7 @@ q on surface
 r on surface bold
 s on yellow
 t yellow bold
-u yellow on panel bold
-v yellow on panel underlined
+u yellow on panel
+v yellow on panel bold
 w yellow on surface
 x yellow on surface bold
-y yellow on surface bold | underlined

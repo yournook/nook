@@ -6,7 +6,7 @@ use super::*;
 use crate::app::{App, Update};
 use crate::theme::Scheme;
 
-pub(crate) fn waits_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+fn waits_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let mut app = managing(scheme);
     render(&mut app, size.0, size.1);
     app.waits = Some(Duration::from_millis(12_900));

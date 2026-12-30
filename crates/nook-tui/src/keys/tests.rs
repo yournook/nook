@@ -417,7 +417,7 @@ fn texts_of_the_code() -> Vec<(String, String)> {
             .unwrap()
             .to_string_lossy()
             .into_owned();
-        let is_for_tests = ["tests", "fixtures", "golden.rs", "picture.rs", "clicks.rs"];
+        let is_for_tests = ["tests", "fixtures", "golden.rs", "clicks.rs"];
         if is_for_tests.iter().any(|part| name.contains(part)) {
             continue;
         }
@@ -729,8 +729,6 @@ fn without_the_row_of_keys_the_list_has_the_keys_in_use_and_they_work() {
     app.bottom = Bottom::Keys;
     let shown = screen(&mut app, SIZE);
     assert!(!shown.contains("f1 keys"), "{shown}");
-    // The box below the board is no row of keys.
-    assert!(shown.contains("then  y approve"), "{shown}");
     press(&mut app, KeyCode::Char(' '));
     assert!(app.menu.is_none());
     press(&mut app, KeyCode::F(1));
@@ -759,8 +757,8 @@ fn a_click_on_a_button_does_the_same_as_its_changed_key() {
     let shown = screen(&mut app, LARGE);
     let rows: Vec<&str> = shown.lines().collect();
     for (action, text) in [
-        (KeyAction::Approve, "ctrl+y approve"),
-        (KeyAction::Reject, "reject"),
+        (KeyAction::Approve, " ctrl+y approve "),
+        (KeyAction::Reject, " reject "),
         (KeyAction::Help, " f1 help "),
     ] {
         let place = app.hits.place(&Does::Action(action)).unwrap();
@@ -1546,62 +1544,4 @@ fn only_the_tables_for_the_terminal_count() {
     assert!(app.form.is_none());
     assert_eq!(app.settings.all().count(), Setting::ALL.len());
     assert!(columns(&row) > 0);
-}
-
-/// It has the table of the closed tasks, over which it is read.
-#[test]
-fn a_changed_key_moves_in_a_conversation_that_is_over_and_goes_back_from_it() {
-    let text: Vec<_> = (0..200).map(|line| format!("line {line}\r\n")).collect();
-    let mut app = crate::kept::tests::reading(text.concat().as_bytes());
-    // Into its middle, so that each movement shows.
-    screen(&mut app, SIZE);
-    press(&mut app, KeyCode::Char('G'));
-    press(&mut app, control('u'));
-    press(&mut app, control('u'));
-    for (action, default) in [
-        (KeyAction::Down, KeyCode::Char('j').into()),
-        (KeyAction::Up, KeyCode::Char('k').into()),
-        (KeyAction::First, KeyCode::Char('g').into()),
-        (KeyAction::Last, KeyCode::Char('G').into()),
-        (KeyAction::HalfDown, control('d')),
-        (KeyAction::HalfUp, control('u')),
-        (KeyAction::Back, KeyCode::Char('q').into()),
-    ] {
-        let verb = action.verb();
-        let mut by_default = app.clone();
-        press(&mut by_default, default);
-        let expected = seen(&by_default);
-        assert_ne!(expected, seen(&app), "{verb}");
-        let mut changed = app.clone();
-        set(&mut changed, &format!("[keys.closed]\n{verb} = \"y\""));
-        press(&mut changed, default);
-        assert_eq!(seen(&changed), seen(&app), "{verb}");
-        type_keys(&mut changed, "y");
-        assert_eq!(seen(&changed), expected, "{verb}");
-    }
-}
-
-#[test]
-fn a_changed_key_finds_text_in_a_conversation_that_is_over_and_the_default_one_does_not() {
-    let mut app = crate::kept::tests::reading(b"one\r\ntwo\r\none more\r\n");
-    set(&mut app, "find = \"y\"\nnext_match = \"z\"\nhelp = \"f2\"");
-    let shown = screen(&mut app, LARGE);
-    assert!(
-        shown.contains("y find") && !shown.contains("next match"),
-        "{shown}"
-    );
-    // Nothing was looked for yet.
-    type_keys(&mut app, "/zN?");
-    assert!(matches!(app.bottom, Bottom::Keys) && app.help.is_none());
-
-    type_keys(&mut app, "yone\n");
-    let at = |app: &App| app.kept().unwrap().search.clone();
-    assert_eq!(at(&app).as_deref(), Some("one"));
-    assert!(screen(&mut app, LARGE).contains("z next match"));
-    // What is done to a task has no task here.
-    app.asks.clear();
-    type_keys(&mut app, "at");
-    assert!(app.asks.is_empty() && app.form.is_none() && app.talk.is_none());
-    app.key(KeyCode::F(2).into());
-    assert!(app.help.is_some());
 }

@@ -23,30 +23,30 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   m merge   i talk…   X close PR
 --- looks
-nbbbbncccnnnnnnpapaaaapaaapnkkknkkkkkkknnknkkkkkknnknkkkkkkn
-.ghhsiiiiisjjjjsjjjjjjjsjjjishhhhhhhhhhhhhhhhhhhhhhhhuvuhhg.
-.ghstttstttstttsttttttsttstttsttttttssssssssssssssssssssshg.
-.ghsssssssssssssssssssssssssssssssssssssssssssssssssssssshg.
-.ghsssssssssssssssssssssssssssssssssssssssssssssssssssssshg.
-.ghsssssssssssssssssssssssssssssssssssssssssssssssssssssshg.
-.ghsssssssssssssssssssssssssssssssssssssssssssssssssssssshg.
-.ghsssssssssssssssssssssssssssssssssssssssssssssssssssssshg.
-.ghsssssssssssssssssssssssssssssssssssssssssssssssssssssshg.
-.ghststttttsttttttsttstttttttsssssssssssssssssssssssssssshg.
-.ghsssssssssssssssssssssssssssssssssssssssssssssssssssssshg.
-.ghsssssssssssssssssssssssssssssssssssssssssssssssssssssshg.
-.ghsssssssssssssssssssssssssssssssssssssssssssssssssssssshg.
-.ghsxxxsssssqllllllqsuuuuuuuuuuuuuusuuuuuuuussssssssssssshg.
-.ghsssssssssssssssssssssssssssssssssssssssssssssssssssssshg.
-oghswwwswwwwswwwswwwwwwwswwswwwwwwwswwwwwwswwwwwswwwwswwshgo
-.ghswwwwswwwswwwwwswwswwwwwwwswwwswwwwwswwwwwswwswwwwswwshg.
-.ghswwswwwwswwswwwswwwwswwwwwswwswwwswwwwwwwwswwwswwwwswshg.
-.ghswwwwwswwwwwwwswwwswwwwwswwwwswwswwswwwwwswwwwwwwswwwshg.
-.ghsswwwwwwswwwswwswwwwwwwswwwssssssssssssssssssssssssssshg.
-.ghsrmmmmmrmmmmmrsuyyyuuuuuuuussfsfsfffffffsfffsssssssssshg.
+mbbbbmcccmmmmmmoaoaaaaoaaaomjjjmjjjjjjjmmjmjjjjjjmmjmjjjjjjm
+.ghhriiiiiriiiiriiiiiiiriiiirhhhhhhhhhhhhhhhhhhhhhhhhtuthhg.
+.ghrsssrsssrsssrssssssrssrsssrssssssrrrrrrrrrrrrrrrrrrrrrhg.
+.ghrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhg.
+.ghrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhg.
+.ghrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhg.
+.ghrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhg.
+.ghrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhg.
+.ghrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhg.
+.ghrsrsssssrssssssrssrsssssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrhg.
+.ghrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhg.
+.ghrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhg.
+.ghrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhg.
+.ghrwwwrrrrrpkkkkkkprttttttttttttttrttttttttrrrrrrrrrrrrrhg.
+.ghrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhg.
+nghrvvvrvvvvrvvvrvvvvvvvrvvrvvvvvvvrvvvvvvrvvvvvrvvvvrvvrhgn
+.ghrvvvvrvvvrvvvvvrvvrvvvvvvvrvvvrvvvvvrvvvvvrvvrvvvvrvvrhg.
+.ghrvvrvvvvrvvrvvvrvvvvrvvvvvrvvrvvvrvvvvvvvvrvvvrvvvvrvrhg.
+.ghrvvvvvrvvvvvvvrvvvrvvvvvrvvvvrvvrvvrvvvvvrvvvvvvvrvvvrhg.
+.ghrrvvvvvvrvvvrvvrvvvvvvvrvvvrrrrrrrrrrrrrrrrrrrrrrrrrrrhg.
+.ghrqlllllqlllllqrtxxxttttttttrrfrfrfffffffrfffrrrrrrrrrrhg.
 .ghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg.
 .gggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
-noeeeeeoddddonoeeeeeoddddonoeodddddonoeodddddonoeodddddoddon
+mneeeeenddddnmneeeeenddddnmnendddddnmnendddddnmnendddddnddnm
 
 a #191927 on #6b635b bold
 b #5b4e74 on #1c1c2b bold
@@ -57,19 +57,18 @@ f dim on panel
 g green
 h green on panel
 i green on panel bold
-j green on panel bold | underlined
-k hover on #1c1c2b
-l ink on blue bold
-m ink on green bold
-n on #1c1c2b
-o on #252536
-p on #6b635b
-q on blue
-r on green
-s on panel
-t on panel bold
-u on surface
-v on surface bold
-w red on panel bold
-x yellow on panel bold
-y yellow on surface bold
+j hover on #1c1c2b
+k ink on blue bold
+l ink on green bold
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on blue
+q on green
+r on panel
+s on panel bold
+t on surface
+u on surface bold
+v red on panel bold
+w yellow on panel bold
+x yellow on surface bold

@@ -6,12 +6,12 @@
 │  enter     open                      i         talk to an agent or a l…  │ 2h
 │  o         what was asked            tab       next that needs you       │25m
 │  O         issue #52 on GitHub       shift+tab the one before            │ 1h
-│  P         show issue #52            n         new task                  │
-│ move                                 /         find a task               │ 0s
-│  j k       card                      :         type a command            │21m
-│  gg G      first, last card          ?         what it all means         │ 8m
-│  ctrl+d/u  3 cards down, up          v         closed tasks              │ 1m
-│  0-9       a task by its number      ctrl+p    projects                  │
+│ move                                 n         new task                  │
+│  j k       card                      /         find a task               │ 0s
+│  gg G      first, last card          :         type a command            │21m
+│  ctrl+d/u  3 cards down, up          ?         what it all means         │ 8m
+│  0-9       a task by its number      v         closed tasks              │ 1m
+│                                      ctrl+p    projects                  │
 │                                      h         projects too              │ 1m
 │                                      b         hide or show the list     │
 │                                      ctrl+j/k  next, previous project    │ 5h
@@ -23,46 +23,45 @@
 ╰──────────────────────────────────────────────────────────────────────────╯
   space keys   enter open   i talk…   n new   o task
 --- looks
-ihhhhijjjikrkkkkkkiimfmffffmfffmipppipppppppppiiccciccccccciicicccccciicicccccci
-.nnnnn.nnn.b....................................................................
-kqrkddkgkeeeklllkllllkllllllllkllklllklllkqqqqqkqqqqqkqqqqqqqkqqqkqqqqqkqqqkdddk
-ooippppipppipppippippppioooooooooooooooooooooooooooooooooooooooooooooooooooobbb.
-oiaaaaiaaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiaaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio.bb.
-oikrrrrrkkkkkllllkkkkkkkkkkkkkkkkkkkkiipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio.bb.
-oiipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiipppiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiobbb.
-oiipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiipppppppppiiiiiiiiiiiiiiiiiiiiiiiiiiio.bb.
-oiipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio....
-oiaaaaiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio.bb.
-oiipipiiiiiiicccciiiiiiiiiiiiiiiiiiiiiipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiobbb.
-oiippipiiiiiicccccciccccicccciiiiiiiiiipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio.bb.
-oiippppppppiicicccccicccccicciiiiiiiiiipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio.bb.
-oiipppiiiiiiicicccciccicccicccccciiiiiippppppiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio....
-oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio.bb.
-oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio....
-oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiippppppppiicccccicccccccciccccccciiiio.bb.
-oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiippppppppiiciccccccciccicccicccccciiio.bb.
-oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio....
-oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiipipiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio....
-oiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiio....
-oiiccccciciccccicciciciccciccccciiiiccciiccccciiiiiiiiiiiiiiiiiiiiiiiiiiiiio....
-oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo....
-ikrrrrrkkkkkkikrrrrrkkkkkkikrkkkkkkkikrkkkkkikrkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiii
+hgggghiiihjqjjjjjjhhleleeeeleeelhooohooooooooohhccchccccccchhchcccccchhchcccccch
+.mmmmm.mmm.b....................................................................
+jpqjddjfjdddjkkkjkkkkjkkkkkkkkjkkjkkkjkkkjpppppjpppppjpppppppjpppjpppppjpppjdddj
+nnhoooohooohooohoohoooohnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbbb.
+nhaaaahaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
+nhjqqqqqjjjjjkkkkjjjjjjjjjjjjjjjjjjjjhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
+nhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhooohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnbbb.
+nhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhooooooooohhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
+nhaaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
+nhhohohhhhhhhcccchhhhhhhhhhhhhhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
+nhhoohohhhhhhcccccchcccchcccchhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnbbb.
+nhhoooooooohhchccccchccccchcchhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
+nhhooohhhhhhhchcccchcchccchcccccchhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
+nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhoooooohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
+nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn.bb.
+nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
+nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhoooooooohhccccchcccccccchccccccchhhhn.bb.
+nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhoooooooohhchccccccchcchccchcccccchhhn.bb.
+nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
+nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhohohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
+nhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
+nhhccccchchcccchcchchchccchccccchhhhccchhccccchhhhhhhhhhhhhhhhhhhhhhhhhhhhhn....
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn....
+hjqqqqqjjjjjjhjqqqqqjjjjjjhjqjjjjjjjhjqjjjjjhjqjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhh
 
 a blue on panel bold
 b dim
 c dim on panel
 d dim on surface
-e dim on surface underlined
-f ink on yellow bold
-g line on surface
-h mauve on panel bold
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m on yellow
-n yellow bold
-o yellow on panel
-p yellow on panel bold
-q yellow on surface
-r yellow on surface bold
+e ink on yellow bold
+f line on surface
+g mauve on panel bold
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l on yellow
+m yellow bold
+n yellow on panel
+o yellow on panel bold
+p yellow on surface
+q yellow on surface bold

@@ -1,7 +1,7 @@
 //! What the screens are drawn with: areas that are cut into parts, and one handle that draws
 //! a part and notes what a click or the wheel does there.
 
-use nook_core::protocol::{GroupId, LeadKey};
+use nook_core::protocol::GroupId;
 use nook_core::pull_request::MergeMethod;
 use nook_core::queue::Priority;
 use nook_core::task::TaskId;
@@ -17,11 +17,10 @@ use crate::form::Row;
 use crate::help::Topic;
 use crate::keys::Press;
 use crate::may_form::Part;
-use crate::number::{Numbered, link};
 use crate::parts::{self, Button, Look, columns, cross};
 use crate::project_group::{Card, Entry};
 use crate::select::Place;
-use crate::text::{fit, fit_end, wrap};
+use crate::text::{fit, wrap};
 use crate::theme::{Hue, Theme};
 
 /// What a place on the screen is there for. A click does it, and the wheel moves what is
@@ -36,8 +35,6 @@ pub(crate) enum Does {
     Key(KeyEvent),
     /// The same as the key of this action, if it has one.
     Action(KeyAction),
-    /// Shows a pull request or an issue.
-    Number(Numbered),
     /// Gives the keys to the list of projects, which is opened if it was hidden.
     OpenProjects,
     /// The list of projects.
@@ -49,8 +46,6 @@ pub(crate) enum Does {
     AddProject,
     /// Chooses a task, or opens the one that is chosen.
     Task(Card),
-    /// Chooses a conversation that is over, or opens the one that is chosen.
-    Kept(LeadKey, u32),
     /// A column of the board.
     Column(Group),
     /// The board as one list.
@@ -89,10 +84,6 @@ pub(crate) enum Does {
     Priority(Priority),
     /// Chooses whether the task of a dialog waits for this one.
     After(TaskId),
-    /// Marks the issue with this number for a task of its own, or takes the mark away.
-    Mark(u64),
-    /// Chooses the issue with this number among those that get a task.
-    Planned(u64),
     /// Shows the tab of a new task with the issues, or the other one.
     Tab(bool),
     /// Chooses the item at this place in the list of a dialog, and goes on with it.
@@ -115,13 +106,11 @@ impl Does {
             self,
             Self::Key(_)
                 | Self::Action(_)
-                | Self::Number(_)
                 | Self::OpenProjects
                 | Self::Show(_)
                 | Self::Fold(_)
                 | Self::AddProject
                 | Self::Task(_)
-                | Self::Kept(..)
                 | Self::Item(_)
                 | Self::NextReason
         )
@@ -287,23 +276,6 @@ impl Ui<'_> {
         self.put(at, &text, style)
     }
 
-    /// Does what [`put_next`](Self::put_next) does. The number of `to` in the text can be
-    /// clicked.
-    pub(crate) fn put_linked(
-        &mut self,
-        rest: &mut Rect,
-        text: &str,
-        style: Style,
-        to: Option<&Numbered>,
-    ) {
-        let text = fit(text, rest.width.into());
-        let at = self.put_next(rest, &text, style);
-        if let Some(to) = to {
-            let text = (at.x, at.y, text.as_str());
-            link(&mut self.canvas, self.look, text, to, self.hits);
-        }
-    }
-
     /// Writes `text` in the rows of `area`, wrapped.
     pub(crate) fn put_lines(&mut self, area: Rect, text: &str, style: Style) {
         let lines = wrap(text, area.width.into(), area.height.into());
@@ -385,30 +357,17 @@ impl Ui<'_> {
     }
 
     /// The same for a dialog with a field, which a click beside it closes only if the field
-    /// is empty. Its title can name the pull request or the issue that it is about.
-    pub(crate) fn form(
-        &mut self,
-        screen: Rect,
-        frame: Rect,
-        (title, hue): (&str, Hue),
-        number: Option<&Numbered>,
-    ) -> Rect {
+    /// is empty.
+    pub(crate) fn form(&mut self, screen: Rect, frame: Rect, title: (&str, Hue)) -> Rect {
         self.fill(frame, Hue::Panel);
-        let line = self.theme().edge(hue);
-        let inside = self.titled(frame, (&THIN, line), (title, hue));
-        let mut links = Vec::new();
-        if let Some(number) = number {
-            let shown = fit_end(title, usize::from(frame.width).saturating_sub(6));
-            let at = (frame.x + 3, frame.y, shown.as_str());
-            link(&mut self.canvas, self.look, at, number, &mut links);
-        }
+        let line = self.theme().edge(title.1);
+        let inside = self.titled(frame, (&THIN, line), title);
         let cross = cross(&mut self.canvas, self.look, frame);
         self.hits.extend([
             (screen, Does::Leave),
             (frame, Does::Nothing),
             (cross, Does::Close),
         ]);
-        self.hits.extend(links);
         inside
     }
 
@@ -486,13 +445,6 @@ impl Hits {
         let key = key.into();
         let mut all = self.buttons().into_iter();
         all.find(|(_, it)| *it == key).map(|(area, _)| area)
-    }
-
-    pub(crate) fn numbers(&self) -> Vec<(Rect, Numbered)> {
-        self.seen(|does| match does {
-            Does::Number(number) => Some(number.clone()),
-            _ => None,
-        })
     }
 
     pub(crate) fn tasks(&self) -> Vec<(Rect, TaskId)> {

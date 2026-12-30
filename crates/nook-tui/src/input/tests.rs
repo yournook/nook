@@ -868,5 +868,5 @@ fn the_results_that_were_read_for_the_board_are_shown_at_once_in_the_details() {
     );
 
     render(&mut app, 80, 24);
-    assert_eq!(app.wanted(), None, "the list has no box");
+    assert_eq!(app.wanted(), None, "the list reads later");
 }

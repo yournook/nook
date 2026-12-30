@@ -1,72 +1,72 @@
  nook app  ? help                                                                    16 need you  8/4 running  8 queued
                      │
-  Projects           │ Queued         8   Working         8   Needs you ↑4           16   Ready                      8
+  Projects           │ Queued         8   Working         8   Needs you ↑3           16   Ready                      8
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
-▌ 1 app              │╭─ · 3 ───── 4m ─╮ ╭─ ⠋ 36 ──── 58m ─╮ ╭─ ✗ 20 ──────────── 32m ─╮ ╭─ ✓ 37 ─────────────── 59m ─╮
-▌   ?16  ▸8  ·8  ✓8  ││ Task number 3  │ │ Task number 36  │ │ Task number 20          │ │ Task number 37             │
+▌ 1 app              │╭─ · 3 ───── 4m ─╮ ╭─ ⠋ 36 ──── 58m ─╮ ╭─ ✗ 25 ──────────── 40m ─╮ ╭─ ✓ 37 ─────────────── 59m ─╮
+▌   ?16  ▸8  ·8  ✓8  ││ Task number 3  │ │ Task number 36  │ │ Task number 25          │ │ Task number 37             │
                      ││ because of th… │ │ the agent works │ │ because of the test     │ │ because of the test        │
                      │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
-                     │╭─ · 8 ──── 12m ─╮ ╭─ ⠋ 31 ──── 50m ─╮ ╭─ ✗ 15 ──────────── 24m ─╮ ╭─ ✓ 32 ─────────────── 51m ─╮
-                     ││ Task number 8  │ │ Task number 31  │ │ Task number 15          │ │ Task number 32             │
+                     │╭─ · 8 ──── 12m ─╮ ╭─ ⠋ 31 ──── 50m ─╮ ╭─ ✗ 20 ──────────── 32m ─╮ ╭─ ✓ 32 ─────────────── 51m ─╮
+                     ││ Task number 8  │ │ Task number 31  │ │ Task number 20          │ │ Task number 32             │
                      ││ because of th… │ │ the agent works │ │ because of the test     │ │ because of the test        │
                      │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
-                     │╭─ · 13 ─── 21m ─╮ ╭─ ⠋ 26 ──── 42m ─╮ ╭─ ✗ 10 ──────────── 16m ─╮ ╭─ ✓ 27 ─────────────── 43m ─╮
-                     ││ Task number 13 │ │ Task number 26  │ │ Task number 10          │ │ Task number 27             │
+                     │╭─ · 13 ─── 21m ─╮ ╭─ ⠋ 26 ──── 42m ─╮ ╭─ ✗ 15 ──────────── 24m ─╮ ╭─ ✓ 27 ─────────────── 43m ─╮
+                     ││ Task number 13 │ │ Task number 26  │ │ Task number 15          │ │ Task number 27             │
                      ││ because of th… │ │ the agent works │ │ because of the test     │ │ because of the test        │
                      │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
-                     │╭─ · 18 ─── 29m ─╮ ╭─ ⠋ 21 ──── 33m ─╮ ┏━ ✗ 5 ━━━━━━━━━━━━━━ 8m ━┓ ╭─ ✓ 22 ─────────────── 35m ─╮
-                     ││ Task number 18 │ │ Task number 21  │ ┃ Task number 5           ┃ │ Task number 22             │
+                     │╭─ · 18 ─── 29m ─╮ ╭─ ⠋ 21 ──── 33m ─╮ ╭─ ✗ 10 ──────────── 16m ─╮ ╭─ ✓ 22 ─────────────── 35m ─╮
+                     ││ Task number 18 │ │ Task number 21  │ │ Task number 10          │ │ Task number 22             │
+                     ││ because of th… │ │ the agent works │ │ because of the test     │ │ because of the test        │
+                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │
+                     │╭─ · 23 ─── 37m ─╮ ╭─ ⠋ 16 ──── 25m ─╮ ┏━ ✗ 5 ━━━━━━━━━━━━━━ 8m ━┓ ╭─ ✓ 17 ─────────────── 27m ─╮
+                     ││ Task number 23 │ │ Task number 16  │ ┃ Task number 5           ┃ │ Task number 17             │
                      ││ because of th… │ │ the agent works │ ┃ because of the test     ┃ │ because of the test        │
                      │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
-                     │  ↓ 4 more           ↓ 4 more            ↓ 8 more                    ↓ 4 more
+                     │  ↓ 3 more           ↓ 3 more            ↓ 8 more                    ↓ 3 more
                      │
                      │
-                     │╭─ task 5  Task number 5 ────────────────────────────────────────────────────────────────────────╮
-                     ││ because of the test                                                                            │
-                     ││                                                                                                │
-                     ││                                                                                                │
-                     ││ Task number 5 with a second line                                                               │
-                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+                     │
   + add a project    │
   space keys   enter open   i talk…   n new   o task
 --- looks
-poooopqqqprCrrrrrrpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptlltlllltllltpgggpgggggggppgpggggggp
+poooopqqqprArrrrrrpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptlltlllltllltpgggpgggggggppgpggggggp
 .....................m..................................................................................................
-..nnnnnnnn...........m.ffffff.........f...bbbbbbb.........b...BBBBB.BBB.ee...........BB...jjjjj......................j..
-.....................m.eeeeeeeeeeeeeeee...aaaaaaaaaaaaaaaaa...AAAAAAAAAAAAAAAAAAAAAAAAA...iiiiiiiiiiiiiiiiiiiiiiiiiiii..
+..nnnnnnnn...........m.ffffff.........f...bbbbbbb.........b...zzzzz.zzz.ee...........zz...jjjjj......................j..
+.....................m.eeeeeeeeeeeeeeee...aaaaaaaaaaaaaaaaa...yyyyyyyyyyyyyyyyyyyyyyyyy...iiiiiiiiiiiiiiiiiiiiiiiiiiii..
 hrhrsssrrrrrrrrrrrrrrmmm.f.e.mmmmm.ee.mm.mm.b.ee.mmmm.eee.mm.uu.v.ee.uuuuuuuuuuuu.eee.uu.mm.j.ee.mmmmmmmmmmmmmmm.eee.mm.
 hrrtllltrccrrhhrrkkrrmm................m.m.................m.u.dddd.dddddd.dd..........u.m............................m.
 .....................mm.eeeeeee.ee.eee.m.m.eee.eeeee.eeeee.m.u.uuuuuuu.uu.uuu.uuuu.....u.m.eeeeeee.ee.eee.eeee........m.
-.....................mmmmmmmmmmmmmmmmmmm.mmmmmmmmmmmmmmmmmmm.u.iiiiii.vvvvvv.BBBB.eee.uu.m.iiiiii.iiiiii.eeee.eee.mmmmm.
+.....................mmmmmmmmmmmmmmmmmmm.mmmmmmmmmmmmmmmmmmm.u.iiiiii.vvvvvv.zzzz.eee.uu.m.iiiiii.iiiiii.eeee.eee.mmmmm.
 .....................m..................................................................................................
 .....................mmm.f.e.mmmm.eee.mm.mm.b.ee.mmmm.eee.mm.uu.v.ee.uuuuuuuuuuuu.eee.uu.mm.j.ee.mmmmmmmmmmmmmmm.eee.mm.
 .....................mm................m.m.................m.u.dddd.dddddd.dd..........u.m............................m.
 .....................mm.eeeeeee.ee.eee.m.m.eee.eeeee.eeeee.m.u.uuuuuuu.uu.uuu.uuuu.....u.m.eeeeeee.ee.eee.eeee........m.
-.....................mmmmmmmmmmmmmmmmmmm.mmmmmmmmmmmmmmmmmmm.u.iiiiii.vvvvvv.BBBB.eee.uu.m.iiiiii.iiiiii.eeee.eee.mmmmm.
+.....................mmmmmmmmmmmmmmmmmmm.mmmmmmmmmmmmmmmmmmm.u.iiiiii.vvvvvv.zzzz.eee.uu.m.iiiiii.iiiiii.eeee.eee.mmmmm.
 .....................m..................................................................................................
 .....................mmm.f.ee.mmm.eee.mm.mm.b.ee.mmmm.eee.mm.uu.v.ee.uuuuuuuuuuuu.eee.uu.mm.j.ee.mmmmmmmmmmmmmmm.eee.mm.
 .....................mm................m.m.................m.u.dddd.dddddd.dd..........u.m............................m.
 .....................mm.eeeeeee.ee.eee.m.m.eee.eeeee.eeeee.m.u.uuuuuuu.uu.uuu.uuuu.....u.m.eeeeeee.ee.eee.eeee........m.
-.....................mmmmmmmmmmmmmmmmmmm.mmmmmmmmmmmmmmmmmmm.u.iiiiii.vvvvvv.BBBB.eee.uu.m.iiiiii.iiiiii.eeee.eee.mmmmm.
+.....................mmmmmmmmmmmmmmmmmmm.mmmmmmmmmmmmmmmmmmm.u.iiiiii.vvvvvv.zzzz.eee.uu.m.iiiiii.iiiiii.eeee.eee.mmmmm.
 .....................m..................................................................................................
-.....................mmm.f.ee.mmm.eee.mm.mm.b.ee.mmmm.eee.mm.yyrzrhryyyyyyyyyyyyyyrhhryy.mm.j.ee.mmmmmmmmmmmmmmm.eee.mm.
-.....................mm................m.m.................m.yrssssrssssssrsrrrrrrrrrrry.m............................m.
-.....................mm.eeeeeee.ee.eee.m.m.eee.eeeee.eeeee.m.yryyyyyyyryyryyyryyyyrrrrry.m.eeeeeee.ee.eee.eeee........m.
-.....................mmmmmmmmmmmmmmmmmmm.mmmmmmmmmmmmmmmmmmm.yrkkkkkkrzzzzzzrCCCCrhhhryy.m.iiiiii.iiiiii.eeee.eee.mmmmm.
+.....................mmm.f.ee.mmm.eee.mm.mm.b.ee.mmmm.eee.mm.uu.v.ee.uuuuuuuuuuuu.eee.uu.mm.j.ee.mmmmmmmmmmmmmmm.eee.mm.
+.....................mm................m.m.................m.u.dddd.dddddd.dd..........u.m............................m.
+.....................mm.eeeeeee.ee.eee.m.m.eee.eeeee.eeeee.m.u.uuuuuuu.uu.uuu.uuuu.....u.m.eeeeeee.ee.eee.eeee........m.
+.....................mmmmmmmmmmmmmmmmmmm.mmmmmmmmmmmmmmmmmmm.u.iiiiii.vvvvvv.zzzz.eee.uu.m.iiiiii.iiiiii.eeee.eee.mmmmm.
+.....................m..................................................................................................
+.....................mmm.f.ee.mmm.eee.mm.mm.b.ee.mmmm.eee.mm.wwrxrhrwwwwwwwwwwwwwwrhhrww.mm.j.ee.mmmmmmmmmmmmmmm.eee.mm.
+.....................mm................m.m.................m.wrssssrssssssrsrrrrrrrrrrrw.m............................m.
+.....................mm.eeeeeee.ee.eee.m.m.eee.eeeee.eeeee.m.wrwwwwwwwrwwrwwwrwwwwrrrrrw.m.eeeeeee.ee.eee.eeee........m.
+.....................mmmmmmmmmmmmmmmmmmm.mmmmmmmmmmmmmmmmmmm.wrkkkkkkrxxxxxxrAAAArhhhrww.m.iiiiii.iiiiii.eeee.eee.mmmmm.
 .....................m..e.e.eeee...........e.e.eeee............e.e.eeee....................e.e.eeee.....................
 .....................m..................................................................................................
 .....................m..................................................................................................
-.....................mwwpxxxxpxppxxxxpxxxxxxpxpwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
-.....................mwpwwwwwwwpwwpwwwpwwwwppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppw
-.....................mwppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppw
-.....................mwppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppw
-.....................mwpggggpggggggpgpggggpgpggggggpggggpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppw
-.....................mwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+.....................m..................................................................................................
 ..e.eee.e.eeeeeee....m..................................................................................................
-prCCCCCrrrrrrprCCCCCrrrrrrprCrrrrrrrprCrrrrrprCrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+prAAAAArrrrrrprAAAAArrrrrrprArrrrrrrprArrrrrprArrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
 
 a blue
 b blue bold
@@ -90,10 +90,8 @@ s on surface bold
 t on yellow
 u red
 v red bold
-w red on panel
-x red on panel bold
-y red on surface
-z red on surface bold
-A yellow
-B yellow bold
-C yellow on surface bold
+w red on surface
+x red on surface bold
+y yellow
+z yellow bold
+A yellow on surface bold

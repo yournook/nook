@@ -24,23 +24,23 @@
                      │
                      │
                      │
-                     │╭─ task 1  Sort the search results ──────────────────────────────────────────────────────────────╮
-                     ││ test: exit code 1 · retries stopped                                                            │
-                     ││                                                                                                │
-                     ││                                                                                                │
-                     ││ Sort the search results  The newest one is first.                                              │
-                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
   + add a project    │
   space keys   enter open   f fix   i talk…   t resume   T retry   E add   c recheck   D drop   n new   o task
 --- looks
-lkkkklmmmlnvnnnnnnllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllleeeeeeeleeeeeleeelleeeleeeeeeelleleeeeeel
-.....................i.u.uuuu.uuuuuuu.uuu.uuuuuuuuu.uuuuuuuu.u.uuuuuu.uu.u.uuuu.uu.uuuuuu.uuu.uuuu.u.uuuuuu.uuuu.uuuuuu.
-..jjjjjjjj...........i.dddddd.........d...bbbbbbb.........b...uuuuu.uuu...............u...hhhhh......................h..
-.....................i.cccccccccccccccc...aaaaaaaaaaaaaaaaa...ttttttttttttttttttttttttt...gggggggggggggggggggggggggggg..
-fnfnooonvnnnnnnnnnnnnirrnsnfnrrrrnfffnrr................................................................................
-fnnnffnnnnnnnnnnnnnnnirnoooonooonooooonr................................................................................
-.....................irnfffffffnffffffnr................................................................................
-.....................irrrrrrrrrrrrrrrrrr................................................................................
+lkkkklmmmlntnnnnnnllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllleeeeeeeleeeeeleeelleeeleeeeeeelleleeeeeel
+.....................i.s.ssss.sssssss.sss.sssssssss.ssssssss.s.ssssss.ss.s.ssss.ss.ssssss.sss.ssss.s.ssssss.ssss.ssssss.
+..jjjjjjjj...........i.dddddd.........d...bbbbbbb.........b...sssss.sss...............s...hhhhh......................h..
+.....................i.cccccccccccccccc...aaaaaaaaaaaaaaaaa...rrrrrrrrrrrrrrrrrrrrrrrrr...gggggggggggggggggggggggggggg..
+fnfnooontnnnnnnnnnnnnippnqnfnppppnfffnpp................................................................................
+fnnnffnnnnnnnnnnnnnnnipnoooonooonooooonp................................................................................
+.....................ipnfffffffnffffffnp................................................................................
+.....................ipppppppppppppppppp................................................................................
 .....................i..................................................................................................
 .....................i..................................................................................................
 .....................i..................................................................................................
@@ -59,14 +59,14 @@ fnnnffnnnnnnnnnnnnnnnirnoooonooonooooonr........................................
 .....................i..................................................................................................
 .....................i..................................................................................................
 .....................i..................................................................................................
-.....................ipplqqqqlqllqqqqlqqqlqqqqqqlqqqqqqqlppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
-.....................ipleeeeeleeeeleeeeleleleeeeeeeleeeeeeellllllllllllllllllllllllllllllllllllllllllllllllllllllllllllp
-.....................ipllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllp
-.....................ipllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllp
-.....................ipleeeeleeeleeeeeeleeeeeeelleeeleeeeeeleeeleeleeeeeellllllllllllllllllllllllllllllllllllllllllllllp
-.....................ipppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+.....................i..................................................................................................
+.....................i..................................................................................................
+.....................i..................................................................................................
+.....................i..................................................................................................
+.....................i..................................................................................................
+.....................i..................................................................................................
 ..c.ccc.c.ccccccc....i..................................................................................................
-lnvvvvvnnnnnnlnvvvvvnnnnnnlnvnnnnnlnvnnnnnnnlnvnnnnnnnnlnvnnnnnnnlnvnnnnnlnvnnnnnnnnnlnvnnnnnnlnvnnnnnlnvnnnnnnlllllllll
+lntttttnnnnnnlntttttnnnnnnlntnnnnnlntnnnnnnnlntnnnnnnnnlntnnnnnnnlntnnnnnlntnnnnnnnnnlntnnnnnnlntnnnnnlntnnnnnnlllllllll
 
 a blue
 b blue bold
@@ -83,10 +83,8 @@ l on panel
 m on panel bold
 n on surface
 o on surface bold
-p red on panel
-q red on panel bold
-r red on surface
-s red on surface bold
-t yellow
-u yellow bold
-v yellow on surface bold
+p red on surface
+q red on surface bold
+r yellow
+s yellow bold
+t yellow on surface bold

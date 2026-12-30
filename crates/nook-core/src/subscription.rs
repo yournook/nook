@@ -20,10 +20,6 @@
 //! daemon knows of a try that failed before it records the merge, so a client never
 //! shows a task that needs a person only until the next try.
 //!
-//! What its worktrees take on the disk, as far as the daemon knows it, comes in a message of its own
-//! once all of that is handed out, and again whenever it changes. Adding it up takes longer in a
-//! project with many tasks, so nothing else waits for it.
-//!
 //! What was found about conflicts between the tasks comes last of the messages at the start, also if
 //! nobody has looked yet, and again whenever somebody has looked.
 //!
@@ -34,27 +30,23 @@
 pub(crate) mod protocol;
 
 use std::collections::BTreeMap;
-use std::future::pending;
 use std::num::NonZeroUsize;
-use std::panic::resume_unwind;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
-use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::timeout;
 
 use crate::Error;
 use crate::activity::{Activity, INTERVAL};
 use crate::conflicts::FoundConflicts;
-use crate::disk_use::WorktreesDisk;
 use crate::hold::Hold;
 use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
 use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
 use crate::retry_stop::RetryStop;
 use crate::scheduler::conflicts::AllFound;
-use crate::scheduler::{Held, Measures, PutOffs, Scheduler, Unclosed, moves_worktree};
+use crate::scheduler::{Held, PutOffs, Scheduler, Unclosed};
 use crate::stop::Stop;
 use crate::store::EventStore;
 use crate::task::fold::fold;
@@ -79,9 +71,8 @@ pub struct Slots {
     pub used: u32,
 }
 
-/// What a client that follows a project knows: its tasks, its slots, whether it is stopped,
-/// how far its issues are read, and what its worktrees take on the disk, kept up to date from the
-/// messages of a [`Subscription`].
+/// What a client that follows a project knows: its tasks, its slots, whether it is stopped, and
+/// how far its issues are read, kept up to date from the messages of a [`Subscription`].
 ///
 /// It takes in an event as the event store does, so that after a snapshot and the events
 /// that follow, both know the same tasks.
@@ -96,7 +87,6 @@ pub struct LiveTasks {
     put_off: BTreeMap<TaskId, String>,
     /// Each with the event of the state that the task had.
     not_closed: BTreeMap<TaskId, (u64, NotClosed)>,
-    disk: Option<WorktreesDisk>,
     conflicts: Option<FoundConflicts>,
 }
 
@@ -104,7 +94,7 @@ impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
     /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
     /// `retry_stop`, `issue_sync`, `no_room`, `rules_put_off`, `tasks_not_closed`,
-    /// `worktrees_disk`, and `conflicts` replace what they are about. Any other message is ignored.
+    /// and `conflicts` replace what they are about. Any other message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
@@ -130,7 +120,6 @@ impl LiveTasks {
                 let tasks = tasks.map(|it| (it.task, (it.state_event, NotClosed::from(it))));
                 self.not_closed = tasks.collect();
             }
-            Response::WorktreesDisk(disk) => self.disk = Some(disk),
             Response::Conflicts(found) => self.conflicts = Some(found),
             _ => {}
         }
@@ -206,12 +195,6 @@ impl LiveTasks {
     pub fn issues(&self) -> Option<&IssueSync> {
         self.issues.as_ref()
     }
-
-    /// What the worktrees take on the disk, once the daemon has said it.
-    #[must_use]
-    pub fn disk(&self) -> Option<&WorktreesDisk> {
-        self.disk.as_ref()
-    }
 }
 
 /// The events of one project, from a point on. See the module documentation.
@@ -248,15 +231,6 @@ pub struct Subscription {
     found: watch::Receiver<AllFound>,
     /// That of this one, as it was handed out last.
     conflicts: Option<Arc<FoundConflicts>>,
-    /// What is known about the worktrees of all projects.
-    measures: watch::Receiver<Measures>,
-    /// Its revision for this project when the sum was asked for last, or `None` if an event since
-    /// then has made that one old.
-    revision: Option<u64>,
-    /// The sum that was asked for. It goes on while other messages are handed out.
-    adding: Option<JoinHandle<Result<Arc<WorktreesDisk>, Error>>>,
-    /// The one that was handed out last.
-    disk: Option<Arc<WorktreesDisk>>,
     /// The activities that the client knows.
     activities: BTreeMap<TaskId, Activity>,
 }
@@ -273,7 +247,6 @@ impl Subscription {
             put_offs: scheduler.put_offs(),
             unclosed: scheduler.unclosed(),
             found: scheduler.found_conflicts(),
-            measures: scheduler.measures(),
             scheduler,
             project,
             recorded,
@@ -286,9 +259,6 @@ impl Subscription {
             rules_put_off: None,
             not_closed: None,
             conflicts: None,
-            revision: None,
-            adding: None,
-            disk: None,
             activities: BTreeMap::new(),
         }
     }
@@ -328,9 +298,6 @@ impl Subscription {
                     // The client may have dropped what it knew.
                     for recorded in &events {
                         self.activities.remove(&recorded.task);
-                        if moves_worktree(&recorded.event) {
-                            self.revision = None;
-                        }
                     }
                     events
                         .into_iter()
@@ -394,57 +361,28 @@ impl Subscription {
             if !messages.is_empty() {
                 return Ok(messages);
             }
-            if let Some(disk) = self.wait().await? {
-                return Ok(vec![disk]);
-            }
+            self.wait().await;
         }
     }
 
-    /// Waits until something may be new, and adds up meanwhile what the worktrees take if that is
-    /// old. Returns the message about that once it is done, if it is another one than before.
-    async fn wait(&mut self) -> Result<Option<Response>, Error> {
-        let revision = self.measures.borrow().revision(&self.project);
-        if self.adding.is_none() && self.revision != Some(revision) {
-            self.revision = Some(revision);
-            let (scheduler, project) = (self.scheduler.clone(), self.project.clone());
-            self.adding = Some(spawn_blocking(move || scheduler.worktrees_disk(&project)));
-        }
+    /// Waits until something may be new.
+    async fn wait(&mut self) {
         let news = async {
-            let is_new = |measures: &Measures| measures.revision(&self.project) != revision;
-            let added = async {
-                match &mut self.adding {
-                    Some(adding) => adding.await,
-                    None => pending().await,
-                }
-            };
             let changed = tokio::select! {
                 recorded = self.recorded.changed() => recorded,
                 held = self.held.changed() => held,
                 put_off = self.put_offs.changed() => put_off,
                 tried = self.unclosed.changed() => tried,
                 looked = self.found.changed() => looked,
-                measured = self.measures.wait_for(is_new) => measured.map(drop),
-                added = added => return Some(added),
             };
             changed.expect("the scheduler keeps the senders");
-            None
         };
-        let added = if self.scheduler.runs_a_task(&self.project) {
+        if self.scheduler.runs_a_task(&self.project) {
             // Looks again then, also if nothing was recorded.
-            timeout(INTERVAL, news).await.ok().flatten()
+            let _ = timeout(INTERVAL, news).await;
         } else {
-            news.await
-        };
-        let Some(added) = added else {
-            return Ok(None);
-        };
-        self.adding = None;
-        let disk = added.unwrap_or_else(|error| resume_unwind(error.into_panic()))?;
-        if self.disk.as_ref() == Some(&disk) {
-            return Ok(None);
+            news.await;
         }
-        self.disk = Some(Arc::clone(&disk));
-        Ok(Some(Response::WorktreesDisk((*disk).clone())))
     }
 
     async fn current_slots(&self) -> Result<Slots, Error> {

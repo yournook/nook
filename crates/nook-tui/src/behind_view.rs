@@ -82,7 +82,7 @@ fn draw_form(
     let frame = centered(screen, width, fixed + listed);
     let mut ui = ui.within(frame);
     let title = app.titled_in(app.spaces.by_project(&form.project), &title, None);
-    let mut rest = ui.form(screen, frame, (&title, hue), None).inset();
+    let mut rest = ui.form(screen, frame, (&title, hue)).inset();
     for line in &says {
         ui.put(rest.take_top(1), line, theme.fg(Hue::Text));
     }

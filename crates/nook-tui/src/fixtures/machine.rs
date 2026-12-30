@@ -129,14 +129,13 @@ fn the_first_row_names_the_machine_at_every_size_and_behind_every_dialog() {
             press_keys(&mut app, keys);
             app
         };
-        let (menu, number) = (opened(" "), opened("P"));
-        assert!(menu.menu.is_some() && number.number.is_some());
+        let menu = opened(" ");
+        assert!(menu.menu.is_some());
         let (mut closed, mut usage) = (opened(""), opened(""));
         closed.closed = Some(crate::closed::Closed::default());
         usage.shows_usage = true;
         let others = vec![
             ("menu", menu),
-            ("number", number),
             ("closed", closed),
             ("usage", usage),
             ("talk", talking_like_the_design(Scheme::Plain, size)),

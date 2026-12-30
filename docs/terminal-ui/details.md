@@ -17,7 +17,6 @@ The details open over the board. The list has everything there is to look at, an
 | `a`, `r`, `s`, `C`, `E`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the task](actions.md) |
 | `o` | Chooses [what was asked](#what-was-asked) in every run, with what Nook added |
 | `O` | Opens the pull request of the task on GitHub, or its issue if it has no pull request or while what was asked is chosen |
-| `P` | Shows [the pull request or the issue](pull-requests.md#look-at-a-pull-request-or-an-issue) that is chosen in the list, or else the pull request of the task, or else its issue |
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
 | `space`, `?`, `:` | As on the board |
@@ -35,7 +34,6 @@ A drag over the text or over the reason above it [copies it](copying.md).
 - `pulled while it ran` lists the branches that moved forward to what GitHub has, such as a `main` that you pulled, each with its old and new commit. They are [no reason to look at the task](../security-model.md#what-nook-protects).
 - `2 commits by you` lists [the commits that you added](by-hand.md) and that the gates have not seen. `in the worktree` says what is not committed, and what else is in the way.
 - `conflicts` says which tasks change the same lines, or that the base branch does, [as it was when Nook looked](conflicts.md).
-- `disk` says what the worktree takes and how much of that Nook can remove, [as it was when Nook measured](disk.md).
 - `history  stopped 2 times` has [every stop and start](history.md) of the task. It is missing if the task has never stopped, unless [the lead](lead.md) added the task by itself.
 - If the first row begins with `reads`, the lead of a group made the task, and its agents [read other projects too](reach.md).
 
@@ -65,7 +63,7 @@ If a task needs you, `look at` lists the reasons, and [`then`](actions.md#what-h
 `Depends on` lists the tasks that have to be done before this one, and `Needed by` those that need this one, each with its number, its title, and its state. They are right after what was asked until the task starts, and at the end of the list afterwards, where `G` finds them.
 
 - **Go to another task** with `enter` or a click. This also works for a task that is closed. `esc` goes back to the task before, with the same item chosen, through as many tasks as you opened. `✕` closes all of them, and `tab` goes to a task that needs you without a way back.
-- **An issue that blocks the one of the task** and has no task is in `Depends on` as `issue #9`. `enter` shows [what Nook knows about it](pull-requests.md#look-at-a-pull-request-or-an-issue), and `O` opens its page there.
+- **An issue that blocks the one of the task** and has no task is in `Depends on` as `issue #9`.
 - **`where it started`** names the commit that the branch of the task started at and [the tasks whose changes that has](../task-model.md#where-a-task-starts). It is missing until the task has started.
 
 ## What the agent did

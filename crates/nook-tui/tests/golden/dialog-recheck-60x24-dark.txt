@@ -24,28 +24,28 @@
   space keys   enter open   a approve   r reject   i talk…
 --- looks
 pbbbbpcccppppppraraaaaraaarpmmmpmmmmmmmppmpmmmmmmppmpmmmmmmp
-.BB.C.CC.C..CCC.CCCC.CCCCCCCC.C.BB.kkkk.kk.k.kkk.BwEwBwxwBB.
-qB.l.lllll.o.y.yyyyy.o.C.CCC.o.k.kk.......................Bq
-.BtDtDDDDDDDDDttttttttttttttttttttttttttttttttttttttttttttB.
-.BBB.CCCC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.
-.BB.fffff..ffff.ffffff...................................BB.
-.BB...AAA.........................................kkkkkk.BB.
-.BggthhhhhthhhhthhthhhhhhtgggggggggggggggggggggggggggwxwggB.
-.BgtuuutuuuutuuuuuuuutuutuuutuuuuutuuuuuuuuttttttttttttttgB.
-.BgttttttttttttttttttttttttttttttttttttttttttttttttttttttgB.
-.BgttttttttttttttttttttttttttttttttttttttttttttttttttttttgB.
-.BgttttttttttttttttttttttttttttttttttttttttttttttttttttttgB.
-.BgttttttttttttttttttttttttttttttttttttttttttttttttttttttgB.
-.BgttttttttttttttttttttttttttttttttttttttttttttttttttttttgB.
-.BgtsnnnnnsnnnnnnnstwEEEwwwwwwwwtttttttttttttttttttttttttgB.
-.BggggggggggggggggggggggggggggggggggggggggggggggggggggggggB.
-.Bo.jj.jjjj.jjjj.jj.jj.j.................................oB.
-.Bo......................................................oB.
-.Bo.zzzzvzzzvzzzzvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.oB.
-.Boo.kkkk.B.iiiiiiiii.iiii.iiiiiii...........o.kkk.kk.k.ooB.
-.B........................................................B.
-.BttuuuuttDttttttttttDtttttttttwEEEEEwwwwwwtwEwwwwwwwtttttB.
-.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.
+.AA.B.BB.B..BBB.BBBB.BBBBBBBB.B.AA.kkkk.kk.k.kkk.AwDwAwxwAA.
+qA.l.lllll.o.y.yyyyy.o.B.BBB.o.k.kk.......................Aq
+.AtCtCCCCCCCCCttttttttttttttttttttttttttttttttttttttttttttA.
+.AAA.BBBB.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.
+.AA.fffff..ffff.ffffff...................................AA.
+.AA...............................................kkkkkk.AA.
+.AggthhhhhthhhhthhthhhhhhtgggggggggggggggggggggggggggwxwggA.
+.AgtuuutuuuutuuuuuuuutuutuuutuuuuutuuuuuuuuttttttttttttttgA.
+.AgttttttttttttttttttttttttttttttttttttttttttttttttttttttgA.
+.AgttttttttttttttttttttttttttttttttttttttttttttttttttttttgA.
+.AgttttttttttttttttttttttttttttttttttttttttttttttttttttttgA.
+.AgttttttttttttttttttttttttttttttttttttttttttttttttttttttgA.
+.AgttttttttttttttttttttttttttttttttttttttttttttttttttttttgA.
+.AgtsnnnnnsnnnnnnnstwDDDwwwwwwwwtttttttttttttttttttttttttgA.
+.AggggggggggggggggggggggggggggggggggggggggggggggggggggggggA.
+.Ao.jj.jjjj.jjjj.jj.jj.j.................................oA.
+.Ao......................................................oA.
+.Ao.zzzzvzzzvzzzzvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.oA.
+.Aoo.kkkk.A.iiiiiiiii.iiii.iiiiiii...........o.kkk.kk.k.ooA.
+.A........................................................A.
+.AttuuuuttCttttttttttCtttttttttwDDDDDwwwwwwtwDwwwwwwwtttttA.
+.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.
 pqeeeeeqddddqpqeeeeeqddddqpqeqdddddddqpqeqddddddqpqeqdddddqp
 
 a #191927 on #6b635b bold
@@ -74,8 +74,7 @@ w on surface
 x on surface bold
 y red bold
 z red on removed
-A underlined
-B yellow
-C yellow bold
-D yellow on panel bold
-E yellow on surface bold
+A yellow
+B yellow bold
+C yellow on panel bold
+D yellow on surface bold

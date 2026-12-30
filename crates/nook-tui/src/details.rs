@@ -40,7 +40,6 @@ use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::keys::fill;
 use crate::machine::Machine;
 use crate::motion::Mark;
-use crate::number::Numbered;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Reading, Results, Source, Wanted};
 use crate::rerun_ci;
@@ -52,8 +51,8 @@ use crate::then::Then;
 mod by_hand;
 mod closing;
 mod conflicts;
-pub(crate) mod disk;
 mod history;
+mod kept_output;
 mod look_at;
 pub(crate) mod operations;
 mod relations;
@@ -162,8 +161,6 @@ enum ItemId {
     Start,
     /// What the task conflicts with.
     Conflicts,
-    /// What the worktree takes on the disk.
-    Disk,
     /// What Nook has moved out of the worktree and does not delete.
     KeptOutput,
     /// Every stop and start.
@@ -207,8 +204,8 @@ pub(crate) struct Item {
     pub(crate) title: String,
     /// Why what the text says about GitHub is old, if it is.
     pub(crate) unreachable: Option<PullRequestUnreachable>,
-    /// The pull request or the issue whose number it shows.
-    pub(crate) number: Option<Numbered>,
+    /// Whether its text is what is known about the pull request.
+    is_pull_request: bool,
     /// The page on GitHub that it opens, because it cannot be shown.
     page: Option<String>,
     show: Show,
@@ -322,7 +319,7 @@ impl Item {
             about: None,
             note: None,
             unreachable: None,
-            number: None,
+            is_pull_request: false,
             title: text.clone(),
             text,
             show,
@@ -470,12 +467,6 @@ impl Details {
         said.join(" · ")
     }
 
-    /// The issue that the task is from, once the results were read.
-    pub(crate) fn issue(&self) -> Option<Numbered> {
-        let issue = self.reading.results.as_ref()?.details.issue.as_ref()?;
-        Some(Numbered::Asked(self.task, issue.number))
-    }
-
     pub(crate) fn wanted(&self, project: ProjectName) -> Wanted {
         let source = self.text.as_ref().and_then(|text| match &text.show {
             Show::Read(source) => Some(source.clone()),
@@ -519,12 +510,12 @@ impl Details {
             let after = self.reasons_after();
             let before = self
                 .current()
-                .map(|item| (item.id.clone(), item.number.clone()));
+                .map(|item| (item.id.clone(), item.is_pull_request));
             self.sections = sections(results, &self.told);
             let is_here = |id: &ItemId| self.items().any(|item| item.id == *id);
-            if let Some((gone, number)) = before.filter(|(id, _)| !is_here(id)) {
+            if let Some((gone, was_pull_request)) = before.filter(|(id, _)| !is_here(id)) {
                 let next = after.into_iter().find(is_here);
-                let is_same = |item: &&Item| number.is_some() && item.number == number;
+                let is_same = |item: &&Item| was_pull_request && item.is_pull_request;
                 let same = self.items().find(is_same).map(|item| item.id.clone());
                 if let (Some(same), Some(text)) = (&same, &mut self.text)
                     && text.item == gone
@@ -1070,7 +1061,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     }
     all.extend(not_pushed(details).filter(|_| !has_the_push));
     all.extend(closing::rules(details));
-    all.extend(disk::kept(&details.kept_output));
+    all.extend(kept_output::kept(&details.kept_output));
     let fixed = fixed(results);
     if !fixed.is_empty() {
         let run = details.agent_runs.last();
@@ -1101,7 +1092,6 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
         all.push(changes(details, diff));
     }
     all.extend(relations::start(details));
-    all.extend(disk::disk(details.disk.as_ref()));
     let by_lead = details.by_lead.as_ref();
     let is_added = by_lead.is_some_and(|by_lead| by_lead.by_itself);
     all.extend(history::section(details.stops, is_added));
@@ -1173,11 +1163,6 @@ fn beside_note(issue: Option<&NoteIssue>, run: &str) -> String {
     format!("{issue}  {run}").trim().to_owned()
 }
 
-/// The issue that was opened from a note, whose number is beside the note.
-fn number_of_note(details: &TaskDetails, issue: Option<&NoteIssue>) -> Option<Numbered> {
-    issue.map(|issue| Numbered::FromNote(details.task.id, issue.clone()))
-}
-
 /// The notes that are not among the signals, because the task did not get that far or is
 /// decided, the last one first.
 fn other_notes(details: &TaskDetails) -> Vec<Item> {
@@ -1192,7 +1177,6 @@ fn other_notes(details: &TaskDetails) -> Vec<Item> {
             Some(Item {
                 title: of_run(details, "note of the agent", report.run),
                 note: Some(above_note(note, report.issue.as_ref())),
-                number: number_of_note(details, report.issue.as_ref()),
                 right: beside_note(report.issue.as_ref(), &of_run(details, "", report.run)),
                 ..Item::new(
                     ItemId::Note(report.run),
@@ -1296,7 +1280,7 @@ fn pull_request(results: &Results, open: &PullRequest) -> Section {
     let item = Item {
         title: format!("pull request #{}", open.number),
         unreachable: details.pull_request_unreachable.clone(),
-        number: Some(Numbered::PullRequest(details.task.id, open.number)),
+        is_pull_request: true,
         ..Item::new(ItemId::PullRequest, name, Show::Styled(lines))
     };
     section(&heading, Tone::Busy, vec![item])
@@ -1337,7 +1321,7 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
     let mut lines = vec![(Plain, one_line(&known.open.title))];
     let closes = known.issue.map(|issue| {
         let text = format!("closes issue #{}", issue.number);
-        (LineKind::Issue, text)
+        (Plain, text)
     });
     if let Some(status) = known.status {
         lines.push(state_line(known, status));
@@ -1610,10 +1594,8 @@ fn asked_items(details: &TaskDetails, names_accounts: bool) -> Vec<Item> {
         ),
         None => (asked::name(details), "what was asked".to_owned()),
     };
-    let issue = details.issue.as_ref();
     let mut items = vec![Item {
         title,
-        number: issue.map(|issue| Numbered::Asked(details.task.id, issue.number)),
         right: details.agent.clone().unwrap_or_default(),
         ..Item::new(
             ItemId::Asked,
@@ -1643,7 +1625,6 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             title: of_run(details, "note of the agent", run),
             about: about_of(signal),
             note: Some(above_note(note, issue)),
-            number: number_of_note(details, issue),
             right: beside_note(issue, ""),
             reason: Some(Reason::Signal(signal.clone())),
             ..Item::new(

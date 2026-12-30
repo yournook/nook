@@ -159,8 +159,8 @@ fn a_card_says_that_the_agent_is_quiet_after_a_minute_until_it_prints_again() {
 
         act(&mut app, 1, 0, false);
         assert!(!shows(&mut app, 59, "quiet", size));
-        assert!(shows(&mut app, 60, "the agent works · quiet 1m", size));
-        assert!(shows(&mut app, 240, "the agent works · quiet 4m", size));
+        assert!(shows(&mut app, 60, "quiet 1m", size));
+        assert!(shows(&mut app, 240, "quiet 4m", size));
 
         app.clock = now() + Duration::from_secs(240);
         let printed = Response::Activity(TaskActivity {

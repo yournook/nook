@@ -202,7 +202,6 @@ impl Engine {
                     stop: stop.map(Box::new),
                     retry_stop,
                     hints: s.kind_hints(&project).await,
-                    disk: s.project_disk_use(&project).await.map(Box::new),
                 }
             }
             Request::ChangeTask {
@@ -312,9 +311,6 @@ impl Engine {
                     tasks: tasks.into_iter().map(TaskReport::from).collect(),
                 }
             }
-            Request::PlanIssues { project, numbers } => Response::IssuesPlanned {
-                issues: s.plan_issues(project, numbers).await?,
-            },
             Request::PlanAgreement { project, number } => {
                 Response::AgreementPlan(Box::new(s.plan_agreement(project, number).await?))
             }

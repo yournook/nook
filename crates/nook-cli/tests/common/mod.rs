@@ -59,14 +59,13 @@ pub fn is_about_the_branch(event: &Event) -> bool {
 }
 
 /// What `nook status <id> --json` printed, but for what the daemon finds out when it likes, so that it
-/// can be another a moment later: what the worktree takes on the disk, and the conflicts with others.
+/// can be another a moment later: the conflicts with others.
 #[track_caller]
 pub fn all_but_what_is_looked_up(printed: &str) -> Value {
     let mut status: Value = serde_json::from_str(printed).expect("the output is JSON");
     let task = status["task"].as_object_mut().expect("it is about a task");
-    for field in ["disk", "conflicts"] {
-        task.remove(field).expect("it has the field, also if null");
-    }
+    task.remove("conflicts")
+        .expect("it has the field, also if null");
     status
 }
 

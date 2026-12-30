@@ -58,8 +58,6 @@ pub(crate) enum LineKind {
     Failure,
     /// It says what waits for the user.
     Waits,
-    /// Nook wrote it, and it names the issue of the task.
-    Issue,
     /// It names a person.
     Author,
     /// It matters less.

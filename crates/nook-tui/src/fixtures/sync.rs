@@ -996,13 +996,7 @@ fn a_click_opens_an_issue_and_the_page_of_the_text() {
 
 #[test]
 fn a_card_says_that_nook_made_its_task_and_what_changed_on_github() {
-    // The card of task 18 has no room for the word, but what is said below the board has.
-    let below = "│ sync #52  Add rate limiting";
-    for (size, label) in [
-        (WIDE, "12 ─ sync #47 ─"),
-        (WIDE, below),
-        (NARROW, "18 ─ sync #52 Add"),
-    ] {
+    for (size, label) in [(WIDE, "12 ─ sync #47 ─"), (NARROW, "18 ─ sync #52 Add")] {
         let mut app = synced(Scheme::Plain, size);
         let shown = screen(&mut app, size);
         assert!(shown.contains(label), "{shown}");

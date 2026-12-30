@@ -26,20 +26,15 @@ A gate that reaches its `timeout` is stopped, and what it found by then does not
 
 ## Gates that have not run
 
-From the moment when the gates begin, the box below the board, the details, and `nook status <id>` name all of them in the order in which they run:
+From the moment when the gates begin, the details and `nook status <id>` name all of them in the order in which they run.
 
-```
-gates  ✓ fmt  ✓ clippy  ⠹ test 1m 20s  · mutants
-```
-
-| In the box | Meaning |
+| In the details | Meaning |
 |---|---|
 | `· mutants` | It has not run yet |
-| `· mutants waits` | It is its turn, but it [waits for another task](#exclusive-gates). The details say for which one |
-| `- mutants did not run` | It will not run in this run, because a gate before it failed the task, or because the run was stopped |
+| `· mutants waits for task 12` | It is its turn, but it [waits for another task](#exclusive-gates) |
+| `- mutants`, `did not run` | It will not run in this run, because a gate before it failed the task, or because the run was stopped |
 
 - **The names are those of the run.** If you change `nook.toml` while the gates run, only a later run has the new ones.
-- **If there is no room in the box,** the gates that passed are left out first, and then those that have not run. `+2 more` says how many are missing.
 
 ## Exclusive gates
 

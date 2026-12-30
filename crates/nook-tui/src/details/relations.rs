@@ -12,23 +12,20 @@ use super::{Details, Item, ItemId, Section, Show, Tone, section};
 use crate::card::{Standing, reason, title};
 use crate::keys::name;
 use crate::motion::Mark;
-use crate::number::Numbered;
 
 /// What `enter` or a click on an item opens.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum LeadsTo {
     Task(TaskId),
-    Issue(Numbered),
     /// A page on GitHub.
     Page(String),
 }
 
 impl Item {
-    /// What the item opens, if it is about another task, an issue without one, or a page.
+    /// What the item opens, if it is about another task or a page.
     pub(crate) fn leads_to(&self) -> Option<LeadsTo> {
         match &self.id {
             ItemId::Related(task) => Some(LeadsTo::Task(*task)),
-            ItemId::Blocker(_) => self.number.clone().map(LeadsTo::Issue),
             _ => self.page.clone().map(LeadsTo::Page),
         }
     }
@@ -51,7 +48,7 @@ impl Details {
         let has_others = |section: &Section| section.items.iter().any(is_other);
         self.sections.retain(|section| !has_others(section));
         let tasks = { task.needs().into_iter() }.filter_map(|id| live.task(id));
-        let blockers = { task.blocked_by.iter() }.filter_map(|it| blocker(task.id, it, key));
+        let blockers = { task.blocked_by.iter() }.filter_map(blocker);
         let depends_on = tasks.map(|other| related(other, now, key)).chain(blockers);
         let needed_by = live
             .tasks()
@@ -129,8 +126,8 @@ fn related(other: &Task, now: Now<'_>, key: &str) -> Item {
 }
 
 /// An issue without a task that blocks the issue of `task`. One with a task is among the
-/// tasks. `key` opens it.
-fn blocker(task: TaskId, blocker: &Blocker, key: &str) -> Option<Item> {
+/// tasks.
+fn blocker(blocker: &Blocker) -> Option<Item> {
     let (mark, tone, state) = match blocker.status {
         BlockerStatus::Task { .. } => return None,
         BlockerStatus::Open => ("·", Tone::Quiet, "open"),
@@ -139,11 +136,10 @@ fn blocker(task: TaskId, blocker: &Blocker, key: &str) -> Option<Item> {
         BlockerStatus::Unreadable { .. } => ("!", Tone::Quiet, "not known"),
     };
     let issue = &blocker.issue;
-    let text = format!("{blocker}\n\nNo task is from this issue. {key} shows what Nook knows.");
+    let text = format!("{blocker}\n\nNo task is from this issue.");
     Some(Item {
         mark: Some((Mark::Still(mark), tone)),
         right: state.to_owned(),
-        number: Some(Numbered::Blocker(task, issue.clone())),
         ..Item::new(
             ItemId::Blocker(issue.clone()),
             format!("issue {issue}"),

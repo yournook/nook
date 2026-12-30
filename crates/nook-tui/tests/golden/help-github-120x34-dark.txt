@@ -9,13 +9,13 @@
           │ The columns            │ PR          Nook pushes a task that passed, and opens one.              │
           │ The projects           │ p           Does so by hand, once you confirm.                          │─── 1d ─╮
           │ Groups of projects     │ O           Opens the PR or issue on GitHub.                            │eature… │
-          │ The line on a card     │ P           Shows it here. Or click its #40.                            │        │
-          │ Gates                  │ review      If it asks for changes, or a check fails, the task needs    │·PR ────╯
-          │ Approve, reject, drop  │             you. f lets the agent fix it, i talks to it.                │
-          │ Talking to the agent   │ c           Runs its failed checks there again.                         │
-          │ Talking to the lead    │ m           Merges it, once you confirm.                                │
-          │ GitHub                 │ X           Only closes it. The task stays.                             │
-          │ Issues                 │ #40         A number of GitHub. Task 18 is one of nook.                 │
+          │ The line on a card     │ review      If it asks for changes, or a check fails, the task needs    │        │
+          │ Gates                  │             you. f lets the agent fix it, i talks to it.                │·PR ────╯
+          │ Approve, reject, drop  │ c           Runs its failed checks there again.                         │
+          │ Talking to the agent   │ m           Merges it, once you confirm.                                │
+          │ Talking to the lead    │ X           Only closes it. The task stays.                             │
+          │ GitHub                 │ #40         A number of GitHub. Task 18 is one of nook.                 │
+          │ Issues                 │                                                                         │
           │ Agents                 │                                                                         │
           │ Keys                   │                                                                         │
           │                        │                                                                         │
@@ -24,49 +24,49 @@
           │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui             │
           │                        │ /pull-requests.md                                                       │
           │                        │                                                                         │
-          │  enter read more   esc close   j k  topic                                                        │ reject ─╮
-          ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯         │
-                     ││          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock            …  │
-                     ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
-                     ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
-                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+          │  enter read more   esc close   j k  topic                                                        │
+          ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+                     │                                         ↓ 1 more
+                     │
+                     │
+                     │
   + add a project    │
   space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- looks
-xvvvvxyyyxzIzzzzzzxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxBrBrrrrBrrrBxjjjxjjjjjjjxxjxjjjjjjxxjxjjjjjjx
-.....................s..................................................................................................
-..uuuuuuuu...........s.iiiiii.........i...bbbbbbb.........b...EEEEE.EEE...............E...nnnnn......................n..
-.....................s.hhhhhhhhhhhhhhhh...aaaaaaaaaaaaaaaaa...DDDDDDDDDDDDDDDDDDDDDDDDD...mmmmmmmmmmmmmmmmmmmmmmmmmmmm..
-kzkzAAAzzzzzzzzzzzzzzsss.i.hh.ssss.hh.ss.ss.b.hh.sssss.hh.ss.HHzIzkkzHzlllzHHHHHHzkkkzHH.ss.n.hh.ssssssssssssssss.hh.ss.
-kzzBrrBzffzzkkzzppzzzss................s.s.................s.HzAAAzAAAAzAAAAAAAAzAAzAAzH.s............................s.
-..........ccxddddxccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccczAzcc........s.
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxchhh.sssss.
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxGGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxcsss.hh.ss.
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc........s.
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc........s.
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxGGGGGGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxchhh.sssss.
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........czggggggzzzzzzzzzzzzzzzzxtxGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxGGGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeexxxxxxxxxxxxxc..........
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxeeeeeeeeeeeeeeeeexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........cxxxxxxxxxxxxxxxxxxxxxxxxtxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxc..........
-..........cxwqqqqqwqqqqwqqqqwxzIIIzzzzzzzxxjxjxxjjjjjxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxcxxxxxxxxFF
-..........ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccxxxxxxxxxF
-.....................sFxxxxxxxxxxFxyyyyyyyyyxyyyyxyyyyyyyxjjjjjjjjjjjjjjjjjjjjjxxxFxyyyyxyyyyxjjjjjjjjjjxxxxxxxxxxxxjxxF
-.....................sFxjjjjjxxoxooooooxxoxooooxxoxooooxxCxCCCCCCCCxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxjxjjjjjjjjxjxjjjjjxxF
-.....................sFxeeeeexeeexxjjjxjjjjxjjjjjjjjxjjxjjjxjjjjjxjjjjjjjjxxjjxjjjjjjjjxjjjxjjjxjjjjjjjjjxjjxjjjjxjjjxxF
-.....................sFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
-..h.hhh.h.hhhhhhh....s..................................................................................................
-xzIIIIIzzzzzzxzIIIIIzzzzzzxzIzzzzzzzzzxzIzzzzzzzzxzIzzzzzzzxzIzzzzzzzzxzIzzzzzzzzzxzIzzzzzzxzIzzzzzxzIzzzzzzxxxxxxxxxxxx
+vttttvwwwvxExxxxxxvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvzpzppppzpppzvjjjvjjjjjjjvvjvjjjjjjvvjvjjjjjjv
+.....................q..................................................................................................
+..ssssssss...........q.iiiiii.........i...bbbbbbb.........b...BBBBB.BBB...............B...mmmmm......................m..
+.....................q.hhhhhhhhhhhhhhhh...aaaaaaaaaaaaaaaaa...AAAAAAAAAAAAAAAAAAAAAAAAA...llllllllllllllllllllllllllll..
+kxkxyyyxxxxxxxxxxxxxxqqq.i.hh.qqqq.hh.qq.qq.b.hh.qqqqq.hh.qq.DDxExkkxDxkkkxDDDDDDxkkkxDD.qq.m.hh.qqqqqqqqqqqqqqqq.hh.qq.
+kxxzppzxffxxkkxxnnxxxqq................q.q.................q.DxyyyxyyyyxyyyyyyyyxyyxyyxD.q............................q.
+..........ccvddddvcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccxyxcc........q.
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvchhh.qqqqq.
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvCCvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvCvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvcqqq.hh.qq.
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvCvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc........q.
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvCCCCCCvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc........q.
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvchhh.qqqqq.
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvCvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvCvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvCvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cxggggggxxxxxxxxxxxxxxxxvrvCCCvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrveeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeevvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrveeeeeeeeeeeeeeeeevvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvuooooouoooouoooouvxEEExxxxxxxvvjvjvvjjjjjvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..........
+.....................q.........................................h.h.hhhh.................................................
+.....................q..................................................................................................
+.....................q..................................................................................................
+.....................q..................................................................................................
+..h.hhh.h.hhhhhhh....q..................................................................................................
+vxEEEEExxxxxxvxEEEEExxxxxxvxExxxxxxxxxvxExxxxxxxxvxExxxxxxxvxExxxxxxxxvxExxxxxxxxxvxExxxxxxvxExxxxxvxExxxxxxvvvvvvvvvvvv
 
 a blue
 b blue bold
@@ -79,27 +79,23 @@ h dim
 i dim bold
 j dim on panel
 k dim on surface
-l dim on surface underlined
-m green
-n green bold
-o green on panel
-p green on surface
-q ink on blue bold
-r ink on yellow bold
-s line
-t line on panel
-u mauve bold
-v mauve on panel bold
-w on blue
-x on panel
-y on panel bold
-z on surface
-A on surface bold
-B on yellow
-C red on panel
-D yellow
-E yellow bold
-F yellow on panel
-G yellow on panel bold
-H yellow on surface
-I yellow on surface bold
+l green
+m green bold
+n green on surface
+o ink on blue bold
+p ink on yellow bold
+q line
+r line on panel
+s mauve bold
+t mauve on panel bold
+u on blue
+v on panel
+w on panel bold
+x on surface
+y on surface bold
+z on yellow
+A yellow
+B yellow bold
+C yellow on panel bold
+D yellow on surface
+E yellow on surface bold

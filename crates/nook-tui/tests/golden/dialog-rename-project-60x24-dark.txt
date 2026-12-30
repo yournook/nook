@@ -1,23 +1,23 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
                      │
   Projects           │limiting… every check passed, bu… 12m
-  ╭─ Project app ──────────────────────────────────── ✕ ─╮m
+                     │ API cli… every check passed, bu… 50m
+▌ ╭─ Project app ──────────────────────────────────── ✕ ─╮h
 ▌ │ name     app                                         │h
-▌ │ folder   /code/app                                   │h
-  │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, │m
- ●│          1 not fully measured, the oldest 3h ago     │h
-  │                                                      │
-  │ group    no group                                    │s
-  │ A project is in one group at most. Its board shows   │m
+  │ folder   /code/app                                   │m
+ ●│                                                      │h
+  │ group    no group                                    │
+  │ A project is in one group at most. Its board shows   │s
   │ the tasks of its projects together.                  │m
   │                                                      │m
-  │ the lead may, without being asked                    │
-  │ issues        …                                      │m
-  │ needs you     …                                      │
-  │               never merges, approves, or drops       │h
-  │                                                      │d
-  │  enter save   esc cancel   tab  group                │
+  │ the lead may, without being asked                    │m
+  │ issues        …                                      │
+  │ needs you     …                                      │m
+  │               never merges, approves, or drops       │
+  │                                                      │h
+  │  enter save   esc cancel   tab  group                │d
   ╰──────────────────────────────────────────────────────╯
+                     │
                      │
                      │
   + add a project    │
@@ -26,23 +26,23 @@
 kiiiiklllkkkkkkohohhhhohhhokfffkfffffffkkfkffffffkkfkffffffk
 kkkkkkkkkkkkkkkkkkkkkp......................................
 kkiiiiiiiikkkkkkkkkkkpbbbbbbbbb.ccccc.ccccc.ccccccc.ccc.aaa.
-kkddkeeeeeeekeeekddddddddddddddddddddddddddddddddddddmnmdda.
+kkkkkkkkkkkkkkkkkkkkkp.bbb.bbbb.ccccc.ccccc.ccccccc.ccc.aaa.
+qmddkeeeeeeekeeekddddddddddddddddddddddddddddddddddddmnmdda.
 qmdkkkkkkkkkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkda.
-qmdkffffffkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
-kkdkffffkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
+kkdkffffffkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
 kpdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
-kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd..
-kkdkkkkkkkkkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkda.
+kkdkkkkkkkkkmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkd..
 kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
 kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
 kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
-kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd..
-kkdkkkkkkkkkkkkkkkfkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
+kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
 kkdkkkkkkkkkkkkkkkfkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd..
-kkdkkkkkkkkkkkkkkkfffffkfffffffkfffffffffkffkfffffkkkkkkkda.
+kkdkkkkkkkkkkkkkkkfkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
+kkdkkkkkkkkkkkkkkkfffffkfffffffkfffffffffkffkfffffkkkkkkkd..
 kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
-kkdkjgggggjggggjkmqqqmmmmmmmmkkfffkkfffffkkkkkkkkkkkkkkkkd..
+kkdkjgggggjggggjkmqqqmmmmmmmmkkfffkkfffffkkkkkkkkkkkkkkkkda.
 kkdddddddddddddddddddddddddddddddddddddddddddddddddddddddd..
+kkkkkkkkkkkkkkkkkkkkkp......................................
 kkkkkkkkkkkkkkkkkkkkkp......................................
 kkkkkkkkkkkkkkkkkkkkkp......................................
 kkfkfffkfkfffffffkkkkp......................................

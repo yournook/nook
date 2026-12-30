@@ -23,10 +23,10 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   m merge   i talk…   X close PR   D drop   t resume
 --- looks
-.dddd.ddd..d.dddd...................d.dddd.ddd..ddd.ddddddd..d.dddddd..d.dddddd.
-.aa.a..aaaaaa.aaaaaaaa.aaaaa.aaaaaaaaa.aaaaaaaaaaaaaaaa.dddd.dd.d.dd.a.a.a.a.aa.
-.a.........d.........d.d.ddd.d....................................d.dddddd.dd.a.
-.aaa.aaaaa.cccc.ccccccc.ccca.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.a.aaa.
+.cccc.ccc..c.cccc...................c.cccc.ccc..ccc.ccccccc..c.cccccc..c.cccccc.
+.aa.a..aaaaaa.aaaaaaaa.aaaaa.aaaaaaaaa.aaaaaaaaaaaaaaaa.cccc.cc.c.cc.a.a.a.a.aa.
+.a.........c.........c.c.ccc.c....................................c.cccccc.cc.a.
+.aaa.aaaaa.aaaa.aaaaaaa.aaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.a.aaa.
 .aa.aaa.aaa.aaa.aaaaaa.aa.aaa.aaaaaa.........................................aa.
 .aa..........................................................................aa.
 .aa..........................................................................aa.
@@ -38,18 +38,17 @@
 .aa..........................................................................aa.
 .aa..........................................................................aa.
 .aa..........................................................................aa.
-.aa.aaa.....ebbbbbbe.........................................................aa.
+.aa.aaa.....dbbbbbbd.........................................................aa.
 .aa..........................................................................aa.
 .aa..........................................................................aa.
-.aa.ebbbbbebbbbbe..aaa..........d.d.ddddddd.ddd..............................aa.
+.aa.dbbbbbdbbbbbd..aaa..........c.c.ccccccc.ccc..............................aa.
 .aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
 .a............................................................................a.
-.a..aaaaa........a.........aaa........a.........a........a...........d.d.dddd.a.
+.a..aaaaa........a.........aaa........a.........a........a...........c.c.cccc.a.
 .aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
-..ddddd.dddd...ddddd.dddd...d.ddddd...d.ddddd...d.ddddd.dd...d.dddd...d.dddddd..
+..ccccc.cccc...ccccc.cccc...c.ccccc...c.ccccc...c.ccccc.cc...c.cccc...c.cccccc..
 
 a bold
 b bold | reversed
-c bold | underlined
-d dim
-e reversed
+c dim
+d reversed

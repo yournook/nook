@@ -25,27 +25,27 @@
 --- looks
 obbbbommoeeeeeoeomocccoooooooooooooqaqaaaaqaaaqommmommmmmmmoomommmmmmoomommmmmmo
 .xx.xxxxxxxxxx.xx.xxxxxx.xxxxxx.xxxxxx.xxxx.xxxxxxx.xx.xxxx.xxxxx.xxxx.xxx.xxxxx
-.zz.A.AA.A..AAA.AAAA.AAAAAAAA.AA.AAA.AAAAA.AAAAAAAA.zz.iiii.ii.i.iii.zvEvzvwvzz.
-pz.k.kkkkk.n.x.xxxxx.n.A.AAA.n.i.ii...........iiiiiii.iiii.iii.iiii.iiii.iiii.zp
-.ztCtCCCCCCCCCttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttz.
-.zzz.AAAA.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.
-.zz.ggggg..gggg.gggggg.......................................................zz.
-.zz...yyy.............................................................iiiiii.zz.
-.zz.AAAA.AA..zznnnnnnnn..i.ii.i..............................................zz.
-.zzvDvEEEEEEEEEvEEEEvEEEEEEEvvjjjjjvjjjvjjjjjjjjvjjvjjjjjjvvvvvvvvvvvvvvvvvvvzz.
-.zzvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvzz.
-.zz.z.AAAAAAAAA.AAAA.AAAAAAA..iiiii.iii.iii.iiiiiii..........................zz.
-.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.i.ii.iiii.zzz.
-.znn.ggggggggggggggggg.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnz.
-.znsBBBBBBBBBsBBBBsBBBBBBBBsBBBBBsBBBsBBBBBBBBsBBsBBBBBBsssssssssssssssssssssnz.
-.znAllllllrllrllllllrllllllllrllrlrlllllllrlllllllrllllllllrlllrlllllllrlllr.nz.
-.zn.lrlllllllrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.nz.
-.zn..........................................................................nz.
-.zn..........................................................................nz.
-.znn.iiii.z.hhhhhhhhh.hhhh.hhhhhhh........................nnnnnnn.iii.ii.ii.nnz.
-.z............................................................................z.
-.zttuuuuttCttttttttttCtttttttttvEEEEEvvvvvvtvEvvvvvvvtvEEEvvvvvvtvEvvvvvvtttttz.
-.zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.
+.yy.z.zz.z..zzz.zzzz.zzzzzzzz.zz.zzz.zzzzz.zzzzzzzz.yy.iiii.ii.i.iii.yvDvyvwvyy.
+py.k.kkkkk.n.x.xxxxx.n.z.zzz.n.i.ii...........iiiiiii.iiii.iii.iiii.iiii.iiii.yp
+.ytBtBBBBBBBBBtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttty.
+.yyy.zzzz.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
+.yy.ggggg..gggg.gggggg.......................................................yy.
+.yy...................................................................iiiiii.yy.
+.yy.zzzz.zz..yynnnnnnnn..i.ii.i..............................................yy.
+.yyvCvDDDDDDDDDvDDDDvDDDDDDDvvjjjjjvjjjvjjjjjjjjvjjvjjjjjjvvvvvvvvvvvvvvvvvvvyy.
+.yyvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvyy.
+.yy.y.zzzzzzzzz.zzzz.zzzzzzz..iiiii.iii.iii.iiiiiii..........................yy.
+.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.i.ii.iiii.yyy.
+.ynn.ggggggggggggggggg.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnny.
+.ynsAAAAAAAAAsAAAAsAAAAAAAAsAAAAAsAAAsAAAAAAAAsAAsAAAAAAsssssssssssssssssssssny.
+.ynzllllllrllrllllllrllllllllrllrlrlllllllrlllllllrllllllllrlllrlllllllrlllr.ny.
+.yn.lrlllllllrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.ny.
+.yn..........................................................................ny.
+.yn..........................................................................ny.
+.ynn.iiii.y.hhhhhhhhh.hhhh.hhhhhhh........................nnnnnnn.iii.ii.ii.nny.
+.y............................................................................y.
+.yttuuuuttBttttttttttBtttttttttvDDDDDvvvvvvtvDvvvvvvvtvDDDvvvvvvtvDvvvvvvttttty.
+.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.
 opfffffpddddpopfffffpddddpopfpdddddddpopfpddddddpopfpdddddpopfpddddddpoooooooooo
 
 a #191927 on #6b635b bold
@@ -72,10 +72,9 @@ u on panel bold
 v on surface
 w on surface bold
 x red bold
-y underlined
-z yellow
-A yellow bold
-B yellow on note bold
-C yellow on panel bold
-D yellow on surface
-E yellow on surface bold
+y yellow
+z yellow bold
+A yellow on note bold
+B yellow on panel bold
+C yellow on surface
+D yellow on surface bold

@@ -2,10 +2,7 @@
 
 This page says how the terminal UI of Nook is meant to look, so that every screen is built from the same parts. [terminal-ui.md](terminal-ui.md) says how to use what is built.
 
-> [!NOTE]
-> The pictures show Nook with made-up tasks. A test draws them, see [A screen that is not here](#a-screen-that-is-not-here).
-
-Where a picture and the text differ, the text is right. If the text of an issue is newer than this page, change this page with it.
+If the text of an issue is newer than this page, change this page with it.
 
 ## Principles
 
@@ -22,7 +19,7 @@ Nook paints every cell, also the background, so the theme or the transparency of
 | Name | Dark | Light | Used for |
 |---|---|---|---|
 | `ground` | `#1e1e2e` | `#eff1f5` | The background of the board and of an open task |
-| `panel` | `#181825` | `#e6e9ef` | The first and the last row, the status row, the box under the board, dialogs, a list that lies over the board |
+| `panel` | `#181825` | `#e6e9ef` | The first and the last row, the status row, dialogs, a list that lies over the board |
 | `surface` | `#313244` | `#ccd0da` | What is chosen or under the pointer, buttons, text fields |
 | `hover` | `#45475a` | `#bcc0cc` | A button under the pointer |
 | `text` | `#cdd6f4` | `#3c3f58` | Text |
@@ -76,7 +73,7 @@ The steps `agent`, `gates`, `you`, and `PR` take the same marks: `✓` green, `�
 - The mark of what Nook runs goes through `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏`, 100 ms each, so it goes around once a second. Each is one cell wide. This page writes `⠹` for all of them.
 - It follows from the time alone, so all marks on the screen are the same and turn together. Its color does not change, and nothing blinks: that looks like a warning.
 - What Nook does not run stands still: `▸` is the mark of a check that GitHub runs. It is also that of the number of working tasks of a project, which is not the mark of a task.
-- A gate that waits for the one of another task is `·` in `dim` and has no time, because it does not run yet. If `mutants waits for task 19` does not fit on a card, the name of the gate is cut first: `mut… waits for task 19`. The box below says only `· mutants waits`.
+- A gate that waits for the one of another task is `·` in `dim` and has no time, because it does not run yet. If `mutants waits for task 19` does not fit on a card, the name of the gate is cut first: `mut… waits for task 19`.
 - A gate that has not run yet is `· mutants`, and one that will not run in this run is `- mutants` with `did not run`. Both are `dim`, the mark and the name.
 - With the motion turned off, `▸` takes the place of the mark that turns.
 
@@ -139,10 +136,6 @@ A chosen row of a list has the background `surface` over its whole width. In the
 
 ## The board
 
-![The board in dark colors, with four columns, the projects at the left, and the chosen task below](images/terminal-ui/board-dark.png)
-
-![The same board in light colors](images/terminal-ui/board-light.png)
-
 - **Columns.** From 100 columns on, there are four. They take 20%, 26%, 32%, and 22% of the width. If nothing is queued, that column folds to 11 cells, and the others take 29%, 45%, and 26% of the rest.
 - **The room of Ready.** The user looks at Ready to see which pull requests can be merged, so it is at least 33 cells wide where the others can give it the room. Its cards then show the steps with a number of three digits, `✓PR #213`. The cells that its share lacks come from Needs you first, which keeps 28 so that its cards still show their steps. Then they come from Working, which keeps 20 so that `the agent works` still fits. In 120 columns with a queue, that leaves 31 cells for Ready, and its cards say `PR #214 ▸ waits for GitHub`. What a rule of GitHub still asks for is then cut, `PR #215 ✓ checks passed, …`, and the step `·PR` in `yellow` says that it cannot be merged yet. That a branch has commits that Nook did not push comes before the checks, so that it is not cut, `PR #217 has other commits…`.
 - **Columns do not jump.** The widths depend on the width of the terminal and on whether a task is queued, and on nothing else. An empty Needs you keeps its room, because a task that begins to need the user must not move the other columns.
@@ -183,37 +176,25 @@ A chosen row of a list has the background `surface` over its whole width. In the
   ╰ ✓agent ✓gates ✓you ✓PR #213 ──╯
   ```
 
-- **A number that can be clicked.** The number of a pull request or an issue that Nook writes is underlined, together with the word before it: `PR #213`, `issue #176`. It keeps the color of the text around it, and is bold under the pointer. The underline also shows without color. This is the same on every screen. A number in a text of an agent or a person is not underlined.
 - **Border of a card.** `line`, or `red` for Failed and Error. The chosen card has a thick border in the color of its state and the background `surface`.
 - **More tasks than fit.** `↓ 3 more` is below the last card and `↑2` in the heading, in `dim`.
-- **The box below.** Six rows with the background `panel` and a border in the color of the state. If the task needs the user, the upper line ends with `then` in bold and the keys of what goes on, which are bold `yellow`. The first two rows begin with `look at` in bold `yellow`, before the reasons, each with `●` or `○`, its name in bold, and what it is about in `dim`. Otherwise they say how the task is. Then the gates, with the number of commits and files at the right, and then the issue and the prompt. The gate that runs has the mark that turns and how long it has been running: `✓ format  ✓ lint  ⠹ test 1m 20s  · mutants`. Without room for all gates, those that passed are left out first, then those that have not run, and `+2 more` counts them.
 - **No task.** One bold line in the middle says so, with the button `n new task` below it.
 
-Below 100 columns the board is one list, with Needs you first, then Working, Queued, and Ready:
-
-![The board in 80 columns, as one list with a heading for each group](images/terminal-ui/board-80-columns.png)
+Below 100 columns the board is one list, with Needs you first, then Working, Queued, and Ready.
 
 A row has the mark, the number, the issue, the title, the reason, and the age. The issue is `#176` without the word, with a `─` in `line` before it: `⠹ 4 ─ #176 Fix the crash`. It takes its room from the title of its own row, and is left out if fewer than 8 cells would remain for the title.
 
 ### Projects
 
-![The list of projects has the keys, and the board beside it is faded](images/terminal-ui/projects.png)
-
 - The list is 22 cells wide, with a rule at its right edge. From 118 columns on it is always there. Below that it lies over the board:
-
-![The list of projects over the board in 80 columns](images/terminal-ui/projects-80-columns.png)
 
 - Each project has two rows and one empty row after them: its number and name, and then the numbers of its tasks, each in the color of its mark. `?` and its number are bold on the background `yellow`, or reversed without color. A bold `yellow` `●` is in front of the number of a project in which a task began to need you since its board was last open.
 - After the name, a bold `yellow` `■` marks a stopped project, and a bold `yellow` `□` one whose automatic retries are stopped. A project can have both.
 - The rule is `yellow` while the list has the keys, and `line` otherwise. The chosen card then has a thin border and no background.
 
-![The dialog that adds a project, with a field to find it and the repositories below](images/terminal-ui/add-a-project.png)
-
 ### Groups
 
 A group is a heading in the list, and its projects are indented under it by three cells. [Groups of projects](terminal-ui/groups.md) says how they work.
-
-![The board of a group, with its two projects under it in the list and the project on each card](images/terminal-ui/group-board.png)
 
 In 80 columns, with the group folded:
 
@@ -235,13 +216,7 @@ In 80 columns, with the group folded:
 - The first row says `group of 2` in `dim` after the name of the group. The title of a dialog names the project after `·`: `Drop task 18 · app?`.
 - Without a group, the list looks as it does without this feature.
 
-The dialog of a project says [what its worktrees take on the disk](terminal-ui/disk.md) below the folder. The row and an empty one below it are there before the daemon answers, so that nothing moves. A narrow dialog can need a third row for the age. The list of projects and the board do not say it, because it is no reason to act on a task.
-
 ## An open task
-
-![The details of a task in dark colors: the list at the left, a diff at the right, and the actions below](images/terminal-ui/task-details-dark.png)
-
-![The same details in light colors](images/terminal-ui/task-details-light.png)
 
 - **Place.** It leaves four columns and two rows of the board free on each side, or one column and one row below 100 columns. The thick border has the color of the state. The top line has the place among the tasks that need you (`1 of 6`) and the title, and at the right the number, the age, `?`, and `✕`.
 - **Steps.** The first row has the steps with ` ─ ` between them, and at the right, in `dim`, what comes next: `approve goes on, talk goes back`.
@@ -257,67 +232,39 @@ The dialog of a project says [what its worktrees take on the disk](terminal-ui/d
 - **Log.** Text in `text`, and lines that report a failure in `red`. What was found with `/` is `ink` on `yellow`.
 - **Actions.** From 26 rows inside the frame on, a row of filled buttons is above the last one: `Approve all 6`, `Reject`, `Talk to the agent`, `Open on GitHub`, and in other states `Fix`, `Resume`, `Retry`, `Open a pull request`, `Merge`, or `Stop`. With fewer rows, they are small buttons in the last row.
 
-A failed task looks the same in `red`:
+A failed task looks the same in `red`.
 
-![The details of a failed task, with the buttons to fix it and to talk to the agent](images/terminal-ui/failed-task.png)
+A pull request is an item of the list. Names are `mauve`, and a request for changes is `yellow`.
 
-A pull request is an item of the list. Names are `mauve`, and a request for changes is `yellow`:
-
-![The details of a task whose pull request needs changes, with the comments of the review](images/terminal-ui/pull-request-details.png)
-
-Below 100 columns, the list is above the text and has nine rows:
-
-![The details of a task in 80 columns, with the list above the diff](images/terminal-ui/task-details-80-columns.png)
+Below 100 columns, the list is above the text and has nine rows.
 
 ## The conversation
-
-![The terminal of the agent at the left with a thick border, and its changes at the right](images/terminal-ui/talk-to-the-agent.png)
 
 - The terminal of the agent takes 52% of the width, and the changes take the rest. Below 100 columns only one of them is shown, and `d` switches.
 - **Status.** The row below the steps says where the conversation stands: `⠹ working` in `mauve`, `? undecided` in `yellow`, or `✓ decided` in `green`, and the number of changed files. At its right is the button for the next step: `it is decided`, and then `end talk, run gates`. While the keys go to the agent, its key is `ctrl+g a` or `ctrl+g f`.
 - **After the end.** The frame has the color of the state, and the status row says what that of the details says. What the agent printed last stays.
 - While the keys go to the agent, its border is thick and `mauve`, and the last row shows only how to stop typing and how to end the conversation: `type /exit end talk, run gates`. At its right is `other keys go to the agent`, or `keys go to the agent` below 100 columns. Otherwise its border is thin and `line`, and that of the changes is `blue`.
-- What the agent draws keeps its own colors. The pictures have a simple conversation in its place.
-
-![The terminal of the agent in 80 columns](images/terminal-ui/talk-to-the-agent-80-columns.png)
+- What the agent draws keeps its own colors.
 
 ## Dialogs
 
 A dialog is in the middle of the screen, at most 76 cells wide, with the background `panel`. The border and the title have the color of its main button. `✕` is at the right of the top line. The last row has the main button with `enter`, then `esc cancel`, and then hints in `dim`. The row above them is for an error, in bold `red`. A text field has the background `surface`. While the daemon is asked, the last row says so instead, and an answer that refuses is the error.
 
-Approve. The signals are listed, and the ones that were not looked at are `yellow`:
+Approve. The signals are listed, and the ones that were not looked at are `yellow`.
 
-![The dialog that approves a task and lists its five reasons](images/terminal-ui/approve.png)
-
-Reject:
-
-![The dialog that rejects a task and asks what is wrong](images/terminal-ui/reject.png)
-
-Start a task, written by hand or from an issue on GitHub. The chosen tab and the chosen agent are `ink` on `blue`:
-
-![The dialog for a new task, with its prompt, the agent, and a choice to talk first](images/terminal-ui/new-task.png)
-
-![The open issues of the repository in the dialog for a new task](images/terminal-ui/new-task-from-an-issue.png)
+Start a task, written by hand or from an issue on GitHub. The chosen tab and the chosen agent are `ink` on `blue`.
 
 Below the agents are the branch and the scope, each a field of one row with its name before it and a hint in `dim` while it is empty. The row with the keys has its name in bold `yellow`.
 
-Fix what is wrong. Each fault is in bold `text`, with up to three lines about it in `dim`. Below are what the agent gets and what happens then, in `text`, and in `yellow` how many comments were left out. The last row also has the other ways to go on as small buttons:
-
-![The dialog that fixes a pull request, with a conflict and a failed check](images/terminal-ui/fix.png)
+Fix what is wrong. Each fault is in bold `text`, with up to three lines about it in `dim`. Below are what the agent gets and what happens then, in `text`, and in `yellow` how many comments were left out. The last row also has the other ways to go on as small buttons.
 
 `e` takes the lines about the faults away and shows the prompt and the agents, as for a new task. If something else went wrong in the meantime, a row in bold `yellow` says that the text is from before.
 
-Resume or retry a task: like a new task, in `blue`, with a field for what to add. Above the field, it says in `text` that the changes are kept, whether the conversation goes on, and what the agent is told, and in `dim` what an empty field does. A retry has the agents below the field, and a resume the name of the one that has the conversation:
+Resume or retry a task: like a new task, in `blue`, with a field for what to add. Above the field, it says in `text` that the changes are kept, whether the conversation goes on, and what the agent is told, and in `dim` what an empty field does. A retry has the agents below the field, and a resume the name of the one that has the conversation.
 
-![The dialog that resumes a task: the changes are kept, the conversation goes on, and what the agent is told](images/terminal-ui/resume.png)
-
-The dialog of a resume opens before Nook knows whether it is possible. Its rows are kept free, so that nothing moves once the answer is there, and until then its main button is `dim`. If only a retry is possible, it becomes the dialog of one, with the reason above in bold `yellow`:
-
-![The dialog of a task that cannot be resumed: the reason, and a retry in a new conversation](images/terminal-ui/resume-gone.png)
+The dialog of a resume opens before Nook knows whether it is possible. Its rows are kept free, so that nothing moves once the answer is there, and until then its main button is `dim`. If only a retry is possible, it becomes the dialog of one, with the reason above in bold `yellow`.
 
 Change what a task is asked, or add to the next run that Nook starts by itself: like a retry, in `blue`, with only the field. The title and the main button say what it is for. Above the field, it says in `text` what happens with the text, and in `dim` what holds only sometimes: that an empty field is fine for a conversation, or that the text goes with another run that you start first. If the task has gone on meanwhile, that is said there instead, and what was written stays in the field.
-
-![The dialog that adds a text to the next automatic retry](images/terminal-ui/prompt-add.png)
 
 Check it again: `blue`. Stop it, cancel it, remove its worktree, or keep it from resuming after a usage limit: `red`. These four have no field. They say in `text` what happens and in `dim` what is refused.
 
@@ -337,28 +284,7 @@ The usage of the agents, at most 56 cells wide, in `blue`. Each kind that is use
 
 If a later try failed, the numbers stay with their own age at the top. After an empty row, `last try failed 1m ago` is below them in bold `red`, with the reason in `text`. While an agent is asked again, `asking…` follows the age.
 
-Open a pull request:
-
-![The dialog that shows what is pushed and what Nook writes into the pull request](images/terminal-ui/pull-request.png)
-
 Merge a pull request: `green`. The title of the pull request is above rows for the branch, the commit, the checks, and the review. The ways of merging are in a row like the agents of a new task, only if the repository allows more than one. Close a pull request: `red`, with a field of one row for the reason.
-
-Show a pull request or an issue, in `blue`. It only shows something, so its last row has `enter open on GitHub` and `esc close`. It is as high as its text, leaves three rows of the screen free, and scrolls if the text is longer. The text of a pull request is that of the details. The address is `blue` and underlined, like a link:
-
-```text
-╭─ issue #52 ────────────────────────────────────────────────────────── ✕ ─╮
-│ Login has no rate limit                                                  │
-│ Nook recorded this text when the task started. It can be old.            │
-│                                                                          │
-│ An attacker can try passwords as fast as the server answers.             │
-│                                                                          │
-│ https://github.com/yournook/app/issues/52                                │
-│                                                                          │
-│  enter open on GitHub   esc close                                        │
-╰──────────────────────────────────────────────────────────────────────────╯
-```
-
-It can be over another dialog, which stays as it is behind it.
 
 The issues that wait for a person are a list in `blue`, with the numbers in bold `yellow`. Below the list is why the chosen one waits, in `dim`. The text of an issue is in `green`, because its main button agrees. That button has `a`, not `enter`, so that a second `enter` does not agree to a text that nobody read. It is `dim` on `surface` until the end of the text was on the screen. Each line of the text has `│` at its left, so that it cannot look like what Nook says. What changed since an earlier agreement is above it, in the colors of a diff:
 
@@ -383,15 +309,9 @@ The issues that wait for a person are a list in `blue`, with the numbers in bold
 ╰──────────────────────────────────────────────────────────────────────────╯
 ```
 
-Drop a task:
-
-![The dialog that drops a task, says what is kept, and takes a note](images/terminal-ui/drop.png)
-
 ## What you can do here
 
 `space` opens a list of everything that can be done on the screen, at the bottom left, with a `yellow` border on `panel`. The headings are bold `blue`, the keys bold `yellow`, and what only moves is `dim`. The entry that `enter` takes has the background of a chosen row. Below 100 columns there are two columns.
-
-![The list of the keys of the board, in three columns](images/terminal-ui/keys.png)
 
 ## Help
 
@@ -399,21 +319,10 @@ Drop a task:
 
 Every mark and every key of the list above has a place in a topic, and all of a topic fits into 80 columns and 24 rows.
 
-![The help, with the topic about the line on a card](images/terminal-ui/help.png)
-
 ## Closed tasks
 
 `v` opens the list of merged and dropped tasks in a frame like that of an open task, in `blue`.
 
-![The list of closed tasks](images/terminal-ui/closed-tasks.png)
-
 ## A screen that is not here
 
-Build it from the parts above, and add it to this page with a picture. The pictures come from `crates/nook-tui/src/picture.rs`. After a change of a screen, make them again:
-
-```sh
-cargo test -p nook-tui write_pictures -- --ignored
-rsvg-convert -w 2232 target/pictures/board-120-dark.svg -o docs/images/terminal-ui/board-dark.png
-```
-
-A picture of 80 columns is 1512 pixels wide.
+Build it from the parts above, and add it to this page.

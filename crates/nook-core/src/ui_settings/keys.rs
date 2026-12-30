@@ -149,7 +149,6 @@ actions! {
     TalkToGroup "talk_to_group" ["i g"], &[Board], "talk to the lead of the group";
     Asked "asked" ["o"], TASK, "what the task was asked";
     Page "page" ["O"], TASK, "open the pull request or the issue on GitHub";
-    Number "number" ["P"], TASK, "show the pull request or the issue";
     IssueFromNote "issue_from_note" ["I"], TASK, "open an issue from the note";
     Behind "behind" ["B"], TASK, "plan what is stuck behind the task";
     Approve "approve" ["a"], RESULT, "approve";

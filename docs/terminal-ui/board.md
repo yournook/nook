@@ -9,34 +9,15 @@ The tasks are in four groups.
 | Needs you | Nothing moves until you decide or answer: Needs review, Failed or Error if Nook does not start it again by itself, Passed with a [pull request](pull-requests.md) that needs you or with [new changes in a task that it needs](../task-model.md#when-an-earlier-task-changes), a conversation in which the agent [waits for you](#whose-turn-it-is), or a task [behind one that you gave up, behind some that conflict, or behind an issue that is not planned](#a-task-that-waits-for-others) | Needs review, the conversations, the pull requests, and the tasks behind others, then Failed, then Error, each with the newest first |
 | Ready | Passed, and nothing is wrong with its pull request | The newest first |
 
-From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. If there are enough rows, [a box below them](#the-box-below-the-cards) shows why the chosen task needs you and what helps, or else how it is, its gates, how many commits and files it has, and its prompt. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](closed-tasks.md).
+From 100 columns on, the groups are columns. From 118 columns on, the list of projects is beside them. In a narrower terminal they are one list, with the tasks that need you at the top. A task that was merged, cleaned, or dropped is not on the board. The first row counts it as closed, and `v` [lists it](closed-tasks.md).
 
 If the project is [stopped](projects.md#stopping), the second row says so after `■`, with the reason and the keys that start it again. If its [automatic retries are stopped](stopped-retries.md), a row says so after `□` in the same way, below the other one if both are true. Otherwise, if Nook reads [the issues with a label](issues.md#tasks-from-a-label), the row says when it did so last, or why it could not, and how many of them [wait for you](issues.md#the-issues-that-wait-for-you).
-
-### The box below the cards
-
-```text
-╭─ task 18  Add rate limiting to the login endpoint ───────────────── then  a approve  r reject ─╮
-│ look at  ○ protected file changed docs/spec/auth.md:20                                         │
-│          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock            …  │
-│ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
-│ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
-╰────────────────────────────────────────────────────────────────────────────────────────────────╯
-```
-
-If the chosen task needs you, the box says the same as [its details](details.md#why-a-task-needs-you), in short:
-
-- **`look at` has the reasons.** `●` marks one that you have not looked at in the details, and `○` one that you have. `…` at the end means that there are more. If somebody asked for changes, the reason is what the review says.
-- **`then` has what goes on,** the best first, with its keys, which you can click. What you do outside of Nook is a sentence and has no key. [What else you can do](actions.md#what-helps-first) is in the last row and behind `space`.
-- **What does not fit** after `then` is left out from the end and never cut. The title gives way first. If there is no room for the first one, `then` is not there. The details have all of it.
-
-A task that needs nobody has neither, and the box says how it is. The box also says that until the daemon has answered what helps. Until then, the last row and `space` leave out the keys that could be refused. In the list, which has no box, they come once you have stayed on a task for a moment. If the daemon cannot say what helps, they are what the state of the task allows.
 
 ### A task that waits for others
 
 A task that was started with `nook run --after 12 --after 13` waits until the tasks 12 and 13 have passed or are merged. A task from a label also waits for [the issues that block its issue](issues.md#issues-that-block-each-other).
 
-Its card says what it waits for, such as `after task 12`. If that does not go on by itself, the card says so first: `task 12 failed · after task 13`. `task 12` is always a task of Nook, and `#12` an issue or a pull request. The box below the board and the details say the same with the state of each task, such as `waits for task 12 (failed), task 13 (running)`.
+Its card says what it waits for, such as `after task 12`. If that does not go on by itself, the card says so first: `task 12 failed · after task 13`. `task 12` is always a task of Nook, and `#12` an issue or a pull request. The details say the same with the state of each task, such as `waits for task 12 (failed), task 13 (running)`.
 
 The card of a task that holds others back says how many: `2 wait for this`. In the list, that is `2 wait` after the reason. It counts only the tasks that wait for it directly.
 
@@ -62,7 +43,7 @@ A card shows the mark and the number of the task, how long it has been in its st
 
 For a task [from an issue](issues.md), the issue follows the number of the task: `4 ─ issue #176`. A narrow card and the list show only `4 ─ #176`. A pull request is always written `PR #191`, so `#176` alone is the issue. A very narrow card leaves out the age before the issue.
 
-If Nook made the task because of [the label of the issue](issues.md#tasks-from-a-label), the word is `sync`, as in `4 ─ sync #176`. The list shows it too, and so does the box below the board, also if the card has no room for it. If the issue has changed since the task started, the card says what is different: `issue: closed`, `not planned`, `gone`, `new text`, `other blockers`, or `no label`. The details say more about it.
+If Nook made the task because of [the label of the issue](issues.md#tasks-from-a-label), the word is `sync`, as in `4 ─ sync #176`. The list shows it too. If the issue has changed since the task started, the card says what is different: `issue: closed`, `not planned`, `gone`, `new text`, `other blockers`, or `no label`. The details say more about it.
 
 If somebody added commits to the branch of a task that has stopped, its card says so before the reason: `2 commits by you · the check "test" was interrupted by the user`. The reason is about the older commit, so it is what a narrow card cuts off. `c` [runs the gates on them](by-hand.md).
 
@@ -141,7 +122,7 @@ If the agent of a conversation waits for you, the task moves to Needs you with t
 
 The mark of what Nook runs now goes through `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏` once a second: that of a working task, of its step, of its gate, and of an agent that works in a conversation. All of them turn at the same time.
 
-- **It does not say that something moves on.** The mark also turns while an agent or a gate hangs. [How long it is quiet](#quiet-or-waiting-for-you) can tell. Beside the gate that runs is how long it has been running, such as `⠹ test 1m 20s`, in the details and in the box below the board. On a file system that does not record when a file was created, the time is missing.
+- **It does not say that something moves on.** The mark also turns while an agent or a gate hangs. [How long it is quiet](#quiet-or-waiting-for-you) can tell. Beside the gate that runs is how long it has been running, such as `⠹ test 1m 20s`, in the details. On a file system that does not record when a file was created, the time is missing.
 - **What does not turn.** `▸` stands for a check of a pull request that runs, because GitHub runs it, and for the number of working tasks in the list of projects.
 - **It costs little.** The screen is drawn 10 times a second only while such a mark is on it, and otherwise once. The terminal gets only the cells that changed.
 - It also turns with `NO_COLOR` and over SSH.
@@ -177,7 +158,6 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `a`, `r`, `s`, `C`, `E`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](actions.md) |
 | `o` | Shows [what was asked](details.md#what-was-asked) in the details of the chosen task |
 | `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
-| `P` | Shows [what Nook knows about the pull request](pull-requests.md#look-at-a-pull-request-or-an-issue) of the chosen task, or else about its issue |
 | `A` | Lists [the issues that wait for you](issues.md#the-issues-that-wait-for-you), if Nook reads the issues |
 | `S` | Reads the issues now, as `nook issue sync` does |
 | `u` | Shows [how much of your plan is used](usage.md) |
@@ -186,7 +166,7 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `?` | Opens [the help](../terminal-ui.md#help) |
 | `:` | Takes [a command](../terminal-ui.md#commands) |
 
-A click chooses a card, and a click on the chosen card opens its details. A click on an underlined number, such as `PR #40`, [shows that pull request or issue](pull-requests.md#look-at-a-pull-request-or-an-issue) and chooses nothing. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them. You can [hide the keys in that row](settings.md#without-the-row-of-keys).
+A click chooses a card, and a click on the chosen card opens its details. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them. You can [hide the keys in that row](settings.md#without-the-row-of-keys).
 
 ## Messages
 

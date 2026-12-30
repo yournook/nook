@@ -24,49 +24,49 @@
     ┃│   ccccccc Add the rate limit               │ │                                                             │┃
     ┃│   ccccccc Fix the test                     │ │                                                             │┃
     ┃│ changes  3 files                           │ │                                                             │┃
-    ┃╰───────────────────────────────── ↓ 6 more ─╯ ╰─ next ● high risk  …er/src/authentication/session/login.rs ─╯┃t ─╮
-    ┃  then  a Approve all 4    r Reject   or   i Talk to the agent                                                ┃   │
-    ┃        3 not looked at yet                                                                                   ┃…  │
-    ┃                                                                                                              ┃s  │
-    ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃   │
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
+    ┃╰───────────────────────────────── ↓ 6 more ─╯ ╰─ next ● high risk  …er/src/authentication/session/login.rs ─╯┃
+    ┃  then  a Approve all 4    r Reject   or   i Talk to the agent                                                ┃
+    ┃        3 not looked at yet                                                                                   ┃
+    ┃                                                                                                              ┃
+    ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
   space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- looks
-zffffzhhhzAkAiiiiAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzwwwzwwwwwwwzzwzwwwwwwzzwzwwwwwwz
+xffffxgggxyiyhhhhyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxzazaaaazaaazxuuuxuuuuuuuxxuxuuuuuuxxuxuuuuuux
 .....................b..................................................................................................
-..eeMM.N.NN.N..NNNN.NNNNNN.NN.MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM.oooo.oo.o.ooo.MGRGMGHGMM.d..
-....M.r.rrrrr.y.J.JJJJJ.y.N.NNN.y.o.oo.............................................ooooooo.oooo.ooo.oooo.oooo.oooo.Mcc..
-xAxAMEPEPPPPPPPPPEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEM.bb.
-xAABMMM.NNNN.MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM.yy.llllllllllllll.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyM..b.
-....MM.lllll......................................M.yDOOOOOOOOODOOOODOOOOOOOODOOODOOOOODOOODOOOOOOOOODDDDDDDDDDDDDyM..b.
-....MM.....................................oooooo.M.y.llll.llllllllllllll.........................................yMbbb.
-....MM.NNNN.NN..MMyyyyyy..o.oo.o..................M.y.nn.nnnn.nnnn.nn.nn.n........................................yM....
-....MMGQGRRRRRRRRRGRRRRGRRRRRRRGGqqqGqqqqqGqqqGqqGM.y.............................................................yM....
-....MMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGM.y.KKKKFKKKFKKKKFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.yM....
-....MM.M.NNNN.NNNN..ooooooo.oo....................M.y.ttttCtttCttttCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC.yM....
-....MM............................................M.y.............................................................yM....
-....MM.M.NNNN.NNN.NNNNNN..ooooo.oooo.oooo.o.......M.y.............................................................yM....
-....MM............................................M.y.............................................................yM....
-....MM.M.NN.NNNN..ooo.oooo.ooo.oo.oooo............M.y.............................................................yM....
-....MM.llll..llll.................................M.y.............................................................yM....
-....MM.......................................oooo.M.y.............................................................yM....
-....MM.....................................oooooo.M.y.............................................................yM....
-....MM.lllll......................................M.y.............................................................yM....
-....MM...s...................................oooo.M.y.............................................................yM....
-....MM...J.IIII..IIII.IIII.I.................oooo.M.y.............................................................yM....
-....MM.lllllll..l.................................M.y.............................................................yM....
-....MM............................................M.y.............................................................yM....
-....MM............................................M.y.............................................................yM....
-....MM.lllllll..l.lllll...........................M.y.............................................................yM....
-....MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM.o.o.oooo.MM.yy.oooo.M.mmmm.mmmm..........................................yyMgzjj
-....M..mmmm.GRGuuuuuuuGuuuGuG..GRGLLLLLLG..oo..GRGGGGGGGGGGGGGGGGGGG...............................................Mzzzj
-....M........M.MMM.MMMMMM.MM.MMM...................................................................................Mwzzj
-....M..............................................................................................................Mwzzj
-....MEGRRRRRGGGGGGEGRGGGGGGGEGRRRGGGGGGEGRGGGGGGGGEGRGGGGGGGGGEGRGGGGGGEGRGGGGGGEEpEpEppppppEEppppppEppppppEppppppEMzzzj
-....MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMjjjj
-..v.vvv.v.vvvvvvv....b..................................................................................................
-zAkkkkkAiiiiAzAkkkkkAiiiiAzAkAiiiiiiiAzAkAiiiiiiAzAkAiiiiiAzAkAiiiiiiAzAkAiiiiiiiAzAkAiiiiAzAkAiiiAzAkAiiiiAzzzzzzzzzzzz
+..eeKK.L.LL.L..LLLL.LLLLLL.LL.KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.mmmm.mm.m.mmm.KEPEKEFEKK.d..
+....K.p.ppppp.w.H.HHHHH.w.L.LLL.w.m.mm.............................................mmmmmmm.mmmm.mmm.mmmm.mmmm.mmmm.Kcc..
+vyvyKCNCNNNNNNNNNCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCK.bb.
+vyyzKKK.LLLL.KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.ww.jjjjjjjjjjjjjj.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwK..b.
+....KK.jjjjj......................................K.wBMMMMMMMMMBMMMMBMMMMMMMMBMMMBMMMMMBMMMBMMMMMMMMMBBBBBBBBBBBBBwK..b.
+....KK.....................................mmmmmm.K.w.jjjj.jjjjjjjjjjjjjj.........................................wKbbb.
+....KK.LLLL.LL..KKwwwwww..m.mm.m..................K.w.ll.llll.llll.ll.ll.l........................................wK....
+....KKEOEPPPPPPPPPEPPPPEPPPPPPPEEoooEoooooEoooEooEK.w.............................................................wK....
+....KKEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK.w.IIIIDIIIDIIIIDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.wK....
+....KK.K.LLLL.LLLL..mmmmmmm.mm....................K.w.rrrrArrrArrrrAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.wK....
+....KK............................................K.w.............................................................wK....
+....KK.K.LLLL.LLL.LLLLLL..mmmmm.mmmm.mmmm.m.......K.w.............................................................wK....
+....KK............................................K.w.............................................................wK....
+....KK.K.LL.LLLL..mmm.mmmm.mmm.mm.mmmm............K.w.............................................................wK....
+....KK.jjjj..jjjj.................................K.w.............................................................wK....
+....KK.......................................mmmm.K.w.............................................................wK....
+....KK.....................................mmmmmm.K.w.............................................................wK....
+....KK.jjjjj......................................K.w.............................................................wK....
+....KK...q...................................mmmm.K.w.............................................................wK....
+....KK...H.GGGG..GGGG.GGGG.G.................mmmm.K.w.............................................................wK....
+....KK.jjjjjjj..j.................................K.w.............................................................wK....
+....KK............................................K.w.............................................................wK....
+....KK............................................K.w.............................................................wK....
+....KK.jjjjjjj..j.jjjjj...........................K.w.............................................................wK....
+....KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.m.m.mmmm.KK.ww.mmmm.K.kkkk.kkkk..........................................wwK....
+....K..kkkk.EPEsssssssEsssEsE..EPEJJJJJJE..mm..EPEEEEEEEEEEEEEEEEEEE...............................................K....
+....K........K.KKK.KKKKKK.KK.KKK...................................................................................K....
+....K..............................................................................................................K....
+....KCEPPPPPEEEEEECEPEEEEEEECEPPPEEEEEECEPEEEEEEEECEPEEEEEEEEECEPEEEEEECEPEEEEEECCnCnCnnnnnnCCnnnnnnCnnnnnnCnnnnnnCK....
+....KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK....
+..t.ttt.t.ttttttt....b..................................................................................................
+xyiiiiiyhhhhyxyiiiiiyhhhhyxyiyhhhhhhhyxyiyhhhhhhyxyiyhhhhhyxyiyhhhhhhyxyiyhhhhhhhyxyiyhhhhyxyiyhhhyxyiyhhhhyxxxxxxxxxxxx
 
 a #191927 on #6b635b bold
 b #323345
@@ -74,41 +74,39 @@ c #4e6356
 d #4e6356 bold
 e #5b4e74 bold
 f #5b4e74 on #1c1c2b bold
-g #5b5e73 on #1c1c2b
-h #5b5e73 on #1c1c2b bold
-i #5b5e73 on #252536
-j #6b635b on #1c1c2b
-k #6b635b on #252536 bold
-l blue bold
-m bold
-n cyan
-o dim
-p dim on panel
-q dim on surface
-r green
-s green bold
-t green on added
-u green on surface bold
-v hover
-w hover on #1c1c2b
-x hover on #252536
-y line
-z on #1c1c2b
-A on #252536
-B on #6b635b
-C on added
-D on note
-E on panel
-F on removed
-G on surface
-H on surface bold
-I red
-J red bold
-K red on removed
-L red on surface bold
-M yellow
-N yellow bold
-O yellow on note bold
-P yellow on panel bold
-Q yellow on surface
-R yellow on surface bold
+g #5b5e73 on #1c1c2b bold
+h #5b5e73 on #252536
+i #6b635b on #252536 bold
+j blue bold
+k bold
+l cyan
+m dim
+n dim on panel
+o dim on surface
+p green
+q green bold
+r green on added
+s green on surface bold
+t hover
+u hover on #1c1c2b
+v hover on #252536
+w line
+x on #1c1c2b
+y on #252536
+z on #6b635b
+A on added
+B on note
+C on panel
+D on removed
+E on surface
+F on surface bold
+G red
+H red bold
+I red on removed
+J red on surface bold
+K yellow
+L yellow bold
+M yellow on note bold
+N yellow on panel bold
+O yellow on surface
+P yellow on surface bold

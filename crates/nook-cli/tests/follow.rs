@@ -185,7 +185,7 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
     fixture.github.set_checks(1, &[("build", Some("FAILURE"))]);
     terminal.wait_for_text(LONG, "✗ build");
     terminal.esc_until_gone(LONG, "checks on GitHub");
-    terminal.wait_for_text(LONG, "CI failed build");
+    terminal.wait_for_text(LONG, "CI failed: build");
     wait_for_columns(&terminal, [1, 0]);
     assert_eq!(fixture.task().state, TaskState::Passed);
 
@@ -203,7 +203,7 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
         .set_reviews(1, &[("R2", "mika", "CHANGES_REQUESTED")]);
     terminal.wait_for_text(LONG, "changes requested by mika");
     terminal.esc_until_gone(LONG, "checks on GitHub");
-    terminal.wait_for_text(LONG, "the review on PR #1 by mika");
+    terminal.wait_for_text(LONG, "PR changes requested");
     wait_for_columns(&terminal, [1, 0]);
     assert_eq!(fixture.task().state, TaskState::Passed);
 }
@@ -213,8 +213,8 @@ fn a_label_on_a_closed_pull_request_drops_the_task_and_nook_says_who_set_it() {
     let fixture = Fixture::new();
     let (_stop, terminal) = fixture.open();
     fixture.github.close(1);
-    terminal.wait_for_text(LONG, "the pull request was closed");
-    terminal.send(b"P");
+    terminal.wait_for_text(LONG, "PR was closed without a merge");
+    terminal.send(b"\r");
     terminal.wait_for_text(LONG, "the pull request gets the label \"nook: wontfix\"");
     let status = |args: &[&str]| {
         let output = fixture.command(&[&["status", "1"], args].concat()).output();
@@ -260,8 +260,8 @@ fn a_comment_on_a_closed_pull_request_has_the_task_done_again_and_nook_says_why(
     let fixture = Fixture::new();
     let (_stop, terminal) = fixture.open();
     fixture.github.close(1);
-    terminal.wait_for_text(LONG, "the pull request was closed");
-    terminal.send(b"P");
+    terminal.wait_for_text(LONG, "PR was closed without a merge");
+    terminal.send(b"\r");
     let way = "somebody with rights writes the comment \"/nook retry\"";
     terminal.wait_for_text(LONG, way);
     let status = |args: &[&str]| {
@@ -301,7 +301,7 @@ fn the_status_says_what_keeps_a_rule_from_dropping_the_task_and_whether_it_is_tr
     let fixture = Fixture::new();
     let (_stop, terminal) = fixture.open();
     fixture.github.close(1);
-    terminal.wait_for_text(LONG, "the pull request was closed");
+    terminal.wait_for_text(LONG, "PR was closed without a merge");
     let status_with = |wanted: &str| {
         wait_until(LONG, || {
             let output = fixture.command(&["status", "1"]).output();
@@ -313,13 +313,15 @@ fn the_status_says_what_keeps_a_rule_from_dropping_the_task_and_whether_it_is_tr
     fs::write(worktree.join("left"), "not committed\n").unwrap();
     let lock = fixture.repo.path().join(".git/refs/heads/nook/1.lock");
     fs::write(&lock, "").unwrap();
-    terminal.send(b"P");
+    terminal.send(b"\r");
     terminal.wait_for_text(LONG, "the pull request gets the label");
 
     let labels = &[("nook: wontfix", Some("mika"))];
     fixture.github.set_pull_request_labels(1, labels);
     status_with("but Nook could not drop the task yet, and tries again: ");
-    // The dialog is open since before that, and nobody pressed a key.
+    // The details are open since before that, and list the rule without a key.
+    terminal.wait_for_text(LONG, "PR #1 was closed, and it has the label");
+    terminal.send(b"j");
     terminal.wait_for_text(LONG, "could not drop the task yet, and tries again");
 
     let worktree = worktree.to_str().unwrap();
@@ -344,7 +346,7 @@ fn requested_changes_are_made_in_a_conversation_and_pushed_until_the_merge() {
     fixture
         .github
         .set_reviews(1, &[("R1", "mika", "CHANGES_REQUESTED")]);
-    terminal.wait_for_text(LONG, "the review on PR #1 by mika");
+    terminal.wait_for_text(LONG, "PR changes requested");
 
     let told = fixture.talk(&terminal, "echo ours > code");
     assert!(told.contains("> Say ours."), "{told}");

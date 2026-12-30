@@ -45,5 +45,5 @@ e click: project form true; asks for ["Repositories"]
   wheel: projects have keys: true
 f click: menu Some(0)
   wheel: 
-g click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: None, row: None, shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: None, project: Some(ProjectName("app")), group: None }), leaves: false })
+g click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: None, shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: None, project: Some(ProjectName("app")), group: None }), leaves: false })
   wheel: 

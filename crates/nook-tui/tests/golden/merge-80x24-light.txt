@@ -23,30 +23,30 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   m merge   i talk…   X close PR   D drop   t resume
 --- looks
-sddddsbbbsreraaaarsssssssssssssssssqfqffffqfffqscccscccccccsscsccccccsscsccccccs
-.ii.j..jjjjjj.jjjjjjjj.jjjjj.jjjjjjjjj.iiiiiiiiiiiiiiii.gggg.gg.g.gg.ixAxixyxii.
-.i.i.iiiii.p.i.iiiii.p.g.ggg.p.i.ii...............................g.gggggg.gg.i.
-.ikkvlllllvmmmmvmmmmmmmvmmmlvkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkxyxkki.
-.ikvwwwvwwwvwwwvwwwwwwvwwvwwwvwwwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-.ikvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-.ikvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-.ikvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-.ikvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-.ikvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-.ikvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-.ikvwvwwwwwvwwwwwwvwwvwwwwwwwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-.ikvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-.ikvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-.ikvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-rikvzzzvvvvvtnnnnnntvxxxxxxxxxxxxxxvxxxxxxxxvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvkir
-.ikvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-.ikvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
-.ikvuooooouooooouvxAAAxxxxxxxxvvhvhvhhhhhhhvhhhvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvki.
+rddddrbbbrqeqaaaaqrrrrrrrrrrrrrrrrrpfpffffpfffprcccrcccccccrrcrccccccrrcrccccccr
+.ii.j..jjjjjj.jjjjjjjj.jjjjj.jjjjjjjjj.iiiiiiiiiiiiiiii.gggg.gg.g.gg.iwzwiwxwii.
+.i.i.iiiii.o.i.iiiii.o.g.ggg.o.i.ii...............................g.gggggg.gg.i.
+.ikkulllllullllulllllllullllukkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkwxwkki.
+.ikuvvvuvvvuvvvuvvvvvvuvvuvvvuvvvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+.ikuvuvvvvvuvvvvvvuvvuvvvvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+qikuyyyuuuuusmmmmmmsuwwwwwwwwwwwwwwuwwwwwwwwuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuukiq
+.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+.ikuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
+.ikutnnnnntnnnnntuwzzzwwwwwwwwuuhuhuhhhhhhhuhhhuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuki.
 .ikkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkki.
 .i............................................................................i.
-.ivxAAAAAxxxxxxvxAxxxxxxxvxAAAxxxxxxvxAxxxxxxxvxAxxxxxxvxAxxxxxxxxxxvhvhvhhhhvi.
+.iuwzzzzzwwwwwwuwzwwwwwwwuwzzzwwwwwwuwzwwwwwwwuwzwwwwwwuwzwwwwwwwwwwuhuhuhhhhui.
 .iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
-sreeeeeraaaarsreeeeeraaaarsreraaaaarsreraaaaarsreraaaaaraarsreraaaarsreraaaaaars
+rqeeeeeqaaaaqrqeeeeeqaaaaqrqeqaaaaaqrqeqaaaaaqrqeqaaaaaqaaqrqeqaaaaqrqeqaaaaaaqr
 
 a #b0b3be on #e3e5ec
 b #b0b3be on #eceef3 bold
@@ -60,18 +60,17 @@ i green
 j green bold
 k green on panel
 l green on panel bold
-m green on panel bold | underlined
-n ink on blue bold
-o ink on green bold
-p line
-q on #cdbc9f
-r on #e3e5ec
-s on #eceef3
-t on blue
-u on green
-v on panel
-w on panel bold
-x on surface
-y on surface bold
-z yellow on panel bold
-A yellow on surface bold
+m ink on blue bold
+n ink on green bold
+o line
+p on #cdbc9f
+q on #e3e5ec
+r on #eceef3
+s on blue
+t on green
+u on panel
+v on panel bold
+w on surface
+x on surface bold
+y yellow on panel bold
+z yellow on surface bold

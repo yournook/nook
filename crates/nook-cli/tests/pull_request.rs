@@ -281,7 +281,7 @@ fn a_pull_request_closed_with_a_reason_has_it_as_a_comment_and_the_task_needs_th
     terminal.wait_for_text(LONG, "Too big");
     confirm(&terminal, "Closed the pull request of task 1.");
 
-    terminal.wait_for_text(LONG, "the pull request was closed");
+    terminal.wait_for_text(LONG, "PR was closed without a merge");
     terminal.wait_for_text(LONG, "1 need you");
     assert_eq!(fixture.github.comments(1), ["Too big"]);
     fixture.assert_nothing_merged();
@@ -358,7 +358,7 @@ fn a_failed_check_stops_the_merge_command_and_the_key() {
     assert!(why.contains(says), "{why}");
 
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "CI failed test");
+    terminal.wait_for_text(LONG, "CI failed: test");
     terminal.send(b"m");
     terminal.wait_for_text(
         LONG,
@@ -436,7 +436,7 @@ fn a_commit_from_elsewhere_is_said_everywhere_and_not_merged() {
     assert!(status.contains(facts), "{status}");
 
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "PR #1 has other commits");
+    terminal.wait_for_text(LONG, "has other commits");
     terminal.send(b"m");
     terminal.wait_for_text(LONG, says);
     fixture.assert_nothing_merged();
@@ -806,7 +806,7 @@ fn later_commits_go_to_the_same_pull_request() {
     };
     fixture.store().record_commit(id(), recorded).unwrap();
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "PR #1 lacks the last commit");
+    terminal.wait_for_text(LONG, "PR lacks the last commit");
     open(&terminal, "Push task 1 to pull request #1?");
     terminal.wait_for_text(LONG, "push      nook/1 to yournook/app, 1 commit");
     terminal.wait_for_text(LONG, "into      #1 Add the file");
@@ -900,7 +900,7 @@ fn a_task_that_needs_one_that_is_not_merged_is_pushed_only_if_the_user_insists()
     assert!(why.contains(says), "{why}");
     fixture.assert_nothing_happened();
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "it waits for the merge of task 1");
+    terminal.wait_for_text(LONG, "it waits for the merge of");
 
     let printed = fixture.nook(&["task", "pr", "2", "--early"]);
 
@@ -1192,7 +1192,7 @@ fn a_commit_after_the_gates_is_not_pushed_and_the_card_says_why() {
     // Nook finds the commit of the person in its next round, and then offers `c` in place of `p`.
     terminal.wait_for(LONG, |screen| {
         let shown = screen.contents();
-        ["p tries again", "c runs the gates on the new commits"]
+        ["p tries again", "c runs the gates on the commits"]
             .iter()
             .any(|hint| shown.contains(hint))
             .then_some(())
@@ -1216,7 +1216,7 @@ fn after_a_rejected_push_the_card_says_why_and_p_pushes_once() {
         "{status}"
     );
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "no PR: nook/1 was not pushed");
+    terminal.wait_for_text(LONG, "no PR: nook/1 was not");
 
     let remote = fixture.github.repository();
     git(&remote, &["update-ref", "-d", "refs/heads/nook/1"]);
@@ -1245,7 +1245,7 @@ fn after_only_the_opening_failed_p_opens_it_and_pushes_nothing() {
     assert_eq!(fixture.recorded(), []);
     assert_eq!(fixture.github.pushes().len(), 1);
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "no PR: nook/1 was pushed, but");
+    terminal.wait_for_text(LONG, "no PR: nook/1 was pushed");
 
     fixture.github.refuse(None);
     open(&terminal, INTO);

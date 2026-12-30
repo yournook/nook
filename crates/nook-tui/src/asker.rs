@@ -3,7 +3,6 @@
 //! Each request has a connection and a thread of its own, because stopping a task is
 //! answered only once the task has ended.
 
-use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender};
@@ -22,7 +21,6 @@ use crate::agree::AboutSync;
 use crate::behind::AboutBehind;
 use crate::daemon::Access;
 use crate::form::Purpose;
-use crate::kept::{READ_LIMIT, Screened};
 use crate::lead_talk::AboutLead;
 use crate::may_form::MayChange;
 use crate::project_form::{Change, Changed};
@@ -47,8 +45,6 @@ pub(crate) enum Want {
     Repositories { first: Option<PathBuf> },
     /// The projects, once this is done to them.
     Projects(Work),
-    /// What was on the screen in the conversation with this number.
-    LeadLog(LeadKey, u32),
     /// A page, opened in the browser.
     Open(String),
 }
@@ -86,9 +82,6 @@ pub(crate) enum Then {
     Changes { talk: u64 },
     /// Something about the lead of a project or a group.
     Lead(AboutLead),
-    /// The conversations that are over, for the list of the closed tasks with this number, or what
-    /// was said in one, for the window with this number.
-    Kept { number: u64 },
     /// Something about the sync with the issues of GitHub.
     Sync(AboutSync),
     /// Nothing but what went wrong, which is said at the bottom.
@@ -194,10 +187,6 @@ pub(crate) enum Got {
     Repositories(Vec<PathBuf>),
     /// The projects as the registry has them afterwards.
     Projects(Changed),
-    /// What the program of a lead has printed.
-    Recorded(Vec<u8>),
-    /// The text of that, or why Nook cannot make it from what the daemon has.
-    LeadLog(Result<Screened, &'static str>),
     /// What the user decides before a repository is added.
     Offer(Offer),
     Nothing,
@@ -229,10 +218,6 @@ impl Want {
             Self::Agents(project) => Request::ListAgents { project },
             Self::Repositories { first } => Request::FindRepositories { first },
             Self::Projects(work) => return change_projects(access, work).map_err(said),
-            Self::LeadLog(lead, number) => {
-                let log = read_log(access, lead, number).map_err(said)?;
-                return Ok(Got::Recorded(log));
-            }
             Self::Open(url) => return open(&url).map(|()| Got::Nothing),
         };
         let response = { access.connect() }.and_then(|mut daemon| send(&mut daemon, &request));
@@ -254,24 +239,10 @@ pub(crate) fn serve(access: &Access, asks: &Receiver<Ask>, updates: &Sender<Mess
             let waiting = asks_the_daemon.then(|| access.waits.begin(Instant::now()));
             let got = want.get(&access);
             drop(waiting);
-            // That can take a while, and the daemon has nothing to do with it.
-            let got = match got {
-                Ok(Got::Recorded(log)) => Ok(Got::LeadLog(Screened::read(&log, READ_LIMIT))),
-                got => got,
-            };
             // The UI may be gone.
             let _ = updates.send(Message::Answer(Answer { then, got }));
         });
     }
-}
-
-/// Everything that the program of `lead` printed in the conversation with this `number`.
-fn read_log(access: &Access, lead: LeadKey, number: u32) -> anyhow::Result<Vec<u8>> {
-    let mut daemon = access.connect()?;
-    let mut log = Vec::new();
-    let mut reader = daemon.read_lead_log(lead, Some(number))?;
-    { reader.read_to_end(&mut log) }.context("could not read all of it from the daemon")?;
-    Ok(log)
 }
 
 /// Why something failed, with what caused it.

@@ -12,14 +12,6 @@
   "project": "app"
 }
 {
-  "type": "plan_issues",
-  "project": "app",
-  "numbers": [
-    52,
-    5
-  ]
-}
-{
   "type": "plan_agreement",
   "project": "app",
   "number": 52
@@ -295,26 +287,6 @@
 {
   "type": "issue_sync",
   "issues": null
-}
-{
-  "type": "issues_planned",
-  "issues": [
-    {
-      "number": 52,
-      "url": "https://github.com/yournook/app/issues/52",
-      "title": "Fix it",
-      "body": "Now.",
-      "author": "mika",
-      "is_by_member": true,
-      "blocked_by": [
-        {
-          "repository": "yournook/site",
-          "number": 7,
-          "status": "open"
-        }
-      ]
-    }
-  ]
 }
 {
   "type": "agreement_plan",

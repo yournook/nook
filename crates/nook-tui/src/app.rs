@@ -35,7 +35,6 @@ use crate::machine::Machine;
 use crate::motion::Motion;
 use crate::new_project::NewProject;
 use crate::notify::Notifier;
-use crate::number::NumberDialog;
 use crate::parts::Look;
 use crate::project_form::ProjectForm;
 use crate::project_group::{Card, Digits, Entry};
@@ -306,9 +305,9 @@ pub(crate) struct App {
     pub(crate) choosing: Option<Entry>,
     /// How the list of projects is placed.
     pub(crate) projects: ProjectList,
-    /// The results of the selected task, which the box under the board shows. They are
-    /// read for this one task, so nothing has to be sent for all the others. Before them is
-    /// the number of the space of its project.
+    /// The results of the selected task, which say what the board offers for it. They
+    /// are read for this one task, so nothing has to be sent for all the others. Before them
+    /// is the number of the space of its project.
     glance: Option<(u64, Reading)>,
     /// When the task of that was drawn first as the chosen one.
     glance_since: Option<SystemTime>,
@@ -380,9 +379,6 @@ pub(crate) struct App {
     pub(crate) sign_in: Option<Box<SignIn>>,
     /// What has to be done to its terminal, until it is done.
     pub(crate) to_sign_in: Vec<Command>,
-    /// The dialog about a pull request or an issue, over everything else. It is boxed, so
-    /// that the state of the UI stays small.
-    pub(crate) number: Option<Box<NumberDialog>>,
     /// The dialog with the issues that wait for a person, over the board.
     pub(crate) agree: Option<Box<AgreeDialog>>,
     /// Where the user is, for the time of a reset.
@@ -465,7 +461,6 @@ impl App {
             account_dialog: AccountsDialog::default(),
             sign_in: None,
             to_sign_in: Vec::new(),
-            number: None,
             agree: None,
             zone: TimeZone::UTC,
             asks: Vec::new(),
@@ -510,7 +505,6 @@ impl App {
             || self.menu.is_some()
             || self.help.is_some()
             || self.shows_usage
-            || self.number.is_some()
             || self.agree.is_some()
     }
 
@@ -523,12 +517,11 @@ impl App {
         }
     }
 
-    /// How things are drawn that nothing covers, or only the dialog about a pull request
-    /// or an issue.
+    /// How things are drawn that nothing covers.
     pub(crate) fn look_on_top(&self) -> Look {
         Look {
             theme: self.theme,
-            pointer: self.pointer.filter(|_| self.number.is_none()),
+            pointer: self.pointer,
             motion: self.motion(),
             has_hints: self.settings.is_on(Setting::Hints),
         }
@@ -710,8 +703,8 @@ impl App {
     }
 
     /// What the reader has to read: for the open details, or else for a dialog or
-    /// the box under the board. The list has no box, only the keys for a task that needs the user,
-    /// so it waits until the choice stands still.
+    /// the keys on the board. The list has more rows to go through, so it waits until the choice
+    /// stands still.
     pub(crate) fn wanted(&self) -> Option<Wanted> {
         let project = &self.spaces.shown().project;
         if let Some(details) = &self.details {
@@ -844,9 +837,6 @@ impl App {
                 zone: &self.zone,
             };
             let live = &self.spaces.shown().live;
-            if let Some(told) = live.disk() {
-                details.take_disk(told.of(details.task));
-            }
             let keys = &self.settings.keys().on(Window::Details);
             details.show_conflicts(live, keys);
             details.relate(live, now, keys);
@@ -865,11 +855,6 @@ impl App {
         {
             self.details = None;
             self.close_talk();
-        }
-        if let Some(open) = &self.number
-            && self.about(&open.about).is_none()
-        {
-            self.number = None;
         }
         self.keep_a_closed_selection();
         if self.spaces.shown_group().is_none()
@@ -927,7 +912,6 @@ impl App {
         // The dialogs are about a task of the board that is left.
         self.form = None;
         self.behind = None;
-        self.number = None;
         self.agree = None;
         self.glance = None;
     }

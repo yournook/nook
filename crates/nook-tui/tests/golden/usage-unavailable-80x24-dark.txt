@@ -23,30 +23,30 @@
 
   space keys   enter open   a approve   r reject   i talk…            claude  -
 --- looks
-srrrrstttsuCuuuuuussssssssssssssssswowoooowooowsiiisiiiiiiissisiiiiiissisiiiiiis
-.AAAAA.AAA.g....................................................................
-uBCujjuqukkkuvvvuvvvvuvvvvvvvvuvvuvvvuvvvuBBBBBuBBBBBuBBBBBBBuBBBuBBBBBuBBBujjju
-..A.gg..eeeeeeeeee.eee.eee.eeeeee.eeee.ee.zzzzz.zzzzz.zzzzzzz.zzz.zzzzz.zzz.ggg.
-..A.gg.p.lll.eee.eee.eeeee.eeee.eee.eeeee.zzz.zzzz.zzzzzzz.zzzzzzz...........gg.
-..A.ggbbscccccscccsccccccccsbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbuvubbzz..gg.
-..x.ggbsttttttsttttssssssssssssssssssssssssssssssssssssssiiiiiiisiisiiisb...ggg.
-..x.ggbsdunuuuuuuuuuujjjjjujjjjjjjjjjjuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuusb....gg.
-.aaaaabsssssyyyyysyyyyyyyyyyysssssssssssssssssssssssssssssssssssssssssssb.......
-..a.ggbsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssb....gg.
-..a.ggbsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssb...ggg.
-..a.ggbsssssisiiisiisiiiiiiissssssssssssssssssssssssssssssssssssssssssssb....gg.
-..f.ggbsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssb....gg.
-.hhhhhbsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssb.......
-..h.ggbsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssb....gg.
-.mmmmmbsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssb.......
-..m.ggbsuCuuuuuuuuuuusuCCCuuuuuuusssssssssssssssssssssssssssssssssssssssb....gg.
-..m.ggbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb....gg.
+qppppqrrrqsAssssssqqqqqqqqqqqqqqqqqumummmmummmuqiiiqiiiiiiiqqiqiiiiiiqqiqiiiiiiq
+.yyyyy.yyy.g....................................................................
+szAsjjsosjjjstttsttttsttttttttsttstttstttszzzzzszzzzzszzzzzzzszzzszzzzzszzzsjjjs
+..y.gg..eeeeeeeeee.eee.eee.eeeeee.eeee.ee.xxxxx.xxxxx.xxxxxxx.xxx.xxxxx.xxx.ggg.
+..y.gg.n.ggg.eee.eee.eeeee.eeee.eee.eeeee.xxx.xxxx.xxxxxxx.xxxxxxx...........gg.
+..y.ggbbqcccccqcccqccccccccqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbstsbbxx..gg.
+..v.ggbqrrrrrrqrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqiiiiiiiqiiqiiiqb...ggg.
+..v.ggbqdslssssssssssjjjjjsjjjjjjjjjjjsssssssssssssssssssssssssssssssssqb....gg.
+.aaaaabqqqqqwwwwwqwwwwwwwwwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb.......
+..a.ggbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb....gg.
+..a.ggbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb...ggg.
+..a.ggbqqqqqiqiiiqiiqiiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb....gg.
+..f.ggbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb....gg.
+.hhhhhbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb.......
+..h.ggbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb....gg.
+.kkkkkbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb.......
+..k.ggbqsAsssssssssssqsAAAsssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb....gg.
+..k.ggbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb....gg.
 ................................................................................
 ................................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-suCCCCCuuuuuusuCCCCCuuuuuusuCuuuuuuuuusuCuuuuuuuusuCuuuuuuusssssssssssiiiiiissis
+qsAAAAAssssssqsAAAAAssssssqsAsssssssssqsAssssssssqsAsssssssqqqqqqqqqqqiiiiiiqqiq
 
 a blue bold
 b blue on panel
@@ -58,22 +58,20 @@ g dim
 h dim bold
 i dim on panel
 j dim on surface
-k dim on surface underlined
-l dim underlined
-m green bold
-n green on surface
-o ink on yellow bold
-p line
-q line on surface
-r mauve on panel bold
-s on panel
-t on panel bold
-u on surface
-v on surface bold
-w on yellow
-x red bold
-y red on panel bold
-z yellow
-A yellow bold
-B yellow on surface
-C yellow on surface bold
+k green bold
+l green on surface
+m ink on yellow bold
+n line
+o line on surface
+p mauve on panel bold
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u on yellow
+v red bold
+w red on panel bold
+x yellow
+y yellow bold
+z yellow on surface
+A yellow on surface bold

@@ -30,7 +30,7 @@ fn with_made_by_setup() -> (Task, Results) {
 }
 
 /// The screen of [`with_made_by_setup`], by the name of the picture.
-pub(crate) fn made_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+fn made_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let (overview, results) = with_made_by_setup();
     let (tasks, _) = like_the_design();
     let mut app = app(scheme, tasks);

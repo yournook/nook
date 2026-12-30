@@ -493,20 +493,7 @@ fn the_last_of_500_issues_is_reached_and_a_click_chooses_one() {
         .seen(|does| matches!(does, Does::Pick(_)).then_some(()));
     let (first, count) = (rows[0].0, rows.len());
     assert_eq!(count, 10);
-    // Its number shows what is known about it, and chooses nothing.
-    let number = Rect {
-        x: first.x + 4,
-        ..first
-    };
-    click(&mut app, number);
-    shows(&mut app, "─ issue #10 ─");
-    press(&mut app, KeyCode::Esc);
-    assert!(!screen(&mut app).contains("issue #10"));
-    let title = Rect {
-        x: first.x + 8,
-        ..first
-    };
-    click(&mut app, title);
+    click(&mut app, first);
     shows(&mut app, "New task for issue #10");
 }
 

@@ -31,7 +31,6 @@ fn empty_with_and_without_a_process() {
         config: None,
         environment: Environment::default(),
         logs: nook.task_logs(project, task.id),
-        begins: &|| {},
     };
     let log = || logged(|| teardown.empty(&store, &task)).1;
     let says = "these work in the worktree that goes";
@@ -75,7 +74,6 @@ async fn the_temporary_files_stay_if_nobody_can_say_whether_the_task_left_a_proc
             config: None,
             environment: [("PATH", system_path())].into_iter().collect(),
             logs: nook.task_logs(project, task.id),
-            begins: &|| {},
         };
         let rename = |from, to| {
             let sql = format!("ALTER TABLE {from} RENAME TO {to}");

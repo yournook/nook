@@ -9,7 +9,6 @@ use ratatui::{Terminal, TerminalOptions, Viewport};
 use super::{AT_REST, Mark, Motion, TURN};
 use crate::app::App;
 use crate::fixtures::*;
-use crate::projects::LIST_WIDTH;
 use crate::screen::Screen;
 use crate::text::width;
 use crate::theme::Scheme;
@@ -118,95 +117,6 @@ fn the_gate_that_runs_shows_how_long_and_the_other_gates_do_not_change() {
         assert_eq!(gates(&turned), only(test.replace('⠋', "⠙")));
         assert_eq!(gates(&second), only(test.replace("20s", "21s")));
     }
-}
-
-#[test]
-fn the_box_below_shows_how_long_the_gate_runs() {
-    let size = (120, 34);
-    let (overview, results) = third_gate_runs();
-    let mut app = app(Scheme::Dark, vec![overview.clone()]);
-    screen(&mut app, 0, size);
-    app.settle_details();
-    give_results(&mut app, results.clone());
-    let mut row = |millis| row_with(&screen(&mut app, millis, size), " gates  ");
-
-    assert!(row(0).contains(" gates  ✓ format  ✓ lint  ⠋ test 1m 20s  "));
-    assert!(row(300).contains(" gates  ✓ format  ✓ lint  ⠸ test 1m 20s  "));
-    assert!(row(1000).contains(" gates  ✓ format  ✓ lint  ⠋ test 1m 21s  "));
-
-    // The results are those of a gate before this one.
-    let next = Task {
-        running_check: verifying(19, (4, 4, "mutants"), 1).running_check,
-        ..overview
-    };
-    let mut app = crate::fixtures::app(Scheme::Dark, vec![next]);
-    screen(&mut app, 0, size);
-    app.settle_details();
-    give_results(&mut app, results);
-    let row = row_with(&screen(&mut app, 0, size), " gates  ");
-    assert!(row.contains("⠋ mutants  "), "{row}");
-    assert!(!row.contains("1m 20s"), "{row}");
-    assert!(!row.contains("· mutants"), "it began: {row}");
-}
-
-#[test]
-fn the_box_below_cuts_a_gate_only_if_there_is_no_room_and_never_its_time() {
-    let mut fewest = None;
-    for columns in (100..200).rev() {
-        let (mut overview, mut results) = third_gate_runs();
-        let name = "every test of the whole workspace";
-        overview.running_check.as_mut().unwrap().name = name.to_owned();
-        results.running_gate.as_mut().unwrap().name = name.to_owned();
-        for check in &mut results.details.checks {
-            check.result.name = format!("a gate with a long name, {}", check.result.name);
-        }
-        let mut app = app(Scheme::Plain, vec![overview]);
-        screen(&mut app, 0, (columns, 34));
-        app.settle_details();
-        give_results(&mut app, results);
-
-        let row = row_with(&screen(&mut app, 0, (columns, 34)), " gates  ");
-        assert!(row.contains(" 1m 20s  "), "{columns}: {row}");
-        assert!(row.contains(" 1 commit, 1 file"), "{columns}: {row}");
-        if row.contains(" more") {
-            fewest.get_or_insert(columns + 1);
-        } else {
-            assert!(fewest.is_none(), "{columns}: {row}");
-            assert!(row.contains(&format!("{name} 1m 20s  ")), "{row}");
-        }
-    }
-    // Where all gates just fit, nothing is left between them and the changes.
-    let columns = fewest.expect("some screen is too narrow");
-    let used = width("gates  ")
-        + width("✓ a gate with a long name, format  ")
-        + width("✓ a gate with a long name, lint  ")
-        + width("⠋ every test of the whole workspace 1m 20s  ")
-        + width("· mutants  ")
-        + width("1 commit, 1 file");
-    let inside = usize::from(columns - LIST_WIDTH) - 5;
-    assert_eq!(inside, used);
-}
-
-#[test]
-fn a_gate_with_a_name_that_does_not_fit_still_shows_its_time() {
-    let size = (100, 34);
-    let (mut overview, mut results) = third_gate_runs();
-    let name = "a very long name ".repeat(9);
-    overview
-        .running_check
-        .as_mut()
-        .unwrap()
-        .name
-        .clone_from(&name);
-    results.running_gate.as_mut().unwrap().name = name;
-    let mut app = app(Scheme::Plain, vec![overview]);
-    screen(&mut app, 0, size);
-    app.settle_details();
-    give_results(&mut app, results);
-
-    let row = row_with(&screen(&mut app, 0, size), " gates  ");
-    assert!(row.contains("… 1m 20s  +3 more"), "{row}");
-    assert!(row.contains(" more 1 commit, 1 file"), "{row}");
 }
 
 #[test]

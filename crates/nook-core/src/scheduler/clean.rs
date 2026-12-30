@@ -3,7 +3,7 @@
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use super::{Pushing, Scheduler};
+use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
 use crate::config::{LoadedConfig, load_project};
 use crate::project::ProjectName;
@@ -83,24 +83,24 @@ impl Scheduler {
         cleaned
     }
 
-    /// What happens before the worktree of task `id` goes, with the settings `loaded`. `begins` is
-    /// as in [`Teardown`].
-    pub(super) fn teardown<'a>(
-        &'a self,
-        project: &'a ProjectName,
+    /// Does `close`, which closes task `id` with the teardown that it gets, for which the settings
+    /// are `loaded`, or refuses to. No queued task of the project starts meanwhile.
+    pub(super) fn closing<T>(
+        &self,
+        project: &ProjectName,
         id: TaskId,
         loaded: &LoadedConfig,
-        begins: &'a (dyn Fn() + Sync),
-    ) -> Teardown<'a> {
-        Teardown {
+        close: impl FnOnce(Teardown<'_>) -> T,
+    ) -> T {
+        let _pause = QueuePause::new(self, project);
+        close(Teardown {
             nook: &self.0.nook,
             supervisor: &self.0.supervisor,
             project,
             config: loaded.config.teardown.clone(),
             environment: self.0.environment.with_overrides(&loaded.config.env),
             logs: self.0.nook.task_logs(project, id),
-            begins,
-        }
+        })
     }
 
     /// Gives up a task that is queued or has ended, with a `note` of the user on

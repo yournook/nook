@@ -5,19 +5,19 @@
   │                                                                          │h
  ▌│ find  a word of the title, a label, or a number                          │h
   │                                                                          │m
-  │ [ ] #63   CSV files show broken characters in Exc… bug                   │h
- W│ [ ] #61   Search ignores accents                   bug                   │
-  │ [ ] #60   Send a receipt after a payment           feature               │s
-  │ [ ] #58   The sidebar jumps when a message arrives bug                   │m
-  │ [ ] #57   Support login with a passkey             feature               │m
-  │     #55   Crash when the config file is empty      bug           task 14 │m
- Q│     #52   Login has no rate limit                  security      task 18 │
+  │ #63   CSV files show broken characters in Excel    bug                   │h
+ W│ #61   Search ignores accents                       bug                   │
+  │ #60   Send a receipt after a payment               feature               │s
+  │ #58   The sidebar jumps when a message arrives     bug                   │m
+  │ #57   Support login with a passkey                 feature               │m
+  │ #55   Crash when the config file is empty          bug           task 14 │m
+ Q│ #52   Login has no rate limit                      security      task 18 │
   │                                                                          │m
  R│ the task was changed by another client while this dialog was open, so no │
   │ thing was done; close it with esc, look at the task again in its details │h
   │ , and then decide whether you still want to do this, because the answer  │d
   │ may be another one                                                       │
-  │  enter next   ctrl+s mark several   esc cancel   ↑ ↓  choose             │
+  │  enter next   esc cancel   ↑ ↓  choose                                   │
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 2 more ─╯
 
 
@@ -26,23 +26,23 @@
 ommmmopppoqyqqqqqqoooooooooooooooooslsllllslllsohhhohhhhhhhoohohhhhhhoohohhhhhho
 .uuuuu.uuu.f....................................................................
 ..bbocccoccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbbf.
-..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooooooooooooooooooooooovvvvvvobf.
+..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooooooooooooooooooooooowwwwwwobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 qxbohhhhoqiqiiiiqiiqiiiqiiiiiiqiqiiiiiiqiiqiqiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqobiq
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
-..bqrqrqzzzqqqrrrqrrrrrqrrrrqrrrrrrqrrrrrrrrrrqrrqrrrrqeeeqqqqqqqqqqqqqqqqqqqbf.
-.abooooowwwoooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooob..
-..booooowwwoooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooobf.
-..booooowwwoooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooobf.
-..booooowwwoooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooobf.
-..booooowwwooohhhhhohhhhohhhohhhhhhohhhhohhohhhhhoooooodddooooooooooohhhhohhobf.
-.gbooooowwwooohhhhhohhhohhohhhhohhhhhooooooooooooooooooddddddddoooooohhhhohhob..
+..bqyyyqqqrrrqrrrrrqrrrrqrrrrrrqrrrrrrrrrrqrrqrrrrrqqqqeeeqqqqqqqqqqqqqqqqqqqbf.
+.abovvvoooooooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooob..
+..bovvvoooooooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooobf.
+..bovvvoooooooooooooooooooooooooooooooooooooooooooooooodddooooooooooooooooooobf.
+..bovvvoooooooooooooooooooooooooooooooooooooooooooooooodddddddooooooooooooooobf.
+..bovvvooohhhhhohhhhohhhohhhhhhohhhhohhohhhhhoooooooooodddooooooooooohhhhohhobf.
+.gbovvvooohhhhhohhhohhohhhhohhhhhooooooooooooooooooooooddddddddoooooohhhhohhob..
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 .jbotttottttotttotttttttottotttttttottttttotttttottttottttttotttotttttottottob..
 ..botttttotttotttttotttttottottttottttottttottotttottttotttttottotttotttttttobf.
 ..bototttottttottttttotttttttotttotttttottttottottotttttotttttttotttottttttoobf.
 ..botttottotttttttotttooooooooooooooooooooooooooooooooooooooooooooooooooooooob..
-..bonkkkkknkkkknoqyyyyyyqqqqqqqqqqqqqqoqyyyqqqqqqqqoohohoohhhhhhooooooooooooob..
+..bonkkkkknkkkknoqyyyqqqqqqqqoohohoohhhhhhooooooooooooooooooooooooooooooooooob..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbohohoohohohhhhobb..
 ................................................................................
 ................................................................................
@@ -69,8 +69,7 @@ r on surface bold
 s on yellow
 t red on panel bold
 u yellow bold
-v yellow on panel bold
-w yellow on panel underlined
+v yellow on panel
+w yellow on panel bold
 x yellow on surface
 y yellow on surface bold
-z yellow on surface bold | underlined

@@ -5,19 +5,19 @@
   │                                                      │h
  ▌│ find  a word of the title, a label, or a number      │h
   │                                                      │m
-  │ [ ] #63   CSV files show brok… bug                   │h
- W│ [ ] #61   Search ignores acce… bug                   │
-  │ [ ] #60   Send a receipt afte… feature               │s
-  │ [ ] #58   The sidebar jumps w… bug                   │m
-  │ [ ] #57   Support login with … feature               │m
-  │     #55   Crash when the conf… bug           task 14 │m
+  │ #63   CSV files show broken c… bug                   │h
+ W│ #61   Search ignores accents   bug                   │
+  │ #60   Send a receipt after a … feature               │s
+  │ #58   The sidebar jumps when … bug                   │m
+  │ #57   Support login with a pa… feature               │m
+  │ #55   Crash when the config f… bug           task 14 │m
  Q│                                                      │
   │ the task was changed by another client while this di │m
  R│ alog was open, so nothing was done; close it with es │
   │ c, look at the task again in its details, and then d │h
   │ ecide whether you still want to do this, because the │d
   │  answer may be another one                           │
-  │  enter next   ctrl+s mark several   esc cancel   ↑ … │
+  │  enter next   esc cancel   ↑ ↓  choose               │
   ╰────────────────────────────────────── ↑ 0  ↓ 3 more ─╯
 
 
@@ -26,23 +26,23 @@
 ommmmopppooooooslsllllslllsohhhohhhhhhhoohohhhhhhoohohhhhhho
 .uuuuu.uuu.f................................................
 ..bbocccoccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbbf.
-..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooovvvvvvobf.
+..boqqqqqqqqqqonkkkknknkkkkkknkkkkknoooooooooooooowwwwwwobf.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
 qxbohhhhoqiqiiiiqiiqiiiqiiiiiiqiqiiiiiiqiiqiqiiiiiiqqqqqobiq
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooobf.
-..bqrqrqzzzqqqrrrqrrrrrqrrrrqrrrrrqeeeqqqqqqqqqqqqqqqqqqqbf.
-.abooooowwwoooooooooooooooooooooooodddooooooooooooooooooob..
-..booooowwwoooooooooooooooooooooooodddddddooooooooooooooobf.
-..booooowwwoooooooooooooooooooooooodddooooooooooooooooooobf.
-..booooowwwoooooooooooooooooooooooodddddddooooooooooooooobf.
-..booooowwwooohhhhhohhhhohhhohhhhhodddooooooooooohhhhohhobf.
+..bqyyyqqqrrrqrrrrrqrrrrqrrrrrrqrrqeeeqqqqqqqqqqqqqqqqqqqbf.
+.abovvvoooooooooooooooooooooooooooodddooooooooooooooooooob..
+..bovvvoooooooooooooooooooooooooooodddddddooooooooooooooobf.
+..bovvvoooooooooooooooooooooooooooodddooooooooooooooooooobf.
+..bovvvoooooooooooooooooooooooooooodddddddooooooooooooooobf.
+..bovvvooohhhhhohhhhohhhohhhhhhohhodddooooooooooohhhhohhobf.
 .gboooooooooooooooooooooooooooooooooooooooooooooooooooooob..
 ..botttottttotttotttttttottotttttttottttttotttttottttottobf.
 .jbottttotttotttttottotttttttotttotttttotttttottottttottob..
 ..bottottttottotttottttotttttottotttottttttttotttottttotobf.
 ..botttttotttttttotttotttttottttottottotttttotttttttotttobf.
 ..boottttttotttottotttttttotttooooooooooooooooooooooooooob..
-..bonkkkkknkkkknoqyyyyyyqqqqqqqqqqqqqqoqyyyqqqqqqqqoohohob..
+..bonkkkkknkkkknoqyyyqqqqqqqqoohohoohhhhhhooooooooooooooob..
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbohohoohohohhhhobb..
 ............................................................
 ............................................................
@@ -69,8 +69,7 @@ r on surface bold
 s on yellow
 t red on panel bold
 u yellow bold
-v yellow on panel bold
-w yellow on panel underlined
+v yellow on panel
+w yellow on panel bold
 x yellow on surface
 y yellow on surface bold
-z yellow on surface bold | underlined

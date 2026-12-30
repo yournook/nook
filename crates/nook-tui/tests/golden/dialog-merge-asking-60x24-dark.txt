@@ -24,27 +24,27 @@
   space keys   enter open   m merge   i talk…   X close PR
 --- looks
 qbbbbqcccqqqqqqsasaaaasaaasqnnnqnnnnnnnqqnqnnnnnnqqnqnnnnnnq
-.jj.k..kkkkkk.kkkkkkkk.kkkkk.kkk.jj.hhhh.hh.h.hh.jwAwjwxwjj.
+.jj.k..kkkkkk.kkkkkkkk.kkkkk.kkk.jj.hhhh.hh.h.hh.jvxvjvwvjj.
 .j.j.jjjjj.p.j.jjjjj.p.h.hhh.p.j.jj...........h.hhhhhh.hh.j.
-.jumummmmmuuvvuvvvuuuuuuuuuuuuuuuuuuuuuuuuwAAAwwwwwwwwwwwuj.
+.jumummmmmuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuvxxxvvvvvvvvvvvuj.
 .jjj.kkkk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
 .jj.fffff..ffff.ffffff...................................jj.
-.jj...zzz.........................................hhhhhh.jj.
+.jj...............................................hhhhhh.jj.
 .jj.ffff.fffffff.........................................jj.
-.jjwgwyyywxxxxxxwxxxxxxxxwxxxxxwxxxxxxxxxwwwwwwwwwwwwwwwwjj.
-.jllummmmmummmummmmummmmmmmummummmmummmulllllllllllllwxwllj.
+.jjvgvwwwvwwwwwwvwwwwwwwwvwwwwwvwwwwwwwwwvvvvvvvvvvvvvvvvjj.
+.jllummmmmummmummmmummmmmmmummummmmummmulllllllllllllvwvllj.
 .jluiiiiiiuiiiiiiiuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuulj.
 .jluuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuulj.
 .jluuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuulj.
-.jlutoooootoooootuwAAAwwwwwwwwuuuuuuuuuuuuuuuuuuuuuuuuuuulj.
+.jlutoooootoooootuvxxxvvvvvvvvuuuuuuuuuuuuuuuuuuuuuuuuuuulj.
 .jllllllllllllllllllllllllllllllllllllllllllllllllllllllllj.
 rjp......................................................pjr
-.jp........zzzzz.zzz.....................................pj.
+.jp......................................................pj.
 .jp......................................................pj.
 .jp......................................................pj.
 .jpppppppppppppppppppppppppppppppppppppppppppp.hhh.hh.h.ppj.
 .j........................................................j.
-.juwAAAAAwwwwwwuwAwwwwwwwuwAAAwwwwwwuwAwwwwwwwuwAwwwwwwuuuj.
+.juvxxxxxvvvvvvuvxvvvvvvvuvxxxvvvvvvuvxvvvvvvvuvxvvvvvvuuuj.
 .jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
 qreeeeerddddrqreeeeerddddrqrerdddddrqrerdddddrqrerdddddrddrq
 
@@ -69,9 +69,6 @@ r on #252536
 s on #6b635b
 t on green
 u on panel
-v on panel underlined
-w on surface
-x on surface bold
-y on surface bold | underlined
-z underlined
-A yellow on surface bold
+v on surface
+w on surface bold
+x yellow on surface bold

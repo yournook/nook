@@ -9,7 +9,6 @@ use std::iter;
 use std::time::SystemTime;
 
 use nook_core::activity::Activity;
-use nook_core::disk_use::{DiskUse, ProjectDiskUse};
 use nook_core::event::{LeftProcess, MadeEntry};
 use nook_core::next_start::{NextStart, StartReason};
 use nook_core::text::is_invisible;
@@ -65,29 +64,6 @@ pub fn age(since: SystemTime, now: SystemTime) -> String {
         3600..86400 => format!("{}h", seconds / 3600),
         _ => format!("{}d", seconds / 86400),
     }
-}
-
-/// What a worktree takes on the disk and how old that number is, such as
-/// `6.1 GB, up to 5.8 GB can go, 3m ago`.
-#[must_use]
-pub fn disk_use(disk: &DiskUse, now: SystemTime) -> String {
-    format!("{}, {} ago", disk.describe(), age(disk.measured_at, now))
-}
-
-/// The same for all worktrees of a project, such as
-/// `41 GB in 8 worktrees, up to 38 GB can go, the oldest 3h ago`.
-#[must_use]
-pub fn project_disk_use(disk: &ProjectDiskUse, now: SystemTime) -> String {
-    let said = disk.describe();
-    let Some(oldest) = disk.oldest_measured_at else {
-        return said;
-    };
-    let which = if disk.worktrees > 1 {
-        "the oldest "
-    } else {
-        ""
-    };
-    format!("{said}, {which}{} ago", age(oldest, now))
 }
 
 /// How long what does `activity` has given no sign, such as `quiet 4m`, once that is long

@@ -23,13 +23,13 @@
 
   space keys   enter open   i talk…   n new   o task
 --- looks
-ihhhhijjjikrkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmiccciccccccci
-.ppppp.ppp.b....................................................................
-kqrkddkkllllkllllllkllkkkkkkkkkkkkkkkkkkkkqqqkqqqqqqkqqqkqqqqqqqqqkqkqqqqqqqkddk
-..o.bb..aaaa.aaaaaa.aa....................n.nnnnn.nnnnnnn.n.nnnnn.nnnn.nnnnn.bb.
-..o.bb..aaaa.aaaaaa.aa....................n.nnnnnnn.nn.nnn.n.nnn.nnnnn.nnnnn.bb.
-.fffff.b........................................................................
-..f.bb....................................b.bbbbbb.bb.bbb.b.ee.eee.b.bbbbb.b.bb.
+hgggghiiihjqjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhccchccccccch
+.ooooo.ooo.b....................................................................
+jpqjddjjkkkkjkkkkkkjkkjjjjjjjjjjjjjjjjjjjjpppjppppppjpppjpppppppppjpjpppppppjddj
+..n.bb..aaaa.aaaaaa.aa....................m.mmmmm.mmmmmmm.m.mmmmm.mmmm.mmmmm.bb.
+..n.bb..aaaa.aaaaaa.aa....................m.mmmmmmm.mm.mmm.m.mmm.mmmmm.mmmmm.bb.
+.eeeee.b........................................................................
+..e.bb....................................b.bbbbbb.bb.bbb.b.bb.bbb.b.bbbbb.b.bb.
 ................................................................................
 ................................................................................
 ................................................................................
@@ -46,23 +46,22 @@ kqrkddkkllllkllllllkllkkkkkkkkkkkkkkkkkkkkqqqkqqqqqqkqqqkqqqqqqqqqkqkqqqqqqqkddk
 ................................................................................
 ................................................................................
 ................................................................................
-ikrrrrrkkkkkkikrrrrrkkkkkkikrkkkkkkkikrkkkkkikrkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiii
+hjqqqqqjjjjjjhjqqqqqjjjjjjhjqjjjjjjjhjqjjjjjhjqjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhh
 
 a bold
 b dim
 c dim on panel
 d dim on surface
-e dim underlined
-f green bold
-g ink on yellow bold
-h mauve on panel bold
-i on panel
-j on panel bold
-k on surface
-l on surface bold
-m on yellow
-n red
-o red bold
-p yellow bold
-q yellow on surface
-r yellow on surface bold
+e green bold
+f ink on yellow bold
+g mauve on panel bold
+h on panel
+i on panel bold
+j on surface
+k on surface bold
+l on yellow
+m red
+n red bold
+o yellow bold
+p yellow on surface
+q yellow on surface bold

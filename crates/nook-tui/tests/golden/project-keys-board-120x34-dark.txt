@@ -17,56 +17,56 @@
 │  enter     open                      h l       column                    i         talk to an agent or a l…    │
 │  o         what was asked            j k       card                      tab       next that needs you         │
 │  O         issue #52 on GitHub       gg G      first, last card          shift+tab the one before              │
-│  P         show issue #52            ctrl+d/u  3 cards down, up          n         new task                    │
+│                                      ctrl+d/u  3 cards down, up          n         new task                    │
 │                                      0-9       a task by its number      /         find a task                 │
 │                                                                          :         type a command              │
 │                                                                          ?         what it all means           │
 │                                                                          v         closed tasks                │
 │                                                                          ctrl+p    projects                    │
 │                                                                          b         hide or show the list       │
-│                                                                          ctrl+j/k  next, previous project      │─────╮
-│                                                                          ctrl+1-9  a project by its number     │     │
-│                                                                          u         usage of your plan          │     │
-│                                                                          q q       leave nook                  │     │
-│                                                                                                                │as…  │
-│  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
+│                                                                          ctrl+j/k  next, previous project      │
+│                                                                          ctrl+1-9  a project by its number     │
+│                                                                          u         usage of your plan          │
+│                                                                          q q       leave nook                  │
+│                                                                                                                │
+│  press a key, or ↑ ↓ and enter    esc  close                                                                   │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   space keys   enter open   i talk…   n new   o task
 --- looks
-rqqqqrsssrtDttttttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrvnvnnnnvnnnvrhhhrhhhhhhhrrhrhhhhhhrrhrhhhhhhr
-.....................o..................................................................................................
-..pppppppp...........o.gggggg.........g...bbbbbbb.........b...zzzzz.zzz...............z...lllll......................l..
-.....................o.ffffffffffffffff...aaaaaaaaaaaaaaaaa...yyyyyyyyyyyyyyyyyyyyyyyyy...kkkkkkkkkkkkkkkkkkkkkkkkkkkk..
-..f.......f..........ooo.g.ff.oooo.ff.oo.oo.b.ff.ooooo.ff.oo.CCtDtiitCtjjjtCCCCCCtiiitCC.oo.l.ff.oooooooooooooooo.ff.oo.
-....vnnv.aa..ff..kk..oo................o.o.................o.CtuuutuuuutuuuuuuuutuutuutC.o............................o.
-.....................oo.fffff.fff.f.ff.o.o.fffff...........o.CtCCCCCtCCCCCtCCCCCCCtCCCtC.o.fffff.fffff.ffffff.........o.
-itttiituuutttttttttttooooooooooooooooooo.ooooooooooooooooooo.CtmmmmmmtxxxxxxtDDDDtiiitCC.o.kkkkkk.kkkkkk.ffff.fff.ooooo.
-ittttttnntddtiitmmttto..................................................................................................
-.....................o...................oo.b.ff.oooo.fff.oo.oo.z.ff.oooooooooooo.fff.oo.oo.l.ff.oooooooooooooooo.ff.oo.
-...zff...............o...................o.................o.o.eeeeeeeeee.eee.eee.eeee.o.o............................o.
-......vnnv.aa..kk....o...................o.fff.fffff.fffff.o.o.yyyyy.yyyyy.yyyyyyy.yyy.o.o.fffff.fffff.ffffff.........o.
-.....................o...................ooooooooooooooooooo.o.kkkkkk.wwwwww.zzzz.fff.oo.o.kkkkkk.kkkkkk.ffff.fff.ooooo.
-..f..................o..................................................................................................
-AArBBBBrBBBrBBBrBBrBBBBrAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA......
-ArccccrccrrrrrrrrrrrrrrrrrrrrrrrrrrrrrccccrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrccrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA......
-ArtDDDDDtttttuuuuttttttttttttttttttttrrBrBrrrrrrrhhhhhhrrrrrrrrrrrrrrrrrrrrBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA......
-ArrBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBrBrrrrrrrhhhhrrrrrrrrrrrrrrrrrrrrrrBBBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA......
-ArrBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBBrBrrrrrrhhhhhhrhhhhrhhhhrrrrrrrrrrBBBBBBBBBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA......
-ArrBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBBBBBBBBrrhrhhhhhrhhhhhrhhrrrrrrrrrrBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA......
-ArrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBBBrrrrrrrhrhhhhrhhrhhhrhhhhhhrrrrrrBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA......
-ArrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA......
-ArrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA......
-ArrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA......
-ArrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBBBBBBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA......
-ArrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrA......
-ArrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBBBBBBBBrrhhhhhrhhhhhhhhrhhhhhhhrrrrrrAAAAAAA
-ArrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBBBBBBBBrrhrhhhhhhhrhhrhhhrhhhhhhrrrrrArrrrrA
-ArrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrArrrrrA
-ArrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrBrBrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrArrrrrA
-ArrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrAhhhrrA
-ArrhhhhhrhrhhhhrhhrhrhrhhhrhhhhhrrrrhhhrrhhhhhrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrAAAAAAA
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA......
-rtDDDDDttttttrtDDDDDttttttrtDtttttttrtDtttttrtDttttttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+qppppqrrrqsCssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqumummmmummmuqhhhqhhhhhhhqqhqhhhhhhqqhqhhhhhhq
+.....................n..................................................................................................
+..oooooooo...........n.gggggg.........g...bbbbbbb.........b...yyyyy.yyy...............y...kkkkk......................k..
+.....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaa...xxxxxxxxxxxxxxxxxxxxxxxxx...jjjjjjjjjjjjjjjjjjjjjjjjjjjj..
+..f.......f..........nnn.g.ff.nnnn.ff.nn.nn.b.ff.nnnnn.ff.nn.BBsCsiisBsiiisBBBBBBsiiisBB.nn.k.ff.nnnnnnnnnnnnnnnn.ff.nn.
+....ummu.aa..ff..jj..nn................n.n.................n.BstttsttttsttttttttsttsttsB.n............................n.
+.....................nn.fffff.fff.f.ff.n.n.fffff...........n.BsBBBBBsBBBBBsBBBBBBBsBBBsB.n.fffff.fffff.ffffff.........n.
+isssiistttsssssssssssnnnnnnnnnnnnnnnnnnn.nnnnnnnnnnnnnnnnnnn.BsllllllswwwwwwsCCCCsiiisBB.n.jjjjjj.jjjjjj.ffff.fff.nnnnn.
+issssssmmsddsiisllsssn..................................................................................................
+.....................n...................nn.b.ff.nnnn.fff.nn.nn.y.ff.nnnnnnnnnnnn.fff.nn.nn.k.ff.nnnnnnnnnnnnnnnn.ff.nn.
+...yff...............n...................n.................n.n.eeeeeeeeee.eee.eee.eeee.n.n............................n.
+......ummu.aa..jj....n...................n.fff.fffff.fffff.n.n.xxxxx.xxxxx.xxxxxxx.xxx.n.n.fffff.fffff.ffffff.........n.
+.....................n...................nnnnnnnnnnnnnnnnnnn.n.jjjjjj.vvvvvv.yyyy.fff.nn.n.jjjjjj.jjjjjj.ffff.fff.nnnnn.
+..f..................n..................................................................................................
+zzqAAAAqAAAqAAAqAAqAAAAqzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz......
+zqccccqccqqqqqqqqqqqqqqqqqqqqqqqqqqqqqccccqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqccqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqsCCCCCsssssttttssssssssssssssssssssqqAqAqqqqqqqhhhhhhqqqqqqqqqqqqqqqqqqqqAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAqAqqqqqqqhhhhqqqqqqqqqqqqqqqqqqqqqqAAAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAAqAqqqqqqhhhhhhqhhhhqhhhhqqqqqqqqqqAAAAAAAAAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAAAAAAAAqqhqhhhhhqhhhhhqhhqqqqqqqqqqAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAAAqqqqqqqhqhhhhqhhqhhhqhhhhhhqqqqqqAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAAAAAAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAAAAAAAAqqhhhhhqhhhhhhhhqhhhhhhhqqqqqqz......
+zqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAAAAAAAAqqhqhhhhhhhqhhqhhhqhhhhhhqqqqqz......
+zqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqAqAqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zqqhhhhhqhqhhhhqhhqhqhqhhhqhhhhhqqqqhhhqqhhhhhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqz......
+zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz......
+qsCCCCCssssssqsCCCCCssssssqsCsssssssqsCsssssqsCssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
 
 a blue
 b blue bold
@@ -77,24 +77,23 @@ f dim
 g dim bold
 h dim on panel
 i dim on surface
-j dim on surface underlined
-k green
-l green bold
-m green on surface
-n ink on yellow bold
-o line
-p mauve bold
-q mauve on panel bold
-r on panel
-s on panel bold
-t on surface
-u on surface bold
-v on yellow
-w red bold
-x red on surface bold
-y yellow
-z yellow bold
-A yellow on panel
-B yellow on panel bold
-C yellow on surface
-D yellow on surface bold
+j green
+k green bold
+l green on surface
+m ink on yellow bold
+n line
+o mauve bold
+p mauve on panel bold
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u on yellow
+v red bold
+w red on surface bold
+x yellow
+y yellow bold
+z yellow on panel
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

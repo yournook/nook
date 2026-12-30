@@ -19,7 +19,7 @@ Either the board or the list has the keys. The other one steps back: the board f
 | `esc`, `ctrl+p`, `h`, `left` | Goes back to the project from before |
 | `i` | Talks with [the lead](lead.md) of the project or the group on the screen. The mark at the end of its name, `◇`, `●`, or `▸`, says [what the lead does](lead.md#the-marks-in-the-list) |
 | `n` | Adds a project |
-| `e` | Changes the name and the [group](groups.md) of the project on the screen, and says what its worktrees take [on the disk](disk.md) |
+| `e` | Changes the name and the [group](groups.md) of the project on the screen |
 | `z` | Hides the projects of a group, or lists them again |
 | `s` | [Stops](#stopping) the project on the screen, or starts it again |
 | `r` | Allows [the automatic retries](stopped-retries.md) of the project on the screen again, after Nook stopped them |

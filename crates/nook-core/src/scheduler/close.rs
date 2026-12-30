@@ -11,6 +11,7 @@ use tokio::time::timeout;
 use super::Scheduler;
 use crate::Error;
 use crate::error::describe;
+use crate::paths::has_database;
 use crate::project::{ProjectName, Registry};
 use crate::recovery::kept::StopOf;
 use crate::supervisor::GRACE;
@@ -58,7 +59,7 @@ impl Scheduler {
     /// The tasks are those that the store of `project` says are active, and not only those that
     /// run: one whose end could not be recorded is there too.
     fn keep_stop_of_all(&self, project: &ProjectName) -> Result<(), Error> {
-        if self.0.nook.has_database(project)? {
+        if has_database(&self.0.nook, project)? {
             self.open_store(project)?
                 .keep_stop(StopOf::Daemon, |_| true);
         }

@@ -9,8 +9,8 @@ use std::{io, mem, thread};
 
 use anyhow::{Error, bail};
 use nook_client::{Address, Attempt, Connection, START_TIMEOUT};
-use nook_core::project::ProjectName;
-use nook_core::protocol::{ErrorCode, ListedProject, Response};
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{ErrorCode, ListedProject, Response};
 
 use crate::Message;
 use crate::app::Update;

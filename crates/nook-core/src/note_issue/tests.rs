@@ -1,5 +1,8 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+use nook_protocol::event::{
+    AgentNote, IssueOpened, NoteIssue, PullRequest, StateChanged, TaskCreated,
+};
 use nook_test_support::{
     FakeGitHub, FixedGh, TempHome, TestRepo, assert_malformed_answers_refused,
 };
@@ -7,11 +10,10 @@ use serde_json::json;
 use tokio::runtime::{Builder, Runtime};
 use tokio::task::spawn_blocking;
 
-use super::{IssueDraft, draft, home_paths, open};
+use super::{IssueDraft, draft, open};
 use crate::Error;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{AgentNote, IssueOpened, NoteIssue, PullRequest, StateChanged, TaskCreated};
 use crate::paths::NookDir;
 use crate::status::{self, AgentReport, TaskDetails};
 use crate::store::EventStore;
@@ -295,22 +297,4 @@ fn the_text_says_where_the_note_is_from_and_whether_it_is_cut() {
     details.agent_runs[0].note = None;
     let error = draft(fixture.repo.path(), &details, None).unwrap_err();
     assert_eq!(error.to_string(), "the agent of task 1 left no note");
-}
-
-#[test]
-fn a_path_in_the_home_folder_is_found_once_and_others_are_not() {
-    let home = Path::new("/Users/mika");
-    let text = "Look at /Users/mika/src/app/main.rs:12 and (`/Users/mika/.nook`).\n\
-                Not /Users/mikael/x, /tmp/x or ~/x. Again /Users/mika/src/app/main.rs:12";
-    assert_eq!(
-        home_paths(text, home),
-        ["/Users/mika/src/app/main.rs:12", "/Users/mika/.nook"]
-    );
-    assert_eq!(
-        home_paths("at /Users/mika", Path::new("/Users/mika/")),
-        ["/Users/mika"]
-    );
-    assert_eq!(home_paths("/a/b /x", Path::new("/")), Vec::<String>::new());
-    // A home of two characters is a home.
-    assert_eq!(home_paths("/h/x", Path::new("/h")), ["/h/x"]);
 }

@@ -5,10 +5,10 @@ use std::sync::mpsc::Sender;
 use std::thread;
 use std::time::Duration;
 
-use nook_core::config::Notify;
-use nook_core::paths::NookDir;
-use nook_core::text::one_line;
 use nook_core::ui_settings::{InUse, Look, OldPlace, Said, Setting, UI_FILE, look, old_place};
+use nook_protocol::config::Notify;
+use nook_protocol::paths::NookDir;
+use nook_protocol::text::one_line;
 
 use crate::Message;
 use crate::app::{App, Bottom};

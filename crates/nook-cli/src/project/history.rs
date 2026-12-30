@@ -1,13 +1,14 @@
 //! `nook project history`: print when and why a project was stopped and started.
 
-use clap::Args;
 use nook_client::history::of_project;
 use nook_client::{Address, unexpected};
-use nook_core::project_history::ProjectHistory;
 use nook_core::protocol::{Request, Response};
+use nook_protocol::project_history::ProjectHistory;
 
 use super::named_or_current;
 use crate::{history, status, terminal};
+
+use clap::Args;
 
 /// Print when and why a project was stopped and started again.
 ///

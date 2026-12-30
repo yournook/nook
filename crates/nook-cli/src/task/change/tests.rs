@@ -1,9 +1,9 @@
 use std::time::UNIX_EPOCH;
 
 use nook_core::cause::{Cause, CauseKind, NeedsYou};
-use nook_core::dependency::Holder;
-use nook_core::event::{Conflicting, StartConflict};
 use nook_core::queue::Turn;
+use nook_protocol::dependency::Holder;
+use nook_protocol::event::{Conflicting, StartConflict};
 
 use super::*;
 

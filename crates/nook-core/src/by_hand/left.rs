@@ -7,13 +7,13 @@
 use std::path::Path;
 use std::time::Duration;
 
+use nook_protocol::event::{BranchLeft, Event};
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::{Instant, timeout_at};
 
 use crate::Error;
 use crate::branch::resolve_branch;
 use crate::error::describe;
-use crate::event::{BranchLeft, Event};
 use crate::left::recorded::RecordedLeft;
 use crate::recovery::ensure_over;
 use crate::store::EventStore;

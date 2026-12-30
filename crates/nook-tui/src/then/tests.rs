@@ -1,18 +1,16 @@
 use std::sync::LazyLock;
 use std::time::Instant;
 
-use nook_core::cause::{Action as Helps, CauseKind};
-use nook_core::config::OnFail;
-use nook_core::event::{Event, PushFailed, RecordedEvent, StartFailed, StateChanged};
-use nook_core::next_start::StartReason;
-use nook_core::protocol::Response;
-use nook_core::pull_request::ReviewVerdict;
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::transition::Trigger;
 use nook_core::ui_settings::{InUse, Look};
-use nook_core::usage::LimitKind;
-use ratatui::crossterm::event::{KeyCode, MouseEventKind};
-use ratatui::style::Modifier;
+use nook_protocol::cause::{Action as Helps, CauseKind};
+use nook_protocol::config::OnFail;
+use nook_protocol::event::{Event, PushFailed, RecordedEvent, StartFailed, StateChanged};
+use nook_protocol::next_start::StartReason;
+use nook_protocol::protocol::Response;
+use nook_protocol::pull_request::ReviewVerdict;
+use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_protocol::transition::Trigger;
+use nook_protocol::usage::LimitKind;
 
 use super::*;
 use crate::app::{App, Update};
@@ -24,6 +22,9 @@ use crate::session::What;
 use crate::theme::Scheme;
 use crate::ui::Does;
 use crate::{TICK, patience};
+
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
+use ratatui::style::Modifier;
 
 /// Wide enough that nothing is left out.
 const LARGE: (u16, u16) = (400, 60);
@@ -553,7 +554,7 @@ fn what_the_core_knows_and_does_not_name_is_not_offered() {
     }
 
     // The core does not speak of the priority.
-    let is_it = |cause: &nook_core::cause::Cause| cause.kind == CauseKind::NotPlanned;
+    let is_it = |cause: &nook_protocol::cause::Cause| cause.kind == CauseKind::NotPlanned;
     let mut ways = ways().iter();
     let way = ways.find(|way| way.needs_you().causes.iter().any(is_it));
     let way = way.unwrap();

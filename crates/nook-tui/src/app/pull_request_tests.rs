@@ -1,14 +1,15 @@
 use std::time::Duration;
 
-use nook_core::activity::Activity;
-use nook_core::protocol::{Response, TaskActivity};
-use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::activity::Activity;
+use nook_protocol::protocol::{Response, TaskActivity};
+use nook_protocol::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::{App, Board, Group, Update};
 use crate::fixtures::*;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{Event, KeyCode};
 
 fn ids(board: &Board, group: Group) -> Vec<u64> {
     board.column(group).iter().map(|id| id.get()).collect()

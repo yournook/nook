@@ -1,10 +1,7 @@
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::buffer::{Buffer, Cell};
-use ratatui::layout::Rect;
-use ratatui::{Terminal, TerminalOptions, Viewport};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::{AT_REST, Mark, Motion, TURN};
 use crate::app::App;
@@ -13,6 +10,10 @@ use crate::screen::Screen;
 use crate::text::width;
 use crate::theme::Scheme;
 use crate::{TICK, patience, view};
+
+use ratatui::buffer::{Buffer, Cell};
+use ratatui::layout::Rect;
+use ratatui::{Terminal, TerminalOptions, Viewport};
 
 const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
 

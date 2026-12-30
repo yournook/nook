@@ -1,16 +1,17 @@
 //! The priority of a task and the tasks that it waits for, in the dialogs.
 
-use nook_core::protocol::Request;
-use nook_core::queue::{Priority, Reschedule};
-use nook_core::scheduler::Work;
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{KeyCode, MouseEventKind};
+use nook_protocol::protocol::Request;
+use nook_protocol::queue::{Priority, Reschedule};
+use nook_protocol::scheduler::Work;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::app::{App, Bottom};
 use crate::form::Purpose;
 use crate::theme::Scheme;
 use crate::ui::Does;
+
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 /// The task `number` with a title, which waits for the tasks in `after`.
 fn named_task(number: u64, title: &str, state: TaskState, after: &[u64]) -> Task {

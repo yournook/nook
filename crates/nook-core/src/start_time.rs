@@ -13,8 +13,7 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-/// How long a client waits for a daemon to come up.
-pub const START_TIMEOUT: Duration = Duration::from_secs(10);
+pub use nook_protocol::start_time::*;
 
 /// What is kept of [`START_TIMEOUT`] for everything that is not waited for.
 const ROOM: Duration = Duration::from_secs(2);

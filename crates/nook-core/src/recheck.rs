@@ -9,10 +9,11 @@
 //! then, because the others have a result for the commit. The new limits apply to the
 //! later runs of the task too, and never to another task.
 
+use nook_protocol::event::{CheckOutcome, DiffSummary};
+use nook_protocol::limit::GateLimit;
+
 use crate::Error;
 use crate::by_hand::ByHand;
-use crate::event::{CheckOutcome, DiffSummary};
-use crate::limit::GateLimit;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 
@@ -129,7 +130,7 @@ pub(crate) fn ensure_more_time_fits(
         {
             return Err(refuse("it is named twice".to_owned()));
         }
-        if limit.timeout.is_zero() || limit.timeout > crate::limit::MAX {
+        if limit.timeout.is_zero() || limit.timeout > nook_protocol::limit::MAX {
             return Err(refuse("its limit has to be from 1s to 168h".to_owned()));
         }
         let timed_out = last_result(&limit.name)

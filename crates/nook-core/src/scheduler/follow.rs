@@ -40,7 +40,6 @@ use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
 use crate::config::{IssueLabels, load_project};
 use crate::error::describe;
-use crate::event::{Event, PullRequest};
 use crate::github::{GitHub, line};
 use crate::private;
 use crate::project::{ProjectName, Registry};
@@ -52,8 +51,9 @@ use crate::pull_request::{
 use crate::start::merge;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
-use crate::text::plain;
 use crate::worktree::{self, Ended, Outcome};
+use nook_protocol::event::{Event, PullRequest};
+use nook_protocol::text::plain;
 
 /// How often GitHub is asked about the pull requests and the issues of a project.
 pub(crate) const INTERVAL: Duration = Duration::from_secs(60);

@@ -1,9 +1,10 @@
+use nook_protocol::event::{Event, IssueChange, PromptChanged, TaskCreated};
+use nook_protocol::requests::{AskedBy, AskedPart};
+
 use super::Replanned;
-use crate::event::{Event, IssueChange, PromptChanged, TaskCreated};
 use crate::issue::Issue;
 use crate::prompt::{Expected, NewPrompt};
 use crate::protocol::samples::issue::sample_issue;
-use crate::requests::{AskedBy, AskedPart};
 use crate::store::fixture::{Fixture, created, recorded};
 use crate::task::history::History;
 use crate::task::{Task, TaskState};

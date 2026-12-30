@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use nook_core::protocol::Response;
-use nook_core::stop::{Stop, StoppedBy};
+use nook_protocol::protocol::Response;
+use nook_protocol::stop::{Stop, StoppedBy};
 
 use super::window;
 use crate::app::{App, Update};

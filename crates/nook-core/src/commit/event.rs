@@ -1,45 +1,13 @@
-//! What is recorded about the commit and the changes of a task.
+//! Recording the commit and the changes of a task in the event store.
 
-use serde::{Deserialize, Serialize};
+use nook_protocol::event::{BuiltOn, CommitsFound, Event};
 
 use crate::Error;
 use crate::earlier::event::UpdateConflict;
-use crate::event::{BuiltOn, CommitsFound, Event};
 use crate::store::EventStore;
 use crate::task::TaskId;
 
-/// The data of [`Event::CommitRecorded`]. The code state to verify was recorded.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CommitRecorded {
-    /// The commit that holds the task's changes.
-    pub commit: String,
-    /// Whether nook made the commit. `false` means there were no changes left
-    /// to commit and `commit` is the head of the task branch as it was.
-    pub created: bool,
-}
-
-/// The data of [`Event::DiffSummaryRecorded`]. The changes of the task against its base were
-/// recorded.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DiffSummary {
-    /// The commit the changes are counted against.
-    pub base_commit: String,
-    /// Every changed file.
-    pub files: Vec<FileChange>,
-}
-
-/// One changed file in a [`DiffSummary`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FileChange {
-    /// The path of the file, relative to the repository root.
-    pub path: String,
-    /// Whether the base does not have the file.
-    pub is_new: bool,
-    /// Lines added, or `None` for a binary file.
-    pub added: Option<u64>,
-    /// Lines deleted, or `None` for a binary file.
-    pub deleted: Option<u64>,
-}
+pub use nook_protocol::commit::event::*;
 
 impl EventStore {
     /// Records what a run of a task came to, all or nothing, because a daemon that starts after a
@@ -86,36 +54,3 @@ impl EventStore {
 
 #[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-pub(crate) mod samples {
-    use super::{CommitRecorded, DiffSummary, FileChange};
-    use crate::event::Event;
-    use crate::protocol::Response;
-    use crate::protocol::samples::sample_recorded;
-
-    pub(crate) fn sample_diff() -> DiffSummary {
-        DiffSummary {
-            base_commit: "ba5e".to_owned(),
-            files: vec![FileChange {
-                path: "src/lib.rs".to_owned(),
-                is_new: true,
-                added: Some(10),
-                deleted: Some(2),
-            }],
-        }
-    }
-
-    pub(crate) fn all() -> Vec<Response> {
-        vec![
-            sample_recorded(
-                9,
-                Event::CommitRecorded(CommitRecorded {
-                    commit: "c0ffee".to_owned(),
-                    created: true,
-                }),
-            ),
-            sample_recorded(10, Event::DiffSummaryRecorded(sample_diff())),
-        ]
-    }
-}

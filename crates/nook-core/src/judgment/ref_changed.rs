@@ -8,8 +8,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use nook_protocol::event::{HeardOfRefs, RefChange, Signal, SignalKind, Subject};
+
 use super::Facts;
-use crate::event::{HeardOfRefs, RefChange, Signal, SignalKind, Subject};
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     // The refs are compared twice in a run, and again in every later one.

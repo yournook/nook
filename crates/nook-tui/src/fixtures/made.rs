@@ -1,8 +1,8 @@
 //! What the setup made and Git does not ignore.
 
-use nook_core::config::OnFail;
-use nook_core::event::MadeEntry;
-use nook_core::task::Task;
+use nook_protocol::config::OnFail;
+use nook_protocol::event::MadeEntry;
+use nook_protocol::task::Task;
 
 use super::*;
 use crate::app::App;

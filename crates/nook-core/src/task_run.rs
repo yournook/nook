@@ -34,12 +34,8 @@ use crate::config::{self, LoadedConfig};
 use crate::conversation;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{
-    CommitRecorded, DiffSummary, RecordedEvent, RefsChanged, StateChanged, WorktreeCreated,
-};
 use crate::exclusive::Line;
 use crate::interruption::Interruption;
-use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
 use crate::no_push::without_push;
 use crate::operation::{Hooks, RefWatch};
@@ -62,6 +58,10 @@ use crate::task_log;
 use crate::terminal::Host;
 use crate::transition::Trigger;
 use crate::worktree::{self, Preparation, Teardown};
+use nook_protocol::event::{
+    CommitRecorded, DiffSummary, RecordedEvent, RefsChanged, StateChanged, WorktreeCreated,
+};
+use nook_protocol::limit::GateLimit;
 
 /// How often a run looks whether something else still works in the repository.
 const POLL: Duration = Duration::from_millis(50);

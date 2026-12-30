@@ -1,17 +1,16 @@
 //! `then`, which is what a person can do about a task that needs them. What helps, in which order,
-//! and what of it takes the task on is said by the [core](nook_core::cause). Here each gets its key,
-//! and what only this program can do comes after it.
+//! and what of it takes the task on is said by the [core](nook_protocol::cause). Here each gets its
+//! key, and what only this program can do comes after it.
 
 use std::collections::BTreeSet;
 use std::time::Duration;
 
 use nook_client::text::one_line;
-use nook_core::cause::{self, ActionKind, NeedsYou};
-use nook_core::status::TaskReport;
-use nook_core::subscription::LiveTasks;
-use nook_core::task::{Task, TaskId};
 use nook_core::ui_settings::{KeyAction, Keys};
-use ratatui::layout::Rect;
+use nook_protocol::cause::{self, ActionKind, NeedsYou};
+use nook_protocol::status::TaskReport;
+use nook_protocol::subscription::LiveTasks;
+use nook_protocol::task::{Task, TaskId};
 
 use crate::action::Action;
 use crate::app::App;
@@ -22,6 +21,8 @@ use crate::reader::{Reading, Results};
 use crate::talk;
 use crate::theme::Hue;
 use crate::ui::{Area, Ui};
+
+use ratatui::layout::Rect;
 
 /// What is said if the core knows nothing that helps.
 const NOTHING: &str = "Nook does not know what helps";

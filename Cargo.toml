@@ -14,6 +14,7 @@ nook-agent = { path = "crates/nook-agent" }
 nook-client = { path = "crates/nook-client" }
 nook-core = { path = "crates/nook-core" }
 nook-presets = { path = "crates/nook-presets" }
+nook-protocol = { path = "crates/nook-protocol" }
 nook-shell = { path = "crates/nook-shell" }
 nook-test-reader = { path = "crates/nook-test-reader" }
 nook-test-support = { path = "crates/nook-test-support" }

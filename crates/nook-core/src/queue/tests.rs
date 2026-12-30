@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
+use nook_protocol::event::{Event, Retry, StateChanged, TaskCreated};
 use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::sample::select;
@@ -12,7 +13,6 @@ use proptest::test_runner::Config;
 use super::Priority::{self, Low, Normal, Urgent};
 use super::{Reschedule, TakenOver};
 use crate::Error;
-use crate::event::{Event, Retry, StateChanged, TaskCreated};
 use crate::hold::{Hold, Limits};
 use crate::pull_request::event::samples::{sample_pull_request, sample_status};
 use crate::pull_request::{PullRequestState, PullRequestStatus};
@@ -323,15 +323,6 @@ fn only_a_task_that_was_given_up_leaves_the_others_to_a_person() {
         let has_place = project.task(3).turn.unwrap().place.is_some();
         assert_eq!(has_place, !state.is_finished(), "{state}");
     }
-}
-
-#[test]
-fn a_task_from_before_the_priorities_is_normal() {
-    let created = crate::store::fixture::created("nook/1");
-    let stored = serde_json::to_value(&created).unwrap();
-    assert_eq!(stored.get("priority"), None);
-    let read: TaskCreated = serde_json::from_value(stored).unwrap();
-    assert_eq!(read.priority, Normal);
 }
 
 /// The next task by the rules as the user reads them, from what was asked for alone: of the

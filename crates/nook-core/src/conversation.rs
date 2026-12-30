@@ -12,12 +12,13 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
+use nook_protocol::event::{
+    CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, StateChanged, Verdict,
+};
+
 use crate::Error;
 use crate::config::Failure;
 use crate::error::describe_exit_code;
-use crate::event::{
-    CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, StateChanged, Verdict,
-};
 use crate::github::line;
 use crate::prompt::parts::{GATES, Parts, REJECTED};
 use crate::pull_request::{

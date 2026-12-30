@@ -1,4 +1,4 @@
-use nook_core::commits::TaskCommit;
+use nook_protocol::commits::TaskCommit;
 
 use super::{commit, readable};
 

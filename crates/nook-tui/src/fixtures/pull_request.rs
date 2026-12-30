@@ -3,22 +3,23 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use nook_core::config::OnFail;
-use nook_core::event::{Event as Recorded, PullRequest, RecordedEvent};
-use nook_core::protocol::Response;
-use nook_core::pull_request::{
+use nook_protocol::config::OnFail;
+use nook_protocol::event::{Event as Recorded, PullRequest, RecordedEvent};
+use nook_protocol::protocol::Response;
+use nook_protocol::pull_request::{
     Comment, Conflict, MergeMethod, MergePlan, MergeTarget, Mergeability, Plan, PullRequestCheck,
     PullRequestCheckOutcome, PullRequestState, PullRequestStatus, PullRequestUnreachable, Review,
     ReviewVerdict, Rules, Target,
 };
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::app::{App, Update};
 use crate::fixtures::answers::Asked;
 use crate::reader::Results;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{Event, KeyCode};
 
 /// The pull request 40 of task `id`, which has the commit of [`task`].
 pub(crate) fn pull_request(id: u64) -> PullRequest {

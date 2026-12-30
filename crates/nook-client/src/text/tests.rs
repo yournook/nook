@@ -1,9 +1,8 @@
 use std::time::{Duration, UNIX_EPOCH};
 
-use nook_core::activity::Activity;
-use nook_core::next_start::{NextStart, StartReason};
-
-use nook_core::event::LeftProcess;
+use nook_protocol::activity::Activity;
+use nook_protocol::event::LeftProcess;
+use nook_protocol::next_start::{NextStart, StartReason};
 
 use super::{age, everything, left_command, next_start, next_start_within, one_line, quiet};
 use crate::clock::tests::friday;

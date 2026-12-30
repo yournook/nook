@@ -3,15 +3,15 @@ use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use nook_protocol::event::{
+    DiffSummary, Event, Risk, Signal, SignalKind, SignalsFound, Subject, TaskCreated,
+};
 use nook_test_support::TempHome;
 
 use super::{Detector, Facts, judge, run};
 use crate::check::EarlierChecks;
 use crate::config::{
     Config, IssueLabels, IssueWriting, LoadedConfig, RetryRule, RiskLevel, Worktree,
-};
-use crate::event::{
-    DiffSummary, Event, Risk, Signal, SignalKind, SignalsFound, Subject, TaskCreated,
 };
 use crate::paths::NookDir;
 use crate::store::EventStore;

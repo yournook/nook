@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 
 use nook_core::ui_settings::{InUse, Look, OldPlace, Setting, look};
 use nook_test_support::TempHome;
-use ratatui::crossterm::event::KeyCode;
 
 use super::{Watch, watch};
 use crate::Message;
@@ -10,6 +9,8 @@ use crate::app::{App, Bottom};
 use crate::fixtures::*;
 use crate::motion::Motion;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::KeyCode;
 
 fn file(text: &str) -> Look {
     Look::Text(text.to_owned())
@@ -263,7 +264,7 @@ fn a_file_counts_once_two_looks_find_the_same() {
 #[test]
 fn the_watch_tells_the_file_and_the_old_place_and_ends_with_the_ui() {
     let home = TempHome::new();
-    let nook = nook_core::paths::NookDir::new(home.path());
+    let nook = nook_protocol::paths::NookDir::new(home.path());
     std::fs::write(home.path().join("ui.toml"), "[screen]\nhints = false\n").unwrap();
     std::fs::write(home.path().join("nook.toml"), "[notify]\nsound = false\n").unwrap();
     let (sender, receiver) = std::sync::mpsc::channel();
@@ -329,7 +330,14 @@ fn board((width, height): (u16, u16), has_hints: bool) -> App {
 }
 
 fn many(_: (u16, u16), has_hints: bool) -> App {
-    let tasks = (1..=60).map(|id| task(id, nook_core::task::TaskState::NeedsReview, "changed", 60));
+    let tasks = (1..=60).map(|id| {
+        task(
+            id,
+            nook_protocol::task::TaskState::NeedsReview,
+            "changed",
+            60,
+        )
+    });
     let mut app = app(Scheme::Plain, tasks.collect());
     set_hints(&mut app, has_hints);
     app
@@ -342,8 +350,8 @@ fn after(app: App, keys: &str) -> App {
 }
 
 fn talk(size: (u16, u16), has_hints: bool) -> App {
-    let running = task(3, nook_core::task::TaskState::Running, "started", 60);
-    let running = nook_core::task::Task {
+    let running = task(3, nook_protocol::task::TaskState::Running, "started", 60);
+    let running = nook_protocol::task::Task {
         interactive: true,
         ..running
     };

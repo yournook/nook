@@ -10,10 +10,10 @@ use std::process::Output;
 
 use common::{LONG, StopDaemon};
 use nook_core::config::ConfigFile;
-use nook_core::event::{ConfigRecorded, Event};
 use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
+use nook_protocol::event::{ConfigRecorded, Event};
 use nook_shell::Decision;
 use nook_test_support::{
     AgentScript, FakeAgent, Step, TempHome, TestRepo, stderr_of, stdout_of, wait_until,

@@ -16,22 +16,13 @@
 //! missing, and a pull request that is open for the branch is used and not opened
 //! twice.
 
-mod answer;
-mod base;
-pub(crate) mod closing;
-mod end;
-pub(crate) mod event;
-#[cfg(test)]
-mod malformed;
-pub(crate) mod merged;
-mod readiness;
-mod status;
-
 use std::fmt::Write as _;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use serde::{Deserialize, Serialize};
+use nook_protocol::event::{CheckOutcome, PullRequest, Verdict};
+use nook_protocol::text::plain;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::Error;
@@ -39,7 +30,6 @@ use crate::bases::{has_commit, is_ancestor};
 use crate::branch::ensure_at;
 use crate::conversation::quote;
 use crate::environment::Environment;
-use crate::event::{CheckOutcome, PullRequest, Verdict};
 use crate::git::{Hooks, git, git_with_remote, without_logins};
 use crate::github::{GitHub, REMOTE, parse_url, query_value, repository_of, run};
 use crate::issue::Issue;
@@ -47,22 +37,19 @@ use crate::lock::ProjectLock;
 use crate::status::TaskDetails;
 use crate::store::EventStore;
 use crate::task::history::History;
-use crate::task::{Task, TaskId, TaskState};
-use crate::text::plain;
+use crate::task::{Task, TaskId};
+
+pub use nook_protocol::pull_request::*;
 
 pub(crate) use answer::{BATCH, CLOSED_PULLS, PULLS, kept_of_comment, read_statuses, statuses};
-pub use base::BaseBranch;
-pub use closing::YOU_DECIDE;
-pub use end::{MergeMethod, MergePlan, MergeTarget};
-pub(crate) use end::{merge_target, no_open_pull_request};
-pub use readiness::{Checks, Open, Readiness};
-pub(crate) use readiness::{about_other_commits, readiness, was_there_before_the_last_push};
-pub(crate) use status::problems;
-pub use status::{
-    Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
-    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
-    reviews_said,
-};
+pub(crate) use end::merge_target;
+
+mod answer;
+pub mod end;
+pub mod event;
+#[cfg(test)]
+mod malformed;
+pub(crate) mod merged;
 
 /// How long a push may take. A hook of the repository can run meanwhile.
 const PUSH_TIMEOUT: Duration = Duration::from_mins(10);
@@ -81,76 +68,6 @@ const FETCH_PAUSES: [Duration; 4] = [
 /// How many characters the text of a pull request can have. GitHub refuses a longer one.
 const LONGEST_BODY: usize = 65_536;
 
-/// Where a push goes and what it brings. The user confirms it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Target {
-    /// The repository on GitHub, as `owner/name`.
-    pub repository: String,
-    /// The branch that the pull request is to be merged into.
-    pub base: String,
-    /// The commit to push, which is the one that the gates ran on.
-    pub commit: String,
-    /// The open pull request of the branch, or `None` if one will be opened.
-    pub pull_request: Option<u64>,
-    /// Why it is too early, if it is: an earlier task whose changes the branch has is not
-    /// merged, or has other ones now. The user can insist.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub early: Option<String>,
-}
-
-/// What opening a pull request for a task would do. The answer to
-/// [`Request::PlanPullRequest`](crate::protocol::Request::PlanPullRequest).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Plan {
-    /// What the user has to confirm.
-    pub target: Target,
-    /// The branch that is pushed, under the same name.
-    pub branch: String,
-    /// How many commits GitHub does not have yet, as far as the repository knows.
-    pub commits: u64,
-    /// How many of them are not from the task but were on its base branch already.
-    pub from_base: u64,
-    /// The title of the open pull request, or one for a new pull request.
-    pub title: String,
-    /// The text that Nook writes into a new pull request.
-    pub body: String,
-}
-
-impl Task {
-    /// The commit that a pull request of the task lacks: one with changes that passed, and
-    /// that Nook has not pushed to the pull request yet. One that was closed without a merge
-    /// lacks every commit, because another one can take its place.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the task is not Passed, if it changed nothing, and if its pull request has
-    /// the commit.
-    pub fn commit_to_push(&self) -> Result<&str, Error> {
-        let (id, state) = (self.id, self.state);
-        if state != TaskState::Passed {
-            return Err(Error::other(format!(
-                "task {id} is {state}, and only a passed task gets a pull request"
-            )));
-        }
-        let commit = self.commit.as_deref().ok_or_else(|| {
-            Error::other(format!(
-                "task {id} changed nothing, so there is nothing for a pull request"
-            ))
-        })?;
-        let status = self.pull_request_status.as_ref();
-        let is_closed = status.is_some_and(|status| status.state == PullRequestState::Closed);
-        match &self.pull_request {
-            Some(pull_request) if pull_request.commit == commit && !is_closed => {
-                Err(Error::other(format!(
-                    "pull request #{} already has every commit of task {id}",
-                    pull_request.number
-                )))
-            }
-            _ => Ok(commit),
-        }
-    }
-}
-
 /// Whether Nook may push `task` without being asked: its pull request lacks a commit that
 /// passed, or there is none yet. One that is closed or merged is left to the user, unless
 /// they let the agent do the task again after it was closed. So is a push that failed. One
@@ -164,16 +81,6 @@ pub(crate) fn is_left_to_nook(task: &Task, history: &History) -> bool {
             Some(PullRequestState::Closed) => history.replaces_closed,
             Some(PullRequestState::Merged) => false,
         }
-}
-
-/// Whether a commit of `task` passed that no pull request has, and no push of it failed.
-pub(crate) fn lacks_commit(task: &Task) -> bool {
-    let pull_request = task.pull_request.as_ref();
-    let pushed = pull_request.map(|pull_request| &pull_request.commit);
-    task.state == TaskState::Passed
-        && task.push_failed.is_none()
-        && task.commit.is_some()
-        && task.commit.as_ref() != pushed
 }
 
 /// The task to push and what that needs.

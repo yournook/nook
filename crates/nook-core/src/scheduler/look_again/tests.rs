@@ -5,11 +5,11 @@
 use std::fs;
 use std::time::{Duration, SystemTime};
 
+use nook_protocol::event::Event;
 use nook_test_support::{FakeGitHub, TempHome, system_path, wait_until, wait_until_exists};
 use tokio::task::spawn_blocking;
 
 use super::*;
-use crate::event::Event;
 use crate::recovery::kept::StopOf;
 use crate::recovery::{Recovered, recover_without_an_answer};
 use crate::scheduler::fixture::{App, DEADLINE, until};

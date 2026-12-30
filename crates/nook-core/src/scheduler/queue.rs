@@ -2,10 +2,11 @@
 
 use std::collections::BTreeSet;
 
+use nook_protocol::dependency;
+
 use super::{Running, Scheduler};
 use crate::Error;
 use crate::config::load_project;
-use crate::dependency;
 use crate::hold::{self, Limits};
 use crate::project::{ProjectName, Registry};
 use crate::queue::{Next, Reschedule};
@@ -23,7 +24,7 @@ impl Scheduler {
     /// Fails if there is no such project, if the settings have no agent with the new name, if
     /// the task is a conversation that this agent cannot have, if this agent cannot read what the
     /// task is to read, if it was resumed in one of another agent, and as
-    /// [`EventStore::reschedule`] does.
+    /// [`EventStore::reschedule`](crate::store::EventStore::reschedule) does.
     pub async fn change_task(
         &self,
         project: ProjectName,

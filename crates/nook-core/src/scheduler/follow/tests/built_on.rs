@@ -1,9 +1,10 @@
 //! Tests of which of several recorded starts a task is built on, if it can be more than one.
 //! They protect `docs/task-model.md#when-an-earlier-task-changes`.
 
+use nook_protocol::event::{Event, Rescheduled};
+
 use super::start::{changed, start};
 use super::*;
-use crate::event::{Event, Rescheduled};
 
 const MORE: &str = "echo more > added";
 const WAITS_FOR_BOTH: &str = "it waits for the merge of task 1 and task 2";

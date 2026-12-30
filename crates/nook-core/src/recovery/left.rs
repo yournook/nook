@@ -19,6 +19,8 @@
 use std::cell::LazyCell;
 use std::path::Path;
 
+use nook_protocol::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
+
 use super::REASON;
 use super::kept::{Kept, StopOf};
 use crate::Error;
@@ -27,7 +29,6 @@ use crate::config::Failure;
 use crate::earlier::event::Update;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::pull_request::BaseBranch;
@@ -38,6 +39,7 @@ use crate::task::{Task, TaskState};
 use crate::task_git::{TaskGit, worktree_gone};
 use crate::task_log;
 use crate::transition::Trigger;
+use crate::transition::out_of_sight;
 use crate::worktree::has_worktree;
 
 /// How often the checks of one run begin again by themselves. The checks can be what stops the
@@ -367,7 +369,10 @@ impl Left<'_> {
     fn cut_short(&self, trigger: Trigger, reason: String) -> Result<StateChanged, Error> {
         let logs = self.nook.task_logs(self.project, self.task.id);
         let change = StateChanged::new(self.task.state, trigger, reason)?;
-        Ok(change.out_of_sight(&task_log::run_dir(&logs, self.task.runs)))
+        Ok(out_of_sight(
+            change,
+            &task_log::run_dir(&logs, self.task.runs),
+        ))
     }
 }
 

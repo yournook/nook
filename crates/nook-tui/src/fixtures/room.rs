@@ -1,8 +1,8 @@
 //! Tasks and a gate that wait for space on the disk or for memory.
 
-use nook_core::event::WaitsFor;
-use nook_core::protocol::{NoRoom, Response};
-use nook_core::task::{Task, TaskState};
+use nook_protocol::event::WaitsFor;
+use nook_protocol::protocol::{NoRoom, Response};
+use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::app::App;

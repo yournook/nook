@@ -1,5 +1,6 @@
+use nook_protocol::event::{ConfigRecorded, Event};
+
 use crate::config::event::samples::sample_config;
-use crate::event::{ConfigRecorded, Event};
 use crate::scheduler::fixture::{App, DO_NOTHING, leaves_alone};
 use crate::store::fixture::recorded;
 use crate::task::history::History;

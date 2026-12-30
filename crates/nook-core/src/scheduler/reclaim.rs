@@ -16,7 +16,6 @@ use super::Scheduler;
 use crate::Error;
 use crate::config::{Config, Worktree, load_project};
 use crate::error::describe;
-use crate::event::Event;
 use crate::lock::ProjectLock;
 use crate::prepared;
 use crate::private;
@@ -27,6 +26,7 @@ use crate::task::{Task, TaskId, TaskState};
 use crate::task_dir::{self, trash::Trash};
 use crate::task_git::TaskGit;
 use crate::worktree::reclaim::{Moved, Output};
+use nook_protocol::event::Event;
 
 /// How long a person who retries a task that passed still finds its output.
 const AFTER_PASSED: Duration = Duration::from_hours(1);

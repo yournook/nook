@@ -1,13 +1,13 @@
 //! Tests of the tasks that the label of an issue makes and drops. The agent runs the text
 //! of the issue as a shell script, so what it did says which text it got.
 
+use nook_protocol::dependency;
+use nook_protocol::event::{IssueChange, TaskCreated};
 use nook_test_support::LabeledIssue;
 use tokio::time::timeout;
 
 use super::issues::SYNC;
 use super::*;
-use crate::dependency;
-use crate::event::{IssueChange, TaskCreated};
 use crate::issue::Issue;
 use crate::queue::Reschedule;
 use crate::store::fixture::{change, created};

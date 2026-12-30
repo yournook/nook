@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use nook_protocol::event::{CommitRecorded, DiffSummary, Event};
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep_until};
 
@@ -32,7 +33,6 @@ use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
 use crate::earlier::{self, Merged};
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{CommitRecorded, DiffSummary, Event};
 use crate::git::git;
 use crate::git_step::Worked;
 use crate::prepared::made::LeftOut;

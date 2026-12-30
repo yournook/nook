@@ -3,11 +3,11 @@
 
 use std::num::NonZeroUsize;
 
+use nook_protocol::event::{CheckStarted, Event, Retry, StateChanged, TaskCreated};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestError, TestRng, TestRunner};
 
 use super::{Action, Fact, Subject, actions, keeps_the_rules};
-use crate::event::{CheckStarted, Event, Retry, StateChanged, TaskCreated};
 use crate::hold::{Hold, Limits};
 use crate::queue::Reschedule;
 use crate::stop::StoppedBy;

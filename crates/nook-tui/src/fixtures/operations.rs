@@ -1,9 +1,9 @@
 //! What agents did, and what Nook refused.
 
-use nook_core::event::OperationRefused;
-use nook_core::operation::log::{Line, LoggedOperation};
-use nook_core::operation::{Answer, Operation, Refusal};
-use nook_core::status::{AgentReport, Operations, OperationsLog, OperationsSource};
+use nook_protocol::event::OperationRefused;
+use nook_protocol::operation::log::{Line, LoggedOperation};
+use nook_protocol::operation::{Answer, Operation, Refusal};
+use nook_protocol::status::{AgentReport, Operations, OperationsLog, OperationsSource};
 
 use super::*;
 use crate::details::operations::rows;

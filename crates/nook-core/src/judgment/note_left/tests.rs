@@ -1,6 +1,7 @@
+use nook_protocol::event::{AgentNote, DiffSummary, Signal, SignalKind, Subject};
+
 use super::super::tests::facts;
 use super::detect;
-use crate::event::{AgentNote, DiffSummary, Signal, SignalKind, Subject};
 use crate::judgment::Facts;
 
 #[test]

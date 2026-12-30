@@ -1,9 +1,9 @@
 use std::os::unix::process::CommandExt as _;
 use std::process::{Child, Command, Stdio};
 
+use nook_protocol::event::ProcessGroupStarted;
 use nook_test_support::{TempHome, TestRepo, run_until_stopped};
 
-use crate::event::ProcessGroupStarted;
 use crate::lead::Record;
 use crate::left::group;
 use crate::paths::NookDir;

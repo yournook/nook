@@ -6,12 +6,6 @@
 //! A task that was dropped has only its branch, so it gets a new worktree from that.
 //! The first run of a task is read in the same way, and finds nothing.
 
-pub mod auto;
-pub(crate) mod event;
-pub(crate) mod opening;
-pub(crate) mod output;
-pub(crate) mod rule;
-
 use std::path::{Path, PathBuf};
 
 use crate::Error;
@@ -22,6 +16,11 @@ use crate::task::history::{History, Readiness};
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::worktree::has_worktree;
+
+pub use nook_protocol::retry::*;
+
+pub(crate) mod opening;
+pub(crate) mod output;
 
 /// What a run starts from in the repository.
 #[derive(Debug)]

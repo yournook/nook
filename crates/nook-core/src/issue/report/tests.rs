@@ -1,17 +1,17 @@
 use std::time::{Duration, UNIX_EPOCH};
 
 use nook_agent::{Kind, LimitKind, ReachedLimit};
+use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
+use nook_protocol::event::{PullRequest, PushFailed, SignalKind, StartConflict};
+use nook_protocol::pull_request::closing::samples::left_in_the_queue;
 
 use super::{Change, Label, id_in, repository_of_issue};
 use crate::activity::Activity;
-use crate::dependency::{Blocker, BlockerStatus, Holder};
 use crate::earlier::Earlier;
 use crate::earlier::event::samples::{sample_base_conflict, sample_conflict};
-use crate::event::{PullRequest, PushFailed, SignalKind, StartConflict};
 use crate::issue::Issue;
 use crate::issue::known::IssueRef;
 use crate::limit_wait::samples::waits_for_limit;
-use crate::pull_request::closing::samples::left_in_the_queue;
 use crate::pull_request::event::samples::{sample_pull_request, sample_push_failed, sample_status};
 use crate::pull_request::{PullRequestState, PullRequestStatus};
 use crate::queue::Turn;

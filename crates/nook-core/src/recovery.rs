@@ -12,26 +12,19 @@
 //! A [trial](crate::trial) of an earlier daemon is stopped and removed. So is a [`teardown`] stopped
 //! that ran for a task that is over, and so is the program of a [`lead`].
 
-pub(crate) mod event;
-mod groups;
-pub(crate) mod kept;
-pub(crate) mod lead;
-mod left;
-mod teardown;
-pub(crate) mod unsaid;
-
 use std::cell::LazyCell;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use nook_protocol::event::ProcessGroupStarted;
 use tokio::runtime::Handle;
 
 use crate::Error;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::ProcessGroupStarted;
 use crate::git_step;
 use crate::paths::NookDir;
+use crate::paths::has_database;
 use crate::project::{Project, ProjectName, Registry};
 use crate::start_time::StartTime;
 use crate::store::EventStore;
@@ -44,6 +37,14 @@ use crate::trial;
 use groups::Group;
 use left::Left;
 use unsaid::{OpenTask, Unsaid};
+
+pub(crate) mod event;
+mod groups;
+pub(crate) mod kept;
+pub(crate) mod lead;
+mod left;
+mod teardown;
+pub(crate) mod unsaid;
 
 /// How the reason begins that is recorded for each task that an earlier daemon left active.
 pub const REASON: &str = "daemon stopped unexpectedly";
@@ -180,7 +181,7 @@ async fn recover_with(
             ),
         }
         // What a trial left is noted beside the database, so not while nobody can tell where that is.
-        if nook.has_database(&project.name).is_ok() {
+        if has_database(nook, &project.name).is_ok() {
             projects.push(project.clone());
         }
         match find_orphans(nook, &project, Whose::Task, boot) {

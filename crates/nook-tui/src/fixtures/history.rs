@@ -1,8 +1,8 @@
 //! Every stop and start of a task, in its details.
 
 use nook_client::clock::TimeZone;
-use nook_core::config::OnFail;
-use nook_core::timeline::{By, Entry, Timeline, What};
+use nook_protocol::config::OnFail;
+use nook_protocol::timeline::{By, Entry, Timeline, What};
 
 use super::*;
 use crate::app::App;

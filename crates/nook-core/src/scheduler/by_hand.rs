@@ -14,15 +14,17 @@ use std::path::Path;
 use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
+use nook_protocol::event::{BranchLeft, CommitsFound, Event};
+use nook_protocol::text::one_line;
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::{sleep, timeout};
 
 use super::Scheduler;
 use crate::Error;
+use crate::by_hand::event::is_known;
 use crate::by_hand::{self, WorktreeNow, left, start};
 use crate::config::load_project;
 use crate::error::describe;
-use crate::event::{BranchLeft, CommitsFound, Event};
 use crate::git::git;
 use crate::prepared::made::LeftOut;
 use crate::project::{Project, ProjectName, Registry};
@@ -30,7 +32,6 @@ use crate::pull_request::{MergeTarget, merge_target};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 use crate::task_git::TaskGit;
-use crate::text::one_line;
 
 /// How long a person waits for what is in a worktree. Its disk can be away.
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -278,7 +279,7 @@ impl Scheduler {
             task,
             noted,
             left,
-            found: Some(found).filter(|found| !found.is_known(&history)),
+            found: Some(found).filter(|found| !is_known(found, &history)),
         })
     }
 

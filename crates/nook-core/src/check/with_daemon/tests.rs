@@ -3,10 +3,10 @@
 
 use std::future::pending;
 
+use nook_protocol::event::StateChanged;
 use tokio::time::Instant;
 
 use super::*;
-use crate::event::StateChanged;
 use crate::store::fixture::{Fixture, created};
 use crate::transition::Trigger;
 

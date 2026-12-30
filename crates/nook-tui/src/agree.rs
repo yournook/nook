@@ -5,12 +5,10 @@
 //! then. So nobody can agree to a text that they did not have on the screen.
 
 use nook_client::text::{everything, one_line};
-use nook_core::issue::agreement::{Agreement, AgreementPlan};
-use nook_core::issue::known::{IssueSync, LeftOut};
-use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use similar::{ChangeTag, TextDiff};
+use nook_protocol::issue::agreement::{Agreement, AgreementPlan};
+use nook_protocol::issue::known::{IssueSync, LeftOut};
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{Request, Response};
 
 use crate::app::{App, Bottom};
 use crate::asked::all_lines;
@@ -20,6 +18,9 @@ use crate::form::sentence;
 use crate::input::{LETTER_HINT, WHEEL_ROWS};
 use crate::machine::Machine;
 use crate::space::Space;
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use similar::{ChangeTag, TextDiff};
 
 /// What is said about the keys of the sync while Nook does not read the issues.
 const IS_OFF: &str = "Nook does not read the issues of this project. \

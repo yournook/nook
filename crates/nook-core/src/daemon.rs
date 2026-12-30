@@ -18,8 +18,8 @@
 //! single-instance lock is taken first, so the daemon that holds it may
 //! remove a socket file that an earlier daemon left behind.
 
-use std::fs::{self, File, Permissions, TryLockError};
-use std::io::{self, Read};
+use std::fs::{self, Permissions};
+use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -27,7 +27,6 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use rustix::process::Pid;
 use tokio::net::UnixListener;
 use tokio::signal::unix::{Signal as SignalStream, SignalKind, signal};
 use tokio::task::JoinSet;
@@ -43,7 +42,6 @@ use crate::peer::Peer;
 use crate::recovery::{Recovered, recover_within};
 use crate::room::{LOOK_AGAIN, Machine, Told};
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
-pub use crate::start_time::START_TIMEOUT;
 use crate::start_time::StartTime;
 use crate::supervisor::{GRACE, Supervisor};
 use crate::usage::Asker;
@@ -77,7 +75,7 @@ const COMMITS_INTERVAL: Duration = Duration::from_secs(10);
 const SOCKET_PATH_LIMIT: usize = if cfg!(target_os = "macos") { 103 } else { 107 };
 
 /// Creates the data directory and takes the lock that makes a daemon the only one in it.
-/// The holder's process ID is written to the lock file, so that [`LockHolder::find`] can
+/// The holder's process ID is written to the lock file, so that a client can
 /// tell who holds it. The ID means nothing while the lock is free: the lock itself is the
 /// truth.
 fn take_lock(nook: &NookDir) -> Result<ProjectLock, Error> {
@@ -88,46 +86,6 @@ fn take_lock(nook: &NookDir) -> Result<ProjectLock, Error> {
     lock.write(&format!("{}\n", std::process::id()))
         .map_err(lock_error(&path))?;
     Ok(lock)
-}
-
-/// Who holds the lock of a data directory.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LockHolder {
-    /// No daemon runs.
-    Nobody,
-    /// A daemon runs, or is starting or stopping. Its process ID is `None` in
-    /// the moment between taking the lock and writing the ID.
-    Daemon(Option<Pid>),
-}
-
-impl LockHolder {
-    /// Finds out who holds the lock of `nook`, without creating anything.
-    ///
-    /// Takes the lock for a moment if it is free. A daemon that starts in that
-    /// moment exits as if another one were running.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the lock file cannot be read or locked.
-    pub fn find(nook: &NookDir) -> Result<Self, Error> {
-        let path = nook.daemon_lock();
-        let mut file = match File::open(&path) {
-            Ok(file) => file,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Self::Nobody),
-            Err(error) => return Err(lock_error(&path)(error)),
-        };
-        match file.try_lock_shared() {
-            Ok(()) => return Ok(Self::Nobody),
-            Err(TryLockError::WouldBlock) => {}
-            Err(TryLockError::Error(source)) => return Err(lock_error(&path)(source)),
-        }
-        let mut content = String::new();
-        file.read_to_string(&mut content)
-            .map_err(lock_error(&path))?;
-        Ok(Self::Daemon(
-            content.trim().parse().ok().and_then(Pid::from_raw),
-        ))
-    }
 }
 
 /// Sets the permission bits of `path`.
@@ -226,7 +184,7 @@ impl Daemon {
     /// directory gets mode `0700`, a stale socket file is removed, and the new
     /// socket is bound with mode `0600`. Clients can connect once this
     /// returns. Everything that this waits for shares one limit, which is
-    /// below the [`START_TIMEOUT`] of the clients.
+    /// below the [`START_TIMEOUT`](crate::start_time::START_TIMEOUT) of the clients.
     ///
     /// # Errors
     ///

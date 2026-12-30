@@ -6,12 +6,12 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
 
+use nook_protocol::event::{Event, Retry, SessionReported, StateChanged, TaskCreated};
 use nook_test_support::{SilentFile, TempHome, write_executable};
 
 use super::fixture::{App, until};
 use super::restarted_checks_tests::{kill, restart};
 use crate::config::Failure;
-use crate::event::{Event, Retry, SessionReported, StateChanged, TaskCreated};
 use crate::lock::ProjectLock;
 use crate::store::fixture::created;
 use crate::task::{Task, TaskId, TaskState};

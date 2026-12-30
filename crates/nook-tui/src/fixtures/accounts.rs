@@ -2,10 +2,10 @@
 
 use std::time::Duration;
 
-use nook_core::account::{AccountId, AccountKey, AccountList, AccountReport, Override, Script};
-use nook_core::config::Kind;
-use nook_core::protocol::SessionOutput;
-use nook_core::usage::{LimitKind, Usage};
+use nook_protocol::account::{AccountId, AccountKey, AccountList, AccountReport, Override, Script};
+use nook_protocol::config::Kind;
+use nook_protocol::protocol::SessionOutput;
+use nook_protocol::usage::{LimitKind, Usage};
 
 use super::*;
 use crate::session::{Command, Update as SessionUpdate, What};

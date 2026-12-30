@@ -4,6 +4,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::process::Command;
 
+use nook_protocol::event::BuiltOn;
 use nook_test_support::{TempHome, TestRepo, isolate_git};
 
 use super::{
@@ -12,7 +13,6 @@ use super::{
 };
 use crate::earlier::event::UpdateConflict;
 use crate::earlier::event::samples::{sample_base_conflict, sample_built_on};
-use crate::event::BuiltOn;
 use crate::task::history::History;
 use crate::task_git::TaskGit;
 

@@ -2,12 +2,13 @@
 
 use std::time::Duration;
 
-use nook_core::project::ProjectName;
-use ratatui::crossterm::event::MouseEventKind;
+use nook_protocol::project::ProjectName;
 
 use super::*;
 use crate::input::LETTER_HINT;
 use crate::select::Place;
+
+use ratatui::crossterm::event::MouseEventKind;
 
 /// The last row of the screen.
 fn last_row(app: &mut App) -> String {

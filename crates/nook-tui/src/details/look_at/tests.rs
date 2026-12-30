@@ -1,15 +1,14 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use nook_core::config::OnFail;
-use nook_core::event::{AgentNote, SignalKind, StartFailed, Subject};
-use nook_core::next_start::StartReason;
-use nook_core::note::LastMessage;
-use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
-use nook_core::status::AgentReport;
-use nook_core::task::TaskState;
 use nook_core::ui_settings::Look;
-use ratatui::crossterm::event::{KeyCode, MouseEventKind};
+use nook_protocol::config::OnFail;
+use nook_protocol::event::{AgentNote, SignalKind, StartFailed, Subject};
+use nook_protocol::next_start::StartReason;
+use nook_protocol::note::LastMessage;
+use nook_protocol::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
+use nook_protocol::status::AgentReport;
+use nook_protocol::task::TaskState;
 
 use super::*;
 use crate::app::App;
@@ -19,6 +18,8 @@ use crate::fixtures::*;
 use crate::machine::Machine;
 use crate::theme::Scheme;
 use crate::ui::Does;
+
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 const SIZE: (u16, u16) = (120, 34);
 

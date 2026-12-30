@@ -1,8 +1,6 @@
 use std::time::{Duration, Instant};
 
-use nook_core::task::TaskState;
-use ratatui::crossterm::event::KeyCode;
-use unicode_segmentation::UnicodeSegmentation;
+use nook_protocol::task::TaskState;
 
 use super::STAYS;
 use crate::app::{App, Bottom, LeaveKey};
@@ -12,6 +10,9 @@ use crate::projects::LIST_WIDTH;
 use crate::text::width;
 use crate::theme::Scheme;
 use crate::{TICK, patience};
+
+use ratatui::crossterm::event::KeyCode;
+use unicode_segmentation::UnicodeSegmentation;
 
 const SIZE: (u16, u16) = (120, 34);
 const SAID: &str = "The project is now called api.";

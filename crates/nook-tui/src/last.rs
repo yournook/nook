@@ -11,9 +11,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use nook_client::Address;
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::protocol::GroupId;
+use nook_protocol::paths::NookDir;
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::GroupId;
 
 /// What a terminal UI begins with.
 #[derive(Debug, Clone, PartialEq, Eq)]

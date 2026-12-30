@@ -1,11 +1,10 @@
 //! The task has no gate, so nothing was checked.
 
-use super::Facts;
-use crate::event::{Signal, SignalKind};
+use nook_protocol::event::{Signal, SignalKind};
 
-/// What the user is told then. It is also in the reason of the task.
-pub const NOTHING_CHECKED: &str =
-    "nothing was checked, because neither nook.toml nor ~/.nook/nook.toml has a [[gate]]";
+use super::Facts;
+
+pub use nook_protocol::judgment::no_gate::*;
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     if !facts.config.config.gates.is_empty() {

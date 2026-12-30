@@ -15,33 +15,34 @@
 //! people who belong to the repository. Anyone can comment in a public one, and nobody
 //! watches this agent.
 
-mod before_gates;
-mod room;
-
-use std::fmt::{self, Write as _};
+use std::fmt::Write as _;
 use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use nook_protocol::event::{CheckOutcome, Verdict};
+use nook_protocol::requests::{Requests, asked_now};
+use nook_protocol::text::plain;
 
 pub(crate) use self::before_gates::to_solve;
 use crate::Error;
 use crate::config::OnFail;
 use crate::conversation::{comments, conflict_with, how_it_ended};
 use crate::earlier::event::UpdateConflict;
-use crate::event::{CheckOutcome, Verdict};
 use crate::prompt::LONGEST_TEXT;
 use crate::pull_request::{
     Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
     PullRequestStatus,
 };
-use crate::requests::{Requests, asked_now};
 use crate::retry::opening::TEXT_LIMIT;
 use crate::status::{CheckReport, TaskDetails, TaskReport};
 use crate::task::{TaskId, TaskState};
 use crate::task_log::reports_failure;
-use crate::text::plain;
+
+pub use nook_protocol::fix::*;
+
+mod before_gates;
+mod room;
 
 /// How many bytes of logs the agent gets at most. They and the comments get only the room that
 /// what the user asked for leaves in [`TEXT_LIMIT`]. A sentence of Nook about them can go over it.
@@ -69,108 +70,6 @@ const LONGEST_FIX: usize = LONGEST_TEXT + room::OWN;
 
 /// How many lines the user sees about one fault.
 const DETAILS: usize = 3;
-
-/// Something that is wrong with a task and that its agent can fix.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum Fault {
-    /// A gate that fails the task did not pass.
-    GateNotPassed {
-        /// The name of the gate.
-        name: String,
-    },
-    /// Newer changes of the tasks that this one needs conflict with its own.
-    EarlierConflict {
-        /// The earlier tasks, such as `task 1 and task 2`.
-        tasks: String,
-    },
-    /// The base branch conflicts with the commit of the task, as Nook found before the gates.
-    BaseConflict {
-        /// The base branch.
-        base: String,
-    },
-    /// The pull request conflicts with its base branch.
-    Conflict {
-        /// The base branch.
-        base: String,
-    },
-    /// The review of the pull request requests changes.
-    ChangesRequested {
-        /// The people who request them.
-        by: Vec<String>,
-    },
-    /// A check of the pull request failed.
-    CheckFailed {
-        /// The name of the check.
-        name: String,
-    },
-    /// The pull request was closed without a merge.
-    Closed,
-}
-
-impl fmt::Display for Fault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::GateNotPassed { name } => write!(f, "gate did not pass: {name}"),
-            Self::EarlierConflict { tasks } => {
-                write!(f, "conflict with the last changes of {tasks}")
-            }
-            Self::BaseConflict { base } | Self::Conflict { base } => {
-                write!(f, "conflict with {base}")
-            }
-            Self::ChangesRequested { by } => write!(f, "changes requested by {}", by.join(", ")),
-            Self::CheckFailed { name } => write!(f, "CI failed: {name}"),
-            Self::Closed => f.write_str("the pull request was closed without a merge"),
-        }
-    }
-}
-
-/// A fault with what the user sees about it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FaultReport {
-    /// What is wrong.
-    #[serde(flatten)]
-    pub fault: Fault,
-    /// A few lines about it, such as those of the log that report a failure. They can be
-    /// from anyone who can write to the pull request.
-    pub details: Vec<String>,
-}
-
-/// What a fix of a task would do. The user confirms it. The answer to
-/// [`Request::PlanFix`](crate::protocol::Request::PlanFix).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FixPlan {
-    /// What is wrong. One fix is for all of it.
-    pub faults: Vec<FaultReport>,
-    /// The pull request that something is wrong with, if it is not only a gate.
-    pub pull_request: Option<u64>,
-    /// What the agent is told, which the user can change.
-    pub prompt: String,
-    /// How many comments the agent does not get, because their authors do not belong
-    /// to the repository.
-    pub ignored_comments: usize,
-    /// The last event of the task that the plan knew. [`Request::FixTask`] needs it: what the
-    /// user wrote for the task after it is added to the text, and nothing that was in the plan is.
-    ///
-    /// [`Request::FixTask`]: crate::protocol::Request::FixTask
-    #[serde(default)]
-    pub as_of: u64,
-}
-
-impl FixPlan {
-    /// What is wrong, without the lines about it.
-    #[must_use]
-    pub fn faults(&self) -> Vec<Fault> {
-        let faults = self.faults.iter();
-        faults.map(|report| report.fault.clone()).collect()
-    }
-
-    /// What the agent is told if the user adds `added` and changes nothing else.
-    #[must_use]
-    pub fn prompt_with(&self, added: &str) -> String {
-        self.prompt.clone() + &asked_now(added)
-    }
-}
 
 /// The text of a fix that the user confirmed, with what they wrote for the task `after` the fix was
 /// planned.

@@ -4,26 +4,20 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_client::clock::{Now, TimeZone};
-use nook_core::commits::TaskCommit;
-use nook_core::config::OnFail;
-use nook_core::event::{
+use nook_protocol::commits::TaskCommit;
+use nook_protocol::config::OnFail;
+use nook_protocol::event::{
     AgentExtended, CheckOutcome, CheckResult, DiffSummary, FileChange, IssueChange,
 };
-use nook_core::limit_wait::LimitWait;
-use nook_core::project::{DisplayName, Project, ProjectName};
-use nook_core::protocol::{Response, Snapshot};
-use nook_core::queue::{Priority, PrioritySource};
-use nook_core::retry::auto::AutoRetries;
-use nook_core::status::{AgentReport, CheckReport, Operations, StepLog, TaskDetails};
-use nook_core::subscription::Slots;
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::transition::transitions;
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
-use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{Event, KeyCode};
-use ratatui::layout::Rect;
-use unicode_segmentation::UnicodeSegmentation;
+use nook_protocol::limit_wait::LimitWait;
+use nook_protocol::project::{DisplayName, Project, ProjectName};
+use nook_protocol::protocol::{Response, Snapshot};
+use nook_protocol::queue::{Priority, PrioritySource};
+use nook_protocol::retry::auto::AutoRetries;
+use nook_protocol::status::{AgentReport, CheckReport, Operations, StepLog, TaskDetails};
+use nook_protocol::subscription::Slots;
+use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_protocol::transition::transitions;
 
 use crate::app::{App, Update};
 use crate::canvas::Canvas;
@@ -35,6 +29,13 @@ use crate::text::{fit_row, width};
 use crate::theme::{Depth, Scheme, Theme};
 use crate::ui::{Does, Ui};
 use crate::view::draw;
+
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{Event, KeyCode};
+use ratatui::layout::Rect;
+use unicode_segmentation::UnicodeSegmentation;
 
 // One line for each feature, sorted by name, and one in `features.rs`.
 mod accounts;
@@ -82,6 +83,7 @@ mod usage;
 mod waits;
 
 mod features;
+
 pub(crate) use features::*;
 
 /// Text that is hard to draw, cut, and edit, by the name of its language. Its

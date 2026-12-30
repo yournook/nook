@@ -1,8 +1,8 @@
 //! What a task was asked besides the prompts of its runs, and the order in which all of it was
 //! added.
 
-use nook_core::requests::AskedPart;
-use nook_core::status::{AgentReport, TaskDetails};
+use nook_protocol::requests::AskedPart;
+use nook_protocol::status::{AgentReport, TaskDetails};
 
 use super::{Line, all_lines, blank, quiet};
 use crate::doc::LineKind;

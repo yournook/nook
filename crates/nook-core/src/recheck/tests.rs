@@ -1,15 +1,16 @@
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+use nook_protocol::event::{
+    CheckOutcome, CheckResult, CommitRecorded, ConfigRecorded, Decider, Decision, DiffSummary,
+    Event, Retry, StateChanged, TaskCreated, Verdict,
+};
+use nook_protocol::limit::GateLimit;
 use strum::VariantArray as _;
 
 use super::{ensure_more_time_fits, ensure_recheckable, verified};
 use crate::config::{ConfigFile, Gate, OnFail, Worktree};
-use crate::event::{
-    CheckOutcome, CheckResult, CommitRecorded, ConfigRecorded, Decider, Decision, DiffSummary,
-    Event, Retry, StateChanged, TaskCreated, Verdict,
-};
-use crate::limit::GateLimit;
 use crate::status;
 use crate::store::fixture::recorded;
 use crate::task::history::History;

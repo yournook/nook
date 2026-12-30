@@ -1,20 +1,21 @@
-use crate::asker::Want;
-use nook_core::protocol::{Request, Response, Snapshot};
 use std::time::Duration;
 
-use nook_core::account::Override;
-use nook_core::config::Kind;
-use nook_core::task::{TaskId, TaskState};
-use nook_core::usage::{Finding, Limit, LimitKind, Report, Usage};
-use ratatui::crossterm::event::{Event, KeyCode};
-use ratatui::layout::Rect;
-use ratatui::style::Modifier;
+use nook_protocol::account::Override;
+use nook_protocol::config::Kind;
+use nook_protocol::protocol::{Request, Response, Snapshot};
+use nook_protocol::task::{TaskId, TaskState};
+use nook_protocol::usage::{Finding, Limit, LimitKind, Report, Usage};
 
 use super::{left, of_account};
 use crate::app::{App, Bottom, Update};
 use crate::asker::Ask;
+use crate::asker::Want;
 use crate::fixtures::*;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{Event, KeyCode};
+use ratatui::layout::Rect;
+use ratatui::style::Modifier;
 
 const MINUTE: Duration = Duration::from_mins(1);
 const HOUR: Duration = Duration::from_hours(1);

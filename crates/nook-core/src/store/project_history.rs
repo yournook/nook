@@ -1,5 +1,5 @@
 //! Keeps the stops of the project that are over and its starts, for its
-//! [history](crate::project_history).
+//! [history](nook_protocol::project_history).
 //!
 //! A stop moves here from [`project_stop`](super::stop) in the transaction that ends it. So a daemon
 //! that is killed at any moment neither loses one nor keeps one twice, and the stop that a project
@@ -10,12 +10,12 @@
 use std::path::Path;
 use std::time::SystemTime;
 
+use nook_protocol::event::{from_millis, to_millis};
+use nook_protocol::project_history::{MOST, ProjectEntry, ProjectHistory};
 use rusqlite::{Connection, Transaction, params};
 
 use super::{EventStore, InDatabase as _, stop};
 use crate::Error;
-use crate::event::{from_millis, to_millis};
-use crate::project_history::{MOST, ProjectEntry, ProjectHistory};
 
 const TABLE: &str = include_str!("project_history.sql");
 

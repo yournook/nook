@@ -1,10 +1,10 @@
 use std::fs;
 use std::path::PathBuf;
 
+use nook_protocol::event::{AgentNote, Decider, Decision, Event, StateChanged, Verdict};
 use nook_test_support::TempHome;
 
 use super::{FORM, LastMessage, MESSAGE_LIMIT, find, last_message, read, with_form};
-use crate::event::{AgentNote, Decider, Decision, Event, StateChanged, Verdict};
 use crate::store::fixture::{self, note, recorded};
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
@@ -136,24 +136,6 @@ fn a_note_whose_beginning_is_too_far_from_the_end_is_not_complete() {
     assert!(found.is_cut);
 }
 
-#[test]
-fn a_note_says_if_it_was_cut_or_is_a_guess() {
-    let caveat = |is_cut, is_complete| {
-        let note = AgentNote {
-            is_cut,
-            is_complete,
-            ..note("a")
-        };
-        note.caveat().unwrap_or_default()
-    };
-    assert_eq!(caveat(false, true), "");
-    for (is_cut, is_complete) in [(true, true), (false, false), (true, false)] {
-        let said = caveat(is_cut, is_complete);
-        assert_eq!(said.contains("cut here"), is_cut, "{said}");
-        assert_eq!(said.contains("not marked"), !is_complete, "{said}");
-    }
-}
-
 /// The agent can leave another one after it has solved a conflict.
 #[test]
 fn the_last_note_of_a_run_counts() {
@@ -230,14 +212,6 @@ fn the_last_message_is_the_end_of_the_output() {
 fn a_log_that_is_gone_is_an_error() {
     let (home, _) = log("");
     assert!(last_message(&home.path().join("none")).is_err());
-}
-
-#[test]
-fn one_line_stands_for_a_note() {
-    assert_eq!(note("\n  a b \nc").first_line(), "a b");
-    let fits = "変".repeat(120);
-    assert_eq!(note(&fits).first_line(), fits);
-    assert_eq!(note(&format!("{fits}x")).first_line(), format!("{fits}…"));
 }
 
 #[test]

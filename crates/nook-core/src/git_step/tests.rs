@@ -2,12 +2,12 @@ use std::future::{pending, ready};
 use std::os::unix::process::CommandExt as _;
 use std::process::Child;
 
+use nook_protocol::event::Event;
 use nook_test_support::{TempHome, TestRepo, is_live_process, run_until_stopped};
 use tokio::time::{Instant, sleep, timeout};
 
 use super::*;
 use crate::error::describe;
-use crate::event::Event;
 use crate::store::fixture::{Fixture, created};
 
 /// Longer than any test takes.

@@ -3,8 +3,8 @@
 
 use nook_client::clock::Now;
 use nook_client::text::at;
-use nook_core::task::{Task, TaskId};
 use nook_core::ui_settings::Keys;
+use nook_protocol::task::{Task, TaskId};
 
 use crate::keys::fill;
 

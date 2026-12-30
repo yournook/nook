@@ -9,15 +9,15 @@ use std::process::ExitCode;
 use anyhow::{Context, bail};
 use clap::Args;
 use clap::builder::NonEmptyStringValueParser;
-use nook_core::dependency;
 use nook_core::hold;
 use nook_core::issue::{Issue, NamedIssue};
-use nook_core::pattern::PathPattern;
 use nook_core::protocol::{Request, Response};
 use nook_core::queue::{Priority, Turn};
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState, TaskTitle};
+use nook_protocol::dependency;
+use nook_protocol::pattern::PathPattern;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::task::{JoinHandle, spawn_blocking};
 

@@ -1,7 +1,8 @@
 //! The task changed a file that only people should change.
 
+use nook_protocol::event::{FileChange, Signal, SignalKind, Subject};
+
 use super::Facts;
-use crate::event::{FileChange, Signal, SignalKind, Subject};
 
 /// Protected without any rule: later tasks are judged by what it says.
 const CONFIG_FILE: (&str, &str) = ("nook.toml", "it sets how Nook runs and checks tasks");

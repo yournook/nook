@@ -1,12 +1,13 @@
 //! How much harm the changes of a task do if they are wrong.
 
-pub(crate) mod event;
-
 use std::cmp::Reverse;
 
+use nook_protocol::event::{DiffSummary, MatchedRiskRule, Risk};
+use nook_protocol::pattern::PathPattern;
+
 use crate::config::{RiskLevel, RiskRule};
-use crate::event::{DiffSummary, MatchedRiskRule, Risk};
-use crate::pattern::PathPattern;
+
+pub(crate) mod event;
 
 /// Judges the risk of `changes` by `rules`, and by `scope` if it is not empty: a
 /// file that none of its patterns matches has a high risk. The levels are not

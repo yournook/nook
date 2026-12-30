@@ -6,15 +6,10 @@
 use std::time::{Duration, SystemTime};
 
 use nook_client::text::one_line;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response, SessionOutput};
-use nook_core::terminal::TerminalSize;
 use nook_core::ui_settings::{KeyAction, Window};
-use ratatui::crossterm::event::{
-    Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
-use ratatui::layout::Rect;
-use vt100::{MouseProtocolMode, Parser};
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{Request, Response, SessionOutput};
+use nook_protocol::terminal::TerminalSize;
 
 use crate::app::{App, Bottom, Link};
 use crate::asker::{Ask, Got, Then};
@@ -29,6 +24,12 @@ use crate::talk::{
     AGAIN_AFTER, COPIES_WITHIN, Typed, empty_terminal, is_within, moused, scroll_back, size_of,
     typed,
 };
+
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::layout::Rect;
+use vt100::{MouseProtocolMode, Parser};
 
 /// Who types makes no longer pause than this, so what comes after it is meant for the UI.
 const TYPES_ON: Duration = Duration::from_secs(1);

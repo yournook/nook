@@ -1,6 +1,7 @@
 use std::fs;
 
-use crate::event::{CommitRecorded, DiffSummary};
+use nook_protocol::event::{CommitRecorded, DiffSummary};
+
 use crate::operation;
 use crate::protocol::Response;
 use crate::scheduler::fixture::{App, DO_NOTHING};

@@ -5,9 +5,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::branch::{BranchName, default_branch};
+use nook_core::branch::{self, default_branch};
 use nook_core::config::{self};
-use nook_core::event::{StateChanged, TaskCreated, WorktreeCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
@@ -15,6 +14,7 @@ use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, KeptBecause, Outcome, Preparation, Teardown};
+use nook_protocol::event::{StateChanged, TaskCreated, WorktreeCreated};
 use nook_test_support::{
     TempHome, TestRepo, git, run_until_stopped, system_path, waiter, worktree_paths,
 };
@@ -85,7 +85,7 @@ impl Fixture {
 
     /// A Preparing task on `branch`, with no branch or worktree in git.
     fn task(&mut self, branch: &str) -> Task {
-        let branch = BranchName::parse(self.repo.path(), branch).unwrap();
+        let branch = branch::parse(self.repo.path(), branch).unwrap();
         let worktree = self.nook.task_worktree(&self.project, &branch);
         self.store
             .create_task(|_| {
@@ -372,7 +372,7 @@ fn a_worktree_with_uncommitted_changes_is_not_removed() {
 #[test]
 fn cleaning_a_queued_task_cancels_it_for_good() {
     let mut fixture = Fixture::new();
-    let branch = BranchName::parse(fixture.repo.path(), "nook/1").unwrap();
+    let branch = branch::parse(fixture.repo.path(), "nook/1").unwrap();
     let worktree = fixture.nook.task_worktree(&fixture.project, &branch);
     let task = fixture
         .store
@@ -828,7 +828,7 @@ fn the_teardown_does_not_run_for_a_task_that_stays_or_never_ran() {
     assert!(task.worktree.exists());
 
     let mut fixture = Fixture::new();
-    let branch = BranchName::parse(fixture.repo.path(), "nook/1").unwrap();
+    let branch = branch::parse(fixture.repo.path(), "nook/1").unwrap();
     let worktree = fixture.nook.task_worktree(&fixture.project, &branch);
     let queued = fixture.store.create_task(|_| {
         let (branch, reason) = (branch.as_str().to_owned(), "queue".to_owned());

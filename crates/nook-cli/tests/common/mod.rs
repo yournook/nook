@@ -14,12 +14,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use nook_client::Attempt;
-use nook_core::daemon::LockHolder;
-use nook_core::event::Event;
+use nook_client::LockHolder;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{ErrorCode, Request, Response};
 use nook_core::task::TaskId;
+use nook_protocol::event::Event;
 use nook_test_support::{TempHome, TestRepo, wait_until};
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use serde_json::{Value, json};

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use nook_protocol::event::{Event, SignalKind, StateChanged, Verdict};
 use nook_test_support::{
     FakeGitHub, Merge, TempHome, TestRepo, wait_until, wait_until_exists, write_executable,
 };
@@ -16,7 +17,6 @@ use tokio::time::{advance, pause, sleep};
 
 use super::{INTERVAL, Memory};
 use crate::environment::Environment;
-use crate::event::{Event, SignalKind, StateChanged, Verdict};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::pull_request::{

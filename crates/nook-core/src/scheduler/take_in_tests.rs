@@ -8,13 +8,13 @@ use std::io::Read as _;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::process::Command;
 
+use nook_protocol::event::{Event, SignalKind};
 use nook_test_support::{FakeGitHub, TempHome, git, is_live_process, wait_while_exists};
 use rustix::fs::OFlags;
 use tokio::time::{advance, pause, resume};
 
 use super::fixture::{App, until};
 use super::restarted_checks_tests::{app_in, kill_for_good, restart};
-use crate::event::{Event, SignalKind};
 use crate::status::TaskDetails;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_run::move_branch;

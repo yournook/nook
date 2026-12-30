@@ -3,7 +3,7 @@
 use std::error::Error;
 use std::{fmt, io};
 
-use nook_core::protocol::Response;
+use nook_protocol::protocol::Response;
 
 /// The error for a response that is not the answer to the request.
 #[must_use]

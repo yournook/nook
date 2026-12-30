@@ -4,16 +4,13 @@
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
-pub(crate) use nook_client::text::age;
 use nook_client::text::{WAITS_FOR_YOU, next_start, next_start_within, quiet};
-use nook_core::dependency;
-use nook_core::hold;
-use nook_core::note::NOTE_LEFT;
-use nook_core::pull_request::{Readiness, YOU_DECIDE};
-use nook_core::queue::Turn;
-use nook_core::task::{Task, TaskState};
-use ratatui::layout::Rect;
-use ratatui::style::Style;
+use nook_protocol::dependency;
+use nook_protocol::hold;
+use nook_protocol::note::NOTE_LEFT;
+use nook_protocol::pull_request::{Readiness, YOU_DECIDE};
+use nook_protocol::queue::Turn;
+use nook_protocol::task::{Task, TaskState};
 
 use crate::app::Group;
 use crate::by_hand;
@@ -24,6 +21,11 @@ use crate::relations::{Relations, why_it_waits};
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Ui};
+
+pub(crate) use nook_client::text::age;
+
+use ratatui::layout::Rect;
+use ratatui::style::Style;
 
 /// How tall a card is.
 pub(crate) const CARD_HEIGHT: u16 = 4;

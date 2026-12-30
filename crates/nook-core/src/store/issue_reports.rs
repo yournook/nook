@@ -7,6 +7,7 @@ use std::path::Path;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 
+use super::task_id;
 use super::{EventStore, InDatabase as _, begin};
 use crate::Error;
 use crate::issue::report::IssueReport;
@@ -42,7 +43,7 @@ impl EventStore {
         let row = Row { newest, earlier };
         let data = serde_json::to_string(&row).expect("it has only texts for keys");
         let sql = "INSERT OR REPLACE INTO issue_reports (task_id, data) VALUES (?1, ?2)";
-        tx.execute(sql, params![id, data]).in_db(path)?;
+        tx.execute(sql, params![id.get(), data]).in_db(path)?;
         tx.commit().in_db(path)
     }
 
@@ -68,7 +69,7 @@ impl EventStore {
             .prepare("SELECT task_id, data FROM issue_reports")
             .in_db(&self.path)?;
         let rows = statement
-            .query_map([], |row| Ok((row.get(0)?, row.get::<_, String>(1)?)))
+            .query_map([], |row| Ok((task_id(row, 0)?, row.get::<_, String>(1)?)))
             .in_db(&self.path)?;
         rows.map(|row| {
             let (id, data) = row.in_db(&self.path)?;
@@ -80,7 +81,7 @@ impl EventStore {
 
 fn read(conn: &Connection, path: &Path, id: TaskId) -> Result<Vec<IssueReport>, Error> {
     let sql = "SELECT data FROM issue_reports WHERE task_id = ?1";
-    let row = conn.query_row(sql, [id], |row| row.get::<_, String>(0));
+    let row = conn.query_row(sql, [id.get()], |row| row.get::<_, String>(0));
     let data = row.optional().in_db(path)?;
     data.map_or(Ok(Vec::new()), |data| decode(&data, path))
 }

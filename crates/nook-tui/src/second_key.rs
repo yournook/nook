@@ -4,10 +4,8 @@
 //! Any other key, a click elsewhere, and pasted text end it and do nothing else. It waits without a
 //! limit, because the row says that it does.
 
-use nook_core::project::ProjectName;
 use nook_core::ui_settings::{Key, KeyAction, Screen};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
-use ratatui::layout::Rect;
+use nook_protocol::project::ProjectName;
 
 use crate::app::{App, Bottom};
 use crate::input::Top;
@@ -17,6 +15,9 @@ use crate::project_group::{Card, Entry};
 use crate::talk_to::TalkTo;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::layout::Rect;
 
 /// What is before the names of those who can be talked to.
 const ASKS: &str = " talk to ";

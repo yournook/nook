@@ -4,11 +4,8 @@
 use std::time::{Duration, SystemTime};
 
 use nook_client::clock::Now;
-use nook_core::task::Task;
 use nook_core::ui_settings::KeyAction;
-use ratatui::Frame;
-use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use nook_protocol::task::Task;
 
 use crate::app::{App, Board, Bottom, Group, Layout, LeaveKey, Link};
 use crate::canvas::Canvas;
@@ -29,6 +26,10 @@ use crate::{
     agree_view, closed, dialog, form_view, help_view, lead_view, menu, new_project_view, notice,
     project_form_view, projects_view, talk, talk_view, usage,
 };
+
+use ratatui::Frame;
+use ratatui::layout::Rect;
+use ratatui::style::{Modifier, Style};
 
 /// How wide the folded column of the queued tasks is.
 const FOLDED_WIDTH: u16 = 11;

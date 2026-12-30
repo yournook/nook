@@ -1,5 +1,6 @@
+use nook_protocol::event::LeftProcess;
+
 use super::*;
-use crate::event::LeftProcess;
 use crate::task::TaskId;
 use crate::task_dir::Whose;
 

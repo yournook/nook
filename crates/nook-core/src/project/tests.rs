@@ -11,6 +11,7 @@ use super::{
 use crate::Error;
 use crate::error::describe;
 use crate::lock::ProjectLock;
+use crate::paths;
 use crate::paths::NookDir;
 
 fn init_repo(dir: &Path) {
@@ -58,74 +59,6 @@ fn assert_name(name: &ProjectName, base: &str) {
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()),
         "{name:?}"
     );
-}
-
-#[test]
-fn valid_names_are_accepted() {
-    for valid in ["a", "my-app", "app_2", "v1.0", "0day", &"a".repeat(64)] {
-        assert!(valid.parse::<ProjectName>().is_ok(), "{valid:?}");
-    }
-}
-
-#[test]
-fn invalid_names_are_rejected() {
-    for invalid in [
-        "",
-        ".",
-        "..",
-        ".hidden",
-        "-x",
-        "_x",
-        "App",
-        "a/b",
-        "a b",
-        "名前",
-        &"a".repeat(65),
-    ] {
-        let message = invalid.parse::<ProjectName>().unwrap_err().to_string();
-        assert!(
-            message.starts_with(&format!("invalid project name {invalid:?}: ")),
-            "{message}"
-        );
-    }
-}
-
-#[test]
-fn display_names_may_hold_anything_but_control_characters() {
-    for valid in ["Shop API", " padded ", "名前", "a/b", "App.v2 (old)", "x"] {
-        assert_eq!(valid.parse::<DisplayName>().unwrap().as_str(), valid);
-    }
-    for (invalid, reason) in [
-        ("", "it is blank"),
-        ("  \t ", "it is blank"),
-        ("\u{3000}", "it is blank"),
-        ("a\nb", "it contains a control character"),
-        ("a\u{1b}[31m", "it contains a control character"),
-        ("\u{7f}x", "it contains a control character"),
-    ] {
-        assert_eq!(
-            invalid.parse::<DisplayName>().unwrap_err().to_string(),
-            format!("invalid project name {invalid:?}: {reason}")
-        );
-    }
-    assert_eq!(DisplayName::from(&name("app-k3x9")).as_str(), "app-k3x9");
-}
-
-#[test]
-fn a_display_name_made_from_a_folder_is_always_valid() {
-    use std::ffi::OsStr;
-    use std::os::unix::ffi::OsStrExt;
-
-    for (folder, expected) in [
-        (OsStr::new("My App"), "My App"),
-        (OsStr::new("日本語"), "日本語"),
-        (OsStr::new("a\nb"), "a\u{FFFD}b"),
-        (OsStr::from_bytes(b"caf\xe9"), "caf\u{FFFD}"),
-        (OsStr::new("  "), "project"),
-        (OsStr::new(""), "project"),
-    ] {
-        assert_eq!(DisplayName::from_folder(folder).as_str(), expected);
-    }
 }
 
 #[test]
@@ -434,7 +367,7 @@ fn bare_repository_is_rejected() {
 fn registry_file_is_private_and_keeps_unknown_keys() {
     let temp = TempHome::new();
     let nook = NookDir::new(temp.nook_dir());
-    nook.create().unwrap();
+    paths::create(&nook).unwrap();
     let old = "future = 1\n\n[projects.old]\ngit_dir = \"/src/old/.git\"\nfuture = true\n";
     std::fs::write(nook.projects_file(), old).unwrap();
     let repo = temp.path().join("repo");
@@ -492,7 +425,7 @@ fn an_entry_without_a_display_name_shows_its_key() {
 fn rename_changes_only_the_name_of_the_entry() {
     let temp = TempHome::new();
     let nook = NookDir::new(temp.nook_dir());
-    nook.create().unwrap();
+    paths::create(&nook).unwrap();
     let repo = temp.path().join("repo");
     init_repo(&repo);
     let git_dir = repo.join(".git");
@@ -993,7 +926,7 @@ fn a_path_written_by_hand_matches_through_a_symbolic_link() {
     init_repo(&repo);
     let link = temp.path().join("link");
     std::os::unix::fs::symlink(&repo, &link).unwrap();
-    nook.create().unwrap();
+    paths::create(&nook).unwrap();
     std::fs::write(
         nook.projects_file(),
         format!(

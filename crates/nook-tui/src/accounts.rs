@@ -5,13 +5,10 @@
 
 use std::time::Duration;
 
-use nook_core::account::{AccountKey, AccountName, AccountReport, Override};
-use nook_core::config::Kind;
-use nook_core::protocol::Request;
-use nook_core::usage::{Finding, Usage};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::layout::Rect;
-use ratatui::style::Style;
+use nook_protocol::account::{AccountKey, AccountName, AccountReport, Override};
+use nook_protocol::config::Kind;
+use nook_protocol::protocol::Request;
+use nook_protocol::usage::{Finding, Usage};
 
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Then};
@@ -22,6 +19,10 @@ use crate::text::wrap_words;
 use crate::theme::Hue;
 use crate::ui::{Area, Ui};
 use crate::usage::usage_of;
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+use ratatui::style::Style;
 
 /// The most rows of one sentence below the accounts.
 const ROWS: usize = 3;

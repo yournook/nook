@@ -2,14 +2,14 @@
 
 use std::path::PathBuf;
 
-use nook_core::fix::FixPlan;
-use nook_core::issue::OpenIssues;
-use nook_core::note_issue::IssueDraft;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::{MergePlan, Plan};
-use nook_core::status::TaskDetails;
-use nook_core::task::{TaskId, TaskState};
+use nook_protocol::fix::FixPlan;
+use nook_protocol::issue::OpenIssues;
+use nook_protocol::note_issue::IssueDraft;
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::pull_request::{MergePlan, Plan};
+use nook_protocol::status::TaskDetails;
+use nook_protocol::task::{TaskId, TaskState};
 
 use crate::app::App;
 use crate::asker::{Answer, Ask, Got, Offer, Then, Want, Work};

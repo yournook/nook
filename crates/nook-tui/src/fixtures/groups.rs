@@ -1,8 +1,8 @@
 //! Groups of projects: in the list, on the board that has the tasks of all their projects,
 //! and in the dialogs that change them.
 
-use nook_core::project::ProjectName;
-use nook_core::protocol::{ListedProject, Place, ProjectGroup, ProjectList};
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{ListedProject, Place, ProjectGroup, ProjectList};
 
 use super::*;
 use crate::app::{App, Bottom};

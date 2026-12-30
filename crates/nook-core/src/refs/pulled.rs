@@ -10,11 +10,12 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
+use nook_protocol::event::RefChange;
+
 use crate::Error;
 use crate::bases::is_ancestor;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::RefChange;
 use crate::git::{Git, Hooks, git_with_remote, without_logins};
 use crate::github::{REMOTE, parse_url, run};
 use crate::pull_request::{fetch, fetch_within};

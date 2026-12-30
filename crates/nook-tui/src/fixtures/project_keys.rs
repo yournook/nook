@@ -1,8 +1,7 @@
 //! The keys that go to the projects from the board and from their list: `ctrl+p`, and `ctrl`
 //! with a number.
 
-use nook_core::task::TaskState;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use nook_protocol::task::TaskState;
 
 use super::*;
 use crate::app::{App, Bottom};
@@ -12,6 +11,7 @@ use crate::session::Command;
 use crate::terminal::Keyboard;
 
 use TaskState::{NeedsReview, Passed, Queued, Running};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 const WIDE: (u16, u16) = (132, 40);
 

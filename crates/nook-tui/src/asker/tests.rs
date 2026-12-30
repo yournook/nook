@@ -2,13 +2,13 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use nook_core::init::{Draft, NookToml, Preset};
-use nook_core::paths::NookDir;
-use nook_core::protocol::{
+use nook_protocol::init::{Draft, NookToml, Preset};
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::{
     AddedProject, ArrangedProject, ChangedGroup, ErrorCode, HowAdded, ListedProject, Place,
     ProjectGroup, ProjectList, ProposedFile, Request, Response, ToGroup,
 };
-use nook_core::stop::{Stop, StoppedBy};
+use nook_protocol::stop::{Stop, StoppedBy};
 use nook_test_support::TempHome;
 
 use super::{Ask, File, Got, Then, Want, Work, open, serve};

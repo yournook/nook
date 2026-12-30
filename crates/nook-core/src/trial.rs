@@ -17,30 +17,25 @@
 //! Unlike the checks of a task, all gates run, also after one that did not pass, so that the
 //! user hears of every problem at once. After a setup that fails, only the teardown runs.
 
-pub(crate) mod left;
-pub(crate) mod protocol;
-
 use std::convert::Infallible;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
 use std::time::Duration;
 
+use nook_protocol::event::{LeftProcess, OtherTask, TaskCreated, WaitsFor, WorktreePrepared};
+use nook_protocol::limit;
 use tokio::process::Command;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::spawn_blocking;
-
-pub use protocol::{EndedStep, StepFailure, TrialProgress, TrialStep};
 
 use crate::Error;
 use crate::check;
 use crate::config::{self, Config, Gate};
 use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit};
-use crate::event::{LeftProcess, OtherTask, TaskCreated, WaitsFor, WorktreePrepared};
 use crate::exclusive::{Line, Place};
 use crate::git::git;
-use crate::limit;
 use crate::lock::ProjectLock;
 use crate::note;
 use crate::paths::{NookDir, is_there};
@@ -57,6 +52,10 @@ use crate::task_log::{self, check_step};
 use crate::transition::Trigger;
 use crate::worktree;
 use crate::worktree::rest::{self, Keeper};
+
+pub use nook_protocol::trial::*;
+
+pub(crate) mod left;
 
 /// How many lines of the end of each output a failed step shows.
 const SHOWN_LINES: usize = 20;

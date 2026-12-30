@@ -1,11 +1,10 @@
 //! The commits that a person added to the branch of a task, on the card, in the details, and in the
 //! dialog that takes them over.
 
-use nook_core::by_hand::{ByHand, CommitBy, CommitLine, NewCommit, WorktreeNow};
-use nook_core::config::OnFail;
-use nook_core::protocol::Request;
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::by_hand::{ByHand, CommitBy, CommitLine, NewCommit, WorktreeNow};
+use nook_protocol::config::OnFail;
+use nook_protocol::protocol::Request;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::action::Action;
@@ -17,6 +16,7 @@ use crate::reader::Results;
 use crate::theme::Scheme;
 
 use CommitBy::{Agent, Person, Unknown};
+use ratatui::crossterm::event::{Event, KeyCode};
 
 const SUBJECTS: [&str; 6] = [
     "Keep the limit of the user",

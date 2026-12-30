@@ -12,7 +12,6 @@ use std::thread;
 
 use common::{LONG, StopDaemon, project, task_id};
 use nook_client::{Attempt, Connection};
-use nook_core::event::{CheckOutcome, SignalKind, Verdict};
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::protocol::{Request, Response};
@@ -21,6 +20,7 @@ use nook_core::store::EventStore;
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{Task, TaskState};
 use nook_core::terminal::TerminalSize;
+use nook_protocol::event::{CheckOutcome, SignalKind, Verdict};
 use nook_test_support::{
     TempHome, TestRepo, git, keep_printing, wait_until, wait_until_exists, write_executable,
 };

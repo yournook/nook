@@ -12,9 +12,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
 use std::time::Duration;
 
+use nook_protocol::event::LeftProcess;
+
 use super::group::{Asked, Listed};
 use super::stop::Running;
-use crate::event::LeftProcess;
 use crate::git::output_in_group;
 
 /// The columns of `ps` that [`process`] reads.

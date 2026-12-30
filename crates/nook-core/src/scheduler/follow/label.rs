@@ -12,6 +12,8 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap};
 
+use nook_protocol::event::{Event, IssueChange, StateChanged};
+
 use super::Round;
 use super::blockers::{Blockers, circles, followed};
 use super::issues::Reading;
@@ -19,9 +21,9 @@ use super::priority::priority_of;
 use crate::Error;
 use crate::config::load_project;
 use crate::error::describe;
-use crate::event::{Event, IssueChange, StateChanged};
 use crate::github::GitHub;
 use crate::issue::Issue;
+use crate::issue::agreement;
 use crate::issue::agreement::Agreement;
 use crate::issue::known::{IssueRef, IssueSync, KnownIssue, KnownIssueState, LeftOut, NAMED};
 use crate::project::ProjectName;
@@ -133,7 +135,7 @@ impl Round<'_> {
         let mut ready = Vec::new();
         for issue in known.settled() {
             let agreement = { issue.current() }.map(|current| {
-                Agreement::of(&issue.author_role, &current, agreed.get(&issue.number))
+                agreement::of(&issue.author_role, &current, agreed.get(&issue.number))
             });
             let before = last_task_of(&tasks, issue.number);
             let last = match before {

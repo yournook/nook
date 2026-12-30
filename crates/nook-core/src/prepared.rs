@@ -6,20 +6,21 @@
 //! [`unchanged`] later finds the ones that are still exactly that. Only those
 //! can be removed without losing anything.
 
-pub(crate) mod event;
-pub(crate) mod made;
-
 use std::collections::HashSet;
 use std::fs::{self, DirBuilder, File};
 use std::io;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Component, Path, PathBuf};
 
-use sha2::{Digest, Sha256};
+use nook_protocol::event::{CopiedFile, SharedLink, WorktreePrepared};
+use sha2::Digest as _;
+use sha2::Sha256;
 
 use crate::Error;
 use crate::config;
-use crate::event::{CopiedFile, SharedLink, WorktreePrepared};
+
+pub(crate) mod event;
+pub(crate) mod made;
 
 /// What an `earlier` preparation of `worktree` left that another one with `config`
 /// does not replace: a copy that was edited or replaced since, which holds
@@ -111,7 +112,7 @@ pub(crate) fn is_kept(kept: &WorktreePrepared, entry: &Path) -> bool {
 pub(crate) fn unchanged(prepared: &WorktreePrepared, worktree: &Path) -> HashSet<PathBuf> {
     let mut paths = still_the_same(&prepared.copied, &prepared.shared, worktree);
     if let Some(made) = &prepared.made {
-        paths.extend(made.unchanged(worktree));
+        paths.extend(made::unchanged(made, worktree));
     }
     paths
 }

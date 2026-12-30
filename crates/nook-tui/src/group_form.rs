@@ -1,8 +1,8 @@
 //! The row in the dialog of a project that chooses its group.
 
 use nook_client::text::one_line;
-use nook_core::project::ProjectName;
-use nook_core::project::group::{GroupId, GroupKey, GroupName, NO_GROUP, ToGroup};
+use nook_protocol::project::ProjectName;
+use nook_protocol::project::group::{GroupId, GroupKey, GroupName, NO_GROUP, ToGroup};
 
 use crate::field::Field;
 use crate::space::Spaces;

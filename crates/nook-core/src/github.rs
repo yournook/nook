@@ -10,6 +10,7 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
+use nook_protocol::text::{plain, plain_line};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
@@ -21,11 +22,8 @@ use crate::Error;
 use crate::environment::Environment;
 use crate::git::{git, without_logins};
 use crate::spawn::spawn;
-use crate::text::{plain, plain_line};
 
-mod text;
-
-pub(crate) use self::text::{address, exact, files, line, lines, name, some_exact, some_files};
+pub use nook_protocol::github::*;
 
 /// The remote that Nook pushes to.
 pub(crate) const REMOTE: &str = "origin";

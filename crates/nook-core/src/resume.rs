@@ -9,17 +9,13 @@
 //! about the login, the conversation can still be there. If it is, they are also told that it goes
 //! on without that ([`in_the_way`]).
 
-pub(crate) mod in_the_way;
-pub(crate) mod printed;
-pub(crate) mod record;
-pub(crate) mod undelivered;
-
 use std::fs;
 use std::io::{self, BufReader, ErrorKind, Read as _};
 use std::path::{Path, PathBuf};
 
 use nook_agent::{Kind, Resume};
-use serde::{Deserialize, Serialize};
+use nook_protocol::event::{AccountUsed, RecordedEvent, SessionReported, Verdict};
+use nook_protocol::requests::asked_now;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
@@ -28,16 +24,20 @@ use crate::config::{self, Config};
 use crate::conversation::{self, BeforeRun};
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{AccountUsed, RecordedEvent, SessionReported, Verdict};
 use crate::note::read_end;
 use crate::prompt::parts::{GATES, Parts, REJECTED};
-use crate::requests::asked_now;
 use crate::resume::in_the_way::{ask_about, why_not};
 use crate::resume::record::Mark;
-use crate::status::TaskDetails;
+use crate::task::Task;
 use crate::task::history::History;
-use crate::task::{Task, TaskId, TaskState};
 use crate::task_log;
+
+pub use nook_protocol::resume::*;
+
+pub(crate) mod in_the_way;
+pub(crate) mod printed;
+pub(crate) mod record;
+pub(crate) mod undelivered;
 
 /// How much of a record Nook reads until something was said in it. The first message can have
 /// pictures.
@@ -105,21 +105,6 @@ impl Conversations {
     pub(crate) fn last(&self) -> Option<&Conversation> {
         self.last.as_ref()
     }
-}
-
-/// Fails, with the reason, unless a task in this state can be resumed.
-pub(crate) fn check_state(state: TaskState) -> Result<(), String> {
-    let why = match state {
-        TaskState::NeedsReview
-        | TaskState::Passed
-        | TaskState::Failed
-        | TaskState::Error
-        | TaskState::Dropped => return Ok(()),
-        TaskState::Waiting | TaskState::Queued => "its agent has not started yet",
-        TaskState::Preparing | TaskState::Running | TaskState::Verifying => "it has not stopped",
-        TaskState::Cleaned | TaskState::Merged => "it is closed",
-    };
-    Err(why.to_owned())
 }
 
 /// Fails, with the reason, unless `agent` can go on in `conversation` now. `talks` says whether
@@ -329,45 +314,14 @@ pub(crate) fn refuse(task: &Task, why: &str) -> Error {
     Error::other(refusal(task.id, task.state, why))
 }
 
-/// What the user is told who wanted to resume the task `id` in `state`, see [`refuse`].
-fn refusal(id: TaskId, state: TaskState, why: &str) -> String {
-    let retry = "in a new conversation";
-    let instead = match state {
-        TaskState::Failed | TaskState::Error | TaskState::Dropped => {
-            format!("; `nook task retry {id}` runs its agent {retry}")
-        }
-        TaskState::NeedsReview => {
-            format!("; to run its agent {retry}, reject it and then use `nook task retry {id}`")
-        }
-        TaskState::Passed => {
-            format!("; talk about it in the terminal UI to start an agent {retry}")
-        }
-        _ => String::new(),
-    };
-    format!("task {id} cannot be resumed: {why}{instead}")
-}
-
-/// What a resume of a task does if the user writes nothing for it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct IfResumed {
-    /// The name of the agent that has the conversation, which is not always that of the last run.
-    pub agent: String,
-    /// Whether the user talks to it on a terminal.
-    pub talks: bool,
-    /// What the user wrote last, if no agent got it yet. The agent gets it then.
-    pub prompt: Option<String>,
-}
-
-impl IfResumed {
-    /// What it does for the task with `history`, if `agent` goes on. `talks` says whether the user
-    /// talks to it.
-    pub(crate) fn of(history: &History, agent: &config::Agent, talks: bool) -> Self {
-        let left = { history.undelivered.last() }.filter(|_| agent.takes_prompt(talks));
-        Self {
-            agent: agent.name.clone(),
-            talks,
-            prompt: left.map(str::to_owned),
-        }
+/// What a resume does for the task with `history`, if `agent` goes on. `talks` says whether the user
+/// talks to it.
+pub(crate) fn resumed_by(history: &History, agent: &config::Agent, talks: bool) -> IfResumed {
+    let left = { history.undelivered.last() }.filter(|_| agent.takes_prompt(talks));
+    IfResumed {
+        agent: agent.name.clone(),
+        talks,
+        prompt: left.map(str::to_owned),
     }
 }
 
@@ -402,27 +356,7 @@ pub(crate) fn if_resumed(
     let checked = accounts.check(history.conversation(), &config.env);
     checked.map_err(|obstacle| why_not(obstacle, history.conversation(), agent, talks))?;
     check(history.conversation(), agent, talks)?;
-    Ok(IfResumed::of(history, agent, talks))
-}
-
-impl TaskDetails {
-    /// Whether the task can be resumed now, and why if it cannot, for people. `None` if tasks in
-    /// its state never can.
-    #[must_use]
-    pub fn about_resume(&self) -> Option<String> {
-        check_state(self.task.state).ok()?;
-        let why_not = self.cannot_resume.as_ref();
-        Some(why_not.map_or_else(|| "yes".to_owned(), |why| format!("no, {why}")))
-    }
-
-    /// Why the task cannot be resumed now, and what the user can do instead, in the words with
-    /// which the daemon refuses it. `None` if it can. The commands in it that are not from
-    /// `cannot_resume` are for the machine of the daemon.
-    #[must_use]
-    pub fn refusal_to_resume(&self) -> Option<String> {
-        let why = self.cannot_resume.as_ref()?;
-        Some(refusal(self.task.id, self.task.state, why))
-    }
+    Ok(resumed_by(history, agent, talks))
 }
 
 /// What the agent is told that goes on in the run that `events` end in, or `None` if that run is

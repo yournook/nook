@@ -41,18 +41,13 @@
 //! Keys nook does not know are kept as they are, so a registry written by a
 //! newer nook can still be read and updated by an older one.
 
-pub mod group;
-pub mod protocol;
-
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
-use std::fmt;
 use std::fs;
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::de::Error as _;
@@ -62,163 +57,18 @@ use toml::Table;
 use crate::Error;
 use crate::git::git;
 use crate::lock::ProjectLock;
+use crate::paths::has_database;
 use crate::paths::{NookDir, is_there};
 use crate::private;
 use crate::project::group::{GroupEntry, GroupId, GroupName};
 
-const MAX_NAME_LEN: usize = 64;
-/// The name of a project that has no usable name of its own.
-const FALLBACK_NAME: &str = "project";
+pub use nook_protocol::project::*;
+
+pub mod group;
+pub mod protocol;
+
 /// The characters drawn after the name of the folder.
 const SUFFIX_LEN: usize = 4;
-
-/// A valid internal project name.
-///
-/// It is also a directory name under `~/.nook`, so it is limited to lowercase
-/// ASCII letters, digits, `-`, `_` and `.`, starts with a letter or a digit,
-/// and is at most 64 bytes long. Uppercase is not allowed because names that
-/// differ only in case would share a directory on a case-insensitive file
-/// system. [`register`] makes one from the name of the folder.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
-pub struct ProjectName(String);
-
-impl ProjectName {
-    /// The name as a string.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl FromStr for ProjectName {
-    type Err = Error;
-
-    fn from_str(name: &str) -> Result<Self, Error> {
-        let invalid =
-            |reason: &'static str| Error::other(format!("invalid project name {name:?}: {reason}"));
-        let Some(first) = name.bytes().next() else {
-            return Err(invalid("it is empty"));
-        };
-        if name.len() > MAX_NAME_LEN {
-            return Err(invalid("it is longer than 64 bytes"));
-        }
-        if !name
-            .bytes()
-            .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.'))
-        {
-            return Err(invalid(
-                "use only lowercase letters a-z, digits, '-', '_' and '.'",
-            ));
-        }
-        if !first.is_ascii_alphanumeric() {
-            return Err(invalid("it must start with a letter or a digit"));
-        }
-        Ok(Self(name.to_owned()))
-    }
-}
-
-impl TryFrom<String> for ProjectName {
-    type Error = Error;
-
-    fn try_from(name: String) -> Result<Self, Error> {
-        name.parse()
-    }
-}
-
-impl From<ProjectName> for String {
-    fn from(name: ProjectName) -> Self {
-        name.0
-    }
-}
-
-impl fmt::Display for ProjectName {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-/// The name of a project as people see it.
-///
-/// It may contain any characters except control characters, and it is not
-/// shortened or trimmed, but it must not be blank. Projects may share one. It
-/// is not used in a path, so it can change at any time.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "String")]
-pub struct DisplayName(String);
-
-impl DisplayName {
-    /// The name as a string.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    /// The name of a folder, made valid: bytes that are not UTF-8 and control
-    /// characters become U+FFFD, and a blank name becomes `project`.
-    fn from_folder(folder: &OsStr) -> Self {
-        let name: String = folder
-            .to_string_lossy()
-            .chars()
-            .map(|char| if char.is_control() { '\u{FFFD}' } else { char })
-            .collect();
-        if name.trim().is_empty() {
-            Self(FALLBACK_NAME.to_owned())
-        } else {
-            Self(name)
-        }
-    }
-}
-
-impl FromStr for DisplayName {
-    type Err = Error;
-
-    fn from_str(name: &str) -> Result<Self, Error> {
-        let invalid =
-            |reason: &'static str| Error::other(format!("invalid project name {name:?}: {reason}"));
-        if name.trim().is_empty() {
-            return Err(invalid("it is blank"));
-        }
-        if name.chars().any(char::is_control) {
-            return Err(invalid("it contains a control character"));
-        }
-        Ok(Self(name.to_owned()))
-    }
-}
-
-impl TryFrom<String> for DisplayName {
-    type Error = Error;
-
-    fn try_from(name: String) -> Result<Self, Error> {
-        name.parse()
-    }
-}
-
-/// An internal name is always a valid display name.
-impl From<&ProjectName> for DisplayName {
-    fn from(name: &ProjectName) -> Self {
-        Self(name.0.clone())
-    }
-}
-
-impl fmt::Display for DisplayName {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-/// A registered project.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Project {
-    /// The internal name the project is registered under. It never changes.
-    pub name: ProjectName,
-    /// The name shown to people. It is the name of the folder until it is
-    /// changed, and another project may have the same one.
-    pub display_name: DisplayName,
-    /// The Git directory shared by all worktrees of the repository. It is as
-    /// [`find_repository`] returned it, unless the registry was edited by hand.
-    pub git_dir: PathBuf,
-}
 
 /// The result of [`register`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -667,7 +517,7 @@ pub(crate) fn unregister(
 pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Relocation, Error> {
     let git_dir = find_repository(dir)?;
     // Not while the registry is locked, because the disk may not answer.
-    let has_database = nook.has_database(name);
+    let has_database = has_database(nook, name);
 
     let (from, relocation) = Registry::change(nook, |registry| {
         let project = registry.find_by_name(name)?;

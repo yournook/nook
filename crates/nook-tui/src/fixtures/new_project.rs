@@ -3,10 +3,10 @@
 use std::path::Path;
 use std::time::Duration;
 
-use nook_core::event::{LeftProcess, OtherTask, WaitsFor};
-use nook_core::init::{Draft, NookToml, Preset};
-use nook_core::protocol::{EndedStep, StepFailure, TrialProgress, TrialStep};
-use nook_core::task::TaskId;
+use nook_protocol::event::{LeftProcess, OtherTask, WaitsFor};
+use nook_protocol::init::{Draft, NookToml, Preset};
+use nook_protocol::protocol::{EndedStep, StepFailure, TrialProgress, TrialStep};
+use nook_protocol::task::TaskId;
 
 use super::*;
 use crate::app::App;

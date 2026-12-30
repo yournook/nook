@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, UNIX_EPOCH};
 
+use nook_protocol::event::WorktreePrepared;
 use nook_test_support::{TempHome, TestRepo};
 
 use super::{
@@ -12,7 +13,6 @@ use super::{
 };
 use crate::bases::Bases;
 use crate::config;
-use crate::event::WorktreePrepared;
 use crate::prepared::made::{self, LeftOut};
 use crate::task_git::TaskGit;
 

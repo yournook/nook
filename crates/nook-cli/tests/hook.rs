@@ -16,12 +16,12 @@ use common::own_nook::OwnNook;
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project};
 use nook_client::Attempt;
 use nook_client::text::one_line;
-use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
 use nook_core::store::EventStore;
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{Task, TaskId, TaskState};
+use nook_protocol::event::Event;
 use nook_test_support::{
     Cli, FakeCli, TempHome, Terminal, TerminalOptions, TestRepo, run_until_stopped, stderr_of,
     stdout_of, wait_until, wait_until_exists, write_executable,

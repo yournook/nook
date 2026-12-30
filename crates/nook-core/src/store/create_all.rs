@@ -4,12 +4,12 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::slice;
 
+use nook_protocol::event::Event;
 use rusqlite::Transaction;
 use tokio::sync::watch;
 
 use super::{EventStore, Folded, InDatabase as _, begin, insert, lock};
 use crate::Error;
-use crate::event::Event;
 use crate::queue;
 use crate::task::fold::fold_unarranged;
 use crate::task::{Task, TaskId};

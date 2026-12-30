@@ -1,16 +1,17 @@
 //! What a person writes for a task that no agent works on yet, in its dialog and in the details.
 
-use nook_core::event::{Event, Replanned};
-use nook_core::prompt::{Expected, NewPrompt};
-use nook_core::protocol::Request;
-use nook_core::requests::{AskedBy, AskedPart};
-use nook_core::task::{Task, TaskState};
-use ratatui::crossterm::event::KeyCode;
+use nook_protocol::event::{Event, Replanned};
+use nook_protocol::prompt::{Expected, NewPrompt};
+use nook_protocol::protocol::Request;
+use nook_protocol::requests::{AskedBy, AskedPart};
+use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::app::{App, Bottom};
 use crate::prompt_form::seen;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::KeyCode;
 
 const ASKED: &str = "Sort the search results\n\nThe newest one is first.";
 

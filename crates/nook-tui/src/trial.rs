@@ -9,7 +9,7 @@ use std::thread;
 
 use anyhow::Context;
 use nook_client::{TrialStopper, unexpected};
-use nook_core::protocol::{Response, TrialProgress};
+use nook_protocol::protocol::{Response, TrialProgress};
 
 use crate::Message;
 use crate::daemon::Access;

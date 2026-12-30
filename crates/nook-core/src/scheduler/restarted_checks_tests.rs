@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use nook_protocol::event::{CheckOutcome, Event, SignalKind};
 use nook_test_support::{TempHome, run_until_stopped, system_path, wait_until, wait_until_written};
 use rustix::process::{Pid, test_kill_process};
 use tokio::task::spawn_blocking;
@@ -13,7 +14,6 @@ use tokio::time::timeout;
 
 use super::Scheduler;
 use super::fixture::{App, until};
-use crate::event::{CheckOutcome, Event, SignalKind};
 use crate::lock::ProjectLock;
 use crate::recovery::recover;
 use crate::status::TaskDetails;

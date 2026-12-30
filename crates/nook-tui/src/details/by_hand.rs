@@ -1,8 +1,8 @@
 //! What the branch and the worktree of a task have that no gate has seen, as the details show it.
 
 use nook_client::by_hand::in_the_way;
-use nook_core::by_hand::{CommitBy, CommitLine, NewCommit};
-use nook_core::status::TaskDetails;
+use nook_protocol::by_hand::{CommitBy, CommitLine, NewCommit};
+use nook_protocol::status::TaskDetails;
 
 use super::{Item, ItemId, Section, Show, Tone, section};
 

@@ -1,8 +1,6 @@
 //! Turning the TOML of a `nook.toml` into [`Settings`], or into a list of every
 //! problem in it.
 
-mod retry;
-
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::num::NonZeroUsize;
@@ -10,6 +8,7 @@ use std::path::{Component, Path, PathBuf};
 use std::str::FromStr;
 use std::time::Duration;
 
+use nook_protocol::limit;
 use nook_shell::{DefaultRule, Rule, Rules};
 use toml::{Table, Value};
 
@@ -17,12 +16,15 @@ use super::settings::{IssueSettings, Settings, WorktreeSettings};
 use super::{
     Agent, ConfigFile, Gate, Kind, OnFail, PROMPT, Protect, RiskLevel, RiskRule, Sandbox, TASK,
 };
-use crate::limit;
 use crate::room::size;
 use crate::ui_settings::{Setting, TABLES};
 use crate::update::Update;
 
+pub use nook_protocol::config::reader::*;
+
 pub(super) use retry::RetrySettings;
+
+mod retry;
 
 /// The keys of `[forbid_default]`.
 const DEFAULTS: [(&str, DefaultRule); 3] = [
@@ -39,10 +41,6 @@ const AGENT_IS_A_LIST: &str =
     "the agents are a list: write [[agent]] and give it a `name`, such as name = \"main\"";
 const GATE_IS_A_LIST: &str = "the gates are a list: write [[gate]] for each one, also in place of [[gate.check]], and \
      keep its keys";
-
-/// Said of a setting that a project cannot have, because it is for the program in front of the
-/// user. That reads it on their own machine, also if the daemon is on another one.
-pub const IS_PERSONAL: &str = "belongs to each person, so it can only be set in ~/.nook/nook.toml";
 
 /// The same for a setting whose place is `ui.toml`.
 const IS_FOR_THE_SCREEN: &str = "belongs to each person, so it can only be set in ~/.nook/ui.toml";

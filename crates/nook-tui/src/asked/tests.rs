@@ -1,16 +1,17 @@
-use nook_core::config::Sandbox;
-use nook_core::event::{AccountUsed, AgentExtended};
-use nook_core::issue::Issue;
-use nook_core::note::FORM;
-use nook_core::status::{AgentReport, TaskDetails};
-use nook_core::task::TaskState;
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::config::Sandbox;
+use nook_protocol::event::{AccountUsed, AgentExtended};
+use nook_protocol::issue::Issue;
+use nook_protocol::note::FORM;
+use nook_protocol::status::{AgentReport, TaskDetails};
+use nook_protocol::task::TaskState;
 
 use super::{Added, lines, name, whole};
 use crate::app::App;
 use crate::doc::LineKind;
 use crate::fixtures::*;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{Event, KeyCode};
 
 const POTETO: &str = "/pstack:poteto-mode";
 

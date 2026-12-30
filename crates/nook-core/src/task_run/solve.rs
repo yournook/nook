@@ -19,6 +19,8 @@
 
 use std::sync::Arc;
 
+use nook_protocol::event::{Event, Retry, StateChanged};
+
 use super::move_branch::is_at;
 use super::{Around, Before, TaskRun};
 use crate::Error;
@@ -28,7 +30,6 @@ use crate::commit::event::{CommitRecorded, DiffSummary};
 use crate::config::LoadedConfig;
 use crate::earlier::event::UpdateConflict;
 use crate::error::describe;
-use crate::event::{Event, Retry, StateChanged};
 use crate::fix::{self, Fault};
 use crate::operation::RefWatch;
 use crate::refs;

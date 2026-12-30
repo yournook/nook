@@ -13,11 +13,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use nook_agent::Kind;
+use nook_protocol::event::{AccountUsed, ProcessGroupStarted};
 use serde::{Deserialize, Serialize};
 use tokio::sync::{OwnedMutexGuard, watch};
 use tokio::task::JoinSet;
 
-use crate::event::{AccountUsed, ProcessGroupStarted};
 use crate::project::ProjectName;
 use crate::resume::Conversation;
 use crate::terminal::{Attachment, Terminal, TerminalSize};

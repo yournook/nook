@@ -4,8 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use nook_client::text::one_line;
-use nook_core::task::TaskId;
-use ratatui::layout::Rect;
+use nook_protocol::task::TaskId;
 
 use crate::app::App;
 use crate::canvas::Canvas;
@@ -17,6 +16,8 @@ use crate::project_group::Card;
 use crate::space::Space;
 use crate::text::fit;
 use crate::ui::Does;
+
+use ratatui::layout::Rect;
 
 /// How wide the name of a project is at most in the title of a dialog.
 const LABEL_WIDTH: usize = 24;

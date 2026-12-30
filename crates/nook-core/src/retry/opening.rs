@@ -5,15 +5,15 @@
 
 use std::path::Path;
 
-use crate::config::Failure;
-use crate::conversation::{self, BeforeRun};
-use crate::event::{Event, RecordedEvent, StateChanged};
-use crate::prompt::LONGEST_TEXT;
-use crate::prompt::parts::GATES;
-use crate::requests::Requests;
-use crate::task::Task;
+use nook_protocol::event::{Event, RecordedEvent, StateChanged};
+use nook_protocol::requests::Requests;
 
 use super::output::FailedGates;
+use crate::config::Failure;
+use crate::conversation::{self, BeforeRun};
+use crate::prompt::LONGEST_TEXT;
+use crate::prompt::parts::GATES;
+use crate::task::Task;
 
 /// How long a text is at most, unless what was asked for and the names of the gates are longer: the
 /// output of the gates gets only what they leave. The text is one argument of a program, and

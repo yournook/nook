@@ -1,9 +1,10 @@
-//! The [history](crate::project_history) of a project.
+//! The [history](nook_protocol::project_history) of a project.
+
+use nook_protocol::project_history::ProjectHistory;
 
 use super::Scheduler;
 use crate::Error;
 use crate::project::{ProjectName, Registry};
-use crate::project_history::ProjectHistory;
 use crate::store::EventStore;
 
 impl Scheduler {

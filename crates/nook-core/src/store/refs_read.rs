@@ -5,25 +5,25 @@
 
 use std::path::Path;
 
+use nook_protocol::event::{Event, RefsRead, StateChanged};
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use super::{EventStore, Folded, InDatabase as _, begin, lock};
 use crate::Error;
 use crate::error::describe;
-use crate::event::{Event, RefsRead, StateChanged};
 use crate::recovery::kept::{Kept, StopOf};
 use crate::task::{StoppedBy, Task, TaskId, TaskState};
 
 /// Removes what is kept about the run of the task `id`, if there is something.
 pub(super) fn forget(conn: &Connection, path: &Path, id: TaskId) -> Result<(), Error> {
-    conn.execute("DELETE FROM refs_read WHERE task_id = ?1", [id])
+    conn.execute("DELETE FROM refs_read WHERE task_id = ?1", [id.get()])
         .in_db(path)?;
     Ok(())
 }
 
 fn read(conn: &Connection, path: &Path, id: TaskId) -> Result<Kept, Error> {
     let sql = "SELECT data FROM refs_read WHERE task_id = ?1";
-    let row = conn.query_row(sql, [id], |row| row.get::<_, String>(0));
+    let row = conn.query_row(sql, [id.get()], |row| row.get::<_, String>(0));
     let Some(data) = row.optional().in_db(path)? else {
         return Ok(Kept::default());
     };
@@ -267,7 +267,7 @@ impl EventStore {
             let data = serde_json::to_string(&kept).expect("it has only texts for keys");
             tx.execute(
                 "INSERT OR REPLACE INTO refs_read (task_id, data) VALUES (?1, ?2)",
-                params![id, data],
+                params![id.get(), data],
             )
             .in_db(path)?;
         }

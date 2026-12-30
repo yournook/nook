@@ -4,8 +4,9 @@
 //! Its hook did not run, for example because a setting turns hooks off or a new version of the
 //! agent ignores them. So nothing that it did was seen, and nothing could have been refused.
 
+use nook_protocol::event::{Signal, SignalKind, Subject};
+
 use super::Facts;
-use crate::event::{Signal, SignalKind, Subject};
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     facts

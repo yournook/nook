@@ -2,9 +2,10 @@
 
 use std::path::Path;
 
+use nook_protocol::event::PullRequest;
+
 use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
-use crate::event::PullRequest;
 
 /// Whether `pull_request`, which was merged with the last commit `merged`, has the `commit` of its
 /// task: Nook knows that it was pushed there, or what was merged has it, whoever pushed that. This is

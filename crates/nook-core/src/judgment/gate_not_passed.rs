@@ -1,8 +1,9 @@
 //! A gate that does not fail the task did not pass.
 
+use nook_protocol::event::{Signal, SignalKind, Subject};
+
 use super::Facts;
 use crate::config::OnFail;
-use crate::event::{Signal, SignalKind, Subject};
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     let signal = |check: &super::EndedCheck| {

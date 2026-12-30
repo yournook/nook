@@ -1,12 +1,13 @@
 //! `nook task resume`: the agent of a task goes on in the conversation that it had.
 
-use clap::Args;
-use clap::builder::NonEmptyStringValueParser;
-use nook_core::dependency;
 use nook_core::protocol::Request;
 use nook_core::task::{TaskId, TaskState};
+use nook_protocol::dependency;
 
 use crate::Here;
+
+use clap::Args;
+use clap::builder::NonEmptyStringValueParser;
 
 /// Let the agent of a task go on where it stopped, in the same conversation.
 ///

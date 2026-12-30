@@ -4,6 +4,7 @@ use std::path::Path;
 use std::process::Command;
 
 use nook_agent::Kind;
+use nook_protocol::event::{AccountUsed, AgentPrompted, AgentStarted, Event, Retry, StateChanged};
 use nook_test_support::TempHome;
 
 use super::{Conversation, check, check_state, is_gone, opening, refuse, without_question};
@@ -11,7 +12,6 @@ use crate::account::Accounts;
 use crate::config::Agent;
 use crate::config::event::samples::sample_config;
 use crate::environment::Environment;
-use crate::event::{AccountUsed, AgentPrompted, AgentStarted, Event, Retry, StateChanged};
 use crate::paths::NookDir;
 use crate::prompt::LONGEST_TEXT;
 use crate::pull_request::event::samples::{sample_pull_request, sample_status};

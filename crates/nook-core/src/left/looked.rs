@@ -8,7 +8,7 @@ use tokio::time::sleep;
 #[cfg(not(target_os = "linux"))]
 use super::macos::with_environment;
 use super::stop::Running;
-use crate::event::LeftProcess;
+use nook_protocol::event::LeftProcess;
 
 /// How often it is asked for an environment that the system does not say for a moment.
 const ASK_LIMIT: usize = 3;

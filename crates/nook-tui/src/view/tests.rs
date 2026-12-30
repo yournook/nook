@@ -1,10 +1,7 @@
-use nook_core::event::CheckStarted;
-use nook_core::protocol::{Response, Snapshot};
-use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
-use nook_core::task::{Task, TaskState};
-
-use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
-use ratatui::style::{Color, Modifier};
+use nook_protocol::event::CheckStarted;
+use nook_protocol::protocol::{Response, Snapshot};
+use nook_protocol::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
+use nook_protocol::task::{Task, TaskState};
 
 use super::column_widths;
 use crate::app::{App, Update};
@@ -12,6 +9,9 @@ use crate::details::Pane;
 use crate::fixtures::*;
 use crate::theme::Scheme;
 use crate::ui::Does;
+
+use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
+use ratatui::style::{Color, Modifier};
 
 fn lines(app: &mut App, width: u16, height: u16) -> Vec<String> {
     text(&render(app, width, height))

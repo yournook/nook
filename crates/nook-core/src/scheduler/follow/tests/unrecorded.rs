@@ -1,10 +1,11 @@
 //! Tests of a daemon that is killed between something that it does in Git and the record of that,
 //! for a task that is built on others.
 
+use nook_protocol::dependency::{Blocker, BlockerStatus};
+use nook_protocol::event::Event;
+
 use super::start::{changed, start};
 use super::*;
-use crate::dependency::{Blocker, BlockerStatus};
-use crate::event::Event;
 use crate::issue::event::BlockersChanged;
 use crate::issue::known::IssueRef;
 use crate::worktree::{KeptBecause, Outcome};

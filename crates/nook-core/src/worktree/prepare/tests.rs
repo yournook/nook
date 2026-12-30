@@ -4,11 +4,11 @@ use std::process::ExitStatus;
 use std::task::Context;
 use std::task::Poll::{Pending, Ready};
 
+use nook_protocol::event::TaskCreated;
 use nook_test_support::{TempHome, TestRepo, system_path};
 use tokio::time::{sleep, timeout};
 
 use super::*;
-use crate::event::TaskCreated;
 use crate::paths::NookDir;
 use crate::stop::StoppedBy;
 use crate::store::Stores;

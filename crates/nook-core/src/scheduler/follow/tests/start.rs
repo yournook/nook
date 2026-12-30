@@ -1,8 +1,9 @@
 //! Tests of where a task starts that needs the changes of others.
 //! They protect `docs/task-model.md#where-a-task-starts`.
 
+use nook_protocol::event::{Event, Verdict};
+
 use super::*;
-use crate::event::{Event, Verdict};
 use crate::fix::Fault;
 use crate::interruption::Interruption;
 use crate::scheduler::Controls;

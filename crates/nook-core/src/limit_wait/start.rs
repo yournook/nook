@@ -6,33 +6,32 @@
 //! [`EventStore::end_of_start`] for that. Whether a person stopped the task meanwhile is decided when
 //! the end is recorded, as for every end after which Nook may go on by itself.
 //!
-//! That an agent started follows from [`AgentStarted`](crate::event::AgentStarted), and not from its
-//! process group, which is recorded while its command still waits. That event can be missing, because
-//! an agent goes on if it cannot be recorded. So the end that was kept of the agent counts too, and
-//! what the caller knows itself.
+//! That an agent started follows from [`AgentStarted`](nook_protocol::event::AgentStarted), and not
+//! from its process group, which is recorded while its command still waits. That event can be
+//! missing, because an agent goes on if it cannot be recorded. So the end that was kept of the
+//! agent counts too, and what the caller knows itself.
+
+use nook_protocol::event::StateChanged;
 
 use crate::Error;
-use crate::event::StateChanged;
 use crate::limit_wait::LimitStep;
 use crate::store::EventStore;
 use crate::task::{TaskId, TaskState};
 
-impl StateChanged {
-    /// This end of a run that Nook had begun after a limit, whose agent never started.
-    fn still_waiting(self) -> Self {
-        Self {
-            // The agent did nothing that it could do better.
-            failure: None,
-            limit_step: Some(LimitStep::StillWaits),
-            ..self
-        }
+/// The `end` of a run that Nook had begun after a limit, whose agent never started.
+fn still_waiting(end: StateChanged) -> StateChanged {
+    StateChanged {
+        // The agent did nothing that it could do better.
+        failure: None,
+        limit_step: Some(LimitStep::StillWaits),
+        ..end
     }
+}
 
-    /// Whether this end, which was kept of an agent, tells that its command ran: nothing else
-    /// succeeds, fails by itself, or stops at a limit.
-    fn says_agent_ran(&self) -> bool {
-        self.to == TaskState::Verifying || self.failure.is_some() || self.usage_limit.is_some()
-    }
+/// Whether `end`, which was kept of an agent, tells that its command ran: nothing else
+/// succeeds, fails by itself, or stops at a limit.
+fn says_agent_ran(end: &StateChanged) -> bool {
+    end.to == TaskState::Verifying || end.failure.is_some() || end.usage_limit.is_some()
 }
 
 impl EventStore {
@@ -61,13 +60,13 @@ impl EventStore {
             return Ok(end);
         }
         let kept = self.kept(id).map(|kept| kept.ended);
-        let says_so = |ended: Option<StateChanged>| ended.is_some_and(|it| it.says_agent_ran());
+        let says_so = |ended: Option<StateChanged>| ended.is_some_and(|it| says_agent_ran(&it));
         let history = self.history(id)?;
         // One that is to solve a conflict before the gates comes after the agent that was resumed.
         if kept.is_ok_and(says_so) || history.agent_started() || history.solves() {
             return Ok(end);
         }
-        Ok(end.still_waiting())
+        Ok(still_waiting(end))
     }
 }
 

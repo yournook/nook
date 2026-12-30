@@ -2,14 +2,15 @@
 
 use super::Scheduler;
 use crate::Error;
-use crate::event::StateChanged;
 use crate::interruption::Interruption;
 use crate::project::{ProjectName, Registry};
 use crate::recovery::kept::StopOf;
+
 #[cfg(doc)]
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
+use nook_protocol::event::StateChanged;
 
 impl Scheduler {
     /// Interrupts a task and returns without waiting for its end. An active

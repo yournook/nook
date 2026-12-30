@@ -5,10 +5,10 @@
 //! a long list costs nothing before.
 
 use nook_client::text::one_line;
-use nook_core::operation::log::Line;
-use nook_core::operation::{Answer, Refusal};
-use nook_core::status::{AgentReport, OperationsLog, OperationsSource, TaskDetails};
-use nook_core::task::TaskState;
+use nook_protocol::operation::log::Line;
+use nook_protocol::operation::{Answer, Refusal};
+use nook_protocol::status::{AgentReport, OperationsLog, OperationsSource, TaskDetails};
+use nook_protocol::task::TaskState;
 
 use super::{Item, ItemId, Section, Show, Tone, of_run, section};
 use crate::doc::LineKind;

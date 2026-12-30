@@ -1,8 +1,9 @@
 //! The changes to the test files of Ruby, for `RSpec`, and for Minitest and test-unit.
 
+use nook_protocol::event::SignalKind;
+
 use super::go::{CONDITIONAL, FEWER, REMOVED, Row, SKIPPED, Says, check_rows, nothing, put};
 use super::{Change, blocks, found, lines, to_the_end};
-use crate::event::SignalKind;
 
 /// All of them were written for this test, in the style of real ones.
 const RSPEC: &[(&str, &str)] = &[

@@ -8,6 +8,7 @@ use rustix::fs::OFlags;
 
 use super::*;
 use crate::account::LOOK_LIMIT;
+use crate::account::sign_in::SignIn;
 
 /// Signs in as [`AGENT`] does, and tells the version in the file `version`. A new database takes
 /// over the logins of version 1, as that of the real one does. These files change what it does:

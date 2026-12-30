@@ -2,8 +2,9 @@
 
 use std::num::NonZeroUsize;
 
+use nook_protocol::event::TaskCreated;
+
 use super::{Hold, Limits, warning};
-use crate::event::TaskCreated;
 use crate::queue::{Priority, Reschedule};
 use crate::room::{Place, ShortDisk};
 use crate::stop::StoppedBy;

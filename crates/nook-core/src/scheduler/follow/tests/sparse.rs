@@ -1,12 +1,12 @@
 //! Tests of tasks in a sparse checkout that get the changes of others.
 
+use nook_protocol::event::Event;
 use nook_test_support::git;
 
 use super::start::{changed, start};
 use super::*;
 use crate::Error;
 use crate::earlier::event::{BuiltOn, Taken, Update};
-use crate::event::Event;
 use crate::recovery::kept::StopOf;
 use crate::recovery::recover;
 use crate::start::{commit_tree, merge};

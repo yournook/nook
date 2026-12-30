@@ -1,8 +1,9 @@
 //! The first end of a task after an event, also if it runs again by now.
 
+use nook_protocol::event::Event;
+
 use super::{EVENTS_OF_TASK, EventStore, each_event};
 use crate::Error;
-use crate::event::Event;
 use crate::task::{Task, TaskId};
 
 impl EventStore {
@@ -16,17 +17,23 @@ impl EventStore {
     pub(crate) fn first_end(&self, id: TaskId, seq: u64) -> Result<Option<Task>, Error> {
         let now = self.task(id)?;
         let mut end = None;
-        each_event(&self.conn, &self.path, EVENTS_OF_TASK, [id], |stored| {
-            if let Ok(recorded) = stored.read(&self.path)
-                && end.is_none()
-                && recorded.seq > seq
-                && let Event::StateChanged(change) = recorded.event
-                && change.to.is_finished()
-            {
-                end = Some(recorded.seq);
-            }
-            Ok(())
-        })?;
+        each_event(
+            &self.conn,
+            &self.path,
+            EVENTS_OF_TASK,
+            [id.get()],
+            |stored| {
+                if let Ok(recorded) = stored.read(&self.path)
+                    && end.is_none()
+                    && recorded.seq > seq
+                    && let Event::StateChanged(change) = recorded.event
+                    && change.to.is_finished()
+                {
+                    end = Some(recorded.seq);
+                }
+                Ok(())
+            },
+        )?;
         match end {
             Some(end) => Ok(self.tasks_after(end)?.remove(&id)),
             None => Ok(Some(now).filter(|now| now.state.is_finished())),

@@ -1,7 +1,8 @@
 use std::fs;
 
+use nook_protocol::event::{Event, StateChanged};
+
 use super::KEPT;
-use crate::event::{Event, StateChanged};
 use crate::scheduler::Scheduler;
 use crate::scheduler::fixture::{App, DO_NOTHING};
 use crate::store::fixture::created;

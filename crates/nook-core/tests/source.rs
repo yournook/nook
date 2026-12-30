@@ -214,7 +214,7 @@ fn nothing_that_nobody_can_look_up_is_taken_for_missing() {
          read or a disk is away. Use instead:\n\
          - `worktree::is_gone` for what can be work or lead to it, above all a worktree. A link that \
          leads nowhere is an error, because its disk can be away.\n\
-         - `NookDir::has_database`, or just `Stores::open`, for the database of a project.\n\
+         - `paths::has_database`, or just `Stores::open`, for the database of a project.\n\
          - `paths::is_there` for everything else in nook-core, such as a file of Nook or of Git. A \
          link that leads nowhere counts as missing.\n\
          - `Path::try_exists` in the other crates.\n\

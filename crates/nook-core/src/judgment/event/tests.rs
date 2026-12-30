@@ -1,4 +1,6 @@
-use super::{MovedTest, Place, RefChange, Signal, SignalKind, SignalsFound, Subject};
+use nook_protocol::event::RefChange;
+
+use super::{MovedTest, Place, Signal, SignalKind, SignalsFound, Subject};
 use crate::store::fixture::{Fixture, created};
 
 #[test]

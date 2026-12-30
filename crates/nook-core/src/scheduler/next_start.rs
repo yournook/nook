@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use std::future::pending;
 use std::time::{Duration, SystemTime};
 
+use nook_protocol::event::Retry;
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;
 
@@ -26,7 +27,6 @@ use crate::Error;
 use crate::account::Accounts;
 use crate::config::Config;
 use crate::error::describe;
-use crate::event::Retry;
 use crate::next_start::{NextStart, StartReason};
 use crate::project::{ProjectName, Registry};
 use crate::resume::why_never;

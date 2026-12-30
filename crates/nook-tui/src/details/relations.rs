@@ -2,11 +2,11 @@
 //! started, as the details show them.
 
 use nook_client::clock::Now;
-use nook_core::dependency::{Blocker, BlockerStatus};
-use nook_core::status::TaskDetails;
-use nook_core::subscription::LiveTasks;
-use nook_core::task::{Task, TaskId};
 use nook_core::ui_settings::{KeyAction, Keys};
+use nook_protocol::dependency::{Blocker, BlockerStatus};
+use nook_protocol::status::TaskDetails;
+use nook_protocol::subscription::LiveTasks;
+use nook_protocol::task::{Task, TaskId};
 
 use super::{Details, Item, ItemId, Section, Show, Tone, section};
 use crate::card::{Standing, reason, title};

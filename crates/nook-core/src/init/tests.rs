@@ -1,13 +1,15 @@
 use std::io;
 use std::path::Path;
 
+use nook_protocol::pattern::PathPattern;
 use nook_test_support::{TempHome, TestRepo};
 
 use super::{Draft, Initialized, NookToml, Preset, Proposal};
 use crate::Error;
+use crate::config;
 use crate::config::{Config, ConfigFile, Kind, Sandbox, Settings};
+use crate::paths;
 use crate::paths::NookDir;
-use crate::pattern::PathPattern;
 use crate::project::{DisplayName, Registration, Registry};
 
 /// Takes what was found, without asking.
@@ -23,7 +25,7 @@ fn draft(proposal: &Proposal, presets: &[&'static Preset]) -> Draft {
 /// The configuration of a project whose `nook.toml` is `draft`.
 fn read(draft: &Draft) -> Config {
     let settings = Settings::parse(ConfigFile::Project, &draft.text).unwrap();
-    Config::merge(Settings::default(), settings)
+    config::merge(Settings::default(), settings)
 }
 
 fn repository(temp: &TempHome) -> TestRepo {
@@ -321,7 +323,7 @@ fn a_file_that_git_has_is_not_copied() {
 fn no_template_is_created_where_the_home_has_an_agent_and_a_gate() {
     let temp = TempHome::new();
     let nook = NookDir::new(temp.nook_dir());
-    nook.create().unwrap();
+    paths::create(&nook).unwrap();
     std::fs::write(
         nook.config_file(),
         "[[agent]]\nname = \"a\"\ncommand = \"agent\"\n\

@@ -3,8 +3,9 @@
 //! The note can be wrong, as everything that an agent says. It only makes a person look,
 //! and approving the task says that they have read it.
 
+use nook_protocol::event::{Signal, SignalKind, Subject};
+
 use super::Facts;
-use crate::event::{Signal, SignalKind, Subject};
 use crate::note::NOTE_LEFT;
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {

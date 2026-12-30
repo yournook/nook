@@ -72,12 +72,12 @@ level = "high"
 reason = "Dependency or lint change"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/transition.rs"]
+paths = ["crates/nook-protocol/src/transition.rs"]
 level = "high"
 reason = "The transition table decides which states a task can reach"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/store.rs", "crates/nook-core/src/store/schema.sql", "crates/nook-core/src/task/fold.rs"]
+paths = ["crates/nook-core/src/store.rs", "crates/nook-core/src/store/schema.sql", "crates/nook-protocol/src/task/fold.rs"]
 level = "high"
 reason = "Reads the databases that people already have"
 

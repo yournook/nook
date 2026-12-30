@@ -1,8 +1,9 @@
+use nook_protocol::event::{DiffSummary, FileChange};
+
 use super::super::Facts;
 use super::super::tests::facts;
 use super::detect;
 use crate::config::{ConfigFile, Protect};
-use crate::event::{DiffSummary, FileChange};
 
 fn rule(paths: &[&str], reason: &str) -> Protect {
     Protect {

@@ -1,10 +1,11 @@
 use std::time::Duration;
 
+use nook_protocol::event::{DiffSummary, SignalKind};
+
 use super::super::Facts;
 use super::super::tests::facts;
 use super::detect;
 use crate::config::{ConfigFile, Gate, OnFail};
-use crate::event::{DiffSummary, SignalKind};
 
 #[test]
 fn only_a_task_without_a_gate_was_not_checked() {

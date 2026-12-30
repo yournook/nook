@@ -52,16 +52,33 @@ use crate::lock::ProjectLock;
 use crate::private;
 use crate::task::Task;
 
+pub use nook_protocol::worktree::*;
+
+pub use around::worktree_around;
+pub use clean::clean;
+pub(crate) use clean::{
+    branch_commit, canonical, delete_branch, has_worktree, is_locked, is_on_another_branch,
+    worktrees_on,
+};
+pub(crate) use commits::unfinished;
+pub(crate) use drop_task::{
+    Place, close_merged, drop_again, drop_task, may_close_merged, was_branch_deleted,
+};
+pub(crate) use gone::is_gone;
+pub use prepare::{Preparation, prepare};
+pub(crate) use prepare::{place_files, set_up_again};
+use rest::Keeper;
+pub use teardown::Teardown;
+
 mod around;
 mod away;
-mod clean;
+pub mod clean;
 mod commits;
-mod drop_task;
+pub mod drop_task;
 mod entry;
-pub(crate) mod event;
+pub mod event;
 mod gone;
 mod prepare;
-pub(crate) mod protocol;
 pub(crate) mod reclaim;
 pub(crate) mod rest;
 mod submodules;
@@ -69,24 +86,6 @@ mod teardown;
 mod tracked;
 mod unsaved;
 pub(crate) mod walk;
-
-pub use around::worktree_around;
-pub use clean::{KeptBecause, Outcome, clean};
-pub(crate) use clean::{
-    branch_commit, canonical, delete_branch, has_worktree, is_locked, is_on_another_branch,
-    worktrees_on,
-};
-pub(crate) use commits::unfinished;
-pub use drop_task::DropOutcome;
-pub(crate) use drop_task::{
-    Place, close_merged, drop_again, drop_task, may_close_merged, was_branch_deleted,
-};
-pub(crate) use gone::is_gone;
-pub use prepare::{Preparation, prepare};
-pub(crate) use prepare::{place_files, set_up_again};
-pub use protocol::Ended;
-use rest::Keeper;
-pub use teardown::Teardown;
 
 /// Creates the branch and the worktree of `task`, starting at the local
 /// branch `base`, and returns the full hash of the commit the branch starts at.

@@ -178,7 +178,7 @@ fn every_decision_that_a_text_names_is_there() {
         wrong.extend(wrong_names(&path, &text, &documents));
     }
     // Otherwise a mistake in how this reads the files could switch it off.
-    let one = "crates/nook-core/src/transition/tests.rs: docs/task-model.md#change-the-table";
+    let one = "crates/nook-protocol/src/transition/tests.rs: docs/task-model.md#change-the-table";
     let is_read = with_heading.iter().any(|name| name == one);
     assert!(is_read, "not found, although it was there: {one}");
     assert!(

@@ -6,10 +6,10 @@ use std::path::PathBuf;
 use std::process::Output;
 
 use common::{LONG, StopDaemon, project, task_id};
-use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskState};
+use nook_protocol::event::Event;
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, live_processes_in_group, stderr_of, stdout_of, wait_until,
 };

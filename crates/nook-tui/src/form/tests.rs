@@ -1,36 +1,37 @@
 use std::time::Duration;
 
-use crate::asker::{Got, Then};
-use crate::ui::Does;
-use nook_core::cause::{Cause, CauseKind, NeedsYou};
-use nook_core::event::Verdict;
-use nook_core::fix::FixPlan;
-use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::{
+use nook_core::ui_settings::Keys;
+use nook_protocol::cause::{Cause, CauseKind, NeedsYou};
+use nook_protocol::event::Verdict;
+use nook_protocol::event::{IssueOpened, NoteIssue};
+use nook_protocol::fix::FixPlan;
+use nook_protocol::note_issue::IssueDraft;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::pull_request::{
     MergeMethod, MergePlan, Plan, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
 };
-use nook_core::queue::Priority;
-use nook_core::scheduler::{NewTask, Work};
-use nook_core::status::TaskReport;
-use nook_core::task::{Task, TaskState};
-use nook_core::usage::LimitKind;
-use nook_core::worktree::{DropOutcome, Ended};
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use ratatui::layout::Rect;
+use nook_protocol::queue::Priority;
+use nook_protocol::scheduler::{NewTask, Work};
+use nook_protocol::status::TaskReport;
+use nook_protocol::task::{Task, TaskState};
+use nook_protocol::usage::LimitKind;
+use nook_protocol::worktree::{DropOutcome, Ended};
 
 use crate::action::Action;
 use crate::app::Link;
 use crate::app::{App, Bottom};
 use crate::asker::{Answer, Ask};
+use crate::asker::{Got, Then};
 use crate::fixtures::answers::{self, Asked};
 use crate::fixtures::*;
 use crate::keys::action_with;
 use crate::parts::control;
 use crate::reader::{Read, Results};
 use crate::theme::Scheme;
-use nook_core::event::{IssueOpened, NoteIssue};
-use nook_core::note_issue::IssueDraft;
-use nook_core::ui_settings::Keys;
+use crate::ui::Does;
+
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use ratatui::layout::Rect;
 
 /// What is said with the default keys.
 fn said_of(purpose: super::Purpose, response: &Response, goes_on: bool) -> Bottom {
@@ -1362,7 +1363,7 @@ fn noting_twice() -> App {
     first.note = Some(crate::fixtures::note("The old note"));
     first.issue = Some(issue_61());
     results.details.agent_runs[0].run = 2;
-    results.details.signals[0].subject = Some(nook_core::event::Subject::Note { run: 2 });
+    results.details.signals[0].subject = Some(nook_protocol::event::Subject::Note { run: 2 });
     results.details.agent_runs.insert(0, first);
     let mut app = app(Scheme::Plain, vec![overview]);
     render(&mut app, 120, 34);
@@ -1814,7 +1815,7 @@ fn every_reason_can_be_reached_when_there_are_more_than_rows() {
     let (overview, mut results) = several_signals();
     let one = results.details.signals[3].clone();
     results.details.signals = (0..30)
-        .map(|number| nook_core::event::Signal {
+        .map(|number| nook_protocol::event::Signal {
             detail: format!("reason {number}."),
             ..one.clone()
         })
@@ -2224,7 +2225,7 @@ fn the_question_of_an_approval_says_which_gate_did_not_finish() {
         ..overview
     };
     for check in &mut results.details.checks {
-        check.result.on_fail = nook_core::config::OnFail::Review;
+        check.result.on_fail = nook_protocol::config::OnFail::Review;
     }
     let mut app = app(Scheme::Plain, vec![overview]);
     render(&mut app, 120, 34);
@@ -2672,7 +2673,7 @@ fn a_retry_after_a_usage_limit_says_when_it_ends_and_that_the_changes_are_there(
 
 #[test]
 fn with_several_accounts_a_resume_and_a_retry_say_whose_limit_it_is() {
-    let default = nook_core::config::Kind::of_template().into();
+    let default = nook_protocol::config::Kind::of_template().into();
     let hours = Duration::from_hours;
     let other = "The usage limit of default ends 11:00, and a resume before that stops again. \
                  A new conversation uses work.";
@@ -2684,9 +2685,9 @@ fn with_several_accounts_a_resume_and_a_retry_say_whose_limit_it_is() {
                    conversation, because A_KEY decides about the login.";
     let named = "The usage limit of work ends 11:00. A new conversation uses the login that \
                  A_KEY names.";
-    let overridden = |mut accounts: nook_core::account::AccountList| {
-        accounts.overrides.push(nook_core::account::Override {
-            kind: nook_core::config::Kind::of_template(),
+    let overridden = |mut accounts: nook_protocol::account::AccountList| {
+        accounts.overrides.push(nook_protocol::account::Override {
+            kind: nook_protocol::config::Kind::of_template(),
             variable: "A_KEY".to_owned(),
             projects: None,
             is_from_shell: true,

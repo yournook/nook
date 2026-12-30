@@ -1,14 +1,14 @@
 use std::fs;
 use std::os::unix::fs::symlink;
 
+use nook_protocol::event::{
+    AgentPrompted, AgentStarted, AgentUnheard, ConversationLeft, Event, ProcessGroupStarted, Retry,
+    SessionReported, StateChanged, Unused,
+};
 use nook_test_support::TempHome;
 
 use super::is_in_doubt;
 use crate::config::event::samples::sample_config;
-use crate::event::{
-    AgentPrompted, AgentStarted, AgentUnheard, ConversationLeft, Event, ProcessGroupStarted, Retry,
-    SessionReported, StateChanged, Unused,
-};
 use crate::fix::Fault;
 use crate::operation::log;
 use crate::protocol::samples::issue::sample_issue;

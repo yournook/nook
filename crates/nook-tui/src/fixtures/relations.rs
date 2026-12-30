@@ -1,10 +1,10 @@
 //! Tasks that depend on each other.
 
-use nook_core::dependency::{Blocker, BlockerStatus, Holder};
-use nook_core::issue::known::IssueRef;
-use nook_core::queue::{Priority, Turn};
-use nook_core::status::StartedAt;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
+use nook_protocol::issue::known::IssueRef;
+use nook_protocol::queue::{Priority, Turn};
+use nook_protocol::status::StartedAt;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::app::App;

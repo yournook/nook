@@ -1,7 +1,8 @@
 //! Tests of what an issue says after the file of a task gave the task another issue, or none.
 
+use nook_protocol::event::{Event, Replanned};
+
 use super::*;
-use crate::event::{Event, Replanned};
 use crate::task::TaskState::Waiting;
 
 const REVIEW: [&str; 1] = ["nook: needs review"];

@@ -2,13 +2,13 @@
 
 use std::sync::LazyLock;
 
-use nook_core::cause::{Action, ActionKind, Cause, CauseKind, NeedsYou, Place};
-use nook_core::event::{CheckOutcome, SignalKind};
-use nook_core::protocol::{Response, TaskNotClosed};
-use nook_core::pull_request::PullRequestState;
-use nook_core::status::TaskDetails;
-use nook_core::task::{NotClosed, Task, TaskState};
-use nook_core::usage::LimitKind;
+use nook_protocol::cause::{Action, ActionKind, Cause, CauseKind, NeedsYou, Place};
+use nook_protocol::event::{CheckOutcome, SignalKind};
+use nook_protocol::protocol::{Response, TaskNotClosed};
+use nook_protocol::pull_request::PullRequestState;
+use nook_protocol::status::TaskDetails;
+use nook_protocol::task::{NotClosed, Task, TaskState};
+use nook_protocol::usage::LimitKind;
 
 use super::*;
 use crate::app::{App, Update};

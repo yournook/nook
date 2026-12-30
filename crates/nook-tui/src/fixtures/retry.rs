@@ -1,6 +1,6 @@
 //! Tasks that ran more than once.
 
-use nook_core::task::Task;
+use nook_protocol::task::Task;
 
 use super::*;
 

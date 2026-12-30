@@ -1,15 +1,16 @@
 //! `nook task change`: what the user changes about a task that has not started.
 
-use clap::builder::{PossibleValuesParser, TypedValueParser as _};
-use clap::{ArgGroup, Args};
-use nook_core::dependency;
 use nook_core::protocol::Request;
 use nook_core::pull_request::YOU_DECIDE;
 use nook_core::queue::{Priority, Reschedule};
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState};
+use nook_protocol::dependency;
 
 use crate::Here;
+
+use clap::builder::{PossibleValuesParser, TypedValueParser as _};
+use clap::{ArgGroup, Args};
 
 /// Change when a task starts that is waiting or queued, and with which agent.
 ///

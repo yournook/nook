@@ -1,9 +1,8 @@
 //! What a daemon keeps about a run that is still on, for the one that starts after it. It is no
 //! event: the [store](crate::store::EventStore::kept) has it until the run ends.
 
+use nook_protocol::event::{RefsRead, StateChanged};
 use serde::{Deserialize, Serialize};
-
-use crate::event::{RefsRead, StateChanged};
 
 /// What is known of a run beyond its events. Each part is kept as soon as it is known, so any of
 /// them can be missing.

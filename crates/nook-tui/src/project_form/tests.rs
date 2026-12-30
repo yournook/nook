@@ -1,19 +1,20 @@
-use crate::fixtures::answers::Asked;
-use crate::ui::Does;
 use std::path::{Path, PathBuf};
 
-use nook_core::init::NookToml;
-use nook_core::project::{DisplayName, Project};
-use nook_core::protocol::{Response, Snapshot};
-use nook_core::task::TaskState;
-use ratatui::crossterm::event::{KeyCode, MouseEventKind};
+use nook_protocol::init::NookToml;
+use nook_protocol::project::{DisplayName, Project};
+use nook_protocol::protocol::{Response, Snapshot};
+use nook_protocol::task::TaskState;
 
 use super::{Added, Change, Changed, How, PATH_HINT, ProjectForm, Row, name_of, path_of};
 use crate::app::{App, Bottom, Update};
 use crate::asker::{Ask, File, Work};
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::project_group::Entry;
 use crate::theme::Scheme;
+use crate::ui::Does;
+
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 /// That the repository in `folder` is added once its `nook.toml` was shown.
 fn wanted(folder: PathBuf) -> Work {

@@ -1,9 +1,9 @@
 use std::os::unix::fs::symlink;
 
+use nook_protocol::event::{DiffSummary, FileChange};
 use nook_test_support::{TempHome, TestRepo};
 
 use super::{TestFile, TestFiles, Tests, read};
-use crate::event::{DiffSummary, FileChange};
 use crate::task_git::TaskGit;
 
 const GO: &str = "package a\nfunc TestA(t *testing.T) {}\n";

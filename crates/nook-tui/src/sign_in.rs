@@ -3,13 +3,10 @@
 //! Every key but `ctrl+g` goes to the agent. Closing the way to the daemon cancels the sign-in,
 //! and the daemon then leaves nothing of the account.
 
-use nook_core::account::AccountName;
-use nook_core::config::Kind;
-use nook_core::protocol::{Response, SessionOutput};
-use nook_core::terminal::TerminalSize;
-use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
-use ratatui::layout::Rect;
-use vt100::Parser;
+use nook_protocol::account::AccountName;
+use nook_protocol::config::Kind;
+use nook_protocol::protocol::{Response, SessionOutput};
+use nook_protocol::terminal::TerminalSize;
 
 use crate::app::{App, Bottom};
 use crate::encode;
@@ -22,6 +19,10 @@ use crate::talk_view::draw_screen;
 use crate::text::wrap_words;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
+
+use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
+use ratatui::layout::Rect;
+use vt100::Parser;
 
 /// The most rows of why there is no account.
 const FAILURE_ROWS: usize = 3;

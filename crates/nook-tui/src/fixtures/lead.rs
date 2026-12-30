@@ -1,8 +1,8 @@
 //! The lead of a project: the row after `i`, and the conversation with it.
 
-use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response, SessionOutput};
-use nook_core::terminal::TerminalSize;
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{Request, Response, SessionOutput};
+use nook_protocol::terminal::TerminalSize;
 
 use super::*;
 use crate::app::App;

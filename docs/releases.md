@@ -12,12 +12,12 @@ Do this in one pull request, and merge it.
 
 ### Raise the versions of the formats
 
-`VERSION` in [store.rs](../crates/nook-core/src/store.rs) is the version of the database, and `PROTOCOL_VERSION` in [protocol.rs](../crates/nook-core/src/protocol.rs) that of the messages between `nook` and its daemon. An older `nook` refuses what has a higher version, instead of failing at something that it does not know. A `nook` also refuses a database with a lower `VERSION`, because it reads only its own and cannot convert one. So after a raise, everybody [starts again without the old tasks](terminal-ui/projects.md).
+`VERSION` in [store.rs](../crates/nook-core/src/store.rs) is the version of the database, and `PROTOCOL_VERSION` in [protocol.rs](../crates/nook-protocol/src/protocol.rs) that of the messages between `nook` and its daemon. An older `nook` refuses what has a higher version, instead of failing at something that it does not know. A `nook` also refuses a database with a lower `VERSION`, because it reads only its own and cannot convert one. So after a raise, everybody [starts again without the old tasks](terminal-ui/projects.md).
 
 Only a release raises them. If each pull request did, all open ones would conflict. So look at what changed since the last release, here `v0.1.0`:
 
 ```sh
-git diff v0.1.0 -- crates/nook-core/src/store/ crates/nook-core/tests/golden/protocol/
+git diff v0.1.0 -- crates/nook-core/src/store/ crates/nook-protocol/tests/golden/protocol/
 ```
 
 | What changed | What to raise, by one |
@@ -29,7 +29,7 @@ git diff v0.1.0 -- crates/nook-core/src/store/ crates/nook-core/tests/golden/pro
 If nothing of this changed, leave both as they are. Raise each one once, however much changed. Then write the golden files again, because two messages contain `PROTOCOL_VERSION`:
 
 ```sh
-UPDATE_GOLDEN=1 cargo test -p nook-core --lib protocol::
+UPDATE_GOLDEN=1 cargo test -p nook-protocol --lib protocol::
 ```
 
 For `0.1.0`, `PROTOCOL_VERSION` has been raised for everything up to #464. `VERSION` is 59, since Nook reads only databases of its own version. Raise them again only if a format changed after that and you want to tell builds from `main` apart.

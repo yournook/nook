@@ -11,6 +11,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use nook_protocol::event::{StateChanged, WorktreePrepared};
 use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
@@ -20,7 +21,6 @@ use crate::Error;
 use crate::config;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
-use crate::event::{StateChanged, WorktreePrepared};
 use crate::paths::NookDir;
 use crate::prepared::{self, made};
 use crate::project::ProjectName;

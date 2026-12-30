@@ -2,11 +2,8 @@
 
 use nook_client::text::one_line;
 use nook_client::trial::{conclusion, result, runs_commands, still_runs};
-use nook_core::init::{HOW_TO_COMMIT, NO_GATE, PRESETS, Preset};
-use nook_core::protocol::TrialProgress;
-use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::Rect;
-use ratatui::style::Style;
+use nook_protocol::init::{HOW_TO_COMMIT, NO_GATE, PRESETS, Preset};
+use nook_protocol::protocol::TrialProgress;
 
 use crate::app::App;
 use crate::form_view::{WIDTH, centered};
@@ -16,6 +13,10 @@ use crate::parts::{Button, columns, out_of_view};
 use crate::text::word_rows;
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Does, Ui};
+
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
+use ratatui::style::Style;
 
 /// How tall the dialog is at most.
 const HEIGHT: u16 = 32;

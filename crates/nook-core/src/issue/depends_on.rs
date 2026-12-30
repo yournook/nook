@@ -46,15 +46,5 @@ fn reference(word: &str, repository: &str) -> Option<IssueRef> {
     Some(IssueRef::new(named, number.parse().ok()?, repository))
 }
 
-impl IssueRef {
-    /// The issue `number` of the repository `named`, as an issue of `repository` names it.
-    pub(super) fn new(named: Option<String>, number: u64, repository: &str) -> Self {
-        Self {
-            repository: named.filter(|named| !named.eq_ignore_ascii_case(repository)),
-            number,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests;

@@ -3,13 +3,13 @@
 
 use std::fs;
 
+use nook_protocol::event::{StateChanged, Verdict};
 use nook_test_support::run_until_stopped;
 use rustix::process::{Signal, kill_process, test_kill_process};
 use tokio::time::timeout;
 
 use super::super::fixture::{App, DEADLINE, leaves_alone, that_leaves, until_ended};
 use super::*;
-use crate::event::{StateChanged, Verdict};
 use crate::logging::logged;
 use crate::task_log;
 use crate::transition::Trigger;

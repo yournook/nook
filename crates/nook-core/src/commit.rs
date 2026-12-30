@@ -19,25 +19,25 @@
 //! commit, and a signing program could wait for a passphrase that nobody types. Git has
 //! no option against a hook that is a command in the configuration (`hook.<name>.command`).
 
-pub(crate) mod event;
-mod unsolved;
-
 use std::collections::{BTreeMap, HashSet};
 use std::io::{self, Write as _};
 use std::path::Path;
 use std::sync::Arc;
 
+use nook_protocol::event::{
+    BuiltOn, CommitRecorded, CommitsFound, DiffSummary, FileChange, StateChanged,
+};
 use tokio::task::spawn_blocking;
 
 pub(crate) use self::unsolved::undecided;
 use self::unsolved::unsolved;
 use crate::Error;
 use crate::by_hand;
+use crate::by_hand::event::is_known;
 use crate::config;
 use crate::earlier::event::UpdateConflict;
 use crate::earlier::taken::taken_since;
 use crate::error::describe;
-use crate::event::{BuiltOn, CommitRecorded, CommitsFound, DiffSummary, FileChange, StateChanged};
 use crate::prepared::made::LeftOut;
 use crate::private;
 use crate::store::EventStore;
@@ -45,6 +45,9 @@ use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::transition::Trigger;
+
+pub(crate) mod event;
+mod unsolved;
 
 /// Without it, Git leaves out a submodule that has `ignore = all` in `.gitmodules`, which
 /// the agent can write.
@@ -163,7 +166,7 @@ async fn commit_and_record(
                 kept: by_hand::kept(git.common_dir(), history, &[&recorded.commit])?,
                 without_base: false,
             };
-            let found = Some(found).filter(|found| !found.is_known(history));
+            let found = Some(found).filter(|found| !is_known(found, history));
             // One that is merged already is not taken again, and only this says that it is solved.
             let is_merged = { task.base_conflict() }.is_some_and(UpdateConflict::is_merged);
             let same = is_merged.then(|| task.built_on(&comparison.base_commit));

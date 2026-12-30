@@ -1,5 +1,6 @@
+use nook_protocol::event::{ProcessGroupStarted, ProcessesLeft};
+
 use super::*;
-use crate::event::{ProcessGroupStarted, ProcessesLeft};
 
 fn started_in(boot: &str) -> Event {
     Event::ProcessGroupStarted(ProcessGroupStarted {

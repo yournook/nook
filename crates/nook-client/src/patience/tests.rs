@@ -2,11 +2,11 @@ use std::fs::File;
 use std::io::Write as _;
 use std::os::fd::OwnedFd;
 
-use nook_core::account::AccountName;
-use nook_core::config::Kind;
-use nook_core::project::ProjectName;
-use nook_core::task::TaskId;
-use nook_core::terminal::TerminalSize;
+use nook_protocol::account::AccountName;
+use nook_protocol::config::Kind;
+use nook_protocol::project::ProjectName;
+use nook_protocol::task::TaskId;
+use nook_protocol::terminal::TerminalSize;
 
 use super::*;
 

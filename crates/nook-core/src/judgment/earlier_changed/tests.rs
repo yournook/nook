@@ -1,7 +1,8 @@
+use nook_protocol::event::{DiffSummary, SignalKind};
+
 use super::super::tests::facts;
 use super::detect;
 use crate::earlier::Earlier;
-use crate::event::{DiffSummary, SignalKind};
 use crate::judgment::Facts;
 use crate::task::TaskId;
 

@@ -15,7 +15,6 @@ use std::thread;
 use std::time::Duration;
 
 use common::{LONG, error_code, open_gate, task_id};
-use nook_core::event::{CheckStarted, Event, RecordedEvent};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response, Snapshot};
@@ -25,6 +24,7 @@ use nook_core::stop::Stop;
 use nook_core::store::EventStore;
 use nook_core::subscription::Slots;
 use nook_core::task::{Task, TaskId, TaskState};
+use nook_protocol::event::{CheckStarted, Event, RecordedEvent};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, wait_until, wait_until_exists};
 use rustix::process::{Pid, Signal, kill_process};
 

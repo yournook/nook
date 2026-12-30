@@ -1,11 +1,9 @@
 use std::time::Duration;
 
-use nook_core::protocol::{Request, Response};
-use nook_core::status::IfResumed;
-use nook_core::task::{Task, TaskState};
-use nook_core::usage::LimitKind;
-use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::Rect;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::status::IfResumed;
+use nook_protocol::task::{Task, TaskState};
+use nook_protocol::usage::LimitKind;
 
 use crate::action::Action;
 use crate::app::App;
@@ -14,6 +12,9 @@ use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::form::Purpose;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
 
 const SIZE: (u16, u16) = (80, 24);
 const REJECTED: &str = "The last attempt was rejected: too slow";

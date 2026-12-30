@@ -1,6 +1,6 @@
+use nook_protocol::event::{Event, Unused};
 use nook_test_support::{TempHome, run_until_stopped, wait_until_exists, write_executable};
 
-use crate::event::{Event, Unused};
 use crate::lock::ProjectLock;
 use crate::scheduler::fixture::{App, DO_NOTHING, until};
 use crate::task::TaskState;

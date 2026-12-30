@@ -3,9 +3,10 @@
 use std::path::Path;
 use std::sync::PoisonError;
 
+use nook_protocol::event::IssueOpened;
+
 use super::Scheduler;
 use crate::Error;
-use crate::event::IssueOpened;
 use crate::note_issue::{self, IssueDraft};
 use crate::project::{ProjectName, Registry};
 use crate::status::{self, TaskDetails};

@@ -19,10 +19,6 @@
 //! When an operation last started or ended is also a sign that the agent is not quiet, see
 //! [`crate::activity`].
 
-pub(crate) mod event;
-mod guard;
-pub mod log;
-
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::fs::File;
@@ -34,21 +30,26 @@ use std::time::SystemTime;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use nook_agent::Printed;
-pub use nook_agent::{
-    Answer, DIR, Hook, Message, Operation, OperationEnd, Refusal, SECRET, Said, Told,
-};
+use nook_protocol::event::{HeardOfRefs, OperationRefused, SessionReported};
 
 use crate::Error;
 use crate::activity::Watch;
 use crate::error::describe;
-use crate::event::{HeardOfRefs, OperationRefused, SessionReported};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::resume::record::Mark;
 use crate::store::{EventStore, Stores};
 use crate::task::{Task, TaskId};
+
+pub use nook_agent::{DIR, Hook, SECRET, Said, Told};
+pub use nook_protocol::operation::*;
+
 pub(crate) use guard::Guard;
 use log::{Line, LoggedOperation, OperationLog};
+
+pub mod event;
+mod guard;
+pub mod log;
 
 /// The longest ID of a conversation. Those of the agents have about 30 bytes.
 const ID_LIMIT: usize = 128;

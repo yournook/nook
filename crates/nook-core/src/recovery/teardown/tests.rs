@@ -1,5 +1,6 @@
+use nook_protocol::event::{Event, ProcessGroupStarted, ProcessesLeft};
+
 use super::last_group;
-use crate::event::{Event, ProcessGroupStarted, ProcessesLeft};
 use crate::recovery::event::Leader;
 use crate::store::fixture::change;
 use crate::task::TaskState::{Error as Errored, Passed, Preparing, Queued};

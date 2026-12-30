@@ -2,9 +2,10 @@
 //! daemon stops too, see [`crate::check::with_daemon`]. It really runs, and each test goes on only
 //! once the wait has begun.
 
+use nook_protocol::event::CheckOutcome;
+
 use super::*;
 use crate::check::with_daemon::MOMENT;
-use crate::event::CheckOutcome;
 
 const FAILS: &str = "[[gate]]\nname = \"test\"\ncommand = \"false\"\n";
 const TO_REVIEW: &str = "[[gate]]\nname = \"test\"\ncommand = \"false\"\non_fail = \"review\"\n";

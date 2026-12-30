@@ -10,7 +10,7 @@ use std::io::{self, BufRead as _, BufReader};
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};
 
-use nook_core::protocol::{Request, Response};
+use nook_protocol::protocol::{Request, Response};
 
 use crate::{is_late, parse, send};
 

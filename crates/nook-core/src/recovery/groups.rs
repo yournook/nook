@@ -8,11 +8,11 @@
 //! left in it or in the session of its leader, so one process proves the others:
 //!
 //! - The process that leads it is the one that Nook started, which its ID and the time of its start
-//!   tell ([`ProcessGroupStarted::leader_started`](crate::event::ProcessGroupStarted)).
+//!   tell ([`ProcessGroupStarted::leader_started`](nook_protocol::event::ProcessGroupStarted)).
 //! - Or a process of it has the environment of the task.
 //! - Or a process of it has the file open that everything inherits from the step
-//!   ([`ProcessGroupStarted::mark`](crate::event::ProcessGroupStarted)). An agent on a terminal
-//!   gets a hangup when the daemon dies, so it has often ended, and only its jobs are left.
+//!   ([`ProcessGroupStarted::mark`](nook_protocol::event::ProcessGroupStarted)). An agent on a
+//!   terminal gets a hangup when the daemon dies, so it has often ended, and only its jobs are left.
 //!
 //! Each signal comes right after a list of the processes that proves the group again. One of them
 //! that was in it when it was proven, and still is, is enough. If the processes cannot be listed, the
@@ -49,7 +49,6 @@ use tokio::time::{Instant, sleep};
 use super::event::Leader;
 use crate::Error;
 use crate::error::describe;
-use crate::event::{LeftProcess, ProcessesLeft};
 use crate::left::group::{
     HOLDS, Members, Patience, Proof, Recorded, members_now, members_of, others_now,
 };
@@ -60,6 +59,7 @@ use crate::supervisor::{ProcessGroup, wait_until_gone};
 use crate::task::TaskId;
 use crate::task_dir::Whose;
 use crate::task_log::Step;
+use nook_protocol::event::{LeftProcess, ProcessesLeft};
 
 /// How long is waited before the next look, after SIGKILL or after one that failed. On macOS, SIGKILL
 /// can miss a process that is being forked at that moment.

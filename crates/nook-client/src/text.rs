@@ -8,13 +8,14 @@
 use std::iter;
 use std::time::SystemTime;
 
-use nook_core::activity::Activity;
-use nook_core::event::{LeftProcess, MadeEntry};
-use nook_core::next_start::{NextStart, StartReason};
-use nook_core::text::is_invisible;
-pub use nook_core::text::{lines, one_line};
+use nook_protocol::activity::Activity;
+use nook_protocol::event::{LeftProcess, MadeEntry};
+use nook_protocol::next_start::{NextStart, StartReason};
+use nook_protocol::text::is_invisible;
 
 use crate::clock::Now;
+
+pub use nook_protocol::text::{lines, one_line};
 
 /// What a task says whose agent waits for the user.
 pub const WAITS_FOR_YOU: &str = "waits for you";

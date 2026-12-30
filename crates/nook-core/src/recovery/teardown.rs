@@ -10,9 +10,9 @@
 mod tests;
 
 use crate::Error;
-use crate::event::{Event, ProcessGroupStarted};
 use crate::store::EventStore;
 use crate::task::Task;
+use nook_protocol::event::{Event, ProcessGroupStarted};
 
 /// The process group of the teardown of `task`, which is not active, if it may still run.
 pub(super) fn find(store: &EventStore, task: &Task) -> Result<Option<ProcessGroupStarted>, Error> {

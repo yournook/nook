@@ -1,14 +1,14 @@
-use crate::fixtures::answers::Asked;
-use nook_core::protocol::{Request, Response};
-use nook_core::task::{Task, TaskState};
-use nook_core::worktree::{DropOutcome, Ended};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::layout::Rect;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::task::{Task, TaskState};
+use nook_protocol::worktree::{DropOutcome, Ended};
 
 use crate::app::{App, Bottom};
-
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
 
 const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
 

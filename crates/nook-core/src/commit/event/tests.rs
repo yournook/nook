@@ -1,8 +1,9 @@
+use nook_protocol::event::{BuiltOn, CommitsFound, Event};
+
 use super::CommitRecorded;
 use super::samples::sample_diff;
 use crate::by_hand::samples::sample_by_hand;
 use crate::earlier::event::samples::sample_base_conflict;
-use crate::event::{BuiltOn, CommitsFound, Event};
 use crate::store::fixture::{Fixture, created};
 
 #[test]

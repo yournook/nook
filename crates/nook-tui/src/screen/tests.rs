@@ -2,15 +2,16 @@ use std::cell::RefCell;
 use std::io::{self, Write};
 use std::num::NonZeroU16;
 
-use nook_core::task::TaskState;
-use ratatui::crossterm::event::{Event, KeyCode};
-use ratatui::layout::Rect;
-use ratatui::{Terminal, TerminalOptions, Viewport};
+use nook_protocol::task::TaskState;
 
 use super::Screen;
 use crate::fixtures::{LANGUAGES, app, now, task};
 use crate::theme::Scheme;
 use crate::view::draw;
+
+use ratatui::crossterm::event::{Event, KeyCode};
+use ratatui::layout::Rect;
+use ratatui::{Terminal, TerminalOptions, Viewport};
 
 /// Keeps each write on its own.
 struct Writes<'a>(&'a RefCell<Vec<Vec<u8>>>);

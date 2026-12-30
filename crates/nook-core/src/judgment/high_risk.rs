@@ -2,9 +2,10 @@
 
 use std::collections::BTreeMap;
 
+use nook_protocol::event::{Signal, SignalKind, Subject};
+
 use super::Facts;
 use crate::config::RiskLevel;
-use crate::event::{Signal, SignalKind, Subject};
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     let mut reasons_by_file: BTreeMap<&str, Vec<&str>> = BTreeMap::new();

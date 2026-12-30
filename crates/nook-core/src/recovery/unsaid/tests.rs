@@ -1,8 +1,9 @@
 use std::cell::{Cell, RefCell};
 use std::io;
 
+use nook_protocol::event::ProcessGroupStarted;
+
 use super::*;
-use crate::event::ProcessGroupStarted;
 use crate::left::group::{Members, Patience, Proof, Recorded};
 use crate::recovery::groups::tests::{
     App, Group as Started, IGNORES, failed, job, leader_of, made_up, no_others, nobody_says, there,

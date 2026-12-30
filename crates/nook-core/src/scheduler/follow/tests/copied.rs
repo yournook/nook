@@ -5,11 +5,11 @@
 
 use std::panic::resume_unwind;
 
+use nook_protocol::event::Event;
 use nook_test_support::Original;
 use tokio::runtime::Builder;
 
 use super::*;
-use crate::event::Event;
 use crate::store::fixture::{EARLIER_BOOT, assert_closed, move_events};
 
 impl Fixture {

@@ -1,12 +1,12 @@
 //! What the user wrote for a run of a task that no agent got yet.
 //!
 //! An agent got what it was told once its command runs
-//! ([`AgentStarted`](crate::event::AgentStarted)), unless the events say otherwise: that it was
-//! never heard, that its conversation is gone, or that Nook lost sight of it before it did
+//! ([`AgentStarted`](nook_protocol::event::AgentStarted)), unless the events say otherwise: that it
+//! was never heard, that its conversation is gone, or that Nook lost sight of it before it did
 //! anything. A process group alone says nothing, because it is recorded before the command runs.
 //! That it was silent says nothing about a kind that often is, unless it failed and also changed
-//! nothing ([`Unused::DidNothing`](crate::event::Unused)). A text that is sent once more does
-//! little harm, and one that is lost without a word does more, so what is in doubt stays.
+//! nothing ([`Unused::DidNothing`](nook_protocol::event::Unused)). A text that is sent once more
+//! does little harm, and one that is lost without a word does more, so what is in doubt stays.
 
 use std::collections::BTreeMap;
 use std::fs;

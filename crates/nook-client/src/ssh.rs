@@ -18,9 +18,9 @@ use std::time::{Duration, Instant};
 use std::{fmt, thread};
 
 use anyhow::{Context, bail, ensure};
-use nook_core::VERSION;
-use nook_core::paths::NookDir;
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
+use nook_protocol::VERSION;
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 
 use crate::{Attempt, Connection, START_TIMEOUT, exchange, handshake, has_hung_up};
 

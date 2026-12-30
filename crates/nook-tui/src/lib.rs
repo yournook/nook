@@ -96,12 +96,12 @@ use std::time::{Duration, Instant, SystemTime};
 use anyhow::{Context, bail};
 use nook_client::clock::TimeZone;
 use nook_client::{Address, Connection, TrialStopper};
-use nook_core::account::AccountList;
-use nook_core::config::Notify;
-use nook_core::paths::NookDir;
-use nook_core::protocol::{ListedProject, Place, ProjectList, TrialProgress};
 use nook_core::ui_settings::{self, Look, OldPlace};
-use nook_core::usage::Usage;
+use nook_protocol::account::AccountList;
+use nook_protocol::config::Notify;
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::{ListedProject, Place, ProjectList, TrialProgress};
+use nook_protocol::usage::Usage;
 use ratatui::crossterm::event::Event;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
@@ -479,6 +479,7 @@ fn event_loop(
 mod fixtures;
 #[cfg(test)]
 mod golden;
+
 /// Has the threads do what the app wants.
 fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Followers) {
     if let Some(last) = app.newly_open() {

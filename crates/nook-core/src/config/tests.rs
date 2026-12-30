@@ -11,6 +11,7 @@ use super::{
     Config, ConfigFile, IssueLabels, Kind, LoadedConfig, OnFail, RiskLevel, Sandbox, Settings,
 };
 use crate::Error;
+use crate::config;
 use crate::paths::NookDir;
 
 const MINIMAL: &str = r#"
@@ -62,7 +63,7 @@ fn project(text: &str) -> Result<Settings, Error> {
 
 /// The configuration of a project without a `~/.nook/nook.toml`.
 fn parse(text: &str) -> Result<Config, Error> {
-    project(text).map(|settings| Config::merge(Settings::default(), settings))
+    project(text).map(|settings| config::merge(Settings::default(), settings))
 }
 
 /// Loads the configuration of `repo` without a `~/.nook/nook.toml`.
@@ -101,6 +102,24 @@ fn issues_in(error: &Error) -> Vec<Issue> {
 
 fn issue_paths(text: &str) -> Vec<String> {
     issues(text).into_iter().map(|issue| issue.path).collect()
+}
+
+/// Whether each command is forbidden: one of the defaults, one of each file, and one
+/// that nothing forbids.
+fn forbidden(config: &Config) -> String {
+    let lines = [
+        "git push",
+        "gh pr merge",
+        "nook run",
+        "of-home x",
+        "of-project x",
+        "ls",
+    ];
+    let forbidden = lines.into_iter().filter(|line| {
+        let decision = config.forbid.check(line, &BTreeMap::new());
+        matches!(decision, Decision::Forbidden(_))
+    });
+    forbidden.collect::<Vec<_>>().join("; ")
 }
 
 #[test]
@@ -317,7 +336,7 @@ fn assert_merged(rows: &[Row<'_>]) {
         let found = files.map(|(home, project)| {
             let home = Settings::parse(ConfigFile::Home, home).unwrap();
             let project = Settings::parse(ConfigFile::Project, project).unwrap();
-            print(&Config::merge(home, project))
+            print(&config::merge(home, project))
         });
         assert_eq!(found, expected, "{home}\n{project}");
     }
@@ -827,7 +846,7 @@ fn an_agent_that_probably_has_a_kind_gets_a_hint_that_names_its_file() {
         + &format!("kind = {:?}\n", kind.name())
         + &agent("o", "other");
     let home = Settings::parse(ConfigFile::Home, &home).unwrap();
-    let config = Config::merge(
+    let config = config::merge(
         home,
         super::Settings::parse(ConfigFile::Project, &project).unwrap(),
     );
@@ -942,24 +961,6 @@ fn every_problem_of_a_rule_for_protected_files_is_reported_with_its_key_path() {
     );
     assert_eq!(issue_paths("protect = 1"), ["protect"]);
     assert_eq!(issue_paths("protect = [1]"), ["protect[0]"]);
-}
-
-/// Whether each command is forbidden: one of the defaults, one of each file, and one
-/// that nothing forbids.
-fn forbidden(config: &Config) -> String {
-    let lines = [
-        "git push",
-        "gh pr merge",
-        "nook run",
-        "of-home x",
-        "of-project x",
-        "ls",
-    ];
-    let forbidden = lines.into_iter().filter(|line| {
-        let decision = config.forbid.check(line, &BTreeMap::new());
-        matches!(decision, Decision::Forbidden(_))
-    });
-    forbidden.collect::<Vec<_>>().join("; ")
 }
 
 #[test]
@@ -1181,32 +1182,6 @@ fn toml_syntax_errors_are_reported() {
     );
 }
 
-#[test]
-fn durations_need_a_positive_count_and_a_known_unit() {
-    assert_eq!(crate::limit::parse("90s"), Ok(Duration::from_secs(90)));
-    assert_eq!(crate::limit::parse("60m"), Ok(Duration::from_secs(3600)));
-    assert_eq!(crate::limit::parse("2h"), Ok(Duration::from_secs(7200)));
-    for bad in [
-        "",
-        "m",
-        "10",
-        "0s",
-        "-5m",
-        "1.5h",
-        "10d",
-        "1 m",
-        "+3m",
-        "10µ",
-        "5分",
-        "99999999999999999999h",
-    ] {
-        assert!(
-            crate::limit::parse(bad).is_err(),
-            "{bad:?} should be rejected"
-        );
-    }
-}
-
 fn init_repo(dir: &Path, nook_toml: Option<&str>) {
     let repo = TestRepo::init(dir);
     match nook_toml {
@@ -1323,8 +1298,14 @@ fn a_tag_named_like_the_branch_is_ignored() {
 
 #[test]
 fn durations_longer_than_a_week_are_rejected() {
-    assert_eq!(crate::limit::parse("168h"), Ok(Duration::from_hours(168)));
-    assert_eq!(crate::limit::parse("10080m"), Ok(Duration::from_hours(168)));
+    assert_eq!(
+        nook_protocol::limit::parse("168h"),
+        Ok(Duration::from_hours(168))
+    );
+    assert_eq!(
+        nook_protocol::limit::parse("10080m"),
+        Ok(Duration::from_hours(168))
+    );
     for bad in [
         "169h",
         "10081m",
@@ -1332,7 +1313,7 @@ fn durations_longer_than_a_week_are_rejected() {
         "18446744073709551615s",
         "99999999999999999999h",
     ] {
-        let message = crate::limit::parse(bad).unwrap_err();
+        let message = nook_protocol::limit::parse(bad).unwrap_err();
         assert!(
             message.contains("must not exceed 168h"),
             "{bad:?}: {message}"

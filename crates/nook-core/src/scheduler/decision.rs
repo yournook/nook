@@ -1,9 +1,10 @@
 //! The decision of a person about a task that needs review.
 
+use nook_protocol::event::Verdict;
+
 use super::Scheduler;
 use crate::Error;
 use crate::decision;
-use crate::event::Verdict;
 use crate::project::{ProjectName, Registry};
 use crate::task::{Task, TaskId};
 

@@ -1,17 +1,18 @@
 //! Notes of an agent, and the issue that is drafted from one.
 
-use nook_core::config::OnFail;
-use nook_core::event::{AgentNote, SignalKind, Subject};
-use nook_core::note::{LastMessage, NOTE_LEFT};
-use nook_core::note_issue::IssueDraft;
-use nook_core::task::{Task, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::config::OnFail;
+use nook_protocol::event::{AgentNote, SignalKind, Subject};
+use nook_protocol::note::{LastMessage, NOTE_LEFT};
+use nook_protocol::note_issue::IssueDraft;
+use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::app::App;
 use crate::fixtures::answers::Asked;
 use crate::reader::Results;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{Event, KeyCode};
 
 /// A note of an agent, complete and not cut.
 pub(crate) fn note(text: &str) -> AgentNote {

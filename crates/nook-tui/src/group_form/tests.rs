@@ -1,6 +1,5 @@
-use nook_core::project::ProjectName;
-use nook_core::project::group::{GroupKey, ToGroup};
-use ratatui::crossterm::event::{KeyCode, MouseEventKind};
+use nook_protocol::project::ProjectName;
+use nook_protocol::project::group::{GroupKey, ToGroup};
 
 use super::GroupRow;
 use crate::app::{App, Bottom};
@@ -10,6 +9,8 @@ use crate::fixtures::*;
 use crate::project_form::{Change, Changed};
 use crate::theme::Scheme;
 use crate::ui::Does;
+
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 const SIZE: (u16, u16) = (120, 40);
 

@@ -8,12 +8,13 @@
 
 use std::path::Path;
 
+use nook_protocol::event::{Event, StateChanged};
 use tokio::task::spawn_blocking;
 
 use super::{ByHand, find};
 use crate::Error;
+use crate::by_hand::event::is_known;
 use crate::error::describe;
-use crate::event::{Event, StateChanged};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 
@@ -41,7 +42,7 @@ pub(crate) async fn ensure_may_start(
         let branch = task.branch.clone();
         spawn_blocking(move || {
             let found = find(&repo, Some(&base), &branch, &history)?;
-            let is_known = found.is_known(&history);
+            let is_known = is_known(&found, &history);
             Ok::<_, Error>((found, is_known))
         })
     };

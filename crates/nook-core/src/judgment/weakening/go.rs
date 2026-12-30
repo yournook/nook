@@ -1,7 +1,8 @@
 //! The changes to the test files of Go that use the package `testing`.
 
+use nook_protocol::event::SignalKind;
+
 use super::{Change, Project, Weakening, blocks, check, lines, to_the_end};
-use crate::event::SignalKind;
 
 /// Written for this test, in the style of real ones: the package `testing`, and testify.
 const FILES: &[(&str, &str)] = &[

@@ -2,9 +2,10 @@
 
 use std::collections::HashMap;
 
+use nook_protocol::requests::AskedBy;
+
 use super::*;
 use crate::prompt::NewPrompt;
-use crate::requests::AskedBy;
 use crate::scheduler::follow::Round;
 
 const MINE: &str = r#"echo mine > code

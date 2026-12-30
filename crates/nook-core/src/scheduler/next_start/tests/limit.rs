@@ -10,11 +10,11 @@ use std::path::Path;
 use std::process::{Child, Command};
 use std::time::UNIX_EPOCH;
 
+use nook_protocol::event::ProcessGroupStarted;
 use nook_test_support::{TempHome, TestRepo, kill_process_group, test_is_there, write_executable};
 use tokio::time::{Instant, timeout};
 
 use super::*;
-use crate::event::ProcessGroupStarted;
 use crate::limit_wait::{LimitStep, NoResume};
 use crate::next_start::StartReason;
 use crate::operation::{Message, Said};
@@ -440,7 +440,8 @@ async fn a_changed_git_setting_keeps_the_task_from_being_resumed() {
     assert!(matches!(left.event, Event::BranchLeft(_)), "{events:?}");
     assert!(matches!(changed.event, Event::RefsChanged(_)), "{events:?}");
     assert!(matches!(stop.event, Event::StateChanged(_)), "{events:?}");
-    let refs = |it: &&crate::event::RecordedEvent| matches!(it.event, Event::RefsChanged(_));
+    let refs =
+        |it: &&nook_protocol::event::RecordedEvent| matches!(it.event, Event::RefsChanged(_));
     assert_eq!(events.iter().filter(refs).count(), 1, "{events:?}");
 }
 

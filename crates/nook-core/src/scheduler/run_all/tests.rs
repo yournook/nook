@@ -1,14 +1,18 @@
 //! Giving a file again in the daemon, where everything in it is applied or nothing is.
 
+use nook_protocol::dependency::{Blocker, BlockerStatus};
+use nook_protocol::event::{Event, Replanned, Retry};
+
 use super::*;
-use crate::dependency::{Blocker, BlockerStatus};
-use crate::event::{Event, Replanned, Retry};
+use crate::branch;
 use crate::file_plan::{FieldChange, FromFile, What};
 use crate::issue::known::IssueRef;
 use crate::prompt::LONGEST_TEXT;
+use crate::queue::Priority;
 use crate::queue::Reschedule;
 use crate::scheduler::fixture::{App, DO_NOTHING, was_woken};
 use crate::start::event::samples::sample_conflict;
+use crate::status::TaskReport;
 use crate::store::fixture::{change, created};
 use crate::task::TaskState::{self, Cleaned, Dropped, Failed, Passed, Preparing, Queued, Waiting};
 use crate::task_file::TaskFile;
@@ -127,7 +131,7 @@ impl Fixture {
 
     /// Adds a task that is not from a file.
     fn add(&self, state: TaskState, after: &[u64]) {
-        let init = |task: TaskId| crate::event::TaskCreated {
+        let init = |task: TaskId| nook_protocol::event::TaskCreated {
             state,
             after: after.iter().map(|&number| id(number)).collect(),
             prompt: Some(format!("the prompt of {task}")),
@@ -299,7 +303,7 @@ title = "The API"
     assert_eq!(task.scope, ["src/**".parse().unwrap()]);
     assert_eq!(task.branch, "feature/api");
     let App { nook, project, .. } = &fixture.app;
-    let branch = BranchName::parse(&fixture.app.repo.path().join(".git"), "feature/api").unwrap();
+    let branch = branch::parse(&fixture.app.repo.path().join(".git"), "feature/api").unwrap();
     assert_eq!(task.worktree, nook.task_worktree(project, &branch));
     assert_eq!(task.title(), "The API");
     assert_eq!(task.state, Waiting);
@@ -696,7 +700,7 @@ async fn a_task_that_would_wait_for_a_dropped_one_is_named_and_nothing_is_change
 #[tokio::test]
 async fn a_task_whose_issue_is_blocked_by_that_of_a_dropped_one_can_only_be_helped_on_github() {
     let fixture = Fixture::with_plan().await;
-    let init = |task: TaskId| crate::event::TaskCreated {
+    let init = |task: TaskId| nook_protocol::event::TaskCreated {
         state: Waiting,
         blocked_by: vec![Blocker {
             issue: IssueRef {

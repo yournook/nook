@@ -1,11 +1,8 @@
 use std::time::Duration;
 
-use nook_core::protocol::{Request, Response};
-use nook_core::terminal::TerminalSize;
 use nook_core::ui_settings::{KeyAction, Look};
-use ratatui::crossterm::event::{
-    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
-};
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::terminal::TerminalSize;
 
 use super::{AGAIN_AFTER, Asked, Phase};
 use crate::app::{App, Bottom, Link};
@@ -18,6 +15,10 @@ use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::theme::Scheme;
 use crate::ui::Does;
+
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
+};
 
 const SIZE: (u16, u16) = (120, 34);
 
@@ -810,7 +811,7 @@ fn a_lead_that_ended_with_the_daemon_is_not_attached_to_again() {
     app.settle_lead();
     assert!(attached(&mut app).is_some());
     let refusal = Response::Error {
-        code: nook_core::protocol::ErrorCode::RequestFailed,
+        code: nook_protocol::protocol::ErrorCode::RequestFailed,
         message: "the lead of app does not run".to_owned(),
     };
     tell_lead(&mut app, What::Message(refusal));

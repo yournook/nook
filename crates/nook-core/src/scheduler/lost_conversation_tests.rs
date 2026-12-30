@@ -3,13 +3,14 @@
 
 use std::path::Path;
 
-use super::update::ensure_updatable;
-use crate::check::event::samples::sample_result;
-use crate::earlier::event::samples::sample_conflict;
-use crate::event::{
+use nook_protocol::event::{
     CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, DiffSummary, Event, Retry,
     StateChanged, Verdict,
 };
+
+use super::update::ensure_updatable;
+use crate::check::event::samples::sample_result;
+use crate::earlier::event::samples::sample_conflict;
 use crate::fix::{self, Fault};
 use crate::recheck::ensure_recheckable;
 use crate::status;

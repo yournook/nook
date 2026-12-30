@@ -12,7 +12,7 @@ use std::thread;
 
 use common::{LONG, StopDaemon, repo, running_daemon, succeed};
 use nook_client::{Attempt, attempt};
-use nook_core::paths::NookDir;
+use nook_core::paths::{self, NookDir};
 use nook_core::protocol::Response;
 use nook_test_support::TempHome;
 
@@ -110,7 +110,7 @@ fn without_a_daemon_these_commands_start_none() {
 fn an_older_daemon_gets_no_handshake_and_its_refusal_does_not_matter() {
     let home = TempHome::new();
     let app = repo(&home, "app");
-    NookDir::new(home.nook_dir()).create().unwrap();
+    paths::create(&NookDir::new(home.nook_dir())).unwrap();
     let older = UnixListener::bind(NookDir::new(home.nook_dir()).socket()).unwrap();
     let (sender, lines) = mpsc::channel();
     thread::spawn(move || {
@@ -136,7 +136,7 @@ fn an_older_daemon_gets_no_handshake_and_its_refusal_does_not_matter() {
 fn a_daemon_that_does_not_answer_does_not_hold_these_commands_up() {
     let home = TempHome::new();
     let app = repo(&home, "app");
-    NookDir::new(home.nook_dir()).create().unwrap();
+    paths::create(&NookDir::new(home.nook_dir())).unwrap();
     // It takes no connection, so nothing is ever answered.
     let silent = UnixListener::bind(NookDir::new(home.nook_dir()).socket()).unwrap();
     for args in [&["init"][..], &["project", "relocate", "app"]] {

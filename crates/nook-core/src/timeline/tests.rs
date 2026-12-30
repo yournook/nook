@@ -4,6 +4,13 @@
 use std::time::{Duration, UNIX_EPOCH};
 
 use nook_agent::ReachedLimit;
+use nook_protocol::event::{
+    AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
+    ConfigRecorded, ConversationLeft, Decider, Decision, Event, HeardOfRefs, PromptAdded,
+    RecordedEvent, RefChange, RefsChanged, Rescheduled, ResumeDeclined, Retry, StartFailed,
+    StateChanged, Unused, Update, Verdict,
+};
+use nook_protocol::limit::GateLimit;
 
 use super::{MOST, Reader, Timeline, What};
 use crate::by_hand::samples::sample_by_hand;
@@ -11,14 +18,7 @@ use crate::check::event::samples::sample_result;
 use crate::config::event::samples::sample_config;
 use crate::config::{Failure, OnFail, RetryRule};
 use crate::earlier::event::samples::{sample_base_conflict, sample_built_on};
-use crate::event::{
-    AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
-    ConfigRecorded, ConversationLeft, Decider, Decision, Event, HeardOfRefs, PromptAdded,
-    RecordedEvent, RefChange, RefsChanged, Rescheduled, ResumeDeclined, Retry, StartFailed,
-    StateChanged, Unused, Update, Verdict,
-};
 use crate::fix::Fault;
-use crate::limit::GateLimit;
 use crate::limit_wait::LimitStep;
 use crate::next_start::StartReason;
 use crate::protocol::samples::fix::sample_faults;
@@ -1552,37 +1552,4 @@ fn a_long_text_is_shortened() {
     assert_eq!(told, "é".repeat(200) + "…");
     let reason = entries[2].reason.as_deref().unwrap();
     assert_eq!(reason, "é".repeat(500) + "…");
-}
-
-/// The words and the signs were agreed on in #478, and the terminal UI shows the same ones.
-#[test]
-fn each_entry_has_its_sign_and_word() {
-    let cases = [
-        (What::Stopped, "✗ stopped"),
-        (What::Paused, "‖ stopped"),
-        (What::Unreadable, "? unreadable"),
-        (What::Retried, "↻ retried"),
-        (What::WentOn, "↻ went on"),
-        (What::Fixing, "↻ fixing"),
-        (What::Solved, "✓ solved"),
-        (What::NotSolved, "! not solved"),
-        (What::Talked, "↻ talked"),
-        (What::Rechecked, "↻ rechecked"),
-        (What::Updated, "↻ updated"),
-        (What::BeganAnew, "↻ began anew"),
-        (What::AsBefore, "= as before"),
-        (What::Waits, "‖ waits"),
-        (What::GatesPassed, "✓ gates passed"),
-        (What::ToReview, "! to review"),
-        (What::Approved, "✓ approved"),
-        (What::Rejected, "✗ rejected"),
-        (What::NoStart, "✗ no start"),
-        (What::NoResume, "‖ no resume"),
-        (What::Merged, "✓ merged"),
-        (What::Dropped, "✗ dropped"),
-        (What::Cleaned, "✓ cleaned"),
-    ];
-    for (what, expected) in cases {
-        assert_eq!(format!("{} {}", what.sign(), what.word()), expected);
-    }
 }

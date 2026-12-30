@@ -1,19 +1,18 @@
-use crate::asker::{Then, Want};
 use std::time::{Duration, SystemTime};
 
-use nook_core::cause::{self, ActionKind};
-use nook_core::protocol::{Request, Response};
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::terminal::TerminalSize;
-use nook_core::transition::{Trigger, transitions};
-use ratatui::crossterm::event::{
-    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
-};
+use nook_core::ui_settings::{KeyAction, Keys};
+use nook_protocol::cause::{self, ActionKind};
+use nook_protocol::changes::{Change, ChangesSoFar};
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_protocol::terminal::TerminalSize;
+use nook_protocol::transition::{Trigger, transitions};
 
 use super::{AGAIN_AFTER, Answered, Phase, SessionOutput, control};
 use crate::action::Action;
 use crate::app::{App, Bottom, Link};
 use crate::asker::Ask;
+use crate::asker::{Then, Want};
 use crate::fixtures::*;
 use crate::form::Purpose;
 use crate::keys::Press;
@@ -21,8 +20,10 @@ use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::theme::Scheme;
 use crate::ui::Does;
-use nook_core::changes::{Change, ChangesSoFar};
-use nook_core::ui_settings::{KeyAction, Keys};
+
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
+};
 
 const SIZE: (u16, u16) = (120, 34);
 

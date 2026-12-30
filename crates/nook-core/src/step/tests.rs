@@ -3,6 +3,7 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
+use nook_protocol::event::{Event, ProcessGroupStarted};
 use nook_test_support::{
     TempHome, live_processes_in_group, run_until_stopped, wait_until, waiter, write_executable,
 };
@@ -12,7 +13,6 @@ use tokio::sync::oneshot;
 use super::{End, Ended, StepCommand, run};
 use crate::Error;
 use crate::error::describe;
-use crate::event::{Event, ProcessGroupStarted};
 use crate::peer::Role;
 use crate::store::fixture::{Fixture, created};
 use crate::supervisor::Supervisor;

@@ -1,4 +1,5 @@
-use crate::event::{DiffSummary, HeardOfRefs, RefChange, RefsChanged, Subject};
+use nook_protocol::event::{DiffSummary, HeardOfRefs, RefChange, RefsChanged, Subject};
+
 use crate::judgment::Facts;
 use crate::judgment::tests::facts;
 

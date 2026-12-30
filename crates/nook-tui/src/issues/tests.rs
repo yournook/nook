@@ -1,19 +1,19 @@
-use crate::fixtures::answers::Asked;
-use crate::ui::Does;
-use nook_core::issue::{Issue, OpenIssue, OpenIssues};
-use nook_core::protocol::{Request, Response};
-use nook_core::scheduler::{NewTask, Work};
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-use ratatui::layout::Rect;
+use nook_protocol::issue::{Issue, OpenIssue, OpenIssues};
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::scheduler::{NewTask, Work};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::app::{App, Bottom};
-
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::form::Row;
 use crate::issues::Way;
 use crate::parts::control;
 use crate::theme::Scheme;
+use crate::ui::Does;
+
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
 
 const SIZE: (u16, u16) = (120, 34);
 

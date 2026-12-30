@@ -1,15 +1,16 @@
 //! `nook task fix`: what `f` does in the terminal UI, without its dialog.
 
-use clap::Args;
-use clap::builder::NonEmptyStringValueParser;
 use nook_client as client;
 use nook_client::text::one_line;
-use nook_core::dependency;
 use nook_core::fix::Fault;
 use nook_core::protocol::{Request, Response};
 use nook_core::task::{TaskId, TaskState};
+use nook_protocol::dependency;
 
 use crate::Here;
+
+use clap::Args;
+use clap::builder::NonEmptyStringValueParser;
 
 /// Let the agent of a task fix what is wrong with it or with its pull request.
 ///

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use jiff::Timestamp;
+use nook_protocol::text::{plain, plain_line};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -14,7 +15,6 @@ use super::depends_on::depends_on;
 use super::known::{IssueRef, KnownIssue, KnownIssueState, KnownIssueText};
 use crate::Error;
 use crate::github::{Answers, Failure, Part, name, nullable, unreadable};
-use crate::text::{plain, plain_line};
 
 /// The names of the parts.
 const LIST: &str = "issues";

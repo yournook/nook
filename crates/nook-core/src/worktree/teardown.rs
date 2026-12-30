@@ -4,6 +4,7 @@ use std::fs;
 use std::future::pending;
 use std::path::{Path, PathBuf};
 
+use nook_protocol::limit;
 use tokio::process::Command;
 use tokio::runtime::Handle;
 
@@ -20,7 +21,6 @@ use crate::config;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::left;
-use crate::limit;
 use crate::paths::{NookDir, is_there};
 use crate::project::ProjectName;
 use crate::step::{self, End, Surroundings};

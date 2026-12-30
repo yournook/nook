@@ -12,6 +12,18 @@
 //! the step. So a process is known as one of the step also once the daemon is gone, and with it the
 //! read end.
 
+use std::io::{self, PipeReader, Read};
+
+use nook_agent::text::cut;
+use rustix::io::ioctl_fionbio;
+
+#[cfg(not(target_os = "linux"))]
+pub(crate) use self::macos::trace_pipe;
+
+#[cfg(not(target_os = "linux"))]
+use self::macos::{holders, mark_of};
+use nook_protocol::event::LeftProcess;
+
 pub(crate) mod event;
 pub(crate) mod group;
 mod looked;
@@ -22,17 +34,6 @@ pub(crate) mod remove;
 pub(crate) mod snapshot;
 pub(crate) mod stop;
 mod took;
-
-use std::io::{self, PipeReader, Read};
-
-use nook_agent::text::cut;
-use rustix::io::ioctl_fionbio;
-
-#[cfg(not(target_os = "linux"))]
-pub(crate) use self::macos::trace_pipe;
-#[cfg(not(target_os = "linux"))]
-use self::macos::{holders, mark_of};
-use crate::event::LeftProcess;
 
 /// How many characters of a command are kept. An agent can have a whole prompt in it.
 const MAX_COMMAND: usize = 500;

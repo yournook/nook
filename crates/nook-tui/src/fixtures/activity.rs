@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use nook_core::activity::Activity;
-use nook_core::protocol::{Response, TaskActivity};
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_protocol::activity::Activity;
+use nook_protocol::protocol::{Response, TaskActivity};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::app::{App, Update};

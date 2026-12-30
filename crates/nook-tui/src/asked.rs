@@ -6,9 +6,9 @@
 mod parts;
 
 use nook_client::text::one_line;
-use nook_core::issue::Issue;
-use nook_core::note::FORM;
-use nook_core::status::{AgentReport, TaskDetails};
+use nook_protocol::issue::Issue;
+use nook_protocol::note::FORM;
+use nook_protocol::status::{AgentReport, TaskDetails};
 
 use crate::doc::LineKind;
 use crate::text::{fit, width};

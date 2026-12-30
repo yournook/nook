@@ -1,9 +1,10 @@
 //! Opening the pull request of a task when the user asks for it.
 
+use nook_protocol::event::PullRequest;
+
 use super::Scheduler;
 use crate::Error;
 use crate::config::load_project;
-use crate::event::PullRequest;
 use crate::project::ProjectName;
 use crate::pull_request::{Plan, Push, Target};
 use crate::status::{self, TaskDetails};

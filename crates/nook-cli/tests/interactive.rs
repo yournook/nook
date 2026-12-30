@@ -14,13 +14,13 @@ use std::time::{Instant, SystemTime};
 use common::{LONG, StopDaemon, is_alive, pid_in_lock, project};
 use nook_client::{Attempt, Connection, Subscription};
 use nook_core::changes::ChangesSoFar;
-use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::protocol::{Request, Response, SessionOutput};
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
+use nook_protocol::event::Event;
 use nook_test_support::{
     Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, keep_printing,
     run_until_stopped, stderr_of, test_is_there, wait_for_window_size, wait_until,

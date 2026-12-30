@@ -17,6 +17,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, SystemTime};
 
+use nook_protocol::event::SignalKind;
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
@@ -25,7 +26,6 @@ use super::follow::{LONGEST_PAUSE, detail_of};
 use crate::Error;
 use crate::config::{IssueWriting, load_project};
 use crate::error::describe;
-use crate::event::SignalKind;
 use crate::github::GitHub;
 use crate::issue::report::{Change, IssuePlace, IssueReport, Label, repository_of_issue};
 use crate::project::{ProjectName, Registry};

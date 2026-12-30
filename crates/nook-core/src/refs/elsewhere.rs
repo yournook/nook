@@ -13,7 +13,8 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::event::RefChange;
+use nook_protocol::event::RefChange;
+
 use crate::task_git::TaskGit;
 
 /// The worktrees of a repository, without the one of a task.

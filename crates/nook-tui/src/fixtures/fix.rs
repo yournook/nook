@@ -1,8 +1,8 @@
 //! What would be fixed of a task.
 
-use nook_core::fix::{Fault, FaultReport, FixPlan};
-use nook_core::pull_request::Problem;
-use nook_core::task::TaskState;
+use nook_protocol::fix::{Fault, FaultReport, FixPlan};
+use nook_protocol::pull_request::Problem;
+use nook_protocol::task::TaskState;
 
 use crate::app::App;
 

@@ -13,22 +13,24 @@
 //! in several commits, Nook merges those. That makes objects only: no ref moves, and no file
 //! of a worktree is written, also if there is a conflict.
 
-pub(crate) mod event;
-pub(crate) mod unrecorded;
-
 use std::path::Path;
+
+use nook_protocol::dependency::{BlockerStatus, Holder};
 
 use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
 use crate::branch::resolve_branch;
-use crate::dependency::{BlockerStatus, Holder};
 use crate::earlier::event::{BuiltOn, Taken};
 use crate::environment::Environment;
 use crate::git::{Git, git, merge_tree};
 use crate::pull_request::{PullRequestState, fetch};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
+
 use event::{Conflicting, StartConflict};
+
+pub(crate) mod event;
+pub(crate) mod unrecorded;
 
 /// Where a task starts.
 #[derive(Debug, PartialEq, Eq)]

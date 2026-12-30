@@ -2,8 +2,8 @@
 
 use std::fmt::Write as _;
 
-use nook_core::requests::{AskedBy, AskedPart};
 use nook_core::status::AgentReport;
+use nook_protocol::requests::{AskedBy, AskedPart};
 
 use super::indented;
 

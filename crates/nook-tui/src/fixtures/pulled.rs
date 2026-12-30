@@ -1,8 +1,8 @@
 //! Branches that somebody pulled while a task ran.
 
-use nook_core::config::OnFail;
-use nook_core::event::RefChange;
-use nook_core::task::Task;
+use nook_protocol::config::OnFail;
+use nook_protocol::event::RefChange;
+use nook_protocol::task::Task;
 
 use super::*;
 use crate::app::App;

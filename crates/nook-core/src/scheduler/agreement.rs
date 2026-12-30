@@ -5,6 +5,7 @@ use super::Scheduler;
 use crate::Error;
 use crate::github::{GitHub, repository_of};
 use crate::issue::Issue;
+use crate::issue::agreement;
 use crate::issue::agreement::{Agreement, AgreementPlan};
 use crate::issue::answer::{named, read_named};
 use crate::issue::known::KnownIssueState;
@@ -44,7 +45,7 @@ impl Scheduler {
             })?;
             let mut agreed = this.open_store(&project)?.agreed_issues()?;
             let agreed = agreed.remove(&number);
-            let agreement = Agreement::of(&known.author_role, &issue, agreed.as_ref());
+            let agreement = agreement::of(&known.author_role, &issue, agreed.as_ref());
             Ok(AgreementPlan {
                 issue,
                 author: known.author,

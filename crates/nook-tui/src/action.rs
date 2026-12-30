@@ -8,9 +8,9 @@
 
 use std::sync::LazyLock;
 
-use nook_core::task::{Task, TaskState};
-use nook_core::transition::{Trigger, transitions};
 use nook_core::ui_settings::{KeyAction, Keys};
+use nook_protocol::task::{Task, TaskState};
+use nook_protocol::transition::{Trigger, transitions};
 
 use crate::card::has_other_commits;
 use crate::parts::Button;
@@ -143,8 +143,8 @@ impl Action {
         ) || self.is_beside_a_decision(overview)
     }
 
-    /// Whether the core names it among [what helps](nook_core::cause::ActionKind), so that it has
-    /// a reason if it does not.
+    /// Whether the core names it among [what helps](nook_protocol::cause::ActionKind), so that it
+    /// has a reason if it does not.
     pub(crate) fn is_known_to_the_core(self) -> bool {
         !matches!(
             self,

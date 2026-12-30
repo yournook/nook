@@ -12,13 +12,6 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use common::StopDaemon;
 use nook_core::config::{OnFail, RiskLevel};
-use nook_core::event::{
-    AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
-    CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
-    MatchedRiskRule, MovedTest, OtherTask, Place, PlannedCheck, ProcessesLeft, PullRequest,
-    RefChange, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
-    WaitsFor, WorktreeCreated,
-};
 use nook_core::issue::Issue;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -30,6 +23,13 @@ use nook_core::queue::Priority;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_core::transition::Trigger;
+use nook_protocol::event::{
+    AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
+    CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
+    MatchedRiskRule, MovedTest, OtherTask, Place, PlannedCheck, ProcessesLeft, PullRequest,
+    RefChange, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
+    WaitsFor, WorktreeCreated,
+};
 use nook_test_support::{
     FakeAgent, TempHome, TestRepo, assert_golden, run_until_stopped, stderr_of, stdout_of,
     write_executable,

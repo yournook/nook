@@ -17,26 +17,17 @@
 //! account from being removed until the agent has ended. While the account is being removed, the
 //! start waits, because the account stays if its agent cannot sign out.
 
-pub(crate) mod event;
-mod file;
-mod list;
-mod program;
-pub(crate) mod sign_in;
-
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
-use std::fmt;
 use std::fs;
 use std::io;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
-use std::str::FromStr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
 use nook_agent::{Kind, Login};
-use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 use tokio::time::{sleep, timeout};
@@ -52,111 +43,19 @@ use crate::private;
 use crate::project::Registry;
 use crate::resume::Conversation;
 
-pub use list::{AccountList, AccountReport, Override, Script};
+pub use nook_protocol::account::*;
 
-/// The name of the account whose login the agent finds by itself.
-pub const DEFAULT: &str = "default";
-
-/// The most characters of a name, which is in the last row of the board.
-const NAME_LIMIT: usize = 20;
+pub mod event;
+mod file;
+pub mod list;
+mod program;
+pub(crate) mod sign_in;
 
 /// How long a client waits while Nook reads the settings of every project.
 const LOOK_LIMIT: Duration = Duration::from_secs(2);
 
 /// How often is looked whether a question that was given up is over.
 const QUESTION_POLL: Duration = Duration::from_millis(10);
-
-/// Names the home of an account, and never changes. On macOS, Claude Code finds a login by the
-/// path of the home, so this is in the path and the name that the user can change is not.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
-pub struct AccountId(u32);
-
-impl fmt::Display for AccountId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:08x}", self.0)
-    }
-}
-
-impl From<AccountId> for String {
-    fn from(id: AccountId) -> Self {
-        id.to_string()
-    }
-}
-
-impl TryFrom<String> for AccountId {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, String> {
-        let id = u32::from_str_radix(&text, 16).map(Self).ok();
-        // Only the form in which it is written, because it names a directory.
-        id.filter(|id| id.to_string() == text)
-            .ok_or_else(|| format!("{text:?} is not the ID of an account"))
-    }
-}
-
-/// An account, as requests name it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AccountKey {
-    pub kind: Kind,
-    /// `None` for [`DEFAULT`].
-    #[serde(rename = "account", default, skip_serializing_if = "Option::is_none")]
-    pub id: Option<AccountId>,
-}
-
-/// The account [`DEFAULT`] of a kind.
-impl From<Kind> for AccountKey {
-    fn from(kind: Kind) -> Self {
-        Self { kind, id: None }
-    }
-}
-
-/// The name of an account: letters, digits, spaces, and `-_.@+`, at most 20 of them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
-pub struct AccountName(String);
-
-impl AccountName {
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl FromStr for AccountName {
-    type Err = String;
-
-    fn from_str(name: &str) -> Result<Self, String> {
-        let name = name.trim();
-        let is_known = |char: char| char.is_alphanumeric() || " -_.@+".contains(char);
-        let why = if name.is_empty() {
-            "it is blank".to_owned()
-        } else if name.chars().count() > NAME_LIMIT {
-            format!("it has more than {NAME_LIMIT} characters")
-        } else if !name.chars().all(is_known) {
-            "use only letters, digits, spaces, and -_.@+".to_owned()
-        } else if name == DEFAULT {
-            "that is the login that is there without Nook".to_owned()
-        } else {
-            return Ok(Self(name.to_owned()));
-        };
-        Err(format!("invalid account name {name:?}: {why}"))
-    }
-}
-
-impl TryFrom<String> for AccountName {
-    type Error = String;
-
-    fn try_from(name: String) -> Result<Self, String> {
-        name.parse()
-    }
-}
-
-impl From<AccountName> for String {
-    fn from(name: AccountName) -> Self {
-        name.0
-    }
-}
 
 /// The accounts, and who uses them now. Clones share them.
 #[derive(Debug, Clone)]
@@ -360,7 +259,7 @@ impl Accounts {
     fn show(&self, uses: &Uses) {
         let is_changing = |key| uses.contains(&(key, Purpose::Change));
         let read = self.load();
-        let read = read.and_then(|file| AccountList::of_file(&file, is_changing));
+        let read = read.and_then(|file| list::reports(&file, is_changing));
         self.0.list.send_modify(|list| match read {
             Ok(accounts) => (list.accounts, list.problem) = (accounts, None),
             Err(error) => list.problem = Some(describe(&error)),
@@ -761,7 +660,7 @@ impl Accounts {
         }
         let id = crate::operation::random()
             .map_err(|error| Error::failed("could not make an ID for the account", error))?;
-        let id = AccountId(u32::from_ne_bytes(id));
+        let id = AccountId::from(u32::from_ne_bytes(id));
         let home = self.0.nook.account_home(id);
         // Nothing that is there already becomes the home of an account.
         if home.symlink_metadata().is_ok() {

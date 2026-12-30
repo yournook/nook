@@ -3,19 +3,20 @@ use std::time::Duration;
 
 use nook_presets::Preset;
 
-use crate::config::{Config, ConfigFile, Settings};
+use crate::config;
+use crate::config::{ConfigFile, Settings};
 use crate::retry::rule::{Failure, RetryRule};
 
 /// The rule for these lines of the `[retry]` of `~/.nook/nook.toml` and of the project.
 fn rule(home: &str, project: &str) -> RetryRule {
     let read = |file, lines: &str| Settings::parse(file, &format!("[retry]\n{lines}")).unwrap();
     let home = read(ConfigFile::Home, home);
-    Config::merge(home, read(ConfigFile::Project, project)).retry
+    config::merge(home, read(ConfigFile::Project, project)).retry
 }
 
 #[test]
 fn nothing_is_retried_without_the_section() {
-    let retry = Config::merge(Settings::default(), Settings::default()).retry;
+    let retry = config::merge(Settings::default(), Settings::default()).retry;
     assert_eq!(retry.max, 0);
     assert_eq!(retry, rule("", ""));
 }
@@ -63,7 +64,7 @@ fn a_new_file_allows_one_retry_and_shows_the_defaults() {
     let text = nook_presets::draft(none, &presets, |_| false, |_| String::new()).text;
     let retry = |text: &str| {
         let settings = Settings::parse(ConfigFile::Project, text).unwrap();
-        Config::merge(Settings::default(), settings).retry
+        config::merge(Settings::default(), settings).retry
     };
     let expected = RetryRule {
         max: 1,

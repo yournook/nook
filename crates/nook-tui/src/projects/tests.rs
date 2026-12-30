@@ -1,17 +1,14 @@
-use crate::fixtures::answers::Asked;
 use std::time::UNIX_EPOCH;
 
-use nook_core::event::{Event, RecordedEvent, StateChanged};
-use nook_core::protocol::{Request, Response, Snapshot};
-use nook_core::pull_request::PullRequestCheckOutcome;
-use nook_core::task::{Task, TaskState};
-use ratatui::crossterm::event::{Event as Input, KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
-use ratatui::style::Modifier;
+use nook_protocol::event::{Event, RecordedEvent, StateChanged};
+use nook_protocol::protocol::{Request, Response, Snapshot};
+use nook_protocol::pull_request::PullRequestCheckOutcome;
+use nook_protocol::task::{Task, TaskState};
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, Update};
 use crate::asker::{Ask, Want};
-
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::keys::{letter, pressed};
 use crate::parts::control;
@@ -20,6 +17,8 @@ use crate::theme::Scheme;
 use crate::ui::Does;
 
 use TaskState::{Failed, NeedsReview, Passed, Running};
+use ratatui::crossterm::event::{Event as Input, KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
+use ratatui::style::Modifier;
 
 const API: u64 = 1;
 const WEB: u64 = 2;

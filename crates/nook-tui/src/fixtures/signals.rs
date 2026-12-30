@@ -1,10 +1,10 @@
 //! What asks for a decision of the user.
 
-use nook_core::config::{OnFail, RiskLevel};
-use nook_core::event::{
+use nook_protocol::config::{OnFail, RiskLevel};
+use nook_protocol::event::{
     MatchedRiskRule, MovedTest, Place, RefChange, Risk, Signal, SignalKind, Subject,
 };
-use nook_core::task::{Task, TaskState};
+use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::reader::Results;

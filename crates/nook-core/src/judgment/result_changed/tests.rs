@@ -1,11 +1,12 @@
 use std::time::Duration;
 
+use nook_protocol::event::{CheckOutcome, CheckResult, DiffSummary, SignalKind, Subject};
+
 use super::super::tests::facts;
 use super::super::{EndedCheck, Facts};
 use super::detect;
 use crate::check::EarlierChecks;
 use crate::config::{ConfigFile, Gate, OnFail};
-use crate::event::{CheckOutcome, CheckResult, DiffSummary, SignalKind, Subject};
 use crate::status::CheckReport;
 
 fn result(name: &str, outcome: CheckOutcome, commit: &str, env_hash: &str) -> CheckResult {

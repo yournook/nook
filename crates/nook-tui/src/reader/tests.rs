@@ -4,13 +4,12 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use nook_core::operation::Answer;
-use nook_core::protocol::{ErrorCode, Request, Response};
-use nook_core::status::TaskDetails;
-use nook_core::task::{TaskId, TaskState};
-use nook_core::task_text::{Stream, TaskText, TextPiece};
-use nook_core::timeline::Timeline;
-use ratatui::crossterm::event::KeyCode;
+use nook_protocol::operation::Answer;
+use nook_protocol::protocol::{ErrorCode, Request, Response};
+use nook_protocol::status::TaskDetails;
+use nook_protocol::task::{TaskId, TaskState};
+use nook_protocol::task_text::{Stream, TaskText, TextPiece};
+use nook_protocol::timeline::Timeline;
 
 use super::{
     Counted, Job, Orders, Piece, Read, Reader, Results, RunningGate, Source, Wanted, serve,
@@ -21,6 +20,8 @@ use crate::fixtures::{
     several_signals, task,
 };
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::KeyCode;
 
 /// What a daemon has of task 1, which a test changes.
 #[derive(Default)]

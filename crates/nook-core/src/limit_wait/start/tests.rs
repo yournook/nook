@@ -1,5 +1,6 @@
+use nook_protocol::event::{AgentStarted, ProcessGroupStarted, StateChanged};
+
 use crate::config::Failure;
-use crate::event::{AgentStarted, ProcessGroupStarted, StateChanged};
 use crate::limit_wait::LimitStep;
 use crate::recovery::boot_id;
 use crate::recovery::event::Leader;

@@ -13,10 +13,11 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use nook_protocol::event::{CopiedFile, MadeBySetup, MadeEntry, SharedLink, WorktreePrepared};
+
 use super::{file_hash, paths, still_the_same};
 use crate::Error;
 use crate::config;
-use crate::event::{CopiedFile, MadeBySetup, MadeEntry, SharedLink, WorktreePrepared};
 use crate::git::git;
 
 /// How much [`find`] records.
@@ -163,16 +164,14 @@ fn entry(path: &str, as_a_whole: bool) -> MadeEntry {
     MadeEntry { ignore, as_a_whole }
 }
 
-impl MadeBySetup {
-    /// The paths of what is in `worktree` as it was recorded.
-    pub(super) fn unchanged(&self, worktree: &Path) -> HashSet<PathBuf> {
-        let mut paths = still_the_same(&self.files, &self.links, worktree);
-        let is_there = |dir: &&PathBuf| {
-            fs::symlink_metadata(worktree.join(dir)).is_ok_and(|metadata| metadata.is_dir())
-        };
-        paths.extend(self.directories.iter().filter(is_there).cloned());
-        paths
-    }
+/// The paths of what is in `worktree` as it was recorded in `made`.
+pub(super) fn unchanged(made: &MadeBySetup, worktree: &Path) -> HashSet<PathBuf> {
+    let mut paths = still_the_same(&made.files, &made.links, worktree);
+    let is_there = |dir: &&PathBuf| {
+        fs::symlink_metadata(worktree.join(dir)).is_ok_and(|metadata| metadata.is_dir())
+    };
+    paths.extend(made.directories.iter().filter(is_there).cloned());
+    paths
 }
 
 /// What is in the worktree of a task and no part of its change, as long as it is untracked.
@@ -200,7 +199,7 @@ impl LeftOut {
 
     /// The paths of what the setup made and nobody has changed in `worktree` since.
     pub(crate) fn made_in(&self, worktree: &Path) -> HashSet<PathBuf> {
-        self.made.unchanged(worktree)
+        unchanged(&self.made, worktree)
     }
 
     /// Every path that is left out now. What is [below](is_below) one of them is too.

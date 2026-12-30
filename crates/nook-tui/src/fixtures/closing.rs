@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
-use nook_core::dependency::Holder;
-use nook_core::protocol::{Response, TaskNotClosed};
-use nook_core::pull_request::PullRequestState;
-use nook_core::queue::Turn;
-use nook_core::task::{Task, TaskState};
+use nook_protocol::dependency::Holder;
+use nook_protocol::protocol::{Response, TaskNotClosed};
+use nook_protocol::pull_request::PullRequestState;
+use nook_protocol::queue::Turn;
+use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::app::App;

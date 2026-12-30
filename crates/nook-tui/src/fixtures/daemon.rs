@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
-use nook_core::paths::NookDir;
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_test_support::TempHome;
 
 use crate::daemon::Access;

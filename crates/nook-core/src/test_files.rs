@@ -3,10 +3,10 @@
 //! Both versions of a file are read from Git, and nothing is run. The tests of Rust are
 //! found by [`rust_tests`], and those of the other languages by [`nook_test_reader`].
 
+use nook_protocol::event::DiffSummary;
 use nook_test_reader::{Language, TestFile, Tests, language_of};
 
 use crate::Error;
-use crate::event::DiffSummary;
 use crate::rust_tests::{self, RustFile};
 use crate::task_git::TaskGit;
 

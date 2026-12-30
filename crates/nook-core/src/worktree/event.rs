@@ -1,27 +1,12 @@
-//! What is recorded about the worktree of a task.
+//! Recording the worktree of a task in the event store.
 
-use serde::{Deserialize, Serialize};
+use nook_protocol::event::Event;
 
 use crate::Error;
-use crate::event::Event;
 use crate::store::EventStore;
 use crate::task::TaskId;
 
-/// The data of [`Event::WorktreeCreated`]. The branch and the worktree of the task were
-/// created. Recorded once, also for a task that runs several times.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WorktreeCreated {
-    /// The commit that the task branch started at, which the changes of every run
-    /// are counted against.
-    pub base_commit: String,
-    /// The tasks whose changes that commit has, because this one needs them.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub contains: Vec<TaskId>,
-    /// The commit of the base branch that GitHub named, if the task started with it because
-    /// the branch here did not have it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from_github: Option<String>,
-}
+pub use nook_protocol::worktree::event::*;
 
 impl EventStore {
     /// Records that the branch and the worktree of a task were created.
@@ -35,25 +20,5 @@ impl EventStore {
         created: WorktreeCreated,
     ) -> Result<(), Error> {
         self.record(id, Event::WorktreeCreated(created))
-    }
-}
-
-#[cfg(test)]
-pub(crate) mod samples {
-    use super::WorktreeCreated;
-    use crate::event::Event;
-    use crate::protocol::Response;
-    use crate::protocol::samples::sample_recorded;
-    use crate::task::TaskId;
-
-    pub(crate) fn all() -> Vec<Response> {
-        vec![sample_recorded(
-            20,
-            Event::WorktreeCreated(WorktreeCreated {
-                base_commit: "ba5e".to_owned(),
-                contains: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],
-                from_github: Some("ba5e2".to_owned()),
-            }),
-        )]
     }
 }

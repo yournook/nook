@@ -19,11 +19,11 @@ use tokio::time::{Instant, sleep};
 #[cfg(not(target_os = "linux"))]
 use super::macos::{running, working_dirs};
 use crate::Error;
-use crate::event::LeftProcess;
 use crate::supervisor::{GRACE, KILL_DEADLINE};
 use crate::task::Task;
 use crate::task_dir::Whose;
 use crate::worktree::canonical;
+use nook_protocol::event::LeftProcess;
 
 /// How often is looked whether the processes are gone. Looking takes some milliseconds.
 const POLL: Duration = Duration::from_millis(50);

@@ -4,19 +4,19 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, slice};
 
+use nook_protocol::dependency::Holder;
+use nook_protocol::event::{
+    AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
+    DiffSummary, Event, FileChange, HeardOfRefs, RefChange, RefsChanged, SharedLink, TaskCreated,
+    WorktreePrepared,
+};
 use tokio::sync::watch;
 
 use super::fixture::{Fixture, change, created};
 use super::{EVENTS_OF_TASK, EventStore, SCHEMA, Stores, VERSION};
 use crate::Error;
 use crate::config::OnFail;
-use crate::dependency::Holder;
 use crate::error::describe;
-use crate::event::{
-    AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
-    DiffSummary, Event, FileChange, HeardOfRefs, RefChange, RefsChanged, SharedLink, TaskCreated,
-    WorktreePrepared,
-};
 use crate::hold::Limits;
 use crate::issue::event::samples::sample_blockers;
 use crate::queue::{Priority, Reschedule};
@@ -295,7 +295,7 @@ fn an_event_that_cannot_be_read_refuses_only_its_own_task() {
         let sql = "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, ?2, '{}', 0)";
         store
             .conn
-            .execute(sql, rusqlite::params![id, kind])
+            .execute(sql, rusqlite::params![id.get(), kind])
             .unwrap();
         id
     };
@@ -713,7 +713,7 @@ fn events_after_gives_the_next_events_oldest_first_up_to_the_limit() {
             .record_check(id, check("test", CheckOutcome::Passed))
             .unwrap();
     }
-    let seqs = |events: Vec<crate::event::RecordedEvent>| -> Vec<u64> {
+    let seqs = |events: Vec<nook_protocol::event::RecordedEvent>| -> Vec<u64> {
         events.iter().map(|recorded| recorded.seq).collect()
     };
 

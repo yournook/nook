@@ -1,15 +1,16 @@
-use nook_core::operation::{Answer, Operation};
-use nook_core::status::{AgentReport, LAST_REFUSED, OperationsSource};
-use nook_core::task::{TaskId, TaskState};
-use ratatui::buffer::Buffer;
-use ratatui::style::Modifier;
-use unicode_segmentation::UnicodeSegmentation;
+use nook_protocol::operation::{Answer, Operation};
+use nook_protocol::status::{AgentReport, LAST_REFUSED, OperationsSource};
+use nook_protocol::task::{TaskId, TaskState};
 
 use crate::app::App;
 use crate::fixtures::*;
 use crate::reader::{Counted, Piece, Read, Source};
 use crate::text::width;
 use crate::theme::Scheme;
+
+use ratatui::buffer::Buffer;
+use ratatui::style::Modifier;
+use unicode_segmentation::UnicodeSegmentation;
 
 const SIZE: (u16, u16) = (132, 40);
 

@@ -5,19 +5,14 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use nook_core::config::OnFail;
-use nook_core::dependency::Holder;
-use nook_core::event::{Decider, Decision, Verdict};
-use nook_core::protocol::Response;
-use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::usage::LimitKind;
+use nook_protocol::config::OnFail;
+use nook_protocol::dependency::Holder;
+use nook_protocol::event::{Decider, Decision, Verdict};
+use nook_protocol::protocol::Response;
+use nook_protocol::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
+use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_protocol::usage::LimitKind;
 use nook_test_support::assert_golden;
-use ratatui::buffer::{Buffer, Cell};
-use ratatui::crossterm::event::{Event, KeyCode, MouseButton, MouseEventKind};
-use ratatui::layout::{Position, Rect};
-use ratatui::style::{Modifier, Style};
-use unicode_segmentation::UnicodeSegmentation;
 
 use crate::app::App;
 use crate::canvas::Canvas;
@@ -32,6 +27,12 @@ use crate::select::Place;
 use crate::session::What;
 use crate::theme::{Depth, Hue, Scheme, Theme};
 use crate::ui::Does;
+
+use ratatui::buffer::{Buffer, Cell};
+use ratatui::crossterm::event::{Event, KeyCode, MouseButton, MouseEventKind};
+use ratatui::layout::{Position, Rect};
+use ratatui::style::{Modifier, Style};
+use unicode_segmentation::UnicodeSegmentation;
 
 const SIZES: [(u16, u16); 2] = [(80, 24), (120, 34)];
 

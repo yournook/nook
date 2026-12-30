@@ -1,19 +1,18 @@
 use std::time::Duration;
 
-use nook_core::activity::Activity;
-use nook_core::config::OnFail;
-use nook_core::dependency::{Blocker, BlockerStatus};
-use nook_core::event::{
+use nook_protocol::activity::Activity;
+use nook_protocol::config::OnFail;
+use nook_protocol::dependency::{Blocker, BlockerStatus};
+use nook_protocol::event::{
     AgentNote, Decider, Decision, IssueChange, PushFailed, SignalKind, Subject, Verdict,
 };
-use nook_core::issue::Issue;
-use nook_core::issue::known::IssueRef;
-use nook_core::limit::GateLimit;
-use nook_core::note::{LastMessage, NOTE_LEFT};
-use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
-use nook_core::status::{AgentReport, CheckReport, StepLog, UnfinishedState};
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
+use nook_protocol::issue::Issue;
+use nook_protocol::issue::known::IssueRef;
+use nook_protocol::limit::GateLimit;
+use nook_protocol::note::{LastMessage, NOTE_LEFT};
+use nook_protocol::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
+use nook_protocol::status::{AgentReport, CheckReport, StepLog, UnfinishedState};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::{ItemId, Pane, Show};
 use crate::app::App;
@@ -22,6 +21,8 @@ use crate::parts::control;
 use crate::reader::{Piece, Read, Results, Source};
 use crate::select::Place;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
 
 const SIZE: (u16, u16) = (132, 40);
 
@@ -106,7 +107,7 @@ fn the_note_is_the_first_choice_and_shows_all_of_it() {
 #[test]
 fn a_long_note_keeps_its_beginning_and_a_long_path_its_end() {
     let about = |subject, detail: &str| {
-        let signal = nook_core::event::Signal {
+        let signal = nook_protocol::event::Signal {
             kind: SignalKind::NoteLeft,
             subject: Some(subject),
             detail: detail.to_owned(),
@@ -278,7 +279,7 @@ fn a_gate_with_a_limit_of_the_user_says_so_whether_it_finished_or_not() {
 #[test]
 fn the_issue_from_a_note_that_is_a_signal_is_beside_it() {
     let (overview, mut results) = with_a_note();
-    results.details.agent_runs[0].issue = Some(nook_core::event::NoteIssue {
+    results.details.agent_runs[0].issue = Some(nook_protocol::event::NoteIssue {
         number: 61,
         url: "https://github.com/yournook/app/issues/61".to_owned(),
     });
@@ -592,7 +593,7 @@ fn escape_sequences_and_bytes_that_are_no_text_leave_the_screen_intact() {
         results(&overview),
         "test",
         1,
-        nook_core::config::OnFail::Fail,
+        nook_protocol::config::OnFail::Fail,
     );
     let mut app = opened(overview, results, &|_| [String::new(), String::new()]);
     let before = screen(&mut app);

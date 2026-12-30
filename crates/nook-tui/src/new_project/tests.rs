@@ -1,9 +1,8 @@
 use std::path::Path;
 
-use nook_core::event::LeftProcess;
-use nook_core::init::{HOW_TO_COMMIT, NookToml};
-use nook_core::protocol::{TrialProgress, TrialStep};
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
+use nook_protocol::event::LeftProcess;
+use nook_protocol::init::{HOW_TO_COMMIT, NookToml};
+use nook_protocol::protocol::{TrialProgress, TrialStep};
 
 use crate::app::{App, Bottom};
 use crate::asker::{File, Work};
@@ -12,6 +11,8 @@ use crate::fixtures::*;
 use crate::theme::Scheme;
 use crate::trial::Command;
 use crate::ui::Does;
+
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
 
 /// How the sentence begins that is said about a file without a gate.
 const HAS_NO_GATE: &str = "It has no gate, so a person";

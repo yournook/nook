@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
-use nook_core::protocol::{Response, Snapshot};
-use nook_core::subscription::Slots;
-use nook_core::task::{Task, TaskState};
+use nook_protocol::protocol::{Response, Snapshot};
+use nook_protocol::subscription::Slots;
+use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::app::{App, Update};

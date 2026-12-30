@@ -16,12 +16,12 @@ use common::{
 };
 use nook_client::Attempt;
 use nook_core::config::OnFail;
-use nook_core::event::{CheckOutcome, Event, SignalKind, Verdict};
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
 use nook_core::protocol::{Request, Response};
 use nook_core::store::EventStore;
 use nook_core::task::TaskState;
+use nook_protocol::event::{CheckOutcome, Event, SignalKind, Verdict};
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, git, wait_until, wait_while_exists, write_executable,
 };

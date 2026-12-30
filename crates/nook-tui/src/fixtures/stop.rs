@@ -1,9 +1,8 @@
 //! A project that is stopped: at the top of its board, in the list of projects, and in the
 //! dialogs that stop and start it.
 
-use nook_core::protocol::Response;
-use nook_core::stop::{Stop, StoppedBy};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::protocol::Response;
+use nook_protocol::stop::{Stop, StoppedBy};
 
 use super::*;
 use crate::app::{App, Bottom, Update};
@@ -11,6 +10,8 @@ use crate::asker::Work;
 use crate::fixtures::answers::Asked;
 use crate::project_form::Change;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{Event, KeyCode};
 
 /// Tells `app` whether the project with the number `number` is stopped.
 fn tell_stop(app: &mut App, number: u64, stop: Option<Stop>) {

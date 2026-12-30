@@ -1,8 +1,9 @@
 //! The changes to the test files of Go that use Ginkgo and Gomega.
 
+use nook_protocol::event::SignalKind;
+
 use super::go::{CONDITIONAL, FEWER, REMOVED, Row, SKIPPED, check_rows, ends, first, nothing, put};
 use super::{Change, blocks, lines};
-use crate::event::SignalKind;
 
 /// Written for this test, in the style of real ones: one imports the names of Ginkgo and
 /// Gomega, and the other one uses them with their packages.

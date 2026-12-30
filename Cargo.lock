@@ -775,6 +775,7 @@ dependencies = [
  "clap",
  "nook-client",
  "nook-core",
+ "nook-protocol",
  "nook-shell",
  "nook-test-support",
  "nook-tui",
@@ -796,7 +797,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "jiff",
- "nook-core",
+ "nook-protocol",
  "nook-test-support",
  "rustix",
  "serde_json",
@@ -814,6 +815,7 @@ dependencies = [
  "nix",
  "nook-agent",
  "nook-presets",
+ "nook-protocol",
  "nook-shell",
  "nook-test-reader",
  "nook-test-support",
@@ -827,12 +829,10 @@ dependencies = [
  "sha2",
  "strum",
  "tempfile",
- "thiserror",
  "tokio",
  "toml",
  "tracing",
  "tracing-subscriber",
- "unicode-normalization",
 ]
 
 [[package]]
@@ -843,6 +843,24 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+]
+
+[[package]]
+name = "nook-protocol"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "glob",
+ "nook-agent",
+ "nook-presets",
+ "nook-shell",
+ "nook-test-support",
+ "proptest",
+ "serde",
+ "serde_json",
+ "strum",
+ "thiserror",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -886,6 +904,7 @@ dependencies = [
  "base64",
  "nook-client",
  "nook-core",
+ "nook-protocol",
  "nook-test-support",
  "proptest",
  "ratatui",

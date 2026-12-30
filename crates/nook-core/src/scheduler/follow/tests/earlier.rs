@@ -4,15 +4,16 @@
 
 use std::iter::empty;
 
+use nook_protocol::event::Event;
+use tokio::time::timeout;
+
 use super::start::{EVERY_WAY, changed, start};
 use super::*;
 use crate::cause::ActionKind;
-use crate::event::Event;
 use crate::fix::{Fault, with_added};
 use crate::prompt::LONGEST_TEXT;
 use crate::room::tests::Fake;
 use crate::scheduler::old_git::tests::{TOO_OLD, put_old_git};
-use tokio::time::timeout;
 
 const MORE: &str = "echo more > added";
 

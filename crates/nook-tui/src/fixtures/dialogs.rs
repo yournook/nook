@@ -1,9 +1,9 @@
 //! Every dialog in every way it can be: with and without what it asked for, refused,
 //! and with a text of the user.
 
-use nook_core::issue::OpenIssues;
-use nook_core::pull_request::ReviewVerdict;
-use nook_core::task::TaskId;
+use nook_protocol::issue::OpenIssues;
+use nook_protocol::pull_request::ReviewVerdict;
+use nook_protocol::task::TaskId;
 
 use super::*;
 use crate::app::App;

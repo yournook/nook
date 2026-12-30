@@ -7,6 +7,7 @@ use super::connection::alone;
 use super::{InDatabase as _, has_schema};
 use crate::Error;
 use crate::paths::NookDir;
+use crate::paths::has_database;
 use crate::project::Registry;
 
 /// Fails if this nook cannot read the database of a project. Changes none of them.
@@ -16,7 +17,7 @@ use crate::project::Registry;
 /// Fails if another version of nook made a database, and if one or the registry cannot be read.
 pub fn ensure_readable(nook: &NookDir) -> Result<(), Error> {
     for project in Registry::load(nook)?.projects() {
-        if !nook.has_database(&project.name)? {
+        if !has_database(nook, &project.name)? {
             continue;
         }
         let path = nook.database(&project.name);

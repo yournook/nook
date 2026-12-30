@@ -1,8 +1,8 @@
 //! What the pictures of the design show.
 
-use nook_core::config::OnFail;
-use nook_core::event::{SignalKind, Subject};
-use nook_core::task::{Task, TaskState};
+use nook_protocol::config::OnFail;
+use nook_protocol::event::{SignalKind, Subject};
+use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::reader::{Results, Source};

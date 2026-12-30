@@ -4,12 +4,13 @@
 //! The merge is made before the task runs again, because it can find a conflict. Then no run
 //! starts, and the agent of the task can solve it with a fix.
 
+use nook_protocol::event::Event;
+
 use super::Scheduler;
 use super::run_again::{Again, Runs};
 use crate::Error;
 use crate::config::load_project;
 use crate::earlier::{self, Merged};
-use crate::event::Event;
 use crate::project::ProjectName;
 use crate::recheck;
 use crate::start::{Start, Starts};

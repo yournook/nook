@@ -3,6 +3,7 @@ use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::PathBuf;
 
+use nook_protocol::event::{CopiedFile, WorktreePrepared};
 use nook_test_support::{TempHome, TestRepo};
 
 use super::{
@@ -10,7 +11,6 @@ use super::{
     is_detached, is_listed, is_locked, is_on_another_branch, remove_worktree,
 };
 use crate::Error;
-use crate::event::{CopiedFile, WorktreePrepared};
 use crate::prepared::{file_hash, unchanged};
 use crate::task::samples::task;
 use crate::task::{Task, TaskState};

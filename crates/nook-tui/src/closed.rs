@@ -1,10 +1,8 @@
 //! The list of the closed tasks, as a dialog over the board.
 
 use nook_client::clock::Now;
-use nook_core::task::{Task, TaskId};
 use nook_core::ui_settings::{KeyAction, Window};
-use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::Rect;
+use nook_protocol::task::{Task, TaskId};
 
 use crate::action::Action;
 use crate::app::{App, Bottom};
@@ -16,6 +14,9 @@ use crate::project_group::Card;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 use crate::view::{project_width, widths};
+
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
 
 /// The list, while it is open. The details of a task can be open over it.
 #[derive(Debug, Default)]

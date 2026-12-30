@@ -8,28 +8,28 @@ use nook_client::clock::Now;
 use nook_client::text::{
     MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, left_command, made_rule, one_line, quiet,
 };
-use nook_core::cause::{CauseKind, Place};
-use nook_core::commits::TaskCommit;
-use nook_core::config::OnFail;
-use nook_core::event::{
+use nook_core::ui_settings::Keys;
+use nook_protocol::cause::{CauseKind, Place};
+use nook_protocol::commits::TaskCommit;
+use nook_protocol::config::OnFail;
+use nook_protocol::event::{
     AgentNote, CheckOutcome, DiffSummary, MadeEntry, PullRequest, RefChange, Risk, Signal, Subject,
     Verdict,
 };
-use nook_core::event::{NoteIssue, WaitsFor};
-use nook_core::issue::Issue;
-use nook_core::issue::known::IssueRef;
-use nook_core::limit;
-use nook_core::note::NOTE_LEFT;
-use nook_core::project::ProjectName;
-use nook_core::pull_request::{
+use nook_protocol::event::{NoteIssue, WaitsFor};
+use nook_protocol::issue::Issue;
+use nook_protocol::issue::known::IssueRef;
+use nook_protocol::limit;
+use nook_protocol::note::NOTE_LEFT;
+use nook_protocol::project::ProjectName;
+use nook_protocol::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
     PullRequestStatus, PullRequestUnreachable, Readiness, ReviewVerdict, reviews_said,
 };
-use nook_core::status::{
+use nook_protocol::status::{
     CheckReport, LeftRunning, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState,
 };
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::ui_settings::Keys;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::asked;
 use crate::by_hand::{NEXT, note};

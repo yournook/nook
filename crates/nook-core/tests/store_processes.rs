@@ -12,11 +12,11 @@ use std::process::{Command, Stdio};
 use std::thread;
 
 use nook_core::Error;
-use nook_core::event::TaskCreated;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::transition::Trigger;
+use nook_protocol::event::TaskCreated;
 use nook_test_support::TempHome;
 use rusqlite::Connection;
 use rustix::fs::{FlockOperation, fcntl_lock};

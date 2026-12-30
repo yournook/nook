@@ -6,14 +6,15 @@
 
 use std::ops::Range;
 
-use nook_core::text::plain;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::layout::Rect;
-use unicode_segmentation::UnicodeSegmentation;
+use nook_protocol::text::plain;
 
 use crate::canvas::Canvas;
 use crate::text::{break_between_words, width};
 use crate::theme::{Hue, Theme};
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+use unicode_segmentation::UnicodeSegmentation;
 
 /// What a tab looks like in a field.
 const TAB: &str = "    ";

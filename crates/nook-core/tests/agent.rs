@@ -10,10 +10,6 @@ use nook_core::activity::Watch;
 use nook_core::agent::{self, AgentRun, Ran, Ready};
 use nook_core::config::{self, Failure, Kind, Sandbox};
 use nook_core::environment::Environment;
-use nook_core::event::{
-    AgentExtended, AgentNote, AgentUnheard, Event, RefChange, RefsChanged, StateChanged,
-    TaskCreated,
-};
 use nook_core::next_start::StartReason;
 use nook_core::note::FORM;
 use nook_core::operation::{Hooks, Message, RefWatch, Said};
@@ -24,6 +20,10 @@ use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::usage::LimitKind;
+use nook_protocol::event::{
+    AgentExtended, AgentNote, AgentUnheard, Event, RefChange, RefsChanged, StateChanged,
+    TaskCreated,
+};
 use nook_test_support::{
     AgentScript, FakeAgent, OTHER_AGENT, Step, TempHome, TestRepo, kill_process_group,
     live_processes_in_group, waiter, write_executable,

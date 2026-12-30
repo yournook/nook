@@ -24,6 +24,7 @@ path = "tests/mutants.rs"
 [dependencies]
 nook-client.workspace = true
 nook-core.workspace = true
+nook-protocol.workspace = true
 nook-tui.workspace = true
 clap.workspace = true
 anyhow.workspace = true

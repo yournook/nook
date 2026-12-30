@@ -28,6 +28,7 @@ mod refs_read;
 mod stop;
 mod timeline;
 
+use crate::paths::has_database;
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{DirBuilder, OpenOptions};
 use std::io;
@@ -46,14 +47,9 @@ use tokio::sync::watch;
 use self::connection::{SharedConnection, alone};
 pub use self::readable::ensure_readable;
 use crate::Error;
-use crate::dependency::{self, Blocker};
 use crate::error::describe;
-use crate::event::{
-    BlockersChanged, Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis,
-};
 use crate::hold::{self, Hold, Limits};
 use crate::paths::NookDir;
-use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
 use crate::pull_request::PullRequestStatus;
@@ -63,6 +59,11 @@ use crate::stop::{Stop, lets_start};
 use crate::task::fold::{fold, fold_unarranged};
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
+use nook_protocol::dependency::{self, Blocker};
+use nook_protocol::event::{
+    BlockersChanged, Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis,
+};
+use nook_protocol::pattern::PathPattern;
 
 /// How long to wait for another connection to release the database.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -134,7 +135,7 @@ impl Stores {
     /// because the project is a link to a disk that is away, and if SQLite fails. Also fails if
     /// another version of nook or another program made the database.
     pub fn open(&self, project: &ProjectName) -> Result<EventStore, Error> {
-        if self.nook.has_database(project)? {
+        if has_database(&self.nook, project)? {
             return self.open_file(project);
         }
         let store = self.empty(project)?;
@@ -146,7 +147,7 @@ impl Stores {
     /// Like [`open`](Self::open), for an [attempt](EventStore::attempt) that is not recorded. If
     /// there is no database, everything that is written goes with the store.
     pub(crate) fn open_to_check(&self, project: &ProjectName) -> Result<EventStore, Error> {
-        if self.nook.has_database(project)? {
+        if has_database(&self.nook, project)? {
             self.open_file(project)
         } else {
             self.empty(project)
@@ -179,7 +180,7 @@ impl Stores {
     ///
     /// Fails as [`open`](Self::open) does, and if the directory or file cannot be created.
     pub fn create(&self, project: &ProjectName) -> Result<EventStore, Error> {
-        if !self.nook.has_database(project)? {
+        if !has_database(&self.nook, project)? {
             self.create_file(project)?;
         }
         self.open_file(project)
@@ -1008,7 +1009,7 @@ impl EventStore {
     /// Returns [`Error::EventStore`] if SQLite fails. Also fails if a stored event
     /// cannot be read.
     pub fn events(&self, id: TaskId) -> Result<Vec<RecordedEvent>, Error> {
-        read_events(&self.conn, &self.path, EVENTS_OF_TASK, [id])
+        read_events(&self.conn, &self.path, EVENTS_OF_TASK, [id.get()])
     }
 
     /// At most `limit` events of the project that come after the event `seq`,
@@ -1202,7 +1203,7 @@ fn insert(tx: &Transaction<'_>, id: TaskId, event: Event) -> rusqlite::Result<Re
     let seq = tx.query_row(
         "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, ?2, ?3, ?4) \
          RETURNING seq",
-        params![id, kind, data, recorded_at],
+        params![id.get(), kind, data, recorded_at],
         |row| row.get(0),
     )?;
     Ok(RecordedEvent {
@@ -1273,7 +1274,7 @@ fn each_event(
         .query_map(params, |row| {
             Ok(StoredEvent {
                 seq: row.get(0)?,
-                task: row.get(1)?,
+                task: task_id(row, 1)?,
                 kind: row.get(2)?,
                 data: row.get(3)?,
                 recorded_at: row.get(4)?,
@@ -1341,6 +1342,11 @@ fn start_again(database: &Path) -> String {
          directory {}; the branches and the pull requests of the tasks stay",
         dir.display()
     )
+}
+
+/// The ID of a task in the `column` of `row`.
+fn task_id(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<TaskId> {
+    TaskId::new(row.get(column)?).ok_or(rusqlite::Error::IntegralValueOutOfRange(column, 0))
 }
 
 #[cfg(test)]

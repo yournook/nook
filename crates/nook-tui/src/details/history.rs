@@ -8,7 +8,7 @@ use std::mem;
 
 use nook_client::clock::Now;
 use nook_client::history::{Part, Room, of_task};
-use nook_core::timeline::Timeline;
+use nook_protocol::timeline::Timeline;
 
 use super::{Details, Item, ItemId, Section, Show, TextState, Tone};
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};

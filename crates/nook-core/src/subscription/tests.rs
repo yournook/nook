@@ -1,29 +1,26 @@
-use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::time::{Duration, UNIX_EPOCH};
-use strum::VariantArray as _;
 
-use nook_test_support::TempHome;
-use proptest::prelude::*;
-use proptest::sample::select;
-
-use super::{LiveTasks, Slots};
-use crate::activity::Activity;
-use crate::event::{
+use nook_protocol::event::{
     AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, CommitRecorded, Decider,
     Decision, DiffSummary, Event, FileChange, OtherTask, PullRequest, PushFailed, Retry,
     StateChanged, TaskCreated, Verdict, WaitsFor,
 };
-use crate::hold::Hold;
+use nook_test_support::TempHome;
+use proptest::prelude::*;
+use proptest::sample::select;
+use strum::VariantArray as _;
+
+use super::LiveTasks;
+use crate::activity::Activity;
 use crate::paths::NookDir;
-use crate::protocol::{Response, Snapshot, TaskActivity, TaskNotClosed};
+use crate::protocol::{Response, TaskActivity};
 use crate::pull_request::{
     Mergeability, PullRequestState, PullRequestStatus, PullRequestUnreachable, Rules,
 };
 use crate::queue::{Priority, Reschedule};
-use crate::stop::{Stop, StoppedBy};
 use crate::store::EventStore;
-use crate::task::{NotClosed, Task, TaskId, TaskState, samples};
+use crate::task::{Task, TaskId, TaskState};
 
 /// What the store is asked to do. A task is named by its position among
 /// the tasks, so that every operation makes sense after the ones before.
@@ -700,98 +697,4 @@ fn an_activity_holds_until_the_task_or_its_check_goes_on() {
     };
     assert_eq!(after(end), (false, false));
     assert_eq!(after(to(TaskState::Failed)), (false, false));
-}
-
-#[test]
-fn slots_are_replaced_and_other_messages_are_ignored() {
-    let mut live = LiveTasks::default();
-    assert_eq!(live.slots(), None);
-    let slots = |used| Slots {
-        max_parallel: std::num::NonZeroUsize::new(2),
-        used,
-    };
-
-    live.apply(Response::Slots(slots(1)));
-    live.apply(Response::Slots(slots(2)));
-    live.apply(Response::Pong);
-
-    assert_eq!(live.slots(), Some(slots(2)));
-    assert_eq!(live.tasks().count(), 0);
-}
-
-/// The daemon says that this is over only with its next round.
-#[test]
-fn a_task_that_went_on_is_not_one_that_cannot_be_closed() {
-    let mut live = LiveTasks::default();
-    let task = |state_event| Task {
-        state_event,
-        ..samples::task(TaskState::Passed)
-    };
-    let why = "a lock".to_owned();
-    let not_closed = TaskNotClosed {
-        task: task(7).id,
-        state_event: 7,
-        why: Some(why.clone()),
-        by_merge: false,
-    };
-    let tasks = vec![not_closed];
-    live.apply(Response::TasksNotClosed { tasks });
-    let mut told = |task: Task| {
-        let tasks = vec![task];
-        live.apply(Response::Snapshot(Snapshot { seq: 1, tasks }));
-        live.tasks().next().unwrap().not_closed.clone()
-    };
-    assert_eq!(told(task(7)), Some(NotClosed::Fails(why)));
-    assert_eq!(told(task(8)), None);
-}
-
-#[test]
-fn a_queued_task_has_what_holds_back_all_of_them_as_the_daemon_said_last() {
-    let pending = |id, state, talks| Task {
-        id: TaskId::new(id).unwrap(),
-        talks,
-        ..samples::task(state)
-    };
-    let mut live = LiveTasks::default();
-    live.apply(Response::Snapshot(Snapshot {
-        seq: 1,
-        tasks: vec![
-            pending(1, TaskState::Queued, false),
-            pending(2, TaskState::Waiting, false),
-            // A conversation needs no slot.
-            pending(3, TaskState::Queued, true),
-        ],
-    }));
-    let mut holds = |message| {
-        live.apply(message);
-        let holds = live.tasks().map(|task| task.queue_hold.as_deref().cloned());
-        let [first, waits, talks] = holds.collect::<Vec<_>>().try_into().unwrap();
-        assert_eq!((waits, talks), (None, None));
-        first
-    };
-    let slots = |max_parallel, used| {
-        Response::Slots(Slots {
-            max_parallel: NonZeroUsize::new(max_parallel),
-            used,
-        })
-    };
-    let full = Hold::Slots {
-        limit: NonZeroUsize::new(2).unwrap(),
-    };
-    let stop = Stop {
-        by: StoppedBy::User,
-        reason: None,
-        at: UNIX_EPOCH,
-    };
-
-    assert_eq!(holds(Response::Pong), None);
-    assert_eq!(holds(slots(2, 1)), None);
-    assert_eq!(holds(slots(2, 2)), Some(full.clone()));
-    // The limit can be lowered while they run.
-    assert_eq!(holds(slots(2, 3)), Some(full.clone()));
-    let stopped = Response::ProjectStop { stop: Some(stop) };
-    assert_eq!(holds(stopped), Some(Hold::Stopped));
-    assert_eq!(holds(Response::ProjectStop { stop: None }), Some(full));
-    // The settings cannot be read, so nobody knows how many there are.
-    assert_eq!(holds(slots(0, 3)), None);
 }

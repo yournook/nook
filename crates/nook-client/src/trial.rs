@@ -1,7 +1,7 @@
 //! What the clients say about a trial of the gates of a project.
 
-use nook_core::event::LeftProcess;
-use nook_core::protocol::EndedStep;
+use nook_protocol::event::LeftProcess;
+use nook_protocol::protocol::EndedStep;
 
 use crate::text::{lines, one_line};
 

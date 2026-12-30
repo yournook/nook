@@ -1,19 +1,20 @@
 //! A task whose agent stopped at a usage limit, and that Nook resumes once that is over: on the
 //! board, in the details, and in the dialogs of a person who wants something else.
 
-use nook_core::event::StartFailed;
-use nook_core::next_start::StartReason;
-use nook_core::prompt::Expected;
-use nook_core::protocol::{Request, Response};
-use nook_core::task::{Task, TaskState};
-use nook_core::usage::LimitKind;
-use ratatui::crossterm::event::KeyCode;
+use nook_protocol::event::StartFailed;
+use nook_protocol::next_start::StartReason;
+use nook_protocol::prompt::Expected;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::task::{Task, TaskState};
+use nook_protocol::usage::LimitKind;
 
 use super::*;
 use crate::app::{App, Bottom};
 use crate::fixtures::answers::Asked;
 use crate::fixtures::by_hand::with_new_commits;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::KeyCode;
 
 /// The task 1, whose agent stopped a minute ago at a limit that ends in this long, if it said so.
 /// `plan` is what comes after that, as it is stored.

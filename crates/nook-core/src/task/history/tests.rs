@@ -1,6 +1,12 @@
 use std::path::PathBuf;
 
 use nook_agent::{Adapter, Kind, Sandbox};
+use nook_protocol::event::{
+    AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
+    CopiedFile, Decider, Decision, Event, OperationRefused, ProcessGroupStarted, PromptAdded,
+    PullRequest, Rescheduled, Retry, SessionReported, StateChanged, TaskCreated, Unused, Verdict,
+    WorktreeCreated, WorktreePrepared,
+};
 use nook_shell::{Rule, Rules};
 
 use super::{History, OperationsSource, Readiness};
@@ -11,12 +17,6 @@ use crate::config::Agent;
 use crate::config::event::samples::sample_config;
 use crate::earlier::event::samples::{sample_built_on, sample_conflict};
 use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
-use crate::event::{
-    AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
-    CopiedFile, Decider, Decision, Event, OperationRefused, ProcessGroupStarted, PromptAdded,
-    PullRequest, Rescheduled, Retry, SessionReported, StateChanged, TaskCreated, Unused, Verdict,
-    WorktreeCreated, WorktreePrepared,
-};
 use crate::fix::Fault;
 use crate::limit_wait::LimitStep;
 use crate::note::event::samples::sample_note;

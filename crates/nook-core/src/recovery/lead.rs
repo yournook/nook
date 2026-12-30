@@ -3,10 +3,11 @@
 //! They are stopped together with the steps of the tasks. The conversation stays, and the next talk goes
 //! on in it.
 
+use nook_protocol::event::ProcessGroupStarted;
+
 use super::boot_id;
 use super::groups::{self, Group};
 use crate::error::describe;
-use crate::event::ProcessGroupStarted;
 use crate::lead::Record;
 use crate::paths::NookDir;
 use crate::project::{ProjectName, Registry};

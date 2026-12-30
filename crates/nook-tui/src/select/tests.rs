@@ -2,10 +2,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use nook_core::task::TaskState;
-use ratatui::crossterm::event::{Event, KeyCode, MouseButton, MouseEventKind};
-use ratatui::style::Modifier;
-use unicode_segmentation::UnicodeSegmentation;
+use nook_protocol::task::TaskState;
 
 use crate::app::{App, Bottom};
 use crate::fixtures::*;
@@ -15,6 +12,10 @@ use crate::select::Place;
 use crate::session::Command;
 use crate::text::width;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{Event, KeyCode, MouseButton, MouseEventKind};
+use ratatui::style::Modifier;
+use unicode_segmentation::UnicodeSegmentation;
 
 const SIZE: (u16, u16) = (132, 40);
 const LEFT: MouseButton = MouseButton::Left;

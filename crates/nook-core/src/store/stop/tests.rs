@@ -1,4 +1,5 @@
-use crate::event::CheckStarted;
+use nook_protocol::event::CheckStarted;
+
 use crate::queue::Reschedule;
 use crate::stop::StoppedBy::{Nook, User};
 use crate::store::fixture::{Fixture, change, created};
@@ -7,8 +8,8 @@ use crate::task::TaskState::{
     self, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying, Waiting,
 };
 
-fn in_state(state: TaskState, branch: &str) -> crate::event::TaskCreated {
-    crate::event::TaskCreated {
+fn in_state(state: TaskState, branch: &str) -> nook_protocol::event::TaskCreated {
+    nook_protocol::event::TaskCreated {
         state,
         ..created(branch)
     }

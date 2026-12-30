@@ -33,6 +33,8 @@ use tokio::time::sleep;
 use crate::Error;
 use crate::private;
 
+pub use nook_protocol::task_log::*;
+
 /// The largest size of one log file, in bytes.
 pub(crate) const LIMIT: u64 = 64 * 1024 * 1024;
 
@@ -52,26 +54,8 @@ const EARLIER_CUT: &str =
 /// the line that says so.
 pub const SETTLED: u64 = EARLIER_LIMIT - EARLIER_CUT.len() as u64;
 
-/// What a line has in it if it reports a failure.
-const FAILURES: [&[u8]; 3] = [b"FAILED", b"panicked", b"MISSED"];
-
-/// Whether `line` of a log looks like the report of a failure.
-#[must_use]
-pub fn reports_failure(line: &[u8]) -> bool {
-    let has = |word: &[u8]| line.windows(word.len()).any(|part| part == word);
-    let is_error = line
-        .get(..5)
-        .is_some_and(|start| start.eq_ignore_ascii_case(b"error"));
-    is_error || FAILURES.into_iter().any(has)
-}
-
 /// How often the log files of a running process are trimmed.
 const TRIM_INTERVAL: Duration = Duration::from_millis(100);
-
-/// The name of the logs of the `number`th check, from 1, within its run.
-pub(crate) fn check_step(number: usize) -> String {
-    format!("check-{number}")
-}
 
 /// The directory of the logs of run `run`, from 1, of a task whose log directory
 /// is `logs`: `logs` itself for the first run, and `run-<run>` in it for a later
@@ -115,40 +99,6 @@ pub(crate) fn pass_step(pass: u32, step: &str) -> String {
     }
 }
 
-/// A step of a task, which has logs of its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Step {
-    Setup,
-    Agent,
-    /// The check at this position, from 1.
-    Check(usize),
-    Teardown,
-}
-
-impl Step {
-    /// The name of the logs of the step.
-    pub(crate) fn id(self) -> String {
-        match self {
-            Self::Setup => "setup".to_owned(),
-            Self::Agent => "agent".to_owned(),
-            Self::Check(number) => check_step(number),
-            Self::Teardown => "teardown".to_owned(),
-        }
-    }
-}
-
-/// The log files of one step.
-#[derive(Debug)]
-pub(crate) struct LogFiles {
-    pub(crate) step: Step,
-    pub(crate) stdout: PathBuf,
-    pub(crate) stderr: PathBuf,
-}
-
-fn stream(logs: &Path, name: &str, stream: &str) -> PathBuf {
-    logs.join(format!("{name}.{stream}"))
-}
-
 /// The file with the standard output of the agent in `logs`, the directory of one run.
 pub(crate) fn agent_stdout(logs: &Path) -> PathBuf {
     stream(logs, &Step::Agent.id(), "stdout")
@@ -157,15 +107,6 @@ pub(crate) fn agent_stdout(logs: &Path) -> PathBuf {
 /// The file with its standard error, which stays empty if it runs on a terminal.
 pub(crate) fn agent_stderr(logs: &Path) -> PathBuf {
     stream(logs, &Step::Agent.id(), "stderr")
-}
-
-/// The logs of `step` in `logs`, the directory of one run.
-fn log_of(logs: &Path, step: Step) -> LogFiles {
-    LogFiles {
-        step,
-        stdout: stream(logs, &step.id(), "stdout"),
-        stderr: stream(logs, &step.id(), "stderr"),
-    }
 }
 
 /// The logs of the step with the ID `id`, as [`step_id`] and [`pass_step`] make it, whether they
@@ -191,23 +132,6 @@ pub(crate) fn with_id(logs: &Path, id: &str) -> Option<LogFiles> {
     // A number can be written in more than one way, but only one of them is the ID.
     (step_id(run, &pass_step(pass, &step.id())) == id)
         .then(|| log_of(&pass_dir(&run_dir(logs, run), pass), step))
-}
-
-/// The logs that exist in `logs`, the directory of one run, in the order the
-/// steps run.
-pub(crate) fn existing(logs: &Path) -> Vec<LogFiles> {
-    let log_of = |step| log_of(logs, step);
-    // One that cannot be looked up cannot be read either.
-    let is_there = |log: &LogFiles| log.stdout.try_exists().unwrap_or(false);
-    let before_checks = [Step::Setup, Step::Agent]
-        .map(log_of)
-        .into_iter()
-        .filter(is_there);
-    let checks = (1..)
-        .map(|number| log_of(Step::Check(number)))
-        .take_while(is_there);
-    let teardown = Some(log_of(Step::Teardown)).filter(is_there);
-    before_checks.chain(checks).chain(teardown).collect()
 }
 
 /// Deletes the log directory `logs` of a task and returns whether there was one.

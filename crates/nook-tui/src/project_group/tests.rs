@@ -1,9 +1,8 @@
 use std::time::Duration;
 
-use nook_core::protocol::{Response, Snapshot};
-use nook_core::stop::{Stop, StoppedBy};
-use nook_core::task::{Task, TaskState};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
+use nook_protocol::protocol::{Response, Snapshot};
+use nook_protocol::stop::{Stop, StoppedBy};
+use nook_protocol::task::{Task, TaskState};
 
 use super::Entry;
 use crate::app::{App, Bottom, Link, Update};
@@ -16,6 +15,7 @@ use crate::theme::Scheme;
 use crate::ui::Does;
 
 use TaskState::{Cleaned, Dropped, Failed, NeedsReview, Passed, Queued, Running};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
 
 fn tasks(states: &[(u64, TaskState)]) -> Vec<Task> {
     let make = |&(number, state)| task(number, state, "why", 60);
@@ -234,7 +234,7 @@ fn the_board_of_a_group_has_the_tasks_of_all_its_projects_and_keeps_apart_equal_
 #[test]
 fn the_limit_of_a_group_is_only_said_if_that_of_each_project_is_known() {
     let mut app = all_in_shop(&[("api", tasks(&[(1, Running)])), ("web", Vec::new())]);
-    let unknown = nook_core::subscription::Slots {
+    let unknown = nook_protocol::subscription::Slots {
         max_parallel: None,
         used: 0,
     };

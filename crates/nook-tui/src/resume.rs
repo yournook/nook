@@ -5,8 +5,8 @@
 //! the one of a retry if the task can only be retried.
 
 use nook_client::text::one_line;
-use nook_core::status::{IfResumed, TaskDetails};
-use nook_core::task::Task;
+use nook_protocol::status::{IfResumed, TaskDetails};
+use nook_protocol::task::Task;
 
 use crate::action::Action;
 use crate::app::App;

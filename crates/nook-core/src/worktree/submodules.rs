@@ -1,16 +1,16 @@
 //! Whether the commits in the submodules of a worktree can be found again once it is gone.
 //!
 //! The repository of a submodule is in the Git directory of the worktree, or in the submodule
-//! itself, and goes with the worktree. So each commit in it that has a name must be somewhere
-//! else: on a remote, as far as a remote-tracking branch says, or in a submodule of the repository
-//! itself. Or the setup [brought it in](crate::event::WorktreePrepared::in_submodules) before any
-//! agent, or one that leads to it. In a shallow clone, often no remote-tracking branch does. What
-//! the repository names for a submodule proves nothing, also not at the start of the task, because
-//! that can be the work of another agent. A name is a branch, a tag, a stash or any other ref, what
-//! is checked out, each entry of a reflog, and what Git [notes](super::commits) besides. If nobody
-//! can tell, the worktree stays. So does one with a repository that needs the objects of another one
-//! that goes, because the teardown could delete those: a commit that somebody makes meanwhile could
-//! then not be pushed anymore.
+//! itself, and goes with the worktree. So each commit in it that has a name must be somewhere else:
+//! on a remote, as far as a remote-tracking branch says, or in a submodule of the repository
+//! itself. Or the setup [brought it in](nook_protocol::event::WorktreePrepared::in_submodules)
+//! before any agent, or one that leads to it. In a shallow clone, often no remote-tracking branch
+//! does. What the repository names for a submodule proves nothing, also not at the start of the
+//! task, because that can be the work of another agent. A name is a branch, a tag, a stash or any
+//! other ref, what is checked out, each entry of a reflog, and what Git [notes](super::commits)
+//! besides. If nobody can tell, the worktree stays. So does one with a repository that needs the
+//! objects of another one that goes, because the teardown could delete those: a commit that
+//! somebody makes meanwhile could then not be pushed anymore.
 //!
 //! What Git [put aside](commits::put_aside) in the worktree itself is nowhere else either, so the
 //! same check looks at that.
@@ -81,11 +81,11 @@ fn quoted(path: &Path) -> String {
 
 /// Fails if removing the worktree of `git` could lose what Git put aside in it, a commit in a
 /// submodule, or something that is staged in one that is no longer in its place. Also fails if one
-/// needs the objects of another repository that goes. `submodules` are the paths of those that are filled in, also in other
-/// submodules. `before` are the commits that the setup
-/// [brought in](crate::event::WorktreePrepared::in_submodules). Nothing in the directory of Nook,
-/// that of `keeper`, counts as somewhere else, because Nook deletes the temporary files and the
-/// worktrees there.
+/// needs the objects of another repository that goes. `submodules` are the paths of those that are
+/// filled in, also in other submodules. `before` are the commits that the setup
+/// [brought in](nook_protocol::event::WorktreePrepared::in_submodules). Nothing in the directory of
+/// Nook, that of `keeper`, counts as somewhere else, because Nook deletes the temporary files and
+/// the worktrees there.
 ///
 /// The error is [`Error::Refused`] unless Git failed in one of the submodules, or a file in there
 /// could not be read. Those can be over in a moment.

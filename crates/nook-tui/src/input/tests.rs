@@ -1,15 +1,16 @@
-use nook_core::task::{Task, TaskState};
-use ratatui::crossterm::event::{
-    Event, KeyCode, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers, MouseButton,
-    MouseEventKind,
-};
+use nook_protocol::config::OnFail;
+use nook_protocol::task::{Task, TaskState};
 
 use crate::app::{App, Bottom};
 use crate::fixtures::*;
 use crate::reader::Source;
 use crate::theme::Scheme;
 use crate::ui::Does;
-use nook_core::config::OnFail;
+
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyEventState, KeyModifiers, MouseButton,
+    MouseEventKind,
+};
 
 fn key(app: &mut App, code: KeyCode, modifiers: KeyModifiers, kind: KeyEventKind) {
     app.event(Event::Key(KeyEvent {

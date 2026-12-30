@@ -7,8 +7,8 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use nook_core::paths::NookDir;
-use nook_core::protocol::Request;
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::Request;
 
 use crate::exchange;
 

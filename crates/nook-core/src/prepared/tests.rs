@@ -2,11 +2,11 @@ use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::PathBuf;
 
+use nook_protocol::event::{CopiedFile, MadeBySetup, SharedLink, WorktreePrepared};
 use nook_test_support::TempHome;
 
 use super::{Comparison, compare, file_hash, set_aside};
 use crate::Error;
-use crate::event::{CopiedFile, MadeBySetup, SharedLink, WorktreePrepared};
 
 /// "Edited" gives up a rule for good, so it needs a comparison that worked.
 #[test]

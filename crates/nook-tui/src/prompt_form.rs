@@ -6,21 +6,22 @@
 
 use nook_client::clock::Now;
 use nook_client::text::{age, at};
-use nook_core::next_start::StartReason;
-use nook_core::project::ProjectName;
-use nook_core::prompt::{Expected, NewPrompt, PromptEdit};
-use nook_core::protocol::Request;
-use nook_core::status::TaskReport;
-use nook_core::task::{Task, TaskId};
-use nook_core::text::plain;
 use nook_core::ui_settings::Keys;
-use ratatui::style::Style;
+use nook_protocol::next_start::StartReason;
+use nook_protocol::project::ProjectName;
+use nook_protocol::prompt::{Expected, NewPrompt, PromptEdit};
+use nook_protocol::protocol::Request;
+use nook_protocol::status::TaskReport;
+use nook_protocol::task::{Task, TaskId};
+use nook_protocol::text::plain;
 
 use crate::action::Action;
 use crate::form::{Form, what_it_waits_for};
 use crate::keys::fill;
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
+
+use ratatui::style::Style;
 
 /// What the dialog for `overview` sends as what the person saw, if there is one for it.
 pub(crate) fn seen(overview: &Task) -> Option<Expected> {

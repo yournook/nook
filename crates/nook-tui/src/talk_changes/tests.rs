@@ -1,6 +1,6 @@
 use std::time::{Duration, UNIX_EPOCH};
 
-use nook_core::changes::{Change, ChangesSoFar, Content, FileSoFar};
+use nook_protocol::changes::{Change, ChangesSoFar, Content, FileSoFar};
 
 use super::{PAUSE, TalkChanges};
 use crate::doc::LineKind;

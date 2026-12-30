@@ -1,7 +1,5 @@
 //! The accounts without a daemon, with a fake agent that signs in and out.
 
-mod opencode;
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -18,10 +16,10 @@ use tokio::time::{advance, pause, resume, timeout};
 
 use super::event::AccountUsed;
 use super::file::Unfinished;
-use super::sign_in::{SignIn, SigningIn};
+use super::sign_in::SigningIn;
 use super::{
-    AccountId, AccountKey, AccountName, AccountReport, Accounts, DEFAULT, Home, Obstacle, Override,
-    Purpose, QUESTION_POLL, Script, Wanted,
+    AccountKey, AccountName, AccountReport, Accounts, Home, Obstacle, Override, Purpose,
+    QUESTION_POLL, Script, Wanted,
 };
 use crate::Error;
 use crate::environment::Environment;
@@ -31,6 +29,8 @@ use crate::resume::Conversation;
 use crate::supervisor::Supervisor;
 use crate::terminal::TerminalSize;
 use crate::usage::{Asker, Finding, Meter};
+
+mod opencode;
 
 const LONG: Duration = Duration::from_secs(30);
 
@@ -216,49 +216,6 @@ fn used(key: AccountKey, account: &str) -> AccountUsed {
     AccountUsed {
         id: key.id.unwrap(),
         name: name(account),
-    }
-}
-
-#[test]
-fn a_name_is_short_and_has_only_what_a_row_can_show() {
-    for good in [
-        "a",
-        "work",
-        "Ümit 2",
-        "me@example.org",
-        "a-b_c.d+e",
-        &"x".repeat(20),
-    ] {
-        assert_eq!(good.parse::<AccountName>().unwrap().as_str(), good);
-    }
-    assert_eq!(name("  work ").as_str(), "work");
-    for (bad, why) in [
-        ("", "it is blank"),
-        ("  ", "it is blank"),
-        (&*"x".repeat(21), "more than 20 characters"),
-        ("a/b", "use only letters"),
-        ("a\nb", "use only letters"),
-        ("a\x1b", "use only letters"),
-        (DEFAULT, "without Nook"),
-    ] {
-        let refused = bad.parse::<AccountName>().unwrap_err();
-        assert!(refused.contains(why), "{refused}");
-    }
-}
-
-#[test]
-fn an_id_has_one_form_because_it_names_a_directory() {
-    let id = AccountId::try_from("00c0ffee".to_owned()).unwrap();
-    assert_eq!(id.to_string(), "00c0ffee");
-    for bad in [
-        "",
-        "c0ffee",
-        "00C0FFEE",
-        "+0c0ffee",
-        "../c0ffe",
-        "000c0ffee",
-    ] {
-        AccountId::try_from(bad.to_owned()).unwrap_err();
     }
 }
 

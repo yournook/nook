@@ -4,13 +4,13 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
+use nook_protocol::event::{CheckOutcome, Event};
 use nook_test_support::{
     TempHome, TestRepo, git, system_path, wait_until_written, write_executable,
 };
 use tokio::time::{advance, pause, resume, timeout};
 
 use super::Scheduler;
-use crate::event::{CheckOutcome, Event};
 use crate::exclusive::Place;
 use crate::paths::NookDir;
 use crate::project::ProjectName;

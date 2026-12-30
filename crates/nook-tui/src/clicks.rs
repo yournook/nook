@@ -6,14 +6,10 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use nook_core::protocol::Request;
-use nook_core::pull_request::ReviewVerdict;
-use nook_core::task::{Task, TaskState};
+use nook_protocol::protocol::Request;
+use nook_protocol::pull_request::ReviewVerdict;
+use nook_protocol::task::{Task, TaskState};
 use nook_test_support::assert_golden;
-use ratatui::buffer::Cell;
-use ratatui::crossterm::event::{Event, MouseButton, MouseEventKind};
-use ratatui::layout::{Position, Rect};
-use ratatui::style::Modifier;
 
 use crate::app::{App, Link};
 use crate::asker::{Ask, Then, Want};
@@ -21,6 +17,11 @@ use crate::fixtures::*;
 use crate::parts::control;
 use crate::project_group::Entry;
 use crate::theme::{Depth, Scheme, Theme};
+
+use ratatui::buffer::Cell;
+use ratatui::crossterm::event::{Event, MouseButton, MouseEventKind};
+use ratatui::layout::{Position, Rect};
+use ratatui::style::Modifier;
 
 /// A narrow list, the list, and the columns with the list of projects beside them.
 const SIZES: [(u16, u16); 3] = [(60, 24), (80, 24), (120, 34)];

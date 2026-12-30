@@ -9,6 +9,7 @@ use std::sync::PoisonError;
 
 use super::Scheduler;
 use crate::error::describe;
+use crate::paths::has_database;
 use crate::project::ProjectName;
 
 impl Scheduler {
@@ -17,7 +18,7 @@ impl Scheduler {
     ///
     /// Only looks: some rounds do so on a thread that may hang and has no Tokio runtime.
     pub(super) fn look_for_database(&self, project: &ProjectName) -> Option<bool> {
-        let found = self.0.nook.has_database(project);
+        let found = has_database(&self.0.nook, project);
         let mut unclear = self
             .0
             .unclear

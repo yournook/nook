@@ -1,10 +1,7 @@
 //! Drawing the rows of a dialog that say when a task starts, and the list of the tasks that
 //! it can wait for.
 
-use nook_core::task::{Task, TaskId};
-use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::Rect;
-use ratatui::style::Style;
+use nook_protocol::task::{Task, TaskId};
 
 use crate::app::App;
 use crate::canvas::Canvas;
@@ -18,6 +15,10 @@ use crate::schedule::{PRIORITIES, state_said};
 use crate::text::fit;
 use crate::theme::{Hue, Theme};
 use crate::ui::{Does, Ui};
+
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
+use ratatui::style::Style;
 
 /// How tall the list is, and how many of its rows are not for tasks.
 const HEIGHT: u16 = 19;

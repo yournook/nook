@@ -4,6 +4,12 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
+use nook_protocol::event::{
+    CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, Event, PushFailed, Retry, Signal,
+    SignalKind, SignalsFound, StateChanged, Subject, Unused, Verdict,
+};
+use nook_protocol::pull_request::closing::samples::left_in_the_queue;
 use nook_test_support::assert_golden;
 use strum::VariantArray as _;
 
@@ -14,17 +20,11 @@ use crate::by_hand::samples::sample_by_hand;
 use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
 use crate::config::OnFail;
-use crate::dependency::{Blocker, BlockerStatus, Holder};
 use crate::earlier::Earlier;
 use crate::earlier::event::samples::sample_conflict as sample_update_conflict;
-use crate::event::{
-    CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, Event, PushFailed, Retry, Signal,
-    SignalKind, SignalsFound, StateChanged, Subject, Unused, Verdict,
-};
 use crate::issue::known::IssueRef;
 use crate::next_start::event::samples::sample_start_failed;
 use crate::protocol::TaskNotClosed;
-use crate::pull_request::closing::samples::left_in_the_queue;
 use crate::pull_request::event::samples::{sample_pull_request, sample_push_failed, sample_status};
 use crate::pull_request::{Mergeability, PullRequestCheckOutcome, PullRequestState};
 use crate::queue::Turn;

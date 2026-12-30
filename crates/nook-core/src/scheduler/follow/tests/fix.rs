@@ -3,10 +3,11 @@
 
 use std::iter::empty;
 
+use nook_protocol::event::{Event, PromptAdded, UpdateConflict, Verdict};
+
 use super::*;
 use crate::Error;
 use crate::earlier::event::samples::sample_conflict;
-use crate::event::{Event, PromptAdded, UpdateConflict, Verdict};
 use crate::fix::{self, Fault, FixPlan, with_added};
 use crate::note::with_form;
 use crate::prompt::LONGEST_TEXT;

@@ -2,9 +2,8 @@
 
 use std::time::Duration;
 
-use nook_core::stop::Stop;
 use nook_core::ui_settings::KeyAction;
-use ratatui::layout::Rect;
+use nook_protocol::stop::Stop;
 
 use crate::agree_view;
 use crate::app::{App, Link};
@@ -14,6 +13,8 @@ use crate::space::Space;
 use crate::text::{fit, width};
 use crate::theme::Hue;
 use crate::ui::{Area, Ui};
+
+use ratatui::layout::Rect;
 
 /// What the row is about.
 enum Notice<'a> {

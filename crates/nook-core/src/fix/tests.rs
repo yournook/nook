@@ -1,6 +1,6 @@
 use nook_test_support::TempHome;
 
-use super::{CUT, End, Fault, FixPlan, LONGEST_FIX, Said, are_the_same, last_lines, with_added};
+use super::{CUT, End, Fault, LONGEST_FIX, Said, are_the_same, last_lines, with_added};
 use crate::pull_request::Comment;
 
 #[test]
@@ -93,19 +93,4 @@ fn of_the_comments_the_last_ones_fit_and_the_one_before_is_cut_where_that_shows(
         let none = said.text(room);
         assert!(none.contains("there is no room for them here"), "{none}");
     }
-}
-
-#[test]
-fn what_the_user_adds_comes_last_and_has_a_heading() {
-    let plan = FixPlan {
-        faults: Vec::new(),
-        pull_request: None,
-        prompt: "Fix it.\n".to_owned(),
-        ignored_comments: 0,
-        as_of: 0,
-    };
-    assert_eq!(
-        plan.prompt_with("Say fixed.\n"),
-        "Fix it.\n\n## What the user asks for now\n\nSay fixed."
-    );
 }

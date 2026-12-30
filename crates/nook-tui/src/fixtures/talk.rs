@@ -3,17 +3,18 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use nook_core::changes::{Change, ChangesSoFar, Content, FileSoFar};
-use nook_core::protocol::{Response, SessionOutput};
-use nook_core::task::{TaskId, TaskState};
-use nook_core::terminal::TerminalSize;
-use ratatui::crossterm::event::MouseEventKind;
-use vt100::{Callbacks, Parser};
+use nook_protocol::changes::{Change, ChangesSoFar, Content, FileSoFar};
+use nook_protocol::protocol::{Response, SessionOutput};
+use nook_protocol::task::{TaskId, TaskState};
+use nook_protocol::terminal::TerminalSize;
 
 use super::*;
 use crate::app::App;
 use crate::session::{Command, What};
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::MouseEventKind;
+use vt100::{Callbacks, Parser};
 
 /// Opens the conversation of task `id`, whose agent runs, and has the agent print
 /// `output` on its screen. Forgets what was sent to the session.

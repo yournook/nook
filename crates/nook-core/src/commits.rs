@@ -7,10 +7,10 @@
 
 use std::path::Path;
 
-use serde::{Deserialize, Serialize};
-
 use crate::Error;
 use crate::git::{PATCH_OPTIONS, PATCH_SETTINGS, Printed, git};
+
+pub use nook_protocol::commits::*;
 
 /// The most bytes that are read of a patch, or of the messages of all commits of a task. A
 /// longer patch ends with [`CUT`]. It is 64 MiB.
@@ -18,31 +18,6 @@ const LIMIT: usize = 67_108_864;
 
 /// The end of a patch that is over [`LIMIT`].
 const CUT: &str = "\n[nook: the rest of this patch is not shown]\n";
-
-/// What the first line for a file in a patch begins with.
-pub const FILE_HEADER: &[u8] = b"diff --git ";
-
-/// The name in `a/<name> b/<name>`, which follows [`FILE_HEADER`]. Git puts both in
-/// quotes if one has a special character. They are the same, because a renamed file
-/// is two files here.
-#[must_use]
-pub fn name_in_header(names: &[u8]) -> &[u8] {
-    let first = &names[..names.len() / 2];
-    first
-        .strip_prefix(b"\"a/")
-        .and_then(|name| name.strip_suffix(b"\""))
-        .or_else(|| first.strip_prefix(b"a/"))
-        .unwrap_or(first)
-}
-
-/// A commit on the branch of a task.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TaskCommit {
-    /// The full hash.
-    pub hash: String,
-    /// The whole message.
-    pub message: String,
-}
 
 /// The commits that lead from `base_commit` to `commit`, the oldest first. A
 /// merge counts as one commit, without those that it brought in. `repo` is any

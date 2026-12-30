@@ -1,8 +1,9 @@
 //! The changes to the test files of JavaScript and TypeScript, for each framework.
 
+use nook_protocol::event::SignalKind;
+
 use super::go::{CONDITIONAL, FEWER, REMOVED, Row, SKIPPED, check_rows, ends, first, nothing, put};
 use super::{Change, blocks, found, lines, to_the_end};
-use crate::event::SignalKind;
 
 /// A file of `tests/fixtures/weakening/javascript/`. All of them were written for this test,
 /// in the style of real ones.

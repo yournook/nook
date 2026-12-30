@@ -6,16 +6,15 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
 use nook_client::clock::{Now, TimeZone};
-use nook_core::account::AccountList;
-use nook_core::config::Kind;
-use nook_core::event::Event;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{Response, TaskActivity};
-use nook_core::subscription::LiveTasks;
-use nook_core::task::{NotClosed, Task, TaskId, TaskState};
 use nook_core::ui_settings::{InUse, KeyAction, Keys, Said, Setting, Window};
-use nook_core::usage::Usage;
-use ratatui::layout::Position;
+use nook_protocol::account::AccountList;
+use nook_protocol::config::Kind;
+use nook_protocol::event::Event;
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{Response, TaskActivity};
+use nook_protocol::subscription::LiveTasks;
+use nook_protocol::task::{NotClosed, Task, TaskId, TaskState};
+use nook_protocol::usage::Usage;
 
 use crate::accounts::AccountsDialog;
 use crate::agree::AgreeDialog;
@@ -51,6 +50,8 @@ use crate::theme::{Hue, Theme};
 use crate::then::with_needed;
 use crate::trial;
 use crate::ui::Hits;
+
+use ratatui::layout::Position;
 
 /// The width from which the board has four columns. Below it, there is one
 /// list.

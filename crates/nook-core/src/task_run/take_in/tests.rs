@@ -1,11 +1,11 @@
 //! Tests of what is merged. Whole runs are in `scheduler/follow/tests/take_in.rs` and
 //! `scheduler/take_in_tests.rs`. They protect `docs/task-model.md#the-base-branch-before-the-gates`.
 
+use nook_protocol::event::FileChange;
 use nook_test_support::{FakeGitHub, TempHome, TestRepo, write_executable};
 
 use super::*;
 use crate::earlier::event::{Taken, UpdateConflict};
-use crate::event::FileChange;
 use crate::logging::logged;
 
 fn changes(files: &[&str]) -> DiffSummary {

@@ -5,6 +5,7 @@ use std::os::unix::fs::symlink;
 use std::sync::Arc;
 use std::time::Duration;
 
+use nook_protocol::event::TaskCreated;
 use nook_test_support::{
     TempHome, TestRepo, system_path, wait_until, wait_until_exists, wait_until_written,
 };
@@ -15,7 +16,6 @@ use crate::branch::BranchName;
 use crate::changes;
 use crate::check::with_daemon::MOMENT;
 use crate::engine::Engine;
-use crate::event::TaskCreated;
 use crate::interruption::Interruption;
 use crate::logging::logged;
 use crate::paths::NookDir;

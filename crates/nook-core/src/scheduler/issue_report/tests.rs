@@ -6,19 +6,20 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 use std::{fs, slice};
 
+use nook_protocol::event::{
+    PullRequest, PushFailed, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated,
+};
 use nook_test_support::{FakeGitHub, TempHome, TestRepo, wait_until};
 use tokio::task::{JoinSet, spawn_blocking};
 
 use super::{Memory, Names, Pace, without_reasons};
 use crate::activity::Session;
 use crate::changes;
-use crate::event::{
-    PullRequest, PushFailed, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated,
-};
 use crate::github::GitHub;
 use crate::interruption::Interruption;
 use crate::issue::Issue;
 use crate::issue::report::{IssueReport, Label};
+use crate::paths;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::scheduler::fixture::{leaves_alone, while_disk_is_away};
@@ -1338,7 +1339,10 @@ fn nothing_is_written_for_a_project_whose_disk_is_away() {
     let scheduler = &fixture.scheduler;
     leaves_alone(&nook, &project(), || {
         let jobs = scheduler.issues_to_write(&mut Memory::default());
-        assert_eq!(jobs.is_empty(), nook.has_database(&project()).is_err());
+        assert_eq!(
+            jobs.is_empty(),
+            paths::has_database(&nook, &project()).is_err()
+        );
     });
 
     let key = (project(), id, 7);

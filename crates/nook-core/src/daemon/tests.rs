@@ -1,13 +1,12 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-
 use std::time::Duration;
 
+use nook_protocol::event::ProcessGroupStarted;
 use nook_test_support::{TempHome, TestRepo};
 
-use super::{Daemon, LockHolder, SOCKET_PATH_LIMIT, check_socket_path};
+use super::{Daemon, SOCKET_PATH_LIMIT, check_socket_path};
 use crate::Error;
-use crate::event::ProcessGroupStarted;
 use crate::paths::NookDir;
 use crate::recovery::event::Leader;
 use crate::recovery::{boot_id, recover_without_an_answer};
@@ -26,8 +25,8 @@ async fn a_second_daemon_on_the_same_directory_is_refused() {
         Err(Error::DaemonAlreadyRunning { .. })
     ));
     // The one that was refused leaves the process ID of the first in the file.
-    let holder = LockHolder::Daemon(Some(rustix::process::getpid()));
-    assert_eq!(LockHolder::find(&nook).unwrap(), holder);
+    let holder = std::fs::read_to_string(nook.daemon_lock()).unwrap();
+    assert_eq!(holder, format!("{}\n", std::process::id()));
     let lock = std::fs::metadata(nook.daemon_lock()).unwrap();
     assert_eq!(lock.permissions().mode() & 0o777, 0o600);
 

@@ -1,9 +1,9 @@
+use nook_protocol::event::DiffSummary;
 use nook_test_reader::{TestFile, language_of};
 
 use super::super::Facts;
 use super::super::tests::facts;
 use super::detect;
-use crate::event::DiffSummary;
 
 /// The detail of each signal if `a_test.go` has `before` and then `after`, each after the
 /// package clause.

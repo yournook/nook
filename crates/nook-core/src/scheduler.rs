@@ -4,7 +4,7 @@
 //! Running, or Verifying. The rest wait in Queued and start in the order that
 //! [`crate::queue`] says. A conversation takes no slot and waits for none, because the user is
 //! there. A task that needs others waits in Waiting until they are done, see
-//! [`crate::dependency`], and is queued then. The event store is the only record of all
+//! [`nook_protocol::dependency`], and is queued then. The event store is the only record of all
 //! this, so a restarted daemon goes on from it.
 //!
 //! Other limits hold a task back although a slot is free, see [`crate::hold`]. One of them
@@ -34,6 +34,48 @@
 //! The event store can fail for a while, for example on a full disk. The end of
 //! a task and the start of the next one are then tried again until the store
 //! works, and a waiting client keeps waiting.
+
+use std::collections::{HashMap, HashSet};
+use std::panic::resume_unwind;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use nook_protocol::event::StateChanged;
+use tokio::sync::{Notify, watch};
+use tokio::task::{JoinSet, spawn_blocking};
+use tokio::time::sleep;
+
+use crate::Error;
+use crate::account::Accounts;
+use crate::changes;
+use crate::config::LoadedConfig;
+use crate::environment::Environment;
+use crate::error::describe;
+use crate::exclusive::Line;
+use crate::interruption::Interruption;
+use crate::lead::Leads;
+use crate::lock::ProjectLock;
+use crate::operation::Hooks;
+use crate::paths::NookDir;
+use crate::project::{Project, ProjectName, Registry};
+use crate::recovery::record_kept_end;
+use crate::store::{EventStore, Stores};
+use crate::supervisor::Supervisor;
+use crate::task::{Task, TaskId, TaskState};
+use crate::task_dir;
+use crate::task_run::{TaskRun, with_store};
+use crate::terminal::{self, Host, Terminal};
+use crate::transition::Trigger;
+use crate::transition::out_of_sight;
+
+pub use nook_protocol::scheduler::*;
+
+pub(crate) use follow::{INTERVAL as FOLLOW_INTERVAL, Unclosed};
+pub use groups::ProjectsWatcher;
+use pull_request::Pushing;
+pub(crate) use room::Held;
+use room::Short;
+pub(crate) use update::ensure_updatable;
 
 mod account;
 mod agreement;
@@ -67,13 +109,13 @@ mod push;
 mod queue;
 mod recheck;
 mod reclaim;
-mod request;
+pub mod request;
 mod restart;
 mod resume;
 mod retry;
 mod room;
 mod run_again;
-mod run_all;
+pub mod run_all;
 mod session;
 mod share;
 mod status;
@@ -85,47 +127,6 @@ mod timeline;
 mod trial;
 mod unclear;
 mod update;
-
-use std::collections::{HashMap, HashSet};
-use std::panic::resume_unwind;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
-
-use tokio::sync::{Notify, watch};
-use tokio::task::{JoinSet, spawn_blocking};
-use tokio::time::sleep;
-
-use crate::Error;
-use crate::account::Accounts;
-use crate::changes;
-use crate::config::LoadedConfig;
-use crate::environment::Environment;
-use crate::error::describe;
-use crate::event::StateChanged;
-use crate::exclusive::Line;
-use crate::interruption::Interruption;
-use crate::lead::Leads;
-use crate::lock::ProjectLock;
-use crate::operation::Hooks;
-use crate::paths::NookDir;
-use crate::project::{Project, ProjectName, Registry};
-use crate::recovery::record_kept_end;
-use crate::store::{EventStore, Stores};
-use crate::supervisor::Supervisor;
-use crate::task::{Task, TaskId, TaskState};
-use crate::task_dir;
-use crate::task_run::{TaskRun, with_store};
-use crate::terminal::{self, Host, Terminal};
-use crate::transition::Trigger;
-
-pub(crate) use follow::{INTERVAL as FOLLOW_INTERVAL, Unclosed};
-pub use groups::ProjectsWatcher;
-use pull_request::Pushing;
-pub use request::{NewTask, Work};
-pub(crate) use room::Held;
-use room::Short;
-pub use run_all::{Field, Mistake, Needed, PlannedTask, RequestedTask};
-pub(crate) use update::ensure_updatable;
 
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
@@ -738,7 +739,7 @@ impl Scheduler {
             | TaskState::Merged => return Ok(()),
         };
         let logs = crate::task_log::run_dir(&self.0.nook.task_logs(project, id), runs);
-        let change = StateChanged::new(state, trigger, reason)?.out_of_sight(&logs);
+        let change = out_of_sight(StateChanged::new(state, trigger, reason)?, &logs);
         let change = store.end_of_start(id, change, false)?;
         store.change_state(id, change).map(drop)
     }

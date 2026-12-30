@@ -1,4 +1,5 @@
-use crate::event::{Decider, Decision, StateChanged, Verdict};
+use nook_protocol::event::{Decider, Decision, StateChanged, Verdict};
+
 use crate::store::EventStore;
 use crate::store::fixture::{Fixture, change, created, note};
 use crate::task::TaskState;

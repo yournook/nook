@@ -9,14 +9,12 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use nook_client::text::one_line;
-use nook_core::Error;
-use nook_core::init::NookToml;
-use nook_core::project::{DisplayName, Project, ProjectName};
-pub(crate) use nook_core::protocol::{AddedProject as Added, HowAdded as How};
-use nook_core::protocol::{GroupId, GroupName, ProjectGroup};
-use nook_core::stop::Stop;
 use nook_core::ui_settings::KeyAction;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use nook_protocol::Error;
+use nook_protocol::init::NookToml;
+use nook_protocol::project::{DisplayName, Project, ProjectName};
+use nook_protocol::protocol::{GroupId, GroupName, ProjectGroup};
+use nook_protocol::stop::Stop;
 
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, File, Then, Want, Work};
@@ -28,6 +26,10 @@ use crate::machine::Machine;
 use crate::project_group::Entry;
 use crate::space::{Space, Spaces};
 use crate::text::{fit, fold};
+
+pub(crate) use nook_protocol::protocol::{AddedProject as Added, HowAdded as How};
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 /// What a path begins with, which is said where nothing fits.
 pub(crate) const PATH_HINT: &str = "A path begins with / or ~.";

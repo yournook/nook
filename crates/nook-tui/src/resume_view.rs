@@ -3,11 +3,9 @@
 //! The dialog of a resume opens before the daemon has said what is possible. It takes the same
 //! rows before and after that, so that nothing moves while the user types.
 
-use nook_core::account::Override;
-use nook_core::status::IfResumed;
-use nook_core::task::{LimitStop, Task, TaskState};
-use ratatui::layout::Rect;
-use ratatui::style::Style;
+use nook_protocol::account::Override;
+use nook_protocol::status::IfResumed;
+use nook_protocol::task::{LimitStop, Task, TaskState};
 
 use crate::action::Action;
 use crate::app::App;
@@ -19,6 +17,9 @@ use crate::resume::Possible;
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
 use crate::usage::{account_of, still_holds};
+
+use ratatui::layout::Rect;
+use ratatui::style::Style;
 
 /// How many rows the reason has at most why a task can only be retried.
 const REASON_ROWS: usize = 3;

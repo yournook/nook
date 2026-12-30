@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use nook_core::config::{Config, ConfigFile, Settings};
+use nook_core::config::{self, Config, ConfigFile, Settings};
 use nook_test_support::git;
 
 /// The commands that only CI runs.
@@ -48,7 +48,7 @@ fn root() -> PathBuf {
 fn config() -> Config {
     let text = fs::read_to_string(root().join("nook.toml")).expect("there is a nook.toml");
     let settings = Settings::parse(ConfigFile::Project, &text).expect("the nook.toml is valid");
-    Config::merge(Settings::default(), settings)
+    config::merge(Settings::default(), settings)
 }
 
 #[test]

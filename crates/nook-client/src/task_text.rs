@@ -6,10 +6,10 @@ use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 
 use anyhow::Context;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response};
-use nook_core::task::TaskId;
-use nook_core::task_text::{TaskText, TextPiece};
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::task::TaskId;
+use nook_protocol::task_text::{TaskText, TextPiece};
 
 use crate::patience::{NotWanted, Patience};
 use crate::{Connection, Refusal, has_hung_up, unexpected};

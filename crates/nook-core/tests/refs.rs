@@ -9,7 +9,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::environment::Environment;
-use nook_core::event::{Event, RefChange, SignalKind, Subject, Verdict};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::scheduler::{NewTask, Scheduler, Work};
@@ -17,6 +16,7 @@ use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::worktree::{self, Outcome};
+use nook_protocol::event::{Event, RefChange, SignalKind, Subject, Verdict};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, waiter};
 
 const LONG: Duration = Duration::from_secs(60);

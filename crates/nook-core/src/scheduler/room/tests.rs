@@ -5,13 +5,13 @@ use std::path::PathBuf;
 use std::pin::pin;
 use std::sync::Arc;
 
+use nook_protocol::event::WaitsFor;
 use nook_test_support::{system_path, wait_until_exists};
 use tokio::task::{AbortHandle, JoinSet, yield_now};
 use tokio::time::{advance, pause, resume, timeout};
 
 use super::super::fixture::{App, DEADLINE, asked, listed, until};
 use super::*;
-use crate::event::WaitsFor;
 use crate::exclusive;
 use crate::prompt::NewPrompt;
 use crate::protocol::{NoRoom, Request, Response, Snapshot};

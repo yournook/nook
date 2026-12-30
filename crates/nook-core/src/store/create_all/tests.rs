@@ -1,4 +1,5 @@
-use crate::event::{Event, TaskCreated};
+use nook_protocol::event::{Event, TaskCreated};
+
 use crate::store::fixture::{Fixture, created};
 use crate::task::{Task, TaskId, TaskState};
 

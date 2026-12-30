@@ -1,6 +1,6 @@
-use nook_core::requests::{AskedBy, AskedPart};
-use nook_core::status::TaskDetails;
-use nook_core::task::TaskState;
+use nook_protocol::requests::{AskedBy, AskedPart};
+use nook_protocol::status::TaskDetails;
+use nook_protocol::task::TaskState;
 
 use crate::asked::{lines, name};
 use crate::fixtures::*;

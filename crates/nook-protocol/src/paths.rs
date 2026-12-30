@@ -1,0 +1,349 @@
+//! Locations of nook's files on disk.
+//!
+//! Nook writes nothing inside a user's repository except what the user
+//! commits. Everything else lives under one data directory:
+//!
+//! ```text
+//! ~/.nook/
+//! ├── daemon.sock
+//! ├── daemon.lock                       # held by the running daemon
+//! ├── daemon.log
+//! ├── nook.toml                        # the user's settings for every project
+//! ├── ui.toml                          # what the user chose for the screen
+//! ├── projects.toml                     # internal project name → repository
+//! ├── projects.toml.lock                # held while projects.toml is rewritten
+//! ├── accounts.toml                     # the accounts of the agents, without a login
+//! ├── accounts/<account-id>/            # the home of an account, where its agent signs in
+//! ├── last-project                      # the project whose board was open last
+//! ├── last-project@<host>               # the same for the daemon of another machine
+//! ├── ssh-<hash>                        # the socket of a login to another machine
+//! ├── update-check.json                 # whether there is a newer version of nook
+//! ├── replaced-nook                     # the program before the last update
+//! ├── daemon-nook                       # a copy of that of the daemon, on macOS
+//! ├── trace.pipe                        # there for a moment when a step starts, on macOS
+//! ├── projects/<project>/
+//! │   ├── nook.db
+//! │   ├── git.lock                  # held while worktrees or branches change
+//! │   ├── index-<task-id>           # the files of an active task, for git
+//! │   ├── changes-<task-id>         # the same during a conversation, with
+//! │   ├── changes-<task-id>.objects/ # the files from its start
+//! │   ├── merge-<task-id>-<n>/      # what Git needs to merge something into the
+//! │                                    # branch of the task in the run <n>
+//! │   ├── setup-<task-id>           # the setup has to run again, because Nook
+//! │                                    # removed output that it may have made
+//! │   ├── trial-left.json           # what the trials of the gates left running
+//! │   ├── logs/<task-id>/               # setup, agent, check-1, check-2, …
+//! │                                    # each as <name>.stdout, <name>.stderr,
+//! │                                    # and check-1.files/ for what it writes;
+//! │                                    # a later run has the same in run-<n>/
+//! │   └── diffs/<task-id>.diff          # what the task changed
+//! ├── tmp/<project>/
+//! │   ├── <task-id>/                # the TMPDIR of a task, until its worktree is gone and
+//! │   │                                # no process that the task started needs it
+//! │   ├── <task-id>.gitconfig       # keeps the Git of its agent from pushing, as long
+//! │   │                                # as the directory is there
+//! │   ├── <task-id>.kept/<number>   # what Nook moved out of the worktree of the task and
+//! │   │                                # never deletes, because somebody may need it
+//! │   └── trial/<number>/          # the same for each trial of the gates; all go together
+//! ├── trials/<project>/             # while its gates are tried: what a task has
+//! │                                    # in projects/ and worktrees/
+//! ├── leads/<project>/              # the lead of the project, once a person talks with it
+//! │   ├── lead.json                 # what the next daemon has to know of it
+//! │   ├── agent.stdout              # what was on the screen, as in the log of a task
+//! │   └── agent.files/              # what Nook adds to its settings
+//! └── worktrees/<project>/<dir-name>/
+//! ```
+//!
+//! `<project>` is the internal name of a project, the key in `projects.toml`.
+//! It never changes, so these paths stay where they are when the name that
+//! people see is changed.
+
+use std::path::{Path, PathBuf};
+
+use crate::Error;
+use crate::account::AccountId;
+use crate::branch::BranchName;
+use crate::project::ProjectName;
+use crate::task::TaskId;
+
+/// How the name of each directory begins that [`NookDir::merge_dir`] returns.
+pub const MERGE: &str = "merge-";
+
+/// Returns the nook data directory, `~/.nook`, without creating it.
+///
+/// # Errors
+///
+/// Fails if the home directory cannot be determined or is not an absolute path. A
+/// relative `HOME` would put the data directory under the current directory, possibly
+/// inside a repository.
+pub fn nook_dir() -> Result<PathBuf, Error> {
+    std::env::home_dir()
+        .filter(|home| home.is_absolute())
+        .map(|home| home.join(".nook"))
+        .ok_or_else(|| {
+            Error::other("could not find the home directory; set HOME to an absolute path")
+        })
+}
+
+/// The nook data directory and the paths inside it.
+///
+/// Building a path creates nothing on disk.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NookDir {
+    pub root: PathBuf,
+}
+
+impl NookDir {
+    /// Uses `root` as the data directory.
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self { root: root.into() }
+    }
+
+    /// Uses `~/.nook` as the data directory.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the home directory cannot be determined or is not an absolute path.
+    pub fn from_home() -> Result<Self, Error> {
+        nook_dir().map(Self::new)
+    }
+
+    /// The data directory itself.
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// The Unix domain socket the daemon listens on.
+    #[must_use]
+    pub fn socket(&self) -> PathBuf {
+        self.root.join("daemon.sock")
+    }
+
+    /// The lock file the running daemon holds, so that only one daemon runs
+    /// per data directory.
+    #[must_use]
+    pub fn daemon_lock(&self) -> PathBuf {
+        self.root.join("daemon.lock")
+    }
+
+    /// The daemon's log file.
+    #[must_use]
+    pub fn daemon_log(&self) -> PathBuf {
+        self.root.join("daemon.log")
+    }
+
+    /// The settings for every project, which the user writes.
+    #[must_use]
+    pub fn config_file(&self) -> PathBuf {
+        self.root.join("nook.toml")
+    }
+
+    /// What the user chose for the screen. Only the program in front of them reads it.
+    #[must_use]
+    pub fn ui_file(&self) -> PathBuf {
+        self.root.join("ui.toml")
+    }
+
+    /// The project registry.
+    #[must_use]
+    pub fn projects_file(&self) -> PathBuf {
+        self.root.join("projects.toml")
+    }
+
+    /// The lock file held while the project registry is rewritten.
+    #[must_use]
+    pub fn projects_lock(&self) -> PathBuf {
+        self.root.join("projects.toml.lock")
+    }
+
+    /// The names of the accounts and which ones new agents use.
+    #[must_use]
+    pub fn accounts_file(&self) -> PathBuf {
+        self.root.join("accounts.toml")
+    }
+
+    /// The home of the account `id`, which never moves.
+    #[must_use]
+    pub fn account_home(&self, id: AccountId) -> PathBuf {
+        self.root.join("accounts").join(id.to_string())
+    }
+
+    /// The file with the internal name of the project whose board was open last in
+    /// the terminal UI.
+    #[must_use]
+    pub fn last_project(&self) -> PathBuf {
+        self.root.join("last-project")
+    }
+
+    /// The same as [`NookDir::last_project`] for the daemon of another machine.
+    #[must_use]
+    pub fn last_project_on(&self, host: &str) -> PathBuf {
+        let host = host.replace('/', "_");
+        self.root.join(format!("last-project@{host}"))
+    }
+
+    /// How the sockets begin through which `ssh` shares a login to another machine.
+    #[must_use]
+    pub fn ssh_control(&self) -> PathBuf {
+        self.root.join("ssh-")
+    }
+
+    /// The file with the last answer to whether there is a newer version.
+    #[must_use]
+    pub fn update_check(&self) -> PathBuf {
+        self.root.join("update-check.json")
+    }
+
+    /// The program that the last update or rollback has replaced. `nook self rollback` goes
+    /// back to it, and an agent that the replaced one still runs asks through it.
+    #[must_use]
+    pub fn replaced_program(&self) -> PathBuf {
+        self.root.join("replaced-nook")
+    }
+
+    /// The copy of its program that the daemon keeps on macOS.
+    #[must_use]
+    pub fn daemon_program(&self) -> PathBuf {
+        self.root.join("daemon-nook")
+    }
+
+    /// The name that the [trace](crate::left) of a step has on macOS until it is open.
+    #[must_use]
+    pub fn trace_pipe(&self) -> PathBuf {
+        self.root.join("trace.pipe")
+    }
+
+    /// The directory holding the data of `project`.
+    #[must_use]
+    pub fn project_dir(&self, project: &ProjectName) -> PathBuf {
+        self.root.join("projects").join(project.as_str())
+    }
+
+    /// The SQLite database of `project`.
+    #[must_use]
+    pub fn database(&self, project: &ProjectName) -> PathBuf {
+        self.project_dir(project).join("nook.db")
+    }
+
+    /// The lock file held while the worktrees or branches of `project` change.
+    #[must_use]
+    pub fn project_lock(&self, project: &ProjectName) -> PathBuf {
+        self.project_dir(project).join("git.lock")
+    }
+
+    /// The git index that nook uses for task `id` while its agent and its checks
+    /// run.
+    #[must_use]
+    pub fn task_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("index-{id}"))
+    }
+
+    /// The git index with which nook finds what the agent of task `id` has changed in
+    /// a conversation so far.
+    #[must_use]
+    pub fn changes_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("changes-{id}"))
+    }
+
+    /// The git objects with the files of task `id` from the start of a conversation.
+    #[must_use]
+    pub fn changes_objects(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project)
+            .join(format!("changes-{id}.objects"))
+    }
+
+    /// The directory with what Git needs to merge something into the branch of task `id`. It is there
+    /// only for that time. Each `run` has one of its own, because Git of an earlier one may still use
+    /// the other.
+    #[must_use]
+    pub fn merge_dir(&self, project: &ProjectName, id: TaskId, run: u32) -> PathBuf {
+        self.project_dir(project).join(format!("{MERGE}{id}-{run}"))
+    }
+
+    /// The directory holding the log files of task `id` of `project`.
+    #[must_use]
+    pub fn task_logs(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join("logs").join(id.to_string())
+    }
+
+    /// The file holding the diff of task `id` of `project`.
+    #[must_use]
+    pub fn task_diff(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project)
+            .join("diffs")
+            .join(format!("{id}.diff"))
+    }
+
+    /// The file that says that the setup of task `id` has to run again.
+    #[must_use]
+    pub fn setup_again(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("setup-{id}"))
+    }
+
+    /// The directory for the temporary files of task `id`. It is short, because programs make
+    /// sockets in it, whose path can have 103 bytes on macOS.
+    #[must_use]
+    pub fn task_tmp(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.tmp().join(project.as_str()).join(id.to_string())
+    }
+
+    /// The configuration that the Git of the agent of task `id` reads first. Whatever can still
+    /// need [the temporary files](Self::task_tmp) can need it too, so it goes with them. It is
+    /// next to them, because an agent may delete everything in its `TMPDIR`.
+    #[must_use]
+    pub fn git_config_of_agent(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.task_tmp(project, id).with_added_extension("gitconfig")
+    }
+
+    /// The directory that has a directory for the temporary files of each project.
+    #[must_use]
+    pub fn tmp(&self) -> PathBuf {
+        self.root.join("tmp")
+    }
+
+    /// The data directory of the [trial](crate::trial) of `project`, which is deleted after
+    /// it. In it, the trial has the paths that a task has in this one.
+    #[must_use]
+    pub fn trial(&self, project: &ProjectName) -> Self {
+        Self::new(self.root.join("trials").join(project.as_str()))
+    }
+
+    /// The directory that has one for the temporary files of each trial of `project`. It can have
+    /// to stay after a trial, as that of a task does.
+    #[must_use]
+    pub fn trial_tmp(&self, project: &ProjectName) -> PathBuf {
+        self.tmp().join(project.as_str()).join("trial")
+    }
+
+    /// The file that names the processes that a trial of `project` left. The commands of the trial
+    /// never write near it.
+    #[must_use]
+    pub fn trial_left(&self, project: &ProjectName) -> PathBuf {
+        self.project_dir(project).join("trial-left.json")
+    }
+
+    /// The directory of the lead of `project`.
+    #[must_use]
+    pub fn lead(&self, project: &ProjectName) -> PathBuf {
+        self.root.join("leads").join(project.as_str())
+    }
+
+    /// The record of the lead of `project`.
+    #[must_use]
+    pub fn lead_record(&self, project: &ProjectName) -> PathBuf {
+        self.lead(project).join("lead.json")
+    }
+
+    /// The directory holding the task worktrees of `project`.
+    #[must_use]
+    pub fn worktrees(&self, project: &ProjectName) -> PathBuf {
+        self.root.join("worktrees").join(project.as_str())
+    }
+
+    /// The worktree of the task working on `branch`.
+    #[must_use]
+    pub fn task_worktree(&self, project: &ProjectName, branch: &BranchName) -> PathBuf {
+        self.worktrees(project).join(branch.dir_name())
+    }
+}

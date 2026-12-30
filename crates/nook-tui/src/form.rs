@@ -4,23 +4,22 @@
 //! where the user decided.
 
 use nook_client::text::one_line;
-use nook_core::event::Verdict;
-use nook_core::fix::{Fault, FixPlan};
-use nook_core::hold;
-use nook_core::limit::{self, GateLimit};
-use nook_core::note_issue::IssueDraft;
-use nook_core::pattern::PathPattern;
-use nook_core::project::ProjectName;
-use nook_core::prompt::Expected;
-use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::{MergeMethod, MergePlan, Plan, YOU_DECIDE};
-use nook_core::queue::Turn;
-use nook_core::scheduler::{NewTask, Work};
-use nook_core::status::TaskReport;
-use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::ui_settings::Keys;
-use nook_core::worktree::{DropOutcome, Ended};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use nook_protocol::event::Verdict;
+use nook_protocol::fix::{Fault, FixPlan};
+use nook_protocol::hold;
+use nook_protocol::limit::{self, GateLimit};
+use nook_protocol::note_issue::IssueDraft;
+use nook_protocol::pattern::PathPattern;
+use nook_protocol::project::ProjectName;
+use nook_protocol::prompt::Expected;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::pull_request::{MergeMethod, MergePlan, Plan, YOU_DECIDE};
+use nook_protocol::queue::Turn;
+use nook_protocol::scheduler::{NewTask, Work};
+use nook_protocol::status::TaskReport;
+use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_protocol::worktree::{DropOutcome, Ended};
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, Link};
@@ -39,6 +38,8 @@ use crate::reader::Reading;
 use crate::resume::{ForResume, text_for_retry};
 use crate::schedule::Schedule;
 use crate::ui::Does;
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// What a dialog says when a click beside it would close it and lose what the user
 /// wrote.

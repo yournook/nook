@@ -1,7 +1,8 @@
+use nook_protocol::event::{DiffSummary, FileChange, MatchedRiskRule};
+
 use super::risk;
 use crate::config::RiskLevel::{self, High, Low, Medium};
 use crate::config::{ConfigFile, RiskRule};
-use crate::event::{DiffSummary, FileChange, MatchedRiskRule};
 
 /// The pattern of a rule and its level.
 type Rule = (&'static str, RiskLevel);

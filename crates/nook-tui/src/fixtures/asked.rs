@@ -1,12 +1,12 @@
 //! What was asked in each run of a task.
 
-use nook_core::config::OnFail;
-use nook_core::event::AgentExtended;
-use nook_core::fix::Fault;
-use nook_core::note::FORM;
-use nook_core::requests::{AskedBy, AskedPart, Requests};
-use nook_core::status::{AgentReport, Operations};
-use nook_core::task::TaskId;
+use nook_protocol::config::OnFail;
+use nook_protocol::event::AgentExtended;
+use nook_protocol::fix::Fault;
+use nook_protocol::note::FORM;
+use nook_protocol::requests::{AskedBy, AskedPart, Requests};
+use nook_protocol::status::{AgentReport, Operations};
+use nook_protocol::task::TaskId;
 
 use super::*;
 use crate::app::App;

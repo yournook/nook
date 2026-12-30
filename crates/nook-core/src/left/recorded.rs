@@ -6,9 +6,10 @@
 //! Only a start of the computer ends whatever it was. Each step records the boot in which it
 //! starts, so the records say in which one it left something.
 
+use nook_protocol::event::{Event, LeftProcess};
+
 use super::stop::Owner;
 use crate::Error;
-use crate::event::{Event, LeftProcess};
 use crate::recovery::boot_id;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};

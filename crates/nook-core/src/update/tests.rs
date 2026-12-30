@@ -4,6 +4,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use nook_test_support::TempHome;
 
 use super::{Found, State, Version, keep_answer, look};
+use crate::paths;
 use crate::paths::NookDir;
 
 const DAY: u64 = 24 * 60 * 60;
@@ -65,7 +66,7 @@ fn an_answer_is_kept_for_the_next_command_and_a_damaged_file_is_as_none() {
     let now = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
     look(&nook, now).unwrap_err();
     assert!(!home.nook_dir().exists(), "no directory was created");
-    nook.create().unwrap();
+    paths::create(&nook).unwrap();
     let found = |newer: Option<&str>, is_due| Found {
         newer: newer.map(version),
         is_due,
@@ -90,7 +91,7 @@ fn an_answer_is_kept_for_the_next_command_and_a_damaged_file_is_as_none() {
 fn a_command_does_not_wait_for_another_one_that_looks() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    nook.create().unwrap();
+    paths::create(&nook).unwrap();
     let other = super::open(&nook).unwrap();
     other.lock().unwrap();
 

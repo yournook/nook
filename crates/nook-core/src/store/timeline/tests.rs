@@ -1,7 +1,8 @@
 //! The history of a task from the database. They protect
 //! `docs/task-history.md#what-the-entries-say`.
 
-use crate::event::StateChanged;
+use nook_protocol::event::StateChanged;
+
 use crate::store::fixture::{Fixture, change, created, update_events};
 use crate::task::{TaskId, TaskState};
 use crate::timeline::What;

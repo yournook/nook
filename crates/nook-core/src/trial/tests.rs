@@ -1,9 +1,9 @@
 use std::os::unix::fs::PermissionsExt as _;
 
+use nook_protocol::event::ProcessesLeft;
 use nook_test_support::{TempHome, TestRepo};
 
 use super::*;
-use crate::event::ProcessesLeft;
 
 fn plan_in(home: &TempHome) -> (NookDir, Plan) {
     let repo = TestRepo::init(home.path().join("repo"));

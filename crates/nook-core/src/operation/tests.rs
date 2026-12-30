@@ -5,6 +5,7 @@ use std::sync::mpsc::channel;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use nook_protocol::event::{Event, OperationRefused, SessionReported};
 use nook_shell::Rules;
 use nook_test_support::{SilentFile, TempHome, TestRepo};
 
@@ -14,7 +15,6 @@ use super::{
 };
 use crate::activity::Watch;
 use crate::environment::Environment;
-use crate::event::{Event, OperationRefused, SessionReported};
 use crate::logging::logged;
 use crate::store::Stores;
 use crate::store::fixture::{Fixture, created};

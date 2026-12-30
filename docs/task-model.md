@@ -1,6 +1,6 @@
 # The rules of a task
 
-The states of a task and what moves it from one to the other are one table in the code, `next` in [transition.rs](../crates/nook-core/src/transition.rs). The directory [formal](../formal) has the same table in [Lean](https://lean-lang.org), with proofs that a task, and the tasks of a project together, keep the rules below whatever happens to them. A Rust test compares the two tables.
+The states of a task and what moves it from one to the other are one table in the code, `next` in [transition.rs](../crates/nook-protocol/src/transition.rs). The directory [formal](../formal) has the same table in [Lean](https://lean-lang.org), with proofs that a task, and the tasks of a project together, keep the rules below whatever happens to them. A Rust test compares the two tables.
 
 You need Lean only to change the table or the proofs, not to build or test Nook.
 
@@ -16,7 +16,7 @@ You need Lean only to change the table or the proofs, not to build or test Nook.
 
 The proofs are in [Rules.lean](../formal/Nook/Rules.lean), under one heading for each rule.
 
-A task that does not go on without a person says why, and what helps. `nook status <task-id>` prints that, and [its JSON output](status-json/needs-you.md) lists every cause and every action. [cause.rs](../crates/nook-core/src/cause.rs) decides it for each state and reason, and asks the same rules that accept or refuse a command. So Nook does not name a command that these rules would refuse.
+A task that does not go on without a person says why, and what helps. `nook status <task-id>` prints that, and [its JSON output](status-json/needs-you.md) lists every cause and every action. [cause.rs](../crates/nook-protocol/src/cause.rs) decides it for each state and reason, and asks the same rules that accept or refuse a command. So Nook does not name a command that these rules would refuse.
 
 ## The rules of the tasks of a project
 
@@ -215,7 +215,7 @@ Each time that a slot is free, Nook starts:
 - **A task behind one that was dropped or cleaned never starts by itself.** It [needs you](terminal-ui/board.md#a-task-that-waits-for-others): `nook task change` takes the dependency away or adds another one, and `nook task drop` gives this one up too. If you retry the other one and it passes, this one goes on.
 - **Only the priority that you or the labels of the issue gave is recorded,** and which of the two it was. What a task takes over, its place, and what it is stuck behind come from the other tasks each time, so they are never out of date.
 
-The model is in [Order.lean](../formal/Nook/Order.lean), with the proofs. The code has it in [queue.rs](../crates/nook-core/src/queue.rs).
+The model is in [Order.lean](../formal/Nook/Order.lean), with the proofs. The code has it in [queue.rs](../crates/nook-protocol/src/queue.rs).
 
 ### What else holds a task back
 

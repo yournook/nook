@@ -12,13 +12,13 @@ use std::io;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::PathBuf;
 
+use nook_protocol::event::LeftProcess;
 use serde::{Deserialize, Serialize};
 use tokio::runtime::Handle;
 
 use crate::Error;
 use crate::delete::remove_all;
 use crate::error::describe;
-use crate::event::LeftProcess;
 use crate::left::recorded::{RecordedLeft, this_boot};
 use crate::left::remove::{NeededBy, remove_temporary};
 use crate::left::stop::Owner;

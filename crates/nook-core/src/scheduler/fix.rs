@@ -4,12 +4,13 @@
 //! because the last answer can be a minute old. If GitHub does not answer, the last answer
 //! counts.
 
+use nook_protocol::event::Retry;
+
 use super::Scheduler;
 use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
 use crate::config::Config;
 use crate::error::describe;
-use crate::event::Retry;
 use crate::fix::{self, Fault, FixPlan};
 use crate::project::ProjectName;
 use crate::status::{self, TaskDetails};

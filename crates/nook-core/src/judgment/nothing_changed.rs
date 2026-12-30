@@ -1,7 +1,8 @@
 //! The task has the same files as its base commit.
 
+use nook_protocol::event::{Signal, SignalKind};
+
 use super::Facts;
-use crate::event::{Signal, SignalKind};
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     if !facts.changes.files.is_empty() {

@@ -7,7 +7,7 @@ use std::process::Output;
 
 use nook_test_support::{TempHome, TestRepo, stderr_of, stdout_of, write_executable};
 
-const TABLE_IN_RUST: &str = "crates/nook-core/src/transition.rs";
+const TABLE_IN_RUST: &str = "crates/nook-protocol/src/transition.rs";
 
 /// A repository with the scripts, and the fake programs that they find first.
 struct Fixture {
@@ -70,7 +70,7 @@ fn ci_installs_lean_only_if_the_lean_files_or_the_table_in_rust_changed() {
 
     for (path, installs) in [
         ("README.md", false),
-        ("crates/nook-core/src/task.rs", false),
+        ("crates/nook-protocol/src/task.rs", false),
         (TABLE_IN_RUST, true),
         ("formal/table.txt", true),
         ("formal/Nook/Rules.lean", true),

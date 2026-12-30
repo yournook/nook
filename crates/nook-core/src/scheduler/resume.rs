@@ -1,16 +1,18 @@
 //! A task that has stopped can be resumed: its agent goes on in the conversation that it had,
 //! in the same worktree, as a new run of the task. It waits in Queued like a retry.
 
+use nook_protocol::event::Retry;
+
 use super::Scheduler;
 use super::retry::retry_by_the_user;
 use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
 use crate::account::{Accounts, Obstacle};
 use crate::config::Config;
-use crate::event::Retry;
 use crate::project::ProjectName;
 use crate::resume::in_the_way::why_not;
-use crate::resume::{IfResumed, agent_of, can_never_go_on, check, check_state, refuse};
+use crate::resume::resumed_by;
+use crate::resume::{agent_of, can_never_go_on, check, check_state, refuse};
 use crate::retry::ensure_retryable;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
@@ -149,7 +151,7 @@ fn go_on_with(
         .map_err(|why| refuse(task, &why))?;
     // A later run can need a new conversation, whose agent gets all of it.
     { prompt.as_deref() }.map_or(Ok(()), |new| history.ensure_fits(new))?;
-    let without = IfResumed::of(history, agent, talks);
+    let without = resumed_by(history, agent, talks);
     let prompt = prompt.or(without.prompt);
     if talks {
         agent.check_interactive(prompt.is_some())?;

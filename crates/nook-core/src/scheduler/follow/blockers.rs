@@ -8,10 +8,11 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use nook_protocol::dependency::{Blocker, BlockerStatus, circle, describe_circle};
+
 use super::{Round, detail_of};
 use crate::Error;
 use crate::config::load_project;
-use crate::dependency::{Blocker, BlockerStatus, circle, describe_circle};
 use crate::github::GitHub;
 use crate::issue::answer::{head, named, read_head, read_named};
 use crate::issue::known::{IssueRef, KnownIssue, KnownIssueState, KnownIssues, NAMED};

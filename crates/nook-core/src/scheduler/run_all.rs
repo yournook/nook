@@ -5,119 +5,26 @@
 //! at once. The tasks are then created and changed in one transaction. Each one is Waiting or
 //! Queued in it, and the queue starts the first ones afterwards, by the same rule as always.
 
-mod apply;
-
 use std::collections::{BTreeMap, HashMap};
-use std::fmt;
-
-use serde::{Deserialize, Serialize};
 
 use self::apply::Apply;
 use super::Scheduler;
 use super::request::names_of_tasks;
 use crate::Error;
+use crate::branch;
 use crate::branch::{BranchName, known_names};
 use crate::config::{Config, load_project};
 use crate::error::describe;
 use crate::file_plan::{FilePlan, GivenFile, Key, Step};
 use crate::hold::{self, Hold};
-use crate::issue::{self, Issue, NamedIssue};
-use crate::pattern::PathPattern;
+use crate::issue::{self, NamedIssue};
 use crate::project::{Project, ProjectName, Registry};
-#[cfg(doc)]
-use crate::protocol::Request;
 use crate::protocol::Response;
-use crate::queue::Priority;
-use crate::status::TaskReport;
-use crate::task::{Task, TaskId, TaskTitle};
+use crate::task::{Task, TaskId};
 
-/// One of the tasks that a client asks for with [`Request::RunAll`].
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PlannedTask {
-    /// What the others in the list call it. The task of a [file](GivenFile) is found again by it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    /// What the agent is asked to do. With an `issue`, it comes after the text of that, and
-    /// can be missing.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub prompt: Option<String>,
-    /// The number of the issue on GitHub that the task starts from. The daemon reads it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub issue: Option<u64>,
-    /// The `issue` as the person has read it, if they did. It is a mistake if its text is
-    /// another one by now, so that no agent gets a text that they have not seen.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub read: Option<Issue>,
-    /// What has to be done before it starts.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub after: Vec<Needed>,
-    /// As in [`NewTask`](super::NewTask), and so are the others below.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub branch: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub agent: Option<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub scope: Vec<PathPattern>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub title: Option<TaskTitle>,
-    #[serde(default, skip_serializing_if = "Priority::is_normal")]
-    pub priority: Priority,
-}
+pub use nook_protocol::scheduler::run_all::*;
 
-/// A task that one of the list needs: a number or a string in JSON.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum Needed {
-    /// One that exists already.
-    Task(TaskId),
-    /// The one with this name in the list.
-    Name(String),
-}
-
-/// Writes it as the file does.
-impl fmt::Display for Needed {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Task(id) => id.fmt(f),
-            Self::Name(name) => write!(f, "{name:?}"),
-        }
-    }
-}
-
-/// Why none of the tasks can be created. There can be several.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Mistake {
-    /// The place in the list of the task that it is about, from 0. The place after the last one
-    /// if it is about a task that is not in the list.
-    pub task: usize,
-    pub field: Field,
-    /// A sentence for a person.
-    pub message: String,
-}
-
-/// The field of a [`PlannedTask`] that a mistake is in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Field {
-    Name,
-    Prompt,
-    Issue,
-    /// The one at this place in `after`, from 0.
-    After(usize),
-    Branch,
-    Agent,
-}
-
-/// A task that was created, or how it would be.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RequestedTask {
-    #[serde(flatten)]
-    pub task: TaskReport,
-    /// Its title, as [`Task::title`] gives it.
-    pub title: String,
-    /// Whether it is from an issue that is closed.
-    pub is_issue_closed: bool,
-}
+mod apply;
 
 /// What is known about a planned task once its fields are checked. What is wrong is missing, and
 /// so is what the task keeps.
@@ -316,7 +223,7 @@ impl Scheduler {
         mistakes: &mut Mistakes,
     ) -> Checked {
         let branch = { task.branch.as_ref() }.and_then(|name| {
-            let parsed = BranchName::parse(git_dir, name);
+            let parsed = branch::parse(git_dir, name);
             mistakes.take(place, Field::Branch, parsed)
         });
         let branch = branch.filter(|_| step.names_branch(task));

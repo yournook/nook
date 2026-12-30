@@ -1,8 +1,9 @@
+use nook_protocol::event::{DiffSummary, MatchedRiskRule, Risk};
+
 use super::super::Facts;
 use super::super::tests::facts;
 use super::detect;
 use crate::config::RiskLevel::{self, High, Medium};
-use crate::event::{DiffSummary, MatchedRiskRule, Risk};
 
 #[test]
 fn each_file_of_a_high_rule_has_one_signal_with_the_reason_of_every_high_rule() {

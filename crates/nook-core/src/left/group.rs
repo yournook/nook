@@ -10,15 +10,17 @@ use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep, timeout, timeout_at};
 
 use super::MAX_COMMAND;
+
 #[cfg(target_os = "linux")]
 use super::is_held;
 use super::looked::{Looked, look};
+
 #[cfg(not(target_os = "linux"))]
 use super::macos::{are_held, listed, process_with};
 use super::stop::{Owner, Running, is_same};
 use super::took::timed;
-use crate::event::LeftProcess;
 use crate::supervisor::ProcessGroup;
+use nook_protocol::event::LeftProcess;
 
 /// How often the system is asked if that fails.
 const ASK_LIMIT: usize = 3;

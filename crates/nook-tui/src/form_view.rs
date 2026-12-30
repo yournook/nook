@@ -1,14 +1,11 @@
 //! Drawing the dialogs that ask before something is done.
 
 use nook_client::text::one_line;
-use nook_core::event::SignalKind;
-use nook_core::fix::{Fault, FixPlan};
-use nook_core::pull_request::{MergeMethod, reviews_said};
-use nook_core::status::TaskDetails;
-use nook_core::task::{Task, TaskId};
-use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use nook_protocol::event::SignalKind;
+use nook_protocol::fix::{Fault, FixPlan};
+use nook_protocol::pull_request::{MergeMethod, reviews_said};
+use nook_protocol::status::TaskDetails;
+use nook_protocol::task::{Task, TaskId};
 
 use crate::action::Action;
 use crate::app::App;
@@ -30,6 +27,10 @@ use crate::schedule_view;
 use crate::text::{fit, fit_end, width, wrap, wrap_words};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Does, Ui};
+
+use ratatui::crossterm::event::KeyCode;
+use ratatui::layout::Rect;
+use ratatui::style::{Modifier, Style};
 
 /// How wide a dialog is at most.
 pub(crate) const WIDTH: u16 = 76;
@@ -1114,7 +1115,7 @@ fn issue(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Say
     says.before.extend(lines.map(|line| (line, dim)));
     let sent = format!("{}\n{}", form.issue.title.text(), form.text.text());
     let paths = match app.home.as_deref() {
-        Some(home) => nook_core::note_issue::home_paths(&sent, home),
+        Some(home) => nook_protocol::note_issue::home_paths(&sent, home),
         None => Vec::new(),
     };
     if let Some(first) = paths.first() {

@@ -1,7 +1,8 @@
+use nook_protocol::event::{DiffSummary, Signal, Subject};
+
 use super::super::Facts;
 use super::super::tests::facts;
 use super::detect;
-use crate::event::{DiffSummary, Signal, Subject};
 use crate::rust_tests::{RustFile, tests_in};
 
 /// The signals for files given as path, content before, and content after.

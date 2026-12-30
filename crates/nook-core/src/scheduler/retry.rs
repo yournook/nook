@@ -2,11 +2,12 @@
 //! the same worktree, as a new run of the task. A retry waits in Queued like a new
 //! task. Unlike a new one, it then already has a worktree and a branch.
 
+use nook_protocol::event::Retry;
+
 use super::Scheduler;
 use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
 use crate::config::{Agent, Config};
-use crate::event::Retry;
 use crate::project::ProjectName;
 use crate::retry::ensure_retryable;
 use crate::task::history::History;
@@ -19,7 +20,7 @@ impl Scheduler {
     /// waiting for the agent: Preparing if a slot is free, and Queued otherwise.
     ///
     /// The agent gets `prompt` after everything that the user asked for before
-    /// ([`crate::requests`]), and without it only what they wrote when they created the
+    /// ([`nook_protocol::requests`]), and without it only what they wrote when they created the
     /// task. What they wrote for an earlier run that no agent got, for example because the
     /// conversation was gone, is the default for `prompt`. With the first prompt again, it
     /// stays for a later run. An agent that cannot get a prompt when the user talks to it gets

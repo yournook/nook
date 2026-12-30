@@ -8,6 +8,7 @@ pub mod clock;
 mod hint;
 pub mod history;
 pub mod lead;
+mod lock_holder;
 mod patience;
 mod refusal;
 pub mod ssh;
@@ -26,22 +27,22 @@ use std::thread::{self, sleep};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, anyhow, bail};
-use nook_core::account::{AccountList, AccountName};
-use nook_core::config::Kind;
-use nook_core::daemon::LockHolder;
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{
+use nook_protocol::account::{AccountList, AccountName};
+use nook_protocol::config::Kind;
+use nook_protocol::paths::NookDir;
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{
     ErrorCode, ListedProject, PROTOCOL_VERSION, ProjectKey, ProjectList, Request, Response,
     SessionInput,
 };
-use nook_core::status::{TaskDetails, TaskReport};
-use nook_core::task::TaskId;
-use nook_core::terminal::TerminalSize;
-use nook_core::timeline::Timeline;
+use nook_protocol::status::{TaskDetails, TaskReport};
+use nook_protocol::task::TaskId;
+use nook_protocol::terminal::TerminalSize;
+use nook_protocol::timeline::Timeline;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process};
 
+pub use lock_holder::LockHolder;
 pub use patience::NotWanted;
 use patience::Patience;
 pub use refusal::{Refusal, unexpected};
@@ -55,7 +56,7 @@ pub const EXIT_ALREADY_RUNNING: u8 = 3;
 
 /// How long [`connect`] waits for a daemon to come up, and how long a
 /// handshake may take. The daemon shares it out among what it waits for.
-pub use nook_core::daemon::START_TIMEOUT;
+pub use nook_protocol::start_time::START_TIMEOUT;
 
 /// How long [`stop_daemon`] waits. A daemon may first have to finish starting,
 /// and each step that ends process groups gives them several seconds.
@@ -309,7 +310,7 @@ impl TrialStopper {
 }
 
 /// The messages of a project, about the usage, of a session, or of a trial, that a client
-/// follows. See [`nook_core::protocol`] for their order.
+/// follows. See [`nook_protocol::protocol`] for their order.
 #[derive(Debug)]
 pub struct Subscription {
     reader: BufReader<UnixStream>,

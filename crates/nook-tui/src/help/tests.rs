@@ -1,15 +1,12 @@
-use crate::fixtures::answers::Asked;
 use std::collections::BTreeSet;
 
-use nook_core::task::{TaskId, TaskState};
 use nook_core::ui_settings::Keys;
-use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
-use ratatui::layout::Rect;
+use nook_protocol::task::{TaskId, TaskState};
 
 use super::{Meaning, Topic};
 use crate::app::{App, Bottom};
-
 use crate::canvas::{THICK, THIN};
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::keys::fill;
 use crate::menu::tests::{Made, screens};
@@ -18,6 +15,9 @@ use crate::parts::control;
 use crate::terminal::Keyboard;
 use crate::theme::Scheme;
 use crate::ui::Does;
+
+use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
+use ratatui::layout::Rect;
 
 const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
 

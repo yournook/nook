@@ -3,6 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
+use nook_protocol::event::{Event, Retry, StateChanged, Update};
+use nook_protocol::limit::GateLimit;
+
 use super::by_hand::{Look, log};
 use super::{Running, Scheduler, Short};
 use crate::Error;
@@ -10,9 +13,7 @@ use crate::branch::ensure_at;
 use crate::by_hand::{self, ByHand};
 use crate::commit::Comparison;
 use crate::config::{Config, LoadedConfig, load_project};
-use crate::event::{Event, Retry, StateChanged, Update};
 use crate::hold::although;
-use crate::limit::GateLimit;
 use crate::prepared::made::LeftOut;
 use crate::project::{Project, ProjectName, Registry};
 use crate::recheck;

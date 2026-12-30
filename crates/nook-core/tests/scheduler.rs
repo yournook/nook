@@ -10,10 +10,6 @@ use std::time::Duration;
 
 use nook_core::Error;
 use nook_core::environment::Environment;
-use nook_core::event::{
-    BuiltOn, CheckOutcome, CheckResult, CommitRecorded, Event, RecordedEvent, StateChanged,
-    TaskCreated, Verdict,
-};
 use nook_core::hold::Limits;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -24,6 +20,10 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Outcome};
+use nook_protocol::event::{
+    BuiltOn, CheckOutcome, CheckResult, CommitRecorded, Event, RecordedEvent, StateChanged,
+    TaskCreated, Verdict,
+};
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, system_path, waiter, write_executable,
 };

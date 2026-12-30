@@ -112,7 +112,9 @@ issue = 0
 19: `after`: it has to be a list in [ ]
 22: `issue`: it has to be a number from 1, without quotes
 ";
-    let pattern = "/src".parse::<crate::pattern::PathPattern>().unwrap_err();
+    let pattern = "/src"
+        .parse::<nook_protocol::pattern::PathPattern>()
+        .unwrap_err();
     let expected = expected.replace("PATTERN", &pattern.to_string());
     assert_eq!(mistakes(&file, found), expected.lines().collect::<Vec<_>>());
     // The daemon does not say again that they have no prompt.

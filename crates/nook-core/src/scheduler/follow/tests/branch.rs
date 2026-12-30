@@ -6,10 +6,10 @@
 
 use std::path::PathBuf;
 
+use nook_protocol::event::Subject;
 use nook_test_support::wait_until_exists;
 
 use super::*;
-use crate::event::Subject;
 use crate::recovery::kept::StopOf;
 use crate::scheduler::fixture::until;
 use crate::scheduler::{NewTask, Work};

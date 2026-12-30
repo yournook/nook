@@ -1,8 +1,9 @@
 //! The changes to the test files of Python, for pytest and for `unittest`.
 
+use nook_protocol::event::SignalKind;
+
 use super::go::{CONDITIONAL, FEWER, REMOVED, Row, SKIPPED, Says, check_rows, nothing, put};
 use super::{Change, found, lines};
-use crate::event::SignalKind;
 
 /// All of them were written for this test, in the style of real ones.
 const PYTEST: &[(&str, &str)] = &[(

@@ -3,19 +3,19 @@ use std::path::PathBuf;
 use std::slice;
 use std::time::{Duration, UNIX_EPOCH};
 
-use nook_test_support::TempHome;
-
-use super::UnfinishedState::{self, DidNotRun, Running, Stopped, ToCome, Waiting};
-use super::{OperationsLog, StartedAt, TaskDetails, details};
-use crate::activity::Activity;
-use crate::config::OnFail::{self, Fail, Review};
-use crate::config::RiskLevel;
-use crate::event::{
+use nook_protocol::event::{
     AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
     CommitRecorded, Decider, Decision, DiffSummary, IssueOpened, LeftProcess, NoteIssue, OtherTask,
     PlannedCheck, ProcessesLeft, RefChange, RefsChanged, Retry, Risk, Signal, SignalKind,
     SignalsFound, StateChanged, TaskCreated, Verdict, WaitsFor,
 };
+use nook_test_support::TempHome;
+
+use super::UnfinishedState::{self, DidNotRun, Running, Stopped, ToCome, Waiting};
+use super::{OperationsLog, TaskDetails, details};
+use crate::activity::Activity;
+use crate::config::OnFail::{self, Fail, Review};
+use crate::config::RiskLevel;
 use crate::fix::{self, Fault};
 use crate::logging::logged;
 use crate::operation;
@@ -436,21 +436,6 @@ fn what_a_step_left_running_is_one_entry_also_if_it_was_recorded_twice() {
         .collect();
     let expected = [("setup", vec![41, 42]), ("run-2/setup", vec![43])];
     assert_eq!(entries, expected.map(|(step, ids)| (step.to_owned(), ids)));
-}
-
-#[test]
-fn a_start_names_the_tasks_whose_changes_it_has_if_there_are_any() {
-    let described = |contains: &[u64]| {
-        let contains = contains.iter().map(|&id| TaskId::new(id).unwrap());
-        let start = StartedAt {
-            commit: "1f3c5a7d9b".to_owned(),
-            contains: contains.collect(),
-        };
-        start.describe()
-    };
-    assert_eq!(described(&[]), None);
-    let both = "1f3c5a7 with the changes of task 1, task 2";
-    assert_eq!(described(&[1, 2]).as_deref(), Some(both));
 }
 
 #[test]

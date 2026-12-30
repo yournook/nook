@@ -3,9 +3,9 @@
 
 use std::time::SystemTime;
 
-use nook_core::project_history::ProjectHistory;
-use nook_core::task::TaskId;
-use nook_core::timeline::Timeline;
+use nook_protocol::project_history::ProjectHistory;
+use nook_protocol::task::TaskId;
+use nook_protocol::timeline::Timeline;
 use unicode_width::UnicodeWidthStr as _;
 
 use crate::clock::Now;

@@ -1,27 +1,27 @@
-use nook_core::cause::{Cause, CauseKind, NeedsYou};
-use nook_core::config::IS_PERSONAL;
-use nook_core::event::NOTHING_CHECKED;
-use nook_core::paths::NookDir;
-use nook_core::protocol::Response;
-use nook_core::task::TaskState;
+use nook_protocol::cause::{Cause, CauseKind, NeedsYou};
+use nook_protocol::config::IS_PERSONAL;
+use nook_protocol::event::NOTHING_CHECKED;
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::Response;
+use nook_protocol::task::TaskState;
 use serde_json::{Deserializer, Value};
 
 use crate::ssh::Host;
 
 /// One of every answer of the daemon, as the tests of the protocol have them.
 const ANSWERS: [&str; 12] = [
-    include_str!("../../../nook-core/tests/golden/protocol/decision.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/file_plan.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/issue.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/next_start.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/projects.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/pull_request.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/run_all.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/shared.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/status.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/subscription.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/task.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/worktree.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/decision.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/file_plan.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/issue.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/next_start.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/projects.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/pull_request.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/run_all.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/shared.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/status.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/subscription.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/task.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/worktree.jsonl"),
 ];
 
 /// Where the reports of tasks are in an answer, and in how many of [`ANSWERS`] one of them says

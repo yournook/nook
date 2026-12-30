@@ -3,11 +3,12 @@
 //! waiting, so it starts also if every slot is in use. It takes none, also while its gates
 //! run, so the other tasks start as if it were not there.
 
+use nook_protocol::event::Retry;
+
 use super::Scheduler;
 use super::run_again::{Again, Runs};
 use crate::Error;
 use crate::conversation;
-use crate::event::Retry;
 use crate::project::ProjectName;
 use crate::task::{Task, TaskId};
 

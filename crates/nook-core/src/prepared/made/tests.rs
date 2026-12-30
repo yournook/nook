@@ -3,10 +3,10 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
+use nook_protocol::event::MadeBySetup;
 use nook_test_support::{TempHome, TestRepo};
 
 use super::{Budget, LeftOut, find_within, is_below};
-use crate::event::MadeBySetup;
 
 const ROOM: Budget = Budget {
     files: 3,

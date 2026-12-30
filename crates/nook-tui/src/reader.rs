@@ -9,13 +9,13 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime};
 
 use nook_client::{Connection, NotWanted, Refusal, unexpected};
-use nook_core::commits::TaskCommit;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response};
-use nook_core::status::TaskDetails;
-use nook_core::task::TaskId;
-use nook_core::task_text::{Stream, TaskText};
-use nook_core::timeline::Timeline;
+use nook_protocol::commits::TaskCommit;
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::status::TaskDetails;
+use nook_protocol::task::TaskId;
+use nook_protocol::task_text::{Stream, TaskText};
+use nook_protocol::timeline::Timeline;
 
 use crate::Message;
 use crate::daemon::Access;

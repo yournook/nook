@@ -1,9 +1,9 @@
 //! Tasks that wait for others.
 
-use nook_core::dependency::Holder;
-use nook_core::event::{Conflicting, StartConflict};
-use nook_core::queue::Turn;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_protocol::dependency::Holder;
+use nook_protocol::event::{Conflicting, StartConflict};
+use nook_protocol::queue::Turn;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::app::App;

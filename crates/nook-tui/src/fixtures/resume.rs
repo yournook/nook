@@ -1,6 +1,6 @@
 //! Tasks that a person wants to go on, with what the daemon says about that.
 
-use nook_core::status::{AgentReport, IfResumed};
+use nook_protocol::status::{AgentReport, IfResumed};
 
 use super::*;
 use crate::app::App;

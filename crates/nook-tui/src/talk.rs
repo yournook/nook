@@ -12,18 +12,13 @@ use std::num::NonZeroU16;
 use std::time::{Duration, SystemTime};
 
 use nook_client::text::one_line;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response, SessionOutput};
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::terminal::TerminalSize;
-use nook_core::transition::Trigger;
-use nook_core::turn::Turn;
 use nook_core::ui_settings::{KeyAction, Keys};
-use ratatui::crossterm::event::{
-    Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
-use ratatui::layout::Rect;
-use vt100::{MouseProtocolMode, Parser, Screen};
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{Request, Response, SessionOutput};
+use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_protocol::terminal::TerminalSize;
+use nook_protocol::transition::Trigger;
+use nook_protocol::turn::Turn;
 
 use crate::action::{Action, allows};
 use crate::app::{App, Bottom, Layout, Link, waits_for_you};
@@ -37,6 +32,12 @@ use crate::project_group::Card;
 use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::talk_changes::{Answered, TalkChanges};
+
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::layout::Rect;
+use vt100::{MouseProtocolMode, Parser, Screen};
 
 /// How many rows can be scrolled back to.
 const SCROLLBACK: usize = 5000;

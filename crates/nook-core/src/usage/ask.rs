@@ -7,6 +7,7 @@ use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use nook_agent::{Dialog, Kind, Step, UsageQuery};
+use nook_protocol::text::{plain, short_line};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{ChildStdin, Command};
 use tokio::task::spawn_blocking;
@@ -20,7 +21,6 @@ use crate::error::{describe, describe_exit};
 use crate::paths::NookDir;
 use crate::spawn::spawn;
 use crate::supervisor::{KillOnDrop, ProcessGroup};
-use crate::text::{plain, short_line};
 
 /// How long an answer may take. It usually takes 2 to 5 seconds, but more than 40 on a
 /// busy machine. Nobody waits for it in front of the screen.

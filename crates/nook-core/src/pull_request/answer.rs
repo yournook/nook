@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
+use nook_protocol::text::plain;
 use serde::Deserialize;
 
 use super::status::{
@@ -11,7 +12,6 @@ use super::status::{
 };
 use crate::Error;
 use crate::github::{Answers, Failure, GitHub, Part, address, exact, is_member, name, nullable};
-use crate::text::plain;
 
 /// How many pull requests one request asks for. GitHub limits how much one may ask for.
 pub(crate) const BATCH: usize = 20;

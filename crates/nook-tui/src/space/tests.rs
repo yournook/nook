@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::sync::atomic::Ordering;
 
-use nook_core::project::{DisplayName, Project, ProjectName};
-use nook_core::task::TaskId;
+use nook_protocol::project::{DisplayName, Project, ProjectName};
+use nook_protocol::task::TaskId;
 
 use super::{Space, Spaces};
 

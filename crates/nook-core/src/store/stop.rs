@@ -5,13 +5,13 @@
 use std::path::Path;
 use std::time::SystemTime;
 
+use nook_protocol::event::{from_millis, to_millis};
 use rusqlite::{Connection, OptionalExtension as _};
 use tokio::sync::watch;
 
 use super::project_history::{keep_start, keep_stop};
 use super::{EventStore, InDatabase as _, begin};
 use crate::Error;
-use crate::event::{from_millis, to_millis};
 use crate::stop::{Stop, StoppedBy};
 
 /// The stop that the database has now.

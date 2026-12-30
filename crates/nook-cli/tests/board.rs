@@ -137,7 +137,7 @@ impl Fixture {
         store
             .create_task(|id| {
                 let branch = format!("nook/{id}");
-                nook_core::event::TaskCreated {
+                nook_protocol::event::TaskCreated {
                     worktree: nook.worktrees(&project).join(branch.replace('/', "-")),
                     branch,
                     state,

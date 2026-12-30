@@ -1,6 +1,6 @@
 //! Issues of GitHub.
 
-use nook_core::issue::{Issue, OpenIssue, OpenIssues};
+use nook_protocol::issue::{Issue, OpenIssue, OpenIssues};
 
 /// The open issues of the pictures in `docs/terminal-ui-design.md`.
 pub(crate) fn issues() -> OpenIssues {

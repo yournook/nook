@@ -5,8 +5,9 @@ use nook_test_support::{TempHome, TestRepo};
 
 use super::{NookDir, is_there};
 use crate::Error;
-use crate::branch::BranchName;
+use crate::branch;
 use crate::error::describe;
+use crate::paths;
 use crate::project::ProjectName;
 use crate::task::TaskId;
 
@@ -70,7 +71,7 @@ fn paths_follow_the_layout() {
     assert_eq!(record, Path::new("/n/leads/app/lead.json"));
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
-    let branch = BranchName::parse(repo.path(), "feature/login").unwrap();
+    let branch = branch::parse(repo.path(), "feature/login").unwrap();
     assert_eq!(
         nook.task_worktree(&project, &branch),
         Path::new("/n/worktrees/app/feature-login")
@@ -81,8 +82,8 @@ fn paths_follow_the_layout() {
 fn create_makes_a_private_directory() {
     let temp = TempHome::new();
     let nook = NookDir::new(temp.nook_dir());
-    nook.create().unwrap();
-    nook.create().unwrap();
+    paths::create(&nook).unwrap();
+    paths::create(&nook).unwrap();
     let mode = std::fs::metadata(nook.root()).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o700);
 }
@@ -120,16 +121,16 @@ fn a_project_has_no_database_only_if_that_is_certain() {
     let nook = NookDir::new(home.nook_dir());
     let project: ProjectName = "app".parse().unwrap();
     let (directory, database) = (nook.project_dir(&project), nook.database(&project));
-    assert!(!nook.has_database(&project).unwrap());
+    assert!(!paths::has_database(&nook, &project).unwrap());
 
     std::fs::create_dir_all(&directory).unwrap();
-    assert!(!nook.has_database(&project).unwrap());
+    assert!(!paths::has_database(&nook, &project).unwrap());
     std::fs::write(&database, "").unwrap();
-    assert!(nook.has_database(&project).unwrap());
+    assert!(paths::has_database(&nook, &project).unwrap());
 
     // The link has to be named with what to do, as nobody else knows of it.
     let is_unclear = |link: &Path| {
-        let error = nook.has_database(&project).unwrap_err();
+        let error = paths::has_database(&nook, &project).unwrap_err();
         assert!(matches!(error, Error::EventStore { .. }), "{error:?}");
         let error = describe(&error);
         let says = "nobody can tell whether the project app has tasks: the link ";
@@ -146,7 +147,7 @@ fn a_project_has_no_database_only_if_that_is_certain() {
         is_unclear(&database);
     }
     std::fs::write(disk.join("db"), "").unwrap();
-    assert!(nook.has_database(&project).unwrap());
+    assert!(paths::has_database(&nook, &project).unwrap());
 
     std::fs::remove_dir_all(&directory).unwrap();
     for target in [Path::new("/nowhere/app"), &disk.join("app"), &disk] {
@@ -156,5 +157,5 @@ fn a_project_has_no_database_only_if_that_is_certain() {
     }
     symlink(&disk, &directory).unwrap();
     std::fs::write(&database, "").unwrap();
-    assert!(nook.has_database(&project).unwrap());
+    assert!(paths::has_database(&nook, &project).unwrap());
 }

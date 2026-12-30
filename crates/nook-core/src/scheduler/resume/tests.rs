@@ -1,9 +1,10 @@
 use std::fs;
 use std::os::unix::fs::symlink;
 
+use nook_protocol::event::{Event, Retry, SessionReported, StateChanged};
+
 use super::{can_never_go_on, go_on};
 use crate::config::load_project;
-use crate::event::{Event, Retry, SessionReported, StateChanged};
 use crate::resume::{IfResumed, if_resumed};
 use crate::scheduler::fixture::App;
 use crate::store::fixture::{created, recorded};

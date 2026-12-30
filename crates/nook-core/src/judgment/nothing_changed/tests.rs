@@ -1,6 +1,7 @@
+use nook_protocol::event::{DiffSummary, FileChange, Signal, SignalKind};
+
 use super::super::tests::facts;
 use super::detect;
-use crate::event::{DiffSummary, FileChange, Signal, SignalKind};
 
 #[test]
 fn only_a_task_without_a_changed_file_has_changed_nothing() {

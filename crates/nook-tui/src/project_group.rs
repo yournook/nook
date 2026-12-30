@@ -4,10 +4,10 @@
 use std::cmp::Reverse;
 use std::time::{Duration, SystemTime};
 
-use nook_core::project::{Project, ProjectName};
-use nook_core::protocol::{GroupId, GroupName, ProjectGroup, ProjectList};
-use nook_core::task::{Task, TaskId};
 use nook_core::ui_settings::KeyAction;
+use nook_protocol::project::{Project, ProjectName};
+use nook_protocol::protocol::{GroupId, GroupName, ProjectGroup, ProjectList};
+use nook_protocol::task::{Task, TaskId};
 
 use crate::app::{App, Board, Bottom, Group, around};
 use crate::keys::{fill, label as key_of};

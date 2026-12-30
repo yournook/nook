@@ -1,8 +1,9 @@
+use nook_protocol::event::{DiffSummary, Signal, SignalKind};
+
 use super::super::tests::facts;
 use super::detect;
 use crate::earlier::event::UpdateConflict;
 use crate::earlier::event::samples::sample_base_conflict;
-use crate::event::{DiffSummary, Signal, SignalKind};
 use crate::judgment::Facts;
 
 /// docs/status-json/judgment.md

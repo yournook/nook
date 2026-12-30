@@ -7,11 +7,11 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
+use nook_protocol::event::Verdict;
 use nook_test_support::{TempHome, TestRepo, system_path, wait_until_exists};
 use tokio::time::timeout;
 
 use crate::Error;
-use crate::event::Verdict;
 use crate::hold::Hold;
 use crate::logging::logged;
 use crate::paths::NookDir;

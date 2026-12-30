@@ -9,9 +9,9 @@ use std::ffi::OsStr;
 use std::time::{Duration, Instant};
 
 use nook_client::clock::Now;
-use nook_core::cause::CauseKind;
-use nook_core::config::Notify;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_protocol::cause::CauseKind;
+use nook_protocol::config::Notify;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::card::{needs_you, reason, title};
 use crate::clipboard::osc;

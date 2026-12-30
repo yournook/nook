@@ -1,9 +1,9 @@
 use std::io::{BufReader, Read as _, Write as _};
 use std::os::unix::net::UnixStream;
 
-use nook_core::protocol::{ErrorCode, Request, Response};
-use nook_core::task::TaskId;
-use nook_core::task_text::{TaskText, TextPiece};
+use nook_protocol::protocol::{ErrorCode, Request, Response};
+use nook_protocol::task::TaskId;
+use nook_protocol::task_text::{TaskText, TextPiece};
 
 use super::GoesOn;
 use crate::{Connection, NotWanted, Refusal};

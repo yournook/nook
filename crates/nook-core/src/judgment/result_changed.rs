@@ -22,8 +22,9 @@
 //! A result that a run took over from the run before is compared like one that ran, so that going
 //! on does not hide a change that the run before found.
 
+use nook_protocol::event::{CheckOutcome, CheckResult, Signal, SignalKind, Subject};
+
 use super::{EndedCheck, Facts};
-use crate::event::{CheckOutcome, CheckResult, Signal, SignalKind, Subject};
 use crate::status::CheckReport;
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {

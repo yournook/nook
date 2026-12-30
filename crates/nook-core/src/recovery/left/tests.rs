@@ -12,10 +12,6 @@ use nook_test_support::{TempHome, TestRepo, git, run_until_stopped, system_path}
 use super::{Left, MAX_RESTARTS};
 use crate::Error;
 use crate::config::Failure;
-use crate::event::{
-    AgentStarted, BuiltOn, CommitRecorded, DiffSummary, Event, HeardOfRefs, ProcessGroupStarted,
-    RefChange, RefsChanged, StateChanged, TaskCreated, Update,
-};
 use crate::left::group;
 use crate::limit_wait::{LimitStep, NoResume};
 use crate::paths::NookDir;
@@ -29,6 +25,10 @@ use crate::task::event::samples::sample_limit;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::transition::Trigger;
+use nook_protocol::event::{
+    AgentStarted, BuiltOn, CommitRecorded, DiffSummary, Event, HeardOfRefs, ProcessGroupStarted,
+    RefChange, RefsChanged, StateChanged, TaskCreated, Update,
+};
 
 const NOT_KNOWN: &str = "daemon stopped unexpectedly";
 

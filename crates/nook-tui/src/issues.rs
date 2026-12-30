@@ -5,11 +5,11 @@
 
 use std::collections::BTreeMap;
 
-use nook_core::branch::BranchName;
-use nook_core::issue::{Issue, OpenIssue, OpenIssues};
-use nook_core::protocol::Request;
-use nook_core::task::{Task, TaskId};
-use nook_core::text::plain_line;
+use nook_protocol::branch::BranchName;
+use nook_protocol::issue::{Issue, OpenIssue, OpenIssues};
+use nook_protocol::protocol::Request;
+use nook_protocol::task::{Task, TaskId};
+use nook_protocol::text::plain_line;
 
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Then, Want};

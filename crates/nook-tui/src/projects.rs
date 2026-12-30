@@ -1,9 +1,8 @@
 //! The list of projects: which side has the keys, what its keys and the mouse do,
 //! and where a task began to need the user.
 
-use nook_core::project::ProjectName;
 use nook_core::ui_settings::KeyAction;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use nook_protocol::project::ProjectName;
 
 use crate::app::{App, Bottom, Group, around};
 use crate::keys::fill;
@@ -11,6 +10,8 @@ use crate::last::Last;
 use crate::project_form::Change;
 use crate::project_group::{Digits, Entry};
 use crate::terminal::Keyboard;
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// How wide the list is, with its rule at the right edge.
 pub(crate) const LIST_WIDTH: u16 = 22;

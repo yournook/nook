@@ -1,6 +1,6 @@
 //! What a person reads about the commits that a recheck would take over, before it does.
 
-use nook_core::by_hand::{ByHand, CommitBy, WorktreeNow};
+use nook_protocol::by_hand::{ByHand, CommitBy, WorktreeNow};
 
 /// What a take-over means for what was decided before.
 pub const DECIDED_BEFORE: &str = "An approval or a rejection from before does not count for them.";
@@ -64,7 +64,7 @@ fn capitalized(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use nook_core::by_hand::{ByHand, CommitBy, CommitLine, NewCommit, WorktreeNow};
+    use nook_protocol::by_hand::{ByHand, CommitBy, CommitLine, NewCommit, WorktreeNow};
 
     use super::{in_the_way, lost_commits, new_commits};
 

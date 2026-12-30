@@ -14,7 +14,6 @@ use nook_core::branch::BranchName;
 use nook_core::commit;
 use nook_core::config;
 use nook_core::environment::Environment;
-use nook_core::event::{CommitRecorded, DiffSummary, Event, FileChange, RefsChanged, TaskCreated};
 use nook_core::operation::{Hooks, RefWatch};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -24,6 +23,9 @@ use nook_core::task::{Task, TaskState};
 use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Preparation};
+use nook_protocol::event::{
+    CommitRecorded, DiffSummary, Event, FileChange, RefsChanged, TaskCreated,
+};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, waiter, write_executable};
 use tokio::time::timeout;
 

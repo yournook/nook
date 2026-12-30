@@ -18,13 +18,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use nook_protocol::event::SignalKind;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::Issue;
 use crate::Error;
-use crate::event::SignalKind;
 use crate::github::{Failure, GitHub, Part, nullable, parse_url, query_value, unreadable};
 use crate::pull_request::{Problem, repository_with};
 use crate::task::{Need, Task, TaskId, TaskState};

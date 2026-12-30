@@ -9,11 +9,11 @@ use std::path::PathBuf;
 use std::process::{Output, Stdio};
 
 use common::{LONG, StopDaemon, is_about_the_branch, is_alive, pid_in_lock, project, task_id};
-use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::queue::Priority;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskState};
+use nook_protocol::event::Event;
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, git, live_processes_in_group, run_until_stopped,
     stderr_of, stdout_of, wait_until, wait_until_exists,
@@ -552,7 +552,7 @@ fn a_task_without_a_recorded_commit_is_refused() {
 
 #[test]
 fn a_task_in_any_other_state_is_refused() {
-    use nook_core::event::TaskCreated;
+    use nook_protocol::event::TaskCreated;
 
     let fixture = Fixture::new(&adds_a_file(), failing());
     let _stop = StopDaemon(&fixture.home);

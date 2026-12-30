@@ -3,6 +3,9 @@ use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Stdio;
 
+use nook_protocol::event::{
+    Event, ProcessGroupStarted, RefChange, RefsRead, StateChanged, TaskCreated,
+};
 use nook_test_support::{
     TempHome, TestRepo, kill_process_group, live_processes_in_group, run_until_stopped,
 };
@@ -13,7 +16,6 @@ use tokio::task::spawn_blocking;
 use super::event::Leader;
 use super::{REASON, boot_id, ensure_over, recover, recover_in};
 use crate::config::Failure;
-use crate::event::{Event, ProcessGroupStarted, RefChange, RefsRead, StateChanged, TaskCreated};
 use crate::left::group::started;
 use crate::operation::log;
 use crate::paths::NookDir;

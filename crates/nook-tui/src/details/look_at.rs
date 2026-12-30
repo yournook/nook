@@ -1,12 +1,14 @@
 //! What there is to look at because the task needs a person: each cause that the
-//! [core](nook_core::cause) gives, in its order, which of them were seen, and the next one.
+//! [core](nook_protocol::cause) gives, in its order, which of them were seen, and the next one.
 
 use nook_client::text::one_line;
-use nook_core::cause::{Cause, CauseKind, NeedsYou, Place};
-use nook_core::event::Signal;
-use nook_core::pull_request::{PullRequestCheck, PullRequestCheckOutcome, Review, ReviewVerdict};
-use nook_core::status::{TaskDetails, TaskReport};
-use nook_core::task::Task;
+use nook_protocol::cause::{Cause, CauseKind, NeedsYou, Place};
+use nook_protocol::event::Signal;
+use nook_protocol::pull_request::{
+    PullRequestCheck, PullRequestCheckOutcome, Review, ReviewVerdict,
+};
+use nook_protocol::status::{TaskDetails, TaskReport};
+use nook_protocol::task::Task;
 
 use super::{
     Details, Item, ItemId, Looked, Section, Show, Told, Tone, patch_of, pull_request, section,

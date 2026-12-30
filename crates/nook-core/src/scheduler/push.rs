@@ -16,6 +16,7 @@
 
 use std::thread;
 
+use nook_protocol::event::PushFailed;
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::timeout;
 
@@ -23,7 +24,6 @@ use super::{FOLLOW_INTERVAL, Pushing, STORE_RETRY, Scheduler};
 use crate::Error;
 use crate::config::load_project;
 use crate::error::describe;
-use crate::event::PushFailed;
 use crate::project::{ProjectName, Registry};
 use crate::pull_request::{is_left_to_nook, lacks_commit};
 use crate::task::TaskId;

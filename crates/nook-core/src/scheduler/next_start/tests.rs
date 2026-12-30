@@ -10,6 +10,9 @@ use std::slice;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use nook_protocol::event::{
+    AccountUsed, Event, Retry, SessionReported, StateChanged, TaskCreated, Verdict,
+};
 use nook_test_support::{
     live_processes_in_group, run_until_stopped, system_path, wait_until, wait_until_exists,
 };
@@ -24,9 +27,6 @@ use crate::account::AccountId;
 use crate::account::event::AccountTaken;
 use crate::config::event::samples::sample_config;
 use crate::config::{Config, Failure, load_project};
-use crate::event::{
-    AccountUsed, Event, Retry, SessionReported, StateChanged, TaskCreated, Verdict,
-};
 use crate::lock::ProjectLock;
 use crate::recovery::recover;
 use crate::scheduler::fixture::{App, DEADLINE, HOLD, leaves_alone, until, until_retry_fails};

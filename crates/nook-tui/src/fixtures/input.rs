@@ -1,15 +1,16 @@
 //! What a user does with the keys and the mouse, and what they see then.
 
-use nook_core::project::ProjectName;
-use nook_core::task::TaskId;
-use ratatui::crossterm::event::{
-    Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
+use nook_protocol::project::ProjectName;
+use nook_protocol::task::TaskId;
 
 use super::{render, text};
 use crate::app::App;
 use crate::parts::control;
 use crate::project_group::Card;
+
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 
 pub(crate) fn id(number: u64) -> TaskId {
     TaskId::new(number).unwrap()

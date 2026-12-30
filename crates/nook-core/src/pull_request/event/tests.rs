@@ -1,6 +1,7 @@
+use nook_protocol::event::CommitRecorded;
+
 use super::samples::{sample_pull_request, sample_status, sample_unreachable};
 use super::{PullRequest, PushFailed};
-use crate::event::CommitRecorded;
 use crate::protocol::Response;
 use crate::store::fixture::{Fixture, change, created};
 use crate::subscription::LiveTasks;

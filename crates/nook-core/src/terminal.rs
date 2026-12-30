@@ -14,23 +14,19 @@
 //! [`channel`] makes the two sides: [`Host`] for the run, and [`Terminal`] for the
 //! clients. The session has ended when the host is dropped.
 
-pub(crate) mod protocol;
-
 use std::convert::Infallible;
 use std::fs::{self, File};
 use std::future::pending;
 use std::io::{self, Write};
-use std::num::NonZeroU16;
 use std::os::fd::OwnedFd;
-use std::os::unix::fs::FileExt;
+use std::os::unix::fs::FileExt as _;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 use pty_process::{Pts, Pty};
 use rustix::io::{Errno, fcntl_dupfd_cloexec};
-use serde::{Deserialize, Serialize};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::sync::{mpsc, watch};
 use tokio::time::timeout;
 
@@ -40,6 +36,8 @@ use crate::private;
 use crate::protocol::{Response, SessionOutput};
 use crate::spawn;
 use crate::step::End;
+
+pub use nook_protocol::terminal::*;
 
 /// The most bytes that are read from a terminal or a recording at once.
 const CHUNK: usize = 16 * 1024;
@@ -56,27 +54,8 @@ const RECORDING_LIMIT: u64 = 1024 * 1024 * 1024;
 /// holds less, but a process that left the session can go on printing.
 const DRAINED_CHUNKS: usize = 64;
 
-/// The size of a terminal in characters.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TerminalSize {
-    /// The number of rows.
-    pub rows: NonZeroU16,
-    /// The number of columns.
-    pub cols: NonZeroU16,
-}
-
-impl TerminalSize {
-    /// The usual size of a terminal, for one whose size is not known.
-    pub const DEFAULT: Self = Self {
-        rows: NonZeroU16::new(24).unwrap(),
-        cols: NonZeroU16::new(80).unwrap(),
-    };
-}
-
-impl From<TerminalSize> for pty_process::Size {
-    fn from(size: TerminalSize) -> Self {
-        Self::new(size.rows.get(), size.cols.get())
-    }
+pub(crate) fn size_of(size: TerminalSize) -> pty_process::Size {
+    pty_process::Size::new(size.rows.get(), size.cols.get())
 }
 
 /// The part of a recording that clients may read.
@@ -410,7 +389,7 @@ impl Screen<'_> {
                 self.host.watch.in_session(Session::resized);
                 // It belongs to the old size.
                 self.drain()?;
-                match self.pty.resize(size.into()) {
+                match self.pty.resize(size_of(size)) {
                     Ok(()) => self.record(&Response::SessionResized(size))?,
                     Err(error) => tracing::warn!(%error, "could not resize a terminal"),
                 }

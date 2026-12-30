@@ -2,10 +2,10 @@
 
 use nook_client::Address;
 use nook_client::ssh::Host;
-use nook_core::init::NookToml;
-use nook_core::issue::agreement::Agreement;
-use nook_core::paths::NookDir;
-use nook_core::protocol::ErrorCode;
+use nook_protocol::init::NookToml;
+use nook_protocol::issue::agreement::Agreement;
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::ErrorCode;
 
 use super::*;
 use crate::app::{App, Bottom, Update};

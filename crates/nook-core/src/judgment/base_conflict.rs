@@ -4,9 +4,10 @@
 //! somebody has to solve the conflict first. Or the merge is there, but not solved in every file.
 //! Whoever looks at it also learns whether the agent was asked, or why it could not be.
 
+use nook_protocol::event::{Signal, SignalKind};
+
 use super::Facts;
 use crate::earlier::event::UpdateConflict;
-use crate::event::{Signal, SignalKind};
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     { facts.base_conflict.into_iter() }

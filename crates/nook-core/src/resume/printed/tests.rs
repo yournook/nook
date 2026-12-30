@@ -4,10 +4,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nook_agent::Printed;
+use nook_protocol::event::SessionReported;
 use nook_test_support::TempHome;
 
 use super::{Found, LINE_LIMIT, next_pause};
-use crate::event::SessionReported;
 
 fn printed(records: &Path) -> Printed {
     Printed {

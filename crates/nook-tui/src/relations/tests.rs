@@ -1,11 +1,10 @@
-use nook_core::dependency::{Blocker, BlockerStatus, Holder};
-use nook_core::issue::known::IssueRef;
-use nook_core::protocol::{Response, Snapshot};
-use nook_core::queue::{Priority, TakenOver};
-use nook_core::status::StartedAt;
-use nook_core::task::{Task, TaskState};
 use nook_core::ui_settings::KeyAction;
-use ratatui::crossterm::event::{KeyCode, MouseButton, MouseEventKind};
+use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
+use nook_protocol::issue::known::IssueRef;
+use nook_protocol::protocol::{Response, Snapshot};
+use nook_protocol::queue::{Priority, TakenOver};
+use nook_protocol::status::StartedAt;
+use nook_protocol::task::{Task, TaskState};
 
 use super::{Relations, Side, why_it_waits, with_notes};
 use crate::app::{App, Group, Update};
@@ -14,6 +13,8 @@ use crate::fixtures::{self, *};
 use crate::text::fit;
 use crate::theme::Scheme;
 use crate::ui::Does;
+
+use ratatui::crossterm::event::{KeyCode, MouseButton, MouseEventKind};
 
 const SIZE: (u16, u16) = (120, 34);
 

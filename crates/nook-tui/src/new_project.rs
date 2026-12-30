@@ -6,10 +6,9 @@
 use std::path::{Path, PathBuf};
 
 use nook_client::text::one_line;
-use nook_core::event::LeftProcess;
-use nook_core::init::{Draft, PRESETS, Preset};
-use nook_core::protocol::{TrialProgress, TrialStep};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use nook_protocol::event::LeftProcess;
+use nook_protocol::init::{Draft, PRESETS, Preset};
+use nook_protocol::protocol::{TrialProgress, TrialStep};
 
 use crate::app::App;
 use crate::asker::{Ask, File, Offer, Then, Want, Work};
@@ -17,6 +16,8 @@ use crate::form::sentence;
 use crate::input::WHEEL_ROWS;
 use crate::project_form::{Change, shown_path};
 use crate::trial::Command;
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// How far the keys for a page move the text.
 const PAGE_ROWS: isize = 10;

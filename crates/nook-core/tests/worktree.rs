@@ -6,15 +6,15 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use nook_core::Error;
-use nook_core::branch::{BranchName, default_branch};
+use nook_core::branch::{self, BranchName, default_branch};
 use nook_core::config::{self};
-use nook_core::event::{StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::worktree;
+use nook_protocol::event::{StateChanged, TaskCreated};
 use nook_test_support::{TempHome, TestRepo, git, worktree_paths};
 
 const MINIMAL: &str = r#"
@@ -78,7 +78,7 @@ impl Fixture {
     }
 
     fn branch(&self, name: &str) -> BranchName {
-        BranchName::parse(self.repo.path(), name).unwrap()
+        branch::parse(self.repo.path(), name).unwrap()
     }
 
     fn worktree_dir(&self, dir_name: &str) -> PathBuf {

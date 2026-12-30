@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::Arc;
 
+use nook_protocol::event::{LeftProcess, ProcessGroupStarted, ProcessesLeft, Retry, StateChanged};
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 
 use super::super::Controls;
@@ -16,7 +17,6 @@ use super::*;
 use crate::changes;
 use crate::config::load_project;
 use crate::environment::Environment;
-use crate::event::{LeftProcess, ProcessGroupStarted, ProcessesLeft, Retry, StateChanged};
 use crate::interruption::Interruption;
 use crate::logging::logged;
 use crate::paths::NookDir;

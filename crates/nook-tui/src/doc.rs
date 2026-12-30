@@ -9,12 +9,13 @@ use std::cell::Cell;
 use std::ops::Range;
 
 use nook_client::text::{lines, one_line};
-use nook_core::task_log::reports_failure;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use unicode_segmentation::UnicodeSegmentation;
+use nook_protocol::task_log::reports_failure;
 
 use crate::details::operations::REFUSED;
 use crate::text::{fit, fit_row, fold, word_rows, wrap};
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use unicode_segmentation::UnicodeSegmentation;
 
 /// The most bytes of one line. What follows is shown as another line.
 const MAX_LINE: usize = 4096;

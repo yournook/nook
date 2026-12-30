@@ -22,7 +22,6 @@ use tokio::time::{Instant, sleep};
 use crate::Error;
 use crate::account::InUse;
 use crate::environment::{CheckVariables, Environment, TaskVariables};
-use crate::event::{AgentStarted, ProcessGroupStarted, ProcessesLeft};
 use crate::launch::{Launch, Launched, Output, never_ran};
 use crate::left::{Trace, group};
 use crate::peer::Role;
@@ -34,6 +33,7 @@ use crate::supervisor::{Spawned, Supervisor};
 use crate::task::{Task, TaskId};
 use crate::task_log::{self, Trimmer};
 use crate::terminal::{Host, Screen};
+use nook_protocol::event::{AgentStarted, ProcessGroupStarted, ProcessesLeft};
 
 /// What every step of a task has in common.
 #[derive(Debug, Clone, Copy)]

@@ -3,10 +3,11 @@
 //! Preparing, which creates a worktree, and what was verified could change
 //! while it waited.
 
+use nook_protocol::limit::GateLimit;
+
 use super::Scheduler;
 use super::run_again::{Again, Runs};
 use crate::Error;
-use crate::limit::GateLimit;
 use crate::project::ProjectName;
 use crate::recheck;
 use crate::task::{Task, TaskId};
@@ -85,7 +86,7 @@ impl Scheduler {
                     "the user asked for a recheck".to_owned()
                 } else {
                     let gates = more_time.iter().map(|gate| {
-                        let limit = crate::limit::show(gate.timeout);
+                        let limit = nook_protocol::limit::show(gate.timeout);
                         format!("{:?} {limit}", gate.name)
                     });
                     let gates: Vec<String> = gates.collect();

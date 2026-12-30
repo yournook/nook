@@ -31,11 +31,11 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use nook_protocol::event::{MovedTest, Place, Signal, SignalKind, Subject};
 use nook_test_reader::{Test, TestFile};
 
 use super::Facts;
 use super::event::quoted;
-use crate::event::{MovedTest, Place, Signal, SignalKind, Subject};
 
 /// What follows the name of a test if only its place tells it from another one.
 const UNSURE: &str = "may show less than before, because its code changed and it cannot be told \

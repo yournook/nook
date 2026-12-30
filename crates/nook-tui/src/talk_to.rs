@@ -1,8 +1,8 @@
 //! Who can be talked to from the board. `talk` waits there for [one more key](crate::second_key),
 //! and the last row names them.
 
-use nook_core::project::ProjectName;
 use nook_core::ui_settings::{KeyAction, Screen};
+use nook_protocol::project::ProjectName;
 
 use crate::app::{App, Bottom};
 use crate::keys::Press;

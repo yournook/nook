@@ -5,6 +5,9 @@ use std::os::unix::process::CommandExt as _;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
+use nook_protocol::event::{
+    CommitsFound, Event, ProcessGroupStarted, PullRequest, StateChanged, Verdict,
+};
 use nook_test_support::git;
 use rustix::process::{Signal, kill_process, test_kill_process};
 use tokio::task::spawn_blocking;
@@ -14,7 +17,6 @@ use super::{Look, Round};
 use crate::branch::BranchName;
 use crate::by_hand::{ByHand, CommitBy, WorktreeNow};
 use crate::error::Error;
-use crate::event::{CommitsFound, Event, ProcessGroupStarted, PullRequest, StateChanged, Verdict};
 use crate::left::group;
 use crate::logging::logged;
 use crate::project::{Project, Registry};
@@ -1123,7 +1125,7 @@ async fn only_what_the_person_saw_is_taken_over() {
     let second = commit(&task, "second");
     let older = recheck(Vec::new(), Some(first)).await;
     assert!(older.contains("has changed: 2 commits by you"), "{older}");
-    let limit = crate::limit::GateLimit {
+    let limit = nook_protocol::limit::GateLimit {
         name: "test".to_owned(),
         timeout: DEADLINE,
     };

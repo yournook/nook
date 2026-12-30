@@ -8,17 +8,19 @@
 
 use std::path::Path;
 
+use nook_protocol::event::BuiltOn;
+
 use crate::Error;
 use crate::branch::resolve_branch;
 use crate::earlier::taken::newest;
-use crate::event::BuiltOn;
-#[cfg(doc)]
-use crate::event::Event;
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
 use crate::task::Task;
 use crate::task::history::History;
 use crate::worktree::{self, has_worktree};
+
+#[cfg(doc)]
+use nook_protocol::event::Event;
 
 /// Creates the branch and the worktree of `task` at the start of `built_on`, and records that so
 /// that [`complete`] can go on if the daemon is killed meanwhile. The other parameters are as for

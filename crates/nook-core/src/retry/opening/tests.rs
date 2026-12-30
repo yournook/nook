@@ -2,15 +2,15 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
+use nook_protocol::event::{
+    AgentPrompted, AgentStarted, CheckOutcome, CheckResult, Event, Retry, StateChanged,
+};
 use nook_test_support::TempHome;
 
 use super::super::output::OUTPUT_LIMIT;
 use super::{LONGEST_TEXT, TEXT_LIMIT, opening};
 use crate::check::event::samples::sample_result;
 use crate::config::{Failure, OnFail};
-use crate::event::{
-    AgentPrompted, AgentStarted, CheckOutcome, CheckResult, Event, Retry, StateChanged,
-};
 use crate::fix::Fault;
 use crate::spawn;
 use crate::store::fixture::{Fixture, created, recorded};

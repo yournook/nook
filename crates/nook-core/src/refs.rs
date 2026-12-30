@@ -36,10 +36,6 @@
 //! run ends. If the daemon stops while they run, the next one compares with it at
 //! [`recovery`](crate::recovery), so that the changes reach a person after a retry too.
 
-mod elsewhere;
-pub(crate) mod event;
-pub(crate) mod pulled;
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
@@ -47,13 +43,14 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::sync::Arc;
 
-use sha2::{Digest, Sha256};
+use nook_protocol::event::{HeardOfRefs, RefChange, RefsChanged, RefsRead, StateChanged};
+use sha2::Digest as _;
+use sha2::Sha256;
 
 use crate::Error;
 use crate::branch::default_branch;
 use crate::environment::Environment;
 use crate::error::describe;
-use crate::event::{HeardOfRefs, RefChange, RefsChanged, RefsRead, StateChanged};
 use crate::git::{git, without_logins};
 use crate::lock::ProjectLock;
 use crate::paths::is_there;
@@ -65,7 +62,13 @@ use crate::task_git::{TaskGit, file_error, read_if_exists};
 use crate::transition::Trigger;
 use crate::worktree::was_branch_deleted;
 
+pub use nook_protocol::refs::*;
+
 use elsewhere::OtherWorktrees;
+
+mod elsewhere;
+pub mod event;
+pub(crate) mod pulled;
 
 /// The name of the setting that holds the name of the default branch.
 const DEFAULT_BRANCH: &str = "the default branch";
@@ -390,14 +393,6 @@ pub(crate) fn note(store: &mut EventStore, id: TaskId, changed: RefsChanged) -> 
         store.record_refs_changed(id, changed)?;
     }
     Ok(())
-}
-
-/// Whether `change` keeps `task` from being committed and checked: a setting, or
-/// a ref that is now an alias of the task branch. The commit that Nook makes
-/// would move such a ref.
-pub(crate) fn stops(change: &RefChange, task: &Task) -> bool {
-    let alias = format!("ref: refs/heads/{}", task.branch);
-    !change.name.starts_with("refs/") || change.new == Some(alias)
 }
 
 /// What became of each entry of `before` that is not in `now`, and what is new there.

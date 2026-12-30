@@ -47,14 +47,15 @@
 //! the commit, the commit that the configuration was read from, and the hash of
 //! the environment.
 
-mod earlier;
-pub(crate) mod event;
-pub(crate) mod with_daemon;
-
 use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
 use std::sync::Arc;
 
+use nook_protocol::event::{
+    CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned, DiffSummary, OtherTask,
+    PlannedCheck, RefsChanged, StateChanged, WaitsFor, WorktreePrepared,
+};
+use nook_protocol::limit;
 use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
@@ -64,14 +65,9 @@ use crate::by_hand;
 use crate::config::{self, LoadedConfig, OnFail};
 use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit, describe_exit_code};
-use crate::event::{
-    CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned, DiffSummary, OtherTask,
-    PlannedCheck, RefsChanged, StateChanged, WaitsFor, WorktreePrepared,
-};
 use crate::exclusive::{Line, Place};
 use crate::interruption::lasting;
 use crate::judgment::{self, EndedCheck, Facts};
-use crate::limit;
 use crate::prepared::made::LeftOut;
 use crate::project::ProjectName;
 use crate::refs::{self, GitSettings};
@@ -89,6 +85,10 @@ use crate::transition::Trigger;
 
 pub use earlier::EarlierChecks;
 use with_daemon::stopped_too;
+
+mod earlier;
+pub(crate) mod event;
+pub(crate) mod with_daemon;
 
 /// One run of the checks of a task.
 #[derive(Debug, Clone, Copy)]

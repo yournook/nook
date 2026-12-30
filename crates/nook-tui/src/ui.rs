@@ -1,14 +1,11 @@
 //! What the screens are drawn with: areas that are cut into parts, and one handle that draws
 //! a part and notes what a click or the wheel does there.
 
-use nook_core::protocol::GroupId;
-use nook_core::pull_request::MergeMethod;
-use nook_core::queue::Priority;
-use nook_core::task::TaskId;
 use nook_core::ui_settings::KeyAction;
-use ratatui::crossterm::event::KeyEvent;
-use ratatui::layout::{Margin, Position, Rect};
-use ratatui::style::{Modifier, Style};
+use nook_protocol::protocol::GroupId;
+use nook_protocol::pull_request::MergeMethod;
+use nook_protocol::queue::Priority;
+use nook_protocol::task::TaskId;
 
 use crate::app::Group;
 use crate::canvas::{Border, Canvas, THICK, THIN};
@@ -21,6 +18,10 @@ use crate::project_group::{Card, Entry};
 use crate::select::Place;
 use crate::text::{fit, wrap};
 use crate::theme::{Hue, Theme};
+
+use ratatui::crossterm::event::KeyEvent;
+use ratatui::layout::{Margin, Position, Rect};
+use ratatui::style::{Modifier, Style};
 
 /// What a place on the screen is there for. A click does it, and the wheel moves what is
 /// there.

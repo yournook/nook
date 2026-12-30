@@ -6,10 +6,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use nook_core::project::{DisplayName, Project, ProjectName};
-use nook_core::protocol::{GroupId, Response};
-use nook_core::subscription::LiveTasks;
-use nook_core::task::{Task, TaskId};
+use nook_protocol::project::{DisplayName, Project, ProjectName};
+use nook_protocol::protocol::{GroupId, Response};
+use nook_protocol::subscription::LiveTasks;
+use nook_protocol::task::{Task, TaskId};
 
 use crate::app::{Board, Group, Link};
 use crate::card::{Standing, needs_you};

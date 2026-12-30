@@ -1,8 +1,9 @@
 //! The changes to the test files of Rust that use rstest, test-case, quickcheck, or proptest.
 
+use nook_protocol::event::SignalKind;
+
 use super::go::{CONDITIONAL, FEWER, REMOVED, Row, Says, check_rows, ends, nothing, put};
 use super::{Change, blocks, lines, to_the_end};
-use crate::event::SignalKind;
 
 type Files = &'static [(&'static str, &'static str)];
 

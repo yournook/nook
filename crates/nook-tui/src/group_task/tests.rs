@@ -1,8 +1,7 @@
-use nook_core::issue::{Issue, OpenIssue, OpenIssues};
-use nook_core::protocol::Request;
-use nook_core::scheduler::Work;
-use nook_core::task::{TaskId, TaskState};
-use ratatui::crossterm::event::KeyCode;
+use nook_protocol::issue::{Issue, OpenIssue, OpenIssues};
+use nook_protocol::protocol::Request;
+use nook_protocol::scheduler::Work;
+use nook_protocol::task::{TaskId, TaskState};
 
 use crate::app::App;
 use crate::asker::{Ask, Then, Want};
@@ -17,10 +16,11 @@ use crate::theme::Scheme;
 use crate::ui::Does;
 
 use TaskState::{NeedsReview, Running};
+use ratatui::crossterm::event::KeyCode;
 
 const SIZE: (u16, u16) = (120, 40);
 
-fn some(numbers: &[u64], state: TaskState) -> Vec<nook_core::task::Task> {
+fn some(numbers: &[u64], state: TaskState) -> Vec<nook_protocol::task::Task> {
     let make = |&number| task(number, state, "why", 60);
     numbers.iter().map(make).collect()
 }
@@ -571,11 +571,11 @@ fn a_conversation_opens_over_its_own_task_while_the_closed_tasks_are_listed() {
 /// The daemon tells that `project` has only `tasks` now.
 fn has_now(app: &mut App, project: &str, tasks: &[u64]) {
     let number = app.spaces.by_project(&name(project)).unwrap().number;
-    let snapshot = nook_core::protocol::Snapshot {
+    let snapshot = nook_protocol::protocol::Snapshot {
         seq: 9,
         tasks: some(tasks, Running),
     };
-    let snapshot = nook_core::protocol::Response::Snapshot(snapshot);
+    let snapshot = nook_protocol::protocol::Response::Snapshot(snapshot);
     app.daemon(number, crate::app::Update::Message(snapshot));
 }
 
@@ -742,11 +742,11 @@ fn a_task_that_is_gone_meanwhile_is_not_opened_again() {
     type_keys(&mut app, "n");
     to_project(&mut app);
     press(&mut app, KeyCode::Right);
-    let none = nook_core::protocol::Snapshot {
+    let none = nook_protocol::protocol::Snapshot {
         seq: 9,
         tasks: Vec::new(),
     };
-    let none = nook_core::protocol::Response::Snapshot(none);
+    let none = nook_protocol::protocol::Response::Snapshot(none);
     app.daemon(api, crate::app::Update::Message(none));
     press(&mut app, KeyCode::Esc);
     assert!(app.details.is_none());

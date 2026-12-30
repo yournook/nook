@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
 
-use nook_core::project::ProjectName;
-use nook_core::task::TaskState;
 use nook_core::ui_settings::{KeyAction, Look};
-use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
+use nook_protocol::project::ProjectName;
+use nook_protocol::task::TaskState;
 
 use crate::app::{App, Bottom};
 use crate::fixtures::*;
@@ -11,6 +10,8 @@ use crate::input::LETTER_HINT;
 use crate::parts::control;
 use crate::theme::Scheme;
 use crate::ui::Does;
+
+use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
 
 const SIZE: (u16, u16) = (120, 34);
 
@@ -224,11 +225,11 @@ fn who_is_gone_meanwhile_is_said_to_be_gone() {
     let mut app = grouped(Scheme::Plain);
     app.show(&name("website"));
     press(&mut app, KeyCode::Char('i'));
-    let snapshot = nook_core::protocol::Snapshot {
+    let snapshot = nook_protocol::protocol::Snapshot {
         seq: 2,
         tasks: vec![],
     };
-    let snapshot = nook_core::protocol::Response::Snapshot(snapshot);
+    let snapshot = nook_protocol::protocol::Response::Snapshot(snapshot);
     from_daemon_of(&mut app, "website", snapshot);
     assert!(asks(&app));
     press(&mut app, KeyCode::Char('t'));
@@ -236,7 +237,7 @@ fn who_is_gone_meanwhile_is_said_to_be_gone() {
 }
 
 /// Tells the app what the daemon says about `project`.
-fn from_daemon_of(app: &mut App, project: &str, response: nook_core::protocol::Response) {
+fn from_daemon_of(app: &mut App, project: &str, response: nook_protocol::protocol::Response) {
     let number = app.spaces.by_project(&name(project)).unwrap().number;
     app.daemon(number, crate::app::Update::Message(response));
 }

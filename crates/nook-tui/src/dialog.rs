@@ -3,13 +3,10 @@
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
-use nook_core::pull_request::{PullRequestState, PullRequestUnreachable};
-use nook_core::task::Task;
-use nook_core::task::TaskState;
 use nook_core::ui_settings::{KeyAction, Keys, Window};
-use ratatui::layout::Rect;
-use ratatui::style::Style;
-use unicode_segmentation::UnicodeSegmentation;
+use nook_protocol::pull_request::{PullRequestState, PullRequestUnreachable};
+use nook_protocol::task::Task;
+use nook_protocol::task::TaskState;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, Layout, Link};
@@ -28,6 +25,10 @@ use crate::theme::{Hue, Theme};
 use crate::then::Then;
 use crate::ui::{Area, Does, Ui};
 use crate::view::more;
+
+use ratatui::layout::Rect;
+use ratatui::style::Style;
+use unicode_segmentation::UnicodeSegmentation;
 
 /// How wide the list is beside the text.
 const LIST_WIDTH: u16 = 46;

@@ -3,10 +3,11 @@
 
 use std::fs;
 
+use nook_protocol::event::{StateChanged, TaskCreated};
+
 use crate::cause::ActionKind::{CorrectSettings, Drop, Fix, Recheck, Retry, Wait};
 use crate::cause::{Action, CauseKind};
 use crate::error::describe;
-use crate::event::{StateChanged, TaskCreated};
 use crate::scheduler::fixture::App;
 use crate::store::fixture::{created, update_events};
 use crate::task::TaskState;

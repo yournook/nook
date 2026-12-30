@@ -1,20 +1,21 @@
 //! The sync with the issues of GitHub: at the top of the board, on the cards, and in the
 //! dialog with the issues that wait for a person.
 
-use nook_core::event::IssueChange;
-use nook_core::issue::Issue;
-use nook_core::issue::agreement::{Agreement, AgreementPlan};
-use nook_core::issue::known::{IssueRef, IssueSync, KnownIssueState, LeftOut};
-use nook_core::protocol::Request;
-use nook_core::subscription::LiveTasks;
 use nook_core::ui_settings::KeyAction;
-use ratatui::buffer::Cell;
-use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseEventKind};
+use nook_protocol::event::IssueChange;
+use nook_protocol::issue::Issue;
+use nook_protocol::issue::agreement::{Agreement, AgreementPlan};
+use nook_protocol::issue::known::{IssueRef, IssueSync, KnownIssueState, LeftOut};
+use nook_protocol::protocol::Request;
+use nook_protocol::subscription::LiveTasks;
 
 use super::*;
 use crate::app::Bottom;
 use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::relations::Relations;
+
+use ratatui::buffer::Cell;
+use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseEventKind};
 
 const WIDE: (u16, u16) = (120, 34);
 const NARROW: (u16, u16) = (80, 24);

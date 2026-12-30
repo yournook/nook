@@ -17,14 +17,14 @@ use clap::builder::NonEmptyStringValueParser;
 use clap::{ArgGroup, Subcommand};
 use nook_client::text::{lines, one_line};
 use nook_client::{self as client, Address};
-use nook_core::dependency;
-use nook_core::event::Verdict;
-use nook_core::limit::{self, GateLimit};
 use nook_core::protocol::{Request, Response};
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState};
 use nook_core::task_text::TaskText;
 use nook_core::worktree::{DropOutcome, Ended, KeptBecause, Outcome};
+use nook_protocol::dependency;
+use nook_protocol::event::Verdict;
+use nook_protocol::limit::{self, GateLimit};
 
 use crate::terminal::{self, Copier};
 use crate::{Here, host, session, status};

@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use nook_core::config::OnFail;
+use nook_protocol::config::OnFail;
 
 use super::*;
 use crate::app::App;

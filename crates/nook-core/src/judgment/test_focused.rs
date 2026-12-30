@@ -5,9 +5,10 @@
 //! before, also with another name, is none. In a file that is new it is one, because nothing
 //! here tells which file it came from.
 
+use nook_protocol::event::{Signal, SignalKind, Subject};
+
 use super::Facts;
 use super::event::quoted;
-use crate::event::{Signal, SignalKind, Subject};
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     let mut signals = Vec::new();

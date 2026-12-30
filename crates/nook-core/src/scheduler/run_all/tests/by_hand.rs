@@ -1,11 +1,12 @@
 //! What a person changed about a task by hand, and a file that says something else since. Also a
 //! task whose events this Nook cannot read, which a newer one may have recorded.
 
+use nook_protocol::requests::AskedBy;
+
 use super::*;
 use crate::file_plan::Key;
 use crate::issue::Issue;
 use crate::prompt::NewPrompt;
-use crate::requests::AskedBy;
 
 impl Fixture {
     async fn write(&self, number: u64, text: &str) {
@@ -112,7 +113,7 @@ async fn a_text_that_a_person_wrote_is_shown_and_lost_with_another_issue() {
             body: String::new(),
         };
         let entry = TaskFile::parse(with_issue).tasks.remove(0);
-        let new = crate::event::TaskCreated {
+        let new = nook_protocol::event::TaskCreated {
             state: Queued,
             prompt: Some(issue.text_with(Some("Now."))),
             issue: Some(issue),

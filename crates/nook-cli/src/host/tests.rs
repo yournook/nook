@@ -5,7 +5,7 @@ use std::thread;
 
 use nook_client::ssh::Host;
 use nook_client::{Attempt, attempt};
-use nook_core::paths::NookDir;
+use nook_core::paths::{self, NookDir};
 use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_core::task::TaskId;
 use nook_test_support::TempHome;
@@ -59,7 +59,7 @@ fn an_interrupted_read_does_not_end_the_bridge_and_another_error_does() {
 fn a_refusal_of_the_daemon_is_no_lost_connection() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    nook.create().unwrap();
+    paths::create(&nook).unwrap();
     let listener = UnixListener::bind(nook.socket()).unwrap();
     let answers = [
         Response::Welcome {

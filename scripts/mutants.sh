@@ -21,7 +21,7 @@
 #
 # Needs https://mutants.rs and https://nexte.st, and lsof on macOS.
 #
-# Each mutant is tried with the tests of all nine packages, because tests in nook-cli
+# Each mutant is tried with the tests of all ten packages, because tests in nook-cli
 # cover much of nook-core. So a mutant is missed only if none of them notices it.
 #
 # There is no earlier pass with only the tests of the crate of the mutant. It would save
@@ -201,6 +201,10 @@ shown=(
     'crates/nook-core/src/ui_settings/**'
     'crates/nook-core/src/usage.rs'
     'crates/nook-core/src/usage/**'
+    'crates/nook-protocol/src/activity.rs'
+    'crates/nook-protocol/src/status.rs'
+    'crates/nook-protocol/src/timeline.rs'
+    'crates/nook-protocol/src/usage.rs'
 )
 for file in "${shown[@]}"; do
     set -- --exclude "$file" "$@"
@@ -230,8 +234,8 @@ unset CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR
 # - --config-file ignores a .config/nextest.toml, which decides which tests run and when
 #   they fail.
 # - --max-fail stops every test at the first failure, which is enough to catch a mutant.
-packages=(nook-agent nook-cli nook-client nook-core nook-presets nook-shell nook-test-reader
-    nook-test-support nook-tui)
+packages=(nook-agent nook-cli nook-client nook-core nook-presets nook-protocol nook-shell
+    nook-test-reader nook-test-support nook-tui)
 config_file="--config-file=$config"
 max_fail=--max-fail=1:immediate
 

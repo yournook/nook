@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_agent::{Arg, LeadContext, LeadStart};
+use nook_protocol::event::ProcessGroupStarted;
 use tokio::process::Command;
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
@@ -31,7 +32,7 @@ use crate::supervisor::Spawned;
 use crate::task_log::{self, Trimmer};
 use crate::terminal::{self, Attachment, Host, Screen, Terminal, TerminalSize};
 use crate::worktree::main_worktree;
-use crate::{Error, event::ProcessGroupStarted, operation};
+use crate::{Error, operation};
 
 /// How much of the end of what the program printed Nook reads.
 const PRINTED_LIMIT: usize = 1 << 14;

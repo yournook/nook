@@ -1,9 +1,9 @@
 //! Processes that a step left running.
 
-use nook_core::config::OnFail;
-use nook_core::event::LeftProcess;
-use nook_core::status::LeftRunning;
-use nook_core::task::Task;
+use nook_protocol::config::OnFail;
+use nook_protocol::event::LeftProcess;
+use nook_protocol::status::LeftRunning;
+use nook_protocol::task::Task;
 
 use super::*;
 use crate::app::App;

@@ -4,11 +4,11 @@
 use std::fs;
 use std::path::PathBuf;
 
+use nook_protocol::event::{Event, RecordedEvent};
 use nook_test_support::{TempHome, TestRepo, wait_until_exists};
 
 use super::fixture::{App, until};
 use super::restarted_checks_tests::{app_in, kill, restart, stop_at_once};
-use crate::event::{Event, RecordedEvent};
 use crate::lock::ProjectLock;
 use crate::recovery::kept::StopOf;
 use crate::store::fixture::created;

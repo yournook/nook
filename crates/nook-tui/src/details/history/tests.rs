@@ -4,8 +4,8 @@
 use std::time::Duration;
 
 use nook_client::history::Part;
-use nook_core::task::Task;
-use nook_core::timeline::{Timeline, What};
+use nook_protocol::task::Task;
+use nook_protocol::timeline::{Timeline, What};
 
 use super::{kind, moved, section};
 use crate::app::App;

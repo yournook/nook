@@ -3,8 +3,8 @@ use std::os::unix::net::UnixListener;
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
-use nook_core::paths::NookDir;
-use nook_core::protocol::PROTOCOL_VERSION;
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::PROTOCOL_VERSION;
 use nook_test_support::TempHome;
 
 use super::*;

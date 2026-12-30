@@ -3,15 +3,12 @@
 
 use std::time::SystemTime;
 
-use nook_core::account::{AccountKey, AccountReport};
-use nook_core::config::Kind;
-use nook_core::protocol::Request;
-use nook_core::task::LimitStop;
 use nook_core::ui_settings::KeyAction;
-use nook_core::usage::{Answer, Finding, Limit, LimitKind, Report, Usage};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::layout::Rect;
-use ratatui::style::Style;
+use nook_protocol::account::{AccountKey, AccountReport};
+use nook_protocol::config::Kind;
+use nook_protocol::protocol::Request;
+use nook_protocol::task::LimitStop;
+use nook_protocol::usage::{Answer, Finding, Limit, LimitKind, Report, Usage};
 
 use crate::accounts::{Choice, Said};
 use crate::app::{App, Layout};
@@ -23,6 +20,10 @@ use crate::sign_in;
 use crate::text::wrap_words;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+use ratatui::style::Style;
 
 /// What the board says in place of the numbers of Claude Code while there are none. Of
 /// another kind it says nothing then.

@@ -16,7 +16,7 @@ use std::process::{Command, Output, Stdio};
 use anyhow::{Context, bail, ensure};
 use clap::Subcommand;
 use nook_client::{self as client, Attempt, unexpected};
-use nook_core::paths::NookDir;
+use nook_core::paths::{self, NookDir};
 use nook_core::protocol::{Request, Response};
 use nook_core::store::ensure_readable;
 use nook_core::update::Version;
@@ -172,7 +172,7 @@ fn stage(program: &Path, place: &Path) -> anyhow::Result<TempPath> {
 
 /// Puts `new` in the place of `program`, and keeps what was there.
 fn replace(nook: &NookDir, program: &Path, new: TempPath) -> anyhow::Result<()> {
-    nook.create()?;
+    paths::create(nook)?;
     let kept = nook.replaced_program();
     stage(program, &kept)?.persist(kept)?;
     new.persist(program)?;

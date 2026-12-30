@@ -1,8 +1,8 @@
 //! Talking with the lead of a project.
 
-use nook_core::project::ProjectName;
-use nook_core::protocol::Request;
-use nook_core::terminal::TerminalSize;
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::Request;
+use nook_protocol::terminal::TerminalSize;
 
 use crate::{Connection, SessionWriter, Subscription};
 

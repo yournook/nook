@@ -6,6 +6,7 @@ use std::process::{ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use nook_protocol::event::{Event, LeftProcess, ProcessGroupStarted, ProcessesLeft};
 use nook_test_support::{
     TempHome, TestRepo, kill_process_group, live_processes_in_group, wait_until,
 };
@@ -17,15 +18,14 @@ use super::{
     members_now, members_of, others_now, stop_with, take,
 };
 use crate::check::event::samples::sample_result;
-use crate::daemon::START_TIMEOUT;
 use crate::environment::LOGIN_SHELL_TIMEOUT;
-use crate::event::{Event, LeftProcess, ProcessGroupStarted, ProcessesLeft};
 use crate::left::remove::{NeededBy, stop_left};
 use crate::left::stop::is_same;
 use crate::left::{Trace, group};
 use crate::paths::NookDir;
 use crate::recovery::event::Leader;
 use crate::recovery::{boot_id, recover_in};
+use crate::start_time::START_TIMEOUT;
 use crate::start_time::{StartTime, ToStop};
 use crate::store::EventStore;
 use crate::store::fixture::{change, created};

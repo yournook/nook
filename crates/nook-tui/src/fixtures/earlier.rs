@@ -1,14 +1,15 @@
 //! Tasks that started from the changes of an earlier one.
 
-use nook_core::earlier::Earlier;
-use nook_core::event::{BuiltOn, PushFailed, Taken, UpdateConflict};
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::earlier::Earlier;
+use nook_protocol::event::{BuiltOn, PushFailed, Taken, UpdateConflict};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{Event, KeyCode};
 
 /// The passed task `id`, which has the commit `c0de0001` of task 1. That one has `now`, and
 /// is `closed` if there is a state.

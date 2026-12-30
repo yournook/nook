@@ -4,13 +4,13 @@
 //!
 //! No hook of Nook runs here, so each task ends with a signal about that.
 
+use nook_protocol::event::Unused;
 use tokio::time::{resume, timeout};
 
 use super::start::{changed, start};
 use super::*;
 use crate::by_hand::start::ensure_may_start;
 use crate::earlier::event::UpdateConflict;
-use crate::event::Unused;
 use crate::fix::Fault;
 use crate::recovery::recover;
 use crate::task::StoppedBy;

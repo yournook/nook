@@ -14,6 +14,9 @@ use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::{Output, Stdio};
+
+use crate::terminal::size_of;
+
 #[cfg(not(test))]
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -78,7 +81,7 @@ pub(crate) fn pipe() -> io::Result<(PipeReader, PipeWriter)> {
 pub(crate) fn open_terminal(size: TerminalSize) -> io::Result<(Pty, Pts)> {
     let _starting = starting();
     let (pty, pts) = pty_process::open().map_err(as_io)?;
-    pty.resize(size.into()).map_err(as_io)?;
+    pty.resize(size_of(size)).map_err(as_io)?;
     Ok((pty, pts))
 }
 

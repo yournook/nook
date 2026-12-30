@@ -13,7 +13,7 @@ use std::time::Duration;
 use anyhow::{Context, bail};
 use nook_client::ssh::{EXIT_NO_DAEMON, Failure, Host};
 use nook_client::{self as client, Address, Attempt, Connection, Refusal};
-use nook_core::paths::NookDir;
+use nook_core::paths::{self, NookDir};
 use nook_core::protocol::{Request, Response};
 use nook_core::status::TaskReport;
 
@@ -43,7 +43,7 @@ pub fn address(host: Option<&str>, command: Option<&Command>) -> anyhow::Result<
         Some(Command::Itself { .. }) => "nook self",
         Some(Command::Hook(_)) => "nook hook",
         _ => {
-            nook.create()
+            paths::create(&nook)
                 .with_context(|| format!("could not create {}", nook.root().display()))?;
             host.sign_in()?;
             return Ok(Address::Ssh(host));

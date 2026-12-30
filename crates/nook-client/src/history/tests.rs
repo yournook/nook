@@ -3,9 +3,9 @@
 
 use std::time::{Duration, SystemTime};
 
-use nook_core::project_history::{ProjectEntry, ProjectHistory, ProjectWhat};
-use nook_core::task::TaskId;
-use nook_core::timeline::{self, By, Timeline, What};
+use nook_protocol::project_history::{ProjectEntry, ProjectHistory, ProjectWhat};
+use nook_protocol::task::TaskId;
+use nook_protocol::timeline::{self, By, Timeline, What};
 
 use super::{Line, Part, Room, of_project, of_task};
 use crate::clock::tests::friday;

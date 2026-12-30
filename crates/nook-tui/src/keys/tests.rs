@@ -3,11 +3,9 @@ use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
-use nook_core::protocol::Response;
-use nook_core::task::{Task, TaskState};
 use nook_core::ui_settings::{InUse, Look, Setting};
-use ratatui::crossterm::event::{Event, MediaKeyCode};
-use ratatui::layout::Position;
+use nook_protocol::protocol::Response;
+use nook_protocol::task::{Task, TaskState};
 
 use super::{command, label, name, named, pair, *};
 use crate::fixtures::*;
@@ -19,6 +17,9 @@ use crate::talk_to::TalkTo;
 use crate::terminal::Keyboard;
 use crate::theme::Scheme;
 use crate::ui::Does;
+
+use ratatui::crossterm::event::{Event, MediaKeyCode};
+use ratatui::layout::Position;
 
 mod second_key;
 

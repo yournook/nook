@@ -1,0 +1,31 @@
+[package]
+name = "nook-protocol"
+description = "What the daemon of nook and every client share: the messages and the types in them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# The examples of tasks, events, and messages, for the tests of the other crates.
+samples = []
+
+[dependencies]
+base64.workspace = true
+glob.workspace = true
+nook-agent.workspace = true
+nook-presets.workspace = true
+nook-shell.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+strum.workspace = true
+thiserror.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+nook-test-support.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true

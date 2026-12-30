@@ -1,18 +1,15 @@
-use nook_core::dependency::{Blocker, BlockerStatus, Holder};
-use nook_core::event::{PullRequest, PushFailed, StartFailed};
-use nook_core::hold::Hold;
-use nook_core::issue::Issue;
-use nook_core::issue::known::IssueRef;
-use nook_core::next_start::StartReason;
-use nook_core::task::{BeforeResume, Task, TaskId, TaskState};
-use nook_core::transition::{Trigger, transitions};
-
-use nook_core::pull_request::{
+use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
+use nook_protocol::event::{PullRequest, PushFailed, StartFailed};
+use nook_protocol::hold::Hold;
+use nook_protocol::issue::Issue;
+use nook_protocol::issue::known::IssueRef;
+use nook_protocol::next_start::StartReason;
+use nook_protocol::pull_request::{
     Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, ReviewVerdict,
     Rules,
 };
-use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
+use nook_protocol::task::{BeforeResume, Task, TaskId, TaskState};
+use nook_protocol::transition::{Trigger, transitions};
 
 use super::{CARD_HEIGHT, Standing, draw, fit_reason, reason, title, waits_on_pull_request};
 use crate::app::Group;
@@ -22,6 +19,9 @@ use crate::parts::Look;
 use crate::relations::Relations;
 use crate::text::width;
 use crate::theme::{Depth, Hue, Scheme, Theme};
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
 
 #[test]
 fn a_task_that_runs_says_how_long_it_is_quiet() {

@@ -2,8 +2,8 @@
 //! dialog that takes them over.
 
 use nook_client::by_hand::{DECIDED_BEFORE, in_the_way, lost_commits, new_commits};
-use nook_core::by_hand::{ByHand, WorktreeNow};
-use nook_core::task::Task;
+use nook_protocol::by_hand::{ByHand, WorktreeNow};
+use nook_protocol::task::Task;
 
 use crate::action::Action;
 use crate::app::App;

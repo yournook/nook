@@ -3,6 +3,7 @@ use std::num::NonZeroUsize;
 use std::thread;
 use std::time::Duration;
 
+use nook_protocol::event::{BranchLeft, Event, TaskCreated};
 use nook_test_support::{run_until_stopped, wait_until};
 use tokio::sync::oneshot;
 use tokio::task::spawn_blocking;
@@ -13,7 +14,6 @@ use super::{STORE_RETRY, Scheduler};
 use crate::Error;
 use crate::branch::BranchName;
 use crate::config::load_project;
-use crate::event::{BranchLeft, Event, TaskCreated};
 use crate::hold::Limits;
 use crate::lock::ProjectLock;
 use crate::operation::log;

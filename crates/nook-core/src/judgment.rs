@@ -12,7 +12,24 @@
 //! Each kind of signal has a module with a detector, and [`DETECTORS`] lists
 //! them. A detector uses only the [`Facts`] and does no I/O, so the same facts
 //! always give the same signals. A new kind is a new module, a line in that
-//! list, and a new [`SignalKind`](crate::event::SignalKind).
+//! list, and a new [`SignalKind`](nook_protocol::event::SignalKind).
+
+use nook_protocol::event::{
+    AgentNote, AgentUnheard, CheckResult, DiffSummary, RefsChanged, Risk, Signal, SignalKind,
+    SignalsFound, UpdateConflict,
+};
+use nook_test_reader::TestFile;
+
+use crate::Error;
+use crate::check::EarlierChecks;
+use crate::config::{LoadedConfig, OnFail};
+use crate::earlier::Earlier;
+use crate::rust_tests::RustFile;
+use crate::store::EventStore;
+use crate::task::TaskId;
+use crate::transition::Trigger;
+
+pub use risk::risk;
 
 mod agent_unheard;
 mod base_conflict;
@@ -32,23 +49,6 @@ mod test_weakened;
 mod tests_not_compared;
 #[cfg(test)]
 mod weakening;
-
-pub use no_gate::NOTHING_CHECKED;
-use nook_test_reader::TestFile;
-pub use risk::risk;
-
-use crate::Error;
-use crate::check::EarlierChecks;
-use crate::config::{LoadedConfig, OnFail};
-use crate::earlier::Earlier;
-use crate::event::{
-    AgentNote, AgentUnheard, CheckResult, DiffSummary, RefsChanged, Risk, Signal, SignalKind,
-    SignalsFound, UpdateConflict,
-};
-use crate::rust_tests::RustFile;
-use crate::store::EventStore;
-use crate::task::TaskId;
-use crate::transition::Trigger;
 
 /// What the signals of a task are found in.
 #[derive(Debug, Clone, Copy)]

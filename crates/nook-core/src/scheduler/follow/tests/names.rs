@@ -1,8 +1,9 @@
 //! Tests of the names that others chose on GitHub, in the prompts that an agent gets: that of
 //! a fix, and that of a conversation.
 
+use nook_protocol::event::{Event, Signal, SignalKind, SignalsFound};
+
 use super::*;
-use crate::event::{Event, Signal, SignalKind, SignalsFound};
 use crate::pull_request::{Conflict, Mergeability};
 
 /// A name with line breaks of each kind and with escape sequences, which would be a part of

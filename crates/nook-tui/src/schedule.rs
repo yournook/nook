@@ -3,16 +3,17 @@
 
 use std::collections::BTreeSet;
 
-use nook_core::dependency;
-use nook_core::queue::{Priority, Reschedule};
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use nook_protocol::dependency;
+use nook_protocol::queue::{Priority, Reschedule};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::action::Action;
 use crate::app::App;
 use crate::field::Field;
 use crate::form::{Form, Purpose};
 use crate::text::fold;
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 /// From left to right in their row.
 pub(crate) const PRIORITIES: [Priority; 3] = [Priority::Low, Priority::Normal, Priority::Urgent];

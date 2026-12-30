@@ -1,20 +1,19 @@
-use crate::fixtures::answers::Asked;
-
 use std::time::UNIX_EPOCH;
 
-use nook_core::activity::Activity;
-use nook_core::event::{Event, RecordedEvent, StateChanged};
-use nook_core::protocol::{Response, Snapshot, TaskActivity};
-use nook_core::task::TaskState;
-use ratatui::crossterm::event::{Event as Key, KeyCode};
+use nook_protocol::activity::Activity;
+use nook_protocol::event::{Event, RecordedEvent, StateChanged};
+use nook_protocol::protocol::{Response, Snapshot, TaskActivity};
+use nook_protocol::task::TaskState;
 
 use super::{App, Bottom, Link, Update};
-
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::form::Purpose;
 use crate::reader::Read;
 use crate::session::Command;
 use crate::theme::{Depth, Scheme, Theme};
+
+use ratatui::crossterm::event::{Event as Key, KeyCode};
 
 /// The numbers of the spaces of `api` and `web`.
 const API: u64 = 1;
@@ -390,6 +389,6 @@ fn what_a_dialog_asks_names_the_project_that_is_shown() {
     let (project, request) = asked.expect("the daemon was asked");
     assert_eq!(project, name("web"));
     assert!(
-        matches!(*request, nook_core::protocol::Request::Run(run) if run.project == name("web"))
+        matches!(*request, nook_protocol::protocol::Request::Run(run) if run.project == name("web"))
     );
 }

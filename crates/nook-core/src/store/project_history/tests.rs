@@ -1,7 +1,8 @@
 //! What is kept of the stops of a project. They protect
 //! `docs/project-history.md#what-is-kept`.
 
-use crate::project_history::{MOST, ProjectHistory};
+use nook_protocol::project_history::{MOST, ProjectHistory};
+
 use crate::stop::StoppedBy::{self, Nook, User};
 use crate::store::EventStore;
 use crate::store::fixture::Fixture;

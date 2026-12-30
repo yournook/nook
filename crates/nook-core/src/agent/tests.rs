@@ -8,6 +8,10 @@ use std::process::ExitStatus;
 use std::time::Duration;
 
 use nook_agent::Kind;
+use nook_protocol::event::{
+    AccountUsed, AgentPrompted, Event, ProcessGroupStarted, RefChange, RefsChanged, StateChanged,
+    TaskCreated,
+};
 use nook_shell::Rules;
 use nook_test_support::{FakeAgent, OTHER_AGENT, SilentFile, Step, TempHome, TestRepo};
 use tokio::sync::Notify;
@@ -22,10 +26,6 @@ use crate::account::{AccountId, Accounts};
 use crate::activity::Watch;
 use crate::config::{Agent, ConfigFile, Failure};
 use crate::environment::Environment;
-use crate::event::{
-    AccountUsed, AgentPrompted, Event, ProcessGroupStarted, RefChange, RefsChanged, StateChanged,
-    TaskCreated,
-};
 use crate::note::FORM;
 use crate::operation::{Hooks, RefWatch, log};
 use crate::recovery::kept::StopOf;

@@ -1,19 +1,17 @@
 //! What the tests of the store share with those of the features that record in it.
 
-use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::path::Path;
 
 use nook_test_support::{Original, TempHome};
 use rusqlite::Connection;
 
 use crate::account::Accounts;
 use crate::environment::Environment;
-use crate::event::{AgentNote, Event, RecordedEvent, StateChanged, TaskCreated};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
-use crate::queue::Priority;
 use crate::store::EventStore;
-use crate::task::{TaskId, TaskState};
+
+pub(crate) use nook_protocol::event::samples::{change, created, note, recorded};
 
 pub(crate) struct Fixture {
     _temp: TempHome,
@@ -101,68 +99,4 @@ pub(crate) fn assert_closed(database: &Path) {
     // SQLite removes it with the last connection.
     let log = database.with_extension("db-wal");
     assert!(database.exists() && !log.exists(), "the database is open");
-}
-
-pub(crate) fn created(branch: &str) -> TaskCreated {
-    TaskCreated {
-        branch: branch.to_owned(),
-        worktree: PathBuf::from("/n/worktrees/app").join(branch.replace('/', "-")),
-        state: TaskState::Preparing,
-        reason: "started".to_owned(),
-        prompt: None,
-        agent: Some("fake".to_owned()),
-        scope: Vec::new(),
-        interactive: false,
-        issue: None,
-        title: None,
-        by_label: false,
-        after: Vec::new(),
-        blocked_by: Vec::new(),
-        priority: Priority::Normal,
-        from_file: None,
-    }
-}
-
-pub(crate) fn change(from: TaskState, to: TaskState, reason: &str) -> StateChanged {
-    StateChanged {
-        from,
-        to,
-        reason: reason.to_owned(),
-        decision: None,
-        retry: None,
-        interrupted: false,
-        resumes: false,
-        or_anew: false,
-        conversation_gone: false,
-        agent_in_doubt: false,
-        back_from: None,
-        more_time: Vec::new(),
-        usage_limit: None,
-        unused: None,
-        failure: None,
-        auto_retry: false,
-        limit_step: None,
-        stopped_by: None,
-    }
-}
-
-/// These events of task 1 as the store returns them, numbered from 1 on.
-pub(crate) fn recorded(events: impl IntoIterator<Item = Event>) -> Vec<RecordedEvent> {
-    let numbered = (1..).zip(events);
-    numbered
-        .map(|(seq, event)| RecordedEvent {
-            seq,
-            task: TaskId::new(1).unwrap(),
-            recorded_at: UNIX_EPOCH,
-            event,
-        })
-        .collect()
-}
-
-pub(crate) fn note(text: &str) -> AgentNote {
-    AgentNote {
-        text: text.to_owned(),
-        is_cut: false,
-        is_complete: true,
-    }
 }

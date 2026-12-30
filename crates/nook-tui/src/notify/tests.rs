@@ -1,18 +1,19 @@
 use std::ffi::OsStr;
 use std::time::{Duration, Instant};
 
-use nook_core::activity::Activity;
-use nook_core::config::Notify;
-use nook_core::event::{Event, RecordedEvent, StateChanged};
-use nook_core::protocol::{Response, Snapshot, TaskActivity};
-use nook_core::pull_request::PullRequestState;
-use nook_core::task::{TaskId, TaskState};
-use ratatui::crossterm::event::Event as Input;
+use nook_protocol::activity::Activity;
+use nook_protocol::config::Notify;
+use nook_protocol::event::{Event, RecordedEvent, StateChanged};
+use nook_protocol::protocol::{Response, Snapshot, TaskActivity};
+use nook_protocol::pull_request::PullRequestState;
+use nook_protocol::task::{TaskId, TaskState};
 
 use super::{GATHER, Notifier, is_tmux, why};
 use crate::app::{App, Update};
 use crate::fixtures::{self, *};
 use crate::theme::{Depth, Scheme, Theme};
+
+use ratatui::crossterm::event::Event as Input;
 
 /// The numbers of the spaces of `api`, which is shown, and `web`.
 const API: u64 = 1;

@@ -18,7 +18,6 @@ use std::process::{Child, Command, Output, Stdio};
 
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, wait_for_details};
 use nook_client::Attempt;
-use nook_core::event::{Event, PullRequest};
 use nook_core::paths::NookDir;
 use nook_core::protocol::{Request, Response};
 use nook_core::store::EventStore;
@@ -29,6 +28,7 @@ use nook_core::task::TaskState::{
 };
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::{Trigger, transitions};
+use nook_protocol::event::{Event, PullRequest};
 use nook_test_support::{
     Cli, FakeAgent, FakeCli, FakeGitHub, Merge, Step, TempHome, TestRepo, git,
     live_processes_in_group, run_until_stopped, wait_until, wait_until_exists, write_executable,

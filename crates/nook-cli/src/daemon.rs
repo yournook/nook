@@ -5,15 +5,16 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::Context;
-use clap::Subcommand;
 use nook_client as client;
 use nook_core::daemon::{Daemon, Ended};
 use nook_core::logging::{self, LogSink};
-use nook_core::paths::NookDir;
+use nook_core::paths::{self, NookDir};
 use nook_core::protocol::{Request, Response};
 use rustix::process::{Pid, Signal, getpid, kill_process, setsid, test_kill_process};
 
 use crate::host;
+
+use clap::Subcommand;
 
 #[derive(Debug, Clone, Copy, Subcommand)]
 pub enum DaemonCommand {
@@ -140,8 +141,7 @@ fn run_daemon(new_session: bool) -> anyhow::Result<()> {
     let program = std::env::current_exe().context("could not find the nook executable")?;
     let follow_interval = follow_interval()?;
     let nook = NookDir::from_home()?;
-    nook.create()
-        .with_context(|| format!("could not create {}", nook.root().display()))?;
+    paths::create(&nook).with_context(|| format!("could not create {}", nook.root().display()))?;
     logging::init(LogSink::File(nook.daemon_log()))?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()

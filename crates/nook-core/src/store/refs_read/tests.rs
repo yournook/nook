@@ -1,8 +1,9 @@
 use std::time::Duration;
 
+use nook_protocol::event::{CheckOutcome, CheckResult, Event, RefsRead, StateChanged};
+
 use crate::check::event::samples::sample_result;
 use crate::config::{Failure, OnFail};
-use crate::event::{CheckOutcome, CheckResult, Event, RefsRead, StateChanged};
 use crate::limit_wait::LimitStep;
 use crate::recovery::kept::{Kept, StopOf};
 use crate::store::fixture::{Fixture, change, created, note};
@@ -322,7 +323,7 @@ fn who_stopped_a_run_is_read_also_if_only_one_could_be_kept() {
     let [one, _] = two_tasks(&mut store);
     let kept = r#"{"read":null,"ended":null,"stopped":"user"}"#;
     let insert = "INSERT INTO refs_read (task_id, data) VALUES (?1, ?2)";
-    let params = rusqlite::params![one, kept];
+    let params = rusqlite::params![one.get(), kept];
     store.conn().execute(insert, params).unwrap();
 
     assert_eq!(store.kept(one).unwrap().stopped, Some(StopOf::User));

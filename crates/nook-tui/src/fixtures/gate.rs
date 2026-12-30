@@ -2,10 +2,10 @@
 
 use std::time::Duration;
 
-use nook_core::config::OnFail;
-use nook_core::event::{CheckOutcome, CheckStarted, CheckWaiting, OtherTask, WaitsFor};
-use nook_core::status::{UnfinishedCheck, UnfinishedState};
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_protocol::config::OnFail;
+use nook_protocol::event::{CheckOutcome, CheckStarted, CheckWaiting, OtherTask, WaitsFor};
+use nook_protocol::status::{UnfinishedCheck, UnfinishedState};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::reader::{Results, RunningGate};

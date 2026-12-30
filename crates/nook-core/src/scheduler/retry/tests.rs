@@ -1,8 +1,8 @@
+use nook_protocol::event::{Event, Retry, StateChanged};
 use tokio::runtime::Handle;
 
 use super::start_over;
 use crate::config::event::samples::sample_config;
-use crate::event::{Event, Retry, StateChanged};
 use crate::project::ProjectName;
 use crate::scheduler::Scheduler;
 use crate::scheduler::tests::run_again_while_the_earlier_run_ends;

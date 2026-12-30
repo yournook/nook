@@ -7,7 +7,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use nook_protocol::event::{PullRequest, StateChanged};
 
 use super::clean::{
     Outcome, branch_commit, cannot_be_read, check_no_changes, delete_branch, forgotten,
@@ -21,7 +21,6 @@ use super::unsaved::check_nothing_only_staged;
 use crate::Error;
 use crate::commit::{commit, undecided};
 use crate::config::LoadedConfig;
-use crate::event::{PullRequest, StateChanged};
 use crate::git::{STATUS, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, Comparison, made::LeftOut};
@@ -35,42 +34,7 @@ use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::transition::{Trigger, allows};
 
-/// What dropping did to the worktree of a task. Dropping always keeps the branch.
-///
-/// Part of the wire format of [`crate::protocol`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum DropOutcome {
-    /// The task was waiting or queued and had never run, so nothing existed in git.
-    Cancelled,
-    /// The worktree was removed.
-    WorktreeRemoved {
-        /// The commit on the branch that now holds what was not committed, if
-        /// there was anything.
-        saved: Option<String>,
-    },
-    /// The task had no worktree.
-    NoWorktree,
-}
-
-impl DropOutcome {
-    /// Says which commit holds what was not committed, if there was anything.
-    fn saved(&self) -> Option<String> {
-        match self {
-            Self::WorktreeRemoved {
-                saved: Some(commit),
-            } => {
-                let commit = short(commit);
-                Some(format!("uncommitted changes are in commit {commit}"))
-            }
-            _ => None,
-        }
-    }
-}
-
-pub(super) fn short(commit: &str) -> &str {
-    commit.get(..12).unwrap_or(commit)
-}
+pub use nook_protocol::worktree::drop_task::*;
 
 /// Where the task that is dropped lives.
 pub(crate) struct Place<'a> {

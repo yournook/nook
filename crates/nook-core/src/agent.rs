@@ -14,16 +14,15 @@
 //! Error either way. An agent that writes something wrong there changes the words, ends its own run
 //! ([`at_limit`]), and lets Nook resume the task once ([`crate::limit_wait`]).
 
-mod at_limit;
-pub(crate) mod event;
-
-pub use at_limit::LOOK;
-
 use std::path::Path;
 use std::pin::{Pin, pin};
 use std::time::Duration;
 
 use nook_agent::{Arg, ReachedLimit, Start, StartContext, Temporary};
+use nook_protocol::event::{
+    AccountTaken, AgentExtended, AgentNote, AgentPrompted, AgentUnheard, RefsChanged,
+    SessionReported, StateChanged, Unused,
+};
 use nook_shell::Rules;
 use tokio::process::Command;
 use tokio::task::spawn_blocking;
@@ -36,10 +35,6 @@ use crate::by_hand::left::{self, Looking};
 use crate::config::{self, Failure, PROMPT};
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
-use crate::event::{
-    AccountTaken, AgentExtended, AgentNote, AgentPrompted, AgentUnheard, RefsChanged,
-    SessionReported, StateChanged, Unused,
-};
 use crate::interruption::lasting;
 use crate::note;
 use crate::operation::{self, Asking, Guard, Hooks, RefWatch};
@@ -58,6 +53,12 @@ use crate::task_dir;
 use crate::task_log;
 use crate::terminal::Host;
 use crate::transition::Trigger;
+use crate::transition::out_of_sight;
+
+pub use at_limit::LOOK;
+
+mod at_limit;
+pub(crate) mod event;
 
 /// What an error calls this step.
 pub(crate) const STEP: &str = "the agent";
@@ -323,7 +324,7 @@ pub async fn run(
     let ends = end(trigger, reason.clone(), cause)?;
     if let Err(error) = record_said(store, id, unheard, note) {
         // Nobody records anymore whether the agent was heard.
-        keep_and_record(store, id, Some(&ends.out_of_sight(run.logs)), left).await;
+        keep_and_record(store, id, Some(&out_of_sight(ends, run.logs)), left).await;
         return Err(error);
     }
     keep_and_record(store, id, Some(&ends), left).await;

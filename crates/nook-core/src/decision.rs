@@ -4,17 +4,18 @@
 //! decided, why, and about which commit, so that the commit that was checked is
 //! the one that was decided about.
 
-pub(crate) mod event;
-
 use std::path::Path;
+
+use nook_protocol::event::{Decider, Decision, StateChanged, Verdict};
 
 use crate::Error;
 use crate::branch::ensure_at;
-use crate::event::{Decider, Decision, StateChanged, Verdict};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
+
+pub(crate) mod event;
 
 /// Records that a person decided `verdict` about task `id`, which moves it to
 /// Passed or Failed.

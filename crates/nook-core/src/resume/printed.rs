@@ -11,11 +11,11 @@ use std::pin::pin;
 use std::time::Duration;
 
 use nook_agent::Printed;
+use nook_protocol::event::SessionReported;
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
 use super::record;
-use crate::event::SessionReported;
 use crate::operation::Asking;
 use crate::task_log;
 

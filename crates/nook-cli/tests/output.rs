@@ -12,13 +12,13 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
 
 use common::{LONG, StopDaemon};
-use nook_core::event::{StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::queue::Priority;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_core::task_log::SETTLED;
 use nook_core::transition::Trigger;
+use nook_protocol::event::{StateChanged, TaskCreated};
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, stderr_of, stdout_of, wait_until, wait_until_exists,
 };

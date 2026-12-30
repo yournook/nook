@@ -5,11 +5,11 @@ use std::fmt::Write as _;
 use std::time::SystemTime;
 
 use nook_client::text::{age, one_line};
-use nook_core::dependency::{self, Blocker, Holder};
-use nook_core::event::StartConflict;
 use nook_core::queue::{Next, Priority};
 use nook_core::status::TaskReport;
 use nook_core::task::TaskState;
+use nook_protocol::dependency::{self, Blocker, Holder};
+use nook_protocol::event::StartConflict;
 
 use super::section;
 

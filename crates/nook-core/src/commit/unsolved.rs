@@ -22,10 +22,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
+use nook_protocol::event::Event;
+
 use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
 use crate::earlier::event::UpdateConflict;
-use crate::event::Event;
 use crate::git::git;
 use crate::github::line;
 use crate::prepared::made::LeftOut;

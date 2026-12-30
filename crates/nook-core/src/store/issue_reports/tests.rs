@@ -62,7 +62,7 @@ fn a_report_of_an_earlier_version_is_about_the_only_issue_of_its_task() {
             "comment":{"id":3,"text":"passed"},"labels":{"running":true},"is_gone":false,
             "problem":"No"}"#;
     let sql = "INSERT INTO issue_reports (task_id, data) VALUES (?1, ?2)";
-    store.conn().execute(sql, (id, data)).unwrap();
+    store.conn().execute(sql, (id.get(), data)).unwrap();
 
     let mut report = store.issue_report(id, 7).unwrap().unwrap();
     assert_eq!(report.describe_problem(Some(7)).as_deref(), Some("No"));

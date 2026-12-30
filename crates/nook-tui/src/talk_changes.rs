@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 use std::time::{Duration, SystemTime};
 
-use nook_core::changes::{Change, ChangesSoFar, Content, FileSoFar, MAX_FILE};
+use nook_protocol::changes::{Change, ChangesSoFar, Content, FileSoFar, MAX_FILE};
 
 use crate::doc::{Doc, Kind, LineKind, Pager};
 use crate::patch::counts_of;

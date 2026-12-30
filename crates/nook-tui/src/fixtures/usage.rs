@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use nook_core::config::Kind;
-use nook_core::task::LimitStop;
-use nook_core::usage::{
+use nook_protocol::config::Kind;
+use nook_protocol::task::LimitStop;
+use nook_protocol::usage::{
     Answer as UsageAnswer, Earlier, Finding, Limit, LimitKind, ReachedLimit, Report, Usage,
 };
 

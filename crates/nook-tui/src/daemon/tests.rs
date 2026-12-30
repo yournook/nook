@@ -6,8 +6,8 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use nook_core::paths::NookDir;
-use nook_core::protocol::{ErrorCode, ListedProject, Place, ProjectList, Request, Response};
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::{ErrorCode, ListedProject, Place, ProjectList, Request, Response};
 use nook_test_support::TempHome;
 
 use super::{Access, Handshakes, Heard, follow, is_removed};

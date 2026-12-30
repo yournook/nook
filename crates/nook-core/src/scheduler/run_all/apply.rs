@@ -4,10 +4,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
+use nook_protocol::dependency::{self, circle, describe_circle, issue_of};
+use nook_protocol::event::{Event, Replanned, Rescheduled, StateChanged, TaskCreated};
+
 use super::{Checked, Field, Mistakes, Needed, PlannedTask, RequestedTask};
 use crate::Error;
-use crate::dependency::{self, circle, describe_circle, issue_of};
-use crate::event::{Event, Replanned, Rescheduled, StateChanged, TaskCreated};
 use crate::file_plan::{FilePlan, FromFile, GivenFile, Key, Step, What};
 use crate::issue::{Issue, NamedIssue};
 use crate::project::ProjectName;

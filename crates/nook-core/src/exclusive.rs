@@ -13,12 +13,7 @@ use std::sync::Arc;
 
 use tokio::sync::watch;
 
-use crate::project::ProjectName;
-use crate::task::TaskId;
-
-/// A task, with its project, because IDs are only unique within one. Without an ID, it is
-/// the [trial](crate::trial) of the project, which has at most one at a time.
-pub(crate) type Holder = (ProjectName, Option<TaskId>);
+pub use nook_protocol::exclusive::*;
 
 /// The line. Clones share the same one.
 #[derive(Debug, Clone, Default)]

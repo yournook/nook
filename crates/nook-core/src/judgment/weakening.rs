@@ -19,8 +19,8 @@ use nook_test_reader::{TestFile, Tests, language_of};
 
 use super::tests::facts;
 use super::{Facts, signals};
-use crate::event::{DiffSummary, Signal, SignalKind};
 use crate::rust_tests;
+use nook_protocol::event::{DiffSummary, Signal, SignalKind};
 
 /// The test files of a project, and what is changed in them.
 struct Project {

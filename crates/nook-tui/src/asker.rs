@@ -11,10 +11,10 @@ use std::time::Instant;
 
 use anyhow::anyhow;
 use nook_client::{Connection, unexpected};
-use nook_core::init::{Draft, Preset};
-use nook_core::project::{DisplayName, ProjectName};
-use nook_core::protocol::{GroupId, GroupKey, GroupName, Request, Response, ToGroup};
-use nook_core::task::TaskId;
+use nook_protocol::init::{Draft, Preset};
+use nook_protocol::project::{DisplayName, ProjectName};
+use nook_protocol::protocol::{GroupId, GroupKey, GroupName, Request, Response, ToGroup};
+use nook_protocol::task::TaskId;
 
 use crate::Message;
 use crate::agree::AboutSync;

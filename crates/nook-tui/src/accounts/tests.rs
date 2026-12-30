@@ -1,10 +1,9 @@
 use std::time::Duration;
 
-use nook_core::account::{AccountKey, Override, Script};
-use nook_core::config::Kind;
-use nook_core::protocol::{Request, Response};
-use nook_core::usage::{Finding, Usage};
-use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, MouseEventKind};
+use nook_protocol::account::{AccountKey, Override, Script};
+use nook_protocol::config::Kind;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::usage::{Finding, Usage};
 
 use super::{Choice, RECENT};
 use crate::app::{App, Bottom};
@@ -14,6 +13,8 @@ use crate::parts::control;
 use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, MouseEventKind};
 
 const SIZE: (u16, u16) = (110, 34);
 

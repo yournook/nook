@@ -4,13 +4,13 @@
 //! pastes that on their own machine would drop the task there that has the same number. The
 //! same goes for the settings in `~/.nook/nook.toml`, which each machine has.
 
-use nook_core::cause::{Cause, CauseKind};
-use nook_core::config::IS_PERSONAL;
-use nook_core::event::{Event, NOTHING_CHECKED, SignalKind};
-use nook_core::issue::known::IssueSync;
-use nook_core::protocol::Response;
-use nook_core::status::TaskReport;
-use nook_core::task::TaskState;
+use nook_protocol::cause::{Cause, CauseKind};
+use nook_protocol::config::IS_PERSONAL;
+use nook_protocol::event::{Event, NOTHING_CHECKED, SignalKind};
+use nook_protocol::issue::known::IssueSync;
+use nook_protocol::protocol::Response;
+use nook_protocol::status::TaskReport;
+use nook_protocol::task::TaskState;
 
 use crate::ssh::Host;
 

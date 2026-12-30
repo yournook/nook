@@ -1,16 +1,16 @@
-use crate::fixtures::answers::Asked;
-use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState};
-use nook_core::task::{BeforeResume, Task, TaskState};
-use nook_core::transition::{Trigger, transitions};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::pull_request::{PullRequestCheckOutcome, PullRequestState};
+use nook_protocol::task::{BeforeResume, Task, TaskState};
+use nook_protocol::transition::{Trigger, transitions};
 
 use super::Action;
 use crate::app::{App, Bottom};
-
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::form::Purpose;
 use crate::keys::letter;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{Event, KeyCode};
 
 /// The key of what a person can do, and what it is in the transition table.
 const TRIGGERS: [(char, &[Trigger]); 7] = [

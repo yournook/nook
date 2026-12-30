@@ -1,12 +1,12 @@
 //! How tasks belong together: what a card says about those that it waits for and those that
 //! wait for it, and the way from the details of one task to those of another and back.
 
-use nook_core::dependency::BlockerStatus;
-use nook_core::event::IssueChange;
-use nook_core::issue::known::KnownIssueState;
-use nook_core::queue::Priority;
-use nook_core::subscription::LiveTasks;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_protocol::dependency::BlockerStatus;
+use nook_protocol::event::IssueChange;
+use nook_protocol::issue::known::KnownIssueState;
+use nook_protocol::queue::Priority;
+use nook_protocol::subscription::LiveTasks;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::app::App;
 use crate::details::{Details, Item, LeadsTo};

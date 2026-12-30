@@ -243,11 +243,17 @@ fn a_task_waits_for_the_one_with_the_same_files_and_says_so_while_another_starts
     let shown = fixture.prints(&["status", "2"]);
     assert!(shown.contains(&format!(", {hold}\n")), "{shown}");
 
+    // One that waits for nobody's files goes first, although it was asked for last.
+    fixture.prints(&["run", "a prompt", "--scope", "web/*.css", "--after", "1"]);
+    let list = fixture.json(&["status", "--json"]);
+    assert_eq!(list["next"]["task"], 5, "{list}");
+    fixture.nook(&["task", "drop", "5"], 0);
+
     // Each agent changes a file outside of its scope.
     fixture.put("go-1", "");
-    fixture.wait_for_states(&[NeedsReview, Preparing, Preparing, Queued]);
+    fixture.wait_for_states(&[NeedsReview, Preparing, Preparing, Queued, Dropped]);
     fixture.put("go-2", "");
-    fixture.wait_for_states(&[NeedsReview, NeedsReview, Preparing, Preparing]);
+    fixture.wait_for_states(&[NeedsReview, NeedsReview, Preparing, Preparing, Dropped]);
 }
 
 #[test]

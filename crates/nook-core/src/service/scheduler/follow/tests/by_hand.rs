@@ -71,6 +71,23 @@ impl Fixture {
     }
 }
 
+/// So does a second try, if the first one ended before Nook knew the pull request that it opened.
+#[tokio::test]
+async fn a_pull_request_that_is_open_since_the_user_confirmed_is_taken() {
+    let fixture = Fixture::without_auto();
+    fixture.run("echo ours > code").await;
+    fixture.push_by_hand(&[]);
+    let plan = fixture.scheduler.plan_pull_request(project(), id(1));
+    let plan = plan.await.unwrap();
+    assert_eq!(plan.target.pull_request, None);
+    let number = fixture.github.open("nook/1");
+
+    let opened =
+        { &fixture.scheduler }.open_pull_request(project(), id(1), plan.target, plan.title, false);
+
+    assert_eq!(opened.await.unwrap().1.number, number);
+}
+
 /// The push of Nook finds the pull request, and has nothing to push.
 #[tokio::test]
 async fn a_pull_request_that_a_person_opened_is_followed_once_nook_pushes() {

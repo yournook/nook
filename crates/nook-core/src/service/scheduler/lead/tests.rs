@@ -175,11 +175,16 @@ async fn a_conversation_that_the_agent_does_not_know_anymore_is_forgotten() {
     talks.until_over().await;
     talks.start(2).await;
     let id = talks.option(2, "--resume").unwrap();
+    // Any other failure, such as one of the network, is no reason to forget it.
+    talks.types("exit 1").await;
+    talks.until_over().await;
+    talks.start(3).await;
+    assert_eq!(talks.option(3, "--resume").as_ref(), Some(&id));
     let says = format!("echo 'No conversation found with session ID: {id}'; exit 1");
     talks.types(&says).await;
     talks.until_over().await;
-    talks.start(3).await;
-    assert_eq!(talks.option(3, "--resume"), None);
+    talks.start(4).await;
+    assert_eq!(talks.option(4, "--resume"), None);
 }
 
 /// Protects `docs/security-model.md#the-lead-of-a-project`.

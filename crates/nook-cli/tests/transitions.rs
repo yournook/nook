@@ -64,7 +64,7 @@ const CAUSED_BY: [Row; 81] = [
     (Some(Verifying), Trigger::SettingsChanged, "refs or Git settings outside the task branch", "the_agent_changes_a_git_setting"),
     (Some(Verifying), Trigger::CommitFailed, "could not commit", "the_agent_leaves_the_task_branch"),
     (Some(Verifying), Trigger::ChecksPassed, "every check passed", "a_task_passes"),
-    (Some(Verifying), Trigger::SignalsFound, "every check passed, but nothing changed", "a_task_that_changed_nothing_needs_review"),
+    (Some(Verifying), Trigger::SignalsFound, "nothing changed", "a_task_that_changed_nothing_needs_review"),
     (Some(Verifying), Trigger::CheckFailed, "checks failed", "checks_fail"),
     (Some(Verifying), Trigger::CheckNotStarted, "could not run the check", "a_check_cannot_be_started"),
     (Some(Verifying), Trigger::Interrupted, "the check \"test\" was interrupted", "a_check_is_interrupted"),
@@ -505,8 +505,7 @@ fn a_task_that_changed_nothing_needs_review() {
 
     fixture.nook(&["run", "a prompt", "--wait"], 6);
 
-    let reason = format!("every check passed, but {detail}");
-    fixture.assert_status(1, NeedsReview, &reason);
+    fixture.assert_status(1, NeedsReview, &detail);
     let signals = || {
         let output = fixture.nook(&["status", "1", "--json"], 0);
         let mut json: Value = serde_json::from_slice(&output.stdout).expect("the output is JSON");
@@ -521,7 +520,7 @@ fn a_task_that_changed_nothing_needs_review() {
     wait_until(LONG, || {
         (!is_alive(daemon)).then_some(()).ok_or("still alive")
     });
-    fixture.assert_status(1, NeedsReview, &reason);
+    fixture.assert_status(1, NeedsReview, &detail);
     assert_ne!(pid_in_lock(&fixture.home), Some(daemon));
     assert_eq!(signals(), expected);
 
@@ -666,7 +665,7 @@ fn a_task_that_needs_review_is_rechecked() {
         "nothing changed compared to the base commit {}",
         fixture.repo.head()
     );
-    fixture.assert_status(1, NeedsReview, &format!("every check passed, but {detail}"));
+    fixture.assert_status(1, NeedsReview, &detail);
     fixture.assert_caused("a_task_that_needs_review_is_rechecked");
 }
 

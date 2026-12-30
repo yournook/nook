@@ -1,9 +1,9 @@
  nook on build · app              6 need you  ●+2 elsewhere
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting… every check passed, bu… 12m
-  ? 16  Regenerate the API cli… every check passed, bu… 50m
+ ▌? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
+  ? 16  Regenerate the API cli… lint: passed before, e… 50m
   ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… every check passed, bu…  2h
+  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
   ✗ 17 ─ #49 Export the custom… test: exit code 101     25m
   ! 15  Move image uploads to … agent: exit code 1       1h
  Working 4
@@ -25,10 +25,10 @@
 --- looks
 nmmmmnggnbbbbbngnooonnnnnnnnnnnnnrjrjjjjrjjjrnwwwnwwwwwwwwwn
 .vvvvv.vvv.e................................................
-pxyphhplphhhpqqqpqqqqpqqqqqqqqqpxxxxxpxxxxxpxxxxxxxpxxxphhhp
-..v.ee..cccccccccc.ccc.ccc.cccc.uuuuu.uuuuu.uuuuuuu.uuu.eee.
+pxyphhplphhhpqqqpqqqqpqqqqqqqqqpxxxxxpxxxpxxxxxxxxpxpxxphhhp
+..v.ee..cccccccccc.ccc.ccc.cccc.uuuuu.uuuuuu.uuuuuuu.uu.eee.
 ..v.ee.k.eee.ccc.ccc.ccccc.cccc.uuu.uuuu.uuuuuuu.uuuuuu..ee.
-..v.ee.k.eee.cccccc.cccccccc.cc.uuuuu.uuuuu.uuuuuuu.uuu..ee.
+..v.ee.k.eee.cccccc.cccccccc.cc.uuuu.uuuuu.uuuuuuu.uuuu..ee.
 ..t.ee.k.eee.cccccc.ccc.ccccccc.sssss.ssss.ssss.sss.....eee.
 ..t.ee..cccc.ccccc.ccccccc.cc.c.ssssss.ssss.ssss.s.......ee.
 .aaaaaaa.e..................................................

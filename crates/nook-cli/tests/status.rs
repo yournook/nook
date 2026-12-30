@@ -264,7 +264,7 @@ impl Fixture {
                 steps: &["agent", "check-1"],
                 ..Recorded::new(
                     TaskState::NeedsReview,
-                    "every check passed, but nothing changed compared to the base commit ba5e",
+                    "nothing changed compared to the base commit ba5e",
                 )
             },
             decided(Verdict::Approved {
@@ -415,7 +415,7 @@ fn decided(verdict: Verdict) -> Recorded {
         signals: signals(),
         decision: Some(decision(verdict)),
         steps: &["agent", "check-1"],
-        ..Recorded::new(TaskState::NeedsReview, "every check passed, but")
+        ..Recorded::new(TaskState::NeedsReview, "nothing changed")
     }
 }
 
@@ -715,7 +715,7 @@ fn high_risk() -> Recorded {
         steps: &["agent", "check-1"],
         ..Recorded::new(
             TaskState::NeedsReview,
-            "every check passed, but the risk is high because src/lib.rs changed (public API)",
+            "the risk is high because src/lib.rs changed (public API)",
         )
     }
 }

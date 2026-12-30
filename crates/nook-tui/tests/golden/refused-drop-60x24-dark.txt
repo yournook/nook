@@ -1,6 +1,6 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting… every check passed, bu… 12m
+ ▌? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
   ╭─ Drop task 18? ────────────────────────────────── ✕ ─╮m
   │ Add rate limiting to the login endpoint              │h
   │                                                      │h
@@ -25,7 +25,7 @@
 --- looks
 kjjjjklllkkkkkkphphhhhphhhpkdddkdddddddkkdkddddddkkdkddddddk
 .sssss.sss.b................................................
-ntuneenineeenooonoooonooooooooontttttntttttntttttttntttneeen
+ntuneenineeenooonoooonooooooooontttttntttnttttttttntnttneeen
 ..qqkrrrrkrrrrkrrrkqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnonqqb.
 ..qklllkllllkllllllllkllklllklllllkllllllllkkkkkkkkkkkkkkqb.
 ..qkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkqb.

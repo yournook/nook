@@ -1,7 +1,7 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  ? 3 issues wait for you · all read 40s ago                A look   S read now
  Needs you 6
- ▌? 18 ─ sync #52 Add rate limiting to t… every check pass… · issue: closed 12m
+ ▌? 18 ─ sync #52 Add rate limiting to t… Specs are app… +4 · issue: closed 12m
   ╭─ issue #53 ────────────────────────────────────────────────────────── ✕ ─╮m
   │ mallory wrote it, and is no member of the repository.                    │h
   │ An agent would do what this text says, on your computer.                 │h
@@ -26,7 +26,7 @@
 pnnnnpqqqprxrrrrrrppppppppppppppppptktkkkktkkktpeeepeeeeeeeppepeeeeeeppepeeeeeep
 .u.u.uuuuuu.uuuu.uuu.uuu.c.ccc.cccc.ccc.ccc...............rxrrrrrr.rxrrrrrrrrrr.
 .uuuuu.uuu.c....................................................................
-rwxrffrlrffffrfffrsssrssssrssssssssrssrssrwwwwwrwwwwwrwwwwwrwrwwwwwwrwwwwwwrfffr
+rwxrffrlrffffrfffrsssrssssrssssssssrssrssrwwwwwrwwwrwwwwrwwrwrwwwwwwrwwwwwwrfffr
 ..hhpiiiiipiiiphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrsrhhc.
 ..hpmmmmmmmpmmmmmpmmmpmmmpmmpmmpmmmmmmpmmpmmmpmmmmmmmmmmmpppppppppppppppppppphc.
 ..hpvvpvvvvvpvvvvvpvvpvvvvpvvvvpvvvvpvvvvvpvvpvvvvpvvvvvvvvvppppppppppppppppphc.

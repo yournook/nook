@@ -7,11 +7,11 @@ ID  STATE         BRANCH         REASON
 5   passed        nook/5         every check passed
 6   failed        nook/6         checks failed: "test" exited with code 101, "lint" was killed by signal 9, "e2e" timed out after 600s
 7   error         nook/7         setup exited with code 1: no \u{1b}[31mlockfile
-9   needs_review  nook/9         every check passed, but nothing changed compared to the base commit ba5e
+9   needs_review  nook/9         nothing changed compared to the base commit ba5e
 10  passed        nook/10        the empty change is intended
 11  failed        nook/11        not wanted: \u{1b}[31mred
 12  needs_review  nook/12        the gate "mutants" exited with code 2
-13  needs_review  nook/13        every check passed, but the risk is high because src/lib.rs changed (public API)
+13  needs_review  nook/13        the risk is high because src/lib.rs changed (public API)
 14  passed        nook/14        every check passed · the pull request conflicts with its base branch: main · 2 more reasons
 16  verifying     nook/16        mutants waits for task 19
 17  verifying     nook/17        mutants waits for task 19 of web
@@ -199,7 +199,7 @@ logs
 
 $ nook status 9
 task 9 needs_review
-  reason    every check passed, but nothing changed compared to the base commit ba5e
+  reason    nothing changed compared to the base commit ba5e
   branch    nook/9
   worktree  /home/dev/.nook/worktrees/app/nook-9
   agent     plain
@@ -369,7 +369,7 @@ logs
 
 $ nook status 13
 task 13 needs_review
-  reason    every check passed, but the risk is high because src/lib.rs changed (public API)
+  reason    the risk is high because src/lib.rs changed (public API)
   branch    nook/13
   worktree  /home/dev/.nook/worktrees/app/nook-13
   agent     plain

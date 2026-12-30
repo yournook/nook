@@ -148,7 +148,7 @@ fn a_task_of_a_project_that_is_not_shown_is_told_once_when_it_needs_the_user() {
     let mut expected = String::new();
     let base = git(&fixture.other, &["rev-parse", "HEAD"]);
     let nothing_changed = format!(
-        "every check passed, but nothing changed compared to the base commit {}",
+        "nothing changed compared to the base commit {}",
         base.trim()
     );
 

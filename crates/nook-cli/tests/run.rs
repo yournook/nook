@@ -265,7 +265,7 @@ fn with_wait_the_exit_code_tells_that_the_task_needs_review() {
         stdout_of(&output),
         format!(
             "started task 1 on the branch nook/1\n\
-             task 1 needs review: every check passed, but nothing changed compared to \
+             task 1 needs review: nothing changed compared to \
              the base commit {}\n",
             fixture.repo.head()
         )

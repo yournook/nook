@@ -1,7 +1,7 @@
  nook on build · app      6 need you  4/4 running  1 queued
   build              │
-  Projects           │limiting… every check passed, bu… 12m
-                     │ API cli… every check passed, bu… 50m
+  Projects           │limiting… Specs are approved … +4 12m
+                     │ API cli… lint: passed before, e… 50m
 ▌ ╭─ Add a project ────────────────────────────────── ✕ ─╮h
 ▌ │ On build: find a repository, or write its path.      │h
   │                                                      │m
@@ -25,8 +25,8 @@
 --- looks
 kiiiikffkeeeeekfklllkkkkkohohhhhohhhokfffkfffffffkkfkffffffk
 kkeeeeekkkkkkkkkkkkkkp......................................
-kkiiiiiiiikkkkkkkkkkkpbbbbbbbbb.ccccc.ccccc.ccccccc.ccc.aaa.
-kkkkkkkkkkkkkkkkkkkkkp.bbb.bbbb.ccccc.ccccc.ccccccc.ccc.aaa.
+kkiiiiiiiikkkkkkkkkkkpbbbbbbbbb.ccccc.ccc.cccccccc.c.cc.aaa.
+kkkkkkkkkkkkkkkkkkkkkp.bbb.bbbb.ccccc.cccccc.ccccccc.cc.aaa.
 qmddkeeekekeeeeeeekddddddddddddddddddddddddddddddddddmnmdda.
 qmdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.
 kkdkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkda.

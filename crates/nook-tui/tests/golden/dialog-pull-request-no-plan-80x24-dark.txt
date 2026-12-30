@@ -1,9 +1,9 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
-  ? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
-  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+  ? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… every check passed, but high ris…  2h
+  ? 12 ─ #47 Delete accounts never confi… high risk: deletes data            2h
   ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
   ╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮h
  W│ The branch nook/11 cannot be pushed, because the repository has no remot │
@@ -25,10 +25,10 @@
 --- looks
 pnnnnpqqqprzrrrrrrppppppppppppppppptltlllltllltpeeepeeeeeeeppepeeeeeeppepeeeeeep
 .yyyyy.yyy.c....................................................................
-..y.cc.m.ccc.bbb.bbbb.bbbbbbbb.bb.bbb.bbb.xxxxx.xxxxx.xxxxxxx.xxx.xxxxx.xxx.ccc.
-..y.cc..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.xxxxx.xxxxx.xxxxxxx.xxx.xxxxx.xxx.ccc.
+..y.cc.m.ccc.bbb.bbbb.bbbbbbbb.bb.bbb.bbb.xxxxx.xxx.xxxxxxxx.xx.xxxxxx.xx...ccc.
+..y.cc..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.xxxxx.xxxxxx.xxxxxxx.xxxx.xxxx.xx.ccc.
 ..y.cc.m.ccc.bbb.bbb.bbbbb.bbbb.bbb.bbbbb.xxx.xxxx.xxxxxxx.xxxxxxx...........cc.
-..y.cc.m.ccc.bbbbbb.bbbbbbbb.bbbbb.bbbbbb.xxxxx.xxxxx.xxxxxxx.xxx.xxxx.xxxx..cc.
+..y.cc.m.ccc.bbbbbb.bbbbbbbb.bbbbb.bbbbbb.xxxx.xxxxx.xxxxxxx.xxxx............cc.
 ..v.cc.m.ccc.bbbbbb.bbb.bbbbbbbb.bbbb.bbb.uuuuu.uuuu.uuuu.uuu...............ccc.
 ..hhpiiiipipiiiipiiiiiiipiiipiiiipiiiphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrsrhhc.
 .ahpwwwpwwwwwwpwwwwwwwpwwwwwwpwwpwwwwwwwpwwwwwwwpwwwpwwwwwwwwwwpwwwpwwpwwwwwph..

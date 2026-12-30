@@ -1,9 +1,9 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
- ▌? 18╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮r… 12m
-  ? 16│ Claude Code                                      updated 0s ago │a… 50m
+ ▌? 18╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮   12m
+  ? 16│ Claude Code                                      updated 0s ago │1… 50m
   ? 14│   ● default  ! limit until 11:41  week   61% 1d8h               │    1h
-  ? 12│     + add an account                                            │s…  2h
+  ? 12│     + add an account                                            │    2h
   ✗ 17│                                                                 │   25m
   ! 15│ Codex                                            updated 0s ago │    1h
  Worki│   ● default  5h   30% 2h10m     week   12% 4d3h                 │
@@ -25,10 +25,10 @@
 --- looks
 nmmmmnooonpxppppppnnnnnnnnnnnnnnnnnrlrllllrlllrnhhhnhhhhhhhnnhnhhhhhhnnhnhhhhhhn
 .uuuuu.uuu.f....................................................................
-pwxpiibbncccccncccnccccccccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbbwwpiiip
+pwxpiibbncccccncccnccccccccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbbpppiiip
 ..u.ffbnoooooonoooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhhhhhhhnhhnhhhnbtt.fff.
 ..u.ffbnnnknnnnnnnnnnvnvvvvvnvvvvvnvvvvvnnhhhhnnnhhhnhhhhnnnnnnnnnnnnnnnb....ff.
-..u.ffbnnnnnhnhhhnhhnhhhhhhhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbtt..ff.
+..u.ffbnnnnnhnhhhnhhnhhhhhhhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb....ff.
 ..s.ffbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb...fff.
 ..s.ffbnooooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhhhhhhhnhhnhhhnb....ff.
 .aaaaabnnnknnnnnnnnnnhhnnnhhhnhhhhhnnnnnhhhhnnnhhhnhhhhnnnnnnnnnnnnnnnnnb.......

@@ -1,9 +1,9 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
- ▌? 18╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮r… 12m
-  ? 16│ Claude Code                                      updated 0s ago │a… 50m
+ ▌? 18╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮   12m
+  ? 16│ Claude Code                                      updated 0s ago │1… 50m
   ? 14│   ● default  ! limit until 11:41  week   61% 1d8h               │    1h
-  ? 12│       5 hours          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ! 100%  11:41             │s…  2h
+  ? 12│       5 hours          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ! 100%  11:41             │    2h
   ✗ 17│       week             ▓▓▓▓▓▓▓▓▓░░░░░    61%  Sat 16:00         │   25m
   ! 15│       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │    1h
  Worki│       credits          off                                      │
@@ -25,10 +25,10 @@
 --- looks
 onnnnopppoqzqqqqqqoooooooooooooooooslsllllslllsohhhohhhhhhhoohohhhhhhoohohhhhhho
 .vvvvv.vvv.f....................................................................
-qyzqiibbocccccocccoccccccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbbyyqiiiq
+qyzqiibbocccccocccoccccccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbbqqqiiiq
 ..v.ffboppppppoppppoooooooooooooooooooooooooooooooooooooohhhhhhhohhohhhobuu.fff.
 ..v.ffboookooooooooooxoxxxxxoxxxxxoxxxxxoohhhhooohhhohhhhooooooooooooooob....ff.
-..v.ffboooooooooooooooooooooooowwwwwwwwwwwwwwoxoxxxxoohhhhhooooooooooooobuu..ff.
+..v.ffboooooooooooooooooooooooowwwwwwwwwwwwwwoxoxxxxoohhhhhooooooooooooob....ff.
 ..t.ffbooooooooooooooooooooooooooooooooommmmmooooooooohhhohhhhhooooooooob...fff.
 ..t.ffboooooooooooooooooooooooommmmmmmmmmmmmmooooooooohhhohhhhhooooooooob....ff.
 .aaaaaboooooooooooooooooooooooohhhoooooooooooooooooooooooooooooooooooooob.......

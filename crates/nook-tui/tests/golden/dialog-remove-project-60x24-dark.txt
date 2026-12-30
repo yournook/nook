@@ -1,9 +1,9 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │limiting… every check passed, bu… 12m
-                     │ API cli… every check passed, bu… 50m
+  Projects           │limiting… Specs are approved … +4 12m
+                     │ API cli… lint: passed before, e… 50m
 ▌ 1 app              │rash whe… the task changed nothi…  1h
-▌   ?6  ▸4  ·1  ✓2   │counts n… every check passed, bu…  2h
+▌   ?6  ▸4  ·1  ✓2   │counts n… high risk: deletes data  2h
   ╭─ Remove app from nook ─────────────────────────── ✕ ─╮m
  ●│ /code/app                                            │h
   │ Nook no longer shows it and runs no tasks in it.     │
@@ -25,10 +25,10 @@
 --- looks
 lkkkklmmmllllllqjqjjjjqjjjqlffflfffffffllflffffffllflffffffl
 lllllllllllllllllllllt......................................
-llkkkkkkkkllllllllllltccccccccc.ddddd.ddddd.ddddddd.ddd.aaa.
-lllllllllllllllllllllt.ccc.cccc.ddddd.ddddd.ddddddd.ddd.aaa.
+llkkkkkkkkllllllllllltccccccccc.ddddd.ddd.dddddddd.d.dd.aaa.
+lllllllllllllllllllllt.ccc.cccc.ddddd.dddddd.ddddddd.dd.aaa.
 uogopppooooooooooooootcccc.cccc.ddd.dddd.ddddddd.dddddd..aa.
-uooqjjqoeeooggoohhoootcccccc.cc.ddddd.ddddd.ddddddd.ddd..aa.
+uooqjjqoeeooggoohhoootcccccc.cc.dddd.ddddd.ddddddd.dddd..aa.
 llrrlsssssslssslsssslsssslrrrrrrrrrrrrrrrrrrrrrrrrrrroporra.
 ltrlmmmmmmmmmllllllllllllllllllllllllllllllllllllllllllllra.
 llrllllllllllllllllllllllllllllllllllllllllllllllllllllllr..

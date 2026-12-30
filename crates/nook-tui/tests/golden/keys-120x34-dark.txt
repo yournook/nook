@@ -4,12 +4,12 @@
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-                     ││ waits for a s… │ │ setup           │ ┃ every check passed, bu… ┃ │ every check passed         │
+                     ││ waits for a s… │ │ setup           │ ┃ Specs are approved … +4 ┃ │ every check passed         │
                      │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
                      │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-                     │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
+                     │                   │ the agent works │ │ lint: passed before, e… │ │ every check passed         │
                      │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
                      │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
@@ -39,12 +39,12 @@ qppppqrrrqsCssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqumumm
 .....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaa...xxxxxxxxxxxxxxxxxxxxxxxxx...jjjjjjjjjjjjjjjjjjjjjjjjjjjj..
 isistttssssssssssssssnnn.g.ff.nnnn.ff.nn.nn.b.ff.nnnnn.ff.nn.BBsCsiisBsiiisBBBBBBsiiisBB.nn.k.ff.nnnnnnnnnnnnnnnn.ff.nn.
 issummusddssiissllsssnn................n.n.................n.BstttsttttsttttttttsttsttsB.n............................n.
-.....................nn.fffff.fff.f.ff.n.n.fffff...........n.BsBBBBBsBBBBBsBBBBBBBsBBBsB.n.fffff.fffff.ffffff.........n.
+.....................nn.fffff.fff.f.ff.n.n.fffff...........n.BsBBBBBsBBBsBBBBBBBBsBsBBsB.n.fffff.fffff.ffffff.........n.
 .....................nnnnnnnnnnnnnnnnnnn.nnnnnnnnnnnnnnnnnnn.BsllllllswwwwwwsCCCCsiiisBB.n.jjjjjj.jjjjjj.ffff.fff.nnnnn.
 .....................n..................................................................................................
 .....................n...................nn.b.ff.nnnn.fff.nn.nn.y.ff.nnnnnnnnnnnn.fff.nn.nn.k.ff.nnnnnnnnnnnnnnnn.ff.nn.
 .....................n...................n.................n.n.eeeeeeeeee.eee.eee.eeee.n.n............................n.
-.....................n...................n.fff.fffff.fffff.n.n.xxxxx.xxxxx.xxxxxxx.xxx.n.n.fffff.fffff.ffffff.........n.
+.....................n...................n.fff.fffff.fffff.n.n.xxxxx.xxxxxx.xxxxxxx.xx.n.n.fffff.fffff.ffffff.........n.
 .....................n...................nnnnnnnnnnnnnnnnnnn.n.jjjjjj.vvvvvv.yyyy.fff.nn.n.jjjjjj.jjjjjj.ffff.fff.nnnnn.
 .....................n..................................................................................................
 .....................n...................nn.b.ff.nnnnn.ff.nn.nn.y.ff.n.fff.nnnnnnn.ff.nn................................

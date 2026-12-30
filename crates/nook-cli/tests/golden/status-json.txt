@@ -271,7 +271,7 @@ $ nook status --json
       "id": 9,
       "branch": "nook/9",
       "state": "needs_review",
-      "reason": "every check passed, but nothing changed compared to the base commit ba5e",
+      "reason": "nothing changed compared to the base commit ba5e",
       "waiting_check": null,
       "held_back_by": [],
       "blocked_by": [],
@@ -289,7 +289,7 @@ $ nook status --json
           {
             "kind": "nothing_changed",
             "text": "the agent changed nothing",
-            "detail": "every check passed, but nothing changed compared to the base commit ba5e",
+            "detail": "nothing changed compared to the base commit ba5e",
             "over_at_ms": null,
             "look_at": [
               {
@@ -478,7 +478,7 @@ $ nook status --json
       "id": 13,
       "branch": "nook/13",
       "state": "needs_review",
-      "reason": "every check passed, but the risk is high because src/lib.rs changed (public API)",
+      "reason": "the risk is high because src/lib.rs changed (public API)",
       "waiting_check": null,
       "held_back_by": [],
       "blocked_by": [],
@@ -496,7 +496,7 @@ $ nook status --json
           {
             "kind": "review",
             "text": "the changes need your decision",
-            "detail": "every check passed, but the risk is high because src/lib.rs changed (public API)",
+            "detail": "the risk is high because src/lib.rs changed (public API)",
             "over_at_ms": null,
             "look_at": [
               {
@@ -2109,7 +2109,7 @@ $ nook status 9 --json
     "id": 9,
     "branch": "nook/9",
     "state": "needs_review",
-    "reason": "every check passed, but nothing changed compared to the base commit ba5e",
+    "reason": "nothing changed compared to the base commit ba5e",
     "waiting_check": null,
     "held_back_by": [],
     "blocked_by": [],
@@ -2127,7 +2127,7 @@ $ nook status 9 --json
         {
           "kind": "nothing_changed",
           "text": "the agent changed nothing",
-          "detail": "every check passed, but nothing changed compared to the base commit ba5e",
+          "detail": "nothing changed compared to the base commit ba5e",
           "over_at_ms": null,
           "look_at": [
             {
@@ -3076,7 +3076,7 @@ $ nook status 13 --json
     "id": 13,
     "branch": "nook/13",
     "state": "needs_review",
-    "reason": "every check passed, but the risk is high because src/lib.rs changed (public API)",
+    "reason": "the risk is high because src/lib.rs changed (public API)",
     "waiting_check": null,
     "held_back_by": [],
     "blocked_by": [],
@@ -3094,7 +3094,7 @@ $ nook status 13 --json
         {
           "kind": "review",
           "text": "the changes need your decision",
-          "detail": "every check passed, but the risk is high because src/lib.rs changed (public API)",
+          "detail": "the risk is high because src/lib.rs changed (public API)",
           "over_at_ms": null,
           "look_at": [
             {

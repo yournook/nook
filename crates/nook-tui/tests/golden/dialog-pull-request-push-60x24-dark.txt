@@ -1,9 +1,9 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
  Needs you 6
-  ? 18 ─ #52 Add rate limiting… every check passed, bu… 12m
-  ? 16  Regenerate the API cli… every check passed, bu… 50m
+  ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
+  ? 16  Regenerate the API cli… lint: passed before, e… 50m
   ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… every check passed, bu…  2h
+  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
   ✗ 17 ─ #49 Export the custom… test: exit code 101     25m
   ╭─ Push task 11 to pull request #40? ────────────── ✕ ─╮h
  W│ push      nook/11 to yournook/app, 2 commits         │
@@ -25,10 +25,10 @@
 --- looks
 qooooqrrrqqqqqqumummmmummmuqeeeqeeeeeeeqqeqeeeeeeqqeqeeeeeeq
 .yyyyy.yyy.c................................................
-..y.cc.n.ccc.bbb.bbbb.bbbbbbbbb.xxxxx.xxxxx.xxxxxxx.xxx.ccc.
-..y.cc..bbbbbbbbbb.bbb.bbb.bbbb.xxxxx.xxxxx.xxxxxxx.xxx.ccc.
+..y.cc.n.ccc.bbb.bbbb.bbbbbbbbb.xxxxx.xxx.xxxxxxxx.x.xx.ccc.
+..y.cc..bbbbbbbbbb.bbb.bbb.bbbb.xxxxx.xxxxxx.xxxxxxx.xx.ccc.
 ..y.cc.n.ccc.bbb.bbb.bbbbb.bbbb.xxx.xxxx.xxxxxxx.xxxxxx..cc.
-..y.cc.n.ccc.bbbbbb.bbbbbbbb.bb.xxxxx.xxxxx.xxxxxxx.xxx..cc.
+..y.cc.n.ccc.bbbbbb.bbbbbbbb.bb.xxxx.xxxxx.xxxxxxx.xxxx..cc.
 ..w.cc.n.ccc.bbbbbb.bbb.bbbbbbb.vvvvv.vvvv.vvvv.vvv.....ccc.
 ..hhqiiiiqiiiiqiiqiiqiiiiqiiiiiiiqiiiiqhhhhhhhhhhhhhhstshhc.
 .ahqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqh..

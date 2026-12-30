@@ -1,8 +1,8 @@
  nook app  ? help                   8 need you  4/4 running  1 queued  4 closed
  Needs you 8
  ▌? 24  Show the plan on the invoice      PR #40 CI failed: test            40m
-  ? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
-  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+  ? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
   ? 12 ─ #47 Delete accounts never confi… PR #40 changes requested           2h
   ? 11  Use the new logger in the mailer  PR #40 conflicts with main         5h
@@ -26,8 +26,8 @@
 lkkkklmmmlnvnnnnnnlllllllllllllllllpipiiiipiiiplffflfffffffllflffffffllflffffffl
 .ttttt.ttt.d....................................................................
 nuvnggnnoooonooonoooonoonooonooooooonnnnnnuunuuunuunuuuuuuunuuuunnnnnnnnnnnngggn
-..t.dd.j.ddd.bbb.bbbb.bbbbbbbb.bb.bbb.bbb.sssss.sssss.sssssss.sss.sssss.sss.ddd.
-..t.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.sssss.sssss.sssssss.sss.sssss.sss.ddd.
+..t.dd.j.ddd.bbb.bbbb.bbbbbbbb.bb.bbb.bbb.sssss.sss.ssssssss.ss.ssssss.ss...ddd.
+..t.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.sssss.ssssss.sssssss.ssss.ssss.ss.ddd.
 ..t.dd.j.ddd.bbb.bbb.bbbbb.bbbb.bbb.bbbbb.sss.ssss.sssssss.sssssss...........dd.
 ..t.dd.j.ddd.bbbbbb.bbbbbbbb.bbbbb.bbbbbb.ss.sss.sssssss.sssssssss...........dd.
 ..t.dd..bbb.bbb.bbb.bbbbbb.bb.bbb.bbbbbb..ss.sss.sssssssss.ssss.ssss.........dd.

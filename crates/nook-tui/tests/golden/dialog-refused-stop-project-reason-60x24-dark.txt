@@ -1,7 +1,7 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │limiting… every check passed, bu… 12m
-                     │ API cli… every check passed, bu… 50m
+  Projects           │limiting… Specs are approved … +4 12m
+                     │ API cli… lint: passed before, e… 50m
 ▌ 1 app              │rash whe… the task changed nothi…  1h
 ▌ ╭─ Stop app ─────────────────────────────────────── ✕ ─╮h
   │ No agent and no gate starts in it until you start it │m
@@ -25,8 +25,8 @@
 --- looks
 hgggghiiihhhhhhlflfffflffflhdddhdddddddhhdhddddddhhdhddddddh
 hhhhhhhhhhhhhhhhhhhhho......................................
-hhgggggggghhhhhhhhhhhobbbbbbbbb.ccccc.ccccc.ccccccc.ccc.aaa.
-hhhhhhhhhhhhhhhhhhhhho.bbb.bbbb.ccccc.ccccc.ccccccc.ccc.aaa.
+hhgggggggghhhhhhhhhhhobbbbbbbbb.ccccc.ccc.cccccccc.c.cc.aaa.
+hhhhhhhhhhhhhhhhhhhhho.bbb.bbbb.ccccc.cccccc.ccccccc.cc.aaa.
 pjejkkkjjjjjjjjjjjjjjobbbb.bbbb.ccc.cccc.ccccccc.cccccc..aa.
 pjnnhoooohooohnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnjkjnna.
 hhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhna.

@@ -1,9 +1,9 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting… every check passed, bu… 12m
-  ? 16  Regenerate the API cli… every check passed, bu… 50m
+ ▌? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
+  ? 16  Regenerate the API cli… lint: passed before, e… 50m
   ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… every check passed, bu…  2h
+  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
   ╭─ Approve task 18? ─────────────────────────────── ✕ ─╮m
   │ Add rate limiting to the login endpoint              │h
  W│                                                      │
@@ -25,10 +25,10 @@
 --- looks
 pnnnnpqqqpppppptktkkkktkkktpeeepeeeeeeeppepeeeeeeppepeeeeeep
 .vvvvv.vvv.c................................................
-rwxrffrmrfffrsssrssssrsssssssssrwwwwwrwwwwwrwwwwwwwrwwwrfffr
-..v.cc..bbbbbbbbbb.bbb.bbb.bbbb.uuuuu.uuuuu.uuuuuuu.uuu.ccc.
+rwxrffrmrfffrsssrssssrsssssssssrwwwwwrwwwrwwwwwwwwrwrwwrfffr
+..v.cc..bbbbbbbbbb.bbb.bbb.bbbb.uuuuu.uuuuuu.uuuuuuu.uu.ccc.
 ..v.cc.l.ccc.bbb.bbb.bbbbb.bbbb.uuu.uuuu.uuuuuuu.uuuuuu..cc.
-..v.cc.l.ccc.bbbbbb.bbbbbbbb.bb.uuuuu.uuuuu.uuuuuuu.uuu..cc.
+..v.cc.l.ccc.bbbbbb.bbbbbbbb.bb.uuuu.uuuuu.uuuuuuu.uuuu..cc.
 ..hhpiiiiiiipiiiipiiiphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrsrhhc.
 ..hpqqqpqqqqpqqqqqqqqpqqpqqqpqqqqqpqqqqqqqqpppppppppppppphc.
 .ahpppppppppppppppppppppppppppppppppppppppppppppppppppppph..

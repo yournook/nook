@@ -4,12 +4,12 @@
                      │ ────────────────────────   ────────────────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
 ▌ 1 app              │╭─ · 23 ──────────── 1m ─╮ ╭─ ⠋ 22 ──────────────────── 0s ─╮ ┏━ ? 18 ━ issue #52 ━━━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 11 ────────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the changelog … │ │ Show unread messages in the s… │ ┃ Add rate limiting to the login endpoi… ┃ │ Use the new logger in the m… │
-                     ││ waits for a slot       │ │ setup                          │ ┃ every check passed, but Specs are app… ┃ │ every check passed           │
+                     ││ waits for a slot       │ │ setup                          │ ┃ Specs are approved by humans +4        ┃ │ every check passed           │
  ●2 api              │╰────────────────────────╯ ╰ ⠋agent ·gates ·you ·PR ────────╯ ┗ ✓agent ✗gates ?you ·PR ━━━━━━━━━━━━━━━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
     ?2  ▸1  ✓1       │
                      │                           ╭─ ⠋ 21 ─────────────────── 21m ─╮ ╭─ ? 16 ─────────────────────────── 50m ─╮ ╭─ ✓ 10 ────────────────── 1d ─╮
   3 website          │                           │ Rework the settings page       │ │ Regenerate the API client from the sc… │ │ Remove the unused feature f… │
-    ✓1               │                           │ the agent works                │ │ every check passed, but lint: passed … │ │ every check passed           │
+    ✓1               │                           │ the agent works                │ │ lint: passed before, exit code 1 now   │ │ every check passed           │
                      │                           ╰ ⠋agent ·gates ·you ·PR ────────╯ ╰ ✓agent ✗gates ?you ·PR ────────────────╯ ╰ ✓agent ✓gates -you ·PR ──────╯
   4 docs             │
     no open tasks    │                           ╭─ ⠋ 20 ──────────────────── 8m ─╮ ╭─ ? 14 ─ issue #55 ──────────────── 1h ─╮
@@ -19,7 +19,7 @@
                      │
                      │                           ╭─ ⠋ 19 ──────────────────── 1m ─╮ ╭─ ? 12 ─ issue #47 ──────────────── 2h ─╮
                      │                           │ Replace the hand-written date… │ │ Delete accounts never confirmed        │
-                     │                           │ gate 2 of 4: lint              │ │ every check passed, but high risk: de… │
+                     │                           │ gate 2 of 4: lint              │ │ high risk: deletes data                │
                      │                           ╰ ✓agent ⠋gates ·you ·PR ────────╯ ╰ ✓agent ✓gates ?you ·PR ────────────────╯
                      │
                      │                                                              ╭─ ✗ 17 ─ issue #49 ─────────────── 25m ─╮
@@ -45,12 +45,12 @@ rqqqqriirccccccccccccccccccccccccrirsssrtCttttttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
 .....................o.gggggggggggggggggggggggg...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz...kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk..
 jtjtuuuttttttttttttttooo.h.gg.oooooooooooo.gg.oo.oo.b.gg.oooooooooooooooooooo.gg.oo.BBtCtjjtBtjjjjjtjjjtBBBBBBBBBBBBBBBtjjjtBB.oo.l.gg.oooooooooooooooooo.gg.oo.
 jttvnnvtddttjjttmmtttoo........................o.o................................o.BtuuutuuuutuuuuuuuutuutuuutuuuuutuuuuuuutB.o..............................o.
-.....................oo.ggggg.ggg.g.gggg.......o.o.ggggg..........................o.BtBBBBBtBBBBBtBBBBBBBtBBBtBBBBBtBBBtBBBBtB.o.ggggg.ggggg.gggggg...........o.
+.....................oo.ggggg.ggg.g.gggg.......o.o.ggggg..........................o.BtBBBBBtBBBtBBBBBBBBtBBtBBBBBBtBBttttttttB.o.ggggg.ggggg.gggggg...........o.
 .Ag..................ooooooooooooooooooooooooooo.o.bbbbbb.gggggg.gggg.ggg.ooooooooo.BtmmmmmmtyyyyyytCCCCtjjjtBBBBBBBBBBBBBBBBB.o.kkkkkk.kkkkkk.gggg.ggg.ooooooo.
 ...vnnv.aa..kk.......o..........................................................................................................................................
 .....................o...........................oo.b.gg.ooooooooooooooooooo.ggg.oo.oo.A.gg.ooooooooooooooooooooooooooo.ggg.oo.oo.l.gg.oooooooooooooooooo.gg.oo.
 ..g..................o...........................o................................o.o.eeeeeeeeee.eee.eee.eeeeee.eeee.eee.eee.o.o..............................o.
-....kk...............o...........................o.ggg.ggggg.ggggg................o.o.zzzzz.zzzzz.zzzzzzz.zzz.zzzzz.zzzzzz.z.o.o.ggggg.ggggg.gggggg...........o.
+....kk...............o...........................o.ggg.ggggg.ggggg................o.o.zzzzz.zzzzzz.zzzzzzz.zzzz.zzzz.z.zzz...o.o.ggggg.ggggg.gggggg...........o.
 .....................o...........................o.bbbbbb.gggggg.gggg.ggg.ooooooooo.o.kkkkkk.xxxxxx.AAAA.ggg.ooooooooooooooooo.o.kkkkkk.kkkkkk.gggg.ggg.ooooooo.
 ..g..................o..........................................................................................................................................
 ....gg.gggg.ggggg....o...........................oo.b.gg.oooooooooooooooooooo.gg.oo.oo.A.gg.o.ggggg.ggg.oooooooooooooooo.gg.oo..................................
@@ -60,7 +60,7 @@ jttvnnvtddttjjttmmtttoo........................o.o..............................
 .....................o..........................................................................................................................................
 .....................o...........................oo.f.gg.oooooooooooooooooooo.gg.oo.oo.A.gg.o.ggggg.ggg.oooooooooooooooo.gg.oo..................................
 .....................o...........................o................................o.o.eeeeee.eeeeeeee.eeeee.eeeeeeeee........o..................................
-.....................o...........................o.gggg.g.gg.gg.gggg..............o.o.zzzzz.zzzzz.zzzzzzz.zzz.zzzz.zzzzz.zzz.o..................................
+.....................o...........................o.gggg.g.gg.gg.gggg..............o.o.zzzz.zzzzz.zzzzzzz.zzzz................o..................................
 .....................o...........................o.kkkkkk.bbbbbb.gggg.ggg.ooooooooo.o.kkkkkk.kkkkkk.AAAA.ggg.ooooooooooooooooo..................................
 .....................o..........................................................................................................................................
 .....................o..............................................................ww.x.gg.w.ggggg.ggg.wwwwwwwwwwwwwww.ggg.ww..................................

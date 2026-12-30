@@ -1,9 +1,9 @@
  nook on deploy@build-server-17.… · app  ? help       6 need you  ●+2 elsewhere
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
-  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+ ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… every check passed, but high ris…  2h
+  ? 12 ─ #47 Delete accounts never confi… high risk: deletes data            2h
   ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
   ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
  Working 4
@@ -25,10 +25,10 @@
 --- looks
 nmmmmnggnbbbbbbbbbbbbbbbbbbbbbbbbngnooonpyppppppnnnnnrjrjjjjrjjjrnwwwnwwwwwwwwwn
 .vvvvv.vvv.e....................................................................
-pxyphhplphhhpqqqpqqqqpqqqqqqqqpqqpqqqpqqqpxxxxxpxxxxxpxxxxxxxpxxxpxxxxxpxxxphhhp
-..v.ee..cccccccccc.ccc.ccc.cccccc.cccc.cc.uuuuu.uuuuu.uuuuuuu.uuu.uuuuu.uuu.eee.
+pxyphhplphhhpqqqpqqqqpqqqqqqqqpqqpqqqpqqqpxxxxxpxxxpxxxxxxxxpxxpxxxxxxpxxppphhhp
+..v.ee..cccccccccc.ccc.ccc.cccccc.cccc.cc.uuuuu.uuuuuu.uuuuuuu.uuuu.uuuu.uu.eee.
 ..v.ee.k.eee.ccc.ccc.ccccc.cccc.ccc.ccccc.uuu.uuuu.uuuuuuu.uuuuuuu...........ee.
-..v.ee.k.eee.cccccc.cccccccc.ccccc.cccccc.uuuuu.uuuuu.uuuuuuu.uuu.uuuu.uuuu..ee.
+..v.ee.k.eee.cccccc.cccccccc.ccccc.cccccc.uuuu.uuuuu.uuuuuuu.uuuu............ee.
 ..t.ee.k.eee.cccccc.ccc.cccccccc.cccc.ccc.sssss.ssss.ssss.sss...............eee.
 ..t.ee..cccc.ccccc.ccccccc.cc.c.ccccccccc.ssssss.ssss.ssss.s.................ee.
 .aaaaaaa.e......................................................................

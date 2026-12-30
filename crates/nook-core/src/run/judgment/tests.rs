@@ -117,40 +117,12 @@ fn two_signals_are_recorded_as_one_event_in_a_fixed_order() {
     for detectors in [[ninth, tenth], [tenth, ninth]] {
         let (end, events) = judged(facts(&changes, |facts| run(&detectors, facts)));
 
-        let reason = "every check passed, but line 9, line 10".to_owned();
+        let reason = "line 9, and 1 more: line 10".to_owned();
         assert_eq!(end, (Trigger::SignalsFound, reason));
         let signals = vec![in_line(9), in_line(10)];
         let found = Event::SignalsFound(SignalsFound { signals });
         assert_eq!(events, [Event::RiskJudged(low()), found]);
     }
-}
-
-#[test]
-fn the_reason_does_not_say_that_checks_passed_if_one_did_not() {
-    let ((trigger, reason), _) = judged(vec![Signal {
-        kind: SignalKind::GateNotPassed,
-        subject: None,
-        detail: "the gate \"mutants\" exited with code 2".to_owned(),
-    }]);
-
-    assert_eq!(trigger, Trigger::SignalsFound);
-    assert_eq!(reason, "the gate \"mutants\" exited with code 2");
-}
-
-#[test]
-fn the_reason_does_not_say_that_checks_passed_if_there_was_no_gate() {
-    let signal = |kind, detail: &str| Signal {
-        kind,
-        subject: None,
-        detail: detail.to_owned(),
-    };
-    let ((trigger, reason), _) = judged(vec![
-        signal(SignalKind::NothingChanged, "nothing changed"),
-        signal(SignalKind::NoGate, "nothing was checked"),
-    ]);
-
-    assert_eq!(trigger, Trigger::SignalsFound);
-    assert_eq!(reason, "nothing changed, nothing was checked");
 }
 
 #[test]

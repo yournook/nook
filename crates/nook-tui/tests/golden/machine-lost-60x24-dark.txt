@@ -1,10 +1,10 @@
  nook on build ! · app            6 need you  ●+2 elsewhere
  No connection to build, trying again: ssh: connect to host…
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting… every check passed, bu… 12m
-  ? 16  Regenerate the API cli… every check passed, bu… 50m
+ ▌? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
+  ? 16  Regenerate the API cli… lint: passed before, e… 50m
   ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… every check passed, bu…  2h
+  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
   ✗ 17 ─ #49 Export the custom… test: exit code 101     25m
   ! 15  Move image uploads to … agent: exit code 1       1h
  Working 4
@@ -26,10 +26,10 @@
 mllllmffmtttttmtmfmnnnmmmmmmmmmmmqiqiiiiqiiiqmwwwmwwwwwwwwwm
 .ss.ssssssssss.ss.ssssss.ssssss.ssssss.ssss.sssssss.ss.sssss
 .vvvvv.vvv.d................................................
-oxyoggokogggopppoppppopppppppppoxxxxxoxxxxxoxxxxxxxoxxxogggo
-..v.dd..bbbbbbbbbb.bbb.bbb.bbbb.uuuuu.uuuuu.uuuuuuu.uuu.ddd.
+oxyoggokogggopppoppppopppppppppoxxxxxoxxxoxxxxxxxxoxoxxogggo
+..v.dd..bbbbbbbbbb.bbb.bbb.bbbb.uuuuu.uuuuuu.uuuuuuu.uu.ddd.
 ..v.dd.j.ddd.bbb.bbb.bbbbb.bbbb.uuu.uuuu.uuuuuuu.uuuuuu..dd.
-..v.dd.j.ddd.bbbbbb.bbbbbbbb.bb.uuuuu.uuuuu.uuuuuuu.uuu..dd.
+..v.dd.j.ddd.bbbbbb.bbbbbbbb.bb.uuuu.uuuuu.uuuuuuu.uuuu..dd.
 ..s.dd.j.ddd.bbbbbb.bbb.bbbbbbb.rrrrr.rrrr.rrrr.rrr.....ddd.
 ..s.dd..bbbb.bbbbb.bbbbbbb.bb.b.rrrrrr.rrrr.rrrr.r.......dd.
 .aaaaaaa.d..................................................

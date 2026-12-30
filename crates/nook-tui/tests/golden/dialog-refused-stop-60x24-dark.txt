@@ -1,9 +1,9 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
  Needs you 6
-  ? 18 ─ #52 Add rate limiting… every check passed, bu… 12m
-  ? 16  Regenerate the API cli… every check passed, bu… 50m
+  ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
+  ? 16  Regenerate the API cli… lint: passed before, e… 50m
   ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… every check passed, bu…  2h
+  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
   ╭─ Stop task 20? ────────────────────────────────── ✕ ─╮m
   │ Sort the search results by newest first              │h
  W│                                                      │
@@ -25,10 +25,10 @@
 --- looks
 mllllmnnnmmmmmmrjrjjjjrjjjrmfffmfffffffmmfmffffffmmfmffffffm
 .vvvvv.vvv.d................................................
-..v.dd.k.ddd.ccc.cccc.ccccccccc.uuuuu.uuuuu.uuuuuuu.uuu.ddd.
-..v.dd..cccccccccc.ccc.ccc.cccc.uuuuu.uuuuu.uuuuuuu.uuu.ddd.
+..v.dd.k.ddd.ccc.cccc.ccccccccc.uuuuu.uuu.uuuuuuuu.u.uu.ddd.
+..v.dd..cccccccccc.ccc.ccc.cccc.uuuuu.uuuuuu.uuuuuuu.uu.ddd.
 ..v.dd.k.ddd.ccc.ccc.ccccc.cccc.uuu.uuuu.uuuuuuu.uuuuuu..dd.
-..v.dd.k.ddd.cccccc.cccccccc.cc.uuuuu.uuuuu.uuuuuuu.uuu..dd.
+..v.dd.k.ddd.cccccc.cccccccc.cc.uuuu.uuuuu.uuuuuuu.uuuu..dd.
 ..ssmttttmttttmtttmsssssssssssssssssssssssssssssssssspqpssd.
 ..smnnnnmnnnmnnnnnnmnnnnnnnmnnmnnnnnnmnnnnnmmmmmmmmmmmmmmsd.
 .asmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmms..

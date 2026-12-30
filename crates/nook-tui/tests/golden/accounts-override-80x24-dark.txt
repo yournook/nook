@@ -1,9 +1,9 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
- ▌? 18╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮r… 12m
-  ? 16│ Claude Code                                      updated 0s ago │a… 50m
+ ▌? 18╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮   12m
+  ? 16│ Claude Code                                      updated 0s ago │1… 50m
   ? 14│    default   ! limit until 11:41  week   61% 1d8h               │    1h
-  ? 12│ › ● work     5h    5% 3h41m     week   49% 1d8h                 │s…  2h
+  ? 12│ › ● work     5h    5% 3h41m     week   49% 1d8h                 │    2h
   ✗ 17│     + add an account                                            │   25m
   ! 15│                                                                 │    1h
  Worki│ Codex                                            updated 0s ago │
@@ -25,10 +25,10 @@
 --- looks
 onnnnopppoqyqqqqqqooooooooooooooooosmsmmmmsmmmsohhhohhhhhhhoohohhhhhhoohohhhhhho
 .vvvvv.vvv.f....................................................................
-qxyqiibbocccccocccoccccccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbbxxqiiiq
+qxyqiibbocccccocccoccccccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbbqqqiiiq
 ..v.ffboppppppoppppoooooooooooooooooooooooooooooooooooooohhhhhhhohhohhhobuu.fff.
 ..v.ffboooooooooooooowowwwwwowwwwwowwwwwoohhhhooohhhohhhhooooooooooooooob....ff.
-..v.ffbodqlqqqqqqqqqqiiqqqqiiqiiiiiqqqqqiiiiqqqiiiqiiiiqqqqqqqqqqqqqqqqobuu..ff.
+..v.ffbodqlqqqqqqqqqqiiqqqqiiqiiiiiqqqqqiiiiqqqiiiqiiiiqqqqqqqqqqqqqqqqob....ff.
 ..t.ffbooooohohhhohhohhhhhhhoooooooooooooooooooooooooooooooooooooooooooob...fff.
 ..t.ffbooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooob....ff.
 .aaaaabopppppoooooooooooooooooooooooooooooooooooooooooooohhhhhhhohhohhhob.......

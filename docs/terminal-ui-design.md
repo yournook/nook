@@ -201,10 +201,10 @@ In 80 columns, with the group folded:
 ```text
  nook shop group of 2  ? help       8 need you  5/8 running  1 queued  3 closed
                      │
-  Projects           │ rate limiting to … every check passed, but Specs ar… 12m
-                     │te the API client … every check passed, but lint: pa… 50m
+  Projects           │ rate limiting to … Specs are approved by humans +4   12m
+                     │te the API client … lint: passed before, exit code … 50m
 ▌ 1  shop ▸          │ the crash when th… the task changed nothing           1h
-▌    ?8  ▸5  ·1  ✓3  │ete accounts never… every check passed, but high ris…  2h
+▌    ?8  ▸5  ·1  ✓3  │ete accounts never… high risk: deletes data            2h
                      │ber 1               the task changed nothing          10m
   2  website         │ort the customer l… test: exit code 101               25m
      ✓1              │ber 2               test: exit code 101                5m

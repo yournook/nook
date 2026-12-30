@@ -1,10 +1,10 @@
  nook app  ? help    6 need you  ●+2 elsewhere  4/4 running  1 queued  3 closed
  ■ The project is stopped: the disk is full. ctrl+p and then s starts it again.
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
-  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+ ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… every check passed, but high ris…  2h
+  ? 12 ─ #47 Delete accounts never confi… high risk: deletes data            2h
   ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
   ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
  Working 4
@@ -26,10 +26,10 @@
 mllllmnnnmoxoooooommqiqiiiiqiiiqmvvvmvvvvvvvvvmmfffmfffffffmmfmffffffmmfmffffffm
 .u.uuu.uuuuuuu.uu.uuuuuuuu.uuu.uuuu.uu.uuuuu.uuuuuu.uuu.uuuu.u.uuuuuu.uu.uuuuuu.
 .uuuuu.uuu.d....................................................................
-owxoggokogggopppoppppoppppppppoppopppopppowwwwwowwwwwowwwwwwwowwwowwwwwowwwogggo
-..u.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.ttttt.ttttt.ttttttt.ttt.ttttt.ttt.ddd.
+owxoggokogggopppoppppoppppppppoppopppopppowwwwwowwwowwwwwwwwowwowwwwwwowwooogggo
+..u.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.ttttt.tttttt.ttttttt.tttt.tttt.tt.ddd.
 ..u.dd.j.ddd.bbb.bbb.bbbbb.bbbb.bbb.bbbbb.ttt.tttt.ttttttt.ttttttt...........dd.
-..u.dd.j.ddd.bbbbbb.bbbbbbbb.bbbbb.bbbbbb.ttttt.ttttt.ttttttt.ttt.tttt.tttt..dd.
+..u.dd.j.ddd.bbbbbb.bbbbbbbb.bbbbb.bbbbbb.tttt.ttttt.ttttttt.tttt............dd.
 ..s.dd.j.ddd.bbbbbb.bbb.bbbbbbbb.bbbb.bbb.rrrrr.rrrr.rrrr.rrr...............ddd.
 ..s.dd..bbbb.bbbbb.bbbbbbb.bb.b.bbbbbbbbb.rrrrrr.rrrr.rrrr.r.................dd.
 .aaaaaaa.d......................................................................

@@ -1,9 +1,9 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
  Needs you 6
-  ? 18 ─ #52 Add rate limiting… every check passed, bu… 12m
-  ? 16  Regenerate the API cli… every check passed, bu… 50m
+  ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
+  ? 16  Regenerate the API cli… lint: passed before, e… 50m
   ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… every check passed, bu…  2h
+  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
   ╭─ Open a pull request for task 11? ─────────────── ✕ ─╮m
   │ The task was changed by another client while this di │h
  W│ alog was open, so nothing was done; close it with es │
@@ -25,10 +25,10 @@
 --- looks
 pnnnnpqqqpppppptltlllltllltpeeepeeeeeeeppepeeeeeeppepeeeeeep
 .wwwww.www.c................................................
-..w.cc.m.ccc.bbb.bbbb.bbbbbbbbb.vvvvv.vvvvv.vvvvvvv.vvv.ccc.
-..w.cc..bbbbbbbbbb.bbb.bbb.bbbb.vvvvv.vvvvv.vvvvvvv.vvv.ccc.
+..w.cc.m.ccc.bbb.bbbb.bbbbbbbbb.vvvvv.vvv.vvvvvvvv.v.vv.ccc.
+..w.cc..bbbbbbbbbb.bbb.bbb.bbbb.vvvvv.vvvvvv.vvvvvvv.vv.ccc.
 ..w.cc.m.ccc.bbb.bbb.bbbbb.bbbb.vvv.vvvv.vvvvvvv.vvvvvv..cc.
-..w.cc.m.ccc.bbbbbb.bbbbbbbb.bb.vvvvv.vvvvv.vvvvvvv.vvv..cc.
+..w.cc.m.ccc.bbbbbb.bbbbbbbb.bb.vvvv.vvvvv.vvvvvvv.vvvv..cc.
 ..hhpiiiipipiiiipiiiiiiipiiipiiiipiiiphhhhhhhhhhhhhhhrsrhhc.
 ..hpuuupuuuupuuupuuuuuuupuupuuuuuuupuuuuuupuuuuupuuuupuuphc.
 .ahpuuuupuuupuuuuupuupuuuuuuupuuupuuuuupuuuuupuupuuuupuuph..

@@ -7,6 +7,7 @@ use nook_client::clock::Now;
 use nook_client::text::{WAITS_FOR_YOU, next_start, next_start_within, quiet};
 use nook_protocol::dependency;
 use nook_protocol::hold;
+use nook_protocol::judgment::first_cause;
 use nook_protocol::note::NOTE_LEFT;
 use nook_protocol::pull_request::{PullRequestStatus, Readiness, YOU_DECIDE};
 use nook_protocol::queue::Turn;
@@ -128,10 +129,7 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
             }
             (None, None) => "verifying".to_owned(),
         },
-        TaskState::NeedsReview => match &overview.note {
-            Some(note) => note_first(note, &overview.reason),
-            None => overview.reason.clone(),
-        },
+        TaskState::NeedsReview => return first_and_others(overview),
         // Why it stopped comes first. The details have the note.
         TaskState::Failed | TaskState::Error => {
             let note = overview.note.as_ref().map(|_| "note".to_owned());
@@ -196,22 +194,29 @@ pub(crate) fn fit_reason(
             Some(next) => fit(&next_start_within(next, now, room), room),
             None => fit(end, room),
         },
+        // The first cause says more than how many others there are.
+        None if is_cut && before < SHORTEST_BEFORE_QUIET && end.starts_with(" +") => {
+            fit(&text, room)
+        }
         _ if before == 0 => fit(end.trim_start(), room),
         _ => fit(&text, before) + &end,
     }
 }
 
-/// Why a task with the `note` needs the user. The note is at the end of `reason`, where a
-/// card has no room for it, so it goes to the beginning, before what else was found.
-fn note_first(note: &str, reason: &str) -> String {
-    let other = reason.split(NOTE_LEFT).next().unwrap_or_default();
-    let other = other.trim_end_matches(", ");
-    // Nothing but the note was found.
-    if other.is_empty() || other.ends_with(" but ") {
-        format!("note: {note}")
-    } else {
-        format!("note: {note} · {other}")
-    }
+/// The first cause why a task needs review, and how many others there are, such as ` +2`. A note
+/// goes before it, wherever it is among the causes.
+fn first_and_others(overview: &Task) -> (String, String) {
+    let (first, mut others) = first_cause(&overview.reason);
+    let text = match &overview.note {
+        None => first.to_owned(),
+        Some(note) if first.starts_with(NOTE_LEFT) => format!("note: {note}"),
+        Some(note) => {
+            others -= usize::from(others > 0 && overview.reason.contains(NOTE_LEFT));
+            format!("note: {note} · {first}")
+        }
+    };
+    let others = (others > 0).then(|| format!(" +{others}"));
+    (text, others.unwrap_or_default())
 }
 
 /// Which tasks that run may change the same files, if some do.

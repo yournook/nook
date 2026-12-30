@@ -1,9 +1,9 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
  Needs you 6
-  ? 18 ─ #52 Add rate limiting… every check passed, bu… 12m
-  ? 16  Regenerate the API cli… every check passed, bu… 50m
+  ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
+  ? 16  Regenerate the API cli… lint: passed before, e… 50m
   ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… every check passed, bu…  2h
+  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
  ▌✗ 17 ─ #49 Export the custom… test: exit code 101     25m
   ╭─ Check task 17 again? ─────────────────────────── ✕ ─╮h
  W│ Export the customer list as CSV                      │
@@ -25,10 +25,10 @@
 --- looks
 pnnnnpqqqpppppptktkkkktkkktpgggpgggggggppgpggggggppgpggggggp
 .xxxxx.xxx.e................................................
-..x.ee.l.eee.ddd.dddd.ddddddddd.wwwww.wwwww.wwwwwww.www.eee.
-..x.ee..dddddddddd.ddd.ddd.dddd.wwwww.wwwww.wwwwwww.www.eee.
+..x.ee.l.eee.ddd.dddd.ddddddddd.wwwww.www.wwwwwwww.w.ww.eee.
+..x.ee..dddddddddd.ddd.ddd.dddd.wwwww.wwwwww.wwwwwww.ww.eee.
 ..x.ee.l.eee.ddd.ddd.ddddd.dddd.www.wwww.wwwwwww.wwwwww..ee.
-..x.ee.l.eee.dddddd.dddddddd.dd.wwwww.wwwww.wwwwwww.www..ee.
+..x.ee.l.eee.dddddd.dddddddd.dd.wwww.wwwww.wwwwwww.wwww..ee.
 ruvrhhrmrhhhrssssssrsssrsssssssruuuuuruuuuruuuuruuurrrrrhhhr
 ..bbpcccccpccccpccpccccccpbbbbbbbbbbbbbbbbbbbbbbbbbbbrsrbbe.
 .abpqqqqqqpqqqpqqqqqqqqpqqqqpqqpqqqppppppppppppppppppppppb..

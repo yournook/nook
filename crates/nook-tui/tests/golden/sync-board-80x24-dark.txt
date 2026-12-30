@@ -1,10 +1,10 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  ? 3 issues wait for you · all read 40s ago                A look   S read now
  Needs you 6
- ▌? 18 ─ sync #52 Add rate limiting to t… every check pass… · issue: closed 12m
-  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+ ▌? 18 ─ sync #52 Add rate limiting to t… Specs are app… +4 · issue: closed 12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ sync #47 Delete accounts never … every check passed, but high ris…  2h
+  ? 12 ─ sync #47 Delete accounts never … high risk: deletes data            2h
   ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
   ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
  Working 4
@@ -26,10 +26,10 @@
 mllllmnnnmowoooooommmmmmmmmmmmmmmmmqiqiiiiqiiiqmfffmfffffffmmfmffffffmmfmffffffm
 .u.u.uuuuuu.uuuu.uuu.uuu.d.ddd.dddd.ddd.ddd...............owoooooo.owoooooooooo.
 .uuuuu.uuu.d....................................................................
-ovwoggokoggggogggopppoppppoppppppppoppoppovvvvvovvvvvovvvvvovovvvvvvovvvvvvogggo
-..u.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.ttttt.ttttt.ttttttt.ttt.ttttt.ttt.ddd.
+ovwoggokoggggogggopppoppppoppppppppoppoppovvvvvovvvovvvvovvovovvvvvvovvvvvvogggo
+..u.dd..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.ttttt.tttttt.ttttttt.tttt.tttt.tt.ddd.
 ..u.dd.j.ddd.bbb.bbb.bbbbb.bbbb.bbb.bbbbb.ttt.tttt.ttttttt.ttttttt...........dd.
-..u.dd.j.dddd.ddd.bbbbbb.bbbbbbbb.bbbbb.b.ttttt.ttttt.ttttttt.ttt.tttt.tttt..dd.
+..u.dd.j.dddd.ddd.bbbbbb.bbbbbbbb.bbbbb.b.tttt.ttttt.ttttttt.tttt............dd.
 ..s.dd.j.ddd.bbbbbb.bbb.bbbbbbbb.bbbb.bbb.rrrrr.rrrr.rrrr.rrr...............ddd.
 ..s.dd..bbbb.bbbbb.bbbbbbb.bb.b.bbbbbbbbb.rrrrrr.rrrr.rrrr.r.................dd.
 .aaaaaaa.d......................................................................

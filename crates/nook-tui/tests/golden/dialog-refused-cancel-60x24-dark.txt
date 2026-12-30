@@ -1,7 +1,7 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
  Needs you 6
-  ? 18 ─ #52 Add rate limiting… every check passed, bu… 12m
-  ? 16  Regenerate the API cli… every check passed, bu… 50m
+  ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
+  ? 16  Regenerate the API cli… lint: passed before, e… 50m
   ╭─ Cancel task 23? ──────────────────────────────── ✕ ─╮h
   │ Update the changelog for 0.4.0                       │h
   │                                                      │m
@@ -25,8 +25,8 @@
 --- looks
 lkkkklmmmllllllqiqiiiiqiiiqleeeleeeeeeelleleeeeeelleleeeeeel
 .uuuuu.uuu.c................................................
-..u.cc.j.ccc.bbb.bbbb.bbbbbbbbb.ttttt.ttttt.ttttttt.ttt.ccc.
-..u.cc..bbbbbbbbbb.bbb.bbb.bbbb.ttttt.ttttt.ttttttt.ttt.ccc.
+..u.cc.j.ccc.bbb.bbbb.bbbbbbbbb.ttttt.ttt.tttttttt.t.tt.ccc.
+..u.cc..bbbbbbbbbb.bbb.bbb.bbbb.ttttt.tttttt.ttttttt.tt.ccc.
 ..rrlsssssslsssslssslrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrroporrc.
 ..rlmmmmmmlmmmlmmmmmmmmmlmmmlmmmmmlllllllllllllllllllllllrc.
 ..rllllllllllllllllllllllllllllllllllllllllllllllllllllllrc.

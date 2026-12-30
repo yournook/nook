@@ -39,7 +39,7 @@ If the tasks wait for [space on the disk or for memory](../task-model.md#space-a
 
 ## The marks on a card
 
-A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is.
+A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is. If a task needs review for several reasons, the card has the first one and how many others there are: `the gate "mutants" exited with code 2 +3`. The details have all of them.
 
 For a task [from an issue](issues.md), the issue follows the number of the task: `4 ─ issue #176`. A narrow card and the list show only `4 ─ #176`. A pull request is always written `PR #191`, so `#176` alone is the issue. A very narrow card leaves out the age before the issue.
 

@@ -1,9 +1,9 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │limiting to the lo… every check passed, but Specs ar… 12m
-                     │ API client from t… every check passed, but lint: pa… 50m
+  Projects           │limiting to the lo… Specs are approved by humans +4   12m
+                     │ API client from t… lint: passed before, exit code 1… 50m
 ▌ 1 app              │rash when the conf… the task changed nothing           1h
-▌   ?6  ▸4  ·1  ✓2   │counts never confi… every check passed, but high ris…  2h
+▌   ?6  ▸4  ·1  ✓2   │counts never confi… high risk: deletes data            2h
                      │e customer list as… test: exit code 101               25m
  ●2 api ╭─ Project app ──────────────────────────────────────────── ✕ ─╮     1h
     ?2  │ name     app                                                 │
@@ -25,10 +25,10 @@
 --- looks
 qooooqrrrqswssssssqqqqqqqqqqqqqqqqqununnnnunnnuqiiiqiiiiiiiqqiqiiiiiiqqiqiiiiiiq
 qqqqqqqqqqqqqqqqqqqqqv..........................................................
-qqooooooooqqqqqqqqqqqvcccccccc.cc.ccc.ccc.eeeee.eeeee.eeeeeee.eee.eeeee.eee.aaa.
-qqqqqqqqqqqqqqqqqqqqqv.ccc.cccccc.cccc.cc.eeeee.eeeee.eeeeeee.eee.eeeee.eee.aaa.
+qqooooooooqqqqqqqqqqqvcccccccc.cc.ccc.ccc.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
+qqqqqqqqqqqqqqqqqqqqqv.ccc.cccccc.cccc.cc.eeeee.eeeeee.eeeeeee.eeee.eeee.ee.aaa.
 wsjstttssssssssssssssvcccc.cccc.ccc.ccccc.eee.eeee.eeeeeee.eeeeeee...........aa.
-wssunnushhssjjssllsssvcccccc.ccccc.cccccc.eeeee.eeeee.eeeeeee.eee.eeee.eeee..aa.
+wssunnushhssjjssllsssvcccccc.ccccc.cccccc.eeee.eeeee.eeeeeee.eeee............aa.
 qqqqqqqqqqqqqqqqqqqqqvc.cccccccc.cccc.ccc.ddddd.dddd.dddd.ddd...............aaa.
 qviqqqqqffqgggggggqgggqffffffffffffffffffffffffffffffffffffffffffffstsff.....aa.
 qqqunnuqfqqqqqqqqqssssssssssssssssssssssssssssssssssssssssssssssssssssqf........

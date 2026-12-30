@@ -665,7 +665,7 @@ fn a_task_is_rejected_fails_after_a_retry_and_passes_after_another_one() {
             "running -> verifying: the agent exited with code 0",
             "must: Passed",
             "[NothingChanged]",
-            &format!("verifying -> needs_review: every check passed, but {nothing}"),
+            &format!("verifying -> needs_review: {nothing}"),
             "needs_review -> failed: do something (rejected)",
             "failed -> preparing: the user asked for a retry",
             "preparing -> running: the worktree is ready",

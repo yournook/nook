@@ -1,7 +1,7 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │limiting to the lo… every check passed, but Specs ar… 12m
-                     │ API client from t… every check passed, but lint: pa… 50m
+  Projects           │limiting to the lo… Specs are approved by humans +4   12m
+                     │ API client from t… lint: passed before, exit code 1… 50m
   1  shop ▾          │rash when the conf… the task changed nothing           1h
 ╭─ what you can do here ───────────────────────────────────────────────────╮ 2h
 │ projects                            go                                   │25m
@@ -25,8 +25,8 @@
 --- looks
 hgggghiiihjojjjjjjhhhhhhhhhhhhhhhhhlflfffflffflheeeheeeeeeehheheeeeeehheheeeeeeh
 hhhhhhhhhhhhhhhhhhhhhn..........................................................
-hhgggggggghhhhhhhhhhhnbbbbbbbb.bb.bbb.bbb.ccccc.ccccc.ccccccc.ccc.ccccc.ccc.aaa.
-hhhhhhhhhhhhhhhhhhhhhn.bbb.bbbbbb.bbbb.bb.ccccc.ccccc.ccccccc.ccc.ccccc.ccc.aaa.
+hhgggggggghhhhhhhhhhhnbbbbbbbb.bb.bbb.bbb.ccccc.ccc.cccccccc.cc.cccccc.cc...aaa.
+hhhhhhhhhhhhhhhhhhhhhn.bbb.bbbbbb.bbbb.bb.ccccc.cccccc.ccccccc.cccc.cccc.cc.aaa.
 hhehhhhhhhehhhhhhhhhhnbbbb.bbbb.bbb.bbbbb.ccc.cccc.ccccccc.ccccccc...........aa.
 mmhnnnnhnnnhnnnhnnhnnnnhmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.aa.
 mhddddddddhhhhhhhhhhhhhhhhhhhhhhhhhhhhddhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmaaa.

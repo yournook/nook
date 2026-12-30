@@ -1,9 +1,9 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
-  ? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
-  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+  ? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… every check passed, but high ris…  2h
+  ? 12 ─ #47 Delete accounts never confi… high risk: deletes data            2h
  ▌✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
   ╭─ Fix task 17? ─────────────────────────────────────────────────────── ✕ ─╮h
  W│ Gate did not pass: test                                                  │
@@ -25,10 +25,10 @@
 --- looks
 pnnnnpqqqpryrrrrrrppppppppppppppppptktkkkktkkktpgggpgggggggppgpggggggppgpggggggp
 .xxxxx.xxx.e....................................................................
-..x.ee.l.eee.ddd.dddd.dddddddd.dd.ddd.ddd.wwwww.wwwww.wwwwwww.www.wwwww.www.eee.
-..x.ee..dddddddddd.ddd.ddd.dddddd.dddd.dd.wwwww.wwwww.wwwwwww.www.wwwww.www.eee.
+..x.ee.l.eee.ddd.dddd.dddddddd.dd.ddd.ddd.wwwww.www.wwwwwwww.ww.wwwwww.ww...eee.
+..x.ee..dddddddddd.ddd.ddd.dddddd.dddd.dd.wwwww.wwwwww.wwwwwww.wwww.wwww.ww.eee.
 ..x.ee.l.eee.ddd.ddd.ddddd.dddd.ddd.ddddd.www.wwww.wwwwwww.wwwwwww...........ee.
-..x.ee.l.eee.dddddd.dddddddd.ddddd.dddddd.wwwww.wwwww.wwwwwww.www.wwww.wwww..ee.
+..x.ee.l.eee.dddddd.dddddddd.ddddd.dddddd.wwww.wwwww.wwwwwww.wwww............ee.
 ruvrhhrmrhhhrssssssrsssrssssssssrssssrsssruuuuuruuuuruuuuruuurrrrrrrrrrrrrrrhhhr
 ..bbpcccpccccpcccpbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbrsrbbe.
 .abpqqqqpqqqpqqqpqqqqqpqqqqppppppppppppppppppppppppppppppppppppppppppppppppppb..

@@ -701,7 +701,7 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: 
                 .to_owned(),
         };
         format!(
-            "every check passed, but {} never told Nook in run {run} that it had started, so Nook \
+            "{} never told Nook in run {run} that it had started, so Nook \
              does not know what it did and could not have refused anything{advice}",
             cli.kind().title()
         )

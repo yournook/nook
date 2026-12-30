@@ -4,12 +4,12 @@
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
   1  shop ▾          │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
      ?8  ▸5  ·1  ✓3  ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-                     ││ waits for a s… │ │ setup           │ ┃ every check passed, bu… ┃ │ every check passed         │
+                     ││ waits for a s… │ │ setup           │ ┃ Specs are approved … +4 ┃ │ every check passed         │
 ▌   11 app           │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
 ▌      ?6 ▸4 ·1 ✓2   │
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
    ●12 api           │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-       ?2  ▸1  ✓1    │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
+       ?2  ▸1  ✓1    │                   │ the agent works │ │ lint: passed before, e… │ │ every check passed         │
                      │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
   2  website         │
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
@@ -39,12 +39,12 @@ qppppqrrrqsCssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqumumm
 .....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaa...xxxxxxxxxxxxxxxxxxxxxxxxx...jjjjjjjjjjjjjjjjjjjjjjjjjjjj..
 ..f.......f..........nnn.g.ff.nnnn.ff.nn.nn.b.ff.nnnnn.ff.nn.BBsCsiisBsiiisBBBBBBsiiisBB.nn.k.ff.nnnnnnnnnnnnnnnn.ff.nn.
 ....ummu.aa..ff..jj..nn................n.n.................n.BstttsttttsttttttttsttsttsB.n............................n.
-.....................nn.fffff.fff.f.ff.n.n.fffff...........n.BsBBBBBsBBBBBsBBBBBBBsBBBsB.n.fffff.fffff.ffffff.........n.
+.....................nn.fffff.fff.f.ff.n.n.fffff...........n.BsBBBBBsBBBsBBBBBBBBsBsBBsB.n.fffff.fffff.ffffff.........n.
 isssiistttsssssssssssnnnnnnnnnnnnnnnnnnn.nnnnnnnnnnnnnnnnnnn.BsllllllswwwwwwsCCCCsiiisBB.n.jjjjjj.jjjjjj.ffff.fff.nnnnn.
 issssssmmsddsiisllsssn..................................................................................................
 .....................n...................nn.b.ff.nnnn.fff.nn.nn.y.ff.nnnnnnnnnnnn.fff.nn.nn.k.ff.nnnnnnnnnnnnnnnn.ff.nn.
 ...yff...............n...................n.................n.n.eeeeeeeeee.eee.eee.eeee.n.n............................n.
-......ummu.aa..jj....n...................n.fff.fffff.fffff.n.n.xxxxx.xxxxx.xxxxxxx.xxx.n.n.fffff.fffff.ffffff.........n.
+......ummu.aa..jj....n...................n.fff.fffff.fffff.n.n.xxxxx.xxxxxx.xxxxxxx.xx.n.n.fffff.fffff.ffffff.........n.
 .....................n...................nnnnnnnnnnnnnnnnnnn.n.jjjjjj.vvvvvv.yyyy.fff.nn.n.jjjjjj.jjjjjj.ffff.fff.nnnnn.
 ..f..................n..................................................................................................
 zzqAAAAqAAAqAAAqAAqAAAAqzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz......

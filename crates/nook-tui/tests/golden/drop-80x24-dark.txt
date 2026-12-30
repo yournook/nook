@@ -1,7 +1,7 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
-  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+ ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
   ╭─ Drop task 18? ────────────────────────────────────────────────────── ✕ ─╮h
   │ Add rate limiting to the login endpoint                                  │m
@@ -25,8 +25,8 @@
 --- looks
 mllllmnnnmpxppppppmmmmmmmmmmmmmmmmmririiiiriiirmeeemeeeeeeemmemeeeeeemmemeeeeeem
 .vvvvv.vvv.c....................................................................
-pwxpffpkpfffpqqqpqqqqpqqqqqqqqpqqpqqqpqqqpwwwwwpwwwwwpwwwwwwwpwwwpwwwwwpwwwpfffp
-..v.cc..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.uuuuu.uuuuu.uuuuuuu.uuu.uuuuu.uuu.ccc.
+pwxpffpkpfffpqqqpqqqqpqqqqqqqqpqqpqqqpqqqpwwwwwpwwwpwwwwwwwwpwwpwwwwwwpwwpppfffp
+..v.cc..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.uuuuu.uuuuuu.uuuuuuu.uuuu.uuuu.uu.ccc.
 ..v.cc.j.ccc.bbb.bbb.bbbbb.bbbb.bbb.bbbbb.uuu.uuuu.uuuuuuu.uuuuuuu...........cc.
 ..ssmttttmttttmtttmsssssssssssssssssssssssssssssssssssssssssssssssssssssspqpssc.
 ..smnnnmnnnnmnnnnnnnnmnnmnnnmnnnnnmnnnnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsc.

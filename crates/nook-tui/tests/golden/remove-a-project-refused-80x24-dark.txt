@@ -1,7 +1,7 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │limiting to the lo… every check passed, but Specs ar… 12m
-                     │ API client from t… every check passed, but lint: pa… 50m
+  Projects           │limiting to the lo… Specs are approved by humans +4   12m
+                     │ API client from t… lint: passed before, exit code 1… 50m
 ▌ 1 app              │rash when the conf… the task changed nothing           1h
 ▌ ╭─ Remove app from nook ─────────────────────────────────────────────── ✕ ─╮h
   │ /code/app                                                                │m
@@ -25,8 +25,8 @@
 --- looks
 ihhhhijjjilrlllllliiiiiiiiiiiiiiiiingnggggngggnidddidddddddiididdddddiididdddddi
 iiiiiiiiiiiiiiiiiiiiiq..........................................................
-iihhhhhhhhiiiiiiiiiiiqbbbbbbbb.bb.bbb.bbb.ccccc.ccccc.ccccccc.ccc.ccccc.ccc.aaa.
-iiiiiiiiiiiiiiiiiiiiiq.bbb.bbbbbb.bbbb.bb.ccccc.ccccc.ccccccc.ccc.ccccc.ccc.aaa.
+iihhhhhhhhiiiiiiiiiiiqbbbbbbbb.bb.bbb.bbb.ccccc.ccc.cccccccc.cc.cccccc.cc...aaa.
+iiiiiiiiiiiiiiiiiiiiiq.bbb.bbbbbb.bbbb.bb.ccccc.cccccc.ccccccc.cccc.cccc.cc.aaa.
 rlelmmmllllllllllllllqbbbb.bbbb.bbb.bbbbb.ccc.cccc.ccccccc.ccccccc...........aa.
 rlooippppppipppippppippppiooooooooooooooooooooooooooooooooooooooooooooooolmlooa.
 iioijjjjjjjjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiioa.

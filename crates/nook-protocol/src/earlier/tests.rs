@@ -183,7 +183,7 @@ fn a_task_that_has_ended_says_once_that_the_base_branch_conflicts() {
         assert_eq!(task.about_earlier(), says.then(|| about.clone()), "{state}");
     }
     let found = Task {
-        reason: format!("every check passed, but {about}"),
+        reason: about,
         ..conflicts_with_base(TaskState::NeedsReview)
     };
     assert_eq!(found.about_earlier(), None);

@@ -4,12 +4,12 @@
  ─────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ─────────────────────────────
 ╭─ · 23 ───── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ───────────────── 5h ─╮
 │ Update the cha… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the … │
-│ waits for a sl… │ │ setup           │ ┃ every check passed, bu… ┃ │ every check passed          │
+│ waits for a sl… │ │ setup           │ ┃ Specs are approved … +4 ┃ │ every check passed          │
 ╰─────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ─────╯
 
                     ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ───────────────── 1d ─╮
                     │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature … │
-                    │ the agent works │ │ every check passed, bu… │ │ every check passed          │
+                    │ the agent works │ │ lint: passed before, e… │ │ every check passed          │
                     ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ─────╯
 
                     ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
@@ -19,7 +19,7 @@
 
                     ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 ─ #47 ─────── 2h ─╮
                     │ Replace the ha… │ │ Delete accounts never … │
-                    │ gate 2 of 4: l… │ │ every check passed, bu… │
+                    │ gate 2 of 4: l… │ │ high risk: deletes data │
                     ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                                           ↓ 2 more
 
@@ -35,12 +35,12 @@ onnnnopppoqyqqqqqqoooooooooooooooooooooooooooooooooooooslsllllslllsogggogggggggo
 .eeeeeeeeeeeeeeeee...aaaaaaaaaaaaaaaaa...vvvvvvvvvvvvvvvvvvvvvvvvv...iiiiiiiiiiiiiiiiiiiiiiiiiiiii..
 mm.f.ee.mmmmm.ee.mm.mm.b.ee.mmmmm.ee.mm.xxqyqhhqxqhhhqxxxxxxqhhhqxx.mm.j.ee.mmmmmmmmmmmmmmmmm.ee.mm.
 m.................m.m.................m.xqrrrqrrrrqrrrrrrrrqrrqrrqx.m.............................m.
-m.eeeee.eee.e.eee.m.m.eeeee...........m.xqxxxxxqxxxxxqxxxxxxxqxxxqx.m.eeeee.eeeee.eeeeee..........m.
+m.eeeee.eee.e.eee.m.m.eeeee...........m.xqxxxxxqxxxqxxxxxxxxqxqxxqx.m.eeeee.eeeee.eeeeee..........m.
 mmmmmmmmmmmmmmmmmmm.mmmmmmmmmmmmmmmmmmm.xqkkkkkkquuuuuuqyyyyqhhhqxx.m.iiiiii.iiiiii.eeee.eee.mmmmmm.
 ....................................................................................................
 ....................mm.b.ee.mmmm.eee.mm.mm.w.ee.mmmmmmmmmmmm.eee.mm.mm.j.ee.mmmmmmmmmmmmmmmmm.ee.mm.
 ....................m.................m.m.cccccccccc.ccc.ccc.cccc.m.m.............................m.
-....................m.eee.eeeee.eeeee.m.m.vvvvv.vvvvv.vvvvvvv.vvv.m.m.eeeee.eeeee.eeeeee..........m.
+....................m.eee.eeeee.eeeee.m.m.vvvvv.vvvvvv.vvvvvvv.vv.m.m.eeeee.eeeee.eeeeee..........m.
 ....................mmmmmmmmmmmmmmmmmmm.m.iiiiii.tttttt.wwww.eee.mm.m.iiiiii.iiiiii.eeee.eee.mmmmmm.
 ....................................................................................................
 ....................mm.b.ee.mmmmm.ee.mm.mm.w.ee.m.eee.mmmmmmm.ee.mm.................................
@@ -50,7 +50,7 @@ mmmmmmmmmmmmmmmmmmm.mmmmmmmmmmmmmmmmmmm.xqkkkkkkquuuuuuqyyyyqhhhqxx.m.iiiiii.iii
 ....................................................................................................
 ....................mm.d.ee.mmmmm.ee.mm.mm.w.ee.m.eee.mmmmmmm.ee.mm.................................
 ....................m.................m.m.cccccc.cccccccc.ccccc.c.m.................................
-....................m.eeee.e.ee.ee.ee.m.m.vvvvv.vvvvv.vvvvvvv.vvv.m.................................
+....................m.eeee.e.ee.ee.ee.m.m.vvvv.vvvvv.vvvvvvv.vvvv.m.................................
 ....................mmmmmmmmmmmmmmmmmmm.m.iiiiii.iiiiii.wwww.eee.mm.................................
 ..........................................e.e.eeee..................................................
 ....................................................................................................

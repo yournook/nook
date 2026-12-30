@@ -126,18 +126,18 @@ fn a_note_is_the_first_thing_that_a_card_says_until_the_task_is_decided() {
     };
     let left = "the agent left a note: the docs are wrong";
     for (text, expected) in [
-        (
-            format!("every check passed, but {left}"),
-            "note: the docs are wrong",
-        ),
         (left.to_owned(), "note: the docs are wrong"),
         (
-            format!("every check passed, but the tests are protected, {left}"),
-            "note: the docs are wrong · every check passed, but the tests are protected",
+            format!("{left}, and 1 more: the tests are protected"),
+            "note: the docs are wrong +1",
         ),
         (
-            format!("nothing was checked, {left}, {left}"),
+            format!("nothing was checked, and 1 more: {left}"),
             "note: the docs are wrong · nothing was checked",
+        ),
+        (
+            format!("nothing was checked, and 2 more: {left}, {left}"),
+            "note: the docs are wrong · nothing was checked +1",
         ),
     ] {
         assert_eq!(said(TaskState::NeedsReview, &text), expected);
@@ -152,6 +152,16 @@ fn a_note_is_the_first_thing_that_a_card_says_until_the_task_is_decided() {
     }
     let without = task(7, TaskState::Failed, "exit code 1", 1);
     assert_eq!(reason(&without, here()), "exit code 1");
+}
+
+#[test]
+fn a_card_says_the_first_cause_and_how_many_others_there_are_if_it_has_room() {
+    let text = "Specs are approved by humans, and 2 more: Tests are not deleted, it is risky";
+    let review = task(7, TaskState::NeedsReview, text, 1);
+    let fitted = |room| fit_reason(&review, here(), room, true);
+    assert_eq!(fitted(40), "Specs are approved by humans +2");
+    assert_eq!(fitted(20), "Specs are approv… +2");
+    assert_eq!(fitted(14), "Specs are app…");
 }
 
 #[test]

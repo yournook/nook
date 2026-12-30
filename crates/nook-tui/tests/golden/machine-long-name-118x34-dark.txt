@@ -4,12 +4,12 @@
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in t… │
-                     ││ waits for a s… │ │ setup           │ ┃ every check passed, bu… ┃ │ every check passed       │
+                     ││ waits for a s… │ │ setup           │ ┃ Specs are approved … +4 ┃ │ every check passed       │
  ●2 api              │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ──╯
     ?2  ▸1  ✓1       │
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ────────────── 1d ─╮
   3 website          │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused featu… │
-    ✓1               │                   │ the agent works │ │ every check passed, bu… │ │ every check passed       │
+    ✓1               │                   │ the agent works │ │ lint: passed before, e… │ │ every check passed       │
                      │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ──╯
   4 docs             │
     no open tasks    │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
@@ -19,7 +19,7 @@
                      │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 ─ #47 ─────── 2h ─╮
                      │                   │ Replace the ha… │ │ Delete accounts never … │
-                     │                   │ gate 2 of 4: l… │ │ every check passed, bu… │
+                     │                   │ gate 2 of 4: l… │ │ high risk: deletes data │
                      │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                      │
                      │                                       ╭─ ✗ 17 ─ #49 ────── 25m ─╮
@@ -39,12 +39,12 @@ rqqqqriirccccccccccccccccccccccccrirsssrtCttttttrrrrrrrrrrrrrrrrrrrrrrrrrvnvnnnn
 .....................o.gggggggggggggggg...aaaaaaaaaaaaaaaaa...zzzzzzzzzzzzzzzzzzzzzzzzz...kkkkkkkkkkkkkkkkkkkkkkkkkk..
 jtjtuuuttttttttttttttooo.h.gg.oooo.gg.oo.oo.b.gg.ooooo.gg.oo.BBtCtjjtBtjjjtBBBBBBtjjjtBB.oo.l.gg.oooooooooooooo.gg.oo.
 jttvnnvtddttjjttmmtttoo................o.o.................o.BtuuutuuuutuuuuuuuutuutuutB.o..........................o.
-.....................oo.ggggg.ggg.g.gg.o.o.ggggg...........o.BtBBBBBtBBBBBtBBBBBBBtBBBtB.o.ggggg.ggggg.gggggg.......o.
+.....................oo.ggggg.ggg.g.gg.o.o.ggggg...........o.BtBBBBBtBBBtBBBBBBBBtBtBBtB.o.ggggg.ggggg.gggggg.......o.
 .Ag..................ooooooooooooooooooo.ooooooooooooooooooo.BtmmmmmmtyyyyyytCCCCtjjjtBB.o.kkkkkk.kkkkkk.gggg.ggg.ooo.
 ...vnnv.aa..kk.......o................................................................................................
 .....................o...................oo.b.gg.oooo.ggg.oo.oo.A.gg.oooooooooooo.ggg.oo.oo.l.gg.oooooooooooooo.gg.oo.
 ..g..................o...................o.................o.o.eeeeeeeeee.eee.eee.eeee.o.o..........................o.
-....kk...............o...................o.ggg.ggggg.ggggg.o.o.zzzzz.zzzzz.zzzzzzz.zzz.o.o.ggggg.ggggg.gggggg.......o.
+....kk...............o...................o.ggg.ggggg.ggggg.o.o.zzzzz.zzzzzz.zzzzzzz.zz.o.o.ggggg.ggggg.gggggg.......o.
 .....................o...................ooooooooooooooooooo.o.kkkkkk.xxxxxx.AAAA.ggg.oo.o.kkkkkk.kkkkkk.gggg.ggg.ooo.
 ..g..................o................................................................................................
 ....gg.gggg.ggggg....o...................oo.b.gg.ooooo.gg.oo.oo.A.gg.o.ggg.ooooooo.gg.oo..............................
@@ -54,7 +54,7 @@ jttvnnvtddttjjttmmtttoo................o.o.................o.Btuuutuuuutuuuuuuuu
 .....................o................................................................................................
 .....................o...................oo.f.gg.ooooo.gg.oo.oo.A.gg.o.ggg.ooooooo.gg.oo..............................
 .....................o...................o.................o.o.eeeeee.eeeeeeee.eeeee.e.o..............................
-.....................o...................o.gggg.g.gg.gg.gg.o.o.zzzzz.zzzzz.zzzzzzz.zzz.o..............................
+.....................o...................o.gggg.g.gg.gg.gg.o.o.zzzz.zzzzz.zzzzzzz.zzzz.o..............................
 .....................o...................ooooooooooooooooooo.o.kkkkkk.kkkkkk.AAAA.ggg.oo..............................
 .....................o................................................................................................
 .....................o.......................................ww.x.gg.w.ggg.wwwwww.ggg.ww..............................

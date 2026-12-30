@@ -1,7 +1,7 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │limiting… every check passed, bu… 12m
-                     │ API cli… every check passed, bu… 50m
+  Projects           │limiting… Specs are approved … +4 12m
+                     │ API cli… lint: passed before, e… 50m
 ▌ ╭─ Remove app from nook ─────────────────────────── ✕ ─╮h
 ▌ │ /code/app                                            │h
   │ Nook no longer shows it and runs no tasks in it.     │m
@@ -25,8 +25,8 @@
 --- looks
 hgggghiiihhhhhhmfmffffmfffmhdddhdddddddhhdhddddddhhdhddddddh
 hhhhhhhhhhhhhhhhhhhhhp......................................
-hhgggggggghhhhhhhhhhhpbbbbbbbbb.ccccc.ccccc.ccccccc.ccc.aaa.
-hhhhhhhhhhhhhhhhhhhhhp.bbb.bbbb.ccccc.ccccc.ccccccc.ccc.aaa.
+hhgggggggghhhhhhhhhhhpbbbbbbbbb.ccccc.ccc.cccccccc.c.cc.aaa.
+hhhhhhhhhhhhhhhhhhhhhp.bbb.bbbb.ccccc.cccccc.ccccccc.cc.aaa.
 qknnhoooooohooohoooohoooohnnnnnnnnnnnnnnnnnnnnnnnnnnnklknna.
 qknhiiiiiiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhna.
 hhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhna.

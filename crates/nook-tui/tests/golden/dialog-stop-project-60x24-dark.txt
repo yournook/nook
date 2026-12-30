@@ -1,9 +1,9 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │limiting… every check passed, bu… 12m
-                     │ API cli… every check passed, bu… 50m
+  Projects           │limiting… Specs are approved … +4 12m
+                     │ API cli… lint: passed before, e… 50m
 ▌ 1 app              │rash whe… the task changed nothi…  1h
-▌   ?6  ▸4  ·1  ✓2   │counts n… every check passed, bu…  2h
+▌   ?6  ▸4  ·1  ✓2   │counts n… high risk: deletes data  2h
                      │e custom… test: exit code 101     25m
  ●╭─ Stop app ─────────────────────────────────────── ✕ ─╮h
   │ No agent and no gate starts in it until you start it │
@@ -25,10 +25,10 @@
 --- looks
 lkkkklmmmllllllpjpjjjjpjjjplggglgggggggllglggggggllglggggggl
 lllllllllllllllllllllr......................................
-llkkkkkkkklllllllllllrccccccccc.eeeee.eeeee.eeeeeee.eee.aaa.
-lllllllllllllllllllllr.ccc.cccc.eeeee.eeeee.eeeeeee.eee.aaa.
+llkkkkkkkklllllllllllrccccccccc.eeeee.eee.eeeeeeee.e.ee.aaa.
+lllllllllllllllllllllr.ccc.cccc.eeeee.eeeeee.eeeeeee.ee.aaa.
 snhnooonnnnnnnnnnnnnnrcccc.cccc.eee.eeee.eeeeeee.eeeeee..aa.
-snnpjjpnffnnhhnniinnnrcccccc.cc.eeeee.eeeee.eeeeeee.eee..aa.
+snnpjjpnffnnhhnniinnnrcccccc.cc.eeee.eeeee.eeeeeee.eeee..aa.
 lllllllllllllllllllllrc.ccccccc.ddddd.dddd.dddd.ddd.....aaa.
 lrqqlrrrrlrrrlqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqnonqqa.
 llqllllllllllllllllllllllllllllllllllllllllllllllllllllllq..

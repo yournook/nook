@@ -68,8 +68,7 @@ pub(crate) fn changed_refs() -> Signal {
 pub(crate) fn with_a_focused_test() -> (Task, Results) {
     let detail = "only focused tests run, because \"Cart::sums the prices\" at \
                   cart/cart_test.go:33 is focused";
-    let reason = format!("every check passed, but {detail}");
-    let overview = task(18, TaskState::NeedsReview, &reason, 12 * 60);
+    let overview = task(18, TaskState::NeedsReview, detail, 12 * 60);
     let files = [("cart/cart_test.go", Some((1, 1)))];
     let results = changed(results(&overview), &["Fix the sum"], &files);
     let mut results = checked(results, "test", 0, OnFail::Fail);

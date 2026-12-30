@@ -129,7 +129,7 @@ fn a_focused_test_is_on_the_card_and_in_the_details() {
     screen(&mut app);
     give_results(&mut app, results.clone());
     let shown = screen(&mut app);
-    let says = "every check passed, but only foc…";
+    let says = "only focused tests run";
     assert!(shown.contains(says), "no {says:?} on:\n{shown}");
 
     open(&mut app, results, &named);
@@ -144,7 +144,7 @@ fn what_an_agent_says_cannot_change_the_screen() {
     let evil = "evil\u{1b}[2J\u{1b}]0;title\u{7}\u{202e}reversed\u{2066}\r\n\u{0}\u{9b}31m";
     let (mut overview, mut results) = with_a_note();
     overview.note = Some(evil.to_owned());
-    overview.reason = format!("every check passed, but {NOTE_LEFT}{evil}");
+    overview.reason = format!("{NOTE_LEFT}{evil}");
     results.details.task = overview.clone().into();
     results.details.agent_runs = vec![said(1, Some(evil), Some(note(evil)))];
     results.details.signals[0].detail = format!("{NOTE_LEFT}{evil}");

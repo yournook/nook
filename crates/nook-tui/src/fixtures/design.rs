@@ -54,9 +54,9 @@ fn closed_like_the_design() -> Vec<Task> {
 fn tasks_like_the_design() -> Vec<Task> {
     use TaskState::{Error, Failed, NeedsReview, Passed, Preparing, Queued, Running};
     let (spec, risk, lint) = (
-        "every check passed, but Specs are approved by humans",
-        "every check passed, but high risk: deletes data",
-        "every check passed, but lint: passed before, exit code 1 now",
+        "Specs are approved by humans, and 4 more: Tests are not deleted",
+        "high risk: deletes data",
+        "lint: passed before, exit code 1 now",
     );
     let login = "Add rate limiting to the login endpoint\n\n\
                  An attacker can try passwords as fast as the server answers.";

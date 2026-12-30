@@ -299,10 +299,7 @@ fn a_check_that_passes_the_second_time_needs_review_and_names_both_outcomes() {
             "detail": CHANGED,
         }])
     );
-    assert_eq!(
-        details["reason"],
-        format!("every check passed, but {CHANGED}")
-    );
+    assert_eq!(details["reason"], CHANGED);
     assert_eq!(
         outcomes(&details, 1),
         [("test".to_owned(), "failed".to_owned())]

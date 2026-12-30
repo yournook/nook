@@ -34,7 +34,7 @@ pub(crate) fn with_a_note() -> (Task, Results) {
     let mut overview = by_id(&mut tasks, 11).clone();
     let detail = format!("{NOTE_LEFT}A retry can hang in the mailer");
     overview.state = TaskState::NeedsReview;
-    overview.reason = format!("every check passed, but {detail}");
+    overview.reason.clone_from(&detail);
     overview.note = Some("A retry can hang in the mailer".to_owned());
     let files = [("src/mailer.rs", Some((12, 5)))];
     let results = changed(results(&overview), &["Use the new logger"], &files);

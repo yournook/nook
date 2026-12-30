@@ -1,8 +1,8 @@
  nook on build · app      6 need you  4/4 running  1 queued
  ? 3 issues wait for you · all read …  A look   S read now
  Needs you 6
- ▌? 18 ─ sync #52 Add rate lim… every check passed, bu… 12m
-  ? 16  Regenerate the API cli… every check passed, bu… 50m
+ ▌? 18 ─ sync #52 Add rate lim… Specs are approved … +4 12m
+  ? 16  Regenerate the API cli… lint: passed before, e… 50m
   ╭─ issue #53 ────────────────────────────────────── ✕ ─╮h
   │ mallory wrote it, and is no member of the            │h
   │ repository.                                          │m
@@ -26,8 +26,8 @@
 rpppprggrbbbbbrgrsssrrrrrvmvmmmmvmmmvrgggrgggggggrrgrggggggr
 .x.x.xxxxxx.xxxx.xxx.xxx.e.eee.eeee.e.tAtttttt.tAtttttttttt.
 .xxxxx.xxx.e................................................
-tzAthhtnthhhhthhhtuuutuuuutuuuutzzzzztzzzzztzzzzzzztzzzthhht
-..x.ee..dddddddddd.ddd.ddd.dddd.wwwww.wwwww.wwwwwww.www.eee.
+tzAthhtnthhhhthhhtuuutuuuutuuuutzzzzztzzztzzzzzzzztztzzthhht
+..x.ee..dddddddddd.ddd.ddd.dddd.wwwww.wwwwww.wwwwwww.ww.eee.
 ..jjrkkkkkrkkkrjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjtutjje.
 ..jrooooooorooooorooorooorooroorooooooroorooorrrrrrrrrrrrje.
 ..jrooooooooooorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrje.

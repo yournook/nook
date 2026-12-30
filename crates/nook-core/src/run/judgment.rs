@@ -15,9 +15,10 @@
 //! list, and a new [`SignalKind`](nook_protocol::event::SignalKind).
 
 use nook_protocol::event::{
-    AgentNote, AgentUnheard, CheckResult, DiffSummary, RefsChanged, Risk, Signal, SignalKind,
-    SignalsFound, UpdateConflict,
+    AgentNote, AgentUnheard, CheckResult, DiffSummary, RefsChanged, Risk, Signal, SignalsFound,
+    UpdateConflict,
 };
+use nook_protocol::judgment::reason_of;
 use nook_test_reader::TestFile;
 
 use crate::Error;
@@ -159,29 +160,7 @@ pub(crate) fn judge(
     if signals.is_empty() {
         return Ok((Trigger::ChecksPassed, "every check passed".to_owned()));
     }
-    let details: Vec<&str> = signals.iter().map(|signal| &*signal.detail).collect();
-    let details = details.join(", ");
-    let every_check_passed = signals.iter().all(|signal| match signal.kind {
-        SignalKind::NothingChanged
-        | SignalKind::NoTestRan
-        | SignalKind::ProtectedFileChanged
-        | SignalKind::HighRisk
-        | SignalKind::ResultChanged
-        | SignalKind::TestWeakened
-        | SignalKind::TestFocused
-        | SignalKind::TestsNotCompared
-        | SignalKind::RefChanged
-        | SignalKind::NoteLeft
-        | SignalKind::AgentUnheard
-        | SignalKind::EarlierTaskChanged
-        | SignalKind::BaseConflict => true,
-        SignalKind::NoGate | SignalKind::GateNotPassed => false,
-    });
-    let reason = if every_check_passed {
-        format!("every check passed, but {details}")
-    } else {
-        details
-    };
+    let reason = reason_of(&signals);
     store.record_signals(id, SignalsFound { signals })?;
     Ok((Trigger::SignalsFound, reason))
 }

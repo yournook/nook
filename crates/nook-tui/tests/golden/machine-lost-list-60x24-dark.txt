@@ -1,10 +1,10 @@
  nook on deploy@build-server… ! · app            6 need you
   deploy@build-serve…│ No connection, trying again: could n…
   Projects           │
-                     │limiting… every check passed, bu… 12m
-▌ 1 app !            │ API cli… every check passed, bu… 50m
+                     │limiting… Specs are approved … +4 12m
+▌ 1 app !            │ API cli… lint: passed before, e… 50m
 ▌   ?6  ▸4  ·1  ✓2   │rash whe… the task changed nothi…  1h
-                     │counts n… every check passed, bu…  2h
+                     │counts n… high risk: deletes data  2h
  ●2 api              │e custom… test: exit code 101     25m
     ?2  ▸1  ✓1       │oads to … agent: exit code 1       1h
                      │
@@ -26,10 +26,10 @@
 onnnnoiiouuuuuuuuuuuuuuuuuuuuouoiopppooooooooooosmsmmmmsmmms
 oogggggggggggggggggggw.tt.ttttttttttt.tttttt.tttttt.ttttt.tt
 oonnnnnnnnooooooooooow......................................
-ooooooooooooooooooooowccccccccc.eeeee.eeeee.eeeeeee.eee.aaa.
-xqjqrrrqvqqqqqqqqqqqqw.ccc.cccc.eeeee.eeeee.eeeeeee.eee.aaa.
+ooooooooooooooooooooowccccccccc.eeeee.eee.eeeeeeee.e.ee.aaa.
+xqjqrrrqvqqqqqqqqqqqqw.ccc.cccc.eeeee.eeeeee.eeeeeee.ee.aaa.
 xqqsmmsqhhqqjjqqllqqqwcccc.cccc.eee.eeee.eeeeeee.eeeeee..aa.
-ooooooooooooooooooooowcccccc.cc.eeeee.eeeee.eeeeeee.eee..aa.
+ooooooooooooooooooooowcccccc.cc.eeee.eeeee.eeeeeee.eeee..aa.
 owioooooooooooooooooowc.ccccccc.ddddd.dddd.dddd.ddd.....aaa.
 ooosmmsoffookkooooooowcccc.cc.c.dddddd.dddd.dddd.d.......aa.
 ooooooooooooooooooooow......................................

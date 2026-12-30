@@ -1,9 +1,9 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
-  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+ ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮s…  2h
+  ? 12╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮    2h
   ✗ 17│ Claude Code                                      updated 0s ago │   25m
   ! 15│ › ● default  usage unavailable                                  │    1h
  Worki│     usage unavailable                                           │
@@ -25,10 +25,10 @@
 --- looks
 qppppqrrrqsAssssssqqqqqqqqqqqqqqqqqumummmmummmuqiiiqiiiiiiiqqiqiiiiiiqqiqiiiiiiq
 .yyyyy.yyy.g....................................................................
-szAsjjsosjjjstttsttttsttttttttsttstttstttszzzzzszzzzzszzzzzzzszzzszzzzzszzzsjjjs
-..y.gg..eeeeeeeeee.eee.eee.eeeeee.eeee.ee.xxxxx.xxxxx.xxxxxxx.xxx.xxxxx.xxx.ggg.
+szAsjjsosjjjstttsttttsttttttttsttstttstttszzzzzszzzszzzzzzzzszzszzzzzzszzsssjjjs
+..y.gg..eeeeeeeeee.eee.eee.eeeeee.eeee.ee.xxxxx.xxxxxx.xxxxxxx.xxxx.xxxx.xx.ggg.
 ..y.gg.n.ggg.eee.eee.eeeee.eeee.eee.eeeee.xxx.xxxx.xxxxxxx.xxxxxxx...........gg.
-..y.ggbbqcccccqcccqccccccccqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbstsbbxx..gg.
+..y.ggbbqcccccqcccqccccccccqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbstsbb....gg.
 ..v.ggbqrrrrrrqrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqiiiiiiiqiiqiiiqb...ggg.
 ..v.ggbqdslssssssssssjjjjjsjjjjjjjjjjjsssssssssssssssssssssssssssssssssqb....gg.
 .aaaaabqqqqqwwwwwqwwwwwwwwwwwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb.......

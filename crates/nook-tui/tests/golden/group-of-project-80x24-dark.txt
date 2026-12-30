@@ -1,9 +1,9 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
                      │
-  Projects           │limiting to the lo… every check passed, but Specs ar… 12m
-                     │ API client from t… every check passed, but lint: pa… 50m
+  Projects           │limiting to the lo… Specs are approved by humans +4   12m
+                     │ API client from t… lint: passed before, exit code 1… 50m
   1  shop ▾          │rash when the conf… the task changed nothing           1h
-     ?8  ▸5  ·1  ✓3  │counts never confi… every check passed, but high ris…  2h
+     ?8  ▸5  ·1  ✓3  │counts never confi… high risk: deletes data            2h
         ╭─ Project app ──────────────────────────────────────────── ✕ ─╮    25m
 ▌   11 a│ name     app                                                 │     1h
 ▌      ?│ folder   /code/app                                           │
@@ -25,10 +25,10 @@
 --- looks
 nllllnooonptppppppnnnnnnnnnnnnnnnnnrkrkkkkrkkkrnfffnfffffffnnfnffffffnnfnffffffn
 nnnnnnnnnnnnnnnnnnnnns..........................................................
-nnllllllllnnnnnnnnnnnsbbbbbbbb.bb.bbb.bbb.ccccc.ccccc.ccccccc.ccc.ccccc.ccc.aaa.
-nnnnnnnnnnnnnnnnnnnnns.bbb.bbbbbb.bbbb.bb.ccccc.ccccc.ccccccc.ccc.ccccc.ccc.aaa.
+nnllllllllnnnnnnnnnnnsbbbbbbbb.bb.bbb.bbb.ccccc.ccc.cccccccc.cc.cccccc.cc...aaa.
+nnnnnnnnnnnnnnnnnnnnns.bbb.bbbbbb.bbbb.bb.ccccc.cccccc.ccccccc.cccc.cccc.cc.aaa.
 nnfnnnnnnnfnnnnnnnnnnsbbbb.bbbb.bbb.bbbbb.ccc.cccc.ccccccc.ccccccc...........aa.
-nnnnrkkrnddnnffnnhhnnsbbbbbb.bbbbb.bbbbbb.ccccc.ccccc.ccccccc.ccc.cccc.cccc..aa.
+nnnnrkkrnddnnffnnhhnnsbbbbbb.bbbbb.bbbbbb.cccc.ccccc.ccccccc.cccc............aa.
 nnnnnnnnddneeeeeeeneeenddddddddddddddddddddddddddddddddddddddddddddpqpdd....aaa.
 tpppggpqdnnnnnnnnnppppppppppppppppppppppppppppppppppppppppppppppppppppnd.....aa.
 tppppppkdnffffffnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnd........

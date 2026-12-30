@@ -1,9 +1,9 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  Needs you 6
-  ? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
-  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
+  ? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… every check passed, but high ris…  2h
+  ? 12 ─ #47 Delete accounts never confi… high risk: deletes data            2h
   ╭─ Stop task 20? ────────────────────────────────────────────────────── ✕ ─╮m
   │ Sort the search results by newest first                                  │h
  W│                                                                          │
@@ -25,10 +25,10 @@
 --- looks
 mllllmnnnmpwppppppmmmmmmmmmmmmmmmmmrjrjjjjrjjjrmfffmfffffffmmfmffffffmmfmffffffm
 .vvvvv.vvv.d....................................................................
-..v.dd.k.ddd.ccc.cccc.cccccccc.cc.ccc.ccc.uuuuu.uuuuu.uuuuuuu.uuu.uuuuu.uuu.ddd.
-..v.dd..cccccccccc.ccc.ccc.cccccc.cccc.cc.uuuuu.uuuuu.uuuuuuu.uuu.uuuuu.uuu.ddd.
+..v.dd.k.ddd.ccc.cccc.cccccccc.cc.ccc.ccc.uuuuu.uuu.uuuuuuuu.uu.uuuuuu.uu...ddd.
+..v.dd..cccccccccc.ccc.ccc.cccccc.cccc.cc.uuuuu.uuuuuu.uuuuuuu.uuuu.uuuu.uu.ddd.
 ..v.dd.k.ddd.ccc.ccc.ccccc.cccc.ccc.ccccc.uuu.uuuu.uuuuuuu.uuuuuuu...........dd.
-..v.dd.k.ddd.cccccc.cccccccc.ccccc.cccccc.uuuuu.uuuuu.uuuuuuu.uuu.uuuu.uuuu..dd.
+..v.dd.k.ddd.cccccc.cccccccc.ccccc.cccccc.uuuu.uuuuu.uuuuuuu.uuuu............dd.
 ..ssmttttmttttmtttmsssssssssssssssssssssssssssssssssssssssssssssssssssssspqpssd.
 ..smnnnnmnnnmnnnnnnmnnnnnnnmnnmnnnnnnmnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsd.
 .asmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmms..

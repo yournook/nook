@@ -1,6 +1,6 @@
  nook app       6 need you  4/4 running  1 queued  3 closed
  Needs you 6
-  ? 18 ─ #52 Add rate limiting… every check passed, bu… 12m
+  ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
   ╭─ Change what task 23 is asked ─────────────────── ✕ ─╮m
   │ Update the changelog for 0.4.0                       │h
   │                                                      │h
@@ -25,7 +25,7 @@
 --- looks
 ommmmopppooooooskskkkkskkksogggogggggggoogoggggggoogoggggggo
 .uuuuu.uuu.e................................................
-..u.ee.l.eee.ddd.dddd.ddddddddd.ttttt.ttttt.ttttttt.ttt.eee.
+..u.ee.l.eee.ddd.dddd.ddddddddd.ttttt.ttt.tttttttt.t.tt.eee.
 ..bboccccccoccccoccccoccoccocccccobbbbbbbbbbbbbbbbbbbqrqbbe.
 ..boppppppopppopppppppppopppopppppooooooooooooooooooooooobe.
 ..boooooooooooooooooooooooooooooooooooooooooooooooooooooobe.

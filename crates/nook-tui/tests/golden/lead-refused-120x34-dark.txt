@@ -4,12 +4,12 @@
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
   1  shop ▾          │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
      ?8  ▸5  ·1  ✓3  ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-                     ││ waits for a s… │ │ setup           │ ┃ every check passed, bu… ┃ │ every check passed         │
+                     ││ waits for a s… │ │ setup           │ ┃ Specs are approved … +4 ┃ │ every check passed         │
 ▌   11 app           │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
 ▌      ?6 ▸4 ·1 ✓2   │
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
    ●12 api           │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-       ?2  ▸1  ✓1    │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
+       ?2  ▸1  ✓1    │                   │ the agent works │ │ lint: passed before, e… │ │ every check passed         │
                      │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
   2  website         │
      ✓1              │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
@@ -19,7 +19,7 @@
                      │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 ─ #47 ─────── 2h ─╮
                      │                   │ Replace the ha… │ │ Delete accounts never … │
-                     │                   │ gate 2 of 4: l… │ │ every check passed, bu… │
+                     │                   │ gate 2 of 4: l… │ │ high risk: deletes data │
                      │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                      │
                      │                                       ╭─ ✗ 17 ─ #49 ────── 25m ─╮
@@ -39,12 +39,12 @@ qppppqrrrqsBssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqumumm
 .....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaa...yyyyyyyyyyyyyyyyyyyyyyyyy...jjjjjjjjjjjjjjjjjjjjjjjjjjjj..
 ..f.......f..........nnn.g.ff.nnnn.ff.nn.nn.b.ff.nnnnn.ff.nn.AAsBsiisAsiiisAAAAAAsiiisAA.nn.k.ff.nnnnnnnnnnnnnnnn.ff.nn.
 ....ummu.aa..ff..jj..nn................n.n.................n.AstttsttttsttttttttsttsttsA.n............................n.
-.....................nn.fffff.fff.f.ff.n.n.fffff...........n.AsAAAAAsAAAAAsAAAAAAAsAAAsA.n.fffff.fffff.ffffff.........n.
+.....................nn.fffff.fff.f.ff.n.n.fffff...........n.AsAAAAAsAAAsAAAAAAAAsAsAAsA.n.fffff.fffff.ffffff.........n.
 isssiistttsssssssssssnnnnnnnnnnnnnnnnnnn.nnnnnnnnnnnnnnnnnnn.AsllllllsxxxxxxsBBBBsiiisAA.n.jjjjjj.jjjjjj.ffff.fff.nnnnn.
 issssssmmsccsiisllsssn..................................................................................................
 .....................n...................nn.b.ff.nnnn.fff.nn.nn.z.ff.nnnnnnnnnnnn.fff.nn.nn.k.ff.nnnnnnnnnnnnnnnn.ff.nn.
 ...zff...............n...................n.................n.n.dddddddddd.ddd.ddd.dddd.n.n............................n.
-......ummu.aa..jj....n...................n.fff.fffff.fffff.n.n.yyyyy.yyyyy.yyyyyyy.yyy.n.n.fffff.fffff.ffffff.........n.
+......ummu.aa..jj....n...................n.fff.fffff.fffff.n.n.yyyyy.yyyyyy.yyyyyyy.yy.n.n.fffff.fffff.ffffff.........n.
 .....................n...................nnnnnnnnnnnnnnnnnnn.n.jjjjjj.wwwwww.zzzz.fff.nn.n.jjjjjj.jjjjjj.ffff.fff.nnnnn.
 ..f..................n..................................................................................................
 .....jj..............n...................nn.b.ff.nnnnn.ff.nn.nn.z.ff.n.fff.nnnnnnn.ff.nn................................
@@ -54,7 +54,7 @@ issssssmmsccsiisllsssn..........................................................
 .....................n..................................................................................................
 .....................n...................nn.e.ff.nnnnn.ff.nn.nn.z.ff.n.fff.nnnnnnn.ff.nn................................
 .....................n...................n.................n.n.dddddd.dddddddd.ddddd.d.n................................
-.....................n...................n.ffff.f.ff.ff.ff.n.n.yyyyy.yyyyy.yyyyyyy.yyy.n................................
+.....................n...................n.ffff.f.ff.ff.ff.n.n.yyyy.yyyyy.yyyyyyy.yyyy.n................................
 .....................n...................nnnnnnnnnnnnnnnnnnn.n.jjjjjj.jjjjjj.zzzz.fff.nn................................
 .....................n..................................................................................................
 .....................n.......................................vv.w.ff.v.fff.vvvvvv.fff.vv................................

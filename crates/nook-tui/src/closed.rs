@@ -5,7 +5,7 @@ use nook_protocol::task::{Task, TaskId};
 
 use crate::action::Action;
 use crate::app::{App, Bottom};
-use crate::card::{Standing, age, reason, title};
+use crate::card::{age, reason, standing};
 use crate::dialog::frame_in;
 use crate::keys;
 use crate::parts::{Button, out_of_view, scrolled};
@@ -194,8 +194,8 @@ fn closed_row(
     now: Now<'_>,
 ) {
     let theme = ui.theme();
-    let standing = Standing::of(overview);
-    let (dim, hue) = (theme.fg(Hue::Dim), theme.fg(standing.hue));
+    let (mark, hue) = standing(overview);
+    let (dim, hue) = (theme.fg(Hue::Dim), theme.fg(hue));
     ui.row_ground(row, is_chosen);
     let mut right = row;
     let mut left = right.take_left(row.width / 2);
@@ -204,7 +204,7 @@ fn closed_row(
         ui.put(left, "▌", hue);
     }
     left.take_left(1);
-    let mark = ui.look.motion.symbol(standing.mark);
+    let mark = ui.look.motion.symbol(mark);
     ui.put_next(&mut left, mark, hue);
     left.take_left(1);
     let id = format!("{:>id_width$}", overview.id);
@@ -222,7 +222,7 @@ fn closed_row(
     } else {
         theme.fg(Hue::Text)
     };
-    ui.put(left, title(overview), name);
+    ui.put(left, &overview.title(), name);
 
     let mut right = right.inset();
     let age = format!("{:>age_width$}", age(overview.state_since, now.at));

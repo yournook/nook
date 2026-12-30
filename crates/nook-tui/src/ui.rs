@@ -1,12 +1,12 @@
 //! What the screens are drawn with: areas that are cut into parts, and one handle that draws
 //! a part and notes what a click or the wheel does there.
 
+use nook_protocol::board::Group;
 use nook_protocol::protocol::GroupId;
 use nook_protocol::pull_request::MergeMethod;
 use nook_protocol::queue::Priority;
 use nook_protocol::task::TaskId;
 
-use crate::app::Group;
 use crate::canvas::{Border, Canvas, THICK, THIN};
 use crate::details::Pane;
 use crate::form::Row;

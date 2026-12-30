@@ -1,6 +1,7 @@
 use strum::VariantArray as _;
 
-use super::{LONGEST_TITLE, TaskId, TaskState, TaskTitle};
+use super::samples::task;
+use super::{LONGEST_TITLE, Task, TaskId, TaskState, TaskTitle};
 
 #[test]
 fn a_task_id_is_read_as_a_number_other_than_0() {
@@ -33,4 +34,20 @@ fn a_title_is_one_line_that_github_takes() {
     for invalid in ["", " \n", "Two\nlines", "\u{1b}[31mRed", &(longest + "é")] {
         assert!(title(invalid).is_err(), "{invalid:?}");
     }
+}
+
+#[test]
+fn a_task_is_called_what_the_user_said_or_else_what_its_prompt_begins_with() {
+    let with = |given: Option<&str>, prompt: Option<&str>| {
+        let task = Task {
+            given_title: given.map(|title| title.parse().unwrap()),
+            prompt: prompt.map(str::to_owned),
+            ..task(TaskState::Queued)
+        };
+        task.title()
+    };
+    assert_eq!(with(Some("Mine"), Some("fix it")), "Mine");
+    assert_eq!(with(None, Some("\n  \n\tdo this \nthat")), "do this");
+    assert_eq!(with(None, Some(" \n\n")), "nook/1");
+    assert_eq!(with(None, None), "nook/1");
 }

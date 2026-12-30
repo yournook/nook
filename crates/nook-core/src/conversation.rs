@@ -113,7 +113,7 @@ pub(crate) fn at_start<'a>(
         Some(before) => (before.state, &before.reason),
         None => (start.from, &reason),
     };
-    let stands = format!("{}: {why}", state.as_str().replace('_', " "));
+    let stands = format!("{}: {why}", state.words());
     let history = History::read(before.iter().chain(added).cloned().collect());
     Some(BeforeRun {
         start,

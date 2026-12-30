@@ -150,15 +150,9 @@ pub struct Holder {
 }
 
 impl Holder {
-    /// Whether the user gave the task up. Nothing that Nook does by itself makes it pass
-    /// anymore.
-    pub(crate) fn was_given_up(&self) -> bool {
-        matches!(self.state, TaskState::Cleaned | TaskState::Dropped)
-    }
-
     /// Names it with its state, and with its issue if that is why somebody waits for it.
     fn describe(&self, blocked_by: &[Blocker]) -> String {
-        let state = self.state.as_str().replace('_', " ");
+        let state = self.state.words();
         // Every other state can still lead to Passed.
         let never = if self.state == TaskState::Cleaned {
             ", so it never passes"
@@ -176,6 +170,16 @@ impl fmt::Display for Holder {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.describe(&[]))
     }
+}
+
+/// Those of `tasks` that the task `id`, or a new one, can wait for. A closed one is only among them
+/// if the task waits for it `already`, because there is nothing to wait for.
+pub fn to_wait_for<'a>(
+    tasks: impl Iterator<Item = &'a Task>,
+    id: Option<TaskId>,
+    already: impl Fn(TaskId) -> bool,
+) -> impl Iterator<Item = &'a Task> {
+    tasks.filter(move |it| Some(it.id) != id && (!it.state.is_closed() || already(it.id)))
 }
 
 /// Those of the tasks in `after` that are not done, in the same order. A task without a

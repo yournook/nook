@@ -1052,7 +1052,10 @@ fn after_a_decision_the_next_card_that_needs_the_user_is_chosen_in_any_project()
     ];
     for at in 0..4 {
         let mut app = all_in_shop(&all);
-        let mut others = app.board().column(crate::app::Group::NeedsYou).to_vec();
+        let mut others = app
+            .board()
+            .column(nook_protocol::board::Group::NeedsYou)
+            .to_vec();
         app.choose(others[at]);
         app.asks.clear();
         type_keys(&mut app, "D\n");

@@ -4,6 +4,7 @@
 //! where the user decided.
 
 use nook_client::text::one_line;
+use nook_protocol::board::Group;
 use nook_protocol::event::Verdict;
 use nook_protocol::fix::{Fault, FixPlan};
 use nook_protocol::hold;
@@ -21,10 +22,9 @@ use nook_protocol::task::{Task, TaskId, TaskState};
 use nook_protocol::worktree::{DropOutcome, Ended};
 
 use crate::action::Action;
-use crate::app::{App, Bottom, Group, Link};
+use crate::app::{App, Bottom, Link};
 use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::by_hand::ForTakeOver;
-use crate::card::needs_you;
 use crate::field::Field;
 use crate::group_task::ForGroup;
 use crate::issues::{Picker, Way};
@@ -34,7 +34,7 @@ use crate::preview::Preview;
 use crate::project_group::{Card, Entry};
 use crate::prompt_form;
 use crate::reader::Reading;
-use crate::resume::{ForResume, text_for_retry};
+use crate::resume::ForResume;
 use crate::schedule::Schedule;
 use crate::ui::Does;
 use crate::ui_settings::Keys;
@@ -610,7 +610,7 @@ impl App {
         let (id, state) = (overview.id, overview.state);
         if !action.is_possible(overview) {
             let done = action.done();
-            let is_fix = action == Action::Fix;
+            let is_about_the_verdict = matches!(action, Action::Recheck | Action::Update);
             let what_is_missing = match action {
                 Action::PullRequest => overview.commit_to_push().err(),
                 Action::Merge => overview.pull_request_to_merge().err(),
@@ -623,7 +623,7 @@ impl App {
                 prompt_form::why_not(overview, &self.keys())
             } else if action == Action::NoResume {
                 no_resume::why_not(id)
-            } else if is_fix {
+            } else if action == Action::Fix {
                 format!("Nothing is wrong with task {id} that its agent could fix.")
             } else if action == Action::Update
                 && let Some(conflict) = overview.base_conflict()
@@ -636,22 +636,22 @@ impl App {
                 && !overview.may_need_update()
             {
                 format!("Task {id} has the last changes of the tasks that it needs.")
-            } else if !action.is_allowed_in(state) {
-                format!("Task {id} is {state}, so it cannot be {done}.")
-            } else if overview.rejection().is_some() {
+            } else if is_about_the_verdict && overview.rejection().is_some() {
                 format!("You rejected task {id}, so it cannot be {done}.")
-            } else {
-                let before = overview.verdict_state();
+            } else if let Some(before) = overview.lost().filter(|_| is_about_the_verdict) {
                 format!(
-                    "Task {id} was {before} before its conversation could not go on, so it cannot \
-                     be {done}."
+                    "Task {id} was {} before its conversation could not go on, so it cannot be \
+                     {done}.",
+                    before.state
                 )
+            } else {
+                format!("Task {id} is {state}, so it cannot be {done}.")
             };
             self.bottom = Bottom::Wrong(why);
             return;
         }
         let first = match action {
-            Action::Retry => text_for_retry(overview),
+            Action::Retry => overview.text_for_retry(),
             Action::Prompt => prompt_form::first(overview),
             _ => String::new(),
         };
@@ -1337,7 +1337,7 @@ impl App {
         let project = &self.spaces.shown().project;
         let needs_you = self
             .told(project, task)
-            .is_some_and(|task| needs_you(&task));
+            .is_some_and(|task| task.needs_person());
         if self.details.is_some() || goes_on || needs_you {
             return;
         }

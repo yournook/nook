@@ -5,13 +5,12 @@ use nook_protocol::task::{Task, TaskId};
 
 use crate::app::App;
 use crate::canvas::Canvas;
-use crate::card::title;
 use crate::form::{Form, Purpose};
 use crate::form_view::{WIDTH, centered, draw_chip, field};
 use crate::parts::{
     Button, Look, buttons, columns, edge_hint, error_below_list, out_of_view, row_ground, scrolled,
 };
-use crate::schedule::{PRIORITIES, state_said};
+use crate::schedule::PRIORITIES;
 use crate::text::fit;
 use crate::theme::{Hue, Theme};
 use crate::ui::{Does, Ui};
@@ -74,7 +73,7 @@ pub(crate) fn earlier(app: &App, form: &Form, canvas: &mut Canvas<'_>, look: Loo
     let (said, hue) = match chosen[..] {
         [] => ("no other task".to_owned(), Hue::Dim),
         [only] => {
-            let title = live.task(only).map_or("", title);
+            let title = live.task(only).map_or_else(String::new, Task::title);
             (format!("task {only}  {title}"), Hue::Text)
         }
         _ => {
@@ -190,9 +189,9 @@ fn draw_task(
     let title_at = row.x + 5 + columns(&number);
     let state_at = row.right().saturating_sub(STATE_WIDTH);
     let room = usize::from(state_at.saturating_sub(title_at + 1));
-    canvas.put(title_at, row.y, &fit(title(task), room), style(Hue::Text));
+    canvas.put(title_at, row.y, &fit(&task.title(), room), style(Hue::Text));
     if state_at > title_at {
-        let state = state_said(task.state);
+        let state = task.state.words();
         canvas.put(state_at, row.y, &state, theme.fg(Hue::Dim));
     }
 }

@@ -7,18 +7,18 @@ use std::time::{Duration, Instant, SystemTime};
 
 use nook_client::clock::{Now, TimeZone};
 use nook_protocol::account::AccountList;
+use nook_protocol::board::Group;
 use nook_protocol::config::Kind;
 use nook_protocol::event::Event;
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Response, TaskActivity};
-use nook_protocol::subscription::LiveTasks;
-use nook_protocol::task::{NotClosed, Task, TaskId, TaskState};
+use nook_protocol::task::{NotClosed, Task, TaskId};
 use nook_protocol::usage::Usage;
 
 use crate::accounts::AccountsDialog;
 use crate::agree::AgreeDialog;
 use crate::asker::Ask;
-use crate::card::{Standing, fit_reason, reason, waits_on_pull_request};
+use crate::card::{fit_reason, reason};
 use crate::clipboard::Clipboard;
 use crate::closed::Closed;
 use crate::details::{Details, Told};
@@ -45,7 +45,7 @@ use crate::space::{Spaces, ToFollow};
 use crate::talk::Talk;
 use crate::terminal::Keyboard;
 use crate::text::fold;
-use crate::theme::{Hue, Theme};
+use crate::theme::Theme;
 use crate::then::with_needed;
 use crate::trial;
 use crate::ui::Hits;
@@ -87,162 +87,6 @@ pub(crate) enum Link {
     Refused(String),
     /// The daemon runs another version of nook.
     OtherVersion,
-}
-
-/// The four groups of tasks that the board shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Group {
-    Queued,
-    Working,
-    NeedsYou,
-    Ready,
-}
-
-impl Group {
-    /// From left to right on the board.
-    pub(crate) const COLUMNS: [Self; 4] =
-        [Self::Queued, Self::Working, Self::NeedsYou, Self::Ready];
-    /// From top to bottom in the list, and in the order of the keys that go
-    /// through all tasks.
-    pub(crate) const LIST: [Self; 4] = [Self::NeedsYou, Self::Working, Self::Queued, Self::Ready];
-
-    pub(crate) fn title(self) -> &'static str {
-        match self {
-            Self::Queued => "Queued",
-            Self::Working => "Working",
-            Self::NeedsYou => "Needs you",
-            Self::Ready => "Ready",
-        }
-    }
-
-    pub(crate) fn hue(self) -> Hue {
-        match self {
-            Self::Queued => Hue::Dim,
-            Self::Working => Hue::Blue,
-            Self::NeedsYou => Hue::Yellow,
-            Self::Ready => Hue::Green,
-        }
-    }
-
-    pub(crate) fn column(self) -> usize {
-        match self {
-            Self::Queued => 0,
-            Self::Working => 1,
-            Self::NeedsYou => 2,
-            Self::Ready => 3,
-        }
-    }
-}
-
-/// The tasks of the board in their groups, in the order they are shown.
-#[derive(Debug)]
-pub(crate) struct Board<K = TaskId> {
-    columns: [Vec<K>; 4],
-    /// How many tasks are closed, so that they are not on the board.
-    pub(crate) closed: usize,
-    /// How many tasks have a slot. A conversation has none.
-    pub(crate) running: usize,
-}
-
-impl Board {
-    pub(crate) fn new(live: &LiveTasks) -> Self {
-        Self::of(live.tasks().map(|overview| (0, overview.id, overview)))
-    }
-}
-
-impl<K: Copy + PartialEq> Board<K> {
-    /// The board with `tasks`: the place of the project of each among those of the board,
-    /// what the task is known by, and the task.
-    pub(crate) fn of<'a>(tasks: impl Iterator<Item = (usize, K, &'a Task)>) -> Self {
-        let mut columns: [Vec<(usize, K, &Task)>; 4] = Default::default();
-        let (mut closed, mut running) = (0, 0);
-        for entry in tasks {
-            match Standing::of(entry.2).group {
-                Some(group) => columns[group.column()].push(entry),
-                None => closed += 1,
-            }
-            if entry.2.takes_slot() {
-                running += 1;
-            }
-        }
-        // Those that have not started are in the order in which they will, and the ones of
-        // which nobody knows that are last.
-        columns[Group::Queued.column()].sort_by_key(|(project, _, overview)| {
-            let place = overview.turn.as_ref().and_then(|turn| turn.place);
-            (place.is_none(), place, *project, overview.id)
-        });
-        // Every other group shows the newest of each project first.
-        for group in [Group::Working, Group::Ready] {
-            columns[group.column()]
-                .sort_by_key(|(project, _, overview)| (*project, std::cmp::Reverse(overview.id)));
-        }
-        // What only waits for a decision or an answer comes first, a pull request that
-        // needs the user among it, then what failed a gate, and then what went wrong.
-        columns[Group::NeedsYou.column()].sort_by_key(|(project, _, overview)| {
-            let waits = overview.state == TaskState::NeedsReview
-                || overview.state.is_pending()
-                || overview.waits_for_user()
-                || waits_on_pull_request(overview);
-            (
-                !waits,
-                overview.state == TaskState::Error,
-                *project,
-                std::cmp::Reverse(overview.id),
-            )
-        });
-        Self {
-            columns: columns.map(|column| column.into_iter().map(|(_, key, _)| key).collect()),
-            closed,
-            running,
-        }
-    }
-
-    pub(crate) fn column(&self, group: Group) -> &[K] {
-        &self.columns[group.column()]
-    }
-
-    /// The tasks in the order of the list.
-    pub(crate) fn in_list_order(&self) -> Vec<K> {
-        Group::LIST
-            .into_iter()
-            .flat_map(|group| self.column(group).iter().copied())
-            .collect()
-    }
-
-    pub(crate) fn is_empty(&self) -> bool {
-        self.columns.iter().all(Vec::is_empty)
-    }
-
-    /// The group of a task and its place in the group.
-    pub(crate) fn position(&self, id: K) -> Option<(Group, usize)> {
-        Group::COLUMNS.into_iter().find_map(|group| {
-            self.column(group)
-                .iter()
-                .position(|&other| other == id)
-                .map(|index| (group, index))
-        })
-    }
-
-    /// The task that a person sees first: the first that needs them, else the
-    /// first of the list.
-    pub(crate) fn first(&self) -> Option<K> {
-        self.in_list_order().first().copied()
-    }
-
-    /// The place that is now where `anchor` was: that place of the group, or
-    /// the last one of it. If the group has no task, it is in the next group
-    /// of the list that has some, and else in the nearest one before.
-    pub(crate) fn near(&self, (group, index): (Group, usize)) -> Option<(Group, usize)> {
-        let at = Group::LIST.iter().position(|&other| other == group)?;
-        (0..Group::LIST.len())
-            .flat_map(|distance| [at.checked_add(distance), at.checked_sub(distance)])
-            .flatten()
-            .filter_map(|at| Group::LIST.get(at).copied())
-            .find_map(|group| {
-                let last = self.column(group).len().checked_sub(1)?;
-                Some((group, index.min(last)))
-            })
-    }
 }
 
 /// The key that was pressed to ask whether to leave.

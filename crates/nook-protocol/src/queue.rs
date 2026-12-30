@@ -165,7 +165,7 @@ impl Reschedule {
             return Err(Error::other(format!(
                 "task {} is {}; only a waiting or queued task can be changed",
                 task.id,
-                task.state.as_str().replace('_', " ")
+                task.state.words()
             )));
         }
         if let Some(&on) = { self.not_after.iter() }.find(|on| !task.after.contains(on)) {
@@ -274,7 +274,7 @@ fn stuck_behind(tasks: &BTreeMap<TaskId, Task>, task: &Task) -> Vec<Holder> {
     }
     seen.into_iter()
         .map(|(task, state)| Holder { task, state })
-        .filter(Holder::was_given_up)
+        .filter(|holder| holder.state.is_given_up())
         .collect()
 }
 

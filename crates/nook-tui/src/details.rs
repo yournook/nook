@@ -32,7 +32,7 @@ use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::asked;
 use crate::by_hand::{NEXT, note};
-use crate::card::{Standing, has_other_commits, reason, waits_on_pull_request};
+use crate::card::{has_other_commits, reason, standing};
 use crate::dialog::silence;
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::keys::fill;
@@ -863,7 +863,7 @@ impl Status {
             None => fill(keys, is_put_off.map_or(next, |_| NEXT)),
         };
         Self {
-            mark: Standing::of(overview).mark,
+            mark: standing(overview).0,
             name,
             more: said.join(" · "),
             next,
@@ -901,7 +901,7 @@ fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
         }
         TaskState::Verifying => ("the gates run", "next: you, if anything is found"),
         TaskState::NeedsReview => ("undecided", ""),
-        TaskState::Passed if waits_on_pull_request(overview) => ("undecided", ""),
+        TaskState::Passed if overview.needs_person() => ("undecided", ""),
         TaskState::Passed => ("ready", next_of_ready(overview)),
         TaskState::Failed if overview.rejection().is_some() => ("rejected by you", again),
         TaskState::Failed => ("failed", again),

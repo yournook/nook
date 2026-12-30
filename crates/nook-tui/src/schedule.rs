@@ -102,17 +102,12 @@ impl Form {
     }
 }
 
-/// The state of a task in words.
-pub(crate) fn state_said(state: TaskState) -> String {
-    state.as_str().replace('_', " ")
-}
-
 /// Those of `tasks` that have what the user looks for in their number, title, or state, the
 /// newest first.
 pub(crate) fn matching<'a>(tasks: impl Iterator<Item = &'a Task>, find: &str) -> Vec<&'a Task> {
     let wanted = fold(find.trim());
     let matches = |task: &&Task| {
-        let text = format!("{} {} {}", task.id, task.title(), state_said(task.state));
+        let text = format!("{} {} {}", task.id, task.title(), task.state.words());
         fold(&text).contains(&wanted)
     };
     let mut tasks: Vec<&Task> = tasks.filter(matches).collect();
@@ -127,12 +122,9 @@ impl App {
     pub(crate) fn tasks_to_wait_for(&self, form: &Form) -> Vec<&Task> {
         let schedule = &form.schedule;
         let find = schedule.list.as_ref().map_or("", |list| list.find.text());
-        let is_offered = |task: &&Task| {
-            let is_known = schedule.after.contains(&task.id) || schedule.first.1.contains(&task.id);
-            Some(task.id) != form.task() && (is_known || !task.state.is_closed())
-        };
+        let is_known = |id| schedule.after.contains(&id) || schedule.first.1.contains(&id);
         let tasks = self.spaces.shown().live.tasks();
-        matching(tasks.filter(is_offered), find)
+        matching(dependency::to_wait_for(tasks, form.task(), is_known), find)
     }
 
     /// The place of the marked task in the list of `form`, which shows `tasks`.
@@ -215,7 +207,7 @@ impl App {
         let live = &self.spaces.shown().live;
         let chosen = form.schedule.after.iter().filter_map(|&id| live.task(id));
         chosen
-            .filter(|task| matches!(task.state, TaskState::Dropped | TaskState::Cleaned))
+            .filter(|task| task.state.is_given_up())
             .map(|task| (task.id, task.state))
             .collect()
     }

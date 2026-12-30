@@ -83,7 +83,7 @@ impl By {
                 let large = Button::of(keys, action.key(), name_of(action, overview, reasons));
                 ((large, action.button(overview, keys)), action.hue())
             }
-            Self::Talk if talk::is_open(overview) => (
+            Self::Talk if overview.has_open_talk() => (
                 both(KeyAction::Talk, "Go on talking", "go on talking"),
                 Hue::Mauve,
             ),
@@ -148,7 +148,7 @@ pub(crate) fn offered(overview: &Task, needs_you: Option<&NeedsYou>) -> Vec<Acti
             named.any(|by| by == By::Act(action))
         };
         all.retain(|&action| {
-            !action.is_known_to_the_core() || action == Action::Change || is_named(action)
+            action.kind().is_none() || action == Action::Change || is_named(action)
         });
     }
     all
@@ -451,14 +451,14 @@ impl App {
     pub(crate) fn offers(&self, overview: &Task) -> Vec<Action> {
         let mut all = offered(overview, self.needs_you(overview));
         if self.waits_for_what_helps(overview) {
-            all.retain(|&action| !action.is_known_to_the_core() || action == Action::Change);
+            all.retain(|&action| action.kind().is_none() || action == Action::Change);
         }
         all
     }
 
     /// Whether a conversation about the current task `overview` can start, as far as is known.
     pub(crate) fn offers_a_start(&self, overview: &Task) -> bool {
-        talk::can_start(overview)
+        overview.can_start_talk()
             && !self.waits_for_what_helps(overview)
             && self.needs_you(overview).is_none_or(can_talk)
     }

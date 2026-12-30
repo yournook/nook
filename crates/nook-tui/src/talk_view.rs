@@ -8,7 +8,7 @@ use nook_protocol::task::Task;
 
 use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK, THIN};
-use crate::card::Standing;
+use crate::card::standing;
 use crate::details::Status;
 use crate::dialog::{Head, frame_in, pager_rows, pane_border, still_in, window};
 use crate::form::Known;
@@ -16,7 +16,7 @@ use crate::keys::{Press, after_typing, goes_on, moving};
 use crate::motion::Mark;
 use crate::parts::{Button, control};
 use crate::select::{Place, Selection};
-use crate::talk::{self, END, Part, Phase, Talk, buttons_with, is_talking};
+use crate::talk::{self, END, Part, Phase, Talk, buttons_with};
 use crate::text::width;
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Does, Ui};
@@ -44,7 +44,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
     let space = app.spaces.shown();
     let overview = space.live.task(talk.task)?;
     let frame = frame_in(screen, app.layout, &space.link)?;
-    let Standing { mark, hue, .. } = Standing::of(overview);
+    let (mark, hue) = standing(overview);
     let run = match app.known(talk.task) {
         Known::Results(results) => Some(results.details.runs).filter(|&runs| runs > 1),
         Known::Reading | Known::Failed(_) => None,
@@ -211,16 +211,16 @@ fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Butt
     let talk = app.talk.as_ref();
     // The task is still Running until the changes are committed.
     let ends = talk.is_some_and(|talk| matches!(talk.phase, Phase::Finishing | Phase::Ended));
-    let ends = ends && is_talking(overview);
+    let ends = ends && overview.is_talking();
     let runs = |talk: &&Talk| ends || talk.is_open();
     let Some(talk) = talk.filter(runs) else {
         let status = of_task().unwrap_or(Status {
-            mark: Standing::of(overview).mark,
+            mark: standing(overview).0,
             name: "",
             more: String::new(),
             next: String::new(),
         });
-        return (status, Standing::of(overview).hue, None);
+        return (status, standing(overview).1, None);
     };
     let is_decided = app.is_decided(overview);
     let button = |action, name: &'static str| {

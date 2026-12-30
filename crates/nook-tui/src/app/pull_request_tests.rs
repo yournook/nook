@@ -1,11 +1,12 @@
 use std::time::Duration;
 
 use nook_protocol::activity::Activity;
+use nook_protocol::board::{Board, Group};
 use nook_protocol::protocol::{Response, TaskActivity};
 use nook_protocol::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
 use nook_protocol::task::{Task, TaskId, TaskState};
 
-use super::{App, Board, Group, Update};
+use super::{App, Update};
 use crate::fixtures::*;
 use crate::theme::Scheme;
 
@@ -35,41 +36,6 @@ fn mixed() -> Vec<Task> {
             ..task(11, TaskState::Merged, "PR #38", 86400)
         },
     ]
-}
-
-#[test]
-fn a_pull_request_that_needs_the_user_sorts_with_the_decisions_before_what_failed() {
-    let app = app(Scheme::Plain, mixed());
-
-    let board = app.spaces.shown().board();
-
-    // The decisions of the user come first, the newest first, then what failed,
-    // and then what went wrong.
-    assert_eq!(ids(&board, Group::NeedsYou), [10, 7, 5, 4, 3, 1, 2]);
-    assert_eq!(ids(&board, Group::Ready), [8, 6]);
-    assert_eq!(ids(&board, Group::Working), [9]);
-    // A merged task is not on the board.
-    assert_eq!(board.closed, 1);
-}
-
-#[test]
-fn a_task_whose_pull_request_was_closed_sorts_with_the_decisions_while_it_waits_or_is_queued() {
-    let queued = queued_and_closed();
-    let waiting = waiting_and_closed();
-    let tasks = vec![
-        Task {
-            id: id(3),
-            ..queued
-        },
-        Task {
-            id: id(4),
-            ..waiting
-        },
-        task(5, TaskState::Failed, "test: exit code 1", 60),
-    ];
-    let app = app(Scheme::Plain, tasks);
-    let board = app.spaces.shown().board();
-    assert_eq!(ids(&board, Group::NeedsYou), [4, 3, 5]);
 }
 
 #[test]

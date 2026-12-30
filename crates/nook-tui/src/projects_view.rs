@@ -4,8 +4,9 @@ use std::ops::Range;
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
+use nook_protocol::board::Group;
 
-use crate::app::{App, Group, Link};
+use crate::app::{App, Link};
 use crate::canvas::Canvas;
 use crate::machine::Machine;
 use crate::parts::{Button, columns};
@@ -355,7 +356,7 @@ fn say_counts(
             }
             canvas.put(x, area.y, text, filled);
         } else {
-            canvas.put(x, area.y, text, theme.fg(group.hue()));
+            canvas.put(x, area.y, text, theme.fg(Hue::of(*group)));
         }
         x += used + gap;
     }

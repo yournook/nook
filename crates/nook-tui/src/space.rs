@@ -6,13 +6,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use nook_protocol::board::{Board, Group};
 use nook_protocol::project::{DisplayName, Project, ProjectName};
 use nook_protocol::protocol::{GroupId, Response};
 use nook_protocol::subscription::LiveTasks;
 use nook_protocol::task::{Task, TaskId};
 
-use crate::app::{Board, Group, Link};
-use crate::card::{Standing, needs_you};
+use crate::app::Link;
 use crate::details::Looked;
 use crate::project_group::GroupSpace;
 use crate::talk::Decided;
@@ -183,7 +183,7 @@ impl Space {
     /// The tasks that need the user.
     fn waiting(&self) -> BTreeSet<TaskId> {
         let tasks = self.live.tasks();
-        let waiting = tasks.filter(|it| needs_you(it));
+        let waiting = tasks.filter(|it| it.needs_person());
         waiting.map(|overview| overview.id).collect()
     }
 
@@ -261,7 +261,7 @@ impl Counts {
     fn of(live: &LiveTasks) -> Self {
         let mut counts = [0; 4];
         for overview in live.tasks() {
-            if let Some(group) = Standing::of(overview).group {
+            if let Some(group) = overview.group() {
                 counts[group.column()] += 1;
             }
         }

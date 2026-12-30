@@ -1,3 +1,4 @@
+use nook_protocol::board::Group;
 use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
 use nook_protocol::issue::known::IssueRef;
 use nook_protocol::protocol::{Response, Snapshot};
@@ -6,7 +7,7 @@ use nook_protocol::status::StartedAt;
 use nook_protocol::task::{Task, TaskState};
 
 use super::{Relations, Side, why_it_waits, with_notes};
-use crate::app::{App, Group, Update};
+use crate::app::{App, Update};
 use crate::details::Pane;
 use crate::fixtures::{self, *};
 use crate::text::fit;

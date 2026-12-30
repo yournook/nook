@@ -6,18 +6,13 @@
 
 use nook_client::text::one_line;
 use nook_protocol::status::{IfResumed, TaskDetails};
-use nook_protocol::task::Task;
+use nook_protocol::transition::{Trigger, allows};
 
 use crate::action::Action;
 use crate::app::App;
 use crate::field::Field;
 use crate::form::{Form, Purpose, sentence};
 use crate::preview::Preview;
-
-/// What the dialog proposes for an agent that starts over after a usage limit. Without it, the
-/// agent gets only the first prompt, as if nothing had happened.
-pub(crate) const AFTER_LIMIT: &str = "The last run stopped at a usage limit. What it changed is still in \
-                           the worktree. Look at that first, and go on from there.";
 
 /// What is possible for a task that a person wants to resume.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,7 +28,7 @@ pub(crate) enum Possible {
 
 impl Possible {
     fn of(details: &TaskDetails) -> Self {
-        let can_retry = Action::Retry.is_allowed_in(details.task.state);
+        let can_retry = allows(details.task.state, Trigger::Retry);
         match (&details.cannot_resume, details.refusal_to_resume()) {
             (Some(why), _) if can_retry => Self::Retry { why: one_line(why) },
             (Some(why), Some(refusal)) => Self::Neither {
@@ -84,15 +79,6 @@ impl ForResume {
     }
 }
 
-/// What Nook proposes for a retry of `overview`, because the agent does not remember it.
-pub(crate) fn text_for_retry(overview: &Task) -> String {
-    match (&overview.prompt, overview.rejection()) {
-        (Some(_), Some(reason)) => format!("The last attempt was rejected: {reason}"),
-        (Some(_), None) if overview.stopped_at_limit.is_some() => AFTER_LIMIT.to_owned(),
-        _ => String::new(),
-    }
-}
-
 impl Form {
     /// Takes in what is possible for the task. What the user wrote stays.
     pub(crate) fn take_possible(&mut self, details: Result<&TaskDetails, String>) {
@@ -130,7 +116,7 @@ impl App {
         {
             form.purpose = Purpose::Act(Action::Retry, task);
             if let Some(overview) = self.spaces.shown().live.task(task) {
-                form.propose(&text_for_retry(overview));
+                form.propose(&overview.text_for_retry());
             }
             self.ask_for_agents(&form);
         }

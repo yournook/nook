@@ -1,15 +1,9 @@
 //! What a person can do to a task.
 //!
-//! Which action a state allows is not decided here. Each action names its rows of
-//! the transition table, and the table says in which states they are. Opening a pull
-//! request, merging it, closing it, and changing when a task starts are not in the table, so
-//! `nook-core` is asked whether there is something to push, to merge, to close, or to change. The
-//! same is true for the text of a task that no agent works on yet.
+//! Which action a task allows is not decided here: [`Task`] says it for every client.
 
-use std::sync::LazyLock;
-
-use nook_protocol::task::{Task, TaskState};
-use nook_protocol::transition::{Trigger, transitions};
+use nook_protocol::cause::ActionKind;
+use nook_protocol::task::Task;
 
 use crate::card::has_other_commits;
 use crate::parts::Button;
@@ -67,53 +61,33 @@ impl Action {
         Self::Drop,
     ];
 
-    /// What it does to a task, as the transition table calls it.
-    fn triggers(self) -> &'static [Trigger] {
-        match self {
-            Self::Approve => &[Trigger::Approve],
-            Self::Reject => &[Trigger::Reject],
-            Self::Stop => &[Trigger::Interrupted],
-            Self::Fix => &[Trigger::Fix],
-            Self::Resume => &[Trigger::Resume],
-            Self::Retry => &[Trigger::Retry],
-            Self::Update => &[Trigger::Update],
-            Self::Recheck => &[Trigger::Recheck],
-            Self::Change
-            | Self::Prompt
-            | Self::NoResume
-            | Self::PullRequest
-            | Self::Merge
-            | Self::Close => &[],
-            Self::Drop => &[Trigger::Drop],
-        }
+    /// What the core calls it. `None` for what never [helps](nook_protocol::cause), so that the core
+    /// has no reason to name it.
+    pub(crate) fn kind(self) -> Option<ActionKind> {
+        Some(match self {
+            Self::Approve => ActionKind::Approve,
+            Self::Reject => ActionKind::Reject,
+            Self::Change => ActionKind::Change,
+            Self::Fix => ActionKind::Fix,
+            Self::Resume => ActionKind::Resume,
+            Self::Retry => ActionKind::Retry,
+            Self::Update => ActionKind::Update,
+            Self::Recheck => ActionKind::Recheck,
+            Self::PullRequest => ActionKind::OpenPullRequest,
+            Self::Drop => ActionKind::Drop,
+            Self::Stop | Self::Prompt | Self::NoResume | Self::Merge | Self::Close => return None,
+        })
     }
 
-    /// Whether the transition table has this action for `state`.
-    pub(crate) fn is_allowed_in(self, state: TaskState) -> bool {
-        allows(state, self.triggers())
-    }
-
-    /// Whether the task allows it. One that the user rejected is not checked again,
-    /// because the gates do not judge what the user decided.
+    /// Whether the task allows it.
     pub(crate) fn is_possible(self, overview: &Task) -> bool {
         match self {
-            Self::Change => overview.state.is_pending(),
+            Self::Stop => overview.state.is_active(),
             Self::Prompt => overview.prompt_edit().is_some(),
             Self::NoResume => overview.can_decline_resume(),
-            Self::PullRequest => overview.commit_to_push().is_ok(),
             Self::Merge => overview.pull_request_to_merge().is_ok(),
             Self::Close => overview.pull_request_to_close().is_ok(),
-            Self::Fix => overview.can_be_fixed(),
-            // What the task is was said about other commits.
-            Self::Recheck if overview.by_hand.is_some() => true,
-            // The table allows it for those.
-            Self::Recheck if overview.verdict_state() == TaskState::Passed => false,
-            Self::Recheck | Self::Update if overview.rejection().is_some() => false,
-            // The table knows the state now, and not the one before a conversation could not
-            // go on.
-            Self::Recheck | Self::Update if !self.is_allowed_in(overview.verdict_state()) => false,
-            Self::Update if !overview.may_need_update() => false,
-            _ => self.is_allowed_in(overview.state),
+            _ => self.kind().is_some_and(|kind| overview.allows(kind)),
         }
     }
 
@@ -141,15 +115,6 @@ impl Action {
             self,
             Self::Change | Self::Prompt | Self::NoResume | Self::Recheck | Self::Close | Self::Drop
         ) || self.is_beside_a_decision(overview)
-    }
-
-    /// Whether the core names it among [what helps](nook_protocol::cause::ActionKind), so that it
-    /// has a reason if it does not.
-    pub(crate) fn is_known_to_the_core(self) -> bool {
-        !matches!(
-            self,
-            Self::Stop | Self::Prompt | Self::NoResume | Self::Merge | Self::Close
-        )
     }
 
     /// What `key` does to the task `overview`, or would do if the task allowed it. What stops a
@@ -271,18 +236,6 @@ impl Action {
             | Self::Recheck => Hue::Blue,
         }
     }
-}
-
-/// Whether the transition table has a row for `state` and one of `triggers`.
-pub(crate) fn allows(state: TaskState, triggers: &[Trigger]) -> bool {
-    /// Read once: it never changes, and every drawing asks it for each action.
-    static ROWS: LazyLock<Vec<(Option<TaskState>, Trigger)>> = LazyLock::new(|| {
-        transitions()
-            .map(|(from, trigger, _)| (from, trigger))
-            .collect()
-    });
-    let mut rows = ROWS.iter();
-    rows.any(|(from, trigger)| *from == Some(state) && triggers.contains(trigger))
 }
 
 #[cfg(test)]

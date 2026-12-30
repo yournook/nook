@@ -530,7 +530,7 @@ fn the_selection_follows_its_task_into_another_column() {
     assert_eq!(app.spaces.shown().selected, Some(id(4)));
     assert_eq!(
         app.spaces.shown().board().position(id(4)).unwrap().0,
-        crate::app::Group::Ready
+        nook_protocol::board::Group::Ready
     );
 }
 

@@ -4,11 +4,12 @@
 use std::time::{Duration, SystemTime};
 
 use nook_client::clock::Now;
+use nook_protocol::board::{Board, Group};
 use nook_protocol::task::Task;
 
-use crate::app::{App, Board, Bottom, Group, Layout, LeaveKey, Link};
+use crate::app::{App, Bottom, Layout, LeaveKey, Link};
 use crate::canvas::Canvas;
-use crate::card::{self, CARD_HEIGHT, Standing, age, fit_reason, text_styles, title};
+use crate::card::{self, CARD_HEIGHT, age, fit_reason, standing, text_styles};
 use crate::form_view::centered;
 use crate::input::Top;
 use crate::keys::{fill, name};
@@ -431,7 +432,7 @@ fn draw_column(app: &mut App, cards: &[Card], group: Group, ui: &mut Ui<'_>, col
     let first = scrolled(*scroll, at.map(|at| at..=at), visible, total);
     *scroll = first;
 
-    let heading = theme.bold(group.hue());
+    let heading = theme.bold(Hue::of(group));
     let mut row = top.row(0);
     ui.put_next(&mut row, group.title(), heading);
     let count = total.to_string();
@@ -448,7 +449,7 @@ fn draw_column(app: &mut App, cards: &[Card], group: Group, ui: &mut Ui<'_>, col
     } else {
         "─"
     };
-    let style = theme.fg(group.hue());
+    let style = theme.fg(Hue::of(group));
     let mut ui = ui.within(column);
     ui.canvas.repeat(top.x, top.y + 1, rule, top.width, style);
 
@@ -539,7 +540,7 @@ fn list(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area: Rect) {
         match *row {
             Row::Heading(group, count) => {
                 line.take_left(1);
-                ui.put_next(&mut line, group.title(), theme.bold(group.hue()));
+                ui.put_next(&mut line, group.title(), theme.bold(Hue::of(group)));
                 line.take_left(1);
                 ui.put(line, &count.to_string(), dim);
             }
@@ -608,7 +609,7 @@ fn task_row(
     now: Now<'_>,
 ) {
     let theme = ui.theme();
-    let Standing { mark, hue, .. } = Standing::of(overview);
+    let (mark, hue) = standing(overview);
     let dim = theme.fg(Hue::Dim);
     let whole = usize::from(area.width);
     // Where the title begins.
@@ -668,7 +669,7 @@ fn task_row(
         left.take_left(if id_width < 3 { 4 - columns(&id) } else { 1 });
     }
     let [title_style, reason_style] = text_styles(theme, overview, chosen);
-    ui.put(left, title(overview), title_style);
+    ui.put(left, &overview.title(), title_style);
     let right = rest.inset();
     let notes = relations.notes(overview);
     let reason = with_notes(notes, right.width.into(), |room| {

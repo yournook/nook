@@ -1,9 +1,10 @@
 //! The list of projects: which side has the keys, what its keys and the mouse do,
 //! and where a task began to need the user.
 
+use nook_protocol::board::Group;
 use nook_protocol::project::ProjectName;
 
-use crate::app::{App, Bottom, Group, around};
+use crate::app::{App, Bottom, around};
 use crate::keys::fill;
 use crate::last::Last;
 use crate::project_form::Change;

@@ -460,7 +460,10 @@ fn a_resume_after_a_usage_limit_says_when_it_ends() {
     assert_eq!(run(&mut app), (true, None));
 
     let mut app = answered(stopped, Some(GONE));
-    assert_eq!(run(&mut app), (false, Some(super::AFTER_LIMIT.to_owned())));
+    assert_eq!(
+        run(&mut app),
+        (false, Some(nook_protocol::retry::AFTER_LIMIT.to_owned()))
+    );
 }
 
 #[test]

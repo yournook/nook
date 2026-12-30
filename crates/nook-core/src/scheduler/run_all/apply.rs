@@ -293,7 +293,7 @@ impl Apply<'_> {
     fn note_stuck(&self, then: &BTreeMap<TaskId, Task>, mistakes: &mut Mistakes) {
         let is_given_up = |tasks: &BTreeMap<TaskId, Task>, id: TaskId| {
             let task = tasks.get(&id);
-            task.is_some_and(|it| matches!(it.state, TaskState::Dropped | TaskState::Cleaned))
+            task.is_some_and(|it| it.state.is_given_up())
         };
         for task in then.values().filter(|it| it.state == TaskState::Waiting) {
             let id = task.id;

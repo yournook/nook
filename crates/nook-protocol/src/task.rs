@@ -30,12 +30,15 @@ use crate::retry::auto::AutoRetries;
 
 pub use lost_conversation::BeforeResume;
 pub use needs::{Need, NotClosed};
+pub use progress::{Progress, Sign};
 pub use stopped_by::StoppedBy;
 
 pub mod event;
 pub mod fold;
 mod lost_conversation;
 mod needs;
+mod possible;
+mod progress;
 mod stopped_by;
 
 /// The ID of a task, a sequential number per project starting at 1.
@@ -180,6 +183,19 @@ impl TaskState {
     #[must_use]
     pub fn is_closed(self) -> bool {
         matches!(self, Self::Cleaned | Self::Dropped | Self::Merged)
+    }
+
+    /// Whether somebody gave the task up. Nothing that Nook does by itself makes it pass anymore, so
+    /// what waits for it needs a person.
+    #[must_use]
+    pub fn is_given_up(self) -> bool {
+        matches!(self, Self::Cleaned | Self::Dropped)
+    }
+
+    /// The name of the state in words.
+    #[must_use]
+    pub fn words(self) -> String {
+        self.as_str().replace('_', " ")
     }
 
     /// The stored name of the state.

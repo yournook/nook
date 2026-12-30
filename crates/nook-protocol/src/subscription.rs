@@ -6,6 +6,7 @@ use std::num::NonZeroUsize;
 use serde::{Deserialize, Serialize};
 
 use crate::hold::Hold;
+use crate::issue::Issue;
 use crate::issue::known::IssueSync;
 use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
 use crate::stop::Stop;
@@ -106,6 +107,16 @@ impl LiveTasks {
     #[must_use]
     pub fn task(&self, id: TaskId) -> Option<&Task> {
         self.tasks.get(&id)
+    }
+
+    /// The last task that was started from `issue` and is not closed.
+    #[must_use]
+    pub fn open_task_of(&self, issue: &Issue) -> Option<&Task> {
+        let is_of_it = |task: &&Task| {
+            let is_same = { task.issue.as_ref() }.is_some_and(|it| it.url == issue.url);
+            is_same && !task.state.is_closed()
+        };
+        self.tasks.values().rfind(is_of_it)
     }
 
     /// The slots, once the daemon has sent them.

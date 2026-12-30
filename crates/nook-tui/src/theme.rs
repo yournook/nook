@@ -8,6 +8,8 @@
 
 use std::ffi::OsStr;
 
+use nook_protocol::board::Group;
+
 use ratatui::buffer::Cell;
 use ratatui::style::{Color, Modifier, Style};
 use terminal_colorsaurus::{QueryOptions, ThemeMode};
@@ -78,6 +80,18 @@ pub(crate) enum Hue {
     Added,
     Removed,
     Note,
+}
+
+impl Hue {
+    /// The color of the heading of `group`.
+    pub(crate) fn of(group: Group) -> Self {
+        match group {
+            Group::Queued => Self::Dim,
+            Group::Working => Self::Blue,
+            Group::NeedsYou => Self::Yellow,
+            Group::Ready => Self::Green,
+        }
+    }
 }
 
 /// The colors as `0xrrggbb`, in the order of [`Hue`].

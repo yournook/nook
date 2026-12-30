@@ -173,26 +173,24 @@ fn a_rejected_task_stays_rejected_when_its_conversation_is_gone() {
 }
 
 #[test]
-fn a_task_whose_conversation_is_gone_is_checked_again_only_if_it_could_be_before() {
-    use TaskState::{Dropped, Error, NeedsReview, Passed, Running, Verifying};
-    for (state, previous, can) in [
-        (NeedsReview, Verifying, true),
-        (Error, Running, true),
-        (Passed, Verifying, false),
-        (Dropped, Passed, false),
-    ] {
-        let mut app = app(Scheme::Plain, vec![lost(state, previous)]);
-        render(&mut app, 120, 34);
-        app.event(Event::Key(KeyCode::Char('c').into()));
-        assert_eq!(app.form.is_some(), can, "{state}");
-        if !can {
-            let why = format!(
-                "Task 1 was {state} before its conversation could not go on, so it cannot be \
-                 checked again."
-            );
-            assert_eq!(app.bottom, Bottom::Wrong(why));
-        }
-    }
+fn a_task_whose_conversation_is_gone_says_what_it_was_if_it_cannot_be_checked_again() {
+    let passed = lost(TaskState::Passed, TaskState::Verifying);
+    let mut app = app(Scheme::Plain, vec![passed]);
+    render(&mut app, 120, 34);
+    app.event(Event::Key(KeyCode::Char('c').into()));
+    let why = "Task 1 was passed before its conversation could not go on, so it cannot be checked \
+               again.";
+    assert_eq!(app.bottom, Bottom::Wrong(why.to_owned()));
+}
+
+#[test]
+fn a_passed_task_says_that_it_cannot_be_checked_again_because_it_passed() {
+    let passed = task(1, TaskState::Passed, "every check passed", 1);
+    let mut app = app(Scheme::Plain, vec![passed]);
+    render(&mut app, 120, 34);
+    app.event(Event::Key(KeyCode::Char('c').into()));
+    let why = "Task 1 is passed, so it cannot be checked again.";
+    assert_eq!(app.bottom, Bottom::Wrong(why.to_owned()));
 }
 
 #[test]

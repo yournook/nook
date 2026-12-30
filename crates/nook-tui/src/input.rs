@@ -1,9 +1,10 @@
 //! What the keys, the mouse and pasted text do.
 
+use nook_protocol::board::Group;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::action::Action;
-use crate::app::{App, Bottom, Group, LeaveKey};
+use crate::app::{App, Bottom, LeaveKey};
 use crate::details::{Details, Pane};
 use crate::field::Typed;
 use crate::form::Purpose;

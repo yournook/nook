@@ -9,8 +9,7 @@ use crate::queue::Reschedule;
 use crate::status::{TaskDetails, did_not_finish};
 use crate::task::history::History;
 use crate::task::{NotClosed, Task, TaskId, TaskState};
-use crate::transition::{Trigger, allows};
-use crate::{decision, fix, recheck, retry, scheduler};
+use crate::{decision, fix, recheck, scheduler};
 
 pub use nook_protocol::cause::action::*;
 
@@ -108,46 +107,36 @@ impl Accepted {
     }
 }
 
-/// Whether the task allows it, as far as that is known without Git and GitHub. What refuses it all
-/// the same is [`InTheWay`].
+/// Whether the daemon would do it, as far as that is known without Git and GitHub: the
+/// [task allows](Task::allows) it, and so does what only the daemon knows. What refuses it all the
+/// same is [`InTheWay`].
 fn is_accepted(kind: ActionKind, task: &Task, by: &Accepted, details: &TaskDetails) -> bool {
     // Git refuses to approve, to update, or to push a branch that has other commits.
     let is_as_recorded = task.by_hand.is_none();
-    match kind {
-        ActionKind::Attach => task.waits_for_user(),
+    let is_known_too = match kind {
         ActionKind::Approve => by.decision && is_as_recorded,
         ActionKind::Reject => by.decision,
-        ActionKind::Fix => task.can_be_fixed() && fix::has_faults(details),
+        ActionKind::Fix => fix::has_faults(details),
         ActionKind::Resume => details.if_resumed.is_some(),
-        ActionKind::Retry => retry::ensure_retryable(task).is_ok(),
         ActionKind::Recheck => by.recheck,
         ActionKind::MoreTime => by.more_time,
         ActionKind::Update => {
             by.update_waits_for.is_empty() && has_to_update(task, by) && is_as_recorded
         }
-        ActionKind::OpenPullRequest => {
-            task.commit_to_push().is_ok() && task.too_early().is_none() && is_as_recorded
-        }
-        ActionKind::Clean => allows(task.state, Trigger::Clean),
+        ActionKind::OpenPullRequest => task.too_early().is_none() && is_as_recorded,
         // What keeps the task from being closed keeps it from being dropped too, unless that is about
         // what was merged. A drop does not ask for it.
-        ActionKind::Drop => {
-            let fails = matches!(task.not_closed, Some(NotClosed::Fails(_)));
-            allows(task.state, Trigger::Drop) && !fails
-        }
-        // They are named only where they help.
-        ActionKind::Change
-        | ActionKind::CorrectOther
-        | ActionKind::CorrectSettings
-        | ActionKind::Wait
-        | ActionKind::OnGitHub => true,
-    }
+        ActionKind::Drop => !matches!(task.not_closed, Some(NotClosed::Fails(_))),
+        // The rest are named only where they help.
+        _ => true,
+    };
+    is_known_too && task.allows(kind)
 }
 
 /// Whether an update helps as soon as every task that it needs is done.
 fn has_to_update(task: &Task, by: &Accepted) -> bool {
     // It would find the same conflict again.
-    by.update && task.may_need_update() && task.update_conflict.is_none()
+    by.update && task.allows(ActionKind::Update) && task.update_conflict.is_none()
 }
 
 /// What has to come first if `kind` would help, but is not accepted yet.

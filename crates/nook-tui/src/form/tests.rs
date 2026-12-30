@@ -2664,7 +2664,7 @@ fn a_retry_after_a_usage_limit_says_when_it_ends_and_that_the_changes_are_there(
         press(&mut app, KeyCode::Enter);
         match only_request(&mut app).2 {
             Request::RetryTask { prompt, .. } => {
-                assert_eq!(prompt.as_deref(), Some(crate::resume::AFTER_LIMIT));
+                assert_eq!(prompt.as_deref(), Some(nook_protocol::retry::AFTER_LIMIT));
             }
             other => panic!("{other:?}"),
         }

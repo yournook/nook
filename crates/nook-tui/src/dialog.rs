@@ -3,14 +3,15 @@
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
+use nook_protocol::board::Group;
 use nook_protocol::pull_request::{PullRequestState, PullRequestUnreachable};
 use nook_protocol::task::Task;
 use nook_protocol::task::TaskState;
 
 use crate::action::Action;
-use crate::app::{App, Bottom, Group, Layout, Link};
+use crate::app::{App, Bottom, Layout, Link};
 use crate::canvas::{Canvas, THIN};
-use crate::card::{PROJECT_NAME, Standing, age, steps, title};
+use crate::card::{PROJECT_NAME, age, standing, steps};
 use crate::details::{Details, Item, LOOK_AT, Looked, Pane, Status, TextState, Tone, fit_about};
 use crate::doc::{LineKind, Pager, Row as TextRow};
 use crate::keys::{Press, label, moving, with_find};
@@ -59,7 +60,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let details = app.details.as_mut()?;
     let overview = space.live.task(details.task)?;
     let frame = frame_in(screen, app.layout, &space.link)?;
-    let Standing { mark, hue, .. } = Standing::of(overview);
+    let (mark, hue) = standing(overview);
     let waiting = board.column(Group::NeedsYou);
     let card = Card {
         space: space.number,
@@ -241,7 +242,7 @@ fn large_buttons(
     all.extend(Action::waiting_merge(overview, false, keys));
     if talk::is_possible(overview) {
         // A conversation that is open comes before the actions, and a new one after them.
-        let (at, name) = if talk::is_open(overview) {
+        let (at, name) = if overview.has_open_talk() {
             (0, "Go on talking")
         } else {
             (all.len(), "Talk to the agent")
@@ -359,7 +360,7 @@ fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
         row.take_right(2);
     }
     if row.width > 2 {
-        let heading = format!("{}  {}", head.place, title(overview));
+        let heading = format!("{}  {}", head.place, overview.title());
         let heading = format!(" {} ", fit(&heading, usize::from(row.width) - 2));
         ui.canvas.put(row.x, row.y, &heading, theme.bold(head.hue));
     }

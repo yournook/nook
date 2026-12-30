@@ -147,10 +147,13 @@ pub(crate) fn draw(
 
     let verb = match &form.picker.listing {
         Some(Listing::Failed(_)) => Some("try again"),
-        _ => form.picker.chosen().map(|issue| match app.task_of(issue) {
-            Some(_) => "open its task",
-            None => "next",
-        }),
+        _ => form
+            .picker
+            .chosen()
+            .map(|issue| match app.spaces.shown().live.open_task_of(issue) {
+                Some(_) => "open its task",
+                None => "next",
+            }),
     };
     let next = verb.map(|verb| Button::new(KeyCode::Enter, "enter", verb).filled(Hue::Blue));
     let cancel = Button::new(KeyCode::Esc, "esc", "cancel");
@@ -230,7 +233,7 @@ fn list(
         };
         row_ground(&mut canvas, look, line, chosen);
         hits.push((line, Does::Pick(index)));
-        let task = app.task_of(&open.issue);
+        let task = app.spaces.shown().live.open_task_of(&open.issue);
         let style = |hue| {
             if chosen {
                 theme.bold(hue)
@@ -244,7 +247,7 @@ fn list(
         let title_room = right_at.saturating_sub(area.x + title_at + 1);
         let title = fit(&open.issue.title, usize::from(title_room));
         canvas.put(area.x + title_at, y, &title, style(hue));
-        let task = task.map_or(String::new(), |id| format!("task {id}"));
+        let task = task.map_or(String::new(), |task| format!("task {}", task.id));
         let label_room = RIGHT_WIDTH.saturating_sub(columns(&task) + 1);
         let labels = fit(&open.labels.join(" "), usize::from(label_room));
         if right_at > area.x + title_at {

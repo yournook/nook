@@ -8,7 +8,6 @@ use std::collections::BTreeMap;
 use nook_protocol::branch::BranchName;
 use nook_protocol::issue::{Issue, OpenIssue, OpenIssues};
 use nook_protocol::protocol::Request;
-use nook_protocol::task::{Task, TaskId};
 use nook_protocol::text::plain_line;
 
 use crate::app::{App, Bottom};
@@ -203,16 +202,6 @@ impl App {
         });
     }
 
-    /// The last task that was started from `issue` and is not closed.
-    pub(crate) fn task_of(&self, issue: &Issue) -> Option<TaskId> {
-        let from_it = |overview: &&Task| {
-            let its = overview.issue.as_ref();
-            its.is_some_and(|its| its.url == issue.url) && !overview.state.is_closed()
-        };
-        let tasks = self.spaces.shown().live.tasks().filter(from_it);
-        tasks.map(|overview| overview.id).max()
-    }
-
     /// Goes on with the chosen issue: to its text, or to the task that it has already. Returns whether the dialog is done.
     pub(crate) fn pick(&mut self, form: &mut Form) -> bool {
         form.error = None;
@@ -224,7 +213,8 @@ impl App {
         let Some(issue) = form.picker.chosen().cloned() else {
             return false;
         };
-        let Some(task) = self.task_of(&issue) else {
+        let live = &self.spaces.shown().live;
+        let Some(task) = live.open_task_of(&issue).map(|task| task.id) else {
             form.show_issue(issue);
             return false;
         };

@@ -17,7 +17,7 @@ use crate::github::GitHub;
 use crate::issue::answer::{head, named, read_head, read_named};
 use crate::issue::known::{IssueRef, KnownIssue, KnownIssueState, KnownIssues, NAMED};
 use crate::scheduler::request::last_task_of;
-use crate::task::{Task, TaskId, TaskState};
+use crate::task::{Task, TaskId};
 
 /// What is known of the issues that block others.
 pub(super) struct Blockers<'a> {
@@ -60,7 +60,7 @@ impl<'a> Blockers<'a> {
     ) -> Option<BlockerStatus> {
         let last = last_task_of(tasks, issue.number).filter(|_| issue.repository.is_none());
         let of_task = |task: &Task| BlockerStatus::Task { task: task.id };
-        if let Some(task) = last.filter(|task| !was_given_up(task)) {
+        if let Some(task) = last.filter(|task| !task.state.is_given_up()) {
             return Some(of_task(task));
         }
         let status = if self.known.is_open(issue, self.label) {
@@ -130,11 +130,6 @@ fn ask_for<'a>(
         }
     }
     asked
-}
-
-/// Whether somebody gave up `task`, so that it does not do what its issue asks for.
-fn was_given_up(task: &Task) -> bool {
-    matches!(task.state, TaskState::Cleaned | TaskState::Dropped)
 }
 
 /// What became of the issues `numbers` in the repository of `github`, which have no task. The

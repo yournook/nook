@@ -1,12 +1,13 @@
 use std::time::UNIX_EPOCH;
 
+use nook_protocol::board::Group;
 use nook_protocol::event::{Event, RecordedEvent, StateChanged};
 use nook_protocol::protocol::{Request, Response, Snapshot};
 use nook_protocol::pull_request::PullRequestCheckOutcome;
 use nook_protocol::task::{Task, TaskState};
 
 use crate::action::Action;
-use crate::app::{App, Bottom, Group, Update};
+use crate::app::{App, Bottom, Update};
 use crate::asker::{Ask, Want};
 use crate::fixtures::answers::Asked;
 use crate::fixtures::*;

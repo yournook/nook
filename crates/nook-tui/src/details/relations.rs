@@ -8,7 +8,7 @@ use nook_protocol::subscription::LiveTasks;
 use nook_protocol::task::{Task, TaskId};
 
 use super::{Details, Item, ItemId, Section, Show, Tone, section};
-use crate::card::{Standing, reason, title};
+use crate::card::{reason, standing};
 use crate::keys::name;
 use crate::motion::Mark;
 use crate::ui_settings::{KeyAction, Keys};
@@ -94,8 +94,8 @@ impl Details {
 /// Another task, with its number, its title, and its state. The color of its mark never says
 /// that this task needs the user. `key` opens it.
 fn related(other: &Task, now: Now<'_>, key: &str) -> Item {
-    let state = other.state.as_str().replace('_', " ");
-    let mark = match Standing::of(other).mark {
+    let state = other.state.words();
+    let mark = match standing(other).0 {
         // It says where the other task is, and nothing here goes on.
         Mark::Runs => Mark::Still("▸"),
         mark @ Mark::Still(_) => mark,
@@ -112,14 +112,14 @@ fn related(other: &Task, now: Now<'_>, key: &str) -> Item {
         format!("{state}: {}", reason(other, now))
     };
     let name = format!("task {}", other.id);
-    let text = format!("{}\n\n{why}\n\n{key} opens {name}.", title(other));
+    let text = format!("{}\n\n{why}\n\n{key} opens {name}.", other.title());
     Item {
         mark: Some((mark, tone)),
         right: state,
         title: name.clone(),
         ..Item::new(
             ItemId::Related(other.id),
-            format!("{name}  {}", title(other)),
+            format!("{name}  {}", other.title()),
             Show::Text(text),
         )
     }

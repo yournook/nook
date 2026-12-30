@@ -11,7 +11,6 @@ use crate::action::Action;
 use crate::app::App;
 use crate::by_hand;
 use crate::canvas::Canvas;
-use crate::card::title;
 use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::field::Field;
 use crate::form::{Form, Known, Purpose, Row, sentence};
@@ -722,8 +721,8 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         Purpose::Act(action, task) => (action, task),
     };
     let overview = app.spaces.shown().live.task(task);
-    let name = overview.map_or("", title);
-    says.before.push((fit(name, room), theme.bold(Hue::Text)));
+    let name = overview.map_or_else(String::new, Task::title);
+    says.before.push((fit(&name, room), theme.bold(Hue::Text)));
     says.before.push((String::new(), text));
     let drawn = |overview| Drawn {
         app,

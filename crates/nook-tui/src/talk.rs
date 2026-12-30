@@ -16,10 +16,9 @@ use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response, SessionOutput};
 use nook_protocol::task::{Task, TaskId, TaskState};
 use nook_protocol::terminal::TerminalSize;
-use nook_protocol::transition::Trigger;
 use nook_protocol::turn::Turn;
 
-use crate::action::{Action, allows};
+use crate::action::Action;
 use crate::app::{App, Bottom, Layout, Link, waits_for_you};
 use crate::asker::{Ask, Then};
 use crate::clipboard::FromAgent;
@@ -135,35 +134,14 @@ impl std::fmt::Debug for Talk {
     }
 }
 
-/// Whether the user can talk to the agent of the task now.
-pub(crate) fn is_open(overview: &Task) -> bool {
-    let state = overview.state;
-    let is_before = state.is_pending() || state == TaskState::Preparing;
-    overview.interactive && (is_before || state == TaskState::Running)
-}
-
-/// Whether the agent of the task runs and talks to the user.
-pub(crate) fn is_talking(overview: &Task) -> bool {
-    overview.interactive && overview.state == TaskState::Running
-}
-
-/// Whether the user can start a conversation about the task. One whose worktree was
-/// never ready has nothing to talk about.
-pub(crate) fn can_start(overview: &Task) -> bool {
-    let state = overview.state;
-    let is_bare =
-        state == TaskState::Error && overview.previous_state == Some(TaskState::Preparing);
-    allows(state, &[Trigger::Talk]) && !is_bare
-}
-
 /// Whether the task has an open conversation, or the user can start one.
 pub(crate) fn is_possible(overview: &Task) -> bool {
-    is_open(overview) || can_start(overview)
+    overview.has_open_talk() || overview.can_start_talk()
 }
 
 /// A small button that opens the conversation of the task or starts one.
 pub(crate) fn button(overview: &Task, keys: &Keys) -> Option<Button> {
-    let name = if is_open(overview) {
+    let name = if overview.has_open_talk() {
         "go on talking"
     } else {
         "talk"
@@ -446,9 +424,9 @@ impl App {
             return;
         };
         let (id, state) = (overview.id, overview.state);
-        if is_open(overview) {
+        if overview.has_open_talk() {
             self.open_talk(id);
-        } else if can_start(overview) {
+        } else if overview.can_start_talk() {
             self.start_talk(id);
         } else {
             let keys = &self.keys();
@@ -565,12 +543,12 @@ impl App {
     /// Whether the user marked the open conversation as decided.
     pub(crate) fn is_decided(&self, overview: &Task) -> bool {
         let session = (overview.id, overview.state_since);
-        is_talking(overview) && self.spaces.shown().decided.contains(&session)
+        overview.is_talking() && self.spaces.shown().decided.contains(&session)
     }
 
     fn set_decided(&mut self, task: TaskId, decided: bool) {
         let space = self.spaces.shown_mut();
-        let Some(overview) = space.live.task(task).filter(|it| is_talking(it)) else {
+        let Some(overview) = space.live.task(task).filter(|it| it.is_talking()) else {
             return;
         };
         let session = (task, overview.state_since);
@@ -814,7 +792,7 @@ impl App {
         let overview = space.live.task(talk.task);
         let opens = match (&mut talk.lost, &space.link) {
             (None, _) => talk.size.is_none(),
-            (Some(_), Link::Live) if !overview.is_some_and(is_open) => {
+            (Some(_), Link::Live) if !overview.is_some_and(Task::has_open_talk) => {
                 (talk.phase, talk.lost) = (Phase::Ended, None);
                 false
             }

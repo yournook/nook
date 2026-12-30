@@ -1,9 +1,10 @@
 //! The list of everything that can be done on the screen, with its keys.
 
+use nook_protocol::board::Group;
 use nook_protocol::task::Task;
 
 use crate::action::Action;
-use crate::app::{App, Group, Layout};
+use crate::app::{App, Layout};
 use crate::canvas::THIN;
 use crate::details::{Details, Pane};
 use crate::keys::{Press, has, label, pair};
@@ -11,7 +12,7 @@ use crate::lead_talk::{LeadTalk, Phase};
 use crate::no_resume;
 use crate::parts::control;
 use crate::prompt_form;
-use crate::talk::{END, is_open, place_among};
+use crate::talk::{END, place_among};
 use crate::terminal::Keyboard;
 use crate::text::fit;
 use crate::theme::Hue;
@@ -314,7 +315,7 @@ impl App {
     fn what_an_open_conversation_has(&self, overview: &Task) -> Vec<Entry> {
         let keys = &self.keys();
         match &self.talk {
-            None if is_open(overview) && !self.is_on_the_board() => {
+            None if overview.has_open_talk() && !self.is_on_the_board() => {
                 vec![acts(keys, KeyAction::Talk, "go on talking")]
             }
             Some(talk) if talk.is_open() => {

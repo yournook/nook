@@ -13,7 +13,7 @@ use nook_protocol::cause::CauseKind;
 use nook_protocol::config::Notify;
 use nook_protocol::task::{Task, TaskId, TaskState};
 
-use crate::card::{needs_you, reason, title};
+use crate::card::reason;
 use crate::clipboard::osc;
 use crate::space::{Space, Spaces};
 use crate::text::fit;
@@ -83,7 +83,7 @@ impl Notifier {
             .filter_map(|(number, id)| {
                 let space = spaces.iter().find(|space| space.number == number)?;
                 let overview = space.live.task(id)?;
-                (needs_you(overview)).then_some((space, overview))
+                (overview.needs_person()).then_some((space, overview))
             })
             .collect();
         let text = match waiting.as_slice() {
@@ -126,7 +126,7 @@ fn about(space: &Space, overview: &Task, clock: Now<'_>) -> String {
         "nook: {} · task {} {state} · {}",
         clean(&space.label, LABEL),
         overview.id,
-        clean(title(overview), TITLE),
+        clean(&overview.title(), TITLE),
     );
     if let Some(why) = why {
         text.push_str(" · ");

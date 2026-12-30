@@ -1,6 +1,8 @@
 use strum::VariantArray as _;
 
-use super::{Blocker, BlockerStatus, Holder, circle, describe, describe_stuck, holders};
+use super::{
+    Blocker, BlockerStatus, Holder, circle, describe, describe_stuck, holders, to_wait_for,
+};
 use crate::issue::known::IssueRef;
 use crate::task::samples::task;
 use crate::task::{Task, TaskId, TaskState};
@@ -142,4 +144,26 @@ fn a_circle_is_found_with_the_tasks_in_it() {
     assert_eq!(found(6, &ids([1, 3, 4, 5])), None);
     assert_eq!(found(1, &ids([5, 3])), Some(ids([1, 3, 2])));
     assert_eq!(found(5, &ids([4])), None);
+}
+
+#[test]
+fn a_task_can_wait_for_any_other_that_is_open_and_for_a_closed_one_only_if_it_does_already() {
+    let numbered = |id, state| Task {
+        id: TaskId::new(id).unwrap(),
+        ..task(state)
+    };
+    let tasks = [
+        numbered(1, TaskState::Passed),
+        numbered(2, TaskState::Dropped),
+        numbered(3, TaskState::Merged),
+        numbered(4, TaskState::Waiting),
+    ];
+    let offered = |id: Option<u64>, already: Vec<TaskId>| {
+        let id = id.and_then(TaskId::new);
+        let offered = to_wait_for(tasks.iter(), id, |id| already.contains(&id));
+        offered.map(|task| task.id).collect::<Vec<_>>()
+    };
+    assert_eq!(offered(None, ids([])), ids([1, 4]));
+    assert_eq!(offered(Some(4), ids([])), ids([1]));
+    assert_eq!(offered(Some(4), ids([2])), ids([1, 2]));
 }

@@ -3,6 +3,7 @@ use std::time::UNIX_EPOCH;
 
 use super::{LiveTasks, Slots};
 use crate::hold::Hold;
+use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::{Response, Snapshot, TaskNotClosed};
 use crate::stop::{Stop, StoppedBy};
 use crate::task::{NotClosed, Task, TaskId, TaskState, samples};
@@ -99,4 +100,28 @@ fn a_queued_task_has_what_holds_back_all_of_them_as_the_daemon_said_last() {
     assert_eq!(holds(Response::ProjectStop { stop: None }), Some(full));
     // The settings cannot be read, so nobody knows how many there are.
     assert_eq!(holds(slots(0, 3)), None);
+}
+
+#[test]
+fn the_task_of_an_issue_is_the_last_one_that_is_open() {
+    let of_issue = |id, state| Task {
+        id: TaskId::new(id).unwrap(),
+        issue: Some(sample_issue()),
+        ..samples::task(state)
+    };
+    let mut live = LiveTasks::default();
+    live.apply(Response::Snapshot(Snapshot {
+        seq: 1,
+        tasks: vec![
+            of_issue(1, TaskState::Failed),
+            of_issue(2, TaskState::Running),
+            of_issue(3, TaskState::Merged),
+            Task {
+                issue: None,
+                ..of_issue(4, TaskState::Running)
+            },
+        ],
+    }));
+    let found = live.open_task_of(&sample_issue()).map(|task| task.id);
+    assert_eq!(found, TaskId::new(2));
 }

@@ -141,7 +141,7 @@ fn a_task_whose_pull_request_was_closed_does_not_say_that_it_resumes_after_its_l
         stopped_at_limit: waits.stopped_at_limit,
         ..closed_task()
     };
-    assert!(crate::card::needs_you(&both));
+    assert!(both.needs_person());
     let mut board = app(Scheme::Plain, vec![both.clone()]);
     let board = text(&render(&mut board, 120, 34));
     let details = text(&render(

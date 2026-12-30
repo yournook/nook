@@ -10,9 +10,8 @@ use nook_protocol::hold;
 use nook_protocol::note::NOTE_LEFT;
 use nook_protocol::pull_request::{Readiness, YOU_DECIDE};
 use nook_protocol::queue::Turn;
-use nook_protocol::task::{Task, TaskState};
+use nook_protocol::task::{Sign, Task, TaskState};
 
-use crate::app::Group;
 use crate::by_hand;
 use crate::canvas::{THICK, THIN};
 use crate::motion::Mark;
@@ -33,143 +32,51 @@ pub(crate) const CARD_HEIGHT: u16 = 4;
 /// The narrowest card that shows how far its task is.
 const WIDTH_FOR_STEPS: u16 = 27;
 
-/// What the state of a task means on every screen.
-pub(crate) struct Standing {
-    /// Where the task is on the board, or `None` for one that is not there. A task that
-    /// passed needs the user as long as its pull request does or a task that it started
-    /// from has other changes now, one that runs as long as
-    /// its agent waits for them, and one that waits as long as it is behind a task that was
-    /// dropped or cleaned, or as long as the changes that it needs conflict. One that failed
-    /// does not, as long as Nook is to start it again by itself.
-    pub(crate) group: Option<Group>,
-    /// The three states of a task that works share one, and its card says which of them it
-    /// is. Color is never the only difference.
-    pub(crate) mark: Mark,
-    /// The color of the state, or of a conversation in which it is not the user's turn.
-    pub(crate) hue: Hue,
-    /// How far the agent, the gates, and the user are.
-    steps: [Mark; 3],
+/// How `sign` is drawn. Color is never the only difference.
+pub(crate) fn mark(sign: Sign) -> Mark {
+    Mark::Still(match sign {
+        Sign::Runs => return Mark::Runs,
+        Sign::Open => "·",
+        Sign::Good => "✓",
+        Sign::Bad => "✗",
+        Sign::Broken => "!",
+        Sign::Asks => "?",
+        Sign::Without => "-",
+    })
 }
 
-impl Standing {
-    pub(crate) fn of(overview: &Task) -> Self {
-        use Hue::{Blue, Cyan, Dim, Green, Mauve, Red, Yellow};
-        // The issue of the task says it by the same rule.
-        let needs_person = overview.needs_person();
-        let group = match overview.state {
-            _ if needs_person => Some(Group::NeedsYou),
-            TaskState::Waiting | TaskState::Queued => Some(Group::Queued),
-            TaskState::Preparing | TaskState::Running | TaskState::Verifying => {
-                Some(Group::Working)
-            }
-            TaskState::NeedsReview | TaskState::Failed | TaskState::Error | TaskState::Passed => {
-                Some(Group::Ready)
-            }
-            TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => None,
-        };
-        let before = overview.previous_state;
-        let reviewed = before == Some(TaskState::NeedsReview);
-        // What the user approved can have failed its gates.
-        let gates = match overview.checks_passed {
-            Some(true) => "✓",
-            Some(false) => "✗",
-            None => "-",
-        };
-        let approved = if reviewed { "✓" } else { "-" };
-        // `▸` is what Nook runs now.
-        let (mark, hue, steps) = match overview.state {
-            // It would wait forever.
-            TaskState::Waiting | TaskState::Queued if needs_person => {
-                ("?", Yellow, ["·", "·", "?"])
-            }
-            TaskState::Waiting | TaskState::Queued => ("·", Dim, ["·", "·", "·"]),
-            TaskState::Running if needs_person => ("?", Yellow, ["?", "·", "·"]),
-            TaskState::Running if overview.interactive => ("▸", Mauve, ["▸", "·", "·"]),
-            TaskState::Preparing | TaskState::Running => ("▸", Blue, ["▸", "·", "·"]),
-            // Nook runs nothing for it now.
-            TaskState::Verifying if overview.waiting_check.is_some() => {
-                ("·", Cyan, ["✓", "·", "·"])
-            }
-            TaskState::Verifying => ("▸", Cyan, ["✓", "▸", "·"]),
-            TaskState::NeedsReview => ("?", Yellow, ["✓", gates, "?"]),
-            TaskState::Failed => {
-                // If its conversation could not go on, it is as far as it was before the resume.
-                let resumed = overview.before_resume.as_ref();
-                let steps = match overview.verdict_state() {
-                    _ if overview.rejection().is_some() => ["✓", gates, "✗"],
-                    TaskState::Passed | TaskState::NeedsReview => ["✓", gates, "?"],
-                    TaskState::Error => in_error(resumed.and_then(|it| it.previous_state)),
-                    TaskState::Dropped => ["·", "·", "·"],
-                    _ => ["✓", "✗", "?"],
-                };
-                ("✗", Red, steps)
-            }
-            TaskState::Error => ("!", Red, in_error(before)),
-            TaskState::Passed if needs_person => ("?", Yellow, ["✓", gates, approved]),
-            TaskState::Passed => ("✓", Green, ["✓", gates, approved]),
-            TaskState::Merged => ("✓", Mauve, ["✓", gates, approved]),
-            TaskState::Cleaned | TaskState::Dropped => ("-", Dim, ["·", "·", "·"]),
-        };
-        // Nook goes on with it by itself, so nobody has to do anything.
-        let (group, steps) = match overview.next_start() {
-            Some(_) => (
-                Some(Group::Queued),
-                steps.map(|it| if it == "?" { "·" } else { it }),
-            ),
-            None => (group, steps),
-        };
-        let mark_of = |symbol| match symbol {
-            "▸" => Mark::Runs,
-            symbol => Mark::Still(symbol),
-        };
-        Self {
-            group,
-            mark: mark_of(mark),
-            hue,
-            steps: steps.map(mark_of),
-        }
-    }
-}
-
-/// The steps of a task that ended in an error in the state `before`.
-fn in_error(before: Option<TaskState>) -> [&'static str; 3] {
-    if before == Some(TaskState::Verifying) {
-        ["✓", "!", "?"]
-    } else {
-        ["!", "·", "?"]
-    }
-}
-
-pub(crate) fn needs_you(overview: &Task) -> bool {
-    Standing::of(overview).group == Some(Group::NeedsYou)
-}
-
-/// Whether the verdict of the task is Passed, and its pull request needs the user.
-pub(crate) fn waits_on_pull_request(overview: &Task) -> bool {
-    overview.state == TaskState::Passed && needs_you(overview)
+/// The mark of a task as a whole, and its color. The three states of a task that works share one
+/// mark, and its card says which of them it is. A conversation in which it is not the user's turn
+/// has a color of its own.
+pub(crate) fn standing(overview: &Task) -> (Mark, Hue) {
+    let sign = overview.progress().task;
+    let hue = match overview.state {
+        _ if sign == Sign::Asks => Hue::Yellow,
+        TaskState::Running if overview.interactive => Hue::Mauve,
+        TaskState::Preparing | TaskState::Running => Hue::Blue,
+        TaskState::Verifying => Hue::Cyan,
+        TaskState::Failed | TaskState::Error => Hue::Red,
+        TaskState::Passed => Hue::Green,
+        TaskState::Merged => Hue::Mauve,
+        _ => Hue::Dim,
+    };
+    (mark(sign), hue)
 }
 
 /// The styles of the title and the reason of a task, on a card and in the list.
 pub(crate) fn text_styles(theme: Theme, overview: &Task, chosen: bool) -> [Style; 2] {
-    let standing = Standing::of(overview);
-    let needs_you = standing.group == Some(Group::NeedsYou);
+    let needs_you = overview.needs_person();
     let title = if chosen || needs_you {
         theme.bold(Hue::Text)
     } else {
         theme.fg(Hue::Text)
     };
-    let reason = if needs_you { standing.hue } else { Hue::Dim };
+    let reason = if needs_you {
+        standing(overview).1
+    } else {
+        Hue::Dim
+    };
     [title, theme.fg(reason)]
-}
-
-/// The first line of the prompt that is not empty, or the branch if there is
-/// none. It is raw text, which has to be escaped before it is drawn.
-pub(crate) fn title(overview: &Task) -> &str {
-    overview
-        .prompt
-        .as_deref()
-        .and_then(|prompt| prompt.lines().map(str::trim).find(|line| !line.is_empty()))
-        .unwrap_or(&overview.branch)
 }
 
 /// What the task is doing, or why it is where it is, as of `now`.
@@ -399,11 +306,11 @@ pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Sty
         Readiness::Open(_) => (step(Mark::Still("·"), "PR").0, theme.fg(Hue::Yellow)),
         Readiness::NotPushed => step(Mark::Still("·"), "PR"),
     };
-    let [agent, gates, you] = Standing::of(overview).steps;
+    let progress = overview.progress();
     [
-        step(agent, "agent"),
-        step(gates, "gates"),
-        step(you, "you"),
+        step(mark(progress.agent), "agent"),
+        step(mark(progress.gates), "gates"),
+        step(mark(progress.person), "you"),
         pull_request,
     ]
 }
@@ -462,7 +369,7 @@ pub(crate) fn draw(
     }
     let theme = ui.theme();
     let dim = theme.fg(Hue::Dim);
-    let Standing { mark, hue, .. } = Standing::of(overview);
+    let (mark, hue) = standing(overview);
     let (border, line) = match overview.state {
         _ if chosen => (&THICK, theme.edge(hue)),
         TaskState::Failed | TaskState::Error => (&THIN, theme.fg(hue)),
@@ -531,7 +438,7 @@ pub(crate) fn draw(
     let has_steps = is_wide && notes.as_ref().is_none_or(has_both);
     let number = number.filter(|_| has_steps);
     let [title_style, reason_style] = text_styles(theme, overview, chosen);
-    ui.put(inside.row(1), title(overview), title_style);
+    ui.put(inside.row(1), &overview.title(), title_style);
     let reason = fit_reason(overview, now, inside.width.into(), number.is_none());
     ui.put(inside.row(2), &reason, reason_style);
 

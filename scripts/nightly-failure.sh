@@ -35,11 +35,18 @@ failed_tests() {
         -e 's/^FAILED +[0-9.]+s +([a-z0-9-]+)$/e2e.sh \1/p' | sort -u
 }
 
+# A log has colors. Newer versions of `gh` print them only with this option, and older ones do not
+# know it. Without a log, the issue still names the job.
+log() {
+    gh api --allow-escape-sequences "$api/actions/jobs/$1/logs" </dev/null ||
+        gh api "$api/actions/jobs/$1/logs" </dev/null || true
+}
+
 body="$(
     echo "The run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$1 of \`$GITHUB_SHA\` failed."
     while IFS=$'\t' read -r id job; do
         printf '\n- %s\n' "$job"
-        gh api "$api/actions/jobs/$id/logs" </dev/null | failed_tests | sed 's/.*/  - `&`/'
+        log "$id" | failed_tests | sed 's/.*/  - `&`/'
     done <<< "$jobs"
 )"
 

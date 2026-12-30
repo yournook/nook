@@ -254,30 +254,28 @@ async fn what_is_turned_off_between_the_list_and_its_tasks_is_not_added() {
 
 /// docs/lead.md#what-it-may-do-without-being-asked
 #[tokio::test]
-async fn what_nook_has_promised_to_add_stays_when_nothing_is_changed_and_goes_when_it_is_turned_off()
- {
-    for is_off in [false, true] {
+async fn what_nook_has_promised_to_add_stays_only_if_the_person_changes_nothing() {
+    use FromIssues::{Add, Off, Suggest};
+    for (settings, stays) in [
+        (&[Add][..], true),
+        (&[Off], false),
+        (&[Suggest, Add], false),
+    ] {
         let (it, _github, run) = adding(&TWO).await;
         is_near(&it, true);
         let list = asked("call-1", &[task(3, &[]), task(4, &[])], &[]);
         suggests(&it, &run, list).await.unwrap();
-        lets(
-            &it,
-            if is_off {
-                FromIssues::Off
-            } else {
-                FromIssues::Add
-            },
-        )
-        .await;
+        for &setting in settings {
+            lets(&it, setting).await;
+        }
         looks(&it).await;
         let file = it.app.nook.lead_suggestions(&it.lead, 1);
         let lists: Vec<Suggestion> = plan::read(&file).unwrap();
-        assert_eq!(lists[0].to_add.is_empty(), is_off);
+        assert_eq!(!lists[0].to_add.is_empty(), stays, "{settings:?}");
         is_near(&it, false);
         looks(&it).await;
-        let expected: &[u64] = if is_off { &[] } else { &[3, 4] };
-        assert_eq!(made(&it), expected);
+        let expected: &[u64] = if stays { &[3, 4] } else { &[] };
+        assert_eq!(made(&it), expected, "{settings:?}");
     }
 }
 

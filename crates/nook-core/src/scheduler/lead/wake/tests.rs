@@ -73,10 +73,11 @@ pub(in crate::scheduler::lead) async fn wakes(it: &Talks) -> Run {
 
 /// One look of the daemon that starts no program.
 pub(in crate::scheduler::lead) async fn wakes_nobody(it: &Talks) {
-    let runs = it.runs();
+    let (runs, has_program) = (it.runs(), it.seat().program().is_some());
     assert!(!looks(it).await);
-    // Whoever starts one has the lead for itself until it runs.
+    // Whoever starts one has the lead for itself until it runs. Its script may not have begun then.
     nobody_has(it).await;
+    assert_eq!(it.seat().program().is_some(), has_program);
     assert_eq!(it.runs(), runs);
 }
 

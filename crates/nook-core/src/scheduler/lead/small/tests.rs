@@ -674,6 +674,18 @@ async fn the_lead_of_a_group_deals_with_the_tasks_of_each_project() {
         text: None,
     };
     deals.asks(&deals.run.secret(), asked).await.unwrap();
+    // The lead of the project has its own conversation, in which that belongs.
+    let theirs = LeadActed {
+        by: ByLead {
+            lead: LeadKey::Project(app()),
+            conversation: 1,
+            ..crate::lead::event::samples::sample_by_lead()
+        },
+        seen: deals.store().history(id(1)).unwrap().as_of,
+        ..crate::lead::event::samples::sample_acted(None, 1)
+    };
+    let records = deals.store().record_by_lead(id(1), &theirs, || Ok(()));
+    records.unwrap();
     assert_eq!(
         deals.says().await,
         ["left task 1 of app to you: the network is away"]

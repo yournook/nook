@@ -19,6 +19,8 @@ For a project of your own, read [The first task in your own project](first-task.
 
 4. In your clone, run `nook init`. It keeps the `nook.toml` that is there.
 
+The [nook.toml](../nook.toml) also turns on [one automatic retry](resume.md#automatic-retries), the [removal of the build output](security-model.md#what-nook-protects) of tasks that nobody uses, and the [tasks from the label `nook`](terminal-ui/issues.md#tasks-from-a-label), whose [state Nook writes into the issue](terminal-ui/issues.md#the-state-of-a-task-on-its-issue). A task needs about 10 GB while it builds, and 3 of them run at once. So ask for more free space than the default before a task starts, with `min_free_disk = "12GB"` in your own `~/.nook/nook.toml`.
+
 The daemon reads your login shell when it starts. If you change your `PATH` or your Rust toolchain, run `nook daemon stop`. The next command starts the daemon again. Do the same before you install another build from `main`: between two releases, the database and the protocol can change [without a new version](releases.md#raise-the-versions-of-the-formats), so an old daemon would not notice that it is out of date.
 
 ## Run a task

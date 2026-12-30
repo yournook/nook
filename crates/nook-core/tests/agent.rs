@@ -746,6 +746,7 @@ async fn run_with_transcripts(
                 let message = Message {
                     session: None,
                     transcript: transcript.map(Path::to_owned),
+                    text: None,
                     said: Said::Started,
                 };
                 hooks.hear(&secret, message).unwrap();

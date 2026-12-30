@@ -846,6 +846,29 @@ pub enum Request {
         #[serde(flatten)]
         plan: AskedPlan,
     },
+    /// Asks for the open issues that a lead may read. Only the lead sends this, as
+    /// [`Request::AddLeadTask`]. It answers [`Response::LeadAnswered`].
+    ReadLeadIssues {
+        /// As in [`Request::HearAgent`].
+        secret: String,
+        #[serde(flatten)]
+        issues: AskedIssues,
+    },
+    /// Keeps a list of tasks that a lead suggests from issues, if nothing is wrong in it. No task is
+    /// made before the person types its number. Only the lead sends this, as [`Request::AddLeadTask`].
+    /// It answers [`Response::LeadAnswered`].
+    SuggestLeadTasks {
+        /// As in [`Request::HearAgent`].
+        secret: String,
+        #[serde(flatten)]
+        list: AskedSuggestion,
+    },
+    /// Asks for the tasks that a lead suggests from issues and that the person can still choose, with the
+    /// whole text of each issue and each prompt. It answers [`Response::LeadAnswered`].
+    ShowLeadSuggestions {
+        #[serde(flatten)]
+        lead: LeadKey,
+    },
     /// Asks for a plan that a lead has drafted. It answers [`Response::LeadPlan`].
     ShowLeadPlan {
         #[serde(flatten)]
@@ -899,8 +922,9 @@ impl Request {
     /// is refused at once instead of after GitHub was asked. `Attach` is for a person too,
     /// because a client that is attached can type.
     ///
-    /// `AddLeadTask` and `DraftLeadPlan` are the only exceptions. They have the secret of a lead, which
-    /// decides about them. To agree to a plan is for a person, as everything else.
+    /// `AddLeadTask`, `DraftLeadPlan`, and `SuggestLeadTasks` are the only exceptions. They have the
+    /// secret of a lead, which decides about them. To agree to a plan is for a person, as everything
+    /// else.
     ///
     /// `ProposeProject` is such a plan. `FindRepositories` only reads, but it is for a person
     /// too: it reads up to thousands of folders of the home directory, and what it finds is
@@ -939,6 +963,8 @@ impl Request {
                 | Self::HearAgent { .. }
                 | Self::AddLeadTask { .. }
                 | Self::DraftLeadPlan { .. }
+                | Self::ReadLeadIssues { .. }
+                | Self::SuggestLeadTasks { .. }
         )
     }
 }
@@ -1199,6 +1225,12 @@ pub enum Response {
     /// The answer to [`Request::DraftLeadPlan`], [`Request::ShowLeadPlan`], and
     /// [`Request::TurnDownLeadPlan`].
     LeadPlan(LeadPlan),
+    /// The answer to [`Request::ReadLeadIssues`], [`Request::SuggestLeadTasks`], and
+    /// [`Request::ShowLeadSuggestions`].
+    LeadAnswered {
+        /// What the lead reads, or the person. It can have any characters in it.
+        text: String,
+    },
     /// The answer to [`Request::ListLeadTasks`].
     LeadTasks {
         /// The tasks as they are now, the first one first.

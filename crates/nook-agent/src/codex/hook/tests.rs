@@ -138,6 +138,7 @@ fn each_event_says_which_conversation_and_which_operation_it_is_about() {
         let message = Message {
             session: Some("s".to_owned()),
             transcript: Some("/t/s.jsonl".into()),
+            text: None,
             said,
         };
         assert_eq!(read_with(&json!({ "hook_event_name": event })), Ok(message));

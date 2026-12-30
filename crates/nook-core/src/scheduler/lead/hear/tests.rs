@@ -7,7 +7,7 @@ use std::time::Duration;
 use tokio::join;
 
 use super::super::fixture::{ENDS, TOML, Talks};
-use super::{Instant, STILL_BUSY, STILL_WORKED, SoFar};
+use super::{Choice, Instant, STILL_BUSY, STILL_WORKED, SoFar};
 use crate::operation::{Answer, Message, Operation, Said};
 use crate::protocol::Response;
 use crate::scheduler::fixture::until;
@@ -308,6 +308,7 @@ async fn only_the_program_that_runs_is_heard() {
     let message = Message {
         session: None,
         transcript: None,
+        text: None,
         said: Said::Started,
     };
     let heard = it.app.scheduler.hear("wrong".to_owned(), message).await;
@@ -405,7 +406,7 @@ async fn while_the_last_copy_is_brought_up_to_date_only_that_one_can_be_old() {
     let tells = it.app.scheduler.blocking(move |this| {
         let so_far = SoFar::default();
         let until = Instant::now() + Duration::from_secs(1000);
-        this.before_message(&lead, &program, false, until, &so_far);
+        this.before_message(&lead, &program, (false, &Choice::Nothing), until, &so_far);
         so_far.into_inner().unwrap().unwrap()
     });
     let told = tells.await;

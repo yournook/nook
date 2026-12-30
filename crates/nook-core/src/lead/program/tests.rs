@@ -468,6 +468,7 @@ fn what_its_hook_says_of_the_conversation_is_kept() {
     let said = |session: Option<&str>, transcript: Option<&str>| Message {
         session: session.map(str::to_owned),
         transcript: transcript.map(PathBuf::from),
+        text: None,
         said: Said::Started,
     };
     let kept = |it: &Played| {
@@ -592,6 +593,24 @@ fn its_end_is_decided_once_and_then_its_hook_has_no_say() {
     let it = Played::new("secret");
     assert_eq!(it.program.close(), None, "it has ended by itself");
     ended(&it);
+}
+
+/// A line that was typed before can be about something else than what the person sees now.
+#[test]
+fn what_was_typed_before_the_end_of_a_turn_is_not_sure_after_it() {
+    for (said, is_sure) in [
+        (ENDS, false),
+        (Said::Interrupted, false),
+        (Said::Started, false),
+        (Said::Prompted, true),
+        (Said::Notifies { needs_answer: true }, true),
+    ] {
+        let it = Played::new("secret");
+        let watch = &it.program.terminal.watch;
+        watch.in_session(|session, now| session.typed(b"1\r", now));
+        it.hears(said.clone()).unwrap();
+        assert_eq!(it.program.take_line().unwrap().is_sure, is_sure, "{said:?}");
+    }
 }
 
 #[tokio::test]

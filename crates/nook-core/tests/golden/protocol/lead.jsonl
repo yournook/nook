@@ -7,6 +7,7 @@
   "message": {
     "session": "caca5620",
     "transcript": "/u/caca5620.jsonl",
+    "text": "1 3",
     "said": "prompted"
   }
 }
@@ -48,6 +49,83 @@
   "toml": "[[task]]\nname = \"table\"\ntitle = \"Add a table\"\nprompt = \"Add it.\"\n"
 }
 {
+  "type": "read_lead_issues",
+  "secret": "5ec7e7"
+}
+{
+  "type": "read_lead_issues",
+  "secret": "5ec7e7",
+  "project_name": "app",
+  "after": 52
+}
+{
+  "type": "suggest_lead_tasks",
+  "secret": "5ec7e7",
+  "call": "toolu_01C",
+  "tasks": [
+    {
+      "issue": 52,
+      "title": "Retry failed uploads",
+      "prompt": "Try each upload three times.",
+      "goal": "No upload is lost.",
+      "done_when": "A test shows it.",
+      "reason": "Nothing blocks it."
+    },
+    {
+      "issue": 54,
+      "title": "Retry failed uploads",
+      "prompt": "Try each upload three times.",
+      "goal": "No upload is lost.",
+      "done_when": "A test shows it.",
+      "reason": "Nothing blocks it.",
+      "after": [
+        52
+      ],
+      "priority": "urgent"
+    }
+  ],
+  "left_out": [
+    {
+      "issue": 53,
+      "reason": "it does not say when it is done"
+    }
+  ]
+}
+{
+  "type": "suggest_lead_tasks",
+  "secret": "5ec7e7",
+  "call": "toolu_01C",
+  "project_name": "app",
+  "tasks": [
+    {
+      "issue": 52,
+      "title": "Retry failed uploads",
+      "prompt": "Try each upload three times.",
+      "goal": "No upload is lost.",
+      "done_when": "A test shows it.",
+      "reason": "Nothing blocks it."
+    },
+    {
+      "issue": 54,
+      "title": "Retry failed uploads",
+      "prompt": "Try each upload three times.",
+      "goal": "No upload is lost.",
+      "done_when": "A test shows it.",
+      "reason": "Nothing blocks it.",
+      "after": [
+        52
+      ],
+      "priority": "urgent"
+    }
+  ],
+  "left_out": [
+    {
+      "issue": 53,
+      "reason": "it does not say when it is done"
+    }
+  ]
+}
+{
   "type": "clear_lead",
   "project": "app"
 }
@@ -72,6 +150,10 @@
   "type": "list_lead_tasks",
   "project": "app",
   "conversation": 2
+}
+{
+  "type": "show_lead_suggestions",
+  "project": "app"
 }
 {
   "type": "show_lead_plan",
@@ -135,6 +217,10 @@
   "type": "list_lead_tasks",
   "group": "shop-1",
   "conversation": 2
+}
+{
+  "type": "show_lead_suggestions",
+  "group": "shop-1"
 }
 {
   "type": "show_lead_plan",
@@ -788,6 +874,10 @@
 {
   "type": "prompt_answered",
   "text": "You are the lead of the project \"app\"."
+}
+{
+  "type": "lead_answered",
+  "text": "The list is kept."
 }
 {
   "type": "lead_plan",

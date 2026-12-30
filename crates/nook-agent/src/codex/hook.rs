@@ -13,8 +13,8 @@ use sha2::{Digest as _, Sha256};
 
 use super::{Codex, args};
 use crate::operation::{
-    MARGIN, PROMPT_LIMIT, end_hook_command, hook_command, path_in, prompt_hook_command,
-    tell_by_code, tell_with_message, text_of, unknown,
+    MARGIN, PROMPT_LIMIT, beginning_of, end_hook_command, hook_command, path_in,
+    prompt_hook_command, tell_by_code, tell_with_message, text_of, unknown,
 };
 use crate::options::take;
 use crate::{Hook, Message, Operation, Said, StartContext};
@@ -259,7 +259,11 @@ struct Input {
 enum HookEvent {
     SessionStart,
     /// The agent gets the message once the hook has ended.
-    UserPromptSubmit,
+    UserPromptSubmit {
+        /// The message. What is no text counts as missing.
+        #[serde(default)]
+        prompt: Value,
+    },
     PreToolUse(Call),
     /// The turn is over.
     Stop,
@@ -282,15 +286,19 @@ fn read(input: &[u8]) -> Result<Message, String> {
         .map_err(|error| format!("what Codex sent has an unknown form: {error}"))?;
     // Nobody has seen which conversation such an agent names, and it is not the one of the task.
     let is_main = input.agent_id.is_none();
+    let mut text = None;
     let said = match input.event {
         HookEvent::SessionStart => Said::Started,
         // What such an agent is told is no message of the person, and its end not that of the turn.
-        HookEvent::UserPromptSubmit | HookEvent::Stop | HookEvent::Interrupt if !is_main => {
+        HookEvent::UserPromptSubmit { .. } | HookEvent::Stop | HookEvent::Interrupt if !is_main => {
             Said::Notifies {
                 needs_answer: false,
             }
         }
-        HookEvent::UserPromptSubmit => Said::Prompted,
+        HookEvent::UserPromptSubmit { prompt } => {
+            text = beginning_of(&prompt);
+            Said::Prompted
+        }
         HookEvent::Stop => Said::Ends { last_message: None },
         HookEvent::Interrupt => Said::Interrupted,
         HookEvent::PreToolUse(call) => Said::Asks {
@@ -301,6 +309,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
     Ok(Message {
         session: input.session_id.filter(|_| is_main),
         transcript: input.transcript_path.filter(|_| is_main),
+        text,
         said,
     })
 }

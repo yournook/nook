@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 
 use anyhow::{Context, bail};
 use clap::{Args, Subcommand};
-use nook_client::text::one_line;
+use nook_client::text::{everything, one_line};
 use nook_client::{self as client, Address, Attempt, Connection, unexpected};
 use nook_core::project::group::ProjectGroup;
 use nook_core::protocol::{
@@ -84,6 +84,10 @@ pub enum LeadCommand {
         #[arg(long)]
         conversation: Option<u32>,
     },
+    /// Show the tasks that the lead suggests from issues, with the whole text of each issue and prompt.
+    ///
+    /// These are the ones that you can choose now, by typing their numbers to the lead.
+    Suggestions,
     /// Show how the leads of all projects and groups stand, or only that of `--group`.
     Status {
         /// Print one JSON object.
@@ -110,6 +114,7 @@ pub fn run(daemon: &Address, args: &LeadArgs) -> anyhow::Result<()> {
             number,
             conversation,
         }) => plan::run(open()?, *conversation, *number),
+        Some(LeadCommand::Suggestions) => suggestions(open()?),
         Some(LeadCommand::Status { json }) => {
             let leads = match group {
                 Some(_) => vec![open()?.status()?],
@@ -274,6 +279,18 @@ fn list(mut whose: Whose) -> anyhow::Result<()> {
         bail!("{error}");
     }
     terminal::print(&whose.shown().conversations(&status))
+}
+
+fn suggestions(mut whose: Whose) -> anyhow::Result<()> {
+    let lead = whose.lead.clone();
+    match whose
+        .connection
+        .request(&Request::ShowLeadSuggestions { lead })?
+    {
+        // Nook wrote only a part of it.
+        Response::LeadAnswered { text } => terminal::print(&(everything(&text) + "\n")),
+        other => Err(unexpected(other)),
+    }
 }
 
 /// What a person reads about a lead.

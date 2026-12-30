@@ -1,4 +1,5 @@
-use nook_core::protocol::{LeadTask, PlanState};
+use nook_core::protocol::{LeadTask, LeftIssue, PlanState, SuggestedTask};
+use nook_core::queue::Priority;
 use nook_core::task::{TaskId, TaskState};
 
 use super::*;
@@ -82,7 +83,7 @@ fn a_client_gets_the_version_that_it_asks_for_if_this_one_knows_it() {
 }
 
 #[test]
-fn there_are_two_tools_and_each_takes_only_what_it_names() {
+fn there_are_four_tools_and_each_takes_only_what_it_names() {
     let answer = says(r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
     let tools = answer["result"]["tools"].as_array().unwrap();
     let takes = |tool: &Value| {
@@ -99,8 +100,131 @@ fn there_are_two_tools_and_each_takes_only_what_it_names() {
             ["title", "prompt"]
         ]),
         json!(["draft_plan", ["plan", "project"], ["plan"]]),
+        json!(["read_issues", ["after", "project"], null]),
+        json!([
+            "suggest_tasks",
+            ["left_out", "project", "tasks"],
+            ["tasks", "left_out"]
+        ]),
     ];
     assert_eq!(tools.iter().map(takes).collect::<Vec<_>>(), expected);
+}
+
+/// The lead of a group learns only from this that it has to say which project it means.
+#[test]
+fn each_tool_says_that_the_lead_of_a_group_names_the_project() {
+    let answer = says(r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
+    for tool in answer["result"]["tools"].as_array().unwrap() {
+        let project = &tool["inputSchema"]["properties"]["project"];
+        assert_eq!(project["type"], "string", "{tool}");
+        let says = project["description"].as_str().unwrap();
+        assert!(says.contains("the lead of a group"), "{tool}");
+    }
+}
+
+/// The arguments that have everything the schema of `suggest_tasks` names.
+fn suggestion() -> Value {
+    json!({
+        "project": "app",
+        "tasks": [{
+            "issue": 52, "title": "T", "prompt": "P", "goal": "G", "done_when": "D",
+            "reason": "R", "after": [51], "priority": "urgent",
+        }],
+        "left_out": [{"issue": 53, "reason": "it is not clear"}],
+    })
+}
+
+#[test]
+fn the_tools_for_issues_ask_for_what_their_schemas_name_and_say_what_the_daemon_answers() {
+    let schema = issues::suggest_tasks()["inputSchema"]["properties"].take();
+    for (list, entry) in [("tasks", 0), ("left_out", 0)] {
+        let named = schema[list]["items"]["properties"].as_object().unwrap();
+        let given = suggestion()[list][entry].as_object().unwrap().clone();
+        assert!(named.keys().eq(given.keys()), "{list}");
+        assert_eq!(schema[list]["items"]["additionalProperties"], json!(false));
+    }
+    let call = |name: &str, arguments: Value| {
+        let meta = json!({"claudecode/toolUseId": "toolu_03"});
+        calls(&json!({"name": name, "arguments": arguments, "_meta": meta}))
+    };
+    let lines = [
+        call("suggest_tasks", suggestion()),
+        call("read_issues", json!({"project": "app", "after": 52})),
+        call("read_issues", json!({})),
+        call("read_issues", json!(null)),
+    ];
+    let lines: Vec<_> = lines.iter().map(String::as_str).collect();
+    let (answers, asked) = talk(&lines, &Ok(Done::Answered("Two\nlines".to_owned())));
+    let reads = |project_name: Option<&str>, after| {
+        Asked::Issues(AskedIssues {
+            project_name: project_name.map(str::to_owned),
+            after,
+        })
+    };
+    let suggests = Asked::Suggest(AskedSuggestion {
+        call: "toolu_03".to_owned(),
+        project_name: Some("app".to_owned()),
+        tasks: vec![SuggestedTask {
+            issue: 52,
+            title: "T".to_owned(),
+            prompt: "P".to_owned(),
+            goal: "G".to_owned(),
+            done_when: "D".to_owned(),
+            reason: "R".to_owned(),
+            after: vec![51],
+            priority: Priority::Urgent,
+        }],
+        left_out: vec![LeftIssue {
+            issue: 53,
+            reason: "it is not clear".to_owned(),
+        }],
+    });
+    let expected = [
+        suggests,
+        reads(Some("app"), Some(52)),
+        reads(None, None),
+        reads(None, None),
+    ];
+    assert_eq!(asked, expected);
+    for answer in answers {
+        let content = json!([{"type": "text", "text": "Two\nlines"}]);
+        assert_eq!(
+            answer["result"],
+            json!({"content": content, "isError": false})
+        );
+    }
+
+    let mut without = suggestion();
+    without["tasks"][0].as_object_mut().unwrap().remove("goal");
+    let mut unknown = suggestion();
+    unknown["left_out"][0]["why"] = json!("x");
+    for (name, arguments, why) in [
+        (
+            "suggest_tasks",
+            without,
+            "No list was kept: missing field `goal`",
+        ),
+        (
+            "suggest_tasks",
+            unknown,
+            "No list was kept: unknown field `why`",
+        ),
+        (
+            "suggest_tasks",
+            json!({"tasks": []}),
+            "No list was kept: missing field `left_out`",
+        ),
+        (
+            "read_issues",
+            json!({"all": true}),
+            "You get no issues: unknown field `all`",
+        ),
+    ] {
+        let answer = says(&call(name, arguments));
+        assert_eq!(answer["result"]["isError"], json!(true));
+        let text = answer["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.starts_with(why), "{text}");
+    }
 }
 
 #[test]
@@ -235,7 +359,7 @@ fn a_call_without_an_id_that_can_be_one_gets_a_new_one() {
     let tasks: Vec<_> = { asked.iter() }
         .map(|it| match it {
             Asked::Task(task) => task,
-            Asked::Plan(plan) => panic!("nobody asked for {plan:?}"),
+            other => panic!("nobody asked for {other:?}"),
         })
         .collect();
     let calls: Vec<_> = tasks.iter().map(|it| it.call.as_str()).collect();
@@ -293,6 +417,17 @@ fn only_a_lost_answer_is_asked_for_again_and_never_called_a_failure() {
             vec![not_made()],
             Err("No plan was drafted: it is full"),
         ),
+        // To read them again does no harm, so nobody has to look.
+        (
+            Tool::Issues,
+            vec![lost(), lost()],
+            Err("You get no issues: it broke"),
+        ),
+        (
+            Tool::Suggest,
+            vec![lost(), lost()],
+            Err("Nobody knows whether the list was kept: it broke."),
+        ),
     ] {
         let mut sent = sent.into_iter();
         let settled = settle(tool, || sent.next().expect("it is not sent so often"));
@@ -322,9 +457,25 @@ fn a_request_that_the_daemon_would_not_read_to_its_end_is_not_sent() {
             toml: "p".repeat(length),
         })
     };
-    let asks: [(&dyn Fn(usize) -> Asked, &str); 2] = [
+    let issues = |length: usize| {
+        Asked::Issues(AskedIssues {
+            project_name: Some("p".repeat(length)),
+            after: None,
+        })
+    };
+    let list = |length: usize| {
+        Asked::Suggest(AskedSuggestion {
+            call: "p".repeat(length),
+            project_name: None,
+            tasks: Vec::new(),
+            left_out: Vec::new(),
+        })
+    };
+    let asks: [(&dyn Fn(usize) -> Asked, &str); 4] = [
         (&task, "the title and the prompt are too long"),
         (&plan, "the plan is too long"),
+        (&issues, "the name is too long"),
+        (&list, "the list is too long"),
     ];
     for (asked, why) in asks {
         let around = serde_json::to_vec(&request("s".to_owned(), asked(0)).unwrap()).unwrap();

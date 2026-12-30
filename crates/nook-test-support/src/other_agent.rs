@@ -75,6 +75,7 @@ impl Adapter for OtherAgent {
                 Ok(Message {
                     session: None,
                     transcript: None,
+                    text: None,
                     said: Said::Asks { call, operation },
                 })
             },

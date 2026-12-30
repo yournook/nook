@@ -13,6 +13,9 @@ use crate::text::{cut, shell_word};
 /// The most characters that Nook keeps of a text of an operation.
 const MOST_KEPT: usize = 4096;
 
+/// The most characters of a message that Nook gets. The numbers of a list need far fewer.
+const MOST_OF_PROMPT: usize = 200;
+
 /// How the name of an [`Operation::Other`] starts if it is a tool of an MCP server. Nobody knows
 /// what such a tool does, so it could also change a branch.
 pub const MCP: &str = "mcp__";
@@ -23,8 +26,17 @@ pub const LEAD_TOOLS: &str = "lead-tools";
 /// The tool of that server that makes a task.
 pub const ADD_TASK: &str = "add_task";
 
-/// Its other tool, which drafts a plan of several tasks. None of them is made before the person agrees.
+/// The one that drafts a plan of several tasks. None of them is made before the person agrees.
 pub const DRAFT_PLAN: &str = "draft_plan";
+
+/// The one that gives a lead the issues from which it can suggest tasks.
+pub const READ_ISSUES: &str = "read_issues";
+
+/// The one that suggests tasks from them. None of them is made before the person chooses it.
+pub const SUGGEST_TASKS: &str = "suggest_tasks";
+
+/// All tools of that server.
+pub(crate) const TOOLS_OF_LEAD: [&str; 4] = [ADD_TASK, DRAFT_PLAN, READ_ISSUES, SUGGEST_TASKS];
 
 /// The variable with the secret of the run.
 pub const SECRET: &str = "NOOK_HOOK_SECRET";
@@ -52,8 +64,20 @@ pub struct Message {
     /// The file in which the agent keeps that conversation, if its adapter can read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transcript: Option<PathBuf>,
+    /// With [`Said::Prompted`], the beginning of what the agent got. `None` if the agent does not say it.
+    /// A command of the agent can start the hook with any text, so this alone proves nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
     #[serde(flatten)]
     pub said: Said,
+}
+
+/// The beginning of `prompt`, the field of an agent for the message that it got, for
+/// [`Message::text`].
+pub(crate) fn beginning_of(prompt: &Value) -> Option<String> {
+    let mut text = prompt.as_str()?.to_owned();
+    cut(&mut text, MOST_OF_PROMPT);
+    Some(text)
 }
 
 /// What a [`Message`] says. Only [`Said::Asks`] and [`Said::Ends`] wait for an [`Answer`], and

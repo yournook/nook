@@ -486,25 +486,12 @@ fn a_rejected_task_is_refused() {
 }
 
 #[test]
-fn a_task_whose_worktree_is_gone_is_refused() {
+fn a_task_whose_worktree_is_not_what_was_checked_is_refused() {
     let fixture = Fixture::new(&adds_a_file(), failing());
     fixture.run(4);
     let worktree = fixture.worktree(1);
 
-    fs::remove_dir_all(&worktree).expect("the worktree should be removed");
-    let message = fixture.assert_refused(1, &worktree.display().to_string());
-    assert!(message.contains("is gone"), "{message}");
-
-    fixture.repo.git(&["worktree", "prune"]);
-    fixture.assert_refused(1, &worktree.display().to_string());
-}
-
-#[test]
-fn a_worktree_with_changes_is_refused() {
-    let fixture = Fixture::new(&adds_a_file(), failing());
-    fixture.run(4);
-    let worktree = fixture.worktree(1);
-
+    // Changes.
     fs::write(worktree.join("untracked"), "x\n").expect("the file should be written");
     let message = fixture.assert_refused(1, "does not match the commit");
     assert!(message.contains("?? untracked"), "{message}");
@@ -515,28 +502,10 @@ fn a_worktree_with_changes_is_refused() {
     assert!(message.contains(" M added"), "{message}");
     fs::write(worktree.join("added"), "x\n").expect("the file should be written");
 
-    // What was checked is what the worktree holds again.
-    assert_eq!(fixture.recheck(1)["state"], "failed");
-}
-
-#[test]
-fn a_task_whose_branch_is_gone_is_refused() {
-    let fixture = Fixture::new(&adds_a_file(), failing());
-    fixture.run(4);
-    let worktree = fixture.worktree(1);
-
-    git(&worktree, &["update-ref", "-d", "refs/heads/nook/1"]);
-    fixture.assert_refused(1, "the local branch \"nook/1\" does not exist");
-}
-
-#[test]
-fn a_worktree_whose_git_directory_was_replaced_is_refused() {
-    let fixture = Fixture::new(&adds_a_file(), failing());
-    fixture.run(4);
     fixture
         .repo
         .git(&["worktree", "add", "-q", "-b", "other", "../other"]);
-    let dot_git = fixture.worktree(1).join(".git");
+    let dot_git = worktree.join(".git");
     let original = fs::read_to_string(&dot_git).expect(".git is a file");
     let repository = fixture.repo.path().join(".git");
     let other = fs::read_to_string(fixture.path("other/.git")).expect(".git is a file");
@@ -561,7 +530,23 @@ fn a_worktree_whose_git_directory_was_replaced_is_refused() {
     }
 
     fs::write(&dot_git, original).expect(".git should be written");
+
+    // What was checked is what the worktree holds again.
     assert_eq!(fixture.recheck(1)["state"], "failed");
+
+    // Its branch is gone.
+    let head = git(&worktree, &["rev-parse", "HEAD"]);
+    git(&worktree, &["update-ref", "-d", "refs/heads/nook/1"]);
+    fixture.assert_refused(1, "the local branch \"nook/1\" does not exist");
+    git(&worktree, &["update-ref", "refs/heads/nook/1", &head]);
+
+    // It is gone itself.
+    fs::remove_dir_all(&worktree).expect("the worktree should be removed");
+    let message = fixture.assert_refused(1, &worktree.display().to_string());
+    assert!(message.contains("is gone"), "{message}");
+
+    fixture.repo.git(&["worktree", "prune"]);
+    fixture.assert_refused(1, &worktree.display().to_string());
 }
 
 #[test]

@@ -7,7 +7,7 @@ use std::process::Command;
 use nook_test_support::{TempHome, TestRepo, isolate_git};
 
 use super::{
-    Entry, OpenConflict, Sides, Unmerged, files_left, left_unmerged, marked, not_changed,
+    Entry, MARKER, OpenConflict, Sides, Unmerged, files_left, left_unmerged, marked, not_changed,
     not_solved, note_never_text, unmerged, unsolved,
 };
 use crate::earlier::event::UpdateConflict;
@@ -17,7 +17,7 @@ use crate::task::history::History;
 use crate::task_git::TaskGit;
 
 fn blocks(text: &str) -> Vec<String> {
-    let found = marked(text.as_bytes()).into_iter();
+    let found = marked(text.as_bytes(), MARKER).into_iter();
     found.map(|it| String::from_utf8(it).unwrap()).collect()
 }
 
@@ -191,6 +191,30 @@ fn a_block_counts_only_in_a_file_of_the_conflict_and_if_no_side_had_it() {
     it.repo.write("test", ON_PURPOSE);
     let other = sides("other", [None, None]);
     assert_eq!(it.left_with("both\n\n", &other), ["other"]);
+}
+
+/// Git writes shorter ones only into the files with the attribute.
+#[test]
+fn a_block_with_short_markers_counts_if_an_attribute_makes_them_short() {
+    let it = Conflicting::new();
+    let none = Unmerged::new();
+    let short = "<<<<< HEAD\nmine\n=====\ntheirs\n>>>>> main\n";
+    assert_eq!(it.left_with(short, &none), [""; 0]);
+    for (value, expected) in [
+        ("=5", vec!["code"]),
+        ("=6", vec![]),
+        ("=9", vec![]),
+        ("=0", vec![]),
+        ("=x", vec![]),
+        ("", vec![]),
+    ] {
+        let attributes = format!("code conflict-marker-size{value}\n");
+        it.repo.write(".gitattributes", &attributes);
+        assert_eq!(it.left_with(short, &none), expected, "{value}");
+        // Whoever solves it can have a heading with a line below it.
+        assert_eq!(it.left_with("both\n=====\n", &none), [""; 0], "{value}");
+        assert_eq!(it.left_with(BLOCK, &none), ["code"], "{value}");
+    }
 }
 
 /// The next agent and the user are told only about those that are left.

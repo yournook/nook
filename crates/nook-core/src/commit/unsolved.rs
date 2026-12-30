@@ -243,18 +243,43 @@ fn files_left(
         }
     }
     let is_named = |path: &str| conflict.files.contains(&line(path)) || left.contains_key(path);
+    let paths: Vec<_> = now.keys().filter(|path| is_named(path)).cloned().collect();
+    let shortest = shortest_marker(repo, commit, &paths)?;
     let mut known = BTreeSet::new();
     for (path, entry) in sides.iter().flatten() {
         if is_named(path) {
-            known.extend(marked(&entry.text(repo)?));
+            known.extend(marked(&entry.text(repo)?, shortest));
         }
     }
     for (path, entry) in &now {
-        if is_named(path) && !marked(&entry.text(repo)?).is_subset(&known) {
+        if is_named(path) && !marked(&entry.text(repo)?, shortest).is_subset(&known) {
             files.insert(line(path));
         }
     }
     Ok(files)
+}
+
+/// How long a conflict marker is unless the attribute `conflict-marker-size` says something else.
+const MARKER: usize = 7;
+
+/// How long the shortest markers are that Git writes into the files at `paths`, as the attributes in
+/// `commit` say, but never more than usual.
+fn shortest_marker(repo: &Path, commit: &str, paths: &[String]) -> Result<usize, Error> {
+    let mut shortest = MARKER;
+    // The arguments of a program have a limit.
+    for paths in paths.chunks(200) {
+        let asked = git(repo, ["check-attr", "-z", "conflict-marker-size", "--"]).args(paths);
+        // Git wants a worktree for this, and then does not look there.
+        let asked = asked.env("GIT_WORK_TREE", ".").attributes_from(commit);
+        let told = asked.entries()?;
+        // Each is the path, the name of the attribute, and its value. Without a number, Git takes the
+        // usual length.
+        let lengths = told
+            .chunks(3)
+            .filter_map(|about| about.get(2)?.parse().ok());
+        shortest = lengths.filter(|&it| it > 0).fold(shortest, usize::min);
+    }
+    Ok(shortest)
 }
 
 /// The files of the `conflict` that are in `commit` as they were in the commit or the tree `before`,
@@ -394,12 +419,13 @@ struct Open {
 }
 
 /// Every complete block of conflict markers in `text`, from the line with `<<<<<<<` to that with
-/// `>>>>>>>`, with one of `=======` in between. One block can be in another one. The attribute
-/// `conflict-marker-size` can make all three longer.
-fn marked(text: &[u8]) -> BTreeSet<Vec<u8>> {
+/// `>>>>>>>`, with one of `=======` in between. One block can be in another one. All three markers have
+/// the same length, which is at least `shortest`.
+fn marked(text: &[u8], shortest: usize) -> BTreeSet<Vec<u8>> {
     let mut blocks = BTreeSet::new();
     let mut open: Vec<Open> = Vec::new();
     let mut at = 0;
+    let marker = |line, sign| marker(line, sign).filter(|&length| length >= shortest);
     for full in text.split_inclusive(|&byte| byte == b'\n') {
         let end = at + full.len();
         let line = full.strip_suffix(b"\n").unwrap_or(full);
@@ -428,10 +454,10 @@ fn marked(text: &[u8]) -> BTreeSet<Vec<u8>> {
     blocks
 }
 
-/// How long the marker of this `sign` is that `line` has, alone or with a name after it.
+/// How long the marker of this `sign` is that `line` can have, alone or with a name after it.
 fn marker(line: &[u8], sign: u8) -> Option<usize> {
     let length = line.iter().take_while(|&&byte| byte == sign).count();
-    let is_marker = length >= 7 && line.get(length).is_none_or(|&byte| byte == b' ');
+    let is_marker = line.get(length).is_none_or(|&byte| byte == b' ');
     is_marker.then_some(length)
 }
 

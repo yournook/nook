@@ -414,36 +414,50 @@ async fn an_issue_that_somebody_else_makes_a_task_of_meanwhile_gets_no_second_on
     );
 }
 
-/// Its person has heard of it from that one only.
+/// The person has heard of a task that they have chosen from the lead itself, and of that of another
+/// lead only from that one.
 #[tokio::test]
-async fn an_issue_that_another_lead_makes_a_task_of_meanwhile_is_left_out_with_that_reason() {
-    let (it, _github, run) = adding_in_shop().await;
-    is_near(&it, true);
-    let list = AskedSuggestion {
-        project_name: Some("app".to_owned()),
-        ..asked("call-1", &[task(3, &[])], &[4, 5, 6])
-    };
-    suggests(&it, &run, list).await.unwrap();
-    let by_other = ByLead {
-        lead: LeadKey::Project(app()),
-        label: "app".to_owned(),
-        conversation: 1,
-        call: "call-1".to_owned(),
-        by_itself: false,
-        reason: None,
-        reasons: BTreeMap::new(),
-    };
-    let makes = it.app.scheduler.blocking(move |this| {
-        let planned = PlannedTask {
-            issue: Some(3),
-            ..PlannedTask::default()
+async fn an_issue_of_which_a_lead_makes_a_task_meanwhile_is_left_out_and_said_if_it_was_another_one()
+ {
+    for is_same in [false, true] {
+        let (it, _github, run) = adding_in_shop().await;
+        is_near(&it, true);
+        let list = AskedSuggestion {
+            project_name: Some("app".to_owned()),
+            ..asked("call-1", &[task(3, &[])], &[4, 5, 6])
         };
-        this.request_all_now(&app(), &[planned], false, None, Some(&by_other), false)
-    });
-    makes.await.unwrap();
-    is_near(&it, false);
-    looks(&it).await;
-    assert_eq!(did(&it).await[0], "left out #3: it is task 1 already");
+        suggests(&it, &run, list).await.unwrap();
+        let by_lead = ByLead {
+            lead: if is_same {
+                it.lead.clone()
+            } else {
+                LeadKey::Project(app())
+            },
+            label: "app".to_owned(),
+            conversation: 1,
+            call: "call-1".to_owned(),
+            by_itself: false,
+            reason: None,
+            reasons: BTreeMap::new(),
+        };
+        let makes = it.app.scheduler.blocking(move |this| {
+            let planned = PlannedTask {
+                issue: Some(3),
+                ..PlannedTask::default()
+            };
+            this.request_all_now(&app(), &[planned], false, None, Some(&by_lead), false)
+        });
+        makes.await.unwrap();
+        is_near(&it, false);
+        looks(&it).await;
+        let mut expected = [4, 5, 6]
+            .map(|it| format!("left out #{it}: it does not say when it is done"))
+            .to_vec();
+        if !is_same {
+            expected.insert(0, "left out #3: it is task 1 already".to_owned());
+        }
+        assert_eq!(did(&it).await, expected);
+    }
 }
 
 /// docs/lead.md#what-it-may-do-without-being-asked

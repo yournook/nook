@@ -48,7 +48,6 @@ impl Scheduler {
             Some(_) => Some(self.0.leads.seat(&lead).alone().await),
         };
         self.blocking(move |this| {
-            let _alone = alone;
             let (nook, wakes) = (&this.0.nook, this.0.leads.wakes());
             // Tasks are added, and marks are kept, only while this is held.
             let _running = this.running();
@@ -68,6 +67,8 @@ impl Scheduler {
                 this.forget_mark(&lead, STOPPED)?;
                 wakes.forget_starts(&lead);
             }
+            // The look that this wakes passes over a lead that somebody has for themselves.
+            drop(alone);
             if before != now {
                 wakes.changed.notify_one();
             }

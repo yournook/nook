@@ -906,6 +906,31 @@ async fn the_daemon_begins_and_ends_to_look_when_a_person_says_so() {
     until("nobody asks anymore", || meter.watching() == 0).await;
 }
 
+/// GitHub is asked at each look, and what is used of the plan changes often.
+#[tokio::test]
+async fn a_change_of_the_plan_is_a_reason_to_look_only_for_a_lead_that_waits_for_it() {
+    let (it, github) = with(FromIssues::Suggest, &[]).await;
+    let meter = Arc::new(Meter::new(kinds()));
+    let mut tasks = tokio::task::JoinSet::new();
+    let looks = it.app.scheduler.clone();
+    tasks.spawn(looks.wake_leads(Duration::from_hours(1), Arc::clone(&meter)));
+    for kind in kinds() {
+        let meter = Arc::clone(&meter);
+        let cannot_tell = || std::future::ready(Finding::NotUsed);
+        tasks.spawn(async move { meter.run(kind, true, cannot_tell).await });
+    }
+    until("the first look", || !github.requests().is_empty()).await;
+    // From now on the time goes on only while nothing has anything to do.
+    tokio::time::pause();
+    sleep(Duration::from_secs(1)).await;
+    let asked = github.requests();
+    meter.refresh();
+    sleep(Duration::from_secs(1)).await;
+    assert_eq!(github.requests(), asked);
+    sleep(Duration::from_hours(1)).await;
+    assert!(github.requests().len() > asked.len(), "it still looks");
+}
+
 /// A person who breaks the answer off after the list was made does not want the same again, but what had
 /// no room is still to come.
 /// docs/lead.md#what-it-may-do-without-being-asked

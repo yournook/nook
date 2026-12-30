@@ -440,6 +440,38 @@ async fn a_step_needs_the_task_as_the_lead_has_read_it() {
     assert_eq!(deals.store().history(id(1)).unwrap().steps_of_leads, 0);
 }
 
+/// It can change between the look and the record too.
+#[tokio::test]
+async fn a_step_is_not_recorded_for_a_task_that_has_moved() {
+    let deals = Deals::new().await;
+    let mut task = deals.runs(&[]).await;
+    let history = deals.store().history(id(1)).unwrap();
+    ensure_as_seen(&task, &history, history.as_of).unwrap();
+    ensure_as_seen(&task, &history, history.as_of - 1).unwrap_err();
+    task.by_hand = Some(Box::new(crate::by_hand::ByHand {
+        commit: "a".repeat(40),
+        commits: Vec::new(),
+        count: 0,
+        from_base: false,
+        lost: Vec::new(),
+        after_run: true,
+    }));
+    ensure_as_seen(&task, &history, history.as_of).unwrap_err();
+}
+
+/// docs/lead.md#small-things
+#[tokio::test]
+async fn a_lead_starts_no_agent_while_the_automatic_retries_are_stopped() {
+    let deals = Deals::new().await;
+    deals.runs(&[]).await;
+    deals.it.app.stop_retries();
+    let read = deals.reads(Some(1)).await.unwrap();
+    let why = "Nook has stopped the automatic retries of the project, because too many failed";
+    assert!(read.contains(why), "{read}");
+    let refused = deals.takes("call-1", Retry).await.unwrap_err();
+    assert!(refused.contains(why), "{refused}");
+}
+
 /// The second agent knows nothing of the first one, so it needs all of it.
 #[tokio::test]
 async fn an_agent_that_a_lead_starts_again_is_told_all_that_the_person_asked_for() {

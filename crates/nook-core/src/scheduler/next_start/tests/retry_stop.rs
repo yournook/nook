@@ -29,7 +29,7 @@ fn fails() -> App {
 impl App {
     /// The automatic retries of another task, which only the store has, fail until those of the
     /// project are stopped. It has none left then.
-    pub(super) fn stop_retries(&self) -> RetryStop {
+    pub(in crate::scheduler) fn stop_retries(&self) -> RetryStop {
         let id = self.fail_retries(FAILURES_IN_A_ROW);
         let stop = self.retry_stop().unwrap();
         assert_eq!(stop.task, id);

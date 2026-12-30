@@ -164,8 +164,8 @@ mod tests {
         assert_eq!(record.did_with(2, "a"), ["2 a #7"]);
         // Only another call of the same conversation about the same issue, whose task was refused.
         assert!(!record.was_refused(1, "c", 7));
-        for did in &mut record.did {
-            did.is_refused = true;
+        for did in std::mem::take(&mut record.did) {
+            record.keep_did(did.refused(true));
         }
         for (conversation, call, issue, expected) in [
             (1, "c", 7, true),

@@ -360,6 +360,24 @@ fn a_lead_that_was_broken_off_while_nobody_was_there_has_not_answered() {
     assert_eq!(it.program.shown(), LeadState::Answered);
 }
 
+#[test]
+fn what_nook_did_for_the_lead_is_an_answer_if_nobody_is_there() {
+    for is_there in [true, false] {
+        let it = Played::new("secret");
+        it.hears(Said::Started).unwrap();
+        it.rests();
+        let client = is_there.then(|| it.program.attach(TerminalSize::DEFAULT).unwrap());
+        it.program.has_done_something();
+        drop(client);
+        let expected = if is_there {
+            LeadState::Waiting
+        } else {
+            LeadState::Answered
+        };
+        assert_eq!(it.program.shown(), expected, "{is_there}");
+    }
+}
+
 /// Also if its screen has not shown yet how it looks while it works.
 #[test]
 fn a_lead_that_was_broken_off_waits_as_soon_as_it_is_quiet() {

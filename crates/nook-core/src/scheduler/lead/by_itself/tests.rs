@@ -285,6 +285,7 @@ async fn tasks_in_a_project_that_has_left_the_group_count_for_the_limit() {
     let (it, _github, run) = adding_in_shop().await;
     suggests(&it, &run, four_of("api")).await.unwrap();
     assert_eq!(tasks_of(&it, "api").len(), 4);
+    assert_eq!(did(&it).await[0], added(1, 3).replace("for app", "for api"));
     let scheduler = &it.app.scheduler;
     let leaves = scheduler.arrange_project(project("api"), None, Some(ToGroup::None));
     leaves.await.unwrap();

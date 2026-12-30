@@ -1,7 +1,7 @@
 //! The program that waits as `nook` does until the group of a step is recorded. `build.rs` builds
 //! it.
 
-#[path = "../nook-core/src/launch/wait.rs"]
+#[path = "../nook-core/src/system/launch/wait.rs"]
 mod wait;
 
 fn main() -> std::process::ExitCode {

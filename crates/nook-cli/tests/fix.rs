@@ -9,10 +9,10 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use common::{LONG, StopDaemon};
-use nook_core::note::FORM;
-use nook_core::paths::NookDir;
-use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::records::note::FORM;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::system::paths::NookDir;
 use nook_test_support::{
     FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, git, stderr_of, stdout_of,
     wait_until, wait_until_exists, write_executable,

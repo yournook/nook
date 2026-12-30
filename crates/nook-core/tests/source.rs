@@ -203,7 +203,7 @@ fn nothing_that_nobody_can_look_up_is_taken_for_missing() {
     }
     // Otherwise a mistake in how this follows the modules could switch it off.
     for part in [
-        "nook-core/src/scheduler/run_again.rs",
+        "nook-core/src/service/scheduler/run_again.rs",
         "nook-cli/src/update.rs",
     ] {
         assert!(files.contains(&crates.join(part)), "{part} was not read");

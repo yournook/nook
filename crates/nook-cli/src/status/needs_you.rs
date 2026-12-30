@@ -1,12 +1,13 @@
-//! Why a task needs the user and what they can do, as the daemon [decided](nook_core::cause) it.
+//! Why a task needs the user and what they can do, as the daemon
+//! [decided](nook_core::service::cause) it.
 
 use std::path::Path;
 
 use nook_client::Address;
 use nook_client::clock::Now;
 use nook_client::text::{at, one_line};
-use nook_core::cause::{Action, ActionKind, Cause, CauseKind, Place};
-use nook_core::status::TaskReport;
+use nook_core::records::status::TaskReport;
+use nook_core::service::cause::{Action, ActionKind, Cause, CauseKind, Place};
 
 use super::{output_files, section, step_name};
 use crate::host;

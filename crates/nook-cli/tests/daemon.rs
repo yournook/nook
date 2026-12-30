@@ -11,7 +11,9 @@ use std::path::{Path, PathBuf};
 use std::process::Child;
 
 use common::{LONG, assert_lock_is_held, error_code};
-use nook_core::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Request, Response};
+use nook_core::service::protocol::{
+    ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Request, Response,
+};
 use nook_test_support::{TempHome, wait_until};
 use rustix::process::{Pid, Signal, kill_process};
 

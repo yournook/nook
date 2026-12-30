@@ -17,10 +17,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use common::own_nook::OwnNook;
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Response};
-use nook_core::store::EventStore;
+use nook_core::records::store::EventStore;
+use nook_core::repository::project::ProjectName;
+use nook_core::service::protocol::{ErrorCode, PROTOCOL_VERSION, Response};
+use nook_core::system::paths::NookDir;
 use nook_test_support::{
     FakeAgent, Step, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of, stdout_of,
     wait_until, wait_until_exists, write_executable,

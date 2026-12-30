@@ -4,11 +4,11 @@
 use anyhow::bail;
 use nook_client as client;
 use nook_client::text::one_line;
-use nook_core::file_plan::{FieldChange, Step, What};
-use nook_core::protocol::Response;
-use nook_core::scheduler::RequestedTask;
-use nook_core::status::TaskReport;
-use nook_core::task::TaskState;
+use nook_core::records::status::TaskReport;
+use nook_core::records::task::TaskState;
+use nook_core::service::file_plan::{FieldChange, Step, What};
+use nook_core::service::protocol::Response;
+use nook_core::service::scheduler::RequestedTask;
 
 use super::{Created, Given, said};
 use crate::status::to_json;

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, ensure};
-use nook_core::update::Version;
+use nook_core::system::update::Version;
 use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
 

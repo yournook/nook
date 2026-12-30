@@ -8,11 +8,11 @@ use std::process::Output;
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_client::Attempt;
-use nook_core::paths::NookDir;
-use nook_core::protocol::{Request, Response};
-use nook_core::scheduler::{NewTask, Work};
-use nook_core::store::EventStore;
-use nook_core::task::TaskState;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::TaskState;
+use nook_core::service::protocol::{Request, Response};
+use nook_core::service::scheduler::{NewTask, Work};
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::Event;
 use nook_test_support::{
     TempHome, TestRepo, stderr_of, stdout_of, wait_until, wait_while_exists, write_executable,

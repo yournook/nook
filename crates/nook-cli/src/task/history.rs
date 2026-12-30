@@ -2,8 +2,8 @@
 
 use clap::Args;
 use nook_client::history::of_task;
-use nook_core::task::TaskId;
-use nook_core::timeline::Timeline;
+use nook_core::records::task::TaskId;
+use nook_core::records::timeline::Timeline;
 use serde::Serialize;
 
 use crate::{Here, history, status, terminal};

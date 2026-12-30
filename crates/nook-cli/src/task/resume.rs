@@ -1,7 +1,7 @@
 //! `nook task resume`: the agent of a task goes on in the conversation that it had.
 
-use nook_core::protocol::Request;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::service::protocol::Request;
 use nook_protocol::dependency;
 
 use crate::Here;

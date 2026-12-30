@@ -9,11 +9,11 @@ use std::fs;
 use std::process::Output;
 
 use common::{LONG, StopDaemon};
-use nook_core::paths::NookDir;
-use nook_core::store::EventStore;
-use nook_core::task::TaskState::{
+use nook_core::records::store::EventStore;
+use nook_core::records::task::TaskState::{
     self, Cleaned, Dropped, Failed, NeedsReview, Passed, Preparing, Queued, Waiting,
 };
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::Event;
 use nook_test_support::{TempHome, TestRepo, wait_until, wait_until_exists, write_executable};
 use serde_json::{Value, json};

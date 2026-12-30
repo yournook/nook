@@ -3,7 +3,7 @@
 use clap::{Args, Subcommand};
 use nook_client::text::one_line;
 use nook_client::{Address, unexpected};
-use nook_core::protocol::{Request, Response};
+use nook_core::service::protocol::{Request, Response};
 
 use crate::session::{self, Left};
 use crate::{Here, host};

@@ -7,9 +7,11 @@ use anyhow::{Context, anyhow};
 use clap::{Args, Subcommand};
 use nook_client::Address;
 use nook_client::text::one_line;
-use nook_core::account::{AccountKey, AccountList, AccountName, AccountReport, Override, Script};
-use nook_core::config::Kind;
-use nook_core::protocol::Request;
+use nook_core::records::config::Kind;
+use nook_core::run::account::{
+    AccountKey, AccountList, AccountName, AccountReport, Override, Script,
+};
+use nook_core::service::protocol::Request;
 use serde::Serialize;
 
 use crate::status::{JSON_VERSION, table};

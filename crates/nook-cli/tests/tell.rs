@@ -12,8 +12,8 @@ use std::thread;
 
 use common::{LONG, StopDaemon, repo, running_daemon, succeed};
 use nook_client::{Attempt, attempt};
-use nook_core::paths::{self, NookDir};
-use nook_core::protocol::Response;
+use nook_core::service::protocol::Response;
+use nook_core::system::paths::{self, NookDir};
 use nook_test_support::TempHome;
 
 fn nook(home: &TempHome, dir: &Path, args: &[&str]) -> Output {

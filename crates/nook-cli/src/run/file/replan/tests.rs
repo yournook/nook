@@ -1,5 +1,5 @@
-use nook_core::file_plan::Key;
-use nook_core::task::TaskId;
+use nook_core::records::task::TaskId;
+use nook_core::service::file_plan::Key;
 
 use super::*;
 

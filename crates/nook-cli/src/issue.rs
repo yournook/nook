@@ -6,7 +6,7 @@ use std::time::SystemTime;
 
 use anyhow::bail;
 use clap::Subcommand;
-use nook_core::protocol::{Request, Response};
+use nook_core::service::protocol::{Request, Response};
 
 use nook_client::{self as client, Address};
 

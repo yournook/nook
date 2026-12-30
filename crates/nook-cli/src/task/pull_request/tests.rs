@@ -1,6 +1,6 @@
 use nook_client::ssh::Host;
-use nook_core::paths::NookDir;
-use nook_core::pull_request::{Plan, Target};
+use nook_core::records::pull_request::{Plan, Target};
+use nook_core::system::paths::NookDir;
 
 use super::plan_summary;
 

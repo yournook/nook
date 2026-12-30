@@ -7,11 +7,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use common::{LONG, StopDaemon, open_gate};
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::queue::Priority;
-use nook_core::store::EventStore;
-use nook_core::task::TaskState;
+use nook_core::records::queue::Priority;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::TaskState;
+use nook_core::repository::project::ProjectName;
+use nook_core::system::paths::NookDir;
 use nook_test_support::{
     FakeAgent, Modes, SettingsRecord, Step, TempHome, Terminal, TerminalOptions, TestRepo,
     child_processes, stderr_of, stdout_of, wait_until,

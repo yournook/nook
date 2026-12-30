@@ -16,7 +16,7 @@ use std::process::Output;
 
 use cargo::{tools, write_small_crate};
 use common::StopDaemon;
-use nook_core::init::Preset;
+use nook_core::service::init::Preset;
 use nook_test_support::{FakeAgent, TempHome, TestRepo, stderr_of, stdout_of};
 use serde_json::Value;
 

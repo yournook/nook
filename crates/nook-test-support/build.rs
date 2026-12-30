@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::Command;
 
 fn main() {
-    for file in ["waiter.rs", "../nook-core/src/launch/wait.rs"] {
+    for file in ["waiter.rs", "../nook-core/src/system/launch/wait.rs"] {
         println!("cargo::rerun-if-changed={file}");
     }
     let variable = |name| var_os(name).unwrap_or_else(|| panic!("Cargo should set {name}"));

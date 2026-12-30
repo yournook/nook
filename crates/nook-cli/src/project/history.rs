@@ -2,7 +2,7 @@
 
 use nook_client::history::of_project;
 use nook_client::{Address, unexpected};
-use nook_core::protocol::{Request, Response};
+use nook_core::service::protocol::{Request, Response};
 use nook_protocol::project_history::ProjectHistory;
 
 use super::named_or_current;

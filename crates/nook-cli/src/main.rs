@@ -28,11 +28,11 @@ use clap::{CommandFactory, Parser, Subcommand};
 use nook_client::text::lines;
 use nook_client::{Address, Connection, EXIT_ALREADY_RUNNING};
 use nook_core::Error;
-use nook_core::launch::wait;
-use nook_core::project::{Project, ProjectName};
-use nook_core::protocol::{ListedProject, ProjectKey};
-use nook_core::status::TaskDetails;
-use nook_core::task::TaskId;
+use nook_core::records::status::TaskDetails;
+use nook_core::records::task::TaskId;
+use nook_core::repository::project::{Project, ProjectName};
+use nook_core::service::protocol::{ListedProject, ProjectKey};
+use nook_core::system::launch::wait;
 
 const WITHOUT_COMMAND: &str = "\
 Without a command, nook opens the board, in any directory. It begins with the

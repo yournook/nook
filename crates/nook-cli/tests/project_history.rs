@@ -5,8 +5,8 @@ mod common;
 
 use common::{StopDaemon, succeed};
 use nook_client::{Attempt, attempt};
-use nook_core::paths::NookDir;
-use nook_core::protocol::{Request, Response};
+use nook_core::service::protocol::{Request, Response};
+use nook_core::system::paths::NookDir;
 use nook_test_support::{TempHome, TestRepo};
 use serde_json::Value;
 

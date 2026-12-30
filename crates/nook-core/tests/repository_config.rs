@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use nook_core::config::{self, Config, ConfigFile, Settings};
+use nook_core::records::config::{self, Config, ConfigFile, Settings};
 use nook_test_support::git;
 
 /// The commands that only CI runs.
@@ -212,7 +212,7 @@ fn the_mutation_tests_leave_out_only_what_is_decided() {
         .filter(|file| file.starts_with("crates"))
     {
         assert!(root().join(file).is_file(), "{}", file.display());
-        // `left/macos.rs` is a module of `left.rs`, and `src/locked.rs` one of `src/lib.rs`.
+        // `system/left/macos.rs` is a module of `left.rs`, and `src/locked.rs` one of `src/lib.rs`.
         let parent = file.parent().expect("it is in a directory");
         let name = file.file_stem().expect("it has a name").display();
         let declared = format!("#[cfg(not(target_os = \"linux\"))]\nmod {name};\n");

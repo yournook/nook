@@ -8,7 +8,7 @@ mod common;
 use std::process::{Output, Stdio};
 
 use common::{LONG, StopDaemon, wait_for_details};
-use nook_core::note::FORM;
+use nook_core::records::note::FORM;
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, stderr_of, stdout_of};
 use serde_json::{Value, json};
 

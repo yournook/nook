@@ -9,10 +9,10 @@ use std::os::unix::fs::MetadataExt as _;
 
 use common::{LONG, StopDaemon, bash, task_id};
 use nook_client::Attempt;
-use nook_core::paths::NookDir;
-use nook_core::protocol::Request;
-use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::service::protocol::Request;
+use nook_core::system::paths::NookDir;
 use nook_test_support::{
     Cli, FakeCli, TempHome, TestRepo, stderr_of, stdout_of, wait_until, write_executable,
 };

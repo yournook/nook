@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use std::process::Output;
 
 use common::{LONG, StopDaemon};
-use nook_core::paths::NookDir;
-use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::system::paths::NookDir;
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, stderr_of, stdout_of, wait_until};
 use serde_json::Value;
 

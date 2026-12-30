@@ -5,9 +5,9 @@ use clap::builder::NonEmptyStringValueParser;
 use clap::{Args, ValueEnum};
 use nook_client::text::one_line;
 use nook_client::{self as client, Address};
-use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::{MergeMethod, MergePlan, Plan, reviews_said};
-use nook_core::task::{TaskId, TaskState};
+use nook_core::records::pull_request::{MergeMethod, MergePlan, Plan, reviews_said};
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::service::protocol::{Request, Response};
 
 use crate::{Here, host, status, terminal};
 

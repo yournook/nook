@@ -8,8 +8,8 @@ use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 
 use common::{LONG, StopDaemon, bash, project, task_id, wait_for_details};
-use nook_core::paths::NookDir;
-use nook_core::store::EventStore;
+use nook_core::records::store::EventStore;
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::Event;
 use nook_test_support::{
     Cli, FakeCli, TempHome, TestRepo, stderr_of, stdout_of, wait_until, wait_until_exists,

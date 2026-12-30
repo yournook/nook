@@ -18,9 +18,9 @@ use std::process::{Command, Output, Stdio};
 use std::thread;
 
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, repo, succeed};
-use nook_core::paths::NookDir;
-use nook_core::store::EventStore;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::Event;
 use nook_test_support::{
     Cli, FakeCli, FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, stdout_of, wait_until,

@@ -1,11 +1,11 @@
 use std::time::UNIX_EPOCH;
 
-use nook_core::cause::{Cause, CauseKind, NeedsYou};
-use nook_core::issue::known::IssueRef;
-use nook_core::queue::Priority::{self, Low, Normal, Urgent};
-use nook_core::queue::{TakenOver, Turn};
-use nook_core::status::TaskReport;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::records::issue::known::IssueRef;
+use nook_core::records::queue::Priority::{self, Low, Normal, Urgent};
+use nook_core::records::queue::{TakenOver, Turn};
+use nook_core::records::status::TaskReport;
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::service::cause::{Cause, CauseKind, NeedsYou};
 use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
 
 use super::{facts, order, waits_for_tasks};

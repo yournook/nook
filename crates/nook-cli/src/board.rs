@@ -4,7 +4,7 @@
 use std::process::ExitCode;
 
 use nook_client::Address;
-use nook_core::paths::NookDir;
+use nook_core::system::paths::NookDir;
 
 use crate::host;
 

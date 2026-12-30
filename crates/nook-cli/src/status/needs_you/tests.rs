@@ -3,11 +3,11 @@ use std::time::{Duration, UNIX_EPOCH};
 use nook_client::Address;
 use nook_client::clock::{Now, TimeZone};
 use nook_client::ssh::Host;
-use nook_core::cause::{Action, ActionKind, Cause, CauseKind, NeedsYou, Place};
-use nook_core::next_start::StartReport;
-use nook_core::paths::NookDir;
-use nook_core::status::TaskReport;
-use nook_core::task::TaskState;
+use nook_core::records::next_start::StartReport;
+use nook_core::records::status::TaskReport;
+use nook_core::records::task::TaskState;
+use nook_core::service::cause::{Action, ActionKind, Cause, CauseKind, NeedsYou, Place};
+use nook_core::system::paths::NookDir;
 
 use super::super::tests::ended;
 use super::{in_the_list, sections};

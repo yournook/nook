@@ -9,10 +9,10 @@ use std::path::PathBuf;
 use std::process::{Output, Stdio};
 
 use common::{LONG, StopDaemon, is_about_the_branch, is_alive, pid_in_lock, project, task_id};
-use nook_core::paths::NookDir;
-use nook_core::queue::Priority;
-use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskState};
+use nook_core::records::queue::Priority;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskState};
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::Event;
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, git, live_processes_in_group, run_until_stopped,

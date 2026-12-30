@@ -1,5 +1,5 @@
-use nook_core::status::StepLog;
-use nook_core::task::TaskId;
+use nook_core::records::status::StepLog;
+use nook_core::records::task::TaskId;
 
 use super::choose;
 

@@ -57,7 +57,7 @@ def create (trigger : Trigger) : Option Task :=
 
 /-- The task after the event, or `none` if the event cannot happen to it. -/
 def step (task : Task) : Event → Option Task
-  -- `if_unchanged` in `crates/nook-core/src/task/history.rs` gives this trigger only to a run
+  -- `if_unchanged` in `crates/nook-core/src/records/task/history.rs` gives this trigger only to a run
   -- that began from Passed.
   | .trigger .nothingChanged =>
     if task.began = some .passed then

@@ -5,9 +5,9 @@ use std::thread;
 
 use nook_client::ssh::Host;
 use nook_client::{Attempt, attempt};
-use nook_core::paths::{self, NookDir};
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
-use nook_core::task::TaskId;
+use nook_core::records::task::TaskId;
+use nook_core::service::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
+use nook_core::system::paths::{self, NookDir};
 use nook_test_support::TempHome;
 
 use super::{command_for, commands_in, in_home, pass_on, wait};

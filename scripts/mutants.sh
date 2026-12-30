@@ -166,9 +166,9 @@ END
     # tests on macOS do, and a run on macOS tries them. crates/nook-core/tests/repository_config.rs
     # checks that each one is only for other systems. Name whole files and nothing else.
     set -- \
-        --exclude crates/nook-core/src/delete/macos.rs \
-        --exclude crates/nook-core/src/left/macos.rs \
-        --exclude crates/nook-core/src/room/macos.rs \
+        --exclude crates/nook-core/src/system/delete/macos.rs \
+        --exclude crates/nook-core/src/system/left/macos.rs \
+        --exclude crates/nook-core/src/system/room/macos.rs \
         --exclude crates/nook-test-support/src/locked.rs \
         "$@"
 fi
@@ -193,12 +193,12 @@ shown=(
     'crates/nook-cli/src/status.rs'
     'crates/nook-cli/src/status/**'
     'crates/nook-cli/src/task/**'
-    'crates/nook-core/src/activity.rs'
-    'crates/nook-core/src/status.rs'
-    'crates/nook-core/src/timeline.rs'
-    'crates/nook-core/src/timeline/**'
-    'crates/nook-core/src/usage.rs'
-    'crates/nook-core/src/usage/**'
+    'crates/nook-core/src/records/activity.rs'
+    'crates/nook-core/src/records/status.rs'
+    'crates/nook-core/src/records/timeline.rs'
+    'crates/nook-core/src/records/timeline/**'
+    'crates/nook-core/src/run/usage.rs'
+    'crates/nook-core/src/run/usage/**'
     'crates/nook-protocol/src/activity.rs'
     'crates/nook-protocol/src/status.rs'
     'crates/nook-protocol/src/timeline.rs'

@@ -12,8 +12,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use nook_core::daemon::Daemon;
-use nook_core::paths::NookDir;
+use nook_core::service::daemon::Daemon;
+use nook_core::system::paths::NookDir;
 use nook_test_support::{
     TempHome, end_with_the_parent, kill_process_group, live_processes_in_group, run_until_stopped,
     wait_until,

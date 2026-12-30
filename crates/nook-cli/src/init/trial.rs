@@ -7,8 +7,8 @@ use anyhow::{Context, bail};
 use nook_client::text::one_line;
 use nook_client::trial::{conclusion, result, runs_commands, still_runs};
 use nook_client::{self as client, Subscription};
-use nook_core::paths::NookDir;
-use nook_core::protocol::{Response, TrialProgress};
+use nook_core::service::protocol::{Response, TrialProgress};
+use nook_core::system::paths::NookDir;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::task::spawn_blocking;
 

@@ -16,10 +16,10 @@ use std::process::{Command, Output, Stdio};
 use anyhow::{Context, bail, ensure};
 use clap::Subcommand;
 use nook_client::{self as client, Attempt, unexpected};
-use nook_core::paths::{self, NookDir};
-use nook_core::protocol::{Request, Response};
-use nook_core::store::ensure_readable;
-use nook_core::update::Version;
+use nook_core::records::store::ensure_readable;
+use nook_core::service::protocol::{Request, Response};
+use nook_core::system::paths::{self, NookDir};
+use nook_core::system::update::Version;
 use tempfile::TempPath;
 
 use self::release::Source;

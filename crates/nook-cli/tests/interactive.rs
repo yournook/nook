@@ -13,13 +13,13 @@ use std::time::{Instant, SystemTime};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock, project};
 use nook_client::{Attempt, Connection, Subscription};
-use nook_core::changes::ChangesSoFar;
-use nook_core::paths::NookDir;
-use nook_core::protocol::{Request, Response, SessionOutput};
-use nook_core::scheduler::{NewTask, Work};
-use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::terminal::TerminalSize;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::repository::changes::ChangesSoFar;
+use nook_core::run::terminal::TerminalSize;
+use nook_core::service::protocol::{Request, Response, SessionOutput};
+use nook_core::service::scheduler::{NewTask, Work};
+use nook_core::system::paths::NookDir;
 use nook_protocol::event::Event;
 use nook_test_support::{
     Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, keep_printing,

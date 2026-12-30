@@ -10,9 +10,9 @@ use std::thread;
 
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, task_id};
 use nook_client::Attempt;
-use nook_core::paths::NookDir;
-use nook_core::protocol::Request;
-use nook_core::store::EventStore;
+use nook_core::records::store::EventStore;
+use nook_core::service::protocol::Request;
+use nook_core::system::paths::NookDir;
 use nook_test_support::{
     Cli, FakeCli, TempHome, TestRepo, child_processes, run_until_stopped, stderr_of, stdout_of,
     wait_until, wait_until_exists, write_executable,

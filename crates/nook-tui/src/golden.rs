@@ -8,8 +8,10 @@ use std::time::Duration;
 use nook_protocol::config::OnFail;
 use nook_protocol::dependency::Holder;
 use nook_protocol::event::{Decider, Decision, Verdict};
+use nook_protocol::note::LastMessage;
 use nook_protocol::protocol::Response;
 use nook_protocol::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
+use nook_protocol::status::StartedAt;
 use nook_protocol::task::{Task, TaskId, TaskState};
 use nook_protocol::usage::LimitKind;
 use nook_test_support::assert_golden;
@@ -794,6 +796,37 @@ fn what_is_selected_is_marked_in_the_text_and_on_the_screen_of_the_agent() {
 fn the_details_of_a_task_that_needs_review_begin_with_its_first_signal() {
     let (overview, results) = several_signals();
     details_golden("details-needs-review", &overview, &results);
+}
+
+/// A task with a reason to look at it, and with much beside it that is seldom needed.
+fn with_much_beside_it(size: (u16, u16)) -> App {
+    let overview = Task {
+        previous_state: Some(TaskState::Verifying),
+        ..task(21, TaskState::Failed, "test: exit code 101", 25 * 60)
+    };
+    let files = [("src/search.rs", Some((12, 4)))];
+    let results = changed(results(&overview), &["Sort the results"], &files);
+    let results = checked(results, "test", 101, OnFail::Fail);
+    let mut run = heard_run(1, 148, &["git push"]);
+    run.last_message = Some(LastMessage {
+        text: "The newest result comes first now.".to_owned(),
+        is_cut: false,
+    });
+    let mut results = asked_in(results, vec![run]);
+    results.details.stops = 2;
+    results.details.start = Some(StartedAt {
+        commit: "1f3c5a7d9b".to_owned(),
+        contains: Vec::new(),
+    });
+    let mut app = app(Scheme::Dark, vec![overview]);
+    render(&mut app, size.0, size.1);
+    open(&mut app, results, &named);
+    app
+}
+
+#[test]
+fn the_details_have_what_is_seldom_needed() {
+    golden_of("details-more", &SIZES, with_much_beside_it);
 }
 
 #[test]

@@ -31,7 +31,8 @@ use serde_json::{Value, json};
 
 const NOOK: &str = env!("CARGO_BIN_EXE_nook");
 
-/// Makes a test for each kind of agent out of each of these functions.
+/// Makes a test for each kind of agent out of each of these functions. What does not depend on the
+/// hook of the agent has one test, with Claude Code.
 macro_rules! for_every_kind {
     ($($test:ident)*) => {
         mod claude_code {
@@ -62,13 +63,9 @@ for_every_kind! {
     a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest
     a_conversation_refuses_too_and_names_what_the_user_can_do
     an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not
-    a_rule_that_is_added_while_a_task_runs_is_for_later_tasks
     every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon
-    an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations
-    a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so
     an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not
     a_prompt_is_the_default_of_a_retry_only_if_no_agent_got_it
-    a_command_cannot_change_the_terminal_and_each_run_has_its_own_operations
     a_message_that_asks_nothing_never_blocks_the_agent
     a_secret_is_for_one_run_and_nobody_can_read_it_in_the_status
     a_run_changes_no_file_of_the_user
@@ -475,8 +472,9 @@ fn an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not
 }
 
 /// Protects `docs/security-model.md#what-an-agent-is-refused`.
-fn a_rule_that_is_added_while_a_task_runs_is_for_later_tasks(cli: Cli) {
-    let fixture = Fixture::new(cli);
+#[test]
+fn a_rule_that_is_added_while_a_task_runs_is_for_later_tasks() {
+    let fixture = Fixture::new(Cli::ClaudeCode);
     let _stop = StopDaemon(&fixture.home);
     let settings = fixture.home.nook_dir().join("nook.toml");
     let add_rule = format!(
@@ -647,9 +645,10 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
     assert!(told.iter().all(|it| it["session"] == session.as_str()));
 }
 
-fn a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so(cli: Cli) {
+#[test]
+fn a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so() {
     const LIMIT: u64 = 64 * 1024 * 1024;
-    let fixture = Fixture::new(cli);
+    let fixture = Fixture::new(Cli::ClaudeCode);
     let _stop = StopDaemon(&fixture.home);
     let file = { fixture.home.nook_dir() }.join("projects/app/logs/1/agent.operations");
     // As if there had been many before. The hole in the file takes no space on the disk.
@@ -760,10 +759,11 @@ fn a_prompt_is_the_default_of_a_retry_only_if_no_agent_got_it(cli: Cli) {
     }
 }
 
-fn an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations(cli: Cli) {
+#[test]
+fn an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations() {
     // Without its kind, Nook hears of no operation.
     for (agent, quiet) in [("fake", None), ("plain", Some("quiet 46m"))] {
-        let fixture = Fixture::new(cli);
+        let fixture = Fixture::new(Cli::ClaudeCode);
         let _stop = StopDaemon(&fixture.home);
         let program = fixture.agent.path();
         let text = fs::read_to_string(program.with_extension("sh.body"));
@@ -843,16 +843,20 @@ fn codex_is_supervised_once_the_user_did_what_the_review_says() {
     assert!(refusal.contains("the rule \"git push\""), "{refusal}");
 }
 
-fn a_command_cannot_change_the_terminal_and_each_run_has_its_own_operations(cli: Cli) {
-    let fixture = Fixture::new(cli);
+#[test]
+fn a_command_cannot_change_the_terminal_and_each_run_has_its_own_operations() {
+    let fixture = Fixture::new(Cli::ClaudeCode);
     let _stop = StopDaemon(&fixture.home);
     fixture.run(&[bash("true \u{1b}[2J\u{202e}\r\nfalse")]);
     fixture.talk(&[bash("echo x > second")]);
 
     let first = "true \\u{1b}[2J\\u{202e}\\u{d} false";
-    let first = format!("command {} {first}", shown_end(cli, "failed"));
+    let first = format!("command {} {first}", shown_end(Cli::ClaudeCode, "failed"));
     assert_eq!(fixture.operations(&["--run", "1"]), [first]);
-    let second = format!("command {} echo x > second", shown_end(cli, "succeeded"));
+    let second = format!(
+        "command {} echo x > second",
+        shown_end(Cli::ClaudeCode, "succeeded")
+    );
     assert_eq!(fixture.operations(&["--run", "2"]), [second.as_str()]);
     assert_eq!(fixture.operations(&[]), [second]);
     let error = fixture.nook(&["task", "log", "1", "--operations", "--run", "3"], 1);

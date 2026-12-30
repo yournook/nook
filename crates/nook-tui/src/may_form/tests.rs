@@ -1,6 +1,7 @@
 use nook_core::project::lead_may::{FromIssues, LeadMay};
 use nook_core::protocol::{LeadKey, Request, Response};
 use ratatui::crossterm::event::KeyCode;
+use ratatui::style::Modifier;
 
 use super::{MayChange, Part, does_now};
 use crate::app::{App, Bottom};
@@ -163,6 +164,30 @@ fn tab_goes_through_the_rows_and_the_arrows_choose_and_stop_at_the_ends() {
     };
     assert_eq!(saved(&mut app), Some(expected));
     assert!(seen(&mut app).contains("Saving…"));
+}
+
+#[test]
+fn only_the_row_that_the_arrows_change_stands_out() {
+    let mut app = dialog("app", OFF);
+    let stands_out = |app: &mut App| {
+        let buffer = render(app, SIZE.0, SIZE.1);
+        let screen = text(&buffer);
+        ["issues        ‹", "needs you     ‹"].map(|row| {
+            let mut lines = screen.lines().zip(0..);
+            let line = lines.find(|(line, _)| line.contains(row));
+            let (line, y) = line.unwrap_or_else(|| panic!("{row}: {screen}"));
+            let x = line.chars().position(|it| it == '‹').unwrap();
+            let x = u16::try_from(x).unwrap();
+            buffer[(x, y)].modifier.contains(Modifier::BOLD)
+        })
+    };
+    // The name has the keys first, and then the group, whose choices are where the rows are.
+    assert_eq!(stands_out(&mut app), [false, false]);
+    press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(stands_out(&mut app), [true, false]);
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(stands_out(&mut app), [false, true]);
 }
 
 #[test]

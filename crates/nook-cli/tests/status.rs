@@ -644,6 +644,7 @@ fn check(name: &str, outcome: CheckOutcome, exit_code: Option<i32>, millis: u64)
         timeout: Duration::from_secs(600),
         taken_from: None,
         went_on: false,
+        ran_no_test: false,
     }
 }
 

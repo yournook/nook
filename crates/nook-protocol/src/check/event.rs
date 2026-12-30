@@ -45,6 +45,10 @@ pub struct CheckResult {
     /// the limit is enough for it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub went_on: bool,
+    /// Whether the check passed although a test runner in it said that it ran no test. False if
+    /// no runner that Nook knows said so.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ran_no_test: bool,
 }
 
 impl CheckResult {
@@ -229,6 +233,7 @@ pub mod samples {
             timeout: Duration::from_secs(60),
             taken_from: Some(1),
             went_on: true,
+            ran_no_test: true,
         }
     }
 

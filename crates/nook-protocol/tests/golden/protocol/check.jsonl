@@ -78,7 +78,8 @@
     "env_hash": "e1",
     "timeout_ms": 60000,
     "taken_from": 1,
-    "went_on": true
+    "went_on": true,
+    "ran_no_test": true
   }
 }
 {

@@ -37,6 +37,12 @@ const MUST: &str = "[[gate]]\nname = \"must\"\ncommand = '\"$HOME/step.sh\" must
 const MAY: &str =
     "[[gate]]\nname = \"may\"\non_fail = \"review\"\ncommand = '\"$HOME/step.sh\" may'\n";
 
+/// A gate that passes although it runs no test.
+const EMPTY: &str = "[[gate]]\nname = \"empty\"\ncommand = \"echo 0 examples, 0 failures\"\n";
+/// A gate in which one runner has no test and another one has.
+const HALF_EMPTY: &str = "[[gate]]\nname = \"half\"\n\
+     command = \"echo 0 examples, 0 failures; echo 1 example, 0 failures\"\n";
+
 /// Gives the agent a kind that tells Nook when it starts, which a [`FakeAgent`] does not.
 const KIND: &str = "kind = \"claude-code\"\n";
 
@@ -357,7 +363,7 @@ fn suspicious() -> (String, FakeAgent) {
     let config = format!(
         "[[protect]]\npaths = [\"docs\"]\nreason = \"people write the specs\"\n\
          [[risk.rule]]\npaths = [\"Cargo.lock\"]\nlevel = \"high\"\nreason = \"dependencies\"\n\
-         {MUST}{MAY}"
+         {MUST}{EMPTY}{MAY}"
     );
     let agent = writes("docs/spec.md", "another spec\n")
         .write("Cargo.lock", "another lock\n")
@@ -399,6 +405,7 @@ fn a_task_with_every_signal_it_can_have_lists_them_all_and_passes_once_approved(
             &many,
             &[
                 ("gate_not_passed", "may"),
+                ("no_test_ran", "empty"),
                 ("protected_file_changed", "docs/spec.md"),
                 ("high_risk", "Cargo.lock"),
                 ("result_changed", "must"),
@@ -457,6 +464,7 @@ type Example = (String, Vec<Go>);
 fn examples() -> Vec<(SignalKind, Example, Example)> {
     let once = |config: &str, agent: FakeAgent| (config.to_owned(), vec![agent_runs(agent, &[])]);
     let added = || writes("added", "x\n");
+    let gate = |config: &str| once(config, added());
     let adds = |function: &str| once(MUST, writes("add_test.go", &go_test(function)));
     let protect = format!("[[protect]]\npaths = [\"docs\"]\nreason = \"specs\"\n{MUST}");
     let risk = |level: &str| {
@@ -493,6 +501,7 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
                 added(),
             ),
         ),
+        (SignalKind::NoTestRan, gate(EMPTY), gate(HALF_EMPTY)),
         (
             SignalKind::ProtectedFileChanged,
             once(&protect, writes("docs/spec.md", "x\n")),
@@ -735,7 +744,7 @@ fn the_same_task_is_judged_the_same_in_two_fresh_directories() {
 
     assert_eq!(first.1.last().expect("a state").0, TaskState::NeedsReview);
     assert_eq!(first.3["level"], "high");
-    assert_eq!(first.4.len(), 3);
+    assert_eq!(first.4.len(), 5);
     assert_eq!(judge(), first);
 }
 

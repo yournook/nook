@@ -38,6 +38,7 @@ pub(crate) mod event;
 mod gate_not_passed;
 mod high_risk;
 mod no_gate;
+mod no_test_ran;
 mod note_left;
 mod nothing_changed;
 mod protected_file_changed;
@@ -113,6 +114,7 @@ const DETECTORS: &[Detector] = &[
     nothing_changed::detect,
     no_gate::detect,
     gate_not_passed::detect,
+    no_test_ran::detect,
     protected_file_changed::detect,
     high_risk::detect,
     result_changed::detect,
@@ -161,6 +163,7 @@ pub(crate) fn judge(
     let details = details.join(", ");
     let every_check_passed = signals.iter().all(|signal| match signal.kind {
         SignalKind::NothingChanged
+        | SignalKind::NoTestRan
         | SignalKind::ProtectedFileChanged
         | SignalKind::HighRisk
         | SignalKind::ResultChanged

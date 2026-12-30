@@ -75,6 +75,7 @@ fn failed_check() -> Vec<Event> {
             on_fail: OnFail::Fail,
             taken_from: None,
             went_on: false,
+            ran_no_test: false,
             ..sample_result()
         }));
     }
@@ -173,6 +174,7 @@ fn told_about_many_gates(first: String) -> [String; 2] {
             on_fail: OnFail::Fail,
             taken_from: None,
             went_on: false,
+            ran_no_test: false,
             ..sample_result()
         }));
     }

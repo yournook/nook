@@ -115,6 +115,7 @@ impl Fixture {
             timeout: Duration::from_secs(60),
             taken_from: None,
             went_on: false,
+            ran_no_test: false,
         };
         self.store.record_check(self.task.id, result).unwrap();
     }

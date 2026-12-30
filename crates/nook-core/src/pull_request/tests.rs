@@ -267,6 +267,7 @@ fn the_gates_are_those_of_the_last_run_or_of_the_one_that_the_state_is_from() {
             timeout: Duration::from_secs(60),
             taken_from: None,
             went_on: false,
+            ran_no_test: false,
             commit: "c0ffee".to_owned(),
             config_commit: "c0f1".to_owned(),
             env_hash: "e1".to_owned(),

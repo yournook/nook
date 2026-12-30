@@ -130,6 +130,7 @@ fn of_signal(signal: &Signal, details: &TaskDetails, runs: &Runs) -> Vec<Place> 
             | SignalKind::RefChanged => Vec::new(),
             SignalKind::NoGate
             | SignalKind::GateNotPassed
+            | SignalKind::NoTestRan
             | SignalKind::ProtectedFileChanged
             | SignalKind::HighRisk
             | SignalKind::ResultChanged

@@ -42,6 +42,7 @@ fn check(name: &str, outcome: CheckOutcome) -> CheckResult {
         timeout: Duration::from_secs(60),
         taken_from: None,
         went_on: false,
+        ran_no_test: false,
     }
 }
 

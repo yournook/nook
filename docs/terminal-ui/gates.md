@@ -8,9 +8,18 @@ A gate is a command that judges a change, such as the tests of your project. You
 | `"review"` | The task is Needs review, and you judge the result. These gates run only after all the others passed |
 
 - A task without any gate is Needs review, because nothing was checked.
+- A task is Needs review if a gate passed but [ran no test](#gates-that-ran-no-test).
 - A task can be Needs review although every gate passed, for example because it changed nothing, changed a protected file, or removed or focused a test, or because the agent left [a note](notes.md). Each such reason is a signal in the details.
 - `~/.nook/nook.toml` has settings for every project. If the `nook.toml` of a project has any `[[gate]]`, only those run.
 - `c` runs the gates again on the same commit, or on [the commits that you added](by-hand.md) since, and `f` lets the agent [fix what did not pass](fix.md).
+
+## Gates that ran no test
+
+`cargo test logn` passes although the name has a typo, because no test matches it. Nook reads what a gate printed when it passes. If a test runner says there that it ran no test, and none says that it ran one, the task is Needs review: `the gate "test" ran no test`. A run that skipped every test counts too.
+
+- **Nook knows the words of** `cargo test`, `go test`, pytest, `unittest`, Django, RSpec, Minitest, Rails, test-unit, Jest, Vitest, Mocha, and the test runner of Node. Other gates, such as a linter, never get this signal.
+- **Some runners fail by themselves** if they find no test, such as nextest, pytest, Jest, and Vitest. If you tell one to pass then, such as with `--passWithNoTests`, Nook says nothing.
+- **It says nothing if it is not sure:** for `cargo test --quiet`, for a gate with only doctests, for skipped tests in Go, `unittest`, and RSpec, for a filter of Node that matches no test, if the output does not show the summary of the runner, or if it was over the limit of a log.
 
 ## Gates that did not finish
 

@@ -289,6 +289,7 @@ fn end_check(store: &mut EventStore, id: TaskId, passes: bool) {
         timeout: Duration::from_secs(60),
         taken_from: None,
         went_on: false,
+        ran_no_test: false,
     };
     store.record_check(id, result).unwrap();
 }

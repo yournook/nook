@@ -160,6 +160,7 @@ impl Fixture {
                 timeout: Duration::from_secs(1),
                 taken_from: None,
                 went_on: false,
+                ran_no_test: false,
             },
         }
     }
@@ -674,6 +675,7 @@ async fn a_result_records_what_it_ran_against_and_how_long_it_took() {
             timeout: LONG,
             taken_from: None,
             went_on: false,
+            ran_no_test: false,
         }]
     );
 }

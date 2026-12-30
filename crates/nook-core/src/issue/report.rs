@@ -184,6 +184,7 @@ fn needs_look(signal: SignalKind) -> &'static str {
         SignalKind::NothingChanged => "nothing changed",
         SignalKind::NoGate => "there is no gate",
         SignalKind::GateNotPassed => "a check that asks for a review did not pass",
+        SignalKind::NoTestRan => "a check ran no test",
         SignalKind::ProtectedFileChanged => "a protected file changed",
         SignalKind::HighRisk => "the changes have a high risk",
         SignalKind::ResultChanged => "a check had another result before",

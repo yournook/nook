@@ -170,6 +170,8 @@ pub enum SignalKind {
     NoGate,
     /// A gate with [`OnFail::Review`] did not pass.
     GateNotPassed,
+    /// A gate passed, but it ran no test.
+    NoTestRan,
     /// The task added, changed, or deleted a file that a
     /// [`Protect`] rule matches, or the `nook.toml`.
     ProtectedFileChanged,

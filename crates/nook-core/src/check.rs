@@ -22,6 +22,9 @@
 //! on the same code is a signal, so that running checks until they pass does not
 //! hide a flaky test.
 //!
+//! A check that passes although it ran no test is a signal too. What it printed says so, and that is
+//! read when it ends and recorded with its result.
+//!
 //! A recheck can give the checks that ran out of time more time. Then only those
 //! run, and each other check keeps the result that it had in the run before, if it
 //! ran there with the same command on the same commit and environment. A check
@@ -79,7 +82,7 @@ use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
-use crate::task_log;
+use crate::task_log::{self, Step};
 use crate::test_files::{self, TestFiles};
 use crate::transition::Trigger;
 
@@ -88,6 +91,7 @@ use with_daemon::stopped_too;
 
 mod earlier;
 pub(crate) mod event;
+mod test_output;
 pub(crate) mod with_daemon;
 
 /// One run of the checks of a task.
@@ -528,9 +532,22 @@ async fn run_one(
         timeout: check.timeout,
         taken_from: None,
         went_on,
+        ran_no_test: outcome == CheckOutcome::Passed && ran_no_test(run, number).await,
     };
     store.record_check(run.task.id, result.clone())?;
     Ok(EndedCheck { result, failure })
+}
+
+/// Whether the `number`th check, which passed, ran no test. A log that cannot be read does not say
+/// so.
+async fn ran_no_test(run: &CheckRun<'_>, number: usize) -> bool {
+    let log = task_log::log_of(run.logs, Step::Check(number));
+    let read = spawn_blocking(move || test_output::ran_no_test(&log)).await;
+    read.expect("reading a log does not panic")
+        .unwrap_or_else(|error| {
+            tracing::warn!(task = %run.task.id, %error, "could not read the log of a check");
+            false
+        })
 }
 
 /// Waits until no other exclusive check runs, and records which task the one at

@@ -50,6 +50,7 @@ fn result(name: &str, outcome: CheckOutcome) -> Event {
         timeout: Duration::from_mins(1),
         taken_from: None,
         went_on: false,
+        ran_no_test: false,
     })
 }
 

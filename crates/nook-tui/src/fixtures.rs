@@ -511,6 +511,7 @@ pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFa
             timeout: Duration::from_mins(10),
             taken_from: None,
             went_on: false,
+            ran_no_test: false,
         },
     });
     results

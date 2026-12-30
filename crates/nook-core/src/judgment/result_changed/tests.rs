@@ -26,6 +26,7 @@ fn result(name: &str, outcome: CheckOutcome, commit: &str, env_hash: &str) -> Ch
         timeout: Duration::from_secs(1),
         taken_from: None,
         went_on: false,
+        ran_no_test: false,
     }
 }
 

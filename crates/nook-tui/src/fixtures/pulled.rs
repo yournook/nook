@@ -6,6 +6,7 @@ use nook_protocol::task::Task;
 
 use super::*;
 use crate::app::App;
+use crate::fixtures::operations::go_down_to;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
@@ -29,8 +30,7 @@ fn pulled_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> 
     let (overview, results) = with_a_pulled_branch();
     let mut app = beside_the_design(scheme, size, overview);
     open(&mut app, results, &text_like_the_design);
-    // Below what was asked is the gate.
-    press_keys(&mut app, "jj");
+    go_down_to(&mut app, "main was pulled");
     vec![("details-pulled", app)]
 }
 

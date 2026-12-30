@@ -6,6 +6,7 @@ use nook_protocol::task::Task;
 
 use super::*;
 use crate::app::App;
+use crate::fixtures::operations::go_down_to;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
@@ -34,8 +35,7 @@ fn made_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let (overview, results) = with_made_by_setup();
     let mut app = beside_the_design(scheme, size, overview);
     open(&mut app, results, &text_like_the_design);
-    // Below what was asked is the gate.
-    press_keys(&mut app, "jj");
+    go_down_to(&mut app, "what the setup made and Git does not ignore");
     vec![("details-made-by-setup", app)]
 }
 

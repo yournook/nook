@@ -3,21 +3,21 @@
  ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
  ┃ ✓ ready  every check passed                                 tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│   ✓ test                                                            2.3s │┃
- ┃│ commits  1                                                               │┃
  ┃│   ccccccc Use the new logger                                             │┃
  ┃│ changes  1 file                                                          │┃
  ┃│   src/mailer.rs                                                   +12 -5 │┃
- ┃│ more                                                                     │┃
- ┃│ ▸ still ran afterwards, logs                                             │┃
- ┃╰─────────────────────────────────────────────────────────────── ↑ 3 more ─╯┃
- ┃╭─ more ───────────────────────────────────────────────────────────────────╮┃
  ┃│ still ran afterwards                                                     │┃
- ┃│   teardown                                                               │┃
- ┃│   test                                                                   │┃
- ┃│   setup                                                                  │┃
- ┃│ logs                                                                     │┃
- ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
+ ┃│   teardown                                                     1 process │┃
+ ┃│   test                                                       2 processes │┃
+ ┃│ ▸ setup                                                                  │┃
+ ┃╰────────────────────────────────────────────────────────── ↑ 5  ↓ 3 more ─╯┃
+ ┃╭─ what setup left running ────────────────────────────────────────────────╮┃
+ ┃│ something that Nook could not find                                       │┃
+ ┃│                                                                          │┃
+ ┃│ Nook did not stop this, because build tools leave some processes on      │┃
+ ┃│ purpose. It can have ended since. If you do not need it, stop it         │┃
+ ┃│ yourself.                                                                │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
  ┃  space more   q close   tab next   p pull request   i talk   t resume      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -28,21 +28,21 @@ mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .h.h.hhhhh.l.h.hhhhh.l.g.ggg.l.g.gg......................ggggg.g.gggg.ggggggg.h.
 .hpjpjjjjjppppppppppppppppppppppppppppppppppppppppppppppppppppqsssqqqqqqqqqqqph.
 .hhh.iiii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
-.hh...i.................................................................gggg.hh.
-.hh.eeeeeee..e...............................................................hh.
 .hh..........................................................................hh.
 .hh.eeeeeee..e.eeee..........................................................hh.
 .hh...................................................................ggg.gg.hh.
-.hh.eeee.....................................................................hh.
-.hhqfqrrrrrqrrrqrrrrrrrrrrrqrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhh.
-.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.g.g.gggg.hhh.
-.hll.eeee.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllh.
+.hh.eeeee.eee.eeeeeeeeee.....................................................hh.
+.hh................................................................g.ggggggg.hh.
+.hh..............................................................g.ggggggggg.hh.
+.hhqfqrrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhh.
+.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.g.g..g.g.gggg.hhh.
+.hll.eeee.eeeee.eeee.eeeeeee.lllllllllllllllllllllllllllllllllllllllllllllllllh.
 .hl..........................................................................lh.
 .hl..........................................................................lh.
 nhl..........................................................................lhn
 .hl..........................................................................lh.
 .hl..........................................................................lh.
-.hllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.ggg.gg.g.llh.
+.hllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllh.
 .h............................................................................h.
 .hpqsssssqqqqqqpqsqqqqqqqpqsssqqqqqqpqsqqqqqqqqqqqqqqpqsqqqqqqpqsqqqqqqqqppppph.
 .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.

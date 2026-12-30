@@ -3,20 +3,20 @@
  ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
  ┃ ✓ ready  every check passed                                 tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│   Use the new logger in the mailer                                claude │┃
- ┃│ gates                                                                    │┃
- ┃│   ✓ test                                                            2.3s │┃
  ┃│ commits  1                                                               │┃
  ┃│   ccccccc Use the new logger                                             │┃
  ┃│ changes  1 file                                                          │┃
- ┃│ ▸ src/mailer.rs                                                   +12 -5 │┃
- ┃╰────────────────────────────────────────────────────────── ↑ 1  ↓ 2 more ─╯┃
- ┃╭─ src/mailer.rs ──────────────────────────────────────────────────────────╮┃
- ┃│ Reading…                                                                 │┃
+ ┃│   src/mailer.rs                                                   +12 -5 │┃
+ ┃│ still ran afterwards                                                     │┃
+ ┃│   teardown                                                     1 process │┃
+ ┃│ ▸ test                                                       2 processes │┃
+ ┃╰────────────────────────────────────────────────────────── ↑ 4  ↓ 4 more ─╯┃
+ ┃╭─ what test left running ─────────────────────────────────────────────────╮┃
+ ┃│ 4242  /usr/bin/java -Xmx512m org.gradle.launcher.Daemon                  │┃
+ ┃│ 4250  node server.js --title=\u{1b}[31mred                               │┃
  ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
+ ┃│ Nook did not stop this, because build tools leave some processes on      │┃
+ ┃│ purpose. It can have ended since. If you do not need it, stop it         │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
  ┃  space more   q close   tab next   p pull request   i talk   t resume      ┃
@@ -28,16 +28,16 @@ nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .i.i.iiiii.m.i.iiiii.m.g.ggg.m.g.gg......................ggggg.g.gggg.ggggggg.i.
 .iqkqkkkkkqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqrtttrrrrrrrrrrrqi.
 .iii.jjjj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.
-.ii...................................................................gggggg.ii.
-.ii.eeeee....................................................................ii.
-.ii...j.................................................................gggg.ii.
 .ii.eeeeeee..e...............................................................ii.
 .ii..........................................................................ii.
 .ii.eeeeeee..e.eeee..........................................................ii.
-.iirfrsssssssssssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhhhrhhrii.
+.ii...................................................................ggg.gg.ii.
+.ii.eeeee.eee.eeeeeeeeee.....................................................ii.
+.ii................................................................g.ggggggg.ii.
+.iirfrssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrhrhhhhhhhhhrii.
 .iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.g.g..g.g.gggg.iii.
-.imm.eeeeeeeeeeeee.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmi.
-.im.gggggggg.................................................................mi.
+.imm.eeee.eeee.eeee.eeeeeee.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmi.
+.im..........................................................................mi.
 .im..........................................................................mi.
 oim..........................................................................mio
 .im..........................................................................mi.

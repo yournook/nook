@@ -3,22 +3,22 @@
   Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
 ▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ commit ccccccc ────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ Reading…                                                    │┃  ┃
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what teardown left running ────────────────────────────────╮┃… ┃
+    ┃│ asked                                      │ │ 97  -zsh (may be another program)                           │┃  ┃
     ┃│   Use the new logger in the mailer  claude │ │                                                             │┃━━┛
-    ┃│ gates                                      │ │                                                             │┃
-    ┃│   ✓ test                              2.3s │ │                                                             │┃ ─╮
-    ┃│ commits  1                                 │ │                                                             │┃… │
-    ┃│ ▸ ccccccc Use the new logger               │ │                                                             │┃  │
+    ┃│ gates                                      │ │ Nook cannot tell whether what may be another program is     │┃
+    ┃│   ✓ test                              2.3s │ │ still of this step, so it does not stop it. It can have     │┃ ─╮
+    ┃│ commits  1                                 │ │ ended since. Look what it is before you stop it yourself.   │┃… │
+    ┃│   ccccccc Use the new logger               │ │                                                             │┃  │
     ┃│ changes  1 file                            │ │                                                             │┃──╯
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   still ran afterwards, logs               │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
+    ┃│ still ran afterwards                       │ │                                                             │┃
+    ┃│ ▸ teardown                       1 process │ │                                                             │┃
+    ┃│   test                         2 processes │ │                                                             │┃
+    ┃│   setup                                    │ │                                                             │┃
+    ┃│ logs                                       │ │                                                             │┃
+    ┃│   setup                                    │ │                                                             │┃
+    ┃│   agent                                    │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -33,40 +33,40 @@
   + add a project    │
   space more   enter open   p pull request   i talk…   n new
 --- looks
-yhhhyzkziiiizyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAytyttytyttttttty
+zhhhzAkAiiiiAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzuzuuzuzuuuuuuuz
 .....................b..................................................................................................
-..ffpp.q..qqq.qqq.qqq.qqqqqq.qq.qqq.qqqqqq.ppppppppppppppppppppppppppppppppppppppppppppppppp.nnnn.nn.n.nn.pEGEpEFEpp.d..
-....p.p.ppppp.x.p.ppppp.x.n.nnn.x.n.nn........................................................nnnnn.n.nnnn.nnnnnnn.pcc..
-uzuzpDrDrrrrrDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDEGGGEEEEEEEEEEEDpzee.
-uzzAppp.qqqq.pppppppppppppppppppppppppppppppppppppp.xx.llllll.lllllll.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpjze.
-....pp.lllll......................................p.x.nnnnnnnn....................................................xpzze.
-....pp.....................................nnnnnn.p.x.............................................................xpeee.
-....pp.lllll......................................p.x.............................................................xp....
-....pp...q...................................nnnn.p.x.............................................................xp.bb.
-....pp.lllllll..l.................................p.x.............................................................xpg.b.
-....ppEmEFFFFFFFEFFFEFFFEFFFEFFFFFFEEEEEEEEEEEEEEEp.x.............................................................xp..b.
-....pp.lllllll..l.llll............................p.x.............................................................xpbbb.
-....pp.....................................nnn.nn.p.x.............................................................xp....
-....pp.llll.......................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....ppppppppppppppppppppppppppppppppppppppppppppppp.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxp....
-....p.BvBvvvvBvBvvvvBvvvvvvvB..CwCwwwwCwwCwwwCwwwwwC...............................................................p....
-....p..............................................................................................................p....
-....pDEGGGGGEEEEEEDEGEEEEEEEDEGGGEEEEEEDEGEEEEEEEEDEGEEEEEEDEGEEEEEEDDDDDDDDoDoDooooDDooooooDooooooDooooooDDoDooooDp....
-....pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp....
-..s.sss.s.sssssss....b..................................................................................................
-yzkkkkkziiiizyzkkkkkziiiizyzkziiiiziiiiiiizyzkziiiiizyzkziiizyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+..ffqq.r..rrr.rrr.rrr.rrrrrr.rr.rrr.rrrrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.nnnn.nn.n.nn.qFHFqFGFqq.d..
+....q.q.qqqqq.y.q.qqqqq.y.n.nnn.y.n.nn........................................................nnnnn.n.nnnn.nnnnnnn.qcc..
+vAvAqEsEsssssEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFHHHFFFFFFFFFFFEqAee.
+vAABqqq.rrrr.qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.yy.llll.llllllll.llll.lllllll.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyqjAe.
+....qq.lllll......................................q.y.............................................................yqAAe.
+....qq.....................................nnnnnn.q.y.............................................................yqeee.
+....qq.lllll......................................q.y.............................................................yq....
+....qq...r...................................nnnn.q.y.............................................................yq.bb.
+....qq.lllllll..l.................................q.y.............................................................yqg.b.
+....qq............................................q.y.............................................................yq..b.
+....qq.lllllll..l.llll............................q.y.............................................................yqbbb.
+....qq.....................................nnn.nn.q.y.............................................................yq....
+....qq.lllll.lll.llllllllll.......................q.y.............................................................yq....
+....qqFmFGGGGGGGGFFFFFFFFFFFFFFFFFFFFFFFpFpppppppFq.y.............................................................yq....
+....qq................................n.nnnnnnnnn.q.y.............................................................yq....
+....qq............................................q.y.............................................................yq....
+....qq.llll.......................................q.y.............................................................yq....
+....qq............................................q.y.............................................................yq....
+....qq............................................q.y.............................................................yq....
+....qq............................................q.y.............................................................yq....
+....qq............................................q.y.............................................................yq....
+....qq............................................q.y.............................................................yq....
+....qq............................................q.y.............................................................yq....
+....qq............................................q.y.............................................................yq....
+....qq............................................q.y.............................................................yq....
+....qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyq....
+....q.CwCwwwwCwCwwwwCwwwwwwwC..DxDxxxxDxxDxxxDxxxxxD...............................................................q....
+....q..............................................................................................................q....
+....qEFHHHHHFFFFFFEFHFFFFFFFEFHHHFFFFFFEFHFFFFFFFFEFHFFFFFFEFHFFFFFFEEEEEEEEoEoEooooEEooooooEooooooEooooooEEoEooooEq....
+....qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq....
+..t.ttt.t.ttttttt....b..................................................................................................
+zAkkkkkAiiiiAzAkkkkkAiiiiAzAkAiiiiAiiiiiiiAzAkAiiiiiAzAkAiiiAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
 
 a #191927 on #6b635b bold
 b #323345
@@ -83,21 +83,22 @@ l blue bold
 m blue on surface
 n dim
 o dim on panel
-p green
-q green bold
-r green on panel bold
-s hover
-t hover on #1c1c2b
-u hover on #252536
-v ink on green bold
-w ink on mauve bold
-x line
-y on #1c1c2b
-z on #252536
-A on #6b635b
-B on green
-C on mauve
-D on panel
-E on surface
-F on surface bold
-G yellow on surface bold
+p dim on surface
+q green
+r green bold
+s green on panel bold
+t hover
+u hover on #1c1c2b
+v hover on #252536
+w ink on green bold
+x ink on mauve bold
+y line
+z on #1c1c2b
+A on #252536
+B on #6b635b
+C on green
+D on mauve
+E on panel
+F on surface
+G on surface bold
+H yellow on surface bold

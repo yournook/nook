@@ -3,22 +3,22 @@
   Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
     ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
 ▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ more ──────────────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ still ran afterwards                                        │┃  ┃
-    ┃│   Use the new logger in the mailer  claude │ │   teardown                                                  │┃━━┛
-    ┃│ gates                                      │ │   test                                                      │┃
-    ┃│   ✓ test                              2.3s │ │   setup                                                     │┃ ─╮
-    ┃│ commits  1                                 │ │ logs                                                        │┃… │
-    ┃│   ccccccc Use the new logger               │ │   setup                                                     │┃  │
-    ┃│ changes  1 file                            │ │   agent                                                     │┃──╯
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what setup left running ───────────────────────────────────╮┃… ┃
+    ┃│ asked                                      │ │ something that Nook could not find                          │┃  ┃
+    ┃│   Use the new logger in the mailer  claude │ │                                                             │┃━━┛
+    ┃│ gates                                      │ │ Nook did not stop this, because build tools leave some      │┃
+    ┃│   ✓ test                              2.3s │ │ processes on purpose. It can have ended since. If you do    │┃ ─╮
+    ┃│ commits  1                                 │ │ not need it, stop it yourself.                              │┃… │
+    ┃│   ccccccc Use the new logger               │ │                                                             │┃  │
+    ┃│ changes  1 file                            │ │                                                             │┃──╯
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
-    ┃│ more                                       │ │ enter in the list shows all of this there.                  │┃
-    ┃│ ▸ still ran afterwards, logs               │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
+    ┃│ still ran afterwards                       │ │                                                             │┃
+    ┃│   teardown                       1 process │ │                                                             │┃
+    ┃│   test                         2 processes │ │                                                             │┃
+    ┃│ ▸ setup                                    │ │                                                             │┃
+    ┃│ logs                                       │ │                                                             │┃
+    ┃│   setup                                    │ │                                                             │┃
+    ┃│   agent                                    │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -38,7 +38,7 @@ yhhhyzkziiiizyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
 ..ffpp.q..qqq.qqq.qqq.qqqqqq.qq.qqq.qqqqqq.ppppppppppppppppppppppppppppppppppppppppppppppppp.nnnn.nn.n.nn.pEGEpEFEpp.d..
 ....p.p.ppppp.x.p.ppppp.x.n.nnn.x.n.nn........................................................nnnnn.n.nnnn.nnnnnnn.pcc..
 uzuzpDrDrrrrrDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDEGGGEEEEEEEEEEEDpzee.
-uzzAppp.qqqq.pppppppppppppppppppppppppppppppppppppp.xx.llll.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpjze.
+uzzAppp.qqqq.pppppppppppppppppppppppppppppppppppppp.xx.llll.lllll.llll.lllllll.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpjze.
 ....pp.lllll......................................p.x.............................................................xpzze.
 ....pp.....................................nnnnnn.p.x.............................................................xpeee.
 ....pp.lllll......................................p.x.............................................................xp....
@@ -47,11 +47,11 @@ uzzAppp.qqqq.pppppppppppppppppppppppppppppppppppppp.xx.llll.xxxxxxxxxxxxxxxxxxxx
 ....pp............................................p.x.............................................................xp..b.
 ....pp.lllllll..l.llll............................p.x.............................................................xpbbb.
 ....pp.....................................nnn.nn.p.x.............................................................xp....
+....pp.lllll.lll.llllllllll.......................p.x.............................................................xp....
+....pp..................................n.nnnnnnn.p.x.............................................................xp....
+....pp................................n.nnnnnnnnn.p.x.............................................................xp....
+....ppEmEFFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEp.x.............................................................xp....
 ....pp.llll.......................................p.x.............................................................xp....
-....ppEmEFFFFFEFFFEFFFFFFFFFFFEFFFFEEEEEEEEEEEEEEEp.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
-....pp............................................p.x.............................................................xp....
 ....pp............................................p.x.............................................................xp....
 ....pp............................................p.x.............................................................xp....
 ....pp............................................p.x.............................................................xp....

@@ -3,21 +3,21 @@
  ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
  ┃ ? undecided  1 reason, all looked at                                       ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ look at  ━━  1 of 1                                                      │┃
- ┃│ ○ note left                                                              │┃
- ┃│   A retry can hang in the mailer                                         │┃
- ┃│ gates                                                                    │┃
  ┃│   ✓ test                                                            2.3s │┃
  ┃│ commits  1                                                               │┃
- ┃│ ▸ ccccccc Use the new logger                                             │┃
- ┃╰────────────────────────────────────────────────────────── ↑ 2  ↓ 4 more ─╯┃
- ┃╭─ commit ccccccc ─────────────────────────────────────────────────────────╮┃
- ┃│ Reading…                                                                 │┃
+ ┃│   ccccccc Use the new logger                                             │┃
+ ┃│ changes  1 file                                                          │┃
+ ┃│   src/mailer.rs                                                   +12 -5 │┃
+ ┃│ what the agent said                                                      │┃
+ ┃│ ▸ last message                                                           │┃
+ ┃╰────────────────────────────────────────────────────────── ↑ 6  ↓ 3 more ─╯┃
+ ┃╭─ last message ───────────────────────────────────────────────────────────╮┃
+ ┃│ The mailer uses the new logger now, and every test passes.               │┃
  ┃│                                                                          │┃
+ ┃│ <nook-note>                                                              │┃
+ ┃│ A retry can hang in the mailer                                           │┃
  ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃╰─ all looked at  then  a approve ─────────────────────────────────────────╯┃
+ ┃╰─ all looked at  then  a approve ────────────────────────────── 1-5 of 7 ─╯┃
  ┃                                                                            ┃
  ┃  then  a approve   space more   q close   tab next   i talk   t resume     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -28,21 +28,21 @@ mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .t.i.iiiii.l.i.iiiii.l.u.uuu.l.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.t.
 .tpvpvvvvvvvvvppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppt.
 .ttt.uuuu.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-.tt.uuuu.uu..tt..h.hh.h......................................................tt.
-ntt.h.uuuu.uuuu..............................................................ttn
-.tt..........................................................................tt.
-.tt.eeeee....................................................................tt.
 .tt...j.................................................................hhhh.tt.
-.tt.eeeeeee..e...............................................................tt.
-.ttrfrsssssssrsssrsssrsssrssssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtt.
+ntt.eeeeeee..e...............................................................ttn
+.tt..........................................................................tt.
+.tt.eeeeeee..e.eeee..........................................................tt.
+.tt...................................................................hhh.hh.tt.
+.tt.eeee.eee.eeeee.eeee......................................................tt.
+.ttrfrssssrsssssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtt.
 .tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.h.h..h.h.hhhh.ttt.
-.tll.eeeeee.eeeeeee.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllt.
-.tl.hhhhhhhh.................................................................lt.
+.tll.eeee.eeeeeee.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllt.
 .tl..........................................................................lt.
 .tl..........................................................................lt.
 .tl..........................................................................lt.
 .tl..........................................................................lt.
-.tll.hhh.hhhhhh.hh..gggg..u.........llllllllllllllllllllllllllllllllllllllllllt.
+.tl..........................................................................lt.
+.tll.hhh.hhhhhh.hh..gggg..u.........llllllllllllllllllllllllllllll.hhh.hh.h.llt.
 .t............................................................................t.
 .tppqqqqppvpppppppppprwwwwwrrrrrrprwrrrrrrrprwwwrrrrrrprwrrrrrrprwrrrrrrrrppppt.
 .tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.

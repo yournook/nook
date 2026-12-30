@@ -590,9 +590,10 @@ fn an_interrupt_says_why_it_does_not_arrive_while_the_connection_of_the_wait_is_
         format!("could not interrupt yet: could not reach nook on there: {why}; trying again")
     };
 
-    fail_with("the disk is full");
+    // What another machine says cannot control the terminal.
+    fail_with("the disk\u{1b}[2J is full");
     wait.interrupt();
-    assert_eq!(wait.next_line(), expected("the disk is full"));
+    assert_eq!(wait.next_line(), expected("the disk\\u{1b}[2J is full"));
     wait_until(LONG, || {
         let tries = fs::read_to_string(&tries).unwrap_or_default();
         (tries.lines().count() > 1).then_some(()).ok_or(tries)

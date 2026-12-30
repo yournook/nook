@@ -21,7 +21,7 @@ If either file turns it off, it is off. Turning it on again pushes only tasks th
 
 For both:
 
-- It needs a remote `origin` on github.com and the [GitHub CLI](https://cli.github.com) with a login (`gh auth login`). If something is missing, the dialog or the card says what.
+- It needs a remote `origin` on github.com and the [GitHub CLI](https://cli.github.com) with a login (`gh auth login`). A login with a fine-grained token needs these rights for the repository: read checks, statuses, and actions, and write contents and pull requests. If Nook writes to issues, it also needs to write those. If something is missing, the dialog or the card says what.
 - The title is the one of `nook run --title`, or else the first line of the first prompt.
 - Only the commit that the gates ran on is pushed. If the branch has moved since, nothing is pushed.
 - If the branch already has an open pull request, the commits go to that one, and its title and text stay.

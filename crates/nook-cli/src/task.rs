@@ -411,7 +411,8 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
 /// command does not fail if they cannot be read.
 fn name_stuck(here: &mut Here, id: TaskId) {
     if let Err(error) = stuck_after(here, id).and_then(|text| terminal::print(&text)) {
-        eprintln!("warning: could not look for the tasks that wait for task {id}: {error:#}");
+        let why = one_line(&format!("{error:#}"));
+        eprintln!("warning: could not look for the tasks that wait for task {id}: {why}");
     }
 }
 

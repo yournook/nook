@@ -958,6 +958,30 @@ fn what_decides_about_a_task_is_never_behind_more() {
     }
 }
 
+/// Neither one with the base branch, nor one that GitHub reports of the pull request.
+#[test]
+fn a_conflict_is_never_behind_more() {
+    let status = conflicting(github(), Some(&["src/lib.rs"]));
+    for overview in [
+        conflicting_with_base(TaskState::NeedsReview),
+        with_status(40, status, 60),
+    ] {
+        let mut results = asked_in(results(&overview), vec![said(1, Some("Done."), None)]);
+        let details = &mut results.details;
+        details.pull_request.clone_from(&overview.pull_request);
+        details
+            .pull_request_status
+            .clone_from(&overview.pull_request_status);
+        let mut app = opened(overview, results, &named);
+
+        let shown = screen(&mut app);
+
+        assert_eq!(titles(&app).last().unwrap(), "more", "{shown}");
+        let has = |part: &str| shown.contains(part);
+        assert!(has("onflict") && has("src/lib.rs"), "{shown}");
+    }
+}
+
 /// The log of a step that runs is there at once, and stays for who reads it once it has ended.
 #[test]
 fn a_log_that_somebody_reads_does_not_go_behind_more_when_it_ends() {

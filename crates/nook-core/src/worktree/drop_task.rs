@@ -16,7 +16,8 @@ use super::clean::{
 use super::gone::is_gone;
 use super::protocol::{Ended, Problems};
 use super::rest::LEFT;
-use super::teardown::{Teardown, tear_down};
+use super::teardown::{Teardown, check_before_commit, tear_down};
+use super::unsaved::check_nothing_only_staged;
 use crate::Error;
 use crate::commit::{commit, undecided};
 use crate::config::LoadedConfig;
@@ -98,7 +99,8 @@ pub(crate) struct Place<'a> {
 /// # Errors
 ///
 /// Fails if the state of the task does not allow it, if a file that nook copied into the worktree
-/// was edited, as [`History::find_worktree`] does, if nobody can tell whether the worktree is still
+/// was edited, if the user locked the worktree, if something in it is only staged or only in a commit
+/// without a branch, as [`History::find_worktree`] does, if nobody can tell whether the worktree is still
 /// there, if the changes cannot be committed, if the daemon stops during the teardown, and if
 /// git cannot remove the worktree.
 pub(crate) fn drop_task(
@@ -354,12 +356,15 @@ fn save_and_remove(
     let copies = untouched_copies(&git, task, history, left_out.placed())?;
     let merged = history.bases.merged(&git, &base_commit)?;
     git.ensure_on_branch(&task.branch)?;
+    // Before the commit, which would stay on the branch of a task that is not dropped.
+    check_before_commit(&git)?;
+    let mut not_committed = left_out.made_in(&task.worktree);
+    not_committed.extend(copies);
+    check_nothing_only_staged(&git, &history.expected(), &left_out, &not_committed)?;
     if let (_, Some(undecided)) = undecided(&git, task, history, &left_out)? {
         store.record(task.id, undecided)?;
     }
     let recorded = commit(&git, task, &merged, &left_out, history)?;
-    let mut not_committed = left_out.made_in(&task.worktree);
-    not_committed.extend(copies);
     let untracked = check_no_changes(&git, &not_committed)?;
     let problems = tear_down(store, place.repo, task, Some(&git), &untracked, teardown)?;
     let saved = recorded.created.then_some(recorded.commit);

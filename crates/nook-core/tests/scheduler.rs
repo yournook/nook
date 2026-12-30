@@ -719,6 +719,54 @@ async fn a_refused_drop_does_not_print_control_characters_in_the_name_of_a_file(
     );
 }
 
+/// A drop that is refused changes nothing, also not the branch. Protects
+/// `docs/security-model.md#what-nook-protects`, "Work that no branch has keeps the worktree."
+#[tokio::test]
+async fn a_task_with_work_that_would_be_lost_or_a_locked_worktree_is_not_dropped() {
+    let fixture = Fixture::new(1);
+    fixture.let_agent_succeed();
+    let task = fixture.request().await;
+    let id = task.id;
+    let ended = fixture.scheduler.wait(&fixture.project, id).await.unwrap();
+    let git = |args: &[&str]| nook_test_support::git(&task.worktree, args);
+    let tip = || git(&["rev-parse", &task.branch]);
+    let before = tip();
+    let write = |name: &str| std::fs::write(task.worktree.join(name), "x").unwrap();
+    let drop_task = async || {
+        let dropped = fixture
+            .scheduler
+            .drop_task(fixture.project.clone(), id, None);
+        dropped.await.map_err(|error| error.to_string())
+    };
+    let assert_refused = async |why: &str| {
+        write("uncommitted");
+        let error = drop_task().await.unwrap_err();
+        assert!(error.contains(why), "{error}");
+        assert_eq!(tip(), before);
+        assert_eq!(fixture.store.task(id).unwrap().state, ended.state);
+    };
+
+    git(&["worktree", "lock", "."]);
+    assert_refused("it is locked").await;
+    git(&["worktree", "unlock", "."]);
+
+    write("staged");
+    git(&["add", "staged"]);
+    std::fs::remove_file(task.worktree.join("staged")).unwrap();
+    assert_refused("changes are only staged there").await;
+    git(&["restore", "--staged", "staged"]);
+
+    git(&["switch", "-q", "--detach"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "left"]);
+    git(&["switch", "-q", &task.branch]);
+    assert_refused("was made there without a branch").await;
+    git(&["branch", "kept", "HEAD@{1}"]);
+
+    drop_task().await.unwrap();
+    assert!(!task.worktree.exists());
+    assert_ne!(fixture.repo.git(&["rev-parse", &task.branch]), before);
+}
+
 /// Interrupting it would end it as Cleaned and leave its worktree behind.
 #[tokio::test]
 async fn a_task_that_is_queued_for_a_retry_is_not_cancelled_by_an_interruption() {

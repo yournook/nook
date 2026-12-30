@@ -9,10 +9,12 @@ use tokio::runtime::Handle;
 
 use super::away;
 use super::clean::{cannot_be_read, check_no_changes, not_removed, remove_worktree};
+use super::drop_task::short;
 use super::gone::is_gone;
 use super::protocol::Problems;
 use super::rest::{self, Keeper};
 use super::submodules;
+use super::unsaved::left_commit;
 use crate::Error;
 use crate::config;
 use crate::environment::Environment;
@@ -171,20 +173,37 @@ pub(super) fn check_removable(
     Ok(submodules)
 }
 
-/// Fails if the worktree of `git` has to stay whatever is not committed in it: the user locked it,
-/// or a commit in one of its `submodules` [may be nowhere else](submodules). The parameters are as
-/// for [`submodules::check`].
+/// Fails if the worktree of `git` has to stay whatever is not committed in it: it is
+/// [locked, or a commit is only there](check_before_commit), or a commit in one of its `submodules`
+/// [may be nowhere else](submodules). The parameters are as for [`submodules::check`].
 pub(super) fn check_not_kept(
     git: &TaskGit,
     submodules: &[PathBuf],
     before: &[String],
     keeper: Option<Keeper<'_>>,
 ) -> Result<(), Error> {
+    check_before_commit(git)?;
+    submodules::check(git, submodules, before, keeper)
+}
+
+/// Fails if the user locked the worktree of `git`, or if a commit was [left](left_commit) in it
+/// without a branch. Unlike the rest, a commit of what is in the worktree changes nothing about these.
+pub(super) fn check_before_commit(git: &TaskGit) -> Result<(), Error> {
     if is_there(&git.git_dir().join("locked"))? {
         let why = not_removed(git.worktree(), IS_LOCKED);
         return Err(Error::refused(why.to_string()));
     }
-    submodules::check(git, submodules, before, keeper)
+    if let Some(commit) = left_commit(git)? {
+        let why = format!(
+            "commit {} was made there without a branch, and no branch has it; keep it with git \
+             branch <name> {0}, or say with git reflog expire --expire=now HEAD that you need none",
+            short(&commit)
+        );
+        return Err(Error::refused(
+            not_removed(git.worktree(), &why).to_string(),
+        ));
+    }
+    Ok(())
 }
 
 impl Teardown<'_> {

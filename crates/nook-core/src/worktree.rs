@@ -67,6 +67,7 @@ pub(crate) mod rest;
 mod submodules;
 mod teardown;
 mod tracked;
+mod unsaved;
 pub(crate) mod walk;
 
 pub use around::worktree_around;

@@ -939,7 +939,7 @@ fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
     assert!(app.talk.is_none());
     assert_eq!(
         app.bottom,
-        Bottom::Message(crate::app::waits_for_you(id(5), &Keys::default()))
+        Bottom::Message(crate::app::choice::waits_for_you(id(5), &Keys::default()))
     );
 }
 

@@ -1060,7 +1060,7 @@ fn a_message_names_the_keys_in_use() {
     let said = |lines: &str| {
         let keys = keys(lines);
         [
-            crate::app::waits_for_you(id(5), &keys),
+            crate::app::choice::waits_for_you(id(5), &keys),
             crate::no_resume::said(id(5), &keys),
             crate::prompt_form::why_not(&task(5, TaskState::Failed, "why", 1), &keys),
         ]

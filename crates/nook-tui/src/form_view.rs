@@ -1,31 +1,27 @@
 //! Drawing the dialogs that ask before something is done.
 
-use nook_client::text::one_line;
-use nook_protocol::event::SignalKind;
-use nook_protocol::fix::{Fault, FixPlan};
-use nook_protocol::pull_request::{MergeMethod, reviews_said};
-use nook_protocol::status::TaskDetails;
 use nook_protocol::task::{Task, TaskId};
 
 use crate::action::Action;
 use crate::app::App;
-use crate::by_hand;
 use crate::canvas::Canvas;
-use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::field::Field;
-use crate::form::{Form, Known, Purpose, Row, sentence};
+use crate::form::approve::approval;
+use crate::form::fix::{fix, fix_buttons};
+use crate::form::issue::{issue, title_row};
+use crate::form::merge::{merge, methods};
+use crate::form::new_task::new_task;
+use crate::form::pull_request::pull_request;
+use crate::form::recheck::{MORE_TIME, unfinished_of};
+use crate::form::{Form, Known, Purpose, Row};
 use crate::input::Top;
 use crate::issues::Way;
-use crate::issues_view;
-use crate::keys::fill;
-use crate::no_resume;
 use crate::parts::{Button, Look, buttons, columns, edge_hint, out_of_view};
-use crate::prompt_form;
 use crate::resume_view::{self, Drawn};
-use crate::schedule_view;
-use crate::text::{fit, fit_end, width, wrap, wrap_words};
+use crate::text::{fit, width, wrap};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Does, Ui};
+use crate::{by_hand, issues_view, no_resume, prompt_form, schedule_view};
 
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
@@ -44,10 +40,7 @@ const VALUE_AT_LONG: u16 = 10;
 const ERROR_ROWS: usize = 3;
 
 /// How many rows there are for what a pull request lacks.
-const MISSING_ROWS: usize = 6;
-
-/// How many rows what the agent gets for a fix has at most.
-const EVIDENCE_ROWS: usize = 3;
+pub(crate) const MISSING_ROWS: usize = 6;
 
 /// The frame of a dialog of this size in the middle of `screen`.
 pub(crate) fn centered(screen: Rect, width: u16, height: u16) -> Rect {
@@ -61,12 +54,12 @@ pub(crate) fn centered(screen: Rect, width: u16, height: u16) -> Rect {
 
 /// What a dialog says above its field.
 #[derive(Default)]
-struct Says {
-    title: String,
-    before: Vec<(String, Style)>,
+pub(crate) struct Says {
+    pub(super) title: String,
+    pub(super) before: Vec<(String, Style)>,
     /// The reasons, which scroll if there is no room for all of them.
-    reasons: Vec<(String, Style)>,
-    after: Vec<(String, Style)>,
+    pub(super) reasons: Vec<(String, Style)>,
+    pub(super) after: Vec<(String, Style)>,
 }
 
 /// Draws the open dialog of `app` in the middle of `screen`. Returns where the
@@ -219,32 +212,6 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
         cursor = None;
     }
     cursor
-}
-
-/// The title of an issue, above its text, in `area`. Returns where the cursor belongs,
-/// if the title has the keys.
-fn title_row(
-    form: &mut Form,
-    canvas: &mut Canvas<'_>,
-    theme: Theme,
-    area: Rect,
-    hits: &mut Vec<(Rect, Does)>,
-) -> Option<(u16, u16)> {
-    hits.push((area, Does::Row(Row::Title)));
-    let has_the_keys = form.row == Some(Row::Title);
-    let style = if has_the_keys {
-        theme.bold(Hue::Yellow)
-    } else {
-        theme.fg(Hue::Text)
-    };
-    canvas.put(area.x, area.y, "title", style);
-    let value = Rect {
-        x: area.x + VALUE_AT,
-        width: area.width.saturating_sub(VALUE_AT),
-        ..area
-    };
-    let at = field(canvas, theme, value, &mut form.issue.title, "");
-    at.filter(|_| has_the_keys)
 }
 
 /// What is above the field for the note of a dropped task.
@@ -434,22 +401,6 @@ fn last_row(
     }
 }
 
-/// What else the dialog for a fix leads to.
-fn fix_buttons(app: &App, form: &Form) -> Vec<Button> {
-    let mut all = Vec::new();
-    if form.fix.plan.plan().is_some() {
-        all.push(Button::new(KeyCode::Char('e'), "e", "edit"));
-    }
-    all.push(Button::new(KeyCode::Char('i'), "i", "talk"));
-    if app.can_run_as_asked(form) {
-        all.push(Button::new(KeyCode::Char('f'), "f", "run as asked"));
-    }
-    if form.is_about_closed() {
-        all.push(Button::new(KeyCode::Char('D'), "D", "drop"));
-    }
-    all
-}
-
 /// The color of a dialog, and what its main button says.
 fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
     match form.purpose {
@@ -616,66 +567,6 @@ pub(crate) fn draw_chip(
     canvas.put(area.x, area.y, chip, style);
 }
 
-/// How a pull request is merged, as GitHub calls it.
-fn method_name(method: MergeMethod) -> &'static str {
-    match method {
-        MergeMethod::Merge => "merge commit",
-        MergeMethod::Squash => "squash",
-        MergeMethod::Rebase => "rebase",
-    }
-}
-
-/// The ways to merge to choose from, which fit into every dialog.
-fn methods(
-    form: &Form,
-    canvas: &mut Canvas<'_>,
-    look: Look,
-    area: Rect,
-    hits: &mut Vec<(Rect, Does)>,
-) {
-    let marked = form.merge.at();
-    let mut x = area.x;
-    for (index, &method) in form.merge.methods().iter().enumerate() {
-        let chip = format!(" {} ", method_name(method));
-        let chip_area = Rect {
-            x,
-            width: columns(&chip),
-            ..area
-        };
-        draw_chip(canvas, look, chip_area, &chip, index == marked);
-        hits.push((chip_area, Does::Method(method)));
-        x += chip_area.width + 1;
-    }
-}
-
-/// What the dialog of a recheck says about the gates that did not finish.
-const MORE_TIME: [&str; 3] = [
-    "They run again on the same commit with these limits,",
-    "and go on from where they stopped if they can.",
-    "The other gates keep their results. nook.toml stays.",
-];
-
-/// [`unfinished`] for `task`, once its results are read.
-fn unfinished_of(app: &App, task: TaskId) -> Vec<String> {
-    match app.known(task) {
-        Known::Results(results) => unfinished(&results.details),
-        Known::Reading | Known::Failed(_) => Vec::new(),
-    }
-}
-
-/// A sentence for each gate of the run that decides the state of the task that did not
-/// finish within its limit.
-fn unfinished(details: &TaskDetails) -> Vec<String> {
-    let run = details.checked_run();
-    let checks = details.checks.iter().filter(|check| check.run == run);
-    checks
-        .filter_map(|check| {
-            let why = check.result.did_not_finish()?;
-            Some(format!("{} {why}.", check.result.name))
-        })
-        .collect()
-}
-
 /// What the dialog that closes a pull request says above the field for the reason.
 const CLOSES: [&str; 4] = [
     "It is closed on GitHub and not merged.",
@@ -684,29 +575,8 @@ const CLOSES: [&str; 4] = [
     "Why, if you want a comment there that says so",
 ];
 
-/// What the dialog for a new task says.
-fn new_task(form: &Form, theme: Theme, room: usize) -> Says {
-    let (title, ask) = match &form.way {
-        Way::Issue(issue) => (
-            format!("New task for issue #{}", issue.number),
-            format!("From issue #{}. Change the text as you like.", issue.number),
-        ),
-        Way::Write | Way::Pick => (
-            "New task".to_owned(),
-            "What should the agent do?".to_owned(),
-        ),
-    };
-    // The tabs are in the first row.
-    let rows = [String::new(), String::new(), fit(&ask, room)];
-    Says {
-        title,
-        before: rows.map(|row| (row, theme.fg(Hue::Text))).into(),
-        ..Says::default()
-    }
-}
-
 #[expect(clippy::too_many_lines, reason = "it has the text of every dialog")]
-fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
+pub(crate) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
     let text = theme.fg(Hue::Text);
     let dim = theme.fg(Hue::Dim);
     let mut says = Says::default();
@@ -849,365 +719,6 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
 }
 
 /// The name of the branch, or nothing if the task is not known.
-fn branch(overview: Option<&Task>) -> &str {
+pub(crate) fn branch(overview: Option<&Task>) -> &str {
     overview.map_or("", |overview| &overview.branch)
-}
-
-/// What is wrong with a task, and what its agent gets to fix it.
-fn fix(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
-    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
-    let mut says = Says {
-        title: format!("Fix task {task}?"),
-        ..Says::default()
-    };
-    let plan = match &form.fix.plan.said {
-        None => {
-            let line = "Looking at what is wrong…".to_owned();
-            says.before.push((line, dim));
-            return says;
-        }
-        Some(Err(why)) => {
-            let lines = wrap_words(why, room, MISSING_ROWS).into_iter();
-            says.before
-                .extend(lines.map(|line| (line, theme.bold(Hue::Red))));
-            return says;
-        }
-        Some(Ok(plan)) => plan,
-    };
-    if let Some(number) = plan.pull_request {
-        says.title = if form.is_about_closed() {
-            format!("PR #{number} was closed. Do task {task} again?")
-        } else {
-            format!("Fix PR #{number}?")
-        };
-    }
-    for report in &plan.faults {
-        let fault = sentence(&one_line(&report.fault.to_string()));
-        says.reasons
-            .push((fit(&fault, room), theme.bold(Hue::Text)));
-        // The field needs the room.
-        for detail in report.details.iter().filter(|_| !form.fix.edits) {
-            let detail = format!("  {}", one_line(detail));
-            says.reasons.push((fit(&detail, room), dim));
-        }
-    }
-    let mut after = |line: &str, style| says.after.push((fit(line, room), style));
-    after("", text);
-    if form.fix.edits {
-        if form.fix.is_old {
-            let line = "You wrote this before something else went wrong. It is not in it.";
-            after(line, theme.bold(Hue::Yellow));
-        }
-        after("What the agent is told", text);
-        return says;
-    }
-    let does = if form.is_about_closed() {
-        "does the task again in another way"
-    } else if plan.faults.len() > 1 {
-        "fixes all of it in one run"
-    } else {
-        "fixes it"
-    };
-    let gets = evidence(plan);
-    let told = if gets.is_empty() {
-        format!("The agent {does}.")
-    } else {
-        format!("The agent gets {gets} and {does}.")
-    };
-    for line in wrap_words(&told, room, EVIDENCE_ROWS) {
-        after(&line, text);
-    }
-    let then = if form.is_about_closed() {
-        "Then all gates run. The result needs a new pull request."
-    } else {
-        "Then all gates run."
-    };
-    after(then, text);
-    if plan.ignored_comments > 0 {
-        let count = match plan.ignored_comments {
-            1 => "1 comment is".to_owned(),
-            count => format!("{count} comments are"),
-        };
-        let line = format!("{count} left out, from people outside the repository.");
-        after(&line, theme.fg(Hue::Yellow));
-    }
-    says
-}
-
-/// What the agent gets about the faults of `plan`, as a list in words.
-fn evidence(plan: &FixPlan) -> String {
-    let mut all: Vec<String> = Vec::new();
-    for report in &plan.faults {
-        let has_details = !report.details.is_empty();
-        let one = match &report.fault {
-            Fault::GateNotPassed { name } | Fault::CheckFailed { name } if has_details => {
-                format!("the log of {}", one_line(name))
-            }
-            Fault::Conflict { .. } => "the files in conflict".to_owned(),
-            Fault::ChangesRequested { .. } | Fault::Closed if has_details => {
-                "the comments".to_owned()
-            }
-            _ => continue,
-        };
-        if !all.contains(&one) {
-            all.push(one);
-        }
-    }
-    match all.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-        _ => all.concat(),
-    }
-}
-
-/// What is pushed where, and what Nook writes into the pull request, or what is missing.
-fn pull_request(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
-    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
-    let mut says = Says {
-        title: format!("Open a pull request for task {task}?"),
-        ..Says::default()
-    };
-    let plan = match &form.pull_request.plan.said {
-        None => {
-            says.before.push(("Asking GitHub…".to_owned(), dim));
-            return says;
-        }
-        Some(Err(missing)) => {
-            let lines = wrap(missing, room, MISSING_ROWS).into_iter();
-            says.before
-                .extend(lines.map(|line| (line, theme.bold(Hue::Red))));
-            let rest = "Nothing was pushed. Everything else in Nook works without it.";
-            says.before.push((fit(rest, room), dim));
-            return says;
-        }
-        Some(Ok(plan)) => plan,
-    };
-    let target = &plan.target;
-    let mut line = |line: &str, style: Style| says.before.push((fit(line, room), style));
-    let commits = match plan.commits {
-        0 => "which has every commit already".to_owned(),
-        1 => "1 commit".to_owned(),
-        count => format!("{count} commits"),
-    };
-    let repository = &target.repository;
-    line(
-        &format!("push      {} to {repository}, {commits}", plan.branch),
-        text,
-    );
-    match target.pull_request {
-        Some(number) => line(&format!("into      #{number} {}", plan.title), text),
-        None => line(&format!("into      {}", target.base), text),
-    }
-    if plan.from_base > 0 {
-        let (count, base) = (plan.from_base, &target.base);
-        let more = format!("{count} of them are not from the task. They are on your {base} only.");
-        line(&more, theme.bold(Hue::Yellow));
-    }
-    if let Some(early) = &target.early {
-        line("", text);
-        let whole = format!("It is too early: {}.", app.machine.commands_in(early));
-        for row in wrap_words(&whole, room, MISSING_ROWS) {
-            line(&row, theme.bold(Hue::Yellow));
-        }
-        says.title = format!("Open a pull request for task {task} all the same?");
-    }
-    let mut line = |line: &str, style: Style| says.before.push((fit(line, room), style));
-    line("", text);
-    if let Some(number) = target.pull_request {
-        line("Nothing is forced, and nothing is merged.", dim);
-        says.title = format!("Push task {task} to pull request #{number}?");
-        return says;
-    }
-    line("Nook writes into it:", text);
-    for line in plan.body.trim_end().lines() {
-        let rows = wrap(line, room.saturating_sub(2), usize::MAX);
-        if rows.is_empty() {
-            says.reasons.push((String::new(), dim));
-        }
-        let rows = rows.into_iter().map(|row| (format!("  {row}"), dim));
-        says.reasons.extend(rows);
-    }
-    says.after.push((String::new(), text));
-    says.after.push(("Title".to_owned(), text));
-    says
-}
-
-/// What is merged where, and what that means for the task, or why it cannot be merged.
-fn merge(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
-    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
-    let mut says = Says {
-        title: format!("Merge the pull request of task {task}?"),
-        ..Says::default()
-    };
-    let plan = match &form.merge.plan.said {
-        None => {
-            says.before.push(("Asking GitHub…".to_owned(), dim));
-            return says;
-        }
-        Some(Err(why)) => {
-            let lines = wrap_words(why, room, MISSING_ROWS).into_iter();
-            says.before
-                .extend(lines.map(|line| (line, theme.bold(Hue::Red))));
-            says.before.push(("Nothing was merged.".to_owned(), dim));
-            return says;
-        }
-        Some(Ok(plan)) => plan,
-    };
-    let target = &plan.target;
-    says.title = if target.into_queue {
-        format!("Put pull request #{} into the merge queue?", target.number)
-    } else {
-        format!("Merge pull request #{}?", target.number)
-    };
-    let mut line = |line: &str, style: Style| says.before.push((fit(line, room), style));
-    line(&one_line(&plan.title), theme.bold(Hue::Text));
-    line("", text);
-    let commit = target.commit.get(..12).unwrap_or(&target.commit);
-    let queue = if target.into_queue {
-        "the merge queue of "
-    } else {
-        ""
-    };
-    line(
-        &format!("into    {queue}{} of {}", target.base, target.repository),
-        text,
-    );
-    line(&format!("commit  {commit}"), text);
-    line(&format!("checks  {}", plan.checks_said()), text);
-    let reviews = one_line(&reviews_said(&plan.reviews));
-    line(&format!("review  {reviews}"), text);
-    if let [only] = plan.methods[..] {
-        line(&format!("how     {}", method_name(only)), text);
-    }
-    line("", text);
-    if target.into_queue {
-        line("GitHub merges it once it has passed there, as the", text);
-        line("settings of the queue say.", text);
-    }
-    line("A merge cannot be undone.", theme.bold(Hue::Text));
-    line(
-        &format!("Nook then closes task {task}. It removes the worktree"),
-        text,
-    );
-    line("and deletes the branch here. The logs are kept.", text);
-    if plan.methods.len() > 1 {
-        line("", text);
-    }
-    says
-}
-
-/// Where the issue goes and who can read it, or why there is none. The title and the
-/// text are in their fields, as they are sent.
-fn issue(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
-    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
-    let mut says = Says {
-        title: format!("Open an issue from the note of task {task}?"),
-        ..Says::default()
-    };
-    let draft = match &form.issue.draft.said {
-        None => {
-            says.before
-                .push(("Drafting the issue from the note…".to_owned(), dim));
-            return says;
-        }
-        Some(Err(why)) => {
-            let lines = wrap_words(why, room, MISSING_ROWS).into_iter();
-            says.before
-                .extend(lines.map(|line| (line, theme.bold(Hue::Red))));
-            let rest = "Nothing was sent to GitHub.";
-            says.before.push((rest.to_owned(), dim));
-            return says;
-        }
-        Some(Ok(draft)) => draft,
-    };
-    let repository = &draft.repository;
-    says.before
-        .push((fit(&format!("in        {repository}"), room), text));
-    let public = format!("Anyone who can read {repository} can read it. Enter sends it.");
-    let lines = wrap_words(&public, room, 2).into_iter();
-    says.before.extend(lines.map(|line| (line, dim)));
-    let sent = format!("{}\n{}", form.issue.title.text(), form.text.text());
-    let paths = match app.home.as_deref() {
-        Some(home) => nook_protocol::note_issue::home_paths(&sent, home),
-        None => Vec::new(),
-    };
-    if let Some(first) = paths.first() {
-        let more = match paths.len() {
-            1 => String::new(),
-            count => format!(" and {} more", count - 1),
-        };
-        let folder = app.machine.home_folder();
-        let warning =
-            format!("! It names a path in {folder}: {first}{more}. Change it if it is private.");
-        let lines = wrap_words(&warning, room, 2).into_iter();
-        says.before
-            .extend(lines.map(|line| (line, theme.bold(Hue::Yellow))));
-    }
-    says.before.push((String::new(), text));
-    let line = "The text, as it is sent. ↑ ↓ go through all of it.";
-    says.after.push((fit(line, room), text));
-    says
-}
-
-/// Every reason why the task needs the user, and how many of them they have not
-/// looked at.
-fn approval(app: &App, task: TaskId, theme: Theme, room: usize, says: &mut Says) {
-    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
-    let mut after = |line: &str, style| says.after.push((fit(line, room), style));
-    match app.known(task) {
-        Known::Reading => after("Reading the reasons…", dim),
-        Known::Failed(failure) => {
-            let line = format!("The reasons could not be read: {failure}");
-            after(&line, theme.bold(Hue::Red));
-        }
-        Known::Results(results) => {
-            let details = &results.details;
-            let signals = &details.signals;
-            let kinds: Vec<String> = signals.iter().map(kind_of).collect();
-            let widest = kinds.iter().map(|kind| width(kind)).max().unwrap_or(0);
-            let mut left = 0;
-            for (signal, kind) in signals.iter().zip(&kinds) {
-                let (mark, style) = if was_looked_at(details, signal, &app.spaces.shown().looked) {
-                    ("○", dim)
-                } else {
-                    left += 1;
-                    ("●", theme.fg(Hue::Yellow))
-                };
-                let gap = " ".repeat(widest - width(kind));
-                let room_for_about = room.saturating_sub(widest + 4);
-                let about = fit_about(signal, room_for_about)
-                    .unwrap_or_else(|| fit_end(&signal.detail, room_for_about));
-                let line = format!("{mark} {kind}{gap}  {about}");
-                says.reasons.push((fit(&line, room), style));
-            }
-            let count = signals.len();
-            if count > 1 {
-                says.title = format!("Approve task {task} with all {count} reasons?");
-            }
-            match (count, left) {
-                (0, _) => {}
-                (_, 0) => after("You have looked at every reason.", text),
-                _ => {
-                    let line = format!("You have not looked at {left} of {count} (●).");
-                    after(&line, theme.bold(Hue::Text));
-                }
-            }
-            if signals
-                .iter()
-                .any(|signal| signal.kind == SignalKind::NoteLeft)
-            {
-                after("This says that you have read the note of the agent.", text);
-            }
-            let unfinished = unfinished(details);
-            for gate in &unfinished {
-                after(gate, theme.bold(Hue::Text));
-            }
-            if !unfinished.is_empty() {
-                let more = "It was not checked to its end. <recheck> gives it more time.";
-                after(&fill(&app.keys(), more), text);
-            }
-        }
-    }
-    after("Nothing is merged. Merging stays with you.", dim);
-    after("", text);
-    after("Note, if you want to keep one", text);
 }

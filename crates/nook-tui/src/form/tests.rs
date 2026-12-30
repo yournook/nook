@@ -36,7 +36,7 @@ use ratatui::layout::Rect;
 
 /// What is said with the default keys.
 fn said_of(purpose: super::Purpose, response: &Response, goes_on: bool) -> Bottom {
-    super::said(purpose, response, goes_on, &Keys::default())
+    super::said::said(purpose, response, goes_on, &Keys::default())
 }
 
 const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
@@ -366,7 +366,7 @@ fn a_task_that_never_ran_is_said_to_be_cancelled_and_not_dropped() {
             left: None,
         };
         let expected = format!("{expected} v shows the closed tasks.");
-        assert_eq!(super::said_of_drop(&ended, &Keys::default()), expected);
+        assert_eq!(super::said::said_of_drop(&ended, &Keys::default()), expected);
     }
 }
 

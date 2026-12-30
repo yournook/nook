@@ -66,7 +66,7 @@ impl Rows {
 
 /// What the dialog says in one step.
 struct Says {
-    title: &'static str,
+    pub(super) title: &'static str,
     head: Rows,
     /// What scrolls, if the step has it.
     text: Option<Rows>,

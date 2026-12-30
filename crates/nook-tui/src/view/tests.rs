@@ -3,7 +3,7 @@ use nook_protocol::protocol::{Response, Snapshot};
 use nook_protocol::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
 use nook_protocol::task::{Task, TaskState};
 
-use super::column_widths;
+use super::board::column_widths;
 use crate::app::{App, Update};
 use crate::details::Pane;
 use crate::fixtures::*;

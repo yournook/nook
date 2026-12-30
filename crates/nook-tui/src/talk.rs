@@ -19,7 +19,8 @@ use nook_protocol::terminal::TerminalSize;
 use nook_protocol::turn::Turn;
 
 use crate::action::Action;
-use crate::app::{App, Bottom, Layout, Link, waits_for_you};
+use crate::app::choice::waits_for_you;
+use crate::app::{App, Bottom, Layout, Link};
 use crate::asker::{Ask, Then};
 use crate::clipboard::FromAgent;
 use crate::encode;

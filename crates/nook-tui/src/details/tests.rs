@@ -1345,13 +1345,13 @@ fn the_state_line_says_that_a_task_is_stuck_and_that_new_commits_are_pushed() {
 fn no_pull_request_is_announced_for_a_task_that_changed_nothing() {
     let changed = task(1, TaskState::Passed, "all checks passed", 60);
     assert!(changed.commit.is_some());
-    assert_eq!(super::next_of_ready(&changed), "next: a pull request");
+    assert_eq!(super::status::next_of_ready(&changed), "next: a pull request");
 
     let nothing = Task {
         commit: None,
         ..changed
     };
-    assert_eq!(super::next_of_ready(&nothing), "");
+    assert_eq!(super::status::next_of_ready(&nothing), "");
 }
 
 /// The user knows the rest already.

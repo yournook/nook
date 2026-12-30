@@ -4,7 +4,8 @@
 use nook_protocol::board::Group;
 use nook_protocol::project::ProjectName;
 
-use crate::app::{App, Bottom, around};
+use crate::app::choice::around;
+use crate::app::{App, Bottom};
 use crate::keys::fill;
 use crate::last::Last;
 use crate::project_form::Change;

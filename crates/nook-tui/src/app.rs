@@ -7,12 +7,9 @@ use std::time::{Duration, Instant, SystemTime};
 
 use nook_client::clock::{Now, TimeZone};
 use nook_protocol::account::AccountList;
-use nook_protocol::board::Group;
-use nook_protocol::config::Kind;
 use nook_protocol::event::Event;
-use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Response, TaskActivity};
-use nook_protocol::task::{NotClosed, Task, TaskId};
+use nook_protocol::task::{NotClosed, Task};
 use nook_protocol::usage::Usage;
 
 use crate::accounts::AccountsDialog;
@@ -21,11 +18,10 @@ use crate::asker::Ask;
 use crate::card::{fit_reason, reason};
 use crate::clipboard::Clipboard;
 use crate::closed::Closed;
-use crate::details::{Details, Told};
+use crate::details::Details;
 use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
-use crate::keys::name;
 use crate::last::Last;
 use crate::lead_talk::LeadTalk;
 use crate::machine::Machine;
@@ -36,7 +32,7 @@ use crate::parts::Look;
 use crate::project_form::ProjectForm;
 use crate::project_group::{Card, Digits, Entry};
 use crate::projects::ProjectList;
-use crate::reader::{Read, Reading, Results, Wanted};
+use crate::reader::Reading;
 use crate::second_key::FirstKey;
 use crate::select::{Press, Selection};
 use crate::session::Command;
@@ -49,9 +45,12 @@ use crate::theme::Theme;
 use crate::then::with_needed;
 use crate::trial;
 use crate::ui::Hits;
-use crate::ui_settings::{InUse, KeyAction, Keys, Said, Setting, Window};
+use crate::ui_settings::{InUse, Said, Setting};
 
 use ratatui::layout::Position;
+
+pub(crate) mod choice;
+mod reading;
 
 /// The width from which the board has four columns. Below it, there is one
 /// list.
@@ -493,359 +492,10 @@ impl App {
         }
     }
 
-    /// Takes in what the reader has read. What it read for another project than the
-    /// shown one is not wanted anymore.
-    pub(crate) fn read(&mut self, read: Read) {
-        let shown = &self.spaces.shown().project;
-        if let Read::Results {
-            project,
-            task,
-            revision,
-            results,
-        } = &read
-            && project == shown
-            && let Some((_, glance)) = &mut self.glance
-            && glance.task == *task
-        {
-            glance.take(*revision, results.clone());
-        }
-        if let Some(details) = &mut self.details {
-            match read {
-                Read::Results {
-                    project,
-                    task,
-                    revision,
-                    results,
-                } if project == *shown && task == details.task => {
-                    details.take_results(revision, results);
-                }
-                Read::Counted(new) if new.project == *shown && new.task == details.task => {
-                    details.take_count(new.run, new.count);
-                }
-                Read::Results { .. } | Read::Counted(_) => {}
-                Read::Text { reading, text } => details.take_text(reading, text),
-                Read::History { reading, history } => details.take_history(reading, history),
-            }
-        }
-        self.offer_more_time();
-        self.settle_details();
-    }
-
-    /// What the reader has to read: for the open details, or else for a dialog or
-    /// the keys on the board. The list has more rows to go through, so it waits until the choice
-    /// stands still.
-    pub(crate) fn wanted(&self) -> Option<Wanted> {
-        let project = &self.spaces.shown().project;
-        if let Some(details) = &self.details {
-            let mut wanted = details.wanted(project.clone());
-            if self.talk.is_some() {
-                // The text is not shown.
-                (wanted.source, wanted.grows, wanted.counts) = (None, false, None);
-            }
-            return Some(wanted);
-        }
-        self.glanced()
-            .filter(|_| {
-                let is_shown = self.layout == Layout::Columns || self.form.is_some();
-                is_shown || self.list_reads_in() == Some(Duration::ZERO)
-            })
-            .map(|glance| Wanted {
-                project: project.clone(),
-                task: glance.task,
-                revision: glance.revision,
-                reading: 0,
-                source: None,
-                grows: false,
-                counts: None,
-            })
-    }
-
-    /// What is read at a glance, if it is of the project that what the user does is for: a
-    /// task of another one can have the same number.
-    pub(crate) fn glanced(&self) -> Option<&Reading> {
-        let (of, glance) = self.glance.as_ref()?;
-        (*of == self.spaces.shown().number).then_some(glance)
-    }
-
-    /// How long it is until the list has the chosen task read, if that needs the user.
-    pub(crate) fn list_reads_in(&self) -> Option<Duration> {
-        let since = self.glance_since.filter(|_| self.layout == Layout::List)?;
-        let overview = self.spaces.shown().live.task(self.glanced()?.task)?;
-        // A clock that was set back does not make it wait longer.
-        let stood = self.clock.duration_since(since).unwrap_or(STANDS_STILL);
-        (!overview.causes().is_empty()).then(|| STANDS_STILL.saturating_sub(stood))
-    }
-
-    /// Notes when the chosen task was drawn first.
-    pub(crate) fn note_the_choice(&mut self) {
-        self.glance_since.get_or_insert(self.clock);
-    }
-
-    /// The results of the selected task, once they were read.
-    pub(crate) fn glance(&self) -> Option<&Results> {
-        self.glanced()
-            .filter(|glance| self.spaces.shown().selected == Some(glance.task))
-            .and_then(|glance| glance.results.as_ref())
-    }
-
-    /// What is read of `task`, for the open details or at a glance.
-    pub(crate) fn reading_of(&self, task: TaskId) -> Option<&Reading> {
-        let details = self.details.as_ref().map(|details| &details.reading);
-        let mut all = details.into_iter().chain(self.glanced());
-        all.find(|reading| reading.task == task)
-    }
-
-    /// Makes the glance that of the task that a dialog is about, or else that of
-    /// the selected one.
-    fn look_at_selected(&mut self) {
-        let selected = self.spaces.shown().selected;
-        let about = self.form.as_ref().and_then(Form::task).or(selected);
-        if self.glanced().map(|glance| glance.task) != about {
-            let revision = self.next_number();
-            let space = self.spaces.shown().number;
-            self.glance = about.map(|task| (space, Reading::new(task, revision)));
-            self.glance_since = None;
-        }
-    }
-
-    /// Has what is known about `task` read again, because nothing tells it when somebody changes
-    /// files.
-    pub(crate) fn read_again(&mut self, task: TaskId) {
-        let number = self.next_number();
-        let details = self.details.as_mut().map(|details| &mut details.reading);
-        let glance = self.glance.as_mut().map(|(_, glance)| glance);
-        for reading in details.into_iter().chain(glance) {
-            if reading.task == task {
-                reading.read_again(number);
-            }
-        }
-    }
-
     pub(crate) fn next_number(&mut self) -> u64 {
         self.last_number += 1;
         self.last_number
     }
-
-    /// Opens the details of the chosen task, unless they are open.
-    pub(crate) fn open_details(&mut self) {
-        if let Some(id) = self.chosen() {
-            self.open_details_of(id);
-        }
-    }
-
-    /// Opens the details of task `id` of the project that what the user does is for, unless
-    /// they are open. Another task can be the chosen one.
-    pub(crate) fn open_details_of(&mut self, id: TaskId) {
-        if self.details.as_ref().is_none_or(|open| open.task != id) {
-            let number = self.next_number();
-            // Nothing that is there already is read again, unless it can have changed: nothing
-            // tells it when somebody changes files.
-            let read = self.glanced().filter(|glance| glance.task == id);
-            let read = read.filter(|glance| matches!(glance.known(), Some(Ok(_))));
-            let mut reading = read.cloned().unwrap_or_else(|| Reading::new(id, number));
-            let overview = self.spaces.shown().live.task(id);
-            if overview.is_some_and(Task::takes_commits) {
-                reading.read_again(number);
-            }
-            self.details = Some(Details::new(reading));
-        }
-    }
-
-    /// Makes the open details fit what was read and what is chosen.
-    pub(crate) fn settle_details(&mut self) {
-        self.settle_the_project();
-        self.look_at_selected();
-        let number = self.next_number();
-        if let Some(details) = &mut self.details {
-            details.tell(Told {
-                names_accounts: Kind::all().any(|kind| self.accounts.has_several(kind)),
-                machine: self.machine.clone(),
-            });
-            let now = Now {
-                at: self.clock,
-                zone: &self.zone,
-            };
-            let live = &self.spaces.shown().live;
-            let keys = &self.settings.keys().on(Window::Details);
-            details.relate(live, now, keys);
-            details.settle(number, keys);
-            details.note_looked(&mut self.spaces.shown_mut().looked);
-        }
-    }
-
-    /// Makes the selection fit the tasks: the task is followed wherever it
-    /// goes, and if it leaves the board, the task at its place is chosen. The
-    /// details of a task that is gone are closed.
-    pub(crate) fn sync(&mut self) {
-        let space = self.spaces.shown();
-        if let Some(details) = &self.details
-            && space.live.task(details.task).is_none()
-        {
-            self.details = None;
-            self.close_talk();
-        }
-        self.keep_a_closed_selection();
-        if self.spaces.shown_group().is_none()
-            && let Some(id) = self.spaces.shown_mut().sync()
-        {
-            self.open_followed(id);
-        }
-        self.settle_details();
-    }
-
-    /// Opens the conversation of a task that the user has just made.
-    pub(crate) fn open_followed(&mut self, id: TaskId) {
-        if self.list_has_keys() || self.lead.is_some() {
-            // The conversation opens neither over the list of projects nor over one with a lead.
-            let says = waits_for_you(id, self.settings.keys());
-            self.tell(Bottom::Message(says));
-        } else {
-            self.open_talk(id);
-        }
-    }
-
-    /// Shows the board of `project`, as [`Self::show_entry`] does.
-    pub(crate) fn show(&mut self, project: &ProjectName) {
-        self.show_entry(&Entry::Project(project.clone()));
-    }
-
-    /// Shows the board of `entry`. What is open over the board that was shown is
-    /// closed, and the glance is made again. What is chosen and how far the board is
-    /// scrolled stay with each project and each group.
-    pub(crate) fn show_entry(&mut self, entry: &Entry) {
-        if self.spaces.shown_entry() == *entry || !self.spaces.has(entry) {
-            return;
-        }
-        self.leave_the_board();
-        self.spaces.show_entry(entry);
-        if matches!(self.spaces.shown().link, Link::Lost(_)) {
-            // That was about the project that is left.
-            self.say_it_is_not_back();
-        }
-        self.sync();
-    }
-
-    /// Closes what is open over the board of the shown project, and forgets what was
-    /// read for it.
-    pub(crate) fn leave_the_board(&mut self) {
-        self.close_talk();
-        self.details = None;
-        self.closed = None;
-        self.menu = None;
-        self.command_for = None;
-        self.search = None;
-        if self.bottom.has_field() {
-            self.bottom = Bottom::Keys;
-        }
-        // The dialogs are about a task of the board that is left.
-        self.form = None;
-        self.agree = None;
-        self.glance = None;
-    }
-
-    /// Selects the task `steps` places on in the column of the selected one,
-    /// or in the list. It stops at the ends.
-    pub(crate) fn step(&mut self, steps: isize) {
-        let (board, selected) = (self.board(), self.spaces.selected());
-        let Some((group, _)) = selected.and_then(|card| board.position(card)) else {
-            self.sync();
-            return;
-        };
-        let order = match self.layout {
-            Layout::Columns => board.column(group).to_vec(),
-            Layout::List => board.in_list_order(),
-        };
-        if let Some(index) = selected.and_then(|card| order.iter().position(|&o| o == card)) {
-            let last = order.len() - 1;
-            let target = index.saturating_add_signed(steps).min(last);
-            self.choose(order[target]);
-        }
-    }
-
-    /// Selects a task in the next column to the left or the right that is not
-    /// empty, at the same place or the last one there. The list has no columns.
-    /// Returns whether there was such a column.
-    pub(crate) fn sideways(&mut self, to_the_right: bool) -> bool {
-        if self.layout == Layout::List {
-            return false;
-        }
-        let (board, selected) = (self.board(), self.spaces.selected());
-        let Some((group, index)) = selected.and_then(|card| board.position(card)) else {
-            self.sync();
-            return false;
-        };
-        let columns = &Group::COLUMNS;
-        let from = group.column();
-        let candidates: Vec<Group> = if to_the_right {
-            columns[from + 1..].to_vec()
-        } else {
-            columns[..from].iter().rev().copied().collect()
-        };
-        let target = candidates
-            .into_iter()
-            .find(|&candidate| !board.column(candidate).is_empty());
-        let Some(target) = target else {
-            return false;
-        };
-        let column = board.column(target);
-        self.choose(column[index.min(column.len() - 1)]);
-        true
-    }
-
-    /// Selects the next task that needs the user, after the selected one,
-    /// going round. If none here does, the first of the next project that has one
-    /// is chosen. Says so if there is none anywhere.
-    pub(crate) fn next_that_needs_you(&mut self, forward: bool) {
-        let needs = self.board().column(Group::NeedsYou).to_vec();
-        if let Some(&next) = around(needs, self.spaces.selected(), forward).first() {
-            self.choose(next);
-        } else if !self.go_to_a_project_that_needs_you(forward) {
-            self.bottom = Bottom::done("No task needs you.");
-        }
-    }
-
-    /// Selects the next task of the board, or of the list of the closed ones if that
-    /// is open, that has `text` in its number, its prompt, its reason, or its branch,
-    /// after the selected one and going round. Says so if there is none. Forms of a
-    /// text that [`fold`] makes the same match.
-    pub(crate) fn find(&mut self, text: &str, forward: bool) {
-        let needle = fold(text);
-        let (order, from) = match &self.closed {
-            Some(closed) => {
-                let tasks = self.spaces.closed().into_iter();
-                (tasks.map(|(card, _)| card).collect(), closed.selected)
-            }
-            None => (self.board().in_list_order(), self.spaces.selected()),
-        };
-        let found = around(order, from, forward).into_iter().find(|&card| {
-            let found = self.spaces.find(card);
-            found.is_some_and(|(_, overview)| contains(overview, &needle, self.now()))
-        });
-        match found {
-            Some(card) if self.closed.is_some() => self.select_closed(card),
-            Some(card) => self.choose(card),
-            None => {
-                self.bottom = Bottom::Wrong(format!("No task has \"{text}\" in it."));
-            }
-        }
-    }
-}
-
-/// `all` in the order in which one comes to them after `from`, or before it if `forward` is
-/// false, going round. `from` itself is the last one.
-pub(crate) fn around<T: PartialEq>(mut all: Vec<T>, from: Option<T>, forward: bool) -> Vec<T> {
-    if !forward {
-        all.reverse();
-    }
-    let from = from.and_then(|from| all.iter().position(|it| *it == from));
-    all.rotate_left(from.map_or(0, |at| at + 1));
-    all
-}
-
-/// What is said about a conversation that was not opened.
-pub(crate) fn waits_for_you(task: TaskId, keys: &Keys) -> String {
-    let opens = name(keys, KeyAction::TalkToTask);
-    format!("The agent of task {task} waits for you. On the board, {opens} opens the conversation.")
 }
 
 /// Whether the number, the prompt, the reason (as it is shown on the card and below the

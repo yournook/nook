@@ -15,7 +15,8 @@ use nook_protocol::task::{Task, TaskId};
 use nook_protocol::text::plain;
 
 use crate::action::Action;
-use crate::form::{Form, what_it_waits_for};
+use crate::form::Form;
+use crate::form::said::what_it_waits_for;
 use crate::keys::fill;
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};

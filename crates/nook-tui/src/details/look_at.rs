@@ -10,9 +10,10 @@ use nook_protocol::pull_request::{
 use nook_protocol::status::{TaskDetails, TaskReport};
 use nook_protocol::task::Task;
 
+use super::changes::patch_of;
+use super::gates::step_name;
 use super::{
-    Details, Item, ItemId, Looked, Section, Show, Told, Tone, patch_of, pull_request, section,
-    signal, step_name,
+    Details, Item, ItemId, Looked, Section, Show, Told, Tone, pull_request, section, signal,
 };
 use crate::issues::GITHUB;
 use crate::reader::{Results, Source};

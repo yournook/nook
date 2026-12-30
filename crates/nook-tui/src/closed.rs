@@ -13,7 +13,7 @@ use crate::project_group::Card;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 use crate::ui_settings::{KeyAction, Window};
-use crate::view::{project_width, widths};
+use crate::view::list::{project_width, widths};
 
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;

@@ -152,7 +152,7 @@ EOF
 # A mutant can make a test fill the memory, such as a loop that never ends and collects
 # something. Linux then stops other processes too, or GitHub the whole machine. With a
 # limit, only that test fails. It is for the tests alone, because the compiler needs more.
-# macOS does not have such a limit.
+# macOS does not have such a limit, so in_run looks at the memory instead.
 if [ "$(uname)" = Linux ]; then
     cat > "$run/limited" <<'END'
 #!/bin/sh
@@ -263,14 +263,35 @@ fi
 # tests would inherit that. It does not with `set -m`, which gives the command a process group of its
 # own. A Ctrl-C then reaches only this script, which ends the run.
 in_run() {
-    local code=0
+    local code=0 command
     exec 9> "$run/alive"
     set -m
     "$@" < /dev/null &
+    command=$!
     set +m
     exec 9>&-
-    wait $! || code=$?
+    if [ "$(uname)" = Darwin ]; then
+        spare_memory "$command" > /dev/null 2>&1 &
+    fi
+    wait "$command" || code=$?
     return "$code"
+}
+
+# Kills every process below the process $1 that has more than 2 GB of memory, which are half as
+# much as on Linux because macOS compresses the rest and then does not count it. A mutant once
+# took 74 GB, and macOS restarted. The compiler and the linker may take more.
+spare_memory() {
+    while sleep 1 && kill -0 "$1"; do
+        ps -axo pid=,ppid=,rss=,comm= | awk -v top="$1" -v most="${NOOK_TEST_MEMORY:-2097152}" '
+            { parent[$1] = $2 }
+            $3 > most && !/\/(rustc|ld|clang)$/ { large[$1] }
+            END {
+                for (pid in large) {
+                    for (above = pid; above > 1 && above != top; above = parent[above]);
+                    if (above == top) print pid
+                }
+            }' | xargs kill -KILL
+    done
 }
 
 # The same command with which `cargo mutants` builds and runs the tests for a mutant.

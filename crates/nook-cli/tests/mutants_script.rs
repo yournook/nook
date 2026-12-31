@@ -266,6 +266,24 @@ fn cargo_calls(arguments: &[&str], code: i32) -> (Option<i32>, String, Vec<Strin
     (output.status.code(), stderr_of(&output), calls)
 }
 
+/// Without that, a mutant that collects something without an end stops the whole computer.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_test_that_takes_too_much_memory_is_killed() {
+    let home = TempHome::new();
+    let repo = repo(&home);
+    // `perl` stands for a test. It would end with 0 after a minute.
+    let cargo = "#!/bin/sh\n/usr/bin/perl -e '$all = \"x\" x (200 << 20); sleep 60'\n\
+                 echo \"ended with $?\"\n";
+    let output = script(&home, repo.path(), cargo)
+        .env("NOOK_TEST_MEMORY", "100000")
+        .args(["main", "--only-unchanged"])
+        .output()
+        .expect("the script should run");
+
+    assert_eq!(stdout_of(&output), "ended with 137\n");
+}
+
 /// How the tests run for a mutant, except for `--max-fail`.
 const NEXTEST: &str = "nextest run --package=nook-agent --package=nook-cli --package=nook-client \
      --package=nook-core --package=nook-presets --package=nook-protocol --package=nook-shell --package=nook-test-reader \

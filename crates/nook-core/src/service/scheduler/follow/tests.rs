@@ -53,7 +53,6 @@ mod names;
 mod not_closed;
 mod one_daemon;
 mod priority;
-mod read_text;
 mod solve;
 mod sparse;
 mod start;

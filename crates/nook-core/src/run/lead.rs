@@ -29,14 +29,12 @@ use crate::system::private;
 /// The commands before which a lead always asks the person, each with `*` for any text: the path of
 /// `nook` or `--host` can stand before the rest. They send the requests that
 /// [`Request::allowed`](crate::service::protocol::Request::allowed) gives a lead only with a yes.
-pub const ASKS_BEFORE: [&str; 7] = [
+pub const ASKS_BEFORE: [&str; 6] = [
     "*nook* task approve *",
     "*nook* task reject *",
     "*nook* task merge *",
     "*nook* task close-pr *",
     "*nook* task drop *",
-    // An agreed difference can drop tasks.
-    "*nook* run *--yes*",
     "*nook* issue agree *",
 ];
 
@@ -45,8 +43,7 @@ pub(crate) const ABOUT: &str = "\
 You run in a project of Nook, which gives tasks to coding agents, each in a worktree of its own, and \
 checks what they made. You can use it with these commands, and `--help` says more about each:
 - `nook status` shows the tasks.
-- `nook run \"<prompt>\"` makes a task, `nook run --issue <number>` makes one of an issue on GitHub, and \
-`nook run --file <path>` makes all that a TOML file describes.
+- `nook run \"<prompt>\"` makes a task, and `nook run --issue <number>` makes one of an issue on GitHub.
 - `nook task <command> <task-id>` does something with a task, such as `log`, `diff`, `retry`, or `fix`.
 To approve, reject, merge, close, or drop a task and to agree to the text of an issue are decisions of the \
 person. Before such a command, show them what it would do and why. Then run it by itself, without a \

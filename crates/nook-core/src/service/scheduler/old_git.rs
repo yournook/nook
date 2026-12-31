@@ -28,7 +28,6 @@ pub(super) mod tests {
     use nook_test_support::{TempHome, write_executable};
 
     use crate::records::task::TaskState;
-    use crate::service::scheduler::PlannedTask;
     use crate::service::scheduler::fixture::{App, DO_NOTHING};
 
     /// How the message begins if the tasks have the Git of [`put_old_git`].
@@ -62,18 +61,6 @@ pub(super) mod tests {
 
         let one = app.scheduler.request(app.new_task()).await.unwrap_err();
         assert!(one.to_string().starts_with(TOO_OLD), "{one}");
-        for only_check in [true, false] {
-            let planned = PlannedTask {
-                prompt: Some("a prompt".to_owned()),
-                ..PlannedTask::default()
-            };
-            let project = app.project.clone();
-            let several = app
-                .scheduler
-                .request_all(project, vec![planned], only_check, None);
-            let several = several.await.unwrap_err();
-            assert!(several.to_string().starts_with(TOO_OLD), "{several}");
-        }
         assert_eq!(app.open_store().tasks().unwrap(), []);
 
         fs::remove_file(app.home.path().join("bin/git")).unwrap();

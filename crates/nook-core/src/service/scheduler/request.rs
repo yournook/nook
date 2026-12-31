@@ -164,7 +164,7 @@ impl Scheduler {
     /// The name for the branch of the new task `id` if the user gave none: after its `issue`,
     /// or else after the ID, with a number after it if one in `used` or a directory is in the
     /// way.
-    pub(super) fn free_branch(
+    fn free_branch(
         &self,
         project: &ProjectName,
         id: TaskId,
@@ -184,7 +184,7 @@ impl Scheduler {
 ///
 /// Those of closed tasks are not used again, because their branches may still be on GitHub,
 /// where a new one could not be pushed.
-pub(super) fn names_of_tasks(store: &EventStore) -> Result<Vec<String>, Error> {
+fn names_of_tasks(store: &EventStore) -> Result<Vec<String>, Error> {
     let mut names = Vec::new();
     for task in store.tasks()? {
         let directory = task.worktree.file_name();

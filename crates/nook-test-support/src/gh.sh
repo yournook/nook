@@ -508,7 +508,6 @@ graphql)
 'repos/yournook/app/issues/'*)
     needs_issue "${4##*/}"
     cat "$dir/issues/issue-${4##*/}.json"
-    hold_answer
     ;;
 'repos/yournook/app/issues')
     [ "$5 $6 $7 $8" = '--method POST --input -' ]

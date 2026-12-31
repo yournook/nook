@@ -56,7 +56,6 @@ impl Patience {
             // The agent decides how long it waits.
             | Request::HearAgent { .. } => None,
             Request::Run(_)
-            | Request::RunAll { .. }
             | Request::DecideTask { .. }
             | Request::RecheckTask { .. }
             | Request::UpdateTask { .. }

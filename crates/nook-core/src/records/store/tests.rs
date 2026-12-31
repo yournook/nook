@@ -1,8 +1,8 @@
+use std::fs;
 use std::num::NonZeroUsize;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use std::{fs, slice};
 
 use nook_protocol::dependency::Holder;
 use nook_protocol::event::{
@@ -820,19 +820,13 @@ fn a_store_without_a_database_is_empty_and_refuses_to_record() {
     store.stop_project(StoppedBy::User, None).unwrap_err();
     store.create_task(|_| created("nook/1")).unwrap_err();
 
-    // What is only tried is gone with the store, also for the others of the same daemon.
-    let mut tried = stores.open_to_check(project).unwrap();
-    tried.create_task(|_| created("nook/1")).unwrap();
-    assert_eq!(tried.tasks().unwrap().len(), 1);
     assert!(!fixture.nook.project_dir(project).exists());
     let mut store = stores.create(project).unwrap();
     assert_eq!(store.tasks().unwrap(), []);
 
-    // From the first task on, all of them have the same one.
+    // From the first task on, both have the same one.
     let task = store.create_task(|_| created("nook/1")).unwrap();
-    for store in [stores.open(project), stores.open_to_check(project)] {
-        assert_eq!(store.unwrap().tasks().unwrap(), slice::from_ref(&task));
-    }
+    assert_eq!(stores.open(project).unwrap().tasks().unwrap(), [task]);
 }
 
 #[test]
@@ -888,11 +882,7 @@ fn no_database_is_made_where_a_link_leads_to_a_disk_that_is_away() {
         symlink(&place, &link).unwrap();
         let stores = Stores::new(nook.clone());
 
-        for opened in [
-            stores.open(project),
-            stores.open_to_check(project),
-            stores.create(project),
-        ] {
+        for opened in [stores.open(project), stores.create(project)] {
             let error = opened.map(|_| ()).unwrap_err();
             assert!(matches!(error, Error::EventStore { .. }), "{error:?}");
             let error = describe(&error);

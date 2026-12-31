@@ -37,7 +37,6 @@ fn the_details_name_a_priority_that_is_not_normal_or_was_taken_over() {
             })),
             activity: None,
             starts: Box::default(),
-            from_file: None,
             by_hand: None,
             needs_you: None,
         };
@@ -78,7 +77,6 @@ fn a_task_whose_pull_request_was_closed_has_no_place_and_leaves_the_rest_to_its_
             })),
             activity: None,
             starts: Box::default(),
-            from_file: None,
             by_hand: None,
             needs_you: Some(Box::new(NeedsYou {
                 causes: vec![Cause {
@@ -135,7 +133,6 @@ fn a_task_says_whether_it_waits_for_what_nobody_does() {
         })),
         activity: None,
         starts: Box::default(),
-        from_file: None,
         by_hand: None,
         needs_you: None,
     };

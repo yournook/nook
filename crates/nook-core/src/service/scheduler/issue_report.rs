@@ -7,11 +7,6 @@
 //! take something, the details of the task say why, and it is tried again after longer and longer
 //! pauses, for each task on its own.
 //!
-//! The file that a task is from can give it another issue, or none. That says nothing here: a
-//! round finds out that something was written to an issue that the task does not have, and says
-//! there that the task has left it. So it is also done after a daemon was killed, and an issue
-//! that takes nothing does not hold up the new one.
-//!
 //! This has a loop of its own, so that a slow answer holds up neither a merge nor a push.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -25,15 +20,14 @@ use super::Scheduler;
 use super::follow::{LONGEST_PAUSE, detail_of};
 use crate::Error;
 use crate::records::config::{IssueWriting, load_project};
-use crate::records::issue::report::{Change, IssuePlace, IssueReport, Label, repository_of_issue};
+use crate::records::issue::report::{Change, IssueReport, Label, repository_of_issue};
 use crate::records::store::EventStore;
 use crate::records::task::{Task, TaskId, TaskState};
 use crate::repository::github::GitHub;
 use crate::repository::project::{ProjectName, Registry};
 use crate::system::error::describe;
 
-/// A task and the number of its issue, or of one that it had before.
-type Key = (ProjectName, TaskId, u64);
+type Key = (ProjectName, TaskId);
 
 /// An issue: its repository in small letters, and its number.
 type IssueKey = (String, u64);
@@ -41,25 +35,23 @@ type IssueKey = (String, u64);
 /// The tasks that were made from issues, of every project.
 #[derive(Debug, Default)]
 struct Sharers {
-    /// Each task with its issue, by the repository in the address of that. One that was written
-    /// to and that the task has left counts too.
+    /// Each task with its issue, by the repository in the address of that.
     tasks: Vec<(IssueKey, Key)>,
     names: Names,
 }
 
-impl Sharers {
-    /// Adds what the task of `key` has to do with the issue at `place`.
-    fn add(&mut self, key: Key, place: &IssuePlace, report: Option<&IssueReport>) {
-        if let Some(report) = report {
-            let now = report.repository(&place.repository);
-            self.names.join(&place.repository, now);
-        }
-        self.tasks.push((key_of(place), key));
-    }
+/// An issue, as its address says it.
+#[derive(Debug, Clone)]
+struct IssuePlace {
+    /// The repository, as `owner/name`.
+    repository: String,
+    number: u64,
 }
 
-fn key_of(place: &IssuePlace) -> IssueKey {
-    (place.repository.to_ascii_lowercase(), place.number)
+impl IssuePlace {
+    fn key(&self) -> IssueKey {
+        (self.repository.to_ascii_lowercase(), self.number)
+    }
 }
 
 /// Which names in small letters mean the same repository, because GitHub said so to a task.
@@ -127,13 +119,11 @@ struct Signals {
     kinds: Vec<SignalKind>,
 }
 
-/// An issue that a task has, or that something was written to before the task left it.
+/// A task that was made from an issue.
 struct Told {
-    id: TaskId,
+    task: Task,
     place: IssuePlace,
-    /// `None` if the task has left the issue.
-    task: Option<Task>,
-    /// What was written there, if anything was.
+    /// What was written to the issue, if anything was.
     report: Option<IssueReport>,
 }
 
@@ -272,9 +262,9 @@ impl Scheduler {
         found
     }
 
-    /// The issues that the tasks of `project` were made from, if there are some, and those that a
-    /// task has left. Adds each of the tasks to those that share its issue. This reads only the
-    /// database, so that they are known also if the settings of the project cannot be read.
+    /// The tasks of `project` that were made from issues, if there are some. Adds each of them to
+    /// those that share its issue. This reads only the database, so that they are known also if
+    /// the settings of the project cannot be read.
     fn tasks_with_issue(
         &self,
         project: &ProjectName,
@@ -284,38 +274,31 @@ impl Scheduler {
         let mut reports = store.issue_reports()?;
         let mut all = Vec::new();
         for task in store.tasks()? {
-            let (id, number) = (task.id, task.issue_number());
-            let reports = reports.remove(&id).unwrap_or_default().into_iter();
-            let (mut now, left): (Vec<_>, Vec<_>) = reports.partition(|it| it.is_about(number));
-            all.extend(left.into_iter().filter_map(|report| {
-                Some(Told {
-                    id,
-                    place: report.issue.clone()?,
-                    task: None,
-                    report: Some(report),
-                })
-            }));
-            let place = task.issue.as_ref().and_then(|issue| {
-                Some(IssuePlace {
-                    repository: repository_of_issue(issue)?,
-                    number: issue.number,
-                })
-            });
-            all.extend(place.map(|place| Told {
-                id,
+            let Some(issue) = &task.issue else { continue };
+            let Some(repository) = repository_of_issue(issue) else {
+                continue;
+            };
+            let place = IssuePlace {
+                repository,
+                number: issue.number,
+            };
+            let report = reports.remove(&task.id);
+            if let Some(report) = &report {
+                let now = report.repository(&place.repository);
+                sharers.names.join(&place.repository, now);
+            }
+            let key = (project.clone(), task.id);
+            sharers.tasks.push((place.key(), key));
+            all.push(Told {
+                task,
                 place,
-                task: Some(task),
-                report: now.pop(),
-            }));
-        }
-        for told in &all {
-            let key = (project.clone(), told.id, told.place.number);
-            sharers.add(key, &told.place, told.report.as_ref());
+                report,
+            });
         }
         Ok((!all.is_empty()).then_some((store, all)))
     }
 
-    /// What these issues of the tasks of `project` are to say, also if they say it already.
+    /// What the issues of these tasks of `project` are to say, also if they say it already.
     /// `labels_of_issue` and `sharers` of the jobs are still empty.
     fn issues_of_project(
         &self,
@@ -326,7 +309,7 @@ impl Scheduler {
         memory: &mut Memory,
     ) -> Result<Vec<Job>, Error> {
         let writing = load_project(&self.0.nook, project)?.1.config.issue_writing;
-        let key_of_task = |told: &Told| (project.clone(), told.id, told.place.number);
+        let key_of_task = |told: &Told| (project.clone(), told.task.id);
         if writing == IssueWriting::Off {
             for mut told in told {
                 let key = key_of_task(&told);
@@ -342,31 +325,25 @@ impl Scheduler {
         for told in told {
             let key = key_of_task(&told);
             let Told {
-                id,
+                mut task,
                 place,
-                task,
                 report,
             } = told;
-            let change = if let Some(mut task) = task {
-                // Turning this on says nothing on the issues of tasks that are long over.
-                if report.is_none() && task.state.is_closed() {
-                    continue;
-                }
-                task.tell(activities.get(&id).copied());
-                let signals = signals_of(store, &task, &key, before, memory);
-                let signals = signals.or_else(|error| without_reasons(id, error))?;
-                let mut change = Change::of(&task, &signals);
-                if writing != IssueWriting::CommentAndLabels {
-                    change.label = None;
-                }
-                change
-            } else {
-                Change::left(id)
-            };
-            let report = report.unwrap_or_else(|| IssueReport::new(id, place.clone()));
+            // Turning this on says nothing on the issues of tasks that are long over.
+            if report.is_none() && task.state.is_closed() {
+                continue;
+            }
+            task.tell(activities.get(&task.id).copied());
+            let signals = signals_of(store, &task, &key, before, memory);
+            let signals = signals.or_else(|error| without_reasons(task.id, error))?;
+            let mut change = Change::of(&task, &signals);
+            if writing != IssueWriting::CommentAndLabels {
+                change.label = None;
+            }
+            let report = report.unwrap_or_else(|| IssueReport::new(task.id));
             found.push(Job {
                 key,
-                issue: key_of(&place),
+                issue: place.key(),
                 place,
                 change,
                 report,
@@ -377,7 +354,7 @@ impl Scheduler {
     }
 
     /// Takes the problem of an earlier try out of `report`, because nothing is to be written.
-    fn forget_problem(&self, (project, id, _): &Key, report: &mut IssueReport) {
+    fn forget_problem(&self, (project, id): &Key, report: &mut IssueReport) {
         if report.problem.take().is_none() || self.look_for_database(project) != Some(true) {
             return;
         }
@@ -395,7 +372,7 @@ impl Scheduler {
     /// the task say why.
     fn write_issue(&self, job: Job) -> bool {
         let Job {
-            key: (project, id, number),
+            key: (project, id),
             place,
             change,
             mut report,
@@ -412,7 +389,7 @@ impl Scheduler {
         // Until this try has ended, the report keeps the problem of the one before.
         let written = self.open_store(&project).and_then(|mut store| {
             // Another task of the issue may have removed a label since the round began.
-            if let Some(now) = store.issue_report(id, number)? {
+            if let Some(now) = store.issue_report(id)? {
                 report = now;
             }
             let github = GitHub {
@@ -421,7 +398,7 @@ impl Scheduler {
             };
             let save = |report: &IssueReport| store.save_issue_report(id, report);
             let doubt = |label| self.doubt_label(&sharers, label);
-            let written = report.write(&github, number, &change, save, doubt);
+            let written = report.write(&github, place.number, &change, save, doubt);
             report.problem = written.err().map(detail_of);
             store.save_issue_report(id, &report)
         });
@@ -441,10 +418,10 @@ impl Scheduler {
     /// Lets the reports of `tasks` count `label` as not set, because it is about to be removed
     /// from their issue. So one that needs it later sets it again.
     fn doubt_label(&self, tasks: &[Key], label: Label) -> Result<(), Error> {
-        for (project, id, number) in tasks {
+        for (project, id) in tasks {
             // That of a project that was removed is empty. If nobody can tell, the label stays.
             let mut store = self.open_store(project)?;
-            if let Some(mut report) = store.issue_report(*id, *number)?
+            if let Some(mut report) = store.issue_report(*id)?
                 && report.doubt(label)
             {
                 store.save_issue_report(*id, &report)?;

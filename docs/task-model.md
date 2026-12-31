@@ -20,7 +20,7 @@ A task that does not go on without a person says why, and what helps. `nook stat
 
 ## The rules of the tasks of a project
 
-`nook run --after 12 --after 13 "Write the guide"` starts a task once the tasks 12 and 13 are Passed or Merged. Until then it is Waiting. [A file](task-files.md) can describe several tasks that need each other. `nook project stop` [stops a project](terminal-ui/projects.md#stopping).
+`nook run --after 12 --after 13 "Write the guide"` starts a task once the tasks 12 and 13 are Passed or Merged. Until then it is Waiting. To make several tasks that need each other, run `nook run` once for each, or ask [the lead](lead.md) to do it. `nook project stop` [stops a project](terminal-ui/projects.md#stopping).
 
 1. A task does not start before every task that it depends on is Passed or Merged. This applies to its first run, and to every retry and fix.
 2. A task that fails, or ends with an error, changes nothing for a task that does not depend on it, directly or through others. The other task keeps its state, and it can start if it could before. It may start sooner, because a slot becomes free.

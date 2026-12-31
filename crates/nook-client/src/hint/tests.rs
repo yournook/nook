@@ -9,14 +9,12 @@ use serde_json::{Deserializer, Value};
 use crate::ssh::Host;
 
 /// One of every answer of the daemon, as the tests of the protocol have them.
-const ANSWERS: [&str; 12] = [
+const ANSWERS: [&str; 10] = [
     include_str!("../../../nook-protocol/tests/golden/protocol/decision.jsonl"),
-    include_str!("../../../nook-protocol/tests/golden/protocol/file_plan.jsonl"),
     include_str!("../../../nook-protocol/tests/golden/protocol/issue.jsonl"),
     include_str!("../../../nook-protocol/tests/golden/protocol/next_start.jsonl"),
     include_str!("../../../nook-protocol/tests/golden/protocol/projects.jsonl"),
     include_str!("../../../nook-protocol/tests/golden/protocol/pull_request.jsonl"),
-    include_str!("../../../nook-protocol/tests/golden/protocol/run_all.jsonl"),
     include_str!("../../../nook-protocol/tests/golden/protocol/shared.jsonl"),
     include_str!("../../../nook-protocol/tests/golden/protocol/status.jsonl"),
     include_str!("../../../nook-protocol/tests/golden/protocol/subscription.jsonl"),
@@ -26,30 +24,19 @@ const ANSWERS: [&str; 12] = [
 
 /// Where the reports of tasks are in an answer, and in how many of [`ANSWERS`] one of them says
 /// what a person can do.
-const REPORTS: [(&str, usize); 5] = [
-    ("", 2),
-    ("/task", 12),
-    ("/tasks/0", 3),
-    ("/created/0", 1),
-    ("/changed/0", 1),
-];
+const REPORTS: [(&str, usize); 3] = [("", 2), ("/task", 12), ("/tasks/0", 2)];
 
 /// Where Nook names commands in an answer, and in how many of [`ANSWERS`].
-const SAID: [(&str, usize); 24] = [
+const SAID: [(&str, usize); 19] = [
     ("/needs_you/actions/1/does", 2),
     ("/task/needs_you/actions/1/does", 12),
-    ("/tasks/0/needs_you/actions/1/does", 3),
-    ("/created/0/needs_you/actions/1/does", 1),
-    ("/changed/0/needs_you/actions/1/does", 1),
+    ("/tasks/0/needs_you/actions/1/does", 2),
     ("/start_failed/detail", 2),
     ("/task/start_failed/detail", 12),
-    ("/tasks/0/start_failed/detail", 4),
-    ("/created/0/start_failed/detail", 1),
-    ("/changed/0/start_failed/detail", 1),
+    ("/tasks/0/start_failed/detail", 3),
     // A merged task that could not be closed.
     ("/tasks/0/why", 1),
     ("/message", 8),
-    ("/mistakes/0/message", 2),
     ("/data/detail", 3),
     ("/issues/problem", 3),
     ("/issues/no_tasks", 3),
@@ -173,7 +160,6 @@ fn the_reason_of_a_task_is_for_the_other_machine_only_if_it_is_an_error_of_nook(
     let kinds = |is_kind: fn(&Response) -> bool| all.iter().any(is_kind);
     assert!(kinds(|it| matches!(it, Response::Task(_))));
     assert!(kinds(|it| matches!(it, Response::Tasks { .. })));
-    assert!(kinds(|it| matches!(it, Response::FileApplied { .. })));
     assert!(kinds(|it| matches!(it, Response::TaskDetails(_))));
     assert!(kinds(|it| matches!(it, Response::Snapshot(_))));
     assert!(kinds(|it| matches!(it, Response::Event(_))));

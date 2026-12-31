@@ -194,7 +194,6 @@ impl Reader {
             | Event::ChangesTaken(_)
             | Event::UpdateConflicted(_)
             | Event::AccountTaken(_)
-            | Event::Replanned(_)
             | Event::TaskCreated(_)
             | Event::PromptAdded(_)
             | Event::PromptChanged(_)

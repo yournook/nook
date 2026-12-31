@@ -34,8 +34,6 @@ use crate::system::paths;
 use crate::system::paths::NookDir;
 use crate::system::supervisor::Supervisor;
 
-mod left;
-
 const LONG: Duration = Duration::from_secs(60);
 
 const WRITE: &str = "[github.issues]\nwrite = true\n";
@@ -1302,15 +1300,14 @@ async fn a_round_without_readable_settings_does_not_shorten_the_pauses() {
 fn without_a_problem_nothing_is_recorded_about_an_issue() {
     let fixture = Fixture::new(WRITE);
     let id = fixture.create(7);
-    let jobs = fixture.scheduler.issues_to_write(&mut Memory::default());
-    let mut report = IssueReport::new(id, jobs[0].place.clone());
+    let mut report = IssueReport::new(id);
 
     fixture
         .scheduler
-        .forget_problem(&(project(), id, 7), &mut report);
+        .forget_problem(&(project(), id), &mut report);
 
     let store = fixture.scheduler.open_store(&project()).unwrap();
-    assert_eq!(store.issue_report(id, 7).unwrap(), None);
+    assert_eq!(store.issue_report(id).unwrap(), None);
 }
 
 #[tokio::test]
@@ -1318,13 +1315,13 @@ async fn a_project_that_is_removed_during_a_round_is_not_made_again() {
     let fixture = Fixture::new(WRITE);
     let id = fixture.create(7);
     let mut jobs = fixture.scheduler.issues_to_write(&mut Memory::default());
-    let mut report = IssueReport::new(id, jobs[0].place.clone());
+    let mut report = IssueReport::new(id);
     report.problem = Some("No".to_owned());
     let database = NookDir::new(fixture.home.nook_dir()).database(&project());
     fs::remove_dir_all(database.parent().unwrap()).unwrap();
 
     assert!(fixture.scheduler.write_issue(jobs.remove(0)));
-    let key = (project(), id, 7);
+    let key = (project(), id);
     fixture.scheduler.forget_problem(&key, &mut report);
 
     assert!(!database.exists());
@@ -1345,7 +1342,7 @@ fn nothing_is_written_for_a_project_whose_disk_is_away() {
         );
     });
 
-    let key = (project(), id, 7);
+    let key = (project(), id);
     let mut jobs = scheduler.issues_to_write(&mut Memory::default());
     jobs.extend(scheduler.issues_to_write(&mut Memory::default()));
     while_disk_is_away(&nook, &project(), || {

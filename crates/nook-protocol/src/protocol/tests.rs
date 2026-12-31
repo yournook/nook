@@ -7,7 +7,6 @@ use super::Allowed;
 use super::samples::features;
 use super::{ErrorCode, Request, Response, names_of_variants};
 use crate::event::Event;
-use crate::file_plan::What;
 
 /// One of every request.
 fn sample_requests() -> Vec<Request> {
@@ -120,50 +119,15 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "decide_task",
         "drop_task",
         "merge_pull_request",
-        "run_all",
     ];
     assert_eq!(named, expected.into(), "{with_yes:?}");
-    // The others have only one way, which is the first or the second one.
-    for (name, commands) in [("decide_task", 2), ("run_all", 1)] {
-        let of_name: BTreeSet<_> = with_yes.iter().filter(|it| it.0 == name).collect();
-        assert!(of_name.len() >= commands, "{name}: {with_yes:?}");
-    }
+    // The others have only one way.
+    let ways = with_yes.iter().filter(|(name, _)| name == "decide_task");
+    assert!(ways.count() >= 2, "{with_yes:?}");
     // Otherwise they only plan or add something.
-    for name in ["run_all", "run", "attach", "add_project"] {
+    for name in ["run", "attach", "add_project"] {
         assert!(for_leads.contains(name), "{name}: {for_leads:?}");
     }
-}
-
-/// A lead may give a file of tasks, but only the person can agree that tasks of it are dropped.
-#[test]
-fn a_file_needs_the_person_only_if_tasks_are_dropped() {
-    let mut tried = 0;
-    for mut request in sample_requests() {
-        let Request::RunAll {
-            file: Some(file), ..
-        } = &request
-        else {
-            continue;
-        };
-        if !{ file.seen.iter().flatten() }.any(|step| step.what == What::Drop) {
-            assert_eq!(request.allowed(), Allowed::ToLeads);
-            continue;
-        }
-        assert!(matches!(request.allowed(), Allowed::WithYes(_)));
-        // The same difference without them, which still changes something.
-        let Request::RunAll {
-            file: Some(file), ..
-        } = &mut request
-        else {
-            unreachable!()
-        };
-        let steps = file.seen.as_mut().unwrap();
-        steps.retain(|step| step.what != What::Drop);
-        assert_ne!(steps.as_slice(), []);
-        assert_eq!(request.allowed(), Allowed::ToLeads);
-        tried += 1;
-    }
-    assert!(tried > 0);
 }
 
 #[test]

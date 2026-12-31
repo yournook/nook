@@ -23,5 +23,5 @@ pub fn agrees(found: &ByHand, yes: bool) -> anyhow::Result<bool> {
     } else {
         "takes over commits that may not be yours"
     };
-    confirm(says, false)
+    confirm(says)
 }

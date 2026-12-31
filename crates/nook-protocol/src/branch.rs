@@ -68,13 +68,6 @@ impl BranchName {
         name
     }
 
-    /// Whether there cannot be a branch of this name next to `other`: both are the same, or one
-    /// is a directory of the other.
-    #[must_use]
-    pub fn excludes(&self, other: &str) -> bool {
-        is_in(&self.0, other) || is_in(other, &self.0)
-    }
-
     /// The name as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {

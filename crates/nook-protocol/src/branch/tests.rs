@@ -123,14 +123,3 @@ fn the_first_free_name_leaves_its_directory_if_a_used_name_is_above_it() {
     assert_eq!(first_free("nook/7", &["nook/7"], ""), "nook/7-2");
     assert_eq!(first_free("nook/7", &["nook/7/x"], "nook/7-2"), "nook/7-3");
 }
-
-#[test]
-fn a_name_excludes_itself_in_any_case_and_what_is_above_or_below_it() {
-    let name = BranchName("fix/Login".to_owned());
-    for other in ["fix/login", "fix", "FIX/login/form"] {
-        assert!(name.excludes(other), "{other}");
-    }
-    for other in ["fix/log", "fix/login-2", "fi", "login", "fix/other"] {
-        assert!(!name.excludes(other), "{other}");
-    }
-}

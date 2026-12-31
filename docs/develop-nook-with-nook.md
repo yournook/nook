@@ -102,7 +102,7 @@ The script [e2e.sh](../scripts/e2e.sh) checks that the parts of Nook work togeth
 ```sh
 scripts/e2e.sh                     # all cases, with the code as it is in your clone
 scripts/e2e.sh --list              # the names of the cases
-scripts/e2e.sh task-file issues    # only these cases
+scripts/e2e.sh given-up issues     # only these cases
 scripts/e2e.sh --claude            # only the case `push`, with the real Claude Code
 ```
 

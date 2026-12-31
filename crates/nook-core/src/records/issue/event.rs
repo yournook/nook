@@ -11,20 +11,13 @@ use crate::records::task::{Task, TaskId};
 pub use nook_protocol::issue::event::*;
 
 impl EventStore {
-    /// Records what became of the issue `number` of a task, unless its file has given the task
-    /// another one meanwhile.
-    ///
-    /// The methods below need no such check. They change only a task that a label made, and such a
-    /// task is never from a file.
+    /// Records what became of the issue of a task.
     pub(crate) fn record_issue_change(
         &mut self,
         id: TaskId,
-        number: u64,
         change: IssueChange,
     ) -> Result<(), Error> {
-        self.record_if(id, vec![Event::IssueChanged(change)], |task| {
-            task.issue_number() == Some(number)
-        })
+        self.record(id, Event::IssueChanged(change))
     }
 
     /// Gives a task the `issue` as it is now, unless the task has started or a person has changed

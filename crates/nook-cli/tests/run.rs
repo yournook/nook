@@ -351,7 +351,6 @@ fn preparing_task() -> TaskReport {
         turn: None,
         activity: None,
         starts: Box::default(),
-        from_file: None,
         by_hand: None,
         needs_you: None,
     }

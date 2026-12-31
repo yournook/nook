@@ -8,7 +8,6 @@
 
 mod common;
 
-use std::fmt::Write as _;
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::Shutdown;
@@ -305,17 +304,9 @@ fn a_command_that_changes_something_works_on_another_machine() {
     nook(&["task", "merge", "1", "--pr", "1"]);
     assert_eq!(fixture.github.merges().len(), 1);
 
-    // The file is one of the client.
-    let mut tasks = String::new();
-    for (name, after) in [("a", ""), ("b", "after = [\"a\"]\n")] {
-        let _ = write!(
-            tasks,
-            "[[task]]\nname = \"{name}\"\nprompt = \"{name}\"\n{after}"
-        );
-    }
-    fs::write(fixture.client.path().join("repo/tasks.toml"), tasks).expect("it is written");
     nook(&["project", "stop", "app", "--reason", "a pause"]);
-    nook(&["run", "--file", "tasks.toml", "--yes"]);
+    nook(&["run", "a"]);
+    nook(&["run", "--after", "2", "b"]);
     nook(&["task", "change", "3", "--priority", "low"]);
     let changed = nook(&["task", "prompt", "3", "b\nand 名前"]);
     assert!(changed.starts_with("changed what task 3 is asked, "));

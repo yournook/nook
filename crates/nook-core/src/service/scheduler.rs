@@ -115,7 +115,6 @@ mod resume;
 mod retry;
 mod room;
 mod run_again;
-pub mod run_all;
 mod session;
 mod share;
 mod status;

@@ -16,8 +16,7 @@ impl Request {
         match self {
             Self::Run(new) => Some(&new.project),
             // One line for each request, in the order of the protocol.
-            Self::RunAll { project, .. }
-            | Self::Attach { project, .. }
+            Self::Attach { project, .. }
             | Self::FinishSession { project, .. }
             | Self::ShowChanges { project, .. }
             | Self::Wait { project, .. }
@@ -82,13 +81,6 @@ impl Response {
             Self::TaskDropped(ended) => vec![&mut ended.task],
             Self::Tasks { tasks, .. } | Self::IssuesSynced { tasks, .. } => {
                 tasks.iter_mut().collect()
-            }
-            Self::TasksRequested { tasks } => tasks.iter_mut().map(|it| &mut it.task).collect(),
-            Self::FileApplied {
-                created, changed, ..
-            } => {
-                let all = created.iter_mut().chain(changed);
-                all.map(|it| &mut it.task).collect()
             }
             _ => Vec::new(),
         }

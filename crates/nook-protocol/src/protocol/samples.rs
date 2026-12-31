@@ -12,7 +12,6 @@ mod changes;
 mod conversation;
 mod decision;
 mod earlier;
-mod file_plan;
 pub mod fix;
 pub mod group;
 pub mod issue;
@@ -29,7 +28,6 @@ mod recheck;
 mod restart;
 mod resume;
 mod retry;
-mod run_all;
 pub mod status;
 mod task;
 mod task_log;
@@ -72,7 +70,6 @@ pub fn features() -> Vec<(&'static str, Samples)> {
         ("conversation", conversation::all()),
         ("decision", decision::all()),
         ("earlier", earlier::all()),
-        ("file_plan", file_plan::all()),
         ("fix", fix::all()),
         ("group", group::all()),
         ("issue", issue::all()),
@@ -98,7 +95,6 @@ pub fn features() -> Vec<(&'static str, Samples)> {
         ("resume", resume::all()),
         ("retry", retry::all()),
         ("risk", Samples::of_events(crate::judgment::risk::event::samples::all())),
-        ("run_all", run_all::all()),
         ("shared", shared()),
         ("start", Samples::of_events(crate::start::event::samples::all())),
         ("status", status::all()),

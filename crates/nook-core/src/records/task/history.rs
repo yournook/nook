@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use nook_protocol::event::{
     AccountUsed, AgentNote, AgentUnheard, BranchLeft, BuiltOn, CheckResult, CommitsFound,
     ConfigRecorded, Decision, DiffSummary, Event, IssueOpened, PlannedCheck, ProcessGroupStarted,
-    ProcessesLeft, RecordedEvent, RefChange, RefsChanged, Replanned, Risk, SessionReported, Signal,
+    ProcessesLeft, RecordedEvent, RefChange, RefsChanged, Risk, SessionReported, Signal,
     StateChanged, TaskCreated, Update, UpdateConflict, Verdict, WorktreePrepared,
 };
 use nook_protocol::limit::GateLimit;
@@ -405,7 +405,6 @@ impl History {
             Event::AgentUnheard(unheard) => self.add_unheard(unheard),
             Event::IssueOpened(opened) => self.take_opened_issue(opened),
             Event::IssueUpdated(issue) => self.ask_first(Some(issue.text()), AskedBy::Issue),
-            Event::Replanned(replanned) => self.replan(*replanned),
             Event::PromptChanged(changed) => self.ask_first(changed.prompt, AskedBy::User),
             Event::PromptAdded(added) => self.ask_more(number, added.prompt),
             Event::Rescheduled(changed) => self.change_agent(changed.agent),
@@ -611,22 +610,6 @@ impl History {
             AskedBy::User
         };
         self.ask_first(created.prompt, by);
-    }
-
-    /// Takes in what the file of the task says about it now. A text that stays the same is still of
-    /// whom it was.
-    fn replan(&mut self, replanned: Replanned) {
-        self.scope = replanned.scope;
-        let asked = self.asked.first().map(|first| &first.text);
-        if asked != replanned.prompt.as_ref() {
-            let of_issue = replanned.issue.as_ref().map(Issue::text);
-            let by = if of_issue == replanned.prompt {
-                AskedBy::Issue
-            } else {
-                AskedBy::User
-            };
-            self.ask_first(replanned.prompt, by);
-        }
     }
 
     /// The task is asked `prompt` when it starts, instead of anything before. It has not started,

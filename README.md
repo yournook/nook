@@ -21,7 +21,6 @@ Nook is built as a modern cottage industry: one person and a few AI agents, buil
 - [Security Model](docs/security-model.md)
 - [How the Agents Behave](docs/agent-behavior.md)
 - [The Rules of a Task](docs/task-model.md)
-- [Several Tasks from a File](docs/task-files.md)
 - [Resume or Retry a Task](docs/resume.md)
 - [When and Why a Task Stopped](docs/task-history.md)
 - [The Lead of a Project](docs/lead.md)

@@ -34,7 +34,6 @@ pub use crate::commit::event::*;
 pub use crate::config::event::*;
 pub use crate::decision::event::*;
 pub use crate::earlier::event::*;
-pub use crate::file_plan::event::*;
 use crate::issue::Issue;
 pub use crate::issue::event::*;
 pub use crate::judgment::NOTHING_CHECKED;
@@ -106,7 +105,6 @@ pub enum Event {
     UpdateConflicted(Box<UpdateConflict>),
     StartFailed(StartFailed),
     AccountTaken(AccountTaken),
-    Replanned(Box<Replanned>),
     ConversationLeft(ConversationLeft),
     PromptChanged(PromptChanged),
     PromptAdded(PromptAdded),

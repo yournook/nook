@@ -132,8 +132,6 @@ mod risk;
 mod room;
 #[path = "../run.rs"]
 mod run;
-#[path = "../run_file.rs"]
-mod run_file;
 #[path = "../sandbox.rs"]
 mod sandbox;
 #[path = "../scope.rs"]

@@ -162,12 +162,6 @@ impl Engine {
                 without_sign_out,
             } => Response::Accounts(s.remove_account(account, without_sign_out).await?),
             Request::Run(new) => s.request(new).await?.into(),
-            Request::RunAll {
-                project,
-                tasks,
-                only_check,
-                file,
-            } => s.request_all(project, tasks, only_check, file).await?,
             Request::FinishSession { project, task } => {
                 s.finish_session(project, task).await?;
                 Response::FinishRequested

@@ -43,13 +43,10 @@ pub(crate) fn details_and<T>(
     // reported as ended without its last results.
     let task = store.task(id)?;
     let history = store.history(id)?;
-    let reports = store.issue_reports_of(id)?;
-    let number = task.issue_number();
-    let problems = reports.iter().filter_map(|it| it.describe_problem(number));
-    let problems: Vec<_> = problems.collect();
+    let report = store.issue_report(id)?;
     let also = also(&task, &history);
     let details = TaskDetails {
-        issue_write_failed: (!problems.is_empty()).then(|| problems.join("; ")),
+        issue_write_failed: report.and_then(|report| report.problem),
         ..describe(task, logs, history)
     };
     Ok((details, also))

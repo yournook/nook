@@ -26,7 +26,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -45,7 +44,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -64,7 +62,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -83,7 +80,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -102,7 +98,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -121,7 +116,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -210,7 +204,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -263,7 +256,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -282,7 +274,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -358,7 +349,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -377,7 +367,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -424,7 +413,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -489,7 +477,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -550,7 +537,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -630,7 +616,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -657,7 +642,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -684,7 +668,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -703,7 +686,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -722,7 +704,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -781,7 +762,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -846,7 +826,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -886,7 +865,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -950,7 +928,6 @@ $ nook status 1 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
@@ -1049,7 +1026,6 @@ $ nook status 2 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-2",
@@ -1151,7 +1127,6 @@ $ nook status 3 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/feature-login",
@@ -1267,7 +1242,6 @@ $ nook status 4 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-4",
@@ -1418,7 +1392,6 @@ $ nook status 5 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-5",
@@ -1562,7 +1535,6 @@ $ nook status 6 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -1857,7 +1829,6 @@ $ nook status 7 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -1999,7 +1970,6 @@ $ nook status 8 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-8",
@@ -2120,7 +2090,6 @@ $ nook status 9 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -2391,7 +2360,6 @@ $ nook status 10 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-10",
@@ -2610,7 +2578,6 @@ $ nook status 11 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -2863,7 +2830,6 @@ $ nook status 12 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -3087,7 +3053,6 @@ $ nook status 13 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -3305,7 +3270,6 @@ $ nook status 14 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -3543,7 +3507,6 @@ $ nook status 15 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-15",
@@ -3720,7 +3683,6 @@ $ nook status 16 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-16",
@@ -3884,7 +3846,6 @@ $ nook status 17 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-17",
@@ -4040,7 +4001,6 @@ $ nook status 18 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-18",
@@ -4225,7 +4185,6 @@ $ nook status 19 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -4461,7 +4420,6 @@ $ nook status 20 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -4710,7 +4668,6 @@ $ nook status 21 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-21",
@@ -4928,7 +4885,6 @@ $ nook status 22 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [

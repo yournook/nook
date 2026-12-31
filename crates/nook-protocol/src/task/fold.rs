@@ -9,7 +9,7 @@ use std::time::SystemTime;
 
 use crate::earlier::{Earlier, look};
 use crate::event::{
-    BuiltOn, CheckOutcome, CommitsFound, Event, IssueChange, PullRequest, RecordedEvent, Replanned,
+    BuiltOn, CheckOutcome, CommitsFound, Event, IssueChange, PullRequest, RecordedEvent,
     Rescheduled, StateChanged, TaskCreated, Verdict,
 };
 use crate::limit_wait::LimitWait;
@@ -116,7 +116,6 @@ impl Task {
             by_label: created.by_label,
             issue_change: IssueChange::default(),
             given_title: created.title,
-            from_file: created.from_file,
             agent: created.agent,
             note: None,
             account: None,
@@ -175,7 +174,6 @@ impl Task {
                 }
             }
             Event::Rescheduled(rescheduled) => self.reschedule(rescheduled),
-            Event::Replanned(replanned) => self.replan(replanned),
             Event::StartConflicted(conflict) => {
                 if let Some(turn) = &mut self.turn {
                     turn.conflict = Some(Box::new(conflict.clone()));
@@ -267,24 +265,6 @@ impl Task {
         if rescheduled.agent.is_some() {
             self.agent.clone_from(&rescheduled.agent);
         }
-    }
-
-    fn replan(&mut self, replanned: &Replanned) {
-        let replanned = replanned.clone();
-        let number = replanned.issue.as_ref().map(|issue| issue.number);
-        if self.issue_number() != number {
-            // It is about the issue that the task was from.
-            self.issue_change = IssueChange::default();
-        }
-        // The text of a person is gone once the task gets another one.
-        self.has_own_prompt &= self.prompt == replanned.prompt;
-        self.from_file = replanned.from_file;
-        self.prompt = replanned.prompt;
-        self.issue = replanned.issue;
-        self.given_title = replanned.title;
-        self.scope = replanned.scope;
-        self.branch = replanned.branch;
-        self.worktree = replanned.worktree;
     }
 
     /// An event of this `kind` cannot be read, for the `reason`. Returns whether the task has another

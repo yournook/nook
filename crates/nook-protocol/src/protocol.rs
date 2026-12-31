@@ -120,7 +120,6 @@ use crate::account::{AccountKey, AccountList, AccountName, AccountReport};
 use crate::changes::ChangesSoFar;
 use crate::commits::TaskCommit;
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
-use crate::file_plan::{GivenFile, Step};
 use crate::fix::{Fault, FixPlan};
 use crate::init::Draft;
 use crate::issue::agreement::AgreementPlan;
@@ -135,7 +134,7 @@ use crate::project_history::ProjectHistory;
 use crate::prompt::NewPrompt;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::queue::{Next, Reschedule};
-use crate::scheduler::{Mistake, NewTask, PlannedTask, RequestedTask};
+use crate::scheduler::NewTask;
 use crate::status::{TaskDetails, TaskReport};
 use crate::stop::Stop;
 use crate::subscription::Slots;
@@ -176,24 +175,6 @@ pub enum Request {
     Ping,
     /// Creates a task. It answers [`Response::Task`] without waiting for it.
     Run(NewTask),
-    /// Creates several tasks that can need each other, all of them or none, and none starts
-    /// before all are there. It answers [`Response::TasksRequested`] without waiting for them,
-    /// or [`Response::TasksRefused`] with every mistake in them.
-    ///
-    /// If they are from a file that was given before, it changes the tasks from it instead, also
-    /// all of them or none, and only if the client has shown what is different. It then answers
-    /// [`Response::FileDiffers`], [`Response::FileApplied`], or [`Response::FileRefused`].
-    RunAll {
-        project: ProjectName,
-        tasks: Vec<PlannedTask>,
-        /// Records nothing, and answers what it would do.
-        #[serde(default)]
-        only_check: bool,
-        /// The file that describes them, if it is in the repository. Without it, Nook does not
-        /// know the tasks again.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        file: Option<GivenFile>,
-    },
     /// Shows the terminal of an interactive agent and takes over the connection.
     /// It answers with the messages described in the documentation of
     /// [`crate::protocol`], or with an error if it is refused.
@@ -817,11 +798,7 @@ impl Request {
             Self::AgreeToIssue { issue, .. } => {
                 Allowed::WithYes(format!("nook issue agree {}", issue.number))
             }
-            Self::RunAll {
-                file: Some(file), ..
-            } if file.drops() => Allowed::WithYes(format!("nook run --file {}", file.path)),
             Self::Run(_)
-            | Self::RunAll { .. }
             | Self::Attach { .. }
             | Self::FinishSession { .. }
             | Self::Interrupt { .. }
@@ -944,35 +921,6 @@ pub enum Response {
     /// The task that a request created, waited for, or changed, as it is then. Several
     /// features answer with it.
     Task(TaskReport),
-    /// The answer to [`Request::RunAll`].
-    TasksRequested {
-        /// One for each task of the request, in its order.
-        tasks: Vec<RequestedTask>,
-    },
-    /// The answer to [`Request::RunAll`] if something is wrong. No task was created.
-    TasksRefused {
-        mistakes: Vec<Mistake>,
-    },
-    /// The answer to [`Request::RunAll`] for a file that was given before. Nothing was changed.
-    FileDiffers {
-        /// What is different now, in the order of the file, and then the tasks that it does not
-        /// have anymore. Empty if it says what it said before.
-        difference: Vec<Step>,
-        /// The numbers of the issues that a task gets and that are closed.
-        closed_issues: Vec<u64>,
-    },
-    /// The answer to [`Request::RunAll`] if the difference that the client has shown was applied.
-    FileApplied {
-        /// The new tasks, in the order of the file.
-        created: Vec<RequestedTask>,
-        /// Those that were changed, and then those that were dropped, as they are now.
-        changed: Vec<RequestedTask>,
-    },
-    /// The answer to [`Request::RunAll`] if something is wrong in a file that was given before.
-    /// Nothing was changed.
-    FileRefused {
-        mistakes: Vec<Mistake>,
-    },
     InterruptRequested,
     FinishRequested,
     /// The answer to [`Request::ShowChanges`].

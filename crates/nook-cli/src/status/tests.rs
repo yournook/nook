@@ -49,7 +49,6 @@ fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
             waits_for_user,
         }),
         starts: Box::default(),
-        from_file: None,
         by_hand: None,
         needs_you: None,
     };
@@ -217,7 +216,6 @@ pub(crate) fn ended(state: TaskState, reason: &str, starts: StartReport) -> Task
         turn: None,
         activity: None,
         starts: Box::new(starts),
-        from_file: None,
         by_hand: None,
         needs_you: None,
     }

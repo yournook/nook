@@ -203,7 +203,6 @@ fn described(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> T
             turn: None,
             activity: None,
             starts: Box::default(),
-            from_file: None,
             by_hand: None,
             needs_you: None,
         },

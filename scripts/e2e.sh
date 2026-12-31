@@ -31,9 +31,9 @@ set -Eeuo pipefail
 
 cases=(
     pass fail protected-file review-gate
-    push approve-itself no-hooks task-file project-stop issues skipped-go-test
+    push approve-itself no-hooks tasks-in-order project-stop issues skipped-go-test
     auto-retry same-gate limit prompt daemon-killed daemon-killed-again
-    closed-pull-request issue-state plan-again removal space ssh groups
+    closed-pull-request issue-state given-up removal space ssh groups
     lead lead-killed by-hand
     conflict conflict-killed ui-settings
 )
@@ -616,30 +616,14 @@ EOF
         '.state == "needs_review" and (.signals | map(.kind)) == ["agent_unheard"]'
 }
 
-case_task_file() {
+case_tasks_in_order() {
     simple_project </dev/null
-    # `alone` is the last one, so a task that wrongly starts does so before it.
-    cat >"$HOME/plan.toml" <<'EOF'
-[[task]]
-name = "first"
-prompt = "First"
-
-[[task]]
-name = "second"
-prompt = "Second"
-after = ["first"]
-
-[[task]]
-name = "third"
-prompt = "Third"
-after = ["second"]
-
-[[task]]
-name = "alone"
-prompt = "Alone"
-EOF
+    # The one alone is the last, so a task that wrongly starts does so before it.
     touch "$HOME/fails-nook-1"
-    nook run --file "$HOME/plan.toml" --yes
+    nook run "First"
+    nook run --after 1 "Second"
+    nook run --after 2 "Third"
+    nook run "Alone"
     wait_for_states "failed waiting waiting passed"
     expect_same "only the first one and the one alone started" \
         "$(cat "$HOME/started")" $'nook-1:\nnook-4:'
@@ -1270,68 +1254,13 @@ EOF
         "$(git show write-the-guide:added-write-the-guide)" write-the-guide
 }
 
-case_plan_again() {
-    local code=0
+case_given_up() {
     simple_project </dev/null
-    cat >plan.toml <<'EOF'
-[[task]]
-name = "table"
-prompt = "Add the table"
-
-[[task]]
-name = "api"
-prompt = "Use the table"
-after = ["table"]
-priority = "urgent"
-
-[[task]]
-name = "page"
-prompt = "Show the table"
-after = ["table"]
-EOF
     touch "$HOME/hold"
-    nook run --file plan.toml --yes
+    nook run "Add the table"
+    nook run --after 1 "Use the table"
+    nook run --after 2 "Write the guide"
     wait_for test -s "$HOME/started"
-
-    cat >plan.toml <<'EOF'
-[[task]]
-name = "table"
-prompt = "Add the table and the index"
-
-[[task]]
-name = "api"
-prompt = "Use the index"
-after = ["table"]
-
-[[task]]
-name = "guide"
-prompt = "Write the guide"
-after = ["api"]
-EOF
-    nook run --file plan.toml >"$HOME/difference" || code=$?
-    expect_same "without a yes, the changed file changes nothing" "$code $(states)" \
-        "1 running waiting waiting"
-    cat "$HOME/difference"
-    expect_same "but Nook says what it would do" \
-        "$(grep -E '^(keeps|changes|creates|drops) ' "$HOME/difference")" \
-        'keeps task 1 "table" as it is, because it has started: Add the table
-changes task 2 "api": Use the table
-creates a task "guide": Write the guide
-drops task 3 "page", which is not in the file anymore: Show the table'
-    nook run --file plan.toml --yes --json >"$HOME/difference"
-    expect "with a yes, it did that" jq -e '
-        .is_applied and (.difference | map([.what, .task, .name])) == [["keep_started", 1, "table"],
-            ["change", 2, "api"], ["create", null, "guide"], ["drop", 3, "page"]]' "$HOME/difference"
-    expect_same "each task is as the file says" "$(nook status --json |
-        jq -c '.tasks[] | [.id, .state, .priority, (.held_back_by | map(.task))]')" \
-        $'[1,"running","normal",[]]\n[2,"waiting","normal",[1]]\n[3,"dropped","normal",[]]\n[4,"waiting","normal",[2]]'
-    look 1
-    expect_json "the one that has started is asked the same as before" '.prompt == "Add the table"'
-    look 2
-    expect_json "the other one is asked the new text" '.prompt == "Use the index"'
-    nook run --file plan.toml --json >"$HOME/difference"
-    expect "the same file once more changes nothing" jq -e '
-        .tasks == [] and (.difference | map(.what) - ["keep_started"]) == []' "$HOME/difference"
 
     # Those behind a task that is given up never start by themselves.
     nook task stop 1
@@ -1340,11 +1269,11 @@ drops task 3 "page", which is not in the file anymore: Show the table'
         'still waiting for it: task 2; free each with `nook task change <TASK_ID> --not-after 1`' \
         "$HOME/dropped"
     rm "$HOME/hold"
-    expect_same "they still wait" "$(states)" "dropped waiting dropped waiting"
+    expect_same "they still wait" "$(states)" "dropped waiting waiting"
     nook task change 2 --not-after 1
-    wait_for_states "dropped passed dropped passed"
+    wait_for_states "dropped passed passed"
     expect_same "they were done in order, without the one that was given up" \
-        "$(tail -n +2 "$HOME/started")" $'nook-2:\nnook-4: nook-2'
+        "$(tail -n +2 "$HOME/started")" $'nook-2:\nnook-3: nook-2'
 }
 
 case_removal() {

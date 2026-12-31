@@ -313,7 +313,6 @@ fn create(store: &mut EventStore, prompt: Option<String>) {
         after: first.into_iter().collect(),
         blocked_by: Vec::new(),
         priority: Priority::Urgent,
-        from_file: None,
     });
     created.unwrap();
 }

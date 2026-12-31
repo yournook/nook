@@ -886,8 +886,8 @@ impl FakeGitHub {
         self.set("hangs", hang.then_some(""));
     }
 
-    /// Lets the next question about pull requests, for the log of a job, or for one issue be
-    /// answered with what is true when it is asked, but only once [`hand_out`](Self::hand_out) is called with
+    /// Lets the next question about pull requests, or for the log of a job, be answered with
+    /// what is true when it is asked, but only once [`hand_out`](Self::hand_out) is called with
     /// `name`. The answer waits as soon as [`held`](Self::held) is there. Questions that come
     /// later are answered meanwhile.
     pub fn hold_next_answer(&self, name: &str) {

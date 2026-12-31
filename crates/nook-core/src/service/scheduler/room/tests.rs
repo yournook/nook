@@ -22,7 +22,7 @@ use crate::records::task::TaskState::{
 use crate::records::task::{Task, TaskId};
 use crate::run::trial::Watched;
 use crate::service::protocol::{NoRoom, Request, Response, Snapshot};
-use crate::service::scheduler::{NewTask, PlannedTask, Work, as_requested};
+use crate::service::scheduler::{NewTask, Work, as_requested};
 use crate::service::subscription::LiveTasks;
 use crate::system::exclusive;
 use crate::system::room::LOOK_AGAIN;
@@ -566,27 +566,6 @@ async fn a_task_still_waits_while_its_settings_or_the_store_cannot_be_read_and_t
     fixture.fake.says().free = 1_000_000;
     fixture.go(1);
     assert_eq!(fixture.end(1).await, Passed);
-}
-
-#[tokio::test]
-async fn several_tasks_that_are_created_at_once_say_that_they_wait_for_room() {
-    let fixture = Fixture::new("");
-    fixture.fake.says().free = 1;
-    let planned = |prompt: &str| PlannedTask {
-        prompt: Some(prompt.to_owned()),
-        ..PlannedTask::default()
-    };
-    let tasks = vec![planned("one"), planned("two")];
-    let scheduler = &fixture.app.scheduler;
-    let requested = scheduler.request_all(fixture.app.project.clone(), tasks, false, None);
-    let Response::TasksRequested { tasks } = requested.await.unwrap() else {
-        panic!("they are created");
-    };
-    for requested in tasks {
-        assert_eq!(requested.task.state, Queued);
-        assert_eq!(requested.task.reason, "waiting for space on the disk");
-    }
-    assert_eq!(fixture.held().len(), 1);
 }
 
 #[tokio::test]

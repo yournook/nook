@@ -18,7 +18,6 @@ use crate::event::{
     CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, StartConflict, StartFailed,
     UpdateConflict, unix_millis,
 };
-use crate::file_plan::FromFile;
 use crate::hold::Hold;
 use crate::issue::Issue;
 use crate::limit_wait::LimitWait;
@@ -399,10 +398,6 @@ pub struct Task {
     /// missing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub given_title: Option<TaskTitle>,
-    /// The file that describes it, if that is known. Only the daemon compares it with a new one,
-    /// so a [`Snapshot`](crate::protocol::Snapshot) does not have it.
-    #[serde(skip)]
-    pub from_file: Option<Box<FromFile>>,
     /// The agent of its last run that has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
@@ -465,12 +460,6 @@ impl Task {
     #[must_use]
     pub fn never_ran(&self) -> bool {
         self.state.is_pending() && self.runs == 1
-    }
-
-    /// The number of the issue that it is from.
-    #[must_use]
-    pub fn issue_number(&self) -> Option<u64> {
-        self.issue.as_ref().map(|issue| issue.number)
     }
 
     /// Whether the labels of its issue on GitHub still change its priority. That is so until
@@ -644,7 +633,6 @@ pub mod samples {
             by_label: false,
             issue_change: IssueChange::default(),
             given_title: None,
-            from_file: None,
             agent: None,
             note: None,
             account: None,

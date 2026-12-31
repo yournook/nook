@@ -54,7 +54,6 @@ use crate::system::private;
 
 pub use nook_protocol::worktree::*;
 
-pub use around::worktree_around;
 pub use clean::clean;
 pub(crate) use clean::{
     branch_commit, delete_branch, has_worktree, is_locked, is_on_another_branch, worktrees_on,
@@ -68,7 +67,6 @@ pub(crate) use prepare::{place_files, set_up_again};
 use rest::Keeper;
 pub use teardown::Teardown;
 
-mod around;
 mod away;
 pub mod clean;
 mod commits;

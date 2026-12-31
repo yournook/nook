@@ -266,11 +266,7 @@ fn nothing_starts_in_a_stopped_project_and_afterwards_all_goes_on_in_its_order()
     // The next daemon keeps to it, with the tasks that were queued and with new requests.
     fixture.nook(&["daemon", "stop"]);
     fixture.nook(&["task", "fix", "2"]);
-    fixture.put(
-        "plan.toml",
-        "[[task]]\nprompt = \"a prompt\"\npriority = \"urgent\"\n",
-    );
-    fixture.nook(&["run", "--file", "../plan.toml"]);
+    fixture.nook(&["run", "--priority", "urgent", "a prompt"]);
     fixture.refuses(&["task", "recheck", "3"]);
     fixture.refuses(&["task", "update", "7"]);
     fixture.refuses(&["init", "--try"]);

@@ -188,9 +188,6 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
             let texts = texts.chain(details.cannot_resume.as_mut());
             texts.chain(no_gate.map(|it| &mut it.detail)).collect()
         }
-        Response::TasksRefused { mistakes } | Response::FileRefused { mistakes } => {
-            mistakes.iter_mut().map(|it| &mut it.message).collect()
-        }
         Response::ProjectAdded(added) => added.kind_hints.iter_mut().collect(),
         Response::Tasks { issues, hints, .. } => {
             let about_issues = issues.iter_mut().flat_map(|issues| texts_about(issues));

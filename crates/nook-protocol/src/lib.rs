@@ -26,7 +26,6 @@ pub mod earlier;
 pub mod error;
 pub mod event;
 pub mod exclusive;
-pub mod file_plan;
 pub mod fix;
 pub mod github;
 pub mod hold;

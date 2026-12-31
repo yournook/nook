@@ -16,7 +16,6 @@
 //! feature.
 
 mod connection;
-mod create_all;
 mod first_end;
 #[cfg(test)]
 pub(crate) mod fixture;
@@ -139,24 +138,6 @@ impl Stores {
         if has_database(&self.nook, project)? {
             return self.open_file(project);
         }
-        let store = self.empty(project)?;
-        let read_only = store.conn.pragma_update(None, "query_only", true);
-        read_only.in_db(&store.path)?;
-        Ok(store)
-    }
-
-    /// Like [`open`](Self::open), for an [attempt](EventStore::attempt) that is not recorded. If
-    /// there is no database, everything that is written goes with the store.
-    pub(crate) fn open_to_check(&self, project: &ProjectName) -> Result<EventStore, Error> {
-        if has_database(&self.nook, project)? {
-            self.open_file(project)
-        } else {
-            self.empty(project)
-        }
-    }
-
-    /// A store in memory, for a project without a database.
-    fn empty(&self, project: &ProjectName) -> Result<EventStore, Error> {
         let path = self.nook.database(project);
         let conn = Connection::open_in_memory().in_db(&path)?;
         let mut store = EventStore {
@@ -167,6 +148,8 @@ impl Stores {
             folded: Arc::default(),
         };
         store.create_schema()?;
+        let read_only = store.conn.pragma_update(None, "query_only", true);
+        read_only.in_db(&store.path)?;
         Ok(store)
     }
 
@@ -256,7 +239,7 @@ pub struct EventStore {
 }
 
 /// The tasks of a project as of the last event that was read.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 struct Folded {
     /// The sequence number of that event, and when it was recorded. A database that took
     /// the place of this one does not have both.
@@ -488,15 +471,6 @@ impl Folded {
         TaskId::new(id).expect("it is not 0")
     }
 
-    /// Fails if the path of the worktree is not UTF-8, and if a task that has not been closed
-    /// uses the branch or the worktree.
-    fn ensure_can_create(&self, created: &TaskCreated) -> Result<(), Error> {
-        if created.worktree.to_str().is_none() {
-            return Err(Error::non_utf8_path(&created.worktree));
-        }
-        self.ensure_not_in_use(&created.branch, &created.worktree)
-    }
-
     /// Fails if a task that has not been closed uses `branch` or `worktree`.
     fn ensure_not_in_use(&self, branch: &str, worktree: &Path) -> Result<(), Error> {
         let mut open = self.tasks.values().filter(|task| !task.state.is_closed());
@@ -712,7 +686,10 @@ impl EventStore {
         let task = self.append(|tasks| {
             let id = tasks.next_id();
             let created = init(tasks, id)?;
-            tasks.ensure_can_create(&created)?;
+            if created.worktree.to_str().is_none() {
+                return Err(Error::non_utf8_path(&created.worktree));
+            }
+            tasks.ensure_not_in_use(&created.branch, &created.worktree)?;
             Ok(Some((id, vec![Event::TaskCreated(created)])))
         })?;
         Ok(task.expect("the task was created"))

@@ -11,7 +11,6 @@ use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
 use crate::dependency::Holder;
 use crate::event::{Decider, Decision, RefChange, Verdict};
-use crate::file_plan::event::samples::sample_from_file;
 use crate::issue::event::samples::{sample_blockers, sample_change};
 use crate::issue::known::{IssueSync, LeftOut};
 use crate::judgment::event::samples::sample_signals;
@@ -75,7 +74,6 @@ pub fn sample_task() -> TaskReport {
             no_resume: Some(NoResume::SameLimit),
             queued_by: Some(StartReason::LimitOver),
         }),
-        from_file: Some(Box::new((*sample_from_file()).into())),
         by_hand: Some(Box::new(sample_by_hand())),
         needs_you: Some(Box::new(sample_needs_you())),
     }

@@ -102,6 +102,5 @@ If you want a pull request instead, repair what the line says, and run `nook tas
 
 ## What comes next
 
-- [Several tasks from a file](task-files.md): describe them in one file, and start all of them with one command.
 - [Tasks that wait for others](terminal-ui/board.md#a-task-that-waits-for-others): start a task when another one has passed, with its changes.
 - [Tasks from issues with a label](terminal-ui/issues.md#tasks-from-a-label): plan on GitHub, and let Nook make a task of each issue.

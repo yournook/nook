@@ -30,8 +30,6 @@ fn a_lead_asks_before_each_spelling_of_a_decision_of_the_person() {
         "task merge 1 --pr 2",
         "task close-pr 1",
         "task drop 1",
-        "run --file a.toml --yes",
-        "run --yes --file a.toml",
         "issue agree 1",
     ];
     for decision in decisions {
@@ -60,7 +58,6 @@ fn a_lead_does_the_rest_without_a_question_of_nook() {
         "nook status",
         "nook run fix",
         "nook run --issue 5",
-        "nook run --file a.toml",
         "nook task retry 1",
         "nook lead clear",
     ] {

@@ -23,24 +23,22 @@ fn write(out: &mut impl Write, bytes: &[u8]) -> anyhow::Result<ControlFlow<()>> 
     }
 }
 
-/// Asks whether to do what `says`, until there is an answer that Nook understands. Only `enter`
-/// means yes if `is_default`.
-pub fn confirm(says: &str, is_default: bool) -> anyhow::Result<bool> {
+/// Asks whether to do what `says`, until there is an answer that Nook understands. An empty
+/// one means no.
+pub fn confirm(says: &str) -> anyhow::Result<bool> {
     if !(io::stdin().is_terminal() && io::stdout().is_terminal()) {
         bail!("changed nothing: this {says}, so without a terminal it needs `--yes`");
     }
-    let answers = if is_default { "[Y/n]" } else { "[y/N]" };
     loop {
-        print!("This {says}. Go on? {answers} ");
+        print!("This {says}. Go on? [y/N] ");
         io::stdout().flush()?;
         let mut line = String::new();
         if io::stdin().read_line(&mut line)? == 0 {
             bail!("changed nothing: the input ended without an answer");
         }
         match &*line.trim().to_lowercase() {
-            "" => return Ok(is_default),
             "y" | "yes" => return Ok(true),
-            "n" | "no" => return Ok(false),
+            "" | "n" | "no" => return Ok(false),
             _ => {}
         }
     }

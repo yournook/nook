@@ -17,7 +17,7 @@ In the terminal UI, [`i` `p` on the board and `i` in the list of projects](termi
 
 ## What it does with Nook
 
-It can use the commands of `nook` as you do, such as `nook status`, `nook run "<prompt>"`, `nook run --issue 52`, `nook run --file tasks.toml`, or `nook task retry 7`. So tell it "make this a task" or "split this into three tasks". Claude Code is told in a few lines that these commands are there. Tell another kind of agent yourself, for example in its `AGENTS.md`. A task that it makes is one like every other, with its own agent, worktree, and gates.
+It can use the commands of `nook` as you do, such as `nook status`, `nook run "<prompt>"`, `nook run --issue 52`, or `nook task retry 7`. So tell it "make this a task" or "split this into three tasks". Claude Code is told in a few lines that these commands are there. Tell another kind of agent yourself, for example in its `AGENTS.md`. A task that it makes is one like every other, with its own agent, worktree, and gates.
 
 **It asks you before a decision that is yours.** These are to approve, reject, merge, close, or drop a task, and to agree to the text of an issue by somebody else:
 
@@ -27,4 +27,4 @@ It can use the commands of `nook` as you do, such as `nook status`, `nook run "<
 | Claude Code with `--permission-mode dontAsk`, that mode in its `--settings`, or `--print` | It would not ask, so Nook refuses the command and names it for you to run |
 | Every other agent | Nook knows of no way to make it always ask, so it refuses the command and names it for you to run |
 
-The commands are `nook task approve`, `reject`, `merge`, `close-pr`, and `drop`, `nook issue agree`, and `nook run --file` with `--yes`, because a changed file can drop tasks.
+The commands are `nook task approve`, `reject`, `merge`, `close-pr`, and `drop`, and `nook issue agree`.

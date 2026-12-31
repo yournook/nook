@@ -91,10 +91,12 @@ The details of the task and `nook status` name each of these branches with its o
 
 **Later tasks keep their Git settings.** The task is an Error if any of the following changes while the agent or the checks run, because the result could then belong to something else than the commit. The reason names what changed, and nook does not change it back. After a recheck or a retry, the task needs a person. Later tasks would run with the change too, so nook also [stops the project](terminal-ui/projects.md#stopping) until a person starts it, except for a setting of the worktree itself.
 
-- The Git configuration of the repository, apart from the `branch` sections, and that of the worktree itself.
+- The Git configuration of the repository, apart from the `branch` sections and three settings about cleaning up, and that of the worktree itself, apart from the same three.
 - The files in its `hooks` directory, whether each one is executable, but not those in directories there. `info/attributes`, `info/exclude`, and `shallow`.
 - Which branch is the default branch.
 - The patterns of a sparse checkout, `info/sparse-checkout`. Only the worktree of the task has them, so they do not stop the project.
+
+`gc.auto`, `gc.autoPackLimit`, and `maintenance.auto` can change while a task runs, and only the log of the daemon says so. They say when Git packs the repository by itself, and nothing else. They name no program and no file, and change nothing that Git commits, compares, or reports. What Git removes then, and which hook it asks before, is up to other settings and to the `hooks` directory, which count. So does `maintenance.strategy`, which `git maintenance start` can write too: with it, Git also fetches from the remotes, with the programs that the settings name for that.
 
 **Other users cannot reach the daemon or its data.** The directory `~/.nook` and its socket are open only to you. nook creates its logs, its diffs, and its worktree directory for you only. If `~/.nook` exists with wider permissions, the daemon narrows them when it starts.
 

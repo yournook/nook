@@ -356,6 +356,8 @@ async fn an_agent_that_changes_git_for_later_tasks_makes_the_task_an_error() {
             "default branch",
         ),
         ("git config core.hooksPath /nowhere", "core.hookspath"),
+        // Nobody knows this one, whatever its end looks like.
+        ("git config 'mine.x gc.auto' 1", "mine.x gc.auto"),
         (
             "git config url.https://secret@github.com/.insteadOf gh:",
             "url.https://github.com/.insteadof",
@@ -418,7 +420,8 @@ async fn ordinary_git_use_is_no_tampering() {
     let task = fixture
         .run(
             "echo changed > code; git add code; git commit -qm change; \
-             git config branch.nook/1.description text; git status; echo more > new",
+             git config branch.nook/1.description text; git status; echo more > new; \
+             git config gc.auto 00; git config gc.autoPackLimit 1; git config maintenance.auto no",
         )
         .await;
 

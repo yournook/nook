@@ -74,6 +74,11 @@ pub(crate) mod pulled;
 /// The name of the setting that holds the name of the default branch.
 const DEFAULT_BRANCH: &str = "the default branch";
 
+/// How the names of the settings begin that are in the configuration of the repository, and in that of
+/// its main worktree.
+const CONFIG: &str = "config";
+const MAIN_WORKTREE_CONFIG: &str = "config.worktree";
+
 /// The names of the settings that only one worktree has: how those of its own configuration
 /// begin, and the file that says where its repository is.
 const WORKTREE_CONFIG: &str = "worktree config";
@@ -81,6 +86,10 @@ const COMMONDIR: &str = "commondir";
 
 /// How the keys of the settings begin that are about branches.
 const BRANCHES: &str = "branch.";
+
+/// The settings that only say when Git cleans up by itself. What it does then, and with which programs,
+/// is up to others, which count. `docs/security-model.md` names them too.
+const WHEN_TO_CLEAN_UP: [&str; 3] = ["gc.auto", "gc.autopacklimit", "maintenance.auto"];
 
 /// The setting that names the commits whose parents Git leaves out.
 const SHALLOW: &str = "shallow";
@@ -105,7 +114,8 @@ impl GitSettings {
 
     /// Fails if the worktree of `git` has other settings now.
     pub(crate) fn ensure_unchanged(&self, git: &TaskGit) -> Result<(), Error> {
-        let changes = differences(&self.0, &Self::read(git)?.0);
+        let mut changes = differences(&self.0, &Self::read(git)?.0);
+        changes.retain(|change| !is_about_cleaning_up(change));
         if changes.is_empty() {
             return Ok(());
         }
@@ -188,9 +198,9 @@ impl Snapshot {
     }
 
     /// The refs that differ from this snapshot, ordered by name, without the
-    /// branches that tasks were expected to change and those that moved in another
-    /// worktree. The parameters are those of [`take`](Self::take). Without `git`, only
-    /// the refs are compared.
+    /// branches that tasks were expected to change, those that moved in another
+    /// worktree, and the settings [`WHEN_TO_CLEAN_UP`]. The parameters are those of
+    /// [`take`](Self::take). Without `git`, only the refs are compared.
     pub(crate) fn changes(
         &self,
         store: &EventStore,
@@ -206,6 +216,10 @@ impl Snapshot {
         let tasks = store.tasks()?;
         let mut unexpected = Vec::new();
         for change in changes {
+            if is_about_cleaning_up(&change) {
+                tracing::info!(repo = %repo.display(), %change, "no task stops for this setting");
+                continue;
+            }
             if !Self::is_expected(&self.tasks, &change, &tasks) && !self.moved_elsewhere(&change) {
                 unexpected.push(change);
             }
@@ -397,6 +411,13 @@ pub(crate) fn note(store: &mut EventStore, id: TaskId, changed: RefsChanged) -> 
     Ok(())
 }
 
+/// Whether `change` is to one of the settings [`WHEN_TO_CLEAN_UP`], in any of the files.
+fn is_about_cleaning_up(change: &RefChange) -> bool {
+    let of_file = |file: &&str| change.name.strip_prefix(*file)?.strip_prefix(' ');
+    let files = [CONFIG, MAIN_WORKTREE_CONFIG, WORKTREE_CONFIG];
+    { files.iter().filter_map(of_file) }.any(|key| WHEN_TO_CLEAN_UP.contains(&key))
+}
+
 /// What became of each entry of `before` that is not in `now`, and what is new there.
 pub(crate) fn differences(
     before: &BTreeMap<String, String>,
@@ -465,9 +486,9 @@ fn read_settings(
 ) -> Result<BTreeMap<String, String>, Error> {
     let mut settings = BTreeMap::new();
     for (file, path) in [
-        ("config", common.join("config")),
-        ("config.worktree", common.join("config.worktree")),
-        (WORKTREE_CONFIG, own.join("config.worktree")),
+        (CONFIG, common.join(CONFIG)),
+        (MAIN_WORKTREE_CONFIG, common.join(MAIN_WORKTREE_CONFIG)),
+        (WORKTREE_CONFIG, own.join(MAIN_WORKTREE_CONFIG)),
     ] {
         if !is_there(&path)? {
             continue;

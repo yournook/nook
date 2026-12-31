@@ -5,7 +5,7 @@ Quality Control for AI Coding Agents
 > [!WARNING]
 > nook is under active development and is not ready for use.
 
-nook runs a coding agent on a task, commits what it changed, and runs independent checks. The agent's own report ("done", "tests pass") never decides whether the work passed. The checks do.
+nook gives a coding agent a task, commits what it changed, and runs independent checks. Those checks decide whether the work passed. The agent's own report ("done", "tests pass") never does.
 
 nook is built as a modern cottage industry: one person and a few AI agents, building with care. It is not a software factory.
 

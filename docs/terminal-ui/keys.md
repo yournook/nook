@@ -12,7 +12,7 @@ usage = []                             # or none
 add_project = "+"
 ```
 
-A change applies at once, also while a dialog or the list of keys is open, and the terminal UI says what it took. Every place that names a key has the one in use: the row of keys, the list after `space`, the help, `then`, and messages such as "Press q again to leave nook." With several keys, they name the first. `nook ui` prints every action with its keys and where they come from.
+A change applies at once, even while a dialog or the list of keys is open, and the terminal UI tells you what it changed. Every place that names a key shows the current one: the row of keys, the list after `space`, the help, `then`, and messages such as "Press q again to leave nook." If an action has several keys, they name the first. `nook ui` prints every action with its keys and where they come from.
 
 ## Where they count
 
@@ -25,7 +25,7 @@ A change applies at once, also while a dialog or the list of keys is open, and t
 | `[keys.lead]` | In [the conversation with a lead](lead.md), after `ctrl+g` |
 | `[keys.projects]` | In [the list of projects](projects.md), while it has the keys |
 
-An action has the same name everywhere. So one line in `[keys.board]` changes `down` or `help` for the whole terminal UI, and a line in the table of a window changes it only there. An action that only one window has, such as `clear`, can be in the table of that window or in `[keys.board]`.
+An action has the same name everywhere. So one line in `[keys.board]` changes `down` or `help` for the whole terminal UI, and a line in the table of a window changes it only there. If only one window has an action, such as `clear`, the action can be in the table of that window or in `[keys.board]`.
 
 ```toml
 [keys.board]
@@ -37,16 +37,16 @@ down = "e"      # but not in a conversation with an agent
 decided = "x"
 ```
 
-These keys cannot be changed:
+You can't change these keys:
 
-- **`ctrl+c` twice** leaves nook, and **`esc`** goes back or closes. So no file can shut you in.
-- **`ctrl+g`** stops the typing in a conversation. While you type to an agent or a lead, all other keys are its own.
-- **The numbers.** `0` to `9` choose a task or a project by its number, also with `ctrl` in the list.
+- **`ctrl+c` twice** leaves nook, and **`esc`** goes back or closes. So no file can lock you in.
+- **`ctrl+g`** stops the typing in a conversation. While you type to an agent or a lead, all other keys go to it.
+- **The numbers.** `0` to `9` choose a task or a project by its number, and in the list also with `ctrl`.
 - **The keys of a dialog, of the help, and of the list of keys.** Most of them have a field in which each letter is text, and the others name their few keys on their buttons.
 
 ## Two keys one after the other
 
-With a space between them, an action has two keys. The first one does nothing alone, so one key can begin several:
+If you put a space between two keys, an action needs both. The first one does nothing alone, so one key can begin several:
 
 ```toml
 [keys.board]
@@ -55,62 +55,62 @@ reject = "x r"
 retry = ["T", "x t"]
 ```
 
-After the first key, the last row names what can follow it, also with [`hints = false`](settings.md#without-the-row-of-keys). A click on a name there does the same as its key. It waits as long as you want.
+After the first key, the last row names what can follow it, even with [`hints = false`](settings.md#without-the-row-of-keys). A click on a name there does the same as its key. nook waits as long as you want.
 
-- **Any other key ends it and does nothing else,** such as `esc` or a number. So do a click elsewhere and pasted text.
-- **The first key again goes on waiting,** so you can hold it. But holding `x` also presses `"x x"`, because a terminal sends the same for both.
-- **If what you pressed the first key for is gone meanwhile,** because the window has closed or another task is chosen, the second key does nothing. Only `talk_to_task` and `talk_to_project` stay with those that the row names, also if you choose another task.
-- **If `menu` or `help` has two keys, `esc` closes the list or the help.** The same two keys do not.
-- **A key cannot be an action and the beginning of two keys** in the same window. The rules are those for [one key for two actions](#one-key-for-two-actions). For example, `fix` has `f`, so `retry = "f x"` leaves `fix` without a key, and a message says so.
+- **Any other key cancels this and does nothing else,** such as `esc` or a number. A click elsewhere and pasted text do the same.
+- **If you press the first key again, nook keeps waiting,** so you can hold it. But holding `x` also presses `"x x"`, because a terminal sends the same for both.
+- **If what you pressed the first key for is gone by then,** because the window has closed or another task is chosen, the second key does nothing. Only `talk_to_task` and `talk_to_project` stay with those that the row names, even if you choose another task.
+- **If `menu` or `help` has two keys, `esc` closes the list or the help.** The same two keys don't.
+- **In the same window, a key can't be both an action and the beginning of two keys.** The rules are those for [one key for two actions](#one-key-for-two-actions). For example, `fix` has `f`, so `retry = "f x"` leaves `fix` without a key, and a message says so.
 
 ## Who to talk to
 
-On the board, `talk` is always followed by one more key, which says to whom. `talk_to_task` and `talk_to_project` are `i t` and `i p`, and they follow the key of `talk`: with `talk = "w"`, they are `w t` and `w p`. Each can have another key, after `talk` or without it:
+On the board, `talk` is always followed by one more key, which chooses whom you talk to. `talk_to_task` and `talk_to_project` are `i t` and `i p`, and they follow the key of `talk`: with `talk = "w"`, they are `w t` and `w p`. Each can have another key, after `talk` or without it:
 
 ```toml
 [keys.board]
 talk_to_project = "L" # the lead of the project at once
 ```
 
-Other actions of only the board can follow `talk` too, such as `waiting_issues = "i w"`. In `[keys.board]`, `talk` itself needs a single key. With `talk = []`, the two have no key either until each gets a line, and you choose them in the list after `space`.
+Other actions that only the board has can follow `talk` too, such as `waiting_issues = "i w"`. In `[keys.board]`, `talk` itself needs a single key. With `talk = []`, the two have no key either until each gets a line, and you choose them in the list after `space`.
 
 ## How a key is written
 
-- A character as it is, such as `"a"`, `"A"`, or `"?"`. A capital letter is the one with shift.
+- A character as it is, such as `"a"`, `"A"`, or `"?"`. A capital letter means the letter with shift.
 - One of `space`, `enter`, `tab`, `backspace`, `delete`, `insert`, `home`, `end`, `pageup`, `pagedown`, `up`, `down`, `left`, `right`, and `f1` to `f12`.
-- With `ctrl+` before a small letter, `space`, or an arrow, with `alt+` before a small letter or a digit, and `shift+tab`. On macOS, many terminals write a special character with the option key until a setting of theirs makes it `alt`, and then a key with `alt+` does nothing.
+- With `ctrl+` before a small letter, `space`, or an arrow, with `alt+` before a small letter or a digit, and `shift+tab`. On macOS, many terminals write a special character with the option key until you change a setting that makes it `alt`. Until then, a key with `alt+` does nothing.
 
 ## What cannot be used
 
-Such a line is left out, the action has its default, and the rest of the file counts. The terminal UI names the first line and why, when it starts and when the file changes. `nook ui --check` names all of them.
+If a line can't be used, nook leaves it out, the action has its default, and the rest of the file counts. The terminal UI names the first such line and why, when it starts and when the file changes. `nook ui --check` names all of them. You can't use:
 
-- A name that is unknown, a name that does nothing in the window of its table, or a key that is none.
-- A key that a terminal does not send apart from another one: `ctrl+i` is `tab`, `ctrl+m` is `enter`, and `ctrl+[` is `esc`. The same is true for combinations that only some terminals send, such as `ctrl+enter`.
-- `ctrl` with an arrow alone, because macOS keeps `ctrl+up`, `ctrl+down`, `ctrl+left`, and `ctrl+right` for itself. Beside another key, they are fine.
+- An unknown name, a name that does nothing in the window of its table, or a key that doesn't exist.
+- A key that a terminal can't tell apart from another one: `ctrl+i` is `tab`, `ctrl+m` is `enter`, and `ctrl+[` is `esc`. The same is true for combinations that only some terminals send, such as `ctrl+enter`.
+- `ctrl` with an arrow alone, because macOS keeps `ctrl+up`, `ctrl+down`, `ctrl+left`, and `ctrl+right` for itself. Together with another key for the same action, they are fine.
 - `esc` and `ctrl+c`.
-- A number or `ctrl+g` for an action that is possible where that is fixed. The message says where.
+- A number or `ctrl+g` for an action that is possible where these keys are fixed. The message says where.
 - More than two keys one after the other.
 
 ## One key for two actions
 
-One key does one thing in each window. In two windows, it can do two things. So two actions that are never possible in the same window, such as `approve` and `fold`, can always have the same key.
+One key does one thing in each window, but it can do different things in two windows. So two actions that are never possible in the same window, such as `approve` and `fold`, can always have the same key.
 
 For actions that are possible in the same window:
 
 - **If two lines of one table have the same key,** the first one counts, and the second is left out. `new` and `next_match` can share a key: during a search it goes to the next match.
-- **If a line of `[keys.board]` and one of a window have the same key** for two actions, that of the window counts there. The other one still counts everywhere else, and the message says where it does not.
-- **If a line has the default of another action,** the line wins. The other action keeps the rest of its keys. If it has none left, or only one that macOS keeps, the terminal UI and `nook ui --check` say so, and in which window if it is not so in all. You can still choose it in the list after `space`, or click it. Give it another key, or `[]` if you want none.
-- **Two actions can change places:** give each the key of the other.
+- **If a line of `[keys.board]` and one of a window have the same key** for two actions, the line of the window counts there. The other one still counts everywhere else, and the message says where it doesn't.
+- **If a line uses the default key of another action,** the line wins. The other action keeps the rest of its keys. If it has none left, or only one that macOS keeps, the terminal UI and `nook ui --check` say so, and in which window if it isn't so in all. You can still choose the action in the list after `space`, or click it. Give it another key, or `[]` if you want none.
+- **Two actions can swap keys:** give each the key of the other.
 
-A line of `[keys.board]` takes its key from the default of such an action in all windows, also in those where its own action does nothing. With `usage = "a"`, `a` no longer approves on the board, and also not in the details of a task. A line in the table of a window takes it only there.
+If a line of `[keys.board]` uses the default key of another action, it takes the key away from that action in all windows, even in those where its own action does nothing. With `usage = "a"`, `a` no longer approves on the board, nor in the details of a task. A line in the table of a window takes the key only there.
 
 ## For only one of the two
 
-Each table can also be there for only the terminal UI, such as `[tui.keys.board]` or `[tui.keys.talk]`, and wins over all tables without `tui`. So a line in `[tui.keys.board]` also wins over one in `[keys.talk]`. `[gui.keys.board]` and the others are for a graphical UI, which does not exist yet: `nook ui --check` looks only at how their keys are written. There, `cmd+` is possible too.
+Each table can also exist for only the terminal UI, such as `[tui.keys.board]` or `[tui.keys.talk]`. It then wins over all tables without `tui`, so a line in `[tui.keys.board]` also wins over one in `[keys.talk]`. `[gui.keys.board]` and the others are for a graphical UI, which doesn't exist yet: `nook ui --check` only checks how their keys are written. There, `cmd+` is possible too.
 
 ## Every name
 
-The last column says in which tables a name can be besides `[keys.board]`, which can have all of them.
+The last column says in which tables a name can be, in addition to `[keys.board]`, which can have all of them.
 
 | Name | Default | What it does | Where |
 |---|---|---|---|
@@ -173,4 +173,4 @@ The last column says in which tables a name can be besides `[keys.board]`, which
 | `fold` | `z` | fold or unfold the group | projects |
 | `remove_project` | `D` | remove the project or the group | projects |
 
-`stop` and `recheck` each have one key for two things that are never offered at once, as the help says. In a conversation with an agent, `decided` and `finish` count while it is open, and `approve` and `fix` after it has ended, so they can share their keys.
+`stop` and `recheck` each have one key for two things that are never available at the same time, as the help says. In a conversation with an agent, `decided` and `finish` count while it is open, and `approve` and `fix` after it has ended, so they can share their keys.

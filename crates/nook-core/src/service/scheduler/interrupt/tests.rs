@@ -5,8 +5,10 @@ use nook_protocol::event::{Event, Unused};
 use nook_test_support::{TempHome, run_until_stopped, wait_until_exists, write_executable};
 use tokio::time::{advance, pause, resume};
 
-use crate::records::task::TaskState;
+use crate::Error;
+use crate::records::task::{TaskId, TaskState};
 use crate::service::scheduler::fixture::{App, DO_NOTHING, until};
+use crate::service::scheduler::restarted_checks_tests::restart;
 use crate::system::lock::ProjectLock;
 
 #[tokio::test]
@@ -125,11 +127,9 @@ async fn a_waiting_task_is_cancelled_also_while_its_last_run_lets_go() {
     assert!(!interruption.is_requested());
 }
 
-/// Such as Git LFS that waits for a server.
-#[tokio::test]
-async fn a_filter_that_hangs_while_a_worktree_is_made_holds_up_only_its_own_task() {
-    let app = App::new(DO_NOTHING);
-    let earlier = app.run("one").await;
+/// A task whose worktree is being made, while a filter hangs, such as Git LFS that waits for a
+/// server. It hangs only once.
+async fn with_a_filter_that_hangs(app: &App) -> TaskId {
     let [hangs, hung, filter] = ["hangs", "hung", "filter"].map(|name| app.home.path().join(name));
     let stays = run_until_stopped();
     let script = format!("#!/bin/sh\nmv {hangs:?} {hung:?} && exec {stays}\ncat\n");
@@ -141,6 +141,14 @@ async fn a_filter_that_hangs_while_a_worktree_is_made_holds_up_only_its_own_task
     fs::write(&hangs, "").unwrap();
     let id = app.request().await;
     until("the filter hangs", || hung.exists()).await;
+    id
+}
+
+#[tokio::test]
+async fn a_filter_that_hangs_while_a_worktree_is_made_holds_up_only_its_own_task() {
+    let app = App::new(DO_NOTHING);
+    let earlier = app.run("one").await;
+    let id = with_a_filter_that_hangs(&app).await;
 
     let other = app.run("another").await;
     let dropped = app
@@ -156,6 +164,23 @@ async fn a_filter_that_hangs_while_a_worktree_is_made_holds_up_only_its_own_task
     assert!(!stopped.worktree.exists());
     let branch = ["for-each-ref", &format!("refs/heads/{}", stopped.branch)];
     assert_eq!(app.repo.git(&branch), "");
+    let retried = app.scheduler.retry(app.project.clone(), id, None, None);
+    retried.await.unwrap();
+    assert!(app.end(id).await.worktree.join("code").exists());
+}
+
+/// No Git can remove it then, so that is left to the next run.
+#[tokio::test]
+async fn a_worktree_that_is_being_made_when_the_daemon_stops_is_no_failure_of_git() {
+    let mut app = App::new(DO_NOTHING);
+    let id = with_a_filter_that_hangs(&app).await;
+
+    app.scheduler.supervisor().shutdown().await.unwrap();
+
+    let stopped = app.end(id).await;
+    let says = Error::daemon_stopping().to_string();
+    assert_eq!((stopped.state, stopped.reason), (TaskState::Error, says));
+    restart(&mut app).await;
     let retried = app.scheduler.retry(app.project.clone(), id, None, None);
     retried.await.unwrap();
     assert!(app.end(id).await.worktree.join("code").exists());

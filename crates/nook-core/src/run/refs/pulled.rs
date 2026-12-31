@@ -51,7 +51,8 @@ fn unless_silent<T>(
     static SILENT: Mutex<BTreeMap<PathBuf, Instant>> = Mutex::new(BTreeMap::new());
     let silent = || SILENT.lock().unwrap_or_else(PoisonError::into_inner);
     let since = silent().get(repo).copied();
-    if since.is_some_and(|since| since.elapsed() < pause) {
+    let left = since.and_then(|since| pause.checked_sub(since.elapsed()));
+    if left.is_some() {
         return Err(Error::other(format!(
             "{REMOTE} did not answer less than {} seconds ago",
             pause.as_secs()

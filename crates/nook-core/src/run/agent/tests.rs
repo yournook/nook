@@ -750,7 +750,7 @@ async fn goes_on_or(
     let agent = Agent {
         name: "fake".to_owned(),
         kind,
-        prompt: "{task}".to_owned(),
+        prompt: "Do {task}".to_owned(),
         command: script.path().display().to_string(),
         args: Vec::new(),
         interactive_args: Some(vec!["{prompt}".to_owned()]),
@@ -804,9 +804,10 @@ async fn an_agent_with_another_text_starts_a_new_conversation_if_the_last_one_is
     let fails = [Step::Stderr(unknown), Step::Exit(1)];
     let exits = "the agent exited with code 1";
     for (steps, before, texts, failure, reason) in [
-        // It is found out before the start, and by the agent.
-        (&[Step::Exit(1)][..], None, &["anew"][..], true, exits),
-        (&fails, Some(SAID), &["go on", "anew"], true, exits),
+        // It is found out before the start, and by the agent. Only a new conversation gets what the
+        // settings of the agent say.
+        (&[Step::Exit(1)][..], None, &["Do anew"][..], true, exits),
+        (&fails, Some(SAID), &["go on", "Do anew"], true, exits),
         (&[Step::Exit(1)], Some(SAID), &["go on"], true, exits),
         (
             &[Step::Exit(0)],

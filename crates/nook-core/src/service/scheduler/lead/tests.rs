@@ -1,5 +1,7 @@
 use std::fs;
+use std::os::unix::process::{CommandExt as _, ExitStatusExt as _};
 use std::path::PathBuf;
+use std::process::Stdio;
 
 use nook_test_support::{TempHome, keep_printing, test_is_there, write_executable};
 use tokio::time::timeout;
@@ -9,6 +11,7 @@ use crate::records::activity::Session;
 use crate::service::scheduler::fixture::{App, DEADLINE, HOLD, until};
 use crate::service::scheduler::request::Work;
 use crate::service::scheduler::restarted_checks_tests::{kill, restart};
+use crate::system::spawn;
 
 /// The agents of the project `app`. The script notes in `run-<n>/` how it was started, and does each
 /// line that is typed as a command.
@@ -93,6 +96,12 @@ impl Talks {
     async fn clear(&self) -> bool {
         let clears = self.app.scheduler.clear_lead(self.app.project.clone());
         timeout(DEADLINE, clears).await.expect("it ends").unwrap()
+    }
+
+    /// Writes what an earlier program of the lead left.
+    fn record(&self, record: &Record) {
+        let file = self.app.nook.lead_record(&self.app.project);
+        record.write(&file).unwrap();
     }
 
     fn roles(&self) -> Vec<Role> {
@@ -187,6 +196,77 @@ async fn a_conversation_that_the_agent_does_not_know_anymore_is_forgotten() {
     assert_eq!(talks.option(4, "--resume"), None);
 }
 
+#[tokio::test]
+async fn a_conversation_goes_on_only_with_the_agent_that_began_it() {
+    let talks = Talks::claude();
+    for (agent, kind, goes_on) in [
+        ("talks", "claude-code", true),
+        ("another", "claude-code", false),
+        ("talks", "codex", false),
+    ] {
+        talks.record(&Record {
+            agent: agent.to_owned(),
+            kind: Some(kind.parse().unwrap()),
+            session: Some("6f1c2a5e-0b7d-4c3e-9a48-1d2e3f405162".to_owned()),
+            ..Record::default()
+        });
+        let name = talks.app.project.clone();
+        let plan = talks.app.scheduler.blocking(move |it| it.plan_lead(&name));
+        let conversation = plan.await.unwrap().conversation;
+        assert_eq!(conversation.is_some(), goes_on, "{agent} {kind}");
+    }
+}
+
+#[tokio::test]
+async fn a_conversation_stays_with_the_account_that_was_chosen_when_it_began() {
+    let talks = Talks::claude();
+    let nook = &talks.app.nook;
+    let home = nook.account_home("0000000a".to_owned().try_into().unwrap());
+    fs::create_dir_all(&home).unwrap();
+    let of_account = format!("CLAUDE_CONFIG_DIR={}", home.display());
+    let there = "[[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
+    for (run, chosen) in [(1, "[chosen]\nclaude-code = \"0000000a\"\n"), (2, "")] {
+        fs::write(nook.accounts_file(), format!("{chosen}{there}")).unwrap();
+        talks.start(run).await;
+        assert!(talks.lines(run, "env").contains(&of_account), "{run}");
+        talks.types("true").await;
+        talks.types("exit").await;
+        talks.until_over().await;
+    }
+}
+
+/// Two would be in one conversation.
+#[tokio::test]
+async fn a_lead_does_not_start_beside_an_earlier_program_that_may_still_run() {
+    let talks = Talks::claude();
+    // It ends with this test, also if that panics, because its input does.
+    let mut earlier = std::process::Command::new("cat");
+    earlier.stdin(Stdio::piped()).process_group(0);
+    let mut earlier = spawn::spawn_blocking(&mut earlier).unwrap();
+    let pgid = earlier.id();
+    let record = |started| {
+        let leader = Leader {
+            pgid,
+            started,
+            mark: None,
+        };
+        talks.record(&Record {
+            process: Some(ProcessGroupStarted::new(leader, boot_id().unwrap())),
+            ..Record::default()
+        });
+    };
+
+    // Nobody can tell whether it is the program.
+    record(None);
+    let refused = talks.try_start().await.unwrap_err();
+    assert!(refused.contains("may still run"), "{refused}");
+    assert!(earlier.try_wait().unwrap().is_none());
+
+    record(group::started(pgid).await);
+    talks.start(1).await;
+    assert!(earlier.wait().unwrap().signal().is_some());
+}
+
 /// Protects `docs/security-model.md#the-lead-of-a-project`.
 #[tokio::test]
 async fn an_agent_that_nook_cannot_let_ask_is_known_as_such() {
@@ -278,6 +358,8 @@ async fn a_restart_ends_only_a_lead_that_does_nothing() {
     talks.types(&keep_printing("x", 1000)).await;
     let seat = leads.seat(&talks.app.project);
     until("it works", || seat.works()).await;
+    // A person who stops the daemon is told how much that would interrupt.
+    assert_eq!(talks.app.scheduler.active_tasks(), 1);
     assert!(!leads.close_unless_busy());
     assert!(!seat.program().unwrap().is_ending());
 
@@ -298,10 +380,12 @@ async fn a_restart_ends_only_a_lead_that_does_nothing() {
 async fn a_lead_ends_with_the_daemon() {
     let talks = Talks::claude();
     talks.start(1).await;
-    let mut running = talks.app.scheduler.close();
-    talks.app.scheduler.supervisor().shutdown().await.unwrap();
+    let (scheduler, project) = (&talks.app.scheduler, &talks.app.project);
+    let mut running = scheduler.close();
+    let refused = scheduler.clear_lead(project.clone()).await.unwrap_err();
+    assert!(refused.to_string().contains("stop"), "{refused}");
+    scheduler.supervisor().shutdown().await.unwrap();
     let ended = async { while running.join_next().await.is_some() {} };
     timeout(DEADLINE, ended).await.expect("it ends");
-    let refused = talks.try_start().await.unwrap_err();
-    assert!(refused.contains("stop"), "{refused}");
+    assert!(scheduler.0.leads.seat(project).program().is_none());
 }

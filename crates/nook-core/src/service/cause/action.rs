@@ -5,7 +5,6 @@ use nook_protocol::event::SignalKind;
 
 use super::CauseKind;
 use super::place::Runs;
-use crate::records::decision;
 use crate::records::queue::Reschedule;
 use crate::records::status::{TaskDetails, did_not_finish};
 use crate::records::task::history::History;
@@ -18,10 +17,8 @@ pub use nook_protocol::cause::action::*;
 
 /// What only the history of a task says: which run a cause is from, and the rules that need it. The
 /// other rules need only the task and its details, see [`is_accepted`].
-#[expect(clippy::struct_excessive_bools, reason = "each is one rule")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Accepted {
-    decision: bool,
     update: bool,
     /// The tasks that have to be done before an update.
     update_waits_for: Vec<Holder>,
@@ -99,7 +96,6 @@ impl Accepted {
                 && (task.by_hand.is_some() || recheck::verified(task.id, history).is_ok())
         };
         Self {
-            decision: decision::ensure_decidable(task, history).is_ok(),
             update: scheduler::ensure_updatable(task, history).is_ok()
                 && recheck::verified(task.id, history).is_ok(),
             update_waits_for: not_done,
@@ -118,8 +114,7 @@ fn is_accepted(kind: ActionKind, task: &Task, by: &Accepted, details: &TaskDetai
     // Git refuses to approve, to update, or to push a branch that has other commits.
     let is_as_recorded = task.by_hand.is_none();
     let is_known_too = match kind {
-        ActionKind::Approve => by.decision && is_as_recorded,
-        ActionKind::Reject => by.decision,
+        ActionKind::Approve => is_as_recorded,
         ActionKind::Fix => fix::has_faults(details),
         ActionKind::Resume => details.if_resumed.is_some(),
         ActionKind::Recheck => by.recheck,

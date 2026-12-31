@@ -22,8 +22,7 @@ use crate::run::operation::Asking;
 /// The longest first line that can have an ID. The next ones can have whole files.
 const LINE_LIMIT: u64 = 1 << 14;
 
-/// How long nook waits before it looks again: at first, and at most. The wait doubles until there
-/// is news.
+/// How long nook waits before it looks again: at first, and at most. The wait doubles each time.
 const PAUSES: (Duration, Duration) = (Duration::from_millis(100), Duration::from_secs(5));
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -129,21 +128,14 @@ impl Search<'_> {
     }
 
     async fn look_until_all(&mut self) {
-        let (first, longest) = PAUSES;
-        let mut pause = first;
+        let (mut pause, longest) = PAUSES;
         while !self.asking.is_heard() {
             sleep(pause).await;
-            let before = self.found.clone();
             self.look().await;
             if let Found::All(_) = self.found {
                 return;
             }
-            pause = if self.found == before {
-                longest.min(pause * 2)
-            } else {
-                // The file comes soon after the ID, and without it the ID is of no use.
-                first
-            };
+            pause = longest.min(pause * 2);
         }
     }
 }

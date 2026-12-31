@@ -31,7 +31,7 @@ use crate::run::worktree::main_worktree;
 use crate::system::boot::boot_id;
 use crate::system::environment::Environment;
 use crate::system::error::describe;
-use crate::system::launch::{Launched, Output, never_ran};
+use crate::system::launch::{Launched, Output};
 use crate::system::left::{Trace, group};
 use crate::system::supervisor::{Role, Spawned};
 
@@ -254,12 +254,7 @@ impl Scheduler {
             Ok(Launched::Ended { program }) => {
                 // Nobody reads the output, so the process could not finish its exit.
                 drop(screen);
-                match process.wait().await {
-                    // The shutdown signals what waits too.
-                    _ if supervisor.is_stopping() => Error::daemon_stopping(),
-                    Ok(status) => never_ran(&program, status),
-                    Err(error) => error,
-                }
+                supervisor.never_ran(process, &program).await
             }
             Err(error) => {
                 drop(screen);

@@ -8,6 +8,7 @@
 //! every other group of the session is killed.
 
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 use std::io::{self, PipeReader};
 use std::iter;
 use std::path::{Path, PathBuf};
@@ -830,6 +831,16 @@ impl Supervisor {
     /// seen as such.
     pub(crate) fn is_stopping(&self) -> bool {
         *self.stopping.borrow()
+    }
+
+    /// Why `process` ended without having run `program`.
+    pub(crate) async fn never_ran(&self, process: Spawned, program: &OsStr) -> Error {
+        let ended = process.wait().await;
+        // The shutdown signals what waits too.
+        if self.is_stopping() {
+            return Error::daemon_stopping();
+        }
+        ended.map_or_else(|error| error, |status| launch::never_ran(program, status))
     }
 
     /// Completes when [`Supervisor::shutdown`] begins, also if it already has.

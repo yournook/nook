@@ -64,7 +64,8 @@ pub(super) fn left_commit(git: &TaskGit) -> Result<Option<String>, Error> {
         let (from, _) = pair[0]
             .strip_prefix("checkout: moving from ")?
             .split_once(' ')?;
-        let is_commit = from.len() >= 40 && from.bytes().all(|it| it.is_ascii_hexdigit());
+        // Whatever else is as long is a branch. A ref leads to it, or it is gone.
+        let is_commit = from.len() >= 40;
         let is_made = ["commit", "cherry-pick", "revert"].map(|by| pair[1].starts_with(by));
         (is_commit && is_made.contains(&true)).then_some(from)
     });

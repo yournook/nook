@@ -111,8 +111,8 @@ struct Pulls {
     closed: Vec<(Task, PullRequest)>,
 }
 
-/// A pull request of a task of which GitHub has said something that is not complete yet.
-type Unfinished<'a> = (GitHub<'a>, TaskId, &'a PullRequest);
+/// A pull request of a task of which GitHub has said something.
+type Answered<'a> = (GitHub<'a>, TaskId, &'a PullRequest);
 
 #[derive(Default)]
 struct Asked<'a> {
@@ -120,7 +120,7 @@ struct Asked<'a> {
     has_failed: bool,
     /// Why GitHub did not answer, if there was no connection.
     no_answer: Option<String>,
-    unfinished: Vec<Unfinished<'a>>,
+    answered: Vec<Answered<'a>>,
 }
 
 impl Scheduler {
@@ -278,10 +278,8 @@ impl Scheduler {
             store,
             log_tries: &mut HashMap::new(),
         };
-        if round.observe(id, &pull_request, &Answer { to, status })? {
-            round.complete(&[(github, id, &pull_request)])?;
-        }
-        Ok(())
+        round.observe(id, &pull_request, &Answer { to, status })?;
+        round.complete(&[(github, id, &pull_request)])
     }
 
     /// Closes the task `id` if its `pull_request`, which was merged with the commit
@@ -416,7 +414,7 @@ impl<'r> Round<'r> {
         if waits_to_push && asked.has_answer {
             self.scheduler.repeat_pushes(self.project)?;
         }
-        self.complete(&asked.unfinished)
+        self.complete(&asked.answered)
     }
 
     /// Asks GitHub about all of `followed`, and for the issues of `reading`. If there is nothing to
@@ -500,10 +498,10 @@ impl<'r> Round<'r> {
                         Ok(_) => pace.last_answer = Some(SystemTime::now()),
                         Err(_) => round.has_failed |= name == pull_request::PULLS,
                     }
-                    let left = self.take_statuses(tasks, question, statuses, last_answer)?;
+                    let answered = self.take_statuses(tasks, question, statuses, last_answer)?;
                     round
-                        .unfinished
-                        .extend(left.into_iter().map(|(id, it)| (github, id, it)));
+                        .answered
+                        .extend(answered.into_iter().map(|(id, it)| (github, id, it)));
                 }
             }
         }
@@ -511,7 +509,7 @@ impl<'r> Round<'r> {
     }
 
     /// Takes in what GitHub said to `question` about the pull requests of `tasks`, or why it
-    /// said nothing. Returns those that are to be [completed](Self::complete).
+    /// said nothing. Returns those of which it said something.
     fn take_statuses<'a>(
         &mut self,
         tasks: &'a [(Task, PullRequest)],
@@ -519,28 +517,27 @@ impl<'r> Round<'r> {
         statuses: Result<HashMap<u64, PullRequestStatus>, String>,
         last_answer: Option<SystemTime>,
     ) -> Result<Vec<(TaskId, &'a PullRequest)>, Error> {
-        let mut unfinished = Vec::new();
+        let mut answered = Vec::new();
         let mut statuses = match statuses {
             Ok(statuses) => statuses,
             Err(detail) => {
                 for (task, pull_request) in tasks {
                     self.lost(task, pull_request, last_answer, &detail)?;
                 }
-                return Ok(unfinished);
+                return Ok(answered);
             }
         };
         for (task, pull_request) in tasks {
             if let Some(status) = statuses.remove(&pull_request.number) {
                 let to = question;
-                if self.observe(task.id, pull_request, &Answer { to, status })? {
-                    unfinished.push((task.id, pull_request));
-                }
+                self.observe(task.id, pull_request, &Answer { to, status })?;
+                answered.push((task.id, pull_request));
             } else {
                 let detail = "GitHub does not show this pull request";
                 self.lost(task, pull_request, last_answer, detail)?;
             }
         }
-        Ok(unfinished)
+        Ok(answered)
     }
 
     /// Records that GitHub does not answer about `task`, if that is new. What it said last
@@ -593,23 +590,21 @@ impl<'r> Round<'r> {
 
     /// Takes in what GitHub said about the `pull_request` of the task `id`. Something else can
     /// become known about it at any moment. Then the same answer is worked out anew from that.
-    /// Returns whether it is to be [completed](Self::complete).
     fn observe(
         &mut self,
         id: TaskId,
         pull_request: &PullRequest,
         answer: &Answer,
-    ) -> Result<bool, Error> {
+    ) -> Result<(), Error> {
         loop {
             let task = self.store.task(id)?;
             // It was asked before a push, or before the task was closed.
             if task.pull_request.as_ref() != Some(pull_request) || task.state.is_closed() {
-                return Ok(false);
+                return Ok(());
             }
             let status = self.work_out(&task, pull_request, answer.status.clone())?;
-            let is_unfinished = self.lacks_details(&status);
             if self.take_in(&task, pull_request, status, answer.to)? {
-                return Ok(is_unfinished);
+                return Ok(());
             }
         }
     }
@@ -643,28 +638,14 @@ impl<'r> Round<'r> {
         Ok(status)
     }
 
-    /// Whether there is something in `status` that [`complete`](Self::complete) still gets.
-    fn lacks_details(&self, status: &PullRequestStatus) -> bool {
-        let lacks_files = matches!(&status.mergeability,
-            Mergeability::Conflict(conflict) if conflict.files.is_none());
-        let failed = { status.checks.iter() }
-            .filter(|check| check.outcome == PullRequestCheckOutcome::Failed);
-        let is_due = |job| {
-            self.log_tries
-                .get(job)
-                .is_none_or(|tries| *tries < LOG_TRIES)
-        };
-        lacks_files || failed.filter_map(|check| check.job.as_ref()).any(is_due)
-    }
-
-    /// Gets what is missing in the recorded statuses of `unfinished`: the logs of the failed jobs,
+    /// Gets what is missing in the recorded statuses of `answered`: the logs of the failed jobs,
     /// and then the files in conflict, which can need another connection. Each ends for this
     /// round at the first one without an answer, because each try can take minutes.
-    fn complete(&mut self, unfinished: &[Unfinished<'_>]) -> Result<(), Error> {
-        let details: [fn(&mut Self, &Unfinished<'_>, &mut PullRequestStatus) -> _; 2] =
+    fn complete(&mut self, answered: &[Answered<'_>]) -> Result<(), Error> {
+        let details: [fn(&mut Self, &Answered<'_>, &mut PullRequestStatus) -> _; 2] =
             [Self::keep_logs, Self::find_conflict];
         for get in details {
-            for of @ (_, id, pull_request) in unfinished {
+            for of @ (_, id, pull_request) in answered {
                 let Some((_, mut found)) = self.followed_status(*id, pull_request)? else {
                     continue;
                 };
@@ -715,10 +696,9 @@ impl<'r> Round<'r> {
         let known = task.pull_request_status.as_ref();
         let is_known = known == Some(&status) && task.pull_request_unreachable.is_none();
         if status.state != PullRequestState::Merged {
-            let is_open_again =
-                status.state == PullRequestState::Open && task.is_left_in_the_queue();
             let is_up_to_date = self.record_status(task, status, is_known, question)?;
-            if is_open_again {
+            // The pull request can be open again.
+            if task.is_left_in_the_queue() {
                 self.scheduler.start_queued_of_now(self.project);
             }
             return Ok(is_up_to_date);
@@ -794,7 +774,7 @@ impl<'r> Round<'r> {
 
     /// Finds the files in conflict, and gets the commit that has to be merged, so that the
     /// agent can merge it without asking GitHub. Returns `false` if the remote does not answer.
-    fn find_conflict(&mut self, _: &Unfinished<'_>, status: &mut PullRequestStatus) -> bool {
+    fn find_conflict(&mut self, _: &Answered<'_>, status: &mut PullRequestStatus) -> bool {
         let head = &status.commit;
         let Mergeability::Conflict(conflict) = &mut status.mergeability else {
             return true;
@@ -827,7 +807,7 @@ impl<'r> Round<'r> {
     /// `false` if GitHub does not answer.
     fn keep_logs(
         &mut self,
-        (github, id, _): &Unfinished<'_>,
+        (github, id, _): &Answered<'_>,
         status: &mut PullRequestStatus,
     ) -> bool {
         let dir = self.scheduler.0.nook.task_logs(self.project, *id);
@@ -923,7 +903,7 @@ impl<'r> Round<'r> {
 /// same conflict.
 fn take_over_details(status: &mut PullRequestStatus, known: &PullRequestStatus) {
     for check in &mut status.checks {
-        if check.outcome == PullRequestCheckOutcome::Failed && check.log.is_none() {
+        if check.log.is_none() {
             let mut same = known.checks.iter().filter(|it| it.job == check.job);
             check.log = same.find_map(|it| it.log.clone().filter(|_| check.job.is_some()));
         }

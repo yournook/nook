@@ -63,7 +63,7 @@ pub fn decide(
 }
 
 /// The commit that a decision about `task` with this `history` is about.
-pub(crate) fn ensure_decidable<'a>(task: &Task, history: &'a History) -> Result<&'a str, Error> {
+fn ensure_decidable<'a>(task: &Task, history: &'a History) -> Result<&'a str, Error> {
     let id = task.id;
     if task.state != TaskState::NeedsReview {
         return Err(Error::other(format!(

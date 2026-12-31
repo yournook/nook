@@ -29,7 +29,7 @@ use crate::run::recovery::event::Leader;
 use crate::run::terminal::{Host, Screen};
 use crate::system::boot::boot_id;
 use crate::system::environment::{CheckVariables, Environment, TaskVariables};
-use crate::system::launch::{Launch, Launched, Output, never_ran};
+use crate::system::launch::{Launch, Launched, Output};
 use crate::system::left::{Trace, group};
 use crate::system::supervisor::{Role, Spawned, Supervisor};
 use nook_protocol::event::{AgentStarted, ProcessGroupStarted, ProcessesLeft};
@@ -313,15 +313,7 @@ async fn until_end(
                     begins();
                     Ok(process.wait().await.map(End::Exited))
                 }
-                Launched::Ended { program } => {
-                    let status = process.wait().await?;
-                    // The shutdown signals what waits too.
-                    Err(if supervisor.is_stopping() {
-                        Error::daemon_stopping()
-                    } else {
-                        never_ran(&program, status)
-                    })
-                }
+                Launched::Ended { program } => Err(supervisor.never_ran(process, &program).await),
             }
         } => exit,
         end = over => Ok(end),

@@ -26,7 +26,6 @@ pub(crate) fn next_event(within: Option<Duration>) -> io::Result<Option<Event>> 
     }
 }
 
-/// The events of a terminal without its late answers.
 pub(crate) struct Events<N> {
     next: N,
     /// What was read to see whether it is an answer, and is none.
@@ -34,7 +33,6 @@ pub(crate) struct Events<N> {
 }
 
 impl<N: FnMut(Option<Duration>) -> io::Result<Option<Event>>> Events<N> {
-    /// `next` gives the events as [`next_event`] does.
     pub(crate) fn new(next: N) -> Self {
         Self {
             next,
@@ -42,7 +40,6 @@ impl<N: FnMut(Option<Duration>) -> io::Result<Option<Event>>> Events<N> {
         }
     }
 
-    /// Waits for the next event that is not part of an answer.
     pub(crate) fn read(&mut self) -> io::Result<Event> {
         loop {
             let Some(first) = self.take(None)? else {

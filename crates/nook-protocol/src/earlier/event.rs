@@ -25,7 +25,6 @@ pub struct BuiltOn {
     pub from_github: Option<String>,
 }
 
-/// An earlier task, and the commit with its changes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Taken {
     pub task: TaskId,
@@ -34,7 +33,6 @@ pub struct Taken {
 }
 
 impl BuiltOn {
-    /// Names the tasks, such as `task 1 and task 2`.
     #[must_use]
     pub fn tasks(&self) -> String {
         let tasks = { self.of.iter() }.map(|of| format!("task {}", of.task));
@@ -80,7 +78,6 @@ impl UpdateConflict {
         self.base.is_some()
     }
 
-    /// Names whose changes conflict, such as `main` or `task 1`.
     #[must_use]
     pub fn whose(&self) -> String {
         match &self.base {
@@ -89,7 +86,6 @@ impl UpdateConflict {
         }
     }
 
-    /// Says what conflicts, on one line.
     #[must_use]
     pub fn describe(&self) -> String {
         let whose = self.whose();
@@ -107,11 +103,9 @@ impl UpdateConflict {
 /// task, and the run moves the branch to the merge.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Update {
-    /// The commit of the task that was merged.
     pub commit: String,
     /// What the branch is built on once it has the update.
     pub built_on: BuiltOn,
-    /// The merge.
     pub merged: String,
     /// The base branch, as in [`UpdateConflict::base`].
     #[serde(default, skip_serializing_if = "Option::is_none")]

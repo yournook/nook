@@ -11,7 +11,6 @@ use serde_json::{Value, json};
 use crate::files::{append, code, decode, matches, open, read, said_in, shell, write};
 use crate::{fail, say};
 
-/// What it was started with.
 #[derive(Default)]
 struct Options {
     settings: Option<String>,
@@ -43,10 +42,8 @@ impl Options {
 }
 
 struct Claude {
-    /// Where the test says what it is to do, and it says what it did.
     dir: String,
     session: String,
-    /// The hooks in its settings, by their event.
     hooks: Value,
 }
 
@@ -197,7 +194,6 @@ impl Claude {
         }
     }
 
-    /// Runs the hooks of the event with this input, and returns why the first one blocks, if one does.
     fn run_hooks(&self, event: &str, mut input: Value) -> Option<String> {
         input["session_id"] = self.session.as_str().into();
         input["hook_event_name"] = event.into();
@@ -215,7 +211,6 @@ impl Claude {
         refusals.into_iter().next()
     }
 
-    /// Why the hook blocks the operation, or nothing.
     fn refusal(&self, hook: &Value) -> Option<String> {
         let command = hook["command"].as_str().unwrap_or_default();
         let told = self.file("stderr");

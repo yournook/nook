@@ -26,10 +26,6 @@ type Settings = Result<(Project, LoadedConfig), String>;
 impl Scheduler {
     /// The current state of every task of `project`, ordered by ID, what its agent or its gate
     /// does, and what a person can do about those that need one.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or the event store cannot be read.
     pub async fn tasks(&self, project: &ProjectName) -> Result<Vec<TaskReport>, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let (this, name) = (self.clone(), project.clone());
@@ -175,7 +171,6 @@ impl Scheduler {
             .await
     }
 
-    /// Like [`Scheduler::activities`], on a thread that may read files.
     pub(super) fn read_activities(&self, project: &ProjectName) -> BTreeMap<TaskId, Activity> {
         let watches: Vec<_> = match self.running().as_ref() {
             Some(running) => { running.controls.iter() }
@@ -199,10 +194,6 @@ impl Scheduler {
     /// Everything that was recorded about the result of a task so far, what its agent or its gate
     /// does, and what a person can do about it if it needs one. Also what is in its worktree now,
     /// and new commits on its branch are recorded.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or task, or the event store cannot be read.
     pub async fn task_details(
         &self,
         project: &ProjectName,
@@ -218,10 +209,6 @@ impl Scheduler {
 
     /// Like [`task_details`](Self::task_details), but without a look at the branch and the
     /// worktree, for which Git reads every file.
-    ///
-    /// # Errors
-    ///
-    /// Fails as that does.
     pub(crate) async fn recorded_details(
         &self,
         project: &ProjectName,

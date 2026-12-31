@@ -21,7 +21,6 @@ impl Task {
             .is_some_and(|next| next.why == StartReason::LimitOver)
     }
 
-    /// Takes in that a person does not want it.
     pub(crate) fn keep_from_resuming(&mut self) {
         self.limit_wait.decline();
         self.start_failed = None;

@@ -1,19 +1,18 @@
 //! Keeping a task in step with the earlier ones whose changes it started from.
 //!
-//! An earlier task can get another commit after the later one has started. The later one
-//! goes on, and [`Earlier`] tells what its branch has and what the earlier task has now.
-//! Like what holds a task back, that is not recorded: it comes from the other tasks.
+//! An earlier task can get another commit after the later one has started. The later one goes on,
+//! and [`Earlier`] tells what its branch has and what the earlier task has now. Like what holds a
+//! task back, that is not recorded: it comes from the other tasks.
 //!
-//! An [`Update`] moves the branch to the newer changes, as if it had started from them. The
-//! new start is found as for a task that starts now, see [`crate::run::start`]. If it was not made
-//! on top of the old one, for example after a squash, Nook makes a commit with the files of
-//! the new start and both as its parents. So git takes the old start as what a merge of it
-//! and the branch have in common, and what was only in the old start goes away. The same
-//! commit is what an agent merges if there is a conflict.
+//! An [`Update`] moves the branch to the newer changes, as if it had started from them. The new
+//! start is found as for a task that starts now, see [`crate::run::start`]. If it was not made on
+//! top of the old one, for example after a squash, nook makes a commit with the files of the new
+//! start and both as its parents. So git takes the old start as what a merge of it and the branch
+//! have in common, and what was only in the old start goes away. The same commit is what an agent
+//! merges if there is a conflict.
 //!
-//! The pull request of the later task waits for the merge of the earlier ones, because until
-//! then it would show their changes too, see
-//! [`Task::too_early`](crate::records::task::Task::too_early).
+//! The pull request of the later task waits for the merge of the earlier ones, because until then
+//! it would show their changes too, see [`Task::too_early`](crate::records::task::Task::too_early).
 
 use std::path::Path;
 
@@ -34,7 +33,6 @@ use taken::keeps_changes_of;
 
 pub(crate) mod taken;
 
-/// What a merge of newer changes into the commit of a task gives.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Merged {
     /// The commit has all of them, and that is recorded.
@@ -44,13 +42,9 @@ pub(crate) enum Merged {
     Conflict(UpdateConflict),
 }
 
-/// Merges the changes in `built_on`, where the task `id` would start now, into its `commit`,
-/// which is recorded to be built on `recorded`. No branch moves. If Nook does that by itself, they
-/// are those of the branch `base`.
-///
-/// # Errors
-///
-/// Fails if git fails.
+/// Merges the changes in `built_on`, where the task `id` would start now, into its `commit`, which
+/// is recorded to be built on `recorded`. No branch moves. If nook does that by itself, they are
+/// those of the branch `base`.
 pub(crate) fn update(
     repo: &Path,
     id: TaskId,
@@ -141,9 +135,9 @@ fn ensure_kept(
 }
 
 impl Push<'_> {
-    /// Whether the pull request would show changes of an earlier task that was merged as its
-    /// own: the base branch on GitHub has them, but not the commit on which the branch is
-    /// built. That is so after a squash and a rebase.
+    /// Whether the pull request would show changes of an earlier task that was merged as its own:
+    /// the base branch on GitHub has them, but not the commit on which the branch is built. That is
+    /// so after a squash and a rebase.
     pub(crate) fn shows_others(&self, store: &EventStore) -> Result<bool, Error> {
         let task = store.task(self.id)?;
         for earlier in task.earlier.iter().filter(|earlier| earlier.is_merged()) {

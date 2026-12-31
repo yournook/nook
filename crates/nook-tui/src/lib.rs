@@ -133,28 +133,21 @@ const LEAVE_WITHIN: Duration = Duration::from_secs(3);
 /// Everything that makes the UI do something.
 #[derive(Debug)]
 enum Message {
-    /// Something happened in the terminal.
     Terminal(Event),
-    /// The daemon told something about the project of the space with this number.
     Daemon(u64, Update),
     /// What the daemon of this machine knows of the usage of each account, and the accounts, or
     /// `None` if it is gone.
     Usage(MachineId, Option<(Vec<Usage>, AccountList)>),
-    /// The projects and the groups that there are now on this machine.
     Projects(MachineId, ProjectList),
-    /// Something that the details show was read.
     Read(Read),
-    /// What the user asked for was done, or was refused.
     Answer(Answer),
     /// The way to the agent of the session with this number is open.
     Attached(u64, Line),
-    /// Something came from the terminal of an agent.
     Session(session::Update),
     /// The file with the settings of the screen has changed to this.
     Settings(Look),
     /// The process was asked to end.
     Leave,
-    /// A thread has ended.
     Ended(String),
 }
 
@@ -166,10 +159,7 @@ enum Message {
 /// one that was open last, of a project or a group, or else with that of the first
 /// project. `connection` is a connection to the daemon, over which all projects are followed.
 ///
-/// # Errors
-///
-/// Returns an error if the terminal cannot be used, or if a thread of the UI
-/// ends. The terminal is restored in every case.
+/// The terminal is restored in every case.
 pub fn run(
     nook: &NookDir,
     address: &Address,
@@ -311,9 +301,7 @@ impl Long {
     }
 }
 
-/// What the loop has for each machine.
 struct OnMachines {
-    /// The file with what was open last.
     last: BTreeMap<MachineId, PathBuf>,
     accesses: Accesses,
     followers: Vec<Follower>,

@@ -7,8 +7,6 @@ use std::path::Path;
 
 /// Whether nothing is at the path `worktree`.
 ///
-/// # Errors
-///
 /// Says what cannot be read if nobody can tell: the path cannot be looked up, or it is a link, or
 /// below one, that leads nowhere.
 pub(crate) fn is_gone(worktree: &Path) -> Result<bool, String> {

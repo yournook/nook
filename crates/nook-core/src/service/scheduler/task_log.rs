@@ -47,10 +47,6 @@ impl Scheduler {
     /// Deletes the logs of task `id`, or of every closed task of `project` if
     /// `id` is `None`. Returns the tasks that had logs, ordered by ID. The
     /// recorded events are kept.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or task, if the task `id` is not closed, if a directory cannot be deleted, and if the event store cannot be read.
     pub async fn delete_logs(
         &self,
         project: ProjectName,

@@ -10,7 +10,6 @@ use serde::{Deserialize, Serialize};
 
 use super::{PullRequestState, PullRequestStatus};
 
-/// Where a pull request is in the merge queue of its base branch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum MergeQueue {

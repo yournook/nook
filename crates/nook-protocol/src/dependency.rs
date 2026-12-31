@@ -15,26 +15,19 @@ use crate::issue::known::IssueRef;
 use crate::task::{Task, TaskId, TaskState};
 use crate::text::one_line;
 
-/// An issue on GitHub that blocks the issue of a task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Blocker {
-    /// The issue.
     #[serde(flatten)]
     pub issue: IssueRef,
-    /// What the task has to wait for because of it.
     #[serde(flatten)]
     pub status: BlockerStatus,
 }
 
-/// What became of a [`Blocker`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum BlockerStatus {
     /// It has a task, which has to be done.
-    Task {
-        /// That task.
-        task: TaskId,
-    },
+    Task { task: TaskId },
     /// It has no task and is open.
     Open,
     /// It has no task and was closed as completed.
@@ -114,7 +107,6 @@ pub fn issue_of(task: TaskId, blocked_by: &[Blocker]) -> Option<&IssueRef> {
 }
 
 impl Task {
-    /// The tasks that have to be done before this one starts, whoever said so.
     #[must_use]
     pub fn needs(&self) -> Vec<TaskId> {
         needs(&self.after, &self.blocked_by)
@@ -140,12 +132,9 @@ impl Task {
     }
 }
 
-/// A task that is not done, so that one that needs it does not start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Holder {
-    /// The task that is not done.
     pub task: TaskId,
-    /// The state that it is in.
     pub state: TaskState,
 }
 
@@ -165,7 +154,6 @@ impl Holder {
     }
 }
 
-/// Names it with its state: `task 12 (failed)`.
 impl fmt::Display for Holder {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.describe(&[]))

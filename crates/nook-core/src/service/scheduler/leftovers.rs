@@ -37,7 +37,6 @@ use crate::system::task_dir::gone;
 struct Done {
     project: ProjectName,
     task: Task,
-    /// To find its processes.
     owner: Owner,
 }
 

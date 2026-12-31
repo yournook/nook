@@ -2,12 +2,11 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The data of [`Event::NoteLeft`](crate::event::Event::NoteLeft): what the agent wants somebody to
-/// know. The agent wrote it, so it can be wrong.
+/// The data of [`Event::NoteLeft`](crate::event::Event::NoteLeft): what the agent wants the user to
+/// know, from its last message. The agent wrote it, so it can be wrong.
 ///
-/// The agent left the note for the user in its last message. Recorded once for a run, after
-/// the agent has ended, and once more after the same run let it solve a conflict. The last one of a
-/// run counts.
+/// Recorded once for a run, after the agent has ended, and once more after the same run let it
+/// solve a conflict. The last one of a run counts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentNote {
     /// The text, which is never blank and has no control characters other than line

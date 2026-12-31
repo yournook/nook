@@ -196,7 +196,6 @@ pub(super) fn circles(known: &KnownIssues, label: &str) -> BTreeMap<u64, String>
 }
 
 impl Round<'_> {
-    /// The base branch of the project.
     pub(super) fn base_branch(&self) -> Result<String, Error> {
         let (_, loaded) = load_project(&self.scheduler.0.nook, self.project)?;
         Ok(loaded.base_branch().to_owned())

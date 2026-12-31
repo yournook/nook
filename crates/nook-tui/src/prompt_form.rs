@@ -32,7 +32,6 @@ pub(crate) fn seen(overview: &Task) -> Option<Expected> {
     })
 }
 
-/// What is in the field when the dialog opens: the text to change, or nothing.
 pub(crate) fn first(overview: &Task) -> String {
     match seen(overview) {
         Some(Expected::Unstarted(Some(prompt))) => prompt,
@@ -40,7 +39,6 @@ pub(crate) fn first(overview: &Task) -> String {
     }
 }
 
-/// The word on its button.
 pub(crate) fn verb(edit: Option<PromptEdit>) -> &'static str {
     match edit {
         Some(PromptEdit::Add) => "Add",
@@ -48,7 +46,6 @@ pub(crate) fn verb(edit: Option<PromptEdit>) -> &'static str {
     }
 }
 
-/// What it does, in the list of the keys.
 pub(crate) fn about(overview: &Task) -> &'static str {
     match overview.prompt_edit() {
         Some(PromptEdit::Add) if overview.resumes_after_limit() => "Add to what it is told",
@@ -89,7 +86,6 @@ pub(crate) fn title(form: &Form, overview: &Task) -> String {
     }
 }
 
-/// The word on the button that sends the text.
 pub(crate) fn main_verb(form: &Form) -> &'static str {
     if changes(form) { "Change" } else { "Add" }
 }

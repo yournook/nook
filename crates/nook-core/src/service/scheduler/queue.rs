@@ -18,13 +18,6 @@ impl Scheduler {
     /// Changes the priority of a task that waits to start, what it waits for, or its agent, and
     /// starts what may start then. Returns the task as it is after that. A task that runs goes
     /// on, whatever the others are now.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, if the settings have no agent with the new name, if
-    /// the task is a conversation that this agent cannot have, if this agent cannot read what the
-    /// task is to read, if it was resumed in one of another agent, and as
-    /// [`EventStore::reschedule`](crate::records::store::EventStore::reschedule) does.
     pub async fn change_task(
         &self,
         project: ProjectName,
@@ -74,10 +67,6 @@ impl Scheduler {
 
     /// The one of `tasks`, which are those of `project`, that starts [next](Next), and why it
     /// has not started yet.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the event store cannot be read.
     pub(crate) async fn next_of(
         &self,
         project: &ProjectName,

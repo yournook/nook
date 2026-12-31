@@ -21,11 +21,7 @@ pub enum TaskText {
     },
     /// The lines about the operations of the agent of a run, which
     /// [`operation::log`](crate::operation::log) reads.
-    Operations {
-        run: u32,
-        /// How many bytes the client has already.
-        from: u64,
-    },
+    Operations { run: u32, from: u64 },
     /// The patch of everything that the task changed, as it was checked.
     Diff,
     /// The patch of one file between the start of the task and its commit.

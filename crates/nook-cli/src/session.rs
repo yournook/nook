@@ -62,8 +62,6 @@ pub fn sign_in(
     }
 }
 
-/// Shows the session of the task `id` until it ends or the user leaves, and says
-/// how the task goes on.
 pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
     let project = here.name();
     let again = host::command_for(&here.daemon, &format!("task attach {id}"));
@@ -91,9 +89,7 @@ pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// How [`show`] ended.
 pub enum Left {
-    /// With the last message, which is about how it ended.
     Ended(Box<Response>),
     Detached,
 }
@@ -173,7 +169,6 @@ fn follow_signals(writer: &Arc<SessionWriter>, detached: &Arc<AtomicBool>) -> an
     Ok(())
 }
 
-/// Sends what the user types.
 fn follow_keys(writer: &Arc<SessionWriter>, detached: &Arc<AtomicBool>) {
     let (writer, detached) = (Arc::clone(writer), Arc::clone(detached));
     thread::spawn(move || {
@@ -205,7 +200,6 @@ fn detach(writer: &SessionWriter, detached: &AtomicBool) {
 /// Tells the keys for the agent from those for nook.
 #[derive(Default)]
 struct Keys {
-    /// Whether the last key was [`PREFIX`].
     after_prefix: bool,
 }
 
@@ -255,7 +249,6 @@ fn blank(rows: NonZeroU16, cols: NonZeroU16) -> Parser {
 struct Display {
     /// The terminal of the agent.
     parser: Parser,
-    /// What the user's terminal shows, and the size that it had then.
     shown: Option<(Screen, TerminalSize)>,
     settings: Termios,
     /// What is written to the user's own screen at the end, for a terminal in raw mode.

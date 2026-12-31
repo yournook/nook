@@ -1,5 +1,5 @@
-//! Work in a worktree that neither its files nor a branch have, so that it would go with the worktree
-//! without a word.
+//! Work in a worktree that neither its files nor a branch have, so that it would go with the
+//! worktree without a word.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -11,7 +11,7 @@ use crate::repository::prepared::made::{LeftOut, is_below};
 use crate::repository::task_git::TaskGit;
 use crate::repository::task_git::sparse::staged::Expected;
 
-/// Fails if a file is staged in the worktree of `git` and the commit of Nook would have nothing of
+/// Fails if a file is staged in the worktree of `git` and the commit of nook would have nothing of
 /// it, because the file is as in the last commit, gone, or ignored. What is `left_out` or below one
 /// of `ours` may go. `expected` is as for [`TaskGit::read_to_replace`].
 pub(super) fn check_nothing_only_staged(
@@ -46,7 +46,6 @@ pub(super) fn check_nothing_only_staged(
     ))
 }
 
-/// The files that differ from the last commit, as `diff_index` finds them.
 fn changed(diff_index: Git) -> Result<Vec<String>, Error> {
     diff_index
         .args(["--name-only", "--no-renames", "-z"])
@@ -55,8 +54,8 @@ fn changed(diff_index: Git) -> Result<Vec<String>, Error> {
 }
 
 /// A commit that somebody made in the worktree of `git` without a branch and then left, and that no
-/// ref leads to. Only the reflog of the worktree names it, which goes with the worktree. What an amend
-/// or a rebase replaced is none.
+/// ref leads to. Only the reflog of the worktree names it, which goes with the worktree. What an
+/// amend or a rebase replaced is none.
 pub(super) fn left_commit(git: &TaskGit) -> Result<Option<String>, Error> {
     let log = git.git(["reflog", "show", "--format=%gs", "HEAD"]).text()?;
     // The newest one is the first.

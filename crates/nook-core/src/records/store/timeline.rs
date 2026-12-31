@@ -10,10 +10,6 @@ use crate::records::timeline::{Reader, Timeline};
 impl EventStore {
     /// When and why the task `id` stopped and started again. An event that cannot be read spoils
     /// nothing else, as for the task itself.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
     pub(crate) fn timeline(&self, id: TaskId) -> Result<Timeline, Error> {
         self.task(id)?;
         let mut reader = Reader::new();

@@ -24,11 +24,8 @@ use crate::event::millis;
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub enum Failure {
-    /// A gate did not pass.
     Check,
-    /// The agent ran, and exited with a failure.
     Agent,
-    /// The agent ran out of time.
     Timeout,
 }
 
@@ -44,7 +41,6 @@ pub struct RetryRule {
     /// twice as long as before the last one.
     #[serde(rename = "wait_ms", with = "millis")]
     pub wait: Duration,
-    /// The failures that are retried.
     pub on: Vec<Failure>,
 }
 
@@ -59,12 +55,10 @@ impl Default for RetryRule {
 }
 
 impl RetryRule {
-    /// Whether no task is retried.
     pub(crate) fn is_off(&self) -> bool {
         self.max == 0
     }
 
-    /// How long to wait before the next retry of a task that `had` some.
     pub(crate) fn wait_after(&self, had: u32) -> Duration {
         self.wait.saturating_mul(2_u32.saturating_pow(had))
     }

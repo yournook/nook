@@ -35,7 +35,6 @@ const REASON: usize = 160;
 pub(crate) struct Notifier {
     pub(crate) settings: Notify,
     in_tmux: bool,
-    /// Whether the terminal has the focus, or `None` as long as it has not said so.
     pub(crate) has_focus: Option<bool>,
     /// The tasks to tell about, each with the number of its space.
     tasks: BTreeSet<(u64, TaskId)>,
@@ -52,12 +51,10 @@ impl Notifier {
         }
     }
 
-    /// Takes in that `tasks` of the space `number` began to need the user.
     pub(crate) fn add(&mut self, number: u64, tasks: BTreeSet<TaskId>) {
         self.tasks.extend(tasks.into_iter().map(|id| (number, id)));
     }
 
-    /// Takes in that the user looks at task `id` of the space `number`.
     pub(crate) fn forget(&mut self, number: u64, id: TaskId) {
         self.tasks.remove(&(number, id));
         if self.tasks.is_empty() {
@@ -65,7 +62,6 @@ impl Notifier {
         }
     }
 
-    /// How long it is until something is due, if anything will be.
     pub(crate) fn time_left(&self, now: Instant) -> Option<Duration> {
         self.at.map(|at| at.saturating_duration_since(now))
     }

@@ -13,15 +13,6 @@ impl Scheduler {
     ///
     /// Any number of clients can be attached. All of them see the same and can
     /// type, and the last one that gives a size decides about it.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or task, if the task is not interactive, if it
-    /// has ended, once the scheduler is closed, and if the event store cannot be read.
-    ///
-    /// # Panics
-    ///
-    /// Panics if reading the event store panics.
     pub async fn attach(
         &self,
         project: ProjectName,
@@ -69,12 +60,6 @@ impl Scheduler {
     /// Ends the session of an interactive agent that runs, and returns without waiting
     /// for that. The task goes on to Verifying, as if the agent had exited with code
     /// 0. Nothing happens if the agent exits by itself meanwhile.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or task, if the task is not interactive, if its
-    /// agent does not run, once the scheduler is closed, and if the event store cannot be
-    /// read.
     pub async fn finish_session(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
         self.blocking(move |this| {
             this.in_session(&project, id, &[TaskState::Running], |controls| {
@@ -90,15 +75,6 @@ impl Scheduler {
     ///
     /// However many clients ask, the worktree is looked at once in a while. The
     /// answer is also there while the gates run.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`finish_session`](Self::finish_session) does, and if the changes cannot
-    /// be found out.
-    ///
-    /// # Panics
-    ///
-    /// Panics if an earlier computation panicked.
     pub(crate) async fn changes_so_far(
         &self,
         project: ProjectName,

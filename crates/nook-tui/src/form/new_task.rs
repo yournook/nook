@@ -12,13 +12,11 @@ use crate::issues::Way;
 use crate::theme::{Hue, Theme};
 
 impl Form {
-    /// The name of the branch, if the user typed or changed it.
     pub(super) fn own_branch(&self) -> Option<&str> {
         let name = self.branch.text().trim();
         (!name.is_empty() && name != self.suggested).then_some(name)
     }
 
-    /// Puts `name` into the field for the branch, unless the user has typed another one.
     pub(crate) fn suggest_branch(&mut self, name: &str) {
         if self.own_branch().is_none() {
             self.branch = Field::line().with(name);
@@ -27,7 +25,6 @@ impl Form {
     }
 }
 
-/// What the dialog for a new task says.
 pub(crate) fn says(form: &Form, theme: Theme, room: usize) -> Says {
     let (title, ask) = match &form.way {
         Way::Issue(issue) => (

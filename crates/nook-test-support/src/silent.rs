@@ -26,10 +26,6 @@ pub struct SilentFile(PathBuf);
 
 impl SilentFile {
     /// Makes the file at `path`, where nothing may be yet.
-    ///
-    /// # Panics
-    ///
-    /// Panics if that fails.
     #[must_use]
     pub fn new(path: PathBuf) -> Self {
         let made = output(Command::new("mkfifo").arg(&path).stdin(Stdio::null()));

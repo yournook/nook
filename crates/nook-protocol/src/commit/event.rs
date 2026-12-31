@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 /// verify was recorded.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CommitRecorded {
-    /// The commit that holds the task's changes.
     pub commit: String,
     /// Whether nook made the commit. `false` means there were no changes left
     /// to commit and `commit` is the head of the task branch as it was.
@@ -19,14 +18,11 @@ pub struct CommitRecorded {
 pub struct DiffSummary {
     /// The commit the changes are counted against.
     pub base_commit: String,
-    /// Every changed file.
     pub files: Vec<FileChange>,
 }
 
-/// One changed file in a [`DiffSummary`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileChange {
-    /// The path of the file, relative to the repository root.
     pub path: String,
     /// Whether the base does not have the file.
     pub is_new: bool,

@@ -15,7 +15,6 @@ pub struct PromptChanged {
 /// next automatic retry of a task is told. If another run starts before, it gets the text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PromptAdded {
-    /// What they added.
     pub prompt: String,
 }
 

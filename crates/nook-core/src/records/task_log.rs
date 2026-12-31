@@ -59,24 +59,21 @@ pub const SETTLED: u64 = EARLIER_LIMIT - EARLIER_CUT.len() as u64;
 /// How often the log files of a running process are trimmed.
 const TRIM_INTERVAL: Duration = Duration::from_millis(100);
 
-/// The name of the logs of the `number`th check, from 1, within its run.
+/// The name counts from 1 within the run.
 #[must_use]
 pub fn check_step(number: usize) -> String {
     format!("check-{number}")
 }
 
-/// A step of a task, which has logs of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     Setup,
     Agent,
-    /// The check at this position, from 1.
     Check(usize),
     Teardown,
 }
 
 impl Step {
-    /// The name of the logs of the step.
     #[must_use]
     pub fn id(self) -> String {
         match self {
@@ -88,7 +85,6 @@ impl Step {
     }
 }
 
-/// The log files of one step.
 #[derive(Debug)]
 pub struct LogFiles {
     pub step: Step,
@@ -101,7 +97,6 @@ pub fn stream(logs: &Path, name: &str, stream: &str) -> PathBuf {
     logs.join(format!("{name}.{stream}"))
 }
 
-/// The logs of `step` in `logs`, the directory of one run.
 #[must_use]
 pub fn log_of(logs: &Path, step: Step) -> LogFiles {
     LogFiles {
@@ -171,7 +166,6 @@ pub(crate) fn pass_step(pass: u32, step: &str) -> String {
     }
 }
 
-/// The file with the standard output of the agent in `logs`, the directory of one run.
 pub(crate) fn agent_stdout(logs: &Path) -> PathBuf {
     stream(logs, &Step::Agent.id(), "stdout")
 }
@@ -206,11 +200,6 @@ pub(crate) fn with_id(logs: &Path, id: &str) -> Option<LogFiles> {
         .then(|| log_of(&pass_dir(&run_dir(logs, run), pass), step))
 }
 
-/// Deletes the log directory `logs` of a task and returns whether there was one.
-///
-/// # Errors
-///
-/// Fails if the directory cannot be deleted.
 pub(crate) fn delete(logs: &Path) -> Result<bool, Error> {
     match fs::remove_dir_all(logs) {
         Ok(()) => Ok(true),
@@ -229,7 +218,6 @@ fn trim(file: &File) -> io::Result<()> {
     cut_off(file, LIMIT, CUT)
 }
 
-/// Cuts off what is over `limit` in `file`, which is open for appending, and ends it with `line`.
 fn cut_off(mut file: &File, limit: u64, line: &str) -> io::Result<()> {
     if file.metadata()?.len() > limit {
         file.set_len(limit - line.len() as u64)?;
@@ -301,20 +289,12 @@ impl Trimmer {
 /// directory is created if needed. It and the files are accessible only by their
 /// owner. The returned [`Trimmer`] limits their size. Must be called inside a
 /// Tokio runtime.
-///
-/// # Errors
-///
-/// Fails if the directory or a file cannot be created.
 pub(crate) fn create(logs: &Path, name: &str) -> Result<([File; 2], Trimmer), Error> {
     open_both(logs, name, |file| file.set_len(0))
 }
 
 /// Like [`create`], but keeps what the earlier start wrote and adds `line` after it, in both
 /// files. Of an output over [`EARLIER_LIMIT`], the end is cut off.
-///
-/// # Errors
-///
-/// Fails as [`create`] does.
 pub(crate) fn go_on(logs: &Path, name: &str, line: &str) -> Result<([File; 2], Trimmer), Error> {
     open_both(logs, name, |mut file| {
         cut_off(file, EARLIER_LIMIT, EARLIER_CUT)?;
@@ -354,10 +334,6 @@ pub(crate) fn check_dir(logs: &Path, step: &str) -> PathBuf {
 
 /// Creates the empty directory `path`, replacing that of an earlier start of the
 /// check. It is accessible only by its owner.
-///
-/// # Errors
-///
-/// Fails if the directory cannot be created, or the earlier one cannot be deleted.
 pub(crate) fn create_check_dir(path: &Path) -> Result<(), Error> {
     create_empty_dir(path).map_err(|source| {
         Error::failed(
@@ -387,10 +363,6 @@ pub(crate) fn agent_files(logs: &Path) -> PathBuf {
 
 /// Writes `files`, each a name and its contents, into [`agent_files`] of `logs`, in place of
 /// those of an earlier start. Only their owner can access them.
-///
-/// # Errors
-///
-/// Fails if a directory or a file cannot be written.
 pub(crate) fn write_agent_files(logs: &Path, files: &[(String, String)]) -> Result<(), Error> {
     let dir = agent_files(logs);
     let write = || {

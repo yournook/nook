@@ -1,8 +1,8 @@
 //! What people are told if the account of a conversation, or a variable that decides about the
 //! login in place of it, is in the way.
 //!
-//! A variable can be removed again, but that helps only if the conversation is still there. So
-//! Nook looks for its record as well, and promises nothing that it did not see.
+//! A variable can be removed again, but that helps only if the conversation is still there. So nook
+//! looks for its record as well, and promises nothing that it did not see.
 
 use tokio::task::spawn_blocking;
 
@@ -12,8 +12,8 @@ use crate::records::task::conversations::{AGAIN, Conversation};
 use crate::run::account::{Accounts, Obstacle, not_this};
 use crate::system::environment::Environment;
 
-/// Why `agent` cannot go on in `conversation` because of `obstacle`, for a user who can still
-/// decide what to do. `talks` says whether they talk to the agent. This reads the record.
+/// For a user who can still decide what to do. `talks` says whether they talk to the agent. This
+/// reads the record.
 pub(crate) fn why_not(
     obstacle: Obstacle,
     conversation: Option<&Conversation>,

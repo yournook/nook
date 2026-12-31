@@ -23,11 +23,6 @@ pub(crate) struct RecordedLeft {
 }
 
 impl RecordedLeft {
-    /// What the steps of task `id` left.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`EventStore::events`] does.
     pub(crate) fn of_task(store: &EventStore, id: TaskId) -> Result<Self, Error> {
         let events = store.events(id)?.into_iter();
         Ok(Self::in_events(events.map(|recorded| recorded.event)))
@@ -55,10 +50,6 @@ impl RecordedLeft {
 
     /// Whether something can still run in the current boot that a step left and that nobody can
     /// name.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is such a step and the boot ID cannot be read.
     pub(crate) fn has_unknown_in_this_boot(&self) -> Result<bool, Error> {
         if self.unknown_in.is_empty() {
             return Ok(false);
@@ -68,10 +59,6 @@ impl RecordedLeft {
     }
 
     /// Whether something of this may still run. It was left by the steps of `task`.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the boot ID or the list of what runs cannot be read.
     pub(crate) async fn may_still_run(self, task: &Task) -> Result<bool, Error> {
         if self.processes.is_empty() && self.unknown_in.is_empty() {
             return Ok(false);

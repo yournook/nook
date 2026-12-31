@@ -1,16 +1,14 @@
 //! A check had another outcome in an earlier run of the same code.
 //!
-//! Running checks again until they pass would hide a flaky test, so a result
-//! that changes on the same commit needs a person. An earlier result counts if
-//! it ran on the same commit, with the same command and the same environment.
-//! The name of the gate does not count, so that renaming a gate does not hide
-//! a check that changes its result. The commit that `nook.toml` was read from
-//! does not count either: a moving base branch does not make a flaky check
-//! reliable.
+//! Running checks again until they pass would hide a flaky test, so a result that changes on the
+//! same commit needs a person. An earlier result counts if it ran on the same commit, with the same
+//! command and the same environment. The name of the gate does not count, so that renaming a gate
+//! does not hide a check that changes its result. The commit that `nook.toml` was read from does
+//! not count either: a moving base branch does not make a flaky check reliable.
 //!
-//! If the daemon stops during the checks and the next one runs them again, the results from
-//! before count here too, although they say nothing else about the task. Only the last one that
-//! ended before does not if a signal killed it: whatever took the daemon down can have sent that.
+//! If the daemon stops during the checks and the next one runs them again, the results from before
+//! count here too, although they say nothing else about the task. Only the last one that ended
+//! before does not if a signal killed it: whatever took the daemon down can have sent that.
 //!
 //! That a check ran out of time is another outcome only if the same check also finished on the same
 //! code within the same limit, from scratch: it did not go on from the files of a stopped one.

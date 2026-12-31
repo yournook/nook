@@ -1,5 +1,5 @@
-//! Recording where a task starts, and when it cannot, because the changes that it needs
-//! conflict in the event store.
+//! Recording where a task starts, and when it cannot, because the changes that it needs conflict in
+//! the event store.
 
 use nook_protocol::event::{BuiltOn, Event, StateChanged, WorktreeCreated};
 
@@ -11,21 +11,12 @@ use crate::records::transition::Trigger;
 pub use nook_protocol::start::event::*;
 
 impl EventStore {
-    /// Records that the branch of the task `id` is about to be made at the start of `built_on`.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
     pub fn record_start_found(&mut self, id: TaskId, built_on: BuiltOn) -> Result<(), Error> {
         self.record(id, Event::StartFound(built_on))
     }
 
-    /// Records together that the worktree of the task `id` was made at the start of `built_on`,
-    /// and which changes of the tasks that it needs the branch has.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
+    /// Records together that the worktree was made at the start of `built_on`, and which changes of
+    /// the tasks that it needs the branch has.
     pub(crate) fn record_worktree_at(
         &mut self,
         id: TaskId,
@@ -42,12 +33,7 @@ impl EventStore {
         self.record_if(id, events, |_| true)
     }
 
-    /// Lets the Preparing task `id` wait because of `conflict`, unless it was interrupted
-    /// meanwhile.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
+    /// Unless it was interrupted meanwhile.
     pub(crate) fn record_start_conflict(
         &mut self,
         id: TaskId,

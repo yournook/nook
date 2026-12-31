@@ -52,7 +52,6 @@ impl TaskId {
         (id != 0).then_some(Self(id))
     }
 
-    /// The ID as a number.
     #[must_use]
     pub fn get(self) -> u64 {
         self.0
@@ -67,7 +66,6 @@ impl TryFrom<u64> for TaskId {
     }
 }
 
-/// Reads a task ID as the command line gives it.
 impl FromStr for TaskId {
     type Err = String;
 
@@ -197,7 +195,6 @@ impl TaskState {
         self.as_str().replace('_', " ")
     }
 
-    /// The stored name of the state.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         self.into()
@@ -215,7 +212,6 @@ const LONGEST_TITLE: usize = 256;
 pub struct TaskTitle(String);
 
 impl TaskTitle {
-    /// The title as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -256,10 +252,8 @@ impl From<TaskTitle> for String {
     }
 }
 
-/// An agent that stopped at a limit of its plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LimitStop {
-    /// The limit.
     #[serde(flatten)]
     pub limit: ReachedLimit,
     /// The account whose limit it is, or `None` for the one that every agent finds by itself.
@@ -282,15 +276,10 @@ pub struct LimitStop {
 )]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Task {
-    /// The ID of the task.
     pub id: TaskId,
-    /// The branch the task works on.
     pub branch: String,
-    /// The worktree directory of the task.
     pub worktree: PathBuf,
-    /// The current state.
     pub state: TaskState,
-    /// Why the task entered its current state.
     pub reason: String,
     /// What stopped it, if it is in Error and that is known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -302,7 +291,6 @@ pub struct Task {
     /// then leaves it alone.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub has_own_prompt: bool,
-    /// Whether the user talks to the agent on a terminal.
     pub interactive: bool,
     /// Whether the last run is a conversation, also while its gates run. It takes no slot
     /// then.
@@ -333,7 +321,6 @@ pub struct Task {
     /// The priority that the user or the labels of its issue gave it.
     /// [`Task::effective_priority`] is the one that counts.
     pub priority: Priority,
-    /// Who decides that priority.
     pub priority_from: PrioritySource,
     /// Where it is among the tasks that wait to start, if it is one of them.
     pub turn: Option<Box<Turn>>,
@@ -367,14 +354,12 @@ pub struct Task {
     /// Whether every check that ended since the checks began last has passed, or `None` if
     /// none has ended.
     pub checks_passed: Option<bool>,
-    /// The commit with the changes of the task, or `None` as long as there is none
-    /// and if nothing changed.
+    /// `None` as long as there is none and if nothing changed.
     pub commit: Option<String>,
     /// What its branch has besides what Nook recorded, if the task has ended and Nook found
     /// something.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by_hand: Option<Box<ByHand>>,
-    /// The pull request that Nook opened for the task, if it did.
     pub pull_request: Option<PullRequest>,
     /// What GitHub said about that pull request last, if it was asked already.
     pub pull_request_status: Option<PullRequestStatus>,
@@ -392,7 +377,6 @@ pub struct Task {
     pub issue: Option<Issue>,
     /// Whether the label of the issue made the task.
     pub by_label: bool,
-    /// What became of the issue on GitHub since, if Nook follows it.
     pub issue_change: IssueChange,
     /// The title that the user gave the task, if they did. [`Task::title`] is never
     /// missing.
@@ -412,11 +396,9 @@ pub struct Task {
     /// another way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped_at_limit: Option<LimitStop>,
-    /// What decides whether Nook retries it by itself. [`Task::next_start`] says when.
     #[serde(default, skip_serializing_if = "AutoRetries::is_empty")]
     pub retries: AutoRetries,
-    /// What decides whether Nook resumes it by itself after a limit of the plan.
-    /// [`Task::next_start`] says when.
+    /// [`Task::next_start`] says when nook resumes it by itself.
     #[serde(default, skip_serializing_if = "LimitWait::is_empty")]
     pub limit_wait: LimitWait,
     /// Why Nook did not start it by itself when that was due, if it tried and failed.
@@ -484,7 +466,6 @@ impl Task {
         self.turn.as_ref().map_or(&[], |turn| &turn.stuck_behind)
     }
 
-    /// The tasks that run and keep it in the queue, because they may change the same files.
     #[must_use]
     pub fn same_files(&self) -> &[TaskId] {
         self.turn.as_ref().map_or(&[], |turn| &turn.same_files)
@@ -502,7 +483,6 @@ impl Task {
         self.turn.as_ref()?.open_conflict(&self.held_back_by)
     }
 
-    /// Whether the task takes one of the slots of its project.
     #[must_use]
     pub fn takes_slot(&self) -> bool {
         self.state.is_active() && !self.talks
@@ -591,7 +571,6 @@ pub mod samples {
     use std::path::PathBuf;
     use std::time::UNIX_EPOCH;
 
-    /// A task in `state` of which nothing else is known.
     #[must_use]
     pub fn task(state: TaskState) -> Task {
         Task {

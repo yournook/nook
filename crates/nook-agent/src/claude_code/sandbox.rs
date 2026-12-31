@@ -24,8 +24,6 @@ const DATABASES: [&str; 2] = ["/tmp/.s.PGSQL.5432", "/tmp/mysql.sock"];
 /// The variable with the file of Nook that keeps the Git of the agent from pushing.
 const GIT_CONFIG: &str = "GIT_CONFIG_SYSTEM";
 
-/// Turns the sandbox on in `settings`, which can have settings of the user for it. The agent has
-/// the variables `environment`.
 pub(super) fn turn_on(
     settings: &mut Map<String, Value>,
     sandbox: &Sandbox,
@@ -92,9 +90,9 @@ pub(super) fn turn_on(
     Ok(())
 }
 
-/// Lets commands also write to the directory `temporary` of the task, but not to its mark, in
-/// `settings` in which the sandbox is on. Claude Code gives commands another `TMPDIR`, but its
-/// own tools and the checks use this one, so a command can be told to change a file in it.
+/// Lets commands also write to the directory `temporary` of the task, but not to its mark. Claude
+/// Code gives commands another `TMPDIR`, but its own tools and the checks use this one, so a
+/// command can be told to change a file in it.
 pub(super) fn open_temporary(
     settings: &mut Map<String, Value>,
     temporary: &Temporary<'_>,
@@ -107,7 +105,6 @@ pub(super) fn open_temporary(
     add_path(filesystem, "allowWrite", &dir)
 }
 
-/// Adds `path` to the list `key` in `filesystem`, which can have paths of the user.
 fn add_path(filesystem: &mut Map<String, Value>, key: &str, path: &Path) -> Result<(), String> {
     let text =
         { path.to_str() }.ok_or_else(|| format!("the path {} is not UTF-8", path.display()))?;
@@ -134,8 +131,7 @@ fn set(table: &mut Map<String, Value>, key: &str, value: Value, taken: &str) -> 
     }
 }
 
-/// The object `key` in `parent`, which is created if it is missing. `path` is its name for the
-/// user.
+/// `path` is the name of the object for the user.
 pub(super) fn object_in<'a>(
     parent: &'a mut Map<String, Value>,
     key: &str,
@@ -148,8 +144,7 @@ pub(super) fn object_in<'a>(
         .ok_or_else(|| format!("`{path}` in its settings is not an object"))
 }
 
-/// The list `key` in `parent`, which is created if it is missing. `path` is the name of `parent`
-/// for the user.
+/// `path` is the name of `parent` for the user.
 pub(super) fn list_in<'a>(
     parent: &'a mut Map<String, Value>,
     key: &str,

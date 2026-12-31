@@ -28,7 +28,6 @@ pub fn reason_of(signals: &[Signal]) -> String {
     format!("{first}{and}{}{more}{}", others.len(), others.join(", "))
 }
 
-/// The first cause in a reason that [`reason_of`] made, and how many others there are.
 #[must_use]
 pub fn first_cause(reason: &str) -> (&str, usize) {
     let [and, more] = MORE;

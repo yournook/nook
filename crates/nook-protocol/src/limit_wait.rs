@@ -151,7 +151,6 @@ impl LimitWait {
         *self == Self::default()
     }
 
-    /// Takes in a change of the state that was recorded at `at`.
     pub(crate) fn change_state(&mut self, change: &StateChanged, at: SystemTime) {
         if change.asks_to_solve() {
             // Whoever began the run before is still the one who did, and that one goes on.
@@ -236,7 +235,6 @@ impl LimitWait {
         Plan::Again { end, at: at + wait }
     }
 
-    /// A person does not want the task to be resumed by itself.
     pub(crate) fn decline(&mut self) {
         self.plan = Some(Plan::Never(NoResume::Declined));
     }

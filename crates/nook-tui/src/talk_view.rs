@@ -29,9 +29,7 @@ use vt100::{Cell, Screen};
 /// How much of the width the terminal takes if the changes are beside it.
 const TERMINAL_PERCENT: u32 = 52;
 
-/// What was drawn of the conversation.
 pub(crate) struct Drawn {
-    /// The last row in the frame, with an empty one above it for a message.
     pub(crate) last: Rect,
     /// Where the cursor of the agent is, while the user types to it.
     pub(crate) cursor: Option<(u16, u16)>,
@@ -98,7 +96,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
     Some(Drawn { last, cursor })
 }
 
-/// The places of the terminal and of the changes next to it.
 fn beside(area: Rect) -> (Rect, Rect) {
     let width = u32::from(area.width) * TERMINAL_PERCENT / 100;
     let mut changes = area;
@@ -107,7 +104,6 @@ fn beside(area: Rect) -> (Rect, Rect) {
     (terminal, changes)
 }
 
-/// What is said over the terminal, in which the key `types` begins to type.
 fn title_of(talk: &Talk, types: &str) -> String {
     let title = match talk.phase {
         Phase::Waiting => "The agent has not started",
@@ -270,7 +266,6 @@ fn changed(files: u64) -> String {
     }
 }
 
-/// What can be done now, and the keys that only move.
 fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, String) {
     let talk = app.talk.as_ref().filter(|talk| talk.is_open());
     if talk.is_some_and(|talk| talk.phase == Phase::Typing) {

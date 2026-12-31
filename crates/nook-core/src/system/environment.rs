@@ -1,15 +1,13 @@
 //! The environment that agents and checks run with.
 //!
-//! A verdict must not depend on the shell that happened to start the daemon.
-//! So the daemon loads the environment once, at start, from the user's login
-//! shell, which it starts with a fixed environment of its own. A project's
-//! `[env]` table overrides that environment, and each process of a task also
+//! A verdict must not depend on the shell that happened to start the daemon. So the daemon loads
+//! the environment once, at start, from the user's login shell, which it starts with a fixed
+//! environment of its own. A project's `[env]` table overrides it, and each process of a task also
 //! gets the task variables ([`TASK_VARIABLES`]).
 //!
-//! The facts behind the loading come from `docs/platform-behavior.md`,
-//! section 4: text that a profile prints comes before the marker and is
-//! skipped, a profile that reads its input gets EOF at once, and a profile
-//! that hangs is stopped by a timeout that kills the shell's process group.
+//! The facts behind the loading come from `docs/platform-behavior.md`, section 4: text that a
+//! profile prints comes before the marker and is skipped, a profile that reads its input gets EOF
+//! at once, and a profile that hangs is stopped by a timeout that kills the shell's process group.
 
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
@@ -29,8 +27,7 @@ use crate::system::supervisor::{KILL_DEADLINE, ProcessGroup, kill_within};
 use nook_protocol::project::ProjectName;
 use nook_protocol::task::TaskId;
 
-/// The variables that differ between tasks by design, so they are left out
-/// of the [`EnvHash`].
+/// The variables that differ between tasks by design, so the [`EnvHash`] leaves them out.
 pub const TASK_VARIABLES: [&str; 7] = [
     "NOOK_TASK_ID",
     "NOOK_WORKTREE",
@@ -41,42 +38,36 @@ pub const TASK_VARIABLES: [&str; 7] = [
     "NOOK_STOPPED_CHECK_DIR",
 ];
 
-/// How long the login shell may take. Profiles took 10 to 47 ms in the
-/// experiments. It is a part of the [time](StartTime) of the start, so the daemon can
-/// say that the shell hangs before the client gives up.
+/// How long the login shell may take. Profiles took 10 to 47 ms in the experiments. It is a part of
+/// the [time](StartTime) of the start, so the daemon can say that the shell hangs before the client
+/// gives up.
 pub(crate) const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The shell used when `SHELL` is not set.
 const FALLBACK_SHELL: &str = "/bin/sh";
 
-/// What the login shell starts with besides the variables it is given:
-/// the default search path of `login(1)`, so the daemon's own `PATH` does not
-/// leak through a profile that only appends to it.
+/// The default search path of `login(1)`, so the daemon's own `PATH` does not leak through a
+/// profile that only appends to it.
 const LOGIN_PATH: &str = "/usr/bin:/bin:/usr/sbin:/sbin";
 
-/// The variables passed from the daemon to the login shell. They name the
-/// user, not the shell that started the daemon.
+/// They name the user, not the shell that started the daemon.
 const PASSED_TO_LOGIN_SHELL: [&str; 4] = ["HOME", "USER", "LOGNAME", "SHELL"];
 
-/// The variables that describe the login shell's own directory, not the
-/// directory an agent or a check runs in.
+/// These describe the login shell's own directory, not the one an agent or a check runs in.
 const SHELL_DIRECTORY: [&str; 2] = ["PWD", "OLDPWD"];
 
-/// The variable with the directory for temporary files.
 const TEMPORARY: &str = "TMPDIR";
 
-/// Printed before the environment, so text that a profile prints is skipped.
 const MARKER: &[u8] = b"NOOK_ENV_BEGIN\0";
 
-/// The variables of a task, set in every process of the task.
+/// Set in every process of the task.
 #[derive(Debug, Clone, Copy)]
 pub struct TaskVariables<'a> {
     /// `NOOK_TASK_ID`.
     pub id: TaskId,
     /// `NOOK_WORKTREE`.
     pub worktree: &'a Path,
-    /// `NOOK_PROJECT`. This is the internal name of the project, not the name
-    /// shown on the screen, which people can change.
+    /// `NOOK_PROJECT`, the internal name of the project, not the one shown on the screen, which
+    /// people can change.
     pub project: &'a ProjectName,
     /// `NOOK_BRANCH`.
     pub branch: &'a str,
@@ -84,33 +75,32 @@ pub struct TaskVariables<'a> {
     pub check: Option<CheckVariables<'a>>,
 }
 
-/// The variables that only a check gets.
 #[derive(Debug, Clone, Copy)]
 pub struct CheckVariables<'a> {
     /// `NOOK_DIFF`, the absolute path of the task's diff.
     pub diff: &'a Path,
-    /// `NOOK_CHECK_DIR`, the absolute path of an empty directory outside the
-    /// worktree, for the files that the check writes.
+    /// `NOOK_CHECK_DIR`, the absolute path of an empty directory outside the worktree, for the
+    /// files that the check writes.
     pub dir: &'a Path,
-    /// `NOOK_STOPPED_CHECK_DIR`, the `NOOK_CHECK_DIR` of the last run of the same
-    /// check, if that run did not finish within its limit and ran the same command on
-    /// the same commit in the same environment. Unset otherwise.
+    /// `NOOK_STOPPED_CHECK_DIR`, the `NOOK_CHECK_DIR` of the last run of the same check, if that
+    /// run did not finish within its limit and ran the same command on the same commit in the same
+    /// environment. Unset otherwise.
     pub stopped: Option<&'a Path>,
 }
 
-/// A set of environment variables, sorted by name.
+/// Sorted by name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Environment {
     variables: BTreeMap<OsString, OsString>,
-    /// The `TMPDIR` of the task that the environment is for. It is apart from the others,
-    /// because it differs between tasks by design, so the [`EnvHash`] must not have it.
+    /// The `TMPDIR` of the task that the environment is for. It is apart from the others, because
+    /// it differs between tasks by design, so the [`EnvHash`] must not have it.
     temporary: Option<PathBuf>,
     /// Whether the project has set `TMPDIR` itself, which wins.
     is_temporary_set: bool,
 }
 
-/// The SHA-256 of an [`Environment`] without its [`TASK_VARIABLES`]. It is
-/// shown as 64 lowercase hex digits.
+/// The SHA-256 of an [`Environment`] without its [`TASK_VARIABLES`], shown as 64 lowercase hex
+/// digits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct EnvHash([u8; 32]);
 
@@ -134,13 +124,9 @@ impl<K: Into<OsString>, V: Into<OsString>> FromIterator<(K, V)> for Environment 
 }
 
 impl Environment {
-    /// Loads the environment of the user's login shell: `$SHELL`, or
-    /// `/bin/sh` when `SHELL` is not set, as read from the daemon's own
-    /// environment. To kill a shell that hangs takes only what is left of `time`.
-    ///
-    /// # Errors
-    ///
-    /// The errors of [`Environment::from_shell`].
+    /// The environment of the user's login shell: `$SHELL`, or `/bin/sh` when `SHELL` is not set,
+    /// as read from the daemon's own environment. To kill a shell that hangs takes only what is
+    /// left of `time`.
     pub(crate) async fn from_login_shell(time: StartTime) -> Result<Self, Error> {
         let shell = std::env::var_os("SHELL")
             .filter(|shell| !shell.is_empty())
@@ -149,22 +135,16 @@ impl Environment {
         Self::load(&shell, LOGIN_SHELL_TIMEOUT, to_kill).await
     }
 
-    /// Runs `shell -l -c` with stdin closed, no terminal, and a fixed
-    /// environment ([`PASSED_TO_LOGIN_SHELL`] from the daemon, and a default
-    /// `PATH`), in `HOME`, and reads the environment it prints. The shell
-    /// leads its own process group, which is killed if it takes longer than
-    /// `timeout`.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the shell cannot be started, exits with a failure, prints no environment,
-    /// or does not finish in time.
+    /// Runs `shell -l -c` with stdin closed, no terminal, and a fixed environment
+    /// ([`PASSED_TO_LOGIN_SHELL`] from the daemon, and a default `PATH`), in `HOME`, and reads the
+    /// environment it prints. The shell leads its own process group, which is killed if it takes
+    /// longer than `timeout`.
     pub async fn from_shell(shell: &Path, timeout: Duration) -> Result<Self, Error> {
         Self::load(shell, timeout, KILL_DEADLINE).await
     }
 
-    /// Does what [`from_shell`](Self::from_shell) says. The processes of a shell that takes longer
-    /// have the time `to_kill` to be gone after SIGKILL.
+    /// [`from_shell`](Self::from_shell), where the processes of a shell that takes longer have the
+    /// time `to_kill` to be gone after SIGKILL.
     async fn load(shell: &Path, timeout: Duration, to_kill: Duration) -> Result<Self, Error> {
         let failed = |reason: String, stderr: &[u8]| {
             let shell = shell.display();
@@ -241,8 +221,8 @@ impl Environment {
         Ok(environment)
     }
 
-    /// This environment with `overrides`, a project's `[env]` table, added
-    /// or replacing what is there. A `TMPDIR` in it is then that of every task.
+    /// With `overrides`, a project's `[env]` table, added or replacing what is there. A `TMPDIR` in
+    /// it is then that of every task.
     #[must_use]
     pub fn with_overrides(&self, overrides: &BTreeMap<String, String>) -> Self {
         let mut environment = self.clone();
@@ -255,8 +235,8 @@ impl Environment {
         environment
     }
 
-    /// This environment for one task, whose directory for temporary files is `dir`, unless the
-    /// project has set another one.
+    /// For one task, whose directory for temporary files is `dir`, unless the project has set
+    /// another one.
     pub(crate) fn with_temporary(&self, dir: PathBuf) -> Self {
         Self {
             temporary: Some(dir),
@@ -264,7 +244,7 @@ impl Environment {
         }
     }
 
-    /// This environment with the `TMPDIR` of the project, whichever task it was for.
+    /// With the `TMPDIR` of the project, whichever task it was for.
     pub(crate) fn without_temporary(&self) -> Self {
         Self {
             temporary: None,
@@ -272,7 +252,7 @@ impl Environment {
         }
     }
 
-    /// The directory for temporary files that Nook made for the task, if it is the one that its
+    /// The directory for temporary files that nook made for the task, if it is the one that its
     /// processes use.
     pub(crate) fn temporary(&self) -> Option<&Path> {
         let own = self.temporary.as_deref();
@@ -284,7 +264,7 @@ impl Environment {
         &self.variables
     }
 
-    /// The hash of this environment without its [`TASK_VARIABLES`].
+    /// Without the [`TASK_VARIABLES`].
     #[must_use]
     pub fn hash(&self) -> EnvHash {
         let mut hasher = Sha256::new();
@@ -302,12 +282,12 @@ impl Environment {
         EnvHash(hasher.finalize().into())
     }
 
-    /// This environment with the values that the processes of the task `id` of `project` get. Whoever
-    /// decides something by a value for them, such as where an agent can write, needs these.
+    /// With the values that the processes of the task `id` of `project` get. Whoever decides
+    /// something by a value for them, such as where an agent can write, needs these.
     ///
-    /// `$NOOK_TASK_ID` and `$NOOK_PROJECT` in a value stand for those of the task, so that
-    /// `[env]` can give each task a database of its own. The [`hash`](Self::hash) has the
-    /// value as it was written, because it must not differ between tasks.
+    /// `$NOOK_TASK_ID` and `$NOOK_PROJECT` in a value stand for those of the task, so that `[env]`
+    /// can give each task a database of its own. The [`hash`](Self::hash) has the value as it was
+    /// written, because it must not differ between tasks.
     pub(crate) fn of_task(&self, id: TaskId, project: &ProjectName) -> Self {
         let number = id.to_string();
         let values = self.values_of(&number, project);
@@ -317,7 +297,6 @@ impl Environment {
         }
     }
 
-    /// Each variable with its value for the task with this `number` in `project`.
     fn values_of(
         &self,
         number: &str,
@@ -335,8 +314,7 @@ impl Environment {
         })
     }
 
-    /// Makes `command`, which does not belong to the run of a task, run with exactly
-    /// this environment.
+    /// For a command that does not belong to the run of a task: exactly this environment.
     pub(crate) fn apply_alone<'c>(
         &self,
         command: &'c mut std::process::Command,
@@ -344,9 +322,9 @@ impl Environment {
         command.env_clear().envs(&self.variables)
     }
 
-    /// Makes `command`, which works in `project` outside of any task, run with this environment. A
-    /// value gets the number 0 where one for a task has its own. No task has that one, so a
-    /// database that is named after it is never that of a task.
+    /// For a command that works in `project` outside of any task. A value gets the number 0 where
+    /// one for a task has its own. No task has that one, so a database that is named after it is
+    /// never that of a task.
     pub(crate) fn apply_outside_tasks(
         &self,
         command: &mut std::process::Command,
@@ -358,9 +336,9 @@ impl Environment {
         }
     }
 
-    /// Makes `command` run with exactly this environment and the variables of
-    /// `task`, which win over a variable of the same name. Those of
-    /// [`CheckVariables`] are unset if the command is not a check.
+    /// Makes `command` run with exactly this environment and the variables of `task`, which win
+    /// over a variable of the same name. Those of [`CheckVariables`] are unset if the command is
+    /// not a check.
     ///
     /// The values are those [of the task](Self::of_task).
     pub fn apply<'c>(&self, command: &'c mut Command, task: &TaskVariables<'_>) -> &'c mut Command {

@@ -43,25 +43,21 @@ pub(crate) struct MachineId(usize);
 
 #[cfg(test)]
 impl MachineId {
-    /// The only machine of most tests.
     pub(crate) const FIRST: Self = Self(0);
 }
 
-/// A project of one machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ProjectKey {
     pub(crate) machine: MachineId,
     pub(crate) name: ProjectName,
 }
 
-/// A group of projects of one machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MachineGroup {
     pub(crate) machine: MachineId,
     pub(crate) id: GroupId,
 }
 
-/// What the UI knows of a machine and of its daemon, apart from the projects.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct MachineSpace {
@@ -75,19 +71,16 @@ pub(crate) struct MachineSpace {
     /// What the daemon knows of the usage of each kind of agent, or `None` without a
     /// connection to it.
     pub(crate) usage: Option<Vec<Usage>>,
-    /// The accounts, as the daemon told them last.
     pub(crate) accounts: AccountList,
     /// For how long the daemon has not answered, once that is worth a notice.
     pub(crate) waits: Option<Duration>,
 }
 
-/// The machines in the order in which they were added.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Machines(Vec<MachineSpace>);
 
 impl Machines {
-    /// Adds `machine`, on which `home` is the home directory.
     pub(crate) fn add(&mut self, machine: Machine, home: Option<PathBuf>) -> MachineId {
         self.0.push(MachineSpace {
             machine,
@@ -144,7 +137,6 @@ impl Machine {
         self.name().map_or_else(|| here.to_owned(), there)
     }
 
-    /// Where an agent works, after "on".
     pub(crate) fn place(&self) -> String {
         self.say("your computer", |name| name)
     }
@@ -157,7 +149,6 @@ impl Machine {
         }
     }
 
-    /// Which repository can be added, in `room` columns.
     pub(crate) fn repository(&self, room: usize) -> String {
         const THERE: &str = "On : find a repository, or write its path.";
         match self.name_in(room.saturating_sub(THERE.len())) {
@@ -203,7 +194,6 @@ impl Machine {
         })
     }
 
-    /// The same in the list of projects.
     pub(crate) fn not_followed(&self) -> &'static str {
         match self.0 {
             None => "Connection lost",
@@ -218,7 +208,6 @@ impl Machine {
         })
     }
 
-    /// The notice that the daemon belongs to another version of nook.
     pub(crate) fn other_version_notice(&self) -> String {
         let here = "nook was updated and the daemon runs another version. \
                     Open nook again. The tasks may be out of date.";
@@ -242,13 +231,11 @@ impl Machine {
         })
     }
 
-    /// The error of a request that finds no daemon.
     pub(crate) fn no_daemon(&self) -> String {
         let there = |name| format!("no daemon runs on {name}");
         self.say("the daemon does not run", there)
     }
 
-    /// The error of a request to a daemon that says nothing.
     pub(crate) fn no_answer(&self) -> String {
         let there = |name| format!("the daemon on {name} does not answer");
         self.say("the daemon does not answer", there)
@@ -270,7 +257,6 @@ impl Machine {
         self.0.as_ref().map(|_| what.to_owned())
     }
 
-    /// What is said once the connection to another machine is back.
     fn back(&self) -> Option<Bottom> {
         let name = self.name()?;
         Some(Bottom::done(format!("Connected to {name} again.")))
@@ -278,12 +264,10 @@ impl Machine {
 }
 
 impl App {
-    /// The machine of the shown project, whose things the screen shows.
     pub(crate) fn shown_machine(&self) -> &MachineSpace {
         &self.machines[self.spaces.shown().project.machine]
     }
 
-    /// Where that is.
     pub(crate) fn machine(&self) -> &Machine {
         &self.shown_machine().machine
     }
@@ -301,7 +285,6 @@ impl App {
         }
     }
 
-    /// Takes that back, because the connection is lost again.
     pub(crate) fn say_it_is_not_back(&mut self) {
         let Some(Bottom::Done { text: back, .. }) = self.machine().back() else {
             return;

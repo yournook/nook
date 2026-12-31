@@ -53,14 +53,11 @@ struct ByNook {
     of_fix: Option<String>,
 }
 
-/// Reads the history of one task, event by event.
 #[derive(Debug)]
 pub(crate) struct Reader {
-    /// The task after the last event.
     task: Option<Task>,
     /// Its runs after the last event, which know what each agent got and whether it goes on.
     history: History,
-    /// Its last run, from 1.
     run: u32,
     entries: Vec<Entry>,
     /// The results of the last checks, or `None` if it is not known whether these are all.
@@ -228,7 +225,6 @@ impl Reader {
         self.add(at, (What::Unreadable, None, Some(reason)));
     }
 
-    /// The history, once every event was taken in.
     pub(crate) fn finish(mut self) -> Timeline {
         let stops = { self.entries.iter() }.filter(|entry| entry.what.is_stop());
         let stops = u32::try_from(stops.count()).unwrap_or(u32::MAX);
@@ -492,12 +488,10 @@ fn came_of_it(task: &Task) -> Said {
     }
 }
 
-/// Whether `task` waits because the changes that it needs conflict.
 fn waits_for_conflict(task: &Task) -> bool {
     { task.turn.as_ref() }.is_some_and(|turn| turn.conflict.is_some())
 }
 
-/// Whether there was a gate, and each one passed.
 fn all_passed(results: &[CheckResult]) -> bool {
     !results.is_empty() && { results.iter() }.all(|it| it.outcome == CheckOutcome::Passed)
 }
@@ -516,7 +510,6 @@ fn failed_gates(results: &[CheckResult]) -> Option<String> {
     }))
 }
 
-/// `parts` with a comma between them, or `None` if there are none.
 fn joined(parts: impl Iterator<Item = String>) -> Option<String> {
     let parts: Vec<_> = parts.collect();
     (!parts.is_empty()).then(|| parts.join(", "))

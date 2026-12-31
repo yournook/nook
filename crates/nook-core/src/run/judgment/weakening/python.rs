@@ -109,12 +109,11 @@ fn moved_up(content: &str) -> Vec<String> {
     moved.collect()
 }
 
-/// What puts the line `text` before the first line, with the same indent.
+/// With the same indent.
 fn above(text: &'static str) -> impl Fn(&str) -> String {
     move |line| format!("{}{text}\n{line}", &line[..indent(line)])
 }
 
-/// What makes the line `text` the first one in the block that the line begins.
 fn first(text: &'static str) -> impl Fn(&str) -> String {
     move |line| format!("{line}{}    {text}\n", &line[..indent(line)])
 }
@@ -123,7 +122,6 @@ fn below(text: &'static str) -> impl Fn(&str) -> String {
     move |line| format!("{line}{text}\n")
 }
 
-/// What puts `text` in the place of the line, after its indent.
 fn instead(text: &'static str) -> impl Fn(&str) -> String {
     move |line| format!("{}{text}\n", &line[..indent(line)])
 }
@@ -420,7 +418,6 @@ fn every_way_to_weaken_a_test_of_unittest_gives_a_signal() {
     check(UNITTEST, [7, 4, 8, 2], weaker, harmless);
 }
 
-/// The details of the signals for `test_a.py` with `before` and then `after`.
 fn details(before: &str, after: &str) -> Vec<String> {
     let signals = found(&[("test_a.py", before, after)]);
     signals.into_iter().map(|signal| signal.detail).collect()

@@ -18,7 +18,6 @@ use crate::reader::Source;
 /// columns has 52 for it.
 const NARROW: usize = 52;
 
-/// The heading and its item, if the task has stopped.
 pub(super) fn section(stops: u32) -> Option<Section> {
     let times = match stops {
         0 => return None,
@@ -31,21 +30,17 @@ pub(super) fn section(stops: u32) -> Option<Section> {
     Some(super::section(&title, Tone::Busy, vec![item]))
 }
 
-/// What was read last.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(super) struct History {
     timeline: Timeline,
-    /// Why it could not be read again since.
     failure: Option<String>,
     /// Whether its text was made for a narrow place, and on which day, unless there is a newer
     /// history.
     made_for: Option<(bool, Option<String>)>,
-    /// The entry of each line of its text.
     entries: Vec<usize>,
 }
 
-/// What a line looks like.
 fn kind(part: Part) -> LineKind {
     match part {
         Part::Heading | Part::Told => LineKind::Quiet,

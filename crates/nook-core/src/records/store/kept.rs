@@ -31,7 +31,6 @@ impl Kept {
         }
     }
 
-    /// Forgets that the user stops the run. If the daemon does as well, that stays, whoever was first.
     pub(crate) fn forget_stop_of_user(&mut self) {
         let both = [self.stopped.take(), self.stopped_too.take()];
         self.stopped = { both.into_iter().flatten() }.find(|by| *by != StopOf::User);
@@ -42,8 +41,6 @@ impl Kept {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum StopOf {
-    /// The user stopped the task, or its project with the tasks that run.
     User,
-    /// The daemon stops in order, and everything that runs with it.
     Daemon,
 }

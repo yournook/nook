@@ -13,7 +13,6 @@ use crate::records::issue::report::IssueReport;
 use crate::records::task::TaskId;
 
 impl EventStore {
-    /// Keeps `report` as what was written to the issue of the task `id`.
     pub(crate) fn save_issue_report(
         &mut self,
         id: TaskId,

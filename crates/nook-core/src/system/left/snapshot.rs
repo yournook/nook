@@ -11,18 +11,13 @@ use super::stop::{Owner, Running};
 #[cfg(target_os = "linux")]
 use super::stop::{running, working_dirs};
 
-/// The processes that ran when it was taken. A signal needs a new look, because the ID of a
-/// process can be that of another one by then.
+/// A signal needs a new look, because the ID of a process can be that of another one by then.
 pub(crate) struct Snapshot {
     running: Vec<Running>,
-    /// Where they work, as far as the system says it.
     dirs: HashMap<u32, PathBuf>,
 }
 
 impl Snapshot {
-    /// # Errors
-    ///
-    /// Fails if the processes cannot be listed.
     pub(crate) async fn take() -> io::Result<Self> {
         let mut running = running().await?;
         forget_environments_of_no_task(&mut running);
@@ -34,7 +29,7 @@ impl Snapshot {
         Ok(Self { running, dirs })
     }
 
-    /// Whether a process belongs to `owner`, wherever it works.
+    /// Wherever it works.
     pub(crate) fn has_any_of(&self, owner: &Owner) -> bool {
         self.running.iter().any(|running| owner.owns(running))
     }

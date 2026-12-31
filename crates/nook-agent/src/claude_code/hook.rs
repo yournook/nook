@@ -25,7 +25,6 @@ pub(super) const SETTINGS: WithValue = WithValue {
     long: "--settings",
 };
 
-/// The name of the file with the settings of the run.
 pub(super) const FILE: &str = "settings.json";
 
 /// How many seconds Claude Code waits for `nook hook`, which gives up earlier by itself.
@@ -88,7 +87,6 @@ pub(super) fn read_settings(own: &str, worktree: &Path) -> Result<Map<String, Va
         .map_err(|error| format!("the settings {name} are not a JSON object: {error}"))
 }
 
-/// Adds the hooks to those that `settings` has already.
 fn add_hooks(settings: &mut Map<String, Value>, context: &StartContext<'_>) -> Result<(), String> {
     let nook = context.nook;
     let report = json!({
@@ -116,7 +114,6 @@ fn add_hooks(settings: &mut Map<String, Value>, context: &StartContext<'_>) -> R
     Ok(())
 }
 
-/// What Claude Code sends to a hook, as far as Nook needs it.
 #[derive(Debug, Deserialize)]
 struct Input {
     session_id: Option<String>,
@@ -142,7 +139,6 @@ struct Call {
     tool_use_id: Option<String>,
 }
 
-/// A call that is over.
 #[derive(Debug, Deserialize)]
 struct Ended {
     #[serde(rename = "tool_use_id")]
@@ -172,7 +168,6 @@ fn read(input: &[u8]) -> Result<Message, String> {
     })
 }
 
-/// The operation that `input` is about, in the common form.
 fn operation(input: Call) -> Result<Operation, String> {
     let tool = input.tool_name;
     let text = |field: &str| text_of(&input.tool_input, field, &ClaudeCode, &tool);

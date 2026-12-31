@@ -121,8 +121,6 @@ pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
     }
 }
 
-/// Renames the project of the current directory and prints the old and the
-/// new name.
 fn rename(daemon: &Address, name: DisplayName) -> anyhow::Result<()> {
     let (mut connection, old) = named_or_current(daemon, None)?;
     let request = Request::RenameProject {
@@ -157,7 +155,6 @@ fn named_or_current(
     Ok((connection, project))
 }
 
-/// Stops the project called `name`, or the one of the current directory.
 fn stop(
     daemon: &Address,
     name: Option<String>,
@@ -185,7 +182,6 @@ fn stop(
     Ok(())
 }
 
-/// Starts the project called `name`, or the one of the current directory.
 fn start(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
     let (mut connection, project) = named_or_current(daemon, name)?;
     let request = Request::StartProject {
@@ -202,8 +198,7 @@ fn start(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Removes the project called `name`, or the one of the current directory, and
-/// says how to get it back.
+/// Says how to get the project back.
 fn remove(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
     let (mut connection, project) = named_or_current(daemon, name)?;
     let request = Request::RemoveProject {
@@ -226,8 +221,6 @@ fn remove(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Moves the project called `name`, or the one of the current directory, into a group or out
-/// of its group.
 fn move_to(daemon: &Address, name: Option<String>, to: ToGroup) -> anyhow::Result<()> {
     let (mut connection, project) = named_or_current(daemon, name)?;
     let request = Request::ArrangeProject {
@@ -253,8 +246,6 @@ fn move_to(daemon: &Address, name: Option<String>, to: ToGroup) -> anyhow::Resul
     Ok(())
 }
 
-/// Re-points the project called `name` to the repository of the current
-/// directory and prints the old and the new Git directory.
 fn relocate(name: &str) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let dir = std::env::current_dir().context("could not find the current directory")?;

@@ -38,7 +38,6 @@ pub(crate) struct Wanted {
     pub(crate) task: TaskId,
     /// Another number than before if the results have to be read again.
     pub(crate) revision: u64,
-    /// Another number than before if `source` has to be read from its beginning.
     pub(crate) reading: u64,
     pub(crate) source: Option<Source>,
     /// Whether `source` is a log that still grows.
@@ -47,7 +46,6 @@ pub(crate) struct Wanted {
     pub(crate) counts: Option<u32>,
 }
 
-/// Where a text comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Source {
     /// What a task changed in one file, between these two commits.
@@ -72,7 +70,6 @@ pub(crate) enum Source {
     History,
 }
 
-/// What was read.
 #[derive(Debug)]
 pub(crate) enum Read {
     Results {
@@ -120,9 +117,7 @@ pub(crate) struct Reading {
     pub(crate) task: TaskId,
     /// Another number when they have to be read again.
     pub(crate) revision: u64,
-    /// What was read last, if anything was.
     pub(crate) results: Option<Results>,
-    /// Why the results could not be read the last time.
     pub(crate) failure: Option<String>,
     /// Whether the last event of the task is in what was read last.
     is_current: bool,
@@ -143,7 +138,6 @@ impl Reading {
         }
     }
 
-    /// Whether an answer is still to come.
     pub(crate) fn is_asked(&self) -> bool {
         self.answered != Some(self.revision)
     }
@@ -184,7 +178,6 @@ impl Reading {
 /// The gate that runs, if it is known when it began.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RunningGate {
-    /// The step of its log.
     pub(crate) step: String,
     pub(crate) name: String,
     pub(crate) since: SystemTime,
@@ -203,7 +196,6 @@ impl RunningGate {
     }
 }
 
-/// The next bytes of a text.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Piece {
     /// Whether the text begins again, because its file was replaced.
@@ -415,9 +407,7 @@ fn is_due(at: &Instant) -> bool {
 
 struct Reader<'a> {
     access: &'a Access,
-    /// Where it looks whether a text is still wanted.
     orders: Option<&'a Orders<'a>>,
-    /// The connection of the last request, which the next one uses too.
     connection: Option<Connection>,
     /// The details that were read last, of which project and task, and for which revision.
     /// They stay for that revision, because a dialog takes what has the same one for what the

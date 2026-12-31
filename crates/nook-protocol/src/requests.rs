@@ -11,23 +11,18 @@ use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 
-/// One part of what a task was asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AskedPart {
-    /// The text.
     pub text: String,
-    /// Who wrote it.
     pub by: AskedBy,
     /// The run that it was written for, counted from 1. `None` if that run is still to come,
     /// because the text was added for the next automatic retry.
     pub run: Option<u32>,
 }
 
-/// Who wrote a part of what a task was asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AskedBy {
-    /// The user.
     User,
     /// Whoever wrote the issue on GitHub that the task was made from.
     Issue,
@@ -61,7 +56,6 @@ pub struct Requests {
 }
 
 impl Requests {
-    /// The requests of a task that was created with the prompt `first`.
     #[must_use]
     pub fn new(first: Option<String>) -> Self {
         Self {
@@ -70,7 +64,6 @@ impl Requests {
         }
     }
 
-    /// The requests in `parts`, which are everything that a task was asked, in order.
     #[must_use]
     pub fn of(parts: &[AskedPart]) -> Self {
         // A task that began without a prompt has only later ones.
@@ -98,7 +91,6 @@ impl Requests {
         self.first.as_deref() != Some(prompt) && self.later.last().is_none_or(|last| last != prompt)
     }
 
-    /// What the user asked for when they created the task.
     #[must_use]
     pub fn first(&self) -> Option<&str> {
         self.first.as_deref()
@@ -139,7 +131,6 @@ impl Requests {
     }
 }
 
-/// The last part of a text for an agent: `now` with its heading.
 #[must_use]
 pub fn asked_now(now: &str) -> String {
     format!("\n## What the user asks for now\n\n{}", now.trim_end())

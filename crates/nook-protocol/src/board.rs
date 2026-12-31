@@ -3,7 +3,6 @@
 use crate::subscription::LiveTasks;
 use crate::task::{Task, TaskId, TaskState};
 
-/// The four groups of tasks that the board shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Group {
     Queued,
@@ -144,7 +143,6 @@ impl<K: Copy + PartialEq> Board<K> {
         self.columns.iter().all(Vec::is_empty)
     }
 
-    /// The group of a task and its place in the group.
     #[must_use]
     pub fn position(&self, id: K) -> Option<(Group, usize)> {
         Group::COLUMNS.into_iter().find_map(|group| {

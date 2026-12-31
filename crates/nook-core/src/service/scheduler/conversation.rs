@@ -27,15 +27,6 @@ impl Scheduler {
     /// worktree was prepared with.
     ///
     /// A refusal changes nothing.
-    ///
-    /// # Errors
-    ///
-    /// Fails once the scheduler is closed, if there is no such project or task, if the
-    /// task has not stopped or is closed, if its worktree was never ready, if the agent
-    /// cannot run interactively or would not get the reasons, if the worktree or the
-    /// branch is not as [`retry`](Self::retry) needs it, and as
-    /// [`config::load`](crate::records::config::load),
-    /// [`Config::agent`](crate::records::config::Config::agent), and the event store do.
     pub async fn start_conversation(
         &self,
         project: ProjectName,

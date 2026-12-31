@@ -46,7 +46,6 @@ pub(crate) static TSX: Language = language(
 /// that are also used alone, such as `t.test`, `ctx.expect`, and `chai.expect`.
 const CONTEXTS: &[&str] = &["t", "ctx", "context", "testInfo", "chai"];
 
-/// The functions whose result has the methods that compare.
 const COMPARED: &[&str] = &["expect", "expectAsync", "expectTypeOf"];
 
 /// The properties with which Chai and its plugins check something without a call.
@@ -125,18 +124,15 @@ fn role<'t>(place: &Place<'_, 't>) -> Role<'t> {
     }
 }
 
-/// The names in what a call calls.
 #[derive(Debug, Default)]
 struct Chain<'t, 's> {
     /// Such as `test`, `only`, and `each` in `test.only.each(rows)("adds", f)`. The first one
     /// is empty if it is no name, such as in `[1].map(f)`.
     words: Vec<&'s str>,
-    /// Those that are called before the last call, with what they get.
     given: Vec<(&'s str, Node<'t>)>,
 }
 
 impl<'t, 's> Chain<'t, 's> {
-    /// The one that ends in `node`.
     fn of(node: Node<'t>, source: &'s str) -> Self {
         let mut chain = Self::default();
         let mut next = Some(node);
@@ -173,7 +169,6 @@ impl<'t, 's> Chain<'t, 's> {
         chain
     }
 
-    /// The one of the function that `call` calls.
     fn called(call: Node<'t>, source: &'s str) -> Self {
         let function = call.child_by_field_name("function");
         function.map_or_else(Self::default, |function| Self::of(function, source))
@@ -219,7 +214,6 @@ fn is_text(node: Node<'_>) -> bool {
     matches!(node.kind(), "string" | "template_string")
 }
 
-/// What `call` gets.
 fn arguments(call: Node<'_>) -> Vec<Node<'_>> {
     let arguments = call.child_by_field_name("arguments");
     arguments.map_or_else(Vec::new, items)

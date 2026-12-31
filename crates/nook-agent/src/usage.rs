@@ -12,23 +12,20 @@ pub(crate) const NEAR: u32 = 80;
 /// What an agent told. Its texts have no control characters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Report {
-    /// The limits of the plan, in the order of the agent.
+    /// In the order of the agent.
     pub limits: Vec<Limit>,
     /// Whether credits pay for what goes over the limits, or `None` if the plan has no
     /// credits.
     pub credits: Option<bool>,
 }
 
-/// One limit of the plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Limit {
-    /// Which one it is.
     pub kind: LimitKind,
     /// What it is called, such as `week (Fable)`.
     pub name: String,
-    /// The share that is used.
     pub percent: u32,
-    /// When it starts again from 0, if that is known.
+    /// If that is known, when the share starts again from 0.
     #[serde(rename = "resets_at_ms", with = "maybe_unix_millis")]
     pub resets_at: Option<SystemTime>,
     /// Whether it is the one to show if there is room for only one.
@@ -64,20 +61,16 @@ pub(crate) fn whole_percent(share: f64) -> Option<u32> {
 pub struct ReachedLimit {
     /// Which kind of agent stopped. Agents of another kind have another plan and can go on.
     pub agent: Kind,
-    /// Which one it is.
     pub kind: LimitKind,
     /// From when on an agent can work again, or `None` if the agent did not say it.
     #[serde(rename = "ends_at_ms", with = "maybe_unix_millis")]
     pub ends_at: Option<SystemTime>,
 }
 
-/// The limits that Nook tells apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LimitKind {
-    /// That of 5 hours.
     FiveHours,
-    /// That of a week, for all models.
     Week,
     /// Any other, also one that Nook does not know.
     Other,

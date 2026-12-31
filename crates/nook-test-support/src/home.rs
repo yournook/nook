@@ -9,10 +9,8 @@ use tempfile::{NamedTempFile, TempDir};
 
 use crate::git::isolate_git;
 
-/// How the names of the homes begin.
 const PREFIX: &str = "nk";
 
-/// The directory that the homes are in.
 fn parent() -> PathBuf {
     std::env::var_os("NOOK_TEST_TMP").map_or_else(|| "/tmp".into(), PathBuf::from)
 }
@@ -39,10 +37,6 @@ impl TempHome {
     /// Creates a directory under `/tmp`, or under the directory that the variable
     /// `NOOK_TEST_TMP` names. `scripts/mutants.py` sets it, to find and delete what
     /// the tests that it killed have left.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the directory cannot be created.
     #[must_use]
     pub fn new() -> Self {
         let dir = tempfile::Builder::new()
@@ -79,11 +73,6 @@ impl TempHome {
     /// The project shows its key as its display name. Create `repo` first, and
     /// call this once per project, without running `nook init` for the same
     /// repository.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the repository has no `.git` directory, or if the registry
-    /// cannot be written.
     pub fn register_project(&self, name: &str, repo: &Path) {
         let git_dir = repo
             .join(".git")
@@ -140,10 +129,6 @@ impl TempHome {
 
     /// Says to a daemon of [`TempHome::command`] how many bytes the disk has free and whether
     /// memory is short (`NOOK_ROOM_FILE`). Until then, there is room.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it cannot be written.
     pub fn set_room(&self, free: u64, is_memory_short: bool) {
         let memory = if is_memory_short { "short" } else { "enough" };
         // A daemon never reads half of it.
@@ -160,10 +145,6 @@ impl TempHome {
 
     /// Starts `<nook> daemon run` on this home, without waiting until it is ready. Whoever
     /// waits for something of it calls [`TempHome::assert_daemon_runs`] meanwhile.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it cannot be started.
     pub fn start_daemon(&self, nook: impl AsRef<OsStr>) -> Child {
         let stderr = File::create(self.daemon_stderr()).expect("the file should be created");
         self.command(nook)
@@ -177,10 +158,6 @@ impl TempHome {
 
     /// Fails if `daemon`, the last one that [`TempHome::start_daemon`] started, has exited,
     /// and says what it printed to its standard error.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it has exited.
     #[track_caller]
     pub fn assert_daemon_runs(&self, daemon: &mut Child) {
         let status = daemon.try_wait().expect("the daemon should be waited for");

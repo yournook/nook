@@ -10,29 +10,21 @@ use crate::pull_request::Problem;
 /// Why a task does not go on without a person.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Need<'a> {
-    /// A task that it waits for was dropped or cleaned.
     StuckBehind,
-    /// The changes that it is to start with conflict.
     StartConflict,
     /// An issue that blocks its own was closed as not planned.
     NotPlanned,
     /// Its agent waits for the user in a conversation.
     Answer,
-    /// It needs review.
     Review,
-    /// A person rejected it.
     Rejected,
     /// The conversation could not go on: it was gone, or a variable stood in the way.
     ConversationGone,
-    /// A check failed.
     CheckFailed,
-    /// Its agent stopped at a limit of its plan.
     LimitReached,
     /// Something other than a check went wrong.
     Error,
-    /// An earlier task that it is built on has other changes now.
     EarlierChanged,
-    /// Those changes conflict with its own.
     UpdateConflict,
     /// Nook could not bring in what an earlier task became with its merge.
     UpdateFailed,
@@ -55,7 +47,6 @@ pub enum NotClosed {
 }
 
 impl NotClosed {
-    /// What is in the way, if a person has to know.
     #[must_use]
     pub fn why(&self) -> Option<&str> {
         match self {
@@ -92,7 +83,6 @@ impl From<TaskNotClosed> for NotClosed {
 }
 
 impl Task {
-    /// Whether the task does not go on without a person.
     #[must_use]
     pub fn needs_person(&self) -> bool {
         !self.needs_from_person().is_empty()

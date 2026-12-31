@@ -25,7 +25,6 @@ use ratatui::layout::Rect;
 /// The fewest columns that the issue leaves to the title in a row of the list.
 const TITLE_BESIDE_ISSUE: usize = 8;
 
-/// A row of the list.
 enum Row {
     Heading(Group, usize),
     Task(Card),

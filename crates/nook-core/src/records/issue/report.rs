@@ -28,13 +28,10 @@ use crate::repository::github::{
     Failure, GitHub, Part, nullable, parse_url, query_value, unreadable,
 };
 
-/// A label that Nook sets on the issue of a task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Label {
-    /// The task runs.
     Running,
-    /// The task waits for a person.
     NeedsReview,
 }
 
@@ -47,11 +44,9 @@ impl Label {
     }
 }
 
-/// What the issue of a task is to say.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Change {
     text: String,
-    /// The label for the state of the task.
     pub(crate) label: Option<Label>,
     /// The labels that the issue is to have, for this task or for another one.
     pub(crate) labels_of_issue: BTreeSet<Label>,
@@ -135,7 +130,6 @@ fn needs_of(task: &Task, signals: &[SignalKind]) -> Vec<&'static str> {
     words
 }
 
-/// What a need means in words that name nothing of the change.
 fn needs_care(need: &Need<'_>) -> &'static str {
     match need {
         Need::StuckBehind => "a task that it needs was given up",
@@ -163,7 +157,6 @@ fn needs_care(need: &Need<'_>) -> &'static str {
     }
 }
 
-/// What a signal means in words that name nothing of the change.
 fn needs_look(signal: SignalKind) -> &'static str {
     match signal {
         SignalKind::NothingChanged => "nothing changed",
@@ -218,7 +211,6 @@ struct Comment {
 }
 
 impl IssueReport {
-    /// For the task `id`, about which nothing was written yet.
     pub(crate) fn new(id: TaskId) -> Self {
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let now = now.unwrap_or_default().as_nanos();
@@ -257,7 +249,6 @@ impl IssueReport {
         self.labels.get_mut(&label).is_some_and(std::mem::take)
     }
 
-    /// The label that is still to be set.
     fn missing(&self, change: &Change) -> Option<Label> {
         let is_set = |label: &Label| self.labels.get(label) == Some(&true);
         change.label.filter(|label| !is_set(label))
@@ -420,13 +411,9 @@ impl IssueReport {
     }
 }
 
-/// What GitHub has of the comment with a marker.
 enum Found {
-    /// The issue was deleted, or moved to another repository.
     NoIssue,
-    /// The issue has no such comment.
     Nothing,
-    /// This comment, with the text that it has now.
     Comment(Comment),
 }
 
@@ -492,7 +479,6 @@ impl GitHub<'_> {
         }
     }
 
-    /// Writes a comment on the issue `number`, and returns its ID.
     fn add_comment(&self, number: u64, body: &str) -> Result<u64, Error> {
         let path = format!("issues/{number}/comments");
         let added: Added = self.send("POST", &path, &json!({ "body": body }))?;

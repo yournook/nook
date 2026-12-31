@@ -121,7 +121,6 @@ fn change(connection: &mut Connection, request: &Request) -> anyhow::Result<Chan
     }
 }
 
-/// What a person reads for the projects of `group`.
 fn names(connection: &mut Connection, group: &ProjectGroup) -> anyhow::Result<String> {
     let list = connection.projects(None)?;
     Ok(labels(&list.projects, &group.projects))

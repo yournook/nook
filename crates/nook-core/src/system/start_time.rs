@@ -1,13 +1,13 @@
 //! How the time of a daemon's start is shared out.
 //!
-//! A client waits [`START_TIMEOUT`] for the first answer of a daemon that it started. Before that
-//! answer, the daemon waits for the login shell of the user, for the system to say what runs, and for
-//! the processes of an earlier daemon to end. Each of them can hang. So there is one end for all of
-//! them, set when the daemon starts, and whoever waits gets a share of what is left until then.
+//! A client waits [`START_TIMEOUT`] for the first answer of a daemon that it started. Before that,
+//! the daemon waits for the login shell of the user, for the system to say what runs, and for the
+//! processes of an earlier daemon to end. Each can hang, so they share one end, set when the daemon
+//! starts.
 //!
-//! What the daemon does itself, such as reading its databases and running Git, has no limit. It would
-//! be wrong to leave it half done. It usually takes some milliseconds, for which there is [`ROOM`]. If
-//! it takes longer, the client says that the daemon is still starting.
+//! What the daemon does itself, such as reading its databases and running Git, has no limit, as it
+//! would be wrong to leave it half done. There is [`ROOM`] for it, and if it takes longer, the
+//! client says that the daemon is still starting.
 
 use std::time::Duration;
 
@@ -22,17 +22,16 @@ const ROOM: Duration = Duration::from_secs(2);
 /// slow disk must not be why the processes of an earlier daemon go on.
 const LEAST: Duration = Duration::from_secs(2);
 
-/// Until when a daemon that starts may wait for others.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct StartTime {
     end: Instant,
 }
 
-/// Until when each part of stopping the processes of an earlier daemon may take. None can use up the
-/// time of the next one.
+/// Until when each part of stopping the processes of an earlier daemon may take, so that none can
+/// use up the time of the next one.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ToStop {
-    /// Finding out which of them are still those of the earlier daemon.
+    // Finding out which of them are still those of the earlier daemon.
     pub(crate) ask: Instant,
     /// Letting them end by themselves. What still runs then is killed.
     pub(crate) kill: Instant,
@@ -41,7 +40,6 @@ pub(crate) struct ToStop {
 }
 
 impl StartTime {
-    /// That of a daemon that starts now.
     pub(crate) fn begin() -> Self {
         Self {
             end: Instant::now() + START_TIMEOUT.saturating_sub(ROOM),
@@ -54,7 +52,6 @@ impl StartTime {
         end.saturating_sub(wait)
     }
 
-    /// Shares out what is left.
     pub(crate) fn to_stop(self) -> ToStop {
         let now = Instant::now();
         let end = self.end.max(now + LEAST);

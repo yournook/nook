@@ -1,54 +1,46 @@
 //! Running the checks of a task and deciding whether it passed.
 //!
-//! The checks run one after another in the task's worktree, each as the leader
-//! of its own process group. First come those with [`OnFail::Fail`], in the order
-//! of the settings. All of them run even if one fails, and the task is then
-//! Failed. Only their exit codes and timeouts decide that, never what the agent
-//! said.
+//! The checks run one after another in the task's worktree, each as the leader of its own process
+//! group. First come those with [`OnFail::Fail`], in the order of the settings. All of them run
+//! even if one fails, and the task is then Failed. Only their exit codes and timeouts decide that,
+//! never what the agent said.
 //!
-//! If all of them passed, those with [`OnFail::Review`] run in the same way. One
-//! that does not pass is a signal. The signals decide whether the task is Passed
-//! or needs review.
+//! If all of them passed, those with [`OnFail::Review`] run in the same way. One that does not pass
+//! is a signal. The signals decide whether the task is Passed or needs review.
 //!
-//! However a check ends, its whole process group is stopped before the next
-//! one starts, so that a process it left behind cannot affect another check.
-//! Before each check, the worktree must still hold the commit to verify. An
-//! earlier check may have changed it, and the result would then belong to
-//! something that no commit has. The settings that decide what Git says about the
+//! However a check ends, its whole process group is stopped before the next one starts, so that a
+//! process it left behind cannot affect another check. Before each check, the worktree must still
+//! hold the commit to verify. An earlier check may have changed it, and the result would then
+//! belong to something that no commit has. The settings that decide what Git says about the
 //! worktree must be the ones from before the agent, too.
 //!
-//! A run can be a recheck, which runs the checks again on the commit that an
-//! earlier run verified. A check whose result then differs from an earlier one
-//! on the same code is a signal, so that running checks until they pass does not
-//! hide a flaky test.
+//! A run can be a recheck, which runs the checks again on the commit that an earlier run verified.
+//! A check whose result then differs from an earlier one on the same code is a signal, so that
+//! running checks until they pass does not hide a flaky test.
 //!
-//! A check that passes although it ran no test is a signal too. What it printed says so, and that is
-//! read when it ends and recorded with its result.
+//! A check that passes although it ran no test is a signal too. What it printed says so, and that
+//! is read when it ends and recorded with its result.
 //!
-//! A recheck can give the checks that ran out of time more time. Then only those
-//! run, and each other check keeps the result that it had in the run before, if it
-//! ran there with the same command on the same commit and environment. A check
-//! whose last result on the same code timed out gets the directory of that run in
-//! `NOOK_STOPPED_CHECK_DIR`, so that it can go on from where it stopped. If the check
-//! finished after that and the daemon stopped later in the same run, it still gets it.
+//! A recheck can give the checks that ran out of time more time. Then only those run, and each
+//! other check keeps the result that it had in the run before, if it ran there with the same
+//! command on the same commit and environment. A check whose last result on the same code timed out
+//! gets the directory of that run in `NOOK_STOPPED_CHECK_DIR`, so that it can go on from where it
+//! stopped. If the check finished after that and the daemon stopped later in the same run, it still
+//! gets it.
 //!
-//! A check whose gate is exclusive first waits until no other one of any project
-//! runs, see [`crate::system::exclusive`]. Its timeout counts from its start. If the task is
-//! stopped or the daemon stops while it waits, it never starts, and the task ends as
-//! if the check had been running.
+//! A check whose gate is exclusive first waits until no other one of any project runs, see
+//! [`crate::system::exclusive`]. Its timeout counts from its start. If the task is stopped or the
+//! daemon stops while it waits, it never starts, and the task ends as if the check had been
+//! running.
 //!
 //! While memory is short, the next check of any kind waits in the same way, unless nothing else of
-//! Nook works, see [`crate::system::room`].
+//! nook works, see [`crate::system::room`]. While the project is [stopped](crate::records::stop),
+//! no check starts either, and the next one waits for the start, without a turn.
 //!
-//! While the project is [stopped](crate::records::stop), no check starts. The next one waits for
-//! the start in the same way, without a turn.
-//!
-//! The names of all checks are recorded before the first one, from the configuration
-//! of the run, so that a client can show which ones are still to come. Each check is
-//! recorded as started just before it runs, so that a client can show which one
-//! runs. Each result is recorded with what it ran against:
-//! the commit, the commit that the configuration was read from, and the hash of
-//! the environment.
+//! The names of all checks are recorded before the first one, from the configuration of the run,
+//! and each check is recorded as started just before it runs, so that a client can show which ones
+//! are still to come and which one runs. Each result is recorded with what it ran against: the
+//! commit, the commit that the configuration was read from, and the hash of the environment.
 
 use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
@@ -93,70 +85,63 @@ pub(crate) mod event;
 mod test_output;
 pub(crate) mod with_daemon;
 
-/// One run of the checks of a task.
 #[derive(Debug, Clone, Copy)]
 pub struct CheckRun<'a> {
-    /// The task, which must be Verifying.
+    /// Must be Verifying.
     pub task: &'a Task,
-    /// The project of the task.
     pub project: &'a ProjectName,
-    /// The configuration of the run. Its gates are the checks to run. Its
-    /// `worktree` is the one that the worktree was prepared with, which a
-    /// recheck takes from the events and not from the files.
+    /// The configuration of the run. Its gates are the checks to run. Its `worktree` is the one
+    /// that the worktree was prepared with, which a recheck takes from the events and not from the
+    /// files.
     pub config: &'a LoadedConfig,
     /// What was recorded when the worktree was prepared.
     pub prepared: Option<&'a WorktreePrepared>,
-    /// The commit to verify, which the worktree has checked out.
+    /// The worktree has it checked out.
     pub commit: &'a str,
-    /// Git in the worktree, opened before the agent started, or for a recheck
-    /// opened by [`TaskGit::reopen`].
+    /// Git in the worktree, opened before the agent started, or for a recheck opened by
+    /// [`TaskGit::reopen`].
     pub git: &'a Arc<TaskGit>,
-    /// The Git settings from before the agent started, or for a recheck from before the
-    /// first check.
+    /// The Git settings from before the agent started, or for a recheck from before the first
+    /// check.
     pub settings: &'a Arc<GitSettings>,
-    /// The environment of the project, with its `[env]` applied.
+    /// With the project's `[env]` applied.
     pub environment: &'a Environment,
-    /// The log directory of this run, from
-    /// [`task_log::run_dir`] applied to
+    /// The log directory of this run, from [`task_log::run_dir`] applied to
     /// [`NookDir::task_logs`](crate::system::paths::NookDir::task_logs).
     pub logs: &'a Path,
-    /// The file with the diff of the task, which every check gets as
-    /// `NOOK_DIFF`. [`commit::run`](crate::run::commit::run) wrote it.
+    /// The diff of the task, which every check gets as `NOOK_DIFF`.
+    /// [`commit::run`](crate::run::commit::run) wrote it.
     pub diff: &'a Path,
-    /// What the task changed, in which the signals are looked for.
     pub changes: &'a DiffSummary,
     /// The checks that ended before these ones start.
     pub earlier: EarlierChecks<'a>,
-    /// The log directory of the task, which holds those of all runs.
+    /// Holds those of all runs.
     pub task_logs: &'a Path,
-    /// The run before, if this one goes on with more time for the checks that did not
-    /// finish in it. The checks that finished keep their results then.
+    /// The run before, if this one goes on with more time for the checks that did not finish in it.
+    /// The checks that finished keep their results then.
     pub goes_on_from: Option<u32>,
-    /// Where the exclusive checks of the daemon wait for their turn.
     pub line: &'a Line,
 }
 
 /// What a run does with a gate.
 #[derive(Debug)]
 enum Plan<'a> {
-    /// It takes over this result of the run before, because the check finished there on
-    /// the same code.
+    /// It takes over this result of the run before, because the check finished there on the same
+    /// code.
     Keep(&'a CheckReport),
-    /// It runs the check. `stopped` is the directory of the files that the same check left
-    /// on the same code when it was stopped at its limit, if it can go on from them.
+    /// It runs the check. `stopped` is the directory of the files that the same check left on the
+    /// same code when it was stopped at its limit, if it can go on from them.
     Run { stopped: Option<PathBuf> },
 }
 
 impl<'a> CheckRun<'a> {
-    /// What this run does with `gate`. An earlier check is the same one if it ran the
-    /// same command on the same commit and in the same environment. Of the results that
-    /// count, only the last one matters: it can be kept, and if the check finished with it,
-    /// nothing from before it is left to go on from.
+    /// An earlier check is the same one if it ran the same command on the same commit and in the
+    /// same environment. Of the results that count, only the last one matters: it can be kept, and
+    /// if the check finished with it, nothing from before it is left to go on from.
     ///
-    /// The result of an interrupted check is never kept. The files are those of the last
-    /// check that timed out and still has them, whatever the interrupted ones after it
-    /// did: they passed or failed, but the check has to run again, and its limit can be
-    /// enough only for the rest.
+    /// The result of an interrupted check is never kept. The files are those of the last check that
+    /// timed out and still has them, whatever the interrupted ones after it did: they passed or
+    /// failed, but the check has to run again, and its limit can be enough only for the rest.
     fn plan(&self, gate: &config::Gate) -> Plan<'a> {
         let env_hash = self.environment.hash().to_string();
         let same = |earlier: &CheckReport| {
@@ -186,41 +171,32 @@ impl<'a> CheckRun<'a> {
     }
 }
 
-/// Runs every check of a Verifying task and returns the task, which is then
-/// Needs review, Passed, Failed, or Error.
+/// Runs every check of a Verifying task and returns the task, which is then Needs review, Passed,
+/// Failed, or Error.
 ///
-/// Each command runs with `/bin/sh -c` in the worktree, with its standard input
-/// closed. A check passes if it exits with code 0. It fails if it exits in any
-/// other way or runs longer than its timeout. The task is Failed if a check with
-/// [`OnFail::Fail`] did not pass, and those with [`OnFail::Review`] then do not
-/// run. Otherwise it is Needs review if there is a signal, and Passed if there
-/// is none.
+/// Each command runs with `/bin/sh -c` in the worktree, with its standard input closed. A check
+/// passes if it exits with code 0. It fails if it exits in any other way or runs longer than its
+/// timeout.
 ///
-/// The output of the first check goes to `check-1.stdout` and `check-1.stderr`
-/// in the log directory, that of the second to `check-2.stdout` and
-/// `check-2.stderr`, and so on. The files are numbered because the name of a
-/// check can hold characters that a file name cannot. The recorded results of
-/// the task are in the same order. Each check also gets an empty directory there
-/// as `NOOK_CHECK_DIR`, so that the files it writes do not change the worktree.
+/// The output of the first check goes to `check-1.stdout` and `check-1.stderr` in the log
+/// directory, that of the second to `check-2.stdout` and `check-2.stderr`, and so on. The files are
+/// numbered because the name of a check can hold characters that a file name cannot. The recorded
+/// results of the task are in the same order. Each check also gets an empty directory there as
+/// `NOOK_CHECK_DIR`, so that the files it writes do not change the worktree.
 ///
-/// The task moves to Error, and the remaining checks do not run, if the worktree
-/// does not match the commit or a Git setting changed when a check is about to start, a log of the check
-/// cannot be opened, its directory cannot be created, the check cannot be started,
-/// its process group cannot be stopped, its result cannot be recorded, or the
-/// supervisor shuts down or `cancel` completes while it runs or waits for its turn.
+/// The task moves to Error, and the remaining checks do not run, if the worktree does not match the
+/// commit or a Git setting changed when a check is about to start, a log of the check cannot be
+/// opened, its directory cannot be created, the check cannot be started, its process group cannot
+/// be stopped, its result cannot be recorded, or the supervisor shuts down or `cancel` completes
+/// while it runs or waits for its turn.
 ///
-/// The tests of the changed files are read from Git after that. The task
-/// moves to Error too if Git cannot list the changes.
+/// The tests of the changed files are read from Git after that. The task moves to Error too if Git
+/// cannot list the changes.
 ///
-/// The checks run code that the agent wrote, so `changed_refs` is awaited after
-/// the last one. A changed setting among what it returns moves the task to Error,
-/// and a changed ref is a signal.
+/// The checks run code that the agent wrote, so `changed_refs` is awaited after the last one. A
+/// changed setting among what it returns moves the task to Error, and a changed ref is a signal.
 ///
-/// # Errors
-///
-/// Fails as `changed_refs`, [`EventStore::record_checks_planned`], and
-/// [`EventStore::change_state`] do, among other things if the task is not Verifying. A
-/// failure of a check is not an error here: the returned task tells it.
+/// A failure of a check is not an error here: the returned task tells it.
 pub async fn run(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -329,7 +305,6 @@ async fn ensure_still_at(run: &CheckRun<'_>) -> Result<(), Error> {
         .expect("reading the branch does not panic")
 }
 
-/// Reads the tests of the changed files from Git.
 async fn read_tests(run: &CheckRun<'_>) -> Result<TestFiles, Error> {
     let (git, changes) = (run.git.clone(), run.changes.clone());
     let commit = run.commit.to_owned();
@@ -338,7 +313,6 @@ async fn read_tests(run: &CheckRun<'_>) -> Result<TestFiles, Error> {
         .expect("reading the tests does not panic")
 }
 
-/// The gates in the order in which their checks run.
 fn in_order(gates: &[config::Gate]) -> Vec<&config::Gate> {
     let mut gates: Vec<_> = gates.iter().collect();
     // The sort is stable, so the order of the settings is kept otherwise.
@@ -346,8 +320,7 @@ fn in_order(gates: &[config::Gate]) -> Vec<&config::Gate> {
     gates
 }
 
-/// Runs the checks of `gates` and returns how each one ended, or what kept them from running
-/// to the end and why.
+/// Returns how each check ended, or what kept them from running to the end and why.
 async fn run_all(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -409,9 +382,9 @@ async fn run_all(
     Ok(ended)
 }
 
-/// Records the result of the `earlier` check again, as one of this run that it took over.
-/// The name and `on_fail` are those of `gate`, because the settings can have changed
-/// since then, and this run is judged by its own.
+/// Records the result of the `earlier` check again, as one of this run that it took over. The name
+/// and `on_fail` are those of `gate`, because the settings can have changed since then, and this
+/// run is judged by its own.
 fn keep(
     store: &mut EventStore,
     run: &CheckRun<'_>,
@@ -431,9 +404,9 @@ fn keep(
     Ok(EndedCheck { result, failure })
 }
 
-/// Runs `check`, the `number`th from 1, to its end, stops what is left of its
-/// process group, and records the result. `stopped` is the directory of the files
-/// of the run that was stopped at its limit, if the check goes on from there.
+/// Runs `check`, the `number`th from 1, to its end, stops what is left of its process group, and
+/// records the result. `stopped` is the directory of the files of the run that was stopped at its
+/// limit, if the check goes on from there.
 async fn run_one(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -537,8 +510,7 @@ async fn run_one(
     Ok(EndedCheck { result, failure })
 }
 
-/// Whether the `number`th check, which passed, ran no test. A log that cannot be read does not say
-/// so.
+/// A log that cannot be read does not say that no test ran.
 async fn ran_no_test(run: &CheckRun<'_>, number: usize) -> bool {
     let log = task_log::log_of(run.logs, Step::Check(number));
     let read = spawn_blocking(move || test_output::ran_no_test(&log)).await;
@@ -549,9 +521,8 @@ async fn ran_no_test(run: &CheckRun<'_>, number: usize) -> bool {
         })
 }
 
-/// Waits until no other exclusive check runs, and records which task the one at
-/// `position` waits for meanwhile. The check may run until the returned place is
-/// dropped.
+/// Waits until no other exclusive check runs, and records which task the one at `position` waits
+/// for meanwhile. The check may run until the returned place is dropped.
 async fn wait_for_turn(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -585,7 +556,7 @@ async fn wait_for_turn(
     Ok(place)
 }
 
-/// Waits while memory is short and something else of Nook works, and records that the check at
+/// Waits while memory is short and something else of nook works, and records that the check at
 /// `position` does. Returns whether it gave back its `turn` for that, see
 /// [`room::wait_for_memory`].
 async fn wait_for_memory(
@@ -616,7 +587,6 @@ fn interrupted(check: &str) -> Error {
     }
 }
 
-/// What an error calls this check.
 fn step_name(check: &str) -> String {
     format!("the check {check:?}")
 }

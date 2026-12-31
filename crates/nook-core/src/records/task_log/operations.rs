@@ -28,18 +28,15 @@ const TAIL: u64 = 65_536;
 /// How many bytes of the end [`count`] looks at next, before it reads the whole file.
 const LONG_TAIL: u64 = 1_048_576;
 
-/// The file with the operations in `logs`, the directory of one run.
 pub(crate) fn path(logs: &Path) -> PathBuf {
     logs.join("agent.operations")
 }
 
-/// The open file of a run.
 #[derive(Debug)]
 pub(crate) struct OperationLog {
     file: File,
     limit: u64,
     is_cut: bool,
-    /// The number of the last operation.
     last: usize,
 }
 
@@ -66,7 +63,6 @@ impl OperationLog {
         })
     }
 
-    /// The number for the next operation.
     pub(crate) fn next_number(&mut self) -> usize {
         self.last += 1;
         self.last
@@ -95,10 +91,6 @@ fn text(line: &Line) -> io::Result<String> {
 
 /// How many operations are in the file `path`, and whether there were more than fit. It reads
 /// from the end only as much as it needs, so a long list takes no longer than a short one.
-///
-/// # Errors
-///
-/// Fails if the file cannot be read.
 pub(crate) fn count(path: &Path) -> io::Result<(usize, bool)> {
     let mut file = File::open(path)?;
     let len = file.metadata()?.len();

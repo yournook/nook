@@ -13,7 +13,6 @@ pub(crate) fn describe_exit(status: ExitStatus) -> String {
     }
 }
 
-/// How a check ended that has this recorded exit code.
 pub(crate) fn describe_exit_code(code: Option<i32>) -> String {
     code.map_or_else(
         || "was killed".to_owned(),

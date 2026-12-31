@@ -26,24 +26,22 @@ pub(crate) fn lasting(cancel: impl Future<Output = ()>) -> impl Future<Output = 
     })
 }
 
-/// Reaches one run. Each clone is about the same run.
+/// Each clone is about the same run.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Interruption {
     stop: watch::Sender<Stop>,
     /// Held by whoever changes `stop`, from before the store keeps or forgets that until the run is
-    /// told. Otherwise a stop could be told and forgotten, and the next daemon would go on with what
-    /// the user stopped.
+    /// told. Otherwise a stop could be told and forgotten, and the next daemon would go on with
+    /// what the user stopped.
     keeping: Arc<Mutex<()>>,
 }
 
-/// What the user stopped last.
 #[derive(Debug, Default)]
 enum Stop {
     #[default]
     Nothing,
     /// The conversation of the run, which is over. The task was so then, and its checks run.
     Conversation(Box<Task>),
-    /// The task.
     Task,
     /// Everything that runs in the project, in which no check starts anymore.
     Project,
@@ -56,8 +54,8 @@ impl Stop {
 }
 
 impl Interruption {
-    /// Stops the task after `keep` has [kept](EventStore::keep_stop) that, because the step can take
-    /// a while to end, and the daemon can be killed then. Returns what `keep` does: if that is
+    /// Stops the task after `keep` has [kept](EventStore::keep_stop) that, because the step can
+    /// take a while to end, and the daemon can be killed then. Returns what `keep` does: if that is
     /// `false`, the task had ended, and this stops nothing.
     pub(crate) fn stop_task(&self, keep: impl FnOnce() -> bool) -> bool {
         let _keeping = self.keeping();
@@ -84,7 +82,7 @@ impl Interruption {
         }
     }
 
-    /// Completes when the run has to end, also if that was said before.
+    /// Also completes if that was said before.
     pub(crate) fn requested(&self) -> impl Future<Output = ()> + use<> {
         let mut stop = self.stop.subscribe();
         async move {
@@ -100,9 +98,9 @@ impl Interruption {
     /// asked for that waits until nothing runs anymore.
     ///
     /// One that comes at the same time is either for the conversation too, or it is told to the run
-    /// after this and stops the checks. If the daemon stops meanwhile, no check starts, and the task
-    /// is an Error. If it is gone before that is recorded, the next one records it, because that the
-    /// daemon stops is not forgotten. After a crash, the next one runs the checks.
+    /// after this and stops the checks. If the daemon stops meanwhile, no check starts, and the
+    /// task is an Error. If it is gone before that is recorded, the next one records it, because
+    /// that the daemon stops is not forgotten. After a crash, the next one runs the checks.
     pub(crate) fn ends_with_conversation(&self, store: &mut EventStore, task: &Task) {
         let _keeping = self.keeping();
         let is_of_task = matches!(*self.stop.borrow(), Stop::Task);
@@ -125,7 +123,6 @@ impl Interruption {
         }
     }
 
-    /// Whether `other` reaches the same run.
     pub(crate) fn is_of_same_run(&self, other: &Self) -> bool {
         self.stop.same_channel(&other.stop)
     }
@@ -135,7 +132,6 @@ impl Interruption {
         self.keeping.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Whether the run has to end.
     pub(crate) fn is_requested(&self) -> bool {
         self.stop.borrow().ends_the_run()
     }

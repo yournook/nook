@@ -14,7 +14,6 @@ use crate::task::{Task, TaskId, TaskState};
 pub struct MergeTarget {
     /// The repository on GitHub, as `owner/name`.
     pub repository: String,
-    /// The number of the pull request.
     pub number: u64,
     /// The branch that it is merged into.
     pub base: String,
@@ -42,16 +41,12 @@ pub struct MergeTarget {
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub enum MergeMethod {
-    /// With a merge commit.
     Merge,
-    /// As one new commit.
     Squash,
-    /// With every commit made again on top of the base branch.
     Rebase,
 }
 
 impl MergeMethod {
-    /// Its name on GitHub.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         self.into()
@@ -62,9 +57,7 @@ impl MergeMethod {
 /// [`Request::PlanMerge`](crate::protocol::Request::PlanMerge).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergePlan {
-    /// What the user has to confirm.
     pub target: MergeTarget,
-    /// The title of the pull request.
     pub title: String,
     /// How many checks passed on the commit. None runs and none failed.
     pub checks: usize,
@@ -78,7 +71,6 @@ pub struct MergePlan {
 }
 
 impl MergePlan {
-    /// How the checks went, in a few words.
     #[must_use]
     pub fn checks_said(&self) -> String {
         match self.checks {
@@ -91,12 +83,6 @@ impl MergePlan {
 
 impl Task {
     /// The pull request of the task if it can be merged now.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is none, if it has commits that Nook did not push, if it lacks
-    /// [commits of the branch](crate::by_hand) that were not taken over, and if it cannot be merged
-    /// now, and says why.
     pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
         let mut readiness = self.pull_request_readiness();
         // To queue the same commit again is up to the user: the reason can have passed.
@@ -147,10 +133,6 @@ impl Task {
 
     /// The pull request of the task if it can be closed without a merge: if it is open, as
     /// far as Nook knows.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is none.
     pub fn pull_request_to_close(&self) -> Result<&PullRequest, Error> {
         let status = self.pull_request_status.as_ref();
         let is_open = status.is_none_or(|status| status.state == PullRequestState::Open);

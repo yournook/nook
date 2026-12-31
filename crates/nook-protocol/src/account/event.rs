@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 
 use super::{AccountId, AccountName};
 
-/// An account that an agent uses, as it was called then.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AccountUsed {
     pub id: AccountId,
@@ -12,8 +11,8 @@ pub struct AccountUsed {
 }
 
 /// The data of [`Event::AccountTaken`](crate::event::Event::AccountTaken). Recorded right before an
-/// agent starts, unless its run has that account already. A run without this event uses the account
-/// [`DEFAULT`](super::DEFAULT), as every run did before there were others.
+/// agent starts, unless its run has that account already. A run without this event uses
+/// [`DEFAULT`](super::DEFAULT).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AccountTaken {
     /// `None` for [`DEFAULT`](super::DEFAULT), if the run had another one before because its

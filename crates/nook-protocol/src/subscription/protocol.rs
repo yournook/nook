@@ -18,9 +18,7 @@ pub struct Snapshot {
 /// What the agent or the check of a task does now, in a subscription.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskActivity {
-    /// The task.
     pub task: TaskId,
-    /// What it does.
     pub activity: Activity,
 }
 
@@ -36,7 +34,6 @@ pub struct NoRoom {
 /// That the pull request of a task was merged and Nook could not close the task, but tries again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskNotClosed {
-    /// The task.
     pub task: TaskId,
     /// The [event](Task::state_event) of the state that it had. In another one, this is over.
     pub state_event: u64,

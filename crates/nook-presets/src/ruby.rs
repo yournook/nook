@@ -267,11 +267,8 @@ type Variables = &'static [(&'static str, &'static str)];
 /// The database that the tests use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Database {
-    /// None, or a file in the worktree.
     None,
-    /// One on a server, which these variables give a name of its own for each task.
     OfTheTask(Variables),
-    /// One on a server, whose name is the same for all tasks.
     Shared,
 }
 

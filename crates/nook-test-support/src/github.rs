@@ -36,32 +36,24 @@ const POST_RECEIVE: &str = "#!/bin/sh\ncat >> '{dir}/pushes'\n";
 /// How a pull request is merged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Merge {
-    /// With a merge commit.
     Commit,
-    /// As one new commit.
     Squash,
-    /// With every commit made again.
     Rebase,
 }
 
 /// An issue for [`FakeGitHub::set_labeled_issues`].
 #[derive(Debug, Clone, Copy)]
 pub struct LabeledIssue {
-    /// Its number.
     pub number: u64,
     /// `owner/name` of its repository, which is another one if it was moved.
     pub repository: &'static str,
-    /// Its title.
     pub title: &'static str,
-    /// Its text.
     pub body: &'static str,
     /// What its author `mika` is to the repository.
     pub role: &'static str,
-    /// Its labels.
     pub labels: &'static [&'static str],
     /// The repositories and the numbers of the issues that block it.
     pub blocked_by: &'static [(&'static str, u64)],
-    /// Whether it is open.
     pub is_open: bool,
     /// Why it was closed, in the words of GitHub, if it is not open.
     pub closed_as: &'static str,
@@ -130,10 +122,6 @@ impl FakeGitHub {
 
     /// Creates the repository, which is empty, and the programs in `home`, and
     /// writes its `.profile`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
     #[must_use]
     pub fn new(home: &Path) -> Self {
         let dir = home.join("github");
@@ -156,10 +144,6 @@ impl FakeGitHub {
     /// The one that is in `home` already, which is a [copy](crate::TempHome::copy_of). Its
     /// programs are written anew, because each belongs to the test that wrote it, and does not
     /// wait for anything once that is gone.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the programs cannot be written.
     #[must_use]
     pub fn at(home: &Path) -> Self {
         let dir = home.join("github");
@@ -189,10 +173,6 @@ impl FakeGitHub {
     /// before. It is no push that [`pushes`](Self::pushes) has.
     ///
     /// It writes what `git remote add` and `git push` write, and starts no process.
-    ///
-    /// # Panics
-    ///
-    /// Panics if a file cannot be written.
     pub fn be_origin_of(&self, repo: &TestRepo) {
         let local = repo.path().join(".git");
         let config = local.join("config");
@@ -211,7 +191,6 @@ impl FakeGitHub {
         }
     }
 
-    /// The directory of the repository.
     #[must_use]
     pub fn repository(&self) -> PathBuf {
         self.dir.join("app.git")
@@ -239,10 +218,6 @@ impl FakeGitHub {
     }
 
     /// The JSON that each pull request was opened with, in order.
-    ///
-    /// # Panics
-    ///
-    /// Panics if a request cannot be read.
     #[must_use]
     pub fn pull_requests(&self) -> Vec<String> {
         let mut all = Vec::new();
@@ -256,10 +231,6 @@ impl FakeGitHub {
     }
 
     /// The JSON that each issue was opened with, in order. The first one is #61.
-    ///
-    /// # Panics
-    ///
-    /// Panics if a request cannot be read.
     #[must_use]
     pub fn opened_issues(&self) -> Vec<Value> {
         let mut all = Vec::new();
@@ -281,10 +252,6 @@ impl FakeGitHub {
 
     /// Replaces the open issues, each as its number, title, text, and labels, from the
     /// newest on. As on GitHub, there are 100 on a page. #9999 is a pull request.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
     pub fn set_issues(&self, issues: &[(u64, &str, &str, &[&str])]) {
         let entry = |&(number, title, body, labels): &(u64, &str, &str, &[&str])| {
             let labels: Vec<Value> = labels.iter().map(|name| json!({ "name": name })).collect();
@@ -328,10 +295,6 @@ impl FakeGitHub {
     /// Replaces the issues that GitHub lists by their labels, in this order, and shows by
     /// their numbers. As on GitHub, there are 100 on a page. A repository other than
     /// `yournook/app` lists none.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
     pub fn set_labeled_issues(&self, issues: &[LabeledIssue]) {
         let dir = self.dir.join("labeled");
         if dir.exists() {
@@ -379,10 +342,6 @@ impl FakeGitHub {
     }
 
     /// The numbers of the issues that were asked for one by one, with their texts.
-    ///
-    /// # Panics
-    ///
-    /// Panics if one is not a number.
     #[must_use]
     pub fn named_issues(&self) -> Vec<u64> {
         let number = |line: String| line.parse().expect("it should be a number");
@@ -396,10 +355,6 @@ impl FakeGitHub {
 
     /// Deletes issue `number`, for those who ask for it by its number. GitHub remembers that
     /// there was one, except for GraphQL.
-    ///
-    /// # Panics
-    ///
-    /// Panics if there is no such issue.
     pub fn delete_issue(&self, number: u64) {
         self.set(&format!("issues/deleted-{number}"), Some(""));
         let file = self.dir.join(format!("issues/issue-{number}.json"));
@@ -414,10 +369,6 @@ impl FakeGitHub {
 
     /// Logs `gh` in as somebody who did not write the comments on issues that there are, and
     /// who must not change those of others, unless [`Self::allow_foreign_changes`] says so.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the comments cannot be read.
     pub fn switch_login(&self) {
         let issues = fs::read_dir(self.dir.join("commented"))
             .into_iter()
@@ -450,10 +401,6 @@ impl FakeGitHub {
     }
 
     /// The comments on issue `number` by their IDs, those of the login and of others.
-    ///
-    /// # Panics
-    ///
-    /// Panics if a comment cannot be read.
     #[must_use]
     pub fn issue_comments(&self, number: u64) -> BTreeMap<u64, String> {
         let dir = self.dir.join(format!("commented/{number}"));
@@ -474,10 +421,6 @@ impl FakeGitHub {
     }
 
     /// Lets somebody else write the comment `id` on issue `number`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
     pub fn add_foreign_comment(&self, number: u64, id: u64, body: &str) {
         let dir = self.dir.join(format!("commented/{number}"));
         fs::create_dir_all(&dir).expect("the directory should be created");
@@ -486,20 +429,12 @@ impl FakeGitHub {
     }
 
     /// Lets somebody delete the comment `id` on issue `number`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if there is no such comment.
     pub fn delete_comment(&self, number: u64, id: u64) {
         let file = self.dir.join(format!("commented/{number}/{id}.body"));
         fs::remove_file(file).expect("the comment should be there");
     }
 
     /// The labels that `gh` set on issue `number` and did not remove, sorted.
-    ///
-    /// # Panics
-    ///
-    /// Panics if one cannot be read.
     #[must_use]
     pub fn issue_labels(&self, number: u64) -> Vec<String> {
         let dir = self.dir.join(format!("issue-labels/{number}"));
@@ -546,10 +481,6 @@ impl FakeGitHub {
     }
 
     /// Opens a pull request for `branch`, which GitHub has, and returns its number.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it is refused.
     #[must_use]
     pub fn open(&self, branch: &str) -> u64 {
         let request =
@@ -574,10 +505,6 @@ impl FakeGitHub {
     /// Replaces the checks of the last commit of pull request `number`, each as its name
     /// and its conclusion, or `None` while it runs. The job of the check at `index` has the
     /// number `100 * number + index`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the pull request does not exist.
     pub fn set_checks(&self, number: u64, checks: &[(&str, Option<&str>)]) {
         let checks: Vec<_> = { (100 * number..).zip(checks) }
             .map(|(job, &(name, conclusion))| (job, name, conclusion))
@@ -587,10 +514,6 @@ impl FakeGitHub {
 
     /// Like [`Self::set_checks`], but each check has the number of its job first. One with the
     /// number 0 is of another app than GitHub Actions.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the pull request does not exist.
     pub fn set_checks_of_jobs(&self, number: u64, checks: &[(u64, &str, Option<&str>)]) {
         let check = |(job, name, conclusion): &(u64, &str, Option<&str>)| {
             let app = if *job == 0 { "other" } else { "github-actions" };
@@ -614,20 +537,12 @@ impl FakeGitHub {
     /// Lets GitHub say that the pull request `number` is to be merged into the branch `base`,
     /// which goes into the answer as it is, so without quotes and backslashes. What it merges
     /// into is still `main`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn set_base(&self, number: u64, base: &str) {
         self.write_whole(&self.part(number, "base"), base);
     }
 
     /// Lets the last commit of the pull request `number` have these commit statuses, each with
     /// its context, its state, and the address of its page, and no other check.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the pull request does not exist.
     pub fn set_statuses(&self, number: u64, statuses: &[(&str, &str, &str)]) {
         let status = |(context, state, url): &(&str, &str, &str)| {
             json!({
@@ -648,10 +563,6 @@ impl FakeGitHub {
     }
 
     /// Gives the job `job` the log `text`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn set_job_log(&self, job: u64, text: &str) {
         self.write_whole(&self.dir.join(format!("logs/{job}")), text);
     }
@@ -703,10 +614,6 @@ impl FakeGitHub {
     }
 
     /// Merges pull request `number` into `main`, as one of the buttons of GitHub does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if there is a conflict.
     pub fn merge(&self, number: u64, how: Merge) {
         let head = self.branch(&self.head(number));
         self.merge_commit(number, &head.expect("the branch should exist"), how);
@@ -724,10 +631,6 @@ impl FakeGitHub {
     }
 
     /// Queues the last commit of pull request `number`, as the button of GitHub does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the branch does not exist.
     pub fn enqueue(&self, number: u64) {
         let head = self.branch(&self.head(number));
         let head = head.expect("the branch should exist");
@@ -735,10 +638,6 @@ impl FakeGitHub {
     }
 
     /// Takes pull request `number` out of the merge queue for this `reason`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it is not there.
     pub fn take_out(&self, number: u64, reason: &str) {
         self.write_whole(&self.part(number, "taken-out"), reason);
         fs::remove_file(self.part(number, "queued")).expect("it should be in the queue");
@@ -746,10 +645,6 @@ impl FakeGitHub {
 
     /// Merges the commit of pull request `number` that was queued, with a squash. As GitHub does,
     /// it names the last commit of the branch afterwards, also if that is another one.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it is not in the queue.
     pub fn merge_queued(&self, number: u64) {
         let queued = self.queued(number).expect("it should be in the queue");
         self.merge_commit(number, &queued, Merge::Squash);
@@ -784,19 +679,11 @@ impl FakeGitHub {
     }
 
     /// Closes pull request `number` without a merge.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn close(&self, number: u64) {
         self.write_whole(&self.part(number, "state"), "CLOSED");
     }
 
     /// Opens pull request `number` again, which was closed.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it is not closed.
     pub fn reopen(&self, number: u64) {
         fs::remove_file(self.part(number, "state")).expect("the pull request should be closed");
     }
@@ -821,10 +708,6 @@ impl FakeGitHub {
     }
 
     /// The JSON of every merge that `gh` was asked for and GitHub did.
-    ///
-    /// # Panics
-    ///
-    /// Panics if a request is not JSON.
     #[must_use]
     pub fn merges(&self) -> Vec<Value> {
         let parse = |line: String| serde_json::from_str(&line).expect("it should be JSON");
@@ -847,10 +730,6 @@ impl FakeGitHub {
     }
 
     /// The comments that `gh` wrote on pull request `number` while it was open.
-    ///
-    /// # Panics
-    ///
-    /// Panics if a request is not JSON with a text.
     #[must_use]
     pub fn comments(&self, number: u64) -> Vec<String> {
         let body = |line: String| {
@@ -901,15 +780,10 @@ impl FakeGitHub {
     }
 
     /// Gives the answer `name` to who asked.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it does not wait.
     pub fn hand_out(&self, name: &str) {
         fs::remove_file(self.held(name)).expect("the answer should wait");
     }
 
-    /// The branch of pull request `number`.
     fn head(&self, number: u64) -> String {
         fs::read_to_string(self.part(number, "head")).expect("the pull request should exist")
     }

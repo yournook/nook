@@ -13,7 +13,6 @@ use serde::{Deserialize, Serialize};
 pub struct OperationRefused {
     /// What Nook [keeps](Operation::to_keep) of the operation.
     pub operation: Operation,
-    /// What the agent was told.
     pub refusal: Refusal,
 }
 
@@ -33,7 +32,6 @@ pub struct SessionReported {
 /// kind do.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentUnheard {
-    /// What people call the kind of the agent.
     pub agent: String,
     /// What the user can do about it, if its kind knows something.
     #[serde(default, skip_serializing_if = "Option::is_none")]

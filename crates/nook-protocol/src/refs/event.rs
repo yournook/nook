@@ -23,9 +23,7 @@ pub struct RefsChanged {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HeardOfRefs {
-    /// It told of one.
     Change,
-    /// It told Nook what it does, and nothing of that can, or no agent ran.
     NoChange,
     /// Nook does not know what it did, because it has no kind or said nothing.
     #[default]

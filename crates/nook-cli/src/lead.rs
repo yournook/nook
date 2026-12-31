@@ -36,7 +36,6 @@ pub fn run(daemon: &Address, args: &LeadArgs) -> anyhow::Result<()> {
     }
 }
 
-/// Starts the lead unless it runs, and shows its terminal until it ends or the user leaves.
 fn talk(daemon: &Address) -> anyhow::Result<()> {
     session::ensure_terminal()?;
     let mut here = Here::open(daemon)?;

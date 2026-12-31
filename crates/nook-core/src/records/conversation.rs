@@ -35,10 +35,6 @@ const MAX_SIGNALS: usize = 50;
 
 /// Fails unless the user can start a conversation about `task`: it has stopped and
 /// was not closed.
-///
-/// # Errors
-///
-/// Fails if the task has not stopped or is closed.
 pub(crate) fn ensure_stopped(task: &Task) -> Result<(), Error> {
     let why = match task.state {
         TaskState::NeedsReview | TaskState::Passed | TaskState::Failed | TaskState::Error => {
@@ -64,9 +60,7 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     Some(describe(&before.details, stands, undelivered))
 }
 
-/// What a task was before a run.
 pub(crate) struct BeforeRun<'a> {
-    /// The change that started the run.
     pub(crate) start: &'a StateChanged,
     /// The state of the task and its reason, for the agent. A resume whose conversation could not
     /// go on does not count.
@@ -261,7 +255,6 @@ fn pull_request(
     text
 }
 
-/// A line about a `check` that did not succeed, with where its log is.
 fn check_on_github(check: &PullRequestCheck) -> String {
     let mut text = format!("\n- {}", check.name);
     if let Some(log) = &check.log {

@@ -1,11 +1,11 @@
 //! The Git repositories that a person may want to register as projects.
 //!
-//! [`find`] looks where repositories usually are: beside the ones that are
-//! registered, and below the home directory. It reads folders only and never
-//! runs Git, so it is cheap enough to run when a list is opened.
+//! [`find`] looks where repositories usually are: beside the ones that are registered, and below
+//! the home directory. It reads folders only and never runs Git, so it is cheap enough to run when
+//! a list is opened.
 //!
-//! A repository is a folder with a `.git` directory. A linked worktree has a
-//! `.git` file, and a submodule is inside a repository, so neither is offered.
+//! A repository is a folder with a `.git` directory. A linked worktree has a `.git` file, and a
+//! submodule is inside a repository, so neither is offered.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
@@ -13,25 +13,21 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// How many levels below the home directory are searched. A repository at
-/// `~/work/company/team/app` is found, which is deeper than most people keep
-/// them, and the search stays short in a home that holds more than code.
+/// `~/work/company/team/app` is found, and the search stays short in a home that holds more than
+/// code.
 const MAX_DEPTH: usize = 4;
 
-/// How many folders are read in all. Without a limit, a home with a huge tree of
-/// folders, or a slow network disk in it, would keep the list from opening for
-/// a long time. A home with a few hundred repositories stays far below it,
+/// How many folders are read in all, so that a huge tree of folders or a slow network disk does not
+/// keep the list from opening for long. A home with a few hundred repositories stays far below it,
 /// because a repository is not entered.
 const MAX_DIRECTORIES: usize = 5_000;
 
-/// Folders that never hold a repository that a person works in, at any depth.
-/// They hold a copy of other people's code, or what a build wrote, and can be
-/// huge.
+/// Folders that hold other people's code or what a build wrote, at any depth, and can be huge.
 const SKIPPED: [&str; 2] = ["node_modules", "target"];
 
-/// Folders of the home directory that are not searched. macOS asks the user
-/// before a program may read some of them, which would show a question that
-/// has nothing to do with the list, and the others hold no code. A folder of
-/// the same name deeper down is searched.
+/// Folders of the home directory that are not searched. macOS asks the user before a program may
+/// read some of them, which would show a question that has nothing to do with the list, and the
+/// others hold no code. A folder of the same name deeper down is searched.
 const SKIPPED_IN_HOME: [&str; 9] = [
     "Library",
     "Applications",
@@ -46,21 +42,18 @@ const SKIPPED_IN_HOME: [&str; 9] = [
 
 /// The Git repositories to offer, sorted by path.
 ///
-/// `registered` are the Git directories of the projects. A project is not
-/// offered, and the folders next to its repository are, even outside `home`,
-/// because a person who keeps one repository in a folder keeps others there.
-/// The folders below `home` are searched down to a depth of four, breadth
-/// first. Hidden folders, symbolic links, `node_modules` and `target` are
-/// skipped, and so are the folders of `home` that macOS guards or that hold no
-/// code, such as `Library` and `Documents`. A repository is not entered, so a
-/// repository inside another one is not offered. At most 5,000 folders are
-/// read, and one that cannot be read is skipped.
+/// `registered` are the Git directories of the projects. A project is not offered, and the folders
+/// next to its repository are, even outside `home`, because a person who keeps one repository in a
+/// folder keeps others there. The folders below `home` are searched down to a depth of four,
+/// breadth first. Hidden folders, symbolic links, `node_modules` and `target` are skipped, and so
+/// are the folders of `home` that macOS guards or that hold no code, such as `Library` and
+/// `Documents`. A repository is not entered, so a repository inside another one is not offered. At
+/// most 5,000 folders are read, and one that cannot be read is skipped.
 #[must_use]
 pub fn find(home: &Path, registered: &[PathBuf]) -> Vec<PathBuf> {
     find_with(home, registered, MAX_DIRECTORIES)
 }
 
-/// [`find`], with the number of folders to read given.
 fn find_with(home: &Path, registered: &[PathBuf], max_directories: usize) -> Vec<PathBuf> {
     let mut search = Search {
         found: BTreeMap::new(),
@@ -105,10 +98,9 @@ fn find_with(home: &Path, registered: &[PathBuf], max_directories: usize) -> Vec
     folders
 }
 
-/// The folders found so far, and how many more may be read.
 struct Search {
-    /// The repositories by their path with the links resolved, so that one that
-    /// is reached by two paths is offered once, as the first one found.
+    /// By their path with the links resolved, so that one that is reached by two paths is offered
+    /// once, as the first one found.
     found: BTreeMap<PathBuf, PathBuf>,
     remaining: usize,
 }
@@ -119,9 +111,9 @@ impl Search {
         self.found.entry(key).or_insert(folder);
     }
 
-    /// The folders in `folder` that are worth looking at, sorted by name.
-    /// `in_home` says that `folder` is the home directory. Nothing is returned
-    /// if `folder` cannot be read or the limit is reached.
+    /// The folders in `folder` that are worth looking at, sorted by name. `in_home` says that
+    /// `folder` is the home directory. Nothing is returned if `folder` cannot be read or the limit
+    /// is reached.
     fn children(&mut self, folder: &Path, in_home: bool) -> Vec<PathBuf> {
         if self.remaining == 0 {
             return Vec::new();
@@ -142,7 +134,6 @@ impl Search {
     }
 }
 
-/// Whether a folder of this name is not looked at.
 fn is_skipped(name: &OsStr, in_home: bool) -> bool {
     let name = name.to_string_lossy();
     name.starts_with('.')
@@ -150,13 +141,11 @@ fn is_skipped(name: &OsStr, in_home: bool) -> bool {
         || (in_home && SKIPPED_IN_HOME.contains(&&*name))
 }
 
-/// Whether `folder` has a `.git` directory.
 fn is_repository(folder: &Path) -> bool {
     fs::symlink_metadata(folder.join(".git")).is_ok_and(|found| found.is_dir())
 }
 
-/// Whether the Git directory of `folder` is one of `registered`. The registered
-/// paths have their links resolved, and the folder may be reached through one.
+/// The `registered` paths have their links resolved, and the folder may be reached through one.
 fn is_registered(folder: &Path, registered: &[PathBuf]) -> bool {
     let git_dir = folder.join(".git");
     registered.contains(&git_dir)

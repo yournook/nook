@@ -37,12 +37,9 @@ impl Scheduler {
     ///
     /// A refusal changes nothing.
     ///
-    /// # Errors
-    ///
-    /// Fails if the task has not stopped or is closed, if its agent cannot go on in its last
-    /// conversation, and as [`Scheduler::retry`] does. With `or_retry`, a task whose agent cannot
-    /// go on is retried instead, if it is one that can be retried. That the conversation cannot be
-    /// read now is no reason to give it up, so that is refused.
+    /// With `or_retry`, a task whose agent cannot go on is retried instead, if it is one that can
+    /// be retried. That the conversation cannot be read now is no reason to give it up, so that is
+    /// refused.
     pub async fn resume(
         &self,
         project: ProjectName,
@@ -103,10 +100,8 @@ fn by_the_user(
 /// The run in which the agent of `task` goes on in its last conversation, with `prompt`. `talks` says
 /// whether the user talks to it. The inner error says why the agent cannot go on in it.
 ///
-/// # Errors
-///
-/// Fails if nobody can say now whether it can, because of its account. The conversation is not
-/// lost then.
+/// Fails if nobody can say now whether it can, because of its account. The conversation is not lost
+/// then.
 pub(super) fn go_on(
     task: &Task,
     history: &History,

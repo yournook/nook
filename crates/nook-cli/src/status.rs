@@ -92,13 +92,10 @@ pub struct StatusArgs {
     json: bool,
 }
 
-/// What `--json` prints.
 #[derive(Debug, Serialize)]
 struct Output<'a, T> {
     version: u32,
-    /// The internal name of the project.
     project: &'a ProjectName,
-    /// The name shown for the project.
     project_name: &'a DisplayName,
     #[serde(flatten)]
     content: T,
@@ -117,15 +114,12 @@ struct One {
     task: TaskDetails,
 }
 
-/// What `nook task pr --json` prints.
 #[derive(Debug, Serialize)]
 pub struct Pushed {
     pub task: TaskReport,
     pub pull_request: PullRequest,
 }
 
-/// Prints the tasks of the project of the current directory, or only the `closed`
-/// ones, or the details of the task `id`.
 pub fn status(
     daemon: &Address,
     StatusArgs {
@@ -204,7 +198,6 @@ pub fn to_json(project: &Project, content: impl Serialize) -> anyhow::Result<Str
     Ok(json + "\n")
 }
 
-/// Aligns the columns of `rows`, except for the last one.
 pub fn table<const N: usize>(indent: &str, rows: &[[String; N]]) -> String {
     let mut widths = [0; N];
     for row in rows {
@@ -225,14 +218,12 @@ pub fn table<const N: usize>(indent: &str, rows: &[[String; N]]) -> String {
     text
 }
 
-/// Every line of `text`, indented, with control characters escaped.
 pub fn indented(text: &str) -> String {
     text.lines()
         .map(|line| format!("  {}", one_line(line)).trim_end().to_owned() + "\n")
         .collect()
 }
 
-/// That the project is stopped, why, and how to end that.
 fn stop_text(daemon: &Address, stop: &Stop) -> String {
     let (why, ago) = (one_line(&stop.to_string()), age(stop.at, SystemTime::now()));
     let how = host::commands_in(daemon, HOW_TO_START);
@@ -306,7 +297,6 @@ fn closed_list(project: &str, tasks: &[TaskReport]) -> String {
     rows(&tasks.iter().collect::<Vec<_>>(), SystemTime::now())
 }
 
-/// `tasks` as a table with a header.
 pub fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
     let header = ["ID", "STATE", "BRANCH", "REASON"].map(str::to_owned);
     let zone = &TimeZone::system();
@@ -370,23 +360,19 @@ fn after_limit(task: &TaskReport, now: Now<'_>) -> Option<String> {
     resumes.or_else(|| Some(task.starts.no_resume?.to_string()))
 }
 
-/// Why the last start by Nook itself did not work.
 fn not_started(task: &TaskReport) -> Option<String> {
     Some(task.starts.start_failed.as_ref()?.to_string())
 }
 
-/// The next start of the task, if that is why Nook starts it.
 fn planned(task: &TaskReport, why: StartReason) -> Option<NextStart> {
     task.starts.next_start.filter(|next| next.why == why)
 }
 
-/// The other tasks or the gate of another task that the task waits for.
 fn waits_for(task: &TaskReport) -> Option<String> {
     let gate = || task.waiting_check.as_ref().map(ToString::to_string);
     queue::waits_for_tasks(task).or_else(gate)
 }
 
-/// What the agent or the gate that runs is doing, if there is something to say about it.
 fn activity(task: &TaskReport, now: SystemTime) -> Option<String> {
     let activity = task.activity?;
     let waits = activity.waits_for_user.then(|| WAITS_FOR_YOU.to_owned());
@@ -532,7 +518,6 @@ fn signal_rows(details: &TaskDetails, signals: &[Signal]) -> Vec<[String; 2]> {
         .collect()
 }
 
-/// The log files of each step, or nothing if there is none.
 fn logs_section(logs: &[StepLog]) -> String {
     if logs.is_empty() {
         return String::new();
@@ -544,7 +529,6 @@ fn logs_section(logs: &[StepLog]) -> String {
     section("logs", &rows)
 }
 
-/// The facts at the top of the details, in one table.
 fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[String; 2]> {
     let TaskDetails {
         task,
@@ -648,12 +632,10 @@ fn runs_so_far(runs: u32, back_in_run: Option<u32>) -> Option<String> {
     }
 }
 
-/// A part of the details: a blank line, the title, and the rows, indented.
 fn section<const N: usize>(title: &str, rows: &[[String; N]]) -> String {
     format!("\n{title}\n{}", table("  ", rows))
 }
 
-/// What the setup made and Git does not ignore, or nothing if there is none.
 fn made_section(made_by_setup: &[MadeEntry]) -> String {
     if made_by_setup.is_empty() {
         return String::new();
@@ -768,7 +750,6 @@ fn operations(operations: &Operations) -> Option<String> {
     (!known.is_empty()).then(|| known.join(", "))
 }
 
-/// What a person decided, why, and about which commit.
 fn decision_rows(decision: &Decision) -> Vec<[String; 2]> {
     let (verdict, reason) = match &decision.verdict {
         Verdict::Approved { reason } => ("approved", reason.as_deref()),
@@ -845,7 +826,6 @@ fn left_rows(left: &LeftRunning) -> Vec<[String; 3]> {
         .collect()
 }
 
-/// Why `check` has no result.
 fn unfinished_state(details: &TaskDetails, check: &UnfinishedCheck) -> String {
     match check.state {
         UnfinishedState::Running => "runs now".to_owned(),
@@ -916,7 +896,6 @@ fn check_outcome(result: &CheckResult, given: Option<Duration>) -> String {
     }
 }
 
-/// The changed files with their line counts.
 pub fn changes(diff: &DiffSummary) -> String {
     if diff.files.is_empty() {
         return "no changed files\n".to_owned();
@@ -940,12 +919,10 @@ fn line_counts(file: &FileChange) -> String {
     }
 }
 
-/// Both files of `log`, as a pattern that a shell expands.
 fn log_files(log: &StepLog) -> String {
     output_files(&log.stdout)
 }
 
-/// The file `stdout` and the one for the standard error beside it.
 fn output_files(stdout: &Path) -> String {
     let stem = stdout.with_extension("");
     one_line(&stem.to_string_lossy()) + ".{stdout,stderr}"

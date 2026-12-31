@@ -12,8 +12,8 @@ pub use nook_protocol::commit::event::*;
 impl EventStore {
     /// Records what a run of a task came to, all or nothing, because a daemon that starts after a
     /// crash checks it as it is: the earlier changes that the branch has now, if they are others,
-    /// with the conflict that they do not end, the commit, what was `found` about the commits by hand
-    /// that it has, if that is new, and its changes.
+    /// with the conflict that they do not end, the commit, what was `found` about the commits by
+    /// hand that it has, if that is new, and its changes.
     pub(crate) fn record_result(
         &mut self,
         id: TaskId,
@@ -34,19 +34,11 @@ impl EventStore {
     }
 
     /// Records the commit that holds the changes of a task.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
     pub fn record_commit(&mut self, id: TaskId, commit: CommitRecorded) -> Result<(), Error> {
         self.record(id, Event::CommitRecorded(commit))
     }
 
     /// Records the changes of a task against its base.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
     pub fn record_diff_summary(&mut self, id: TaskId, summary: DiffSummary) -> Result<(), Error> {
         self.record(id, Event::DiffSummaryRecorded(summary))
     }

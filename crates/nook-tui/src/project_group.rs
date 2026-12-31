@@ -42,10 +42,8 @@ pub(crate) enum Entry {
     Group(MachineGroup),
 }
 
-/// A task of one of the projects. Two projects can both have a task 3.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Card {
-    /// The number of the space of its project.
     pub(crate) space: u64,
     pub(crate) task: TaskId,
 }
@@ -54,12 +52,10 @@ pub(crate) struct Card {
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct GroupSpace {
-    /// It stays the same if the group is renamed.
     pub(crate) id: MachineGroup,
     pub(crate) name: GroupName,
     /// Its projects in their order. There is at least one.
     pub(crate) members: Vec<ProjectKey>,
-    /// Whether the list does not show its projects.
     is_folded: bool,
     selected: Option<Card>,
     /// Where the selected card was, to choose the one that takes its place.
@@ -69,7 +65,6 @@ pub(crate) struct GroupSpace {
     list_scroll: usize,
 }
 
-/// A row of the list of projects.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct EntryRow {
     pub(crate) entry: Entry,
@@ -93,18 +88,15 @@ impl Spaces {
         self.groups.iter_mut().find(|group| group.id == *id)
     }
 
-    /// The group that `project` is in.
     pub(crate) fn group_of(&self, project: &ProjectKey) -> Option<&GroupSpace> {
         let mut groups = self.groups.iter();
         groups.find(|group| group.members.contains(project))
     }
 
-    /// The group whose board is shown.
     pub(crate) fn shown_group(&self) -> Option<&GroupSpace> {
         self.group(self.shown_group.as_ref()?)
     }
 
-    /// Whether `entry` is a project of the group whose board is shown.
     pub(crate) fn shown_group_has(&self, entry: &Entry) -> bool {
         let members = self.shown_group().map(|group| &group.members);
         matches!((members, entry), (Some(members), Entry::Project(it)) if members.contains(it))
@@ -115,7 +107,6 @@ impl Spaces {
         self.group_mut(&id)
     }
 
-    /// What has its board shown.
     pub(crate) fn shown_entry(&self) -> Entry {
         match &self.shown_group {
             Some(id) => Entry::Group(id.clone()),
@@ -130,7 +121,6 @@ impl Spaces {
         }
     }
 
-    /// The projects of `entry`, in their order.
     pub(crate) fn spaces_of(&self, entry: &Entry) -> Vec<&Space> {
         let group = match entry {
             Entry::Project(project) => return self.by_project(project).into_iter().collect(),
@@ -140,12 +130,10 @@ impl Spaces {
         members.filter_map(|it| self.by_project(it)).collect()
     }
 
-    /// The projects whose tasks are on the board that is shown.
     pub(crate) fn on_the_board(&self) -> Vec<&Space> {
         self.spaces_of(&self.shown_entry())
     }
 
-    /// The board that is shown.
     pub(crate) fn board(&self) -> Board<Card> {
         let spaces = self.on_the_board();
         let cards = spaces.iter().enumerate().flat_map(|(place, space)| {
@@ -159,7 +147,6 @@ impl Spaces {
         Board::of(cards)
     }
 
-    /// The closed tasks of the board, with the one that was closed last first.
     pub(crate) fn closed(&self) -> Vec<(Card, &Task)> {
         let mut all = Vec::new();
         for space in self.on_the_board() {
@@ -178,13 +165,11 @@ impl Spaces {
         all
     }
 
-    /// The project and the task of `card`, if they are there.
     pub(crate) fn find(&self, card: Card) -> Option<(&Space, &Task)> {
         let space = self.iter().find(|space| space.number == card.space)?;
         Some((space, space.live.task(card.task)?))
     }
 
-    /// The card that is chosen on the board.
     pub(crate) fn selected(&self) -> Option<Card> {
         if let Some(group) = self.shown_group() {
             return group.selected;
@@ -196,7 +181,6 @@ impl Spaces {
         })
     }
 
-    /// The project of the card that is chosen on the board of `entry`, if that is a group.
     pub(crate) fn project_chosen_in(&self, entry: &Entry) -> Option<&Space> {
         let Entry::Group(id) = entry else {
             return None;
@@ -206,7 +190,6 @@ impl Spaces {
         spaces.find(|space| space.number == card.space)
     }
 
-    /// Chooses `card` on the board.
     pub(crate) fn select(&mut self, card: Card) {
         self.turn_to(card.space);
         self.shown_mut().select(card.task);
@@ -388,21 +371,18 @@ impl Spaces {
         is_shown || !group.is_folded
     }
 
-    /// The groups of `machine` that the user folded.
     pub(crate) fn folded(&self, machine: MachineId) -> Vec<GroupId> {
         let groups = self.groups.iter().filter(|it| it.id.machine == machine);
         let folded = groups.filter(|group| group.is_folded);
         folded.map(|group| group.id.id.clone()).collect()
     }
 
-    /// Hides the projects of the group `id` in the list, or shows them.
     pub(crate) fn fold(&mut self, id: &MachineGroup, is_folded: bool) {
         if let Some(group) = self.group_mut(id) {
             group.is_folded = is_folded;
         }
     }
 
-    /// Every row that the list has while no group is folded.
     fn all_rows(&self) -> Vec<EntryRow> {
         let mut rows = Vec::new();
         let mut entries = 0;
@@ -432,7 +412,6 @@ impl Spaces {
         rows
     }
 
-    /// The rows of the list, from top to bottom.
     pub(crate) fn rows(&self) -> Vec<EntryRow> {
         let mut rows = self.all_rows();
         rows.retain(|row| match &row.entry {
@@ -444,14 +423,12 @@ impl Spaces {
         rows
     }
 
-    /// What has `number` in the list, also in a group that is folded.
     fn numbered(&self, number: u8) -> Option<Entry> {
         let mut rows = self.all_rows().into_iter();
         let found = rows.find(|row| row.number == Some(number))?;
         Some(found.entry)
     }
 
-    /// How many tasks of `entry` are in each group of the board.
     pub(crate) fn counts_of(&self, entry: &Entry) -> Counts {
         let spaces = self.spaces_of(entry).into_iter();
         spaces.fold(Counts::default(), |sum, space| sum.plus(space.counts()))
@@ -470,17 +447,14 @@ fn number(entry: u8, member: Option<u8>) -> Option<u8> {
 }
 
 impl App {
-    /// The board that is shown.
     pub(crate) fn board(&self) -> Board<Card> {
         self.spaces.board()
     }
 
-    /// The label of `space`, if the board has the tasks of other projects too.
     pub(crate) fn names(&self, space: &Space) -> Option<String> {
         self.spaces.shown_group().map(|_| space.label.clone())
     }
 
-    /// What the shown board is called: the label of its project, or the name of its group.
     pub(crate) fn board_name(&self) -> String {
         match self.spaces.shown_group() {
             Some(group) => group.name.to_string(),
@@ -488,7 +462,6 @@ impl App {
         }
     }
 
-    /// The card that the keys of an action are about.
     pub(crate) fn current_card(&self) -> Option<Card> {
         let space = self.spaces.shown().number;
         self.current().map(|task| Card { space, task })
@@ -620,7 +593,6 @@ impl App {
         self.spaces.fold(&id, is_folded);
     }
 
-    /// A click on the mark of the group `id` hides its projects, or shows them.
     pub(crate) fn switch_fold(&mut self, id: &MachineGroup) {
         let Some(group) = self.spaces.group(id) else {
             return;

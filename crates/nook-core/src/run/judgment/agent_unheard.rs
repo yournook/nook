@@ -1,4 +1,4 @@
-//! An agent whose kind tells Nook when it starts ended without doing so, and nobody has decided
+//! An agent whose kind tells nook when it starts ended without doing so, and nobody has decided
 //! about the task since.
 //!
 //! Its hook did not run, for example because a setting turns hooks off or a new version of the

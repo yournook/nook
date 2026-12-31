@@ -15,11 +15,6 @@ use crate::system::descent::Descent;
 /// A directory that was met and not read yet, or something that can be one.
 type Unread = (CString, FileType);
 
-/// Whether anything below `dir` has this `name`.
-///
-/// # Errors
-///
-/// Fails if something there cannot be read, or is not there any more.
 pub(crate) fn is_below(dir: &OwnedFd, name: &CStr) -> Result<bool, Errno> {
     let mut way = Descent::new(dir);
     let Some(first) = read(dir, name)? else {
@@ -45,8 +40,8 @@ pub(crate) fn is_below(dir: &OwnedFd, name: &CStr) -> Result<bool, Errno> {
     Ok(false)
 }
 
-/// Opens the directory `name` in `dir`, or gives `None` if it is something else. Not every file
-/// system says what an entry is. If this one said that it is a directory, that is gone.
+/// `None` if it is something else. Not every file system says what an entry is. If this one said
+/// that it is a directory, that is gone.
 fn open(dir: impl AsFd, name: &CStr, kind: FileType) -> Result<Option<OwnedFd>, Errno> {
     match openat(dir, name, NO_LINK, Mode::empty()) {
         Err(Errno::NOTDIR | Errno::LOOP) if kind == FileType::Unknown => Ok(None),
@@ -54,7 +49,7 @@ fn open(dir: impl AsFd, name: &CStr, kind: FileType) -> Result<Option<OwnedFd>, 
     }
 }
 
-/// What in `dir` can be a directory, or `None` if something in it has the name `wanted`.
+/// `None` if something in `dir` has the name `wanted`.
 fn read(dir: &OwnedFd, wanted: &CStr) -> Result<Option<Vec<Unread>>, Errno> {
     let mut inner = Vec::new();
     for entry in Dir::read_from(dir)? {

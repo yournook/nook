@@ -36,12 +36,6 @@ impl Scheduler {
     /// recorded commit; its branch is gone; its worktree is
     /// gone or not one of the repository; its worktree differs from the
     /// commit; and no slot is free. A queued task would take a slot first.
-    ///
-    /// # Errors
-    ///
-    /// Fails once the scheduler is closed, if there is no such project or task, if a
-    /// check above refuses, and as [`config::load`](crate::records::config::load) and the event
-    /// store do.
     pub async fn recheck(
         &self,
         project: ProjectName,
@@ -55,11 +49,6 @@ impl Scheduler {
     /// commit: the checks run on that, and it becomes the commit of the task. `seen` is the commit of
     /// the branch that the person saw, if it was not the recorded one. For that, the task can also
     /// have passed or be rejected.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`recheck`](Self::recheck) does, and if the branch is not at the commit that the
-    /// person saw.
     pub async fn recheck_seen(
         &self,
         project: ProjectName,

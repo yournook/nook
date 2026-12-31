@@ -4,11 +4,11 @@
 //! later, such as a `nook.toml` or an alias of Git, reaches it. It prevents mistakes. It is no
 //! boundary for security, because it sees only what the agent says before an operation.
 //!
-//! What it protects can be on other disks, and one of them may stop answering while the agent works.
-//! So it finds out only once, at the start, where each [`Place`] is and what is there. An edit
-//! follows its own path and looks at what is around that, and at nothing else. An edit can still name
-//! something on any other disk, so whoever asks a guard must hold no lock that the end of a task
-//! needs.
+//! What it protects can be on other disks, and one of them may stop answering while the agent
+//! works. So it finds out only once, at the start, where each [`Place`] is and what is there. An
+//! edit follows its own path and looks at what is around that, and at nothing else. An edit can
+//! still name something on any other disk, so whoever asks a guard must hold no lock that the end
+//! of a task needs.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -33,12 +33,11 @@ const LINKS: usize = 40;
 /// How many characters of a path a refusal shows.
 const SHOWN: usize = 200;
 
-/// What the agent of one run must not do.
 #[derive(Debug)]
 pub(crate) struct Guard {
     /// Those that were recorded when the run started.
     rules: Rules,
-    /// Those of Git in the worktree, each with its name.
+    /// Those of Git in the worktree, by name.
     aliases: BTreeMap<String, String>,
     /// Where the agent works. Nothing else counts for a path that leads there.
     own: Vec<Own>,
@@ -46,9 +45,7 @@ pub(crate) struct Guard {
     /// [`Protected`]. The innermost one around a path counts.
     places: Vec<(Place, Option<Protected>)>,
     worktree: PathBuf,
-    /// What `~` stands for.
     home: PathBuf,
-    /// Whether the user talks to the agent.
     talks: bool,
 }
 
@@ -62,7 +59,7 @@ struct Place {
 }
 
 impl Place {
-    /// What is at `path` now. This blocks as long as its disk does not answer.
+    /// This blocks as long as the disk of `path` does not answer.
     fn find(path: &Path) -> Self {
         let real = follow(path, &mut Vec::new());
         let path = real.unwrap_or_else(|| path.to_owned());
@@ -90,7 +87,7 @@ struct Own {
 /// What an agent could use to change the settings and the verdict of later tasks.
 #[derive(Debug, Clone, Copy)]
 enum Protected {
-    /// The data directory of Nook.
+    /// The data directory of nook.
     Nook,
     /// The Git directory of the repository, or what points to it in the worktree.
     Git,
@@ -103,10 +100,6 @@ enum Protected {
 impl Guard {
     /// The guard for an agent that starts in `worktree` with `environment`. This runs Git and looks
     /// at what is protected, so it blocks.
-    ///
-    /// # Errors
-    ///
-    /// Fails if `worktree` is in no repository, or if Git cannot read its configuration.
     pub(crate) fn new(
         rules: Rules,
         nook: &Path,
@@ -139,8 +132,8 @@ impl Guard {
     }
 
     /// Lets the agent change what is in the `home` of its account, which is in the directory of
-    /// Nook. It keeps its plans and its memory there. The homes of the others stay closed, also
-    /// the default one, apart from the settings that all share. This blocks.
+    /// nook. It keeps its plans and its memory there. The homes of the others stay closed, also the
+    /// default one, apart from the settings that all share. This blocks.
     pub(crate) fn open(&mut self, home: &Home) {
         let account = Some(Protected::Account);
         self.places.push((Place::find(&home.default), account));
@@ -150,7 +143,6 @@ impl Guard {
         }
     }
 
-    /// What Nook says to `operation`.
     pub(crate) fn answer(&self, operation: &Operation) -> Answer {
         let refusal = match operation {
             Operation::Command { command } => self.command(command),
@@ -160,8 +152,8 @@ impl Guard {
         refusal.map_or(Answer::Allow, Answer::Refuse)
     }
 
-    /// Whether `operation` can change another branch than that of the task, or a tag. What a
-    /// tool of an MCP server does is not known, so it can.
+    /// Whether `operation` can change another branch than that of the task, or a tag. What a tool
+    /// of an MCP server does is not known, so it can.
     pub(crate) fn may_change_refs(&self, operation: &Operation) -> bool {
         match operation {
             Operation::Command { command } => nook_shell::may_change_refs(command, &self.aliases),
@@ -223,7 +215,7 @@ impl Guard {
         Refusal { reason, instead }
     }
 
-    /// What a change of `path` would change, if that is protected.
+    /// `None` unless a change of `path` would change something protected.
     fn protected(&self, path: &str) -> Option<Protected> {
         let path = Path::new(path);
         let path = match path.strip_prefix("~") {
@@ -243,8 +235,8 @@ impl Guard {
             })
     }
 
-    /// What a change at `real` would change, if that is protected. It has no links in it, and the
-    /// way there went through the `links`. The directories of the task come first.
+    /// `real` has no links in it, and the way there went through the `links`. The directories of
+    /// the task come first.
     fn protected_at(&self, real: &Path, links: &[PathBuf]) -> Option<Protected> {
         let around: Vec<_> = { real.ancestors() }
             .map(|path| (path, file_id(path).ok()))
@@ -269,8 +261,8 @@ impl Guard {
     }
 }
 
-/// The aliases of Git for an agent in `worktree` with `environment`. The last one of a name
-/// counts, as it does for Git.
+/// The aliases of Git for an agent in `worktree` with `environment`. The last one of a name counts,
+/// as it does for Git.
 fn aliases(worktree: &Path, environment: &Environment) -> Result<BTreeMap<String, String>, Error> {
     let listed = Git::new(Hooks::Off, Some(environment), worktree)
         .args(["config", "-z", "--get-regexp", r"^alias\."])
@@ -317,7 +309,7 @@ fn follow(path: &Path, links: &mut Vec<PathBuf>) -> Option<PathBuf> {
     }
 }
 
-/// `path`, in which each `..` takes away the name in front of it.
+/// Each `..` takes away the name in front of it.
 fn without_parents(path: &Path) -> PathBuf {
     let mut short = PathBuf::new();
     for part in path.components() {
@@ -330,10 +322,9 @@ fn without_parents(path: &Path) -> PathBuf {
     short
 }
 
-/// What the system knows a file by, whatever it is called: its disk, and its number there.
+/// Its disk, and its number there.
 type FileId = (u64, u64);
 
-/// What the system knows the file at `path` by.
 fn file_id(path: &Path) -> io::Result<FileId> {
     #[cfg(test)]
     disk::ask(path);
@@ -341,7 +332,7 @@ fn file_id(path: &Path) -> io::Result<FileId> {
     Ok((metadata.dev(), metadata.ino()))
 }
 
-/// `text`, which a user wrote, with a full stop if it has no end.
+/// With a full stop if `text`, which a user wrote, has no end.
 fn sentence(text: &str) -> String {
     let end = if text.ends_with(['.', '!', '?']) {
         ""

@@ -7,9 +7,7 @@ use crate::config::RiskRule;
 use serde::{Deserialize, Serialize};
 
 /// The data of [`Event::RiskJudged`](crate::event::Event::RiskJudged): how much harm the task does
-/// if it is wrong.
-///
-/// No check failed the task, and the risk of its changes was judged.
+/// if it is wrong. No check failed the task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Risk {
     /// The highest level of the `rules`, or low without one.
@@ -24,9 +22,7 @@ pub struct Risk {
 /// that it makes risky.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MatchedRiskRule {
-    /// The level of the rule.
     pub level: RiskLevel,
-    /// The reason of the rule.
     pub reason: String,
     /// The paths of the files, relative to the repository root. Never empty.
     pub files: Vec<String>,

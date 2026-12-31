@@ -7,7 +7,6 @@ use super::{Section, section};
 use crate::asked;
 use crate::text::sentence;
 
-/// What was asked, and the whole text of the last run if Nook added something to it.
 pub(super) fn asked_items(details: &TaskDetails, names_accounts: bool) -> Vec<Item> {
     let (name, title) = match &details.issue {
         Some(issue) => (
@@ -32,7 +31,6 @@ pub(super) fn asked_items(details: &TaskDetails, names_accounts: bool) -> Vec<It
     items
 }
 
-/// How the issue on GitHub differs from what the task got.
 pub(super) fn issue_now(now: &str) -> Section {
     let title = "The issue changed";
     let item = Item {
@@ -42,7 +40,6 @@ pub(super) fn issue_now(now: &str) -> Section {
     section(title, Tone::Waits, vec![item])
 }
 
-/// Why the issue on GitHub does not have the state of the task.
 pub(super) fn issue_not_written(why: &str) -> Section {
     let title = "The issue does not have this state";
     let text = format!("{}\n\nnook tries again.", sentence(why));

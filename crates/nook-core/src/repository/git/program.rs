@@ -24,7 +24,7 @@ const USUAL: [&str; 2] = [
     "/Library/Developer/CommandLineTools",
 ];
 
-/// The Git that Nook runs for itself, or only its name to look for it in the `PATH`.
+/// The Git that nook runs for itself, or only its name to look for it in the `PATH`.
 pub(super) fn of_nook() -> PathBuf {
     env::var_os("PATH")
         .filter(|_| cfg!(target_os = "macos"))
@@ -32,7 +32,6 @@ pub(super) fn of_nook() -> PathBuf {
         .unwrap_or_else(|| GIT.into())
 }
 
-/// The Git that `/usr/bin/git` would start, if that is certainly the first one in `path`.
 fn behind_apples(path: &OsStr) -> Option<PathBuf> {
     let mut all = env::split_paths(path).map(|dir| dir.join(GIT));
     let first = all.find_map(|git| match is_there(&git) {
@@ -47,9 +46,9 @@ fn behind_apples(path: &OsStr) -> Option<PathBuf> {
     of_tools(chosen, Path::new(CHOSEN), &USUAL.map(Path::new))
 }
 
-/// The Git of the tools that `/usr/bin/git` would use: those in `chosen`, or else where the link
-/// `link` leads, or else the first of the `usual` ones. `None` if it is not certain that they have
-/// one. Then `/usr/bin/git` finds it or says what is wrong.
+/// `None` if it is not certain that the tools have a Git. Then `/usr/bin/git` finds it or says what
+/// is wrong. The tools are those in `chosen`, or else where `link` leads, or else the first of the
+/// `usual` ones.
 fn of_tools(chosen: Option<OsString>, link: &Path, usual: &[&Path]) -> Option<PathBuf> {
     let tools = match (chosen, fs::read_link(link)) {
         (Some(chosen), _) => chosen.into(),

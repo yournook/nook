@@ -16,12 +16,10 @@ const VALUES: &[&str] = &[
     "--work-tree",
 ];
 
-/// A call of Git.
 pub struct Command<'a> {
     program: &'a Word,
     /// The options in front of the command, with their values.
     options: &'a [Word],
-    /// The command and its arguments.
     rest: &'a [Word],
 }
 
@@ -53,7 +51,6 @@ impl<'a> Command<'a> {
         self.rest.split_first()
     }
 
-    /// Whether an option names the directory or the repository.
     pub fn names_place(&self) -> bool {
         let mut options = self.options.iter().map(Word::text);
         options.any(|option| option == "-C" || option.starts_with("--git-dir"))

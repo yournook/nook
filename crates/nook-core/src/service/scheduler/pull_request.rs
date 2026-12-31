@@ -56,14 +56,6 @@ impl Scheduler {
     /// Finds out what [`Scheduler::open_pull_request`] would do for a task. Asks
     /// GitHub and changes nothing there. If a person had the commit merged already, Nook follows
     /// that pull request from then on.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or task, as
-    /// [`Task::commit_to_push`] does, if the commit was merged already, if the branch is
-    /// gone or has another commit than the one that was checked, if there is no
-    /// repository on GitHub to push to, if GitHub cannot be asked, and as
-    /// [`config::load`](crate::records::config::load) and the event store do.
     pub async fn plan_pull_request(&self, project: ProjectName, id: TaskId) -> Result<Plan, Error> {
         self.blocking(move |this| {
             this.follow_if_merged(this.with_push(&project, id, |push, store, details| {
@@ -78,12 +70,6 @@ impl Scheduler {
     /// the pull request, which is recorded. The user has confirmed `target`.
     ///
     /// After an error it can be asked for again: nothing is pushed or opened twice.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`Scheduler::plan_pull_request`] does, if the task is being pushed, if
-    /// the push would not go to `target`, if the title is blank, if the push fails, and
-    /// if only the push was done.
     pub async fn open_pull_request(
         &self,
         project: ProjectName,

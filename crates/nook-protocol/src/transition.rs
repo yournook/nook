@@ -48,7 +48,6 @@ pub enum Trigger {
     /// A task that a queued task needs is not done anymore, because it runs again or was
     /// closed.
     DependencyOpen,
-    /// A slot became free for a queued task.
     SlotFreed,
     /// The user cancelled a task that has not started.
     Cancel,
@@ -331,7 +330,6 @@ pub fn transitions() -> impl Iterator<Item = (Option<TaskState>, Trigger, TaskSt
     })
 }
 
-/// Names the state a transition starts from; `None` is a task not yet created.
 fn describe_state(state: Option<TaskState>) -> String {
     match state {
         Some(state) => format!("a {state} task"),
@@ -339,7 +337,6 @@ fn describe_state(state: Option<TaskState>) -> String {
     }
 }
 
-/// Checks that `reason` says something, for the error of a transition.
 fn require_reason(
     from: Option<TaskState>,
     trigger: Trigger,
@@ -356,10 +353,6 @@ fn require_reason(
 
 impl TaskCreated {
     /// A new task that starts in the state `trigger` gives a new task.
-    ///
-    /// # Errors
-    ///
-    /// Fails if `trigger` does not start a task or `reason` is blank.
     pub fn new(
         trigger: Trigger,
         branch: String,
@@ -385,7 +378,6 @@ impl TaskCreated {
         })
     }
 
-    /// This task with `agent` as the name of the agent that runs it.
     #[must_use]
     pub fn with_agent(self, agent: String) -> Self {
         Self {
@@ -394,7 +386,6 @@ impl TaskCreated {
         }
     }
 
-    /// This task with `prompt` as what the user wrote.
     #[must_use]
     pub fn with_prompt(self, prompt: String) -> Self {
         Self {
@@ -403,19 +394,16 @@ impl TaskCreated {
         }
     }
 
-    /// This task with `issue` as the one that the user started it from, if there is one.
     #[must_use]
     pub fn with_issue(self, issue: Option<Issue>) -> Self {
         Self { issue, ..self }
     }
 
-    /// This task with `title` as the one that the user gave it, if they did.
     #[must_use]
     pub fn with_title(self, title: Option<TaskTitle>) -> Self {
         Self { title, ..self }
     }
 
-    /// This task with an agent that the user talks to on a terminal.
     #[must_use]
     pub fn interactive(self) -> Self {
         Self {
@@ -427,10 +415,6 @@ impl TaskCreated {
 
 impl StateChanged {
     /// The change that `trigger` makes to a task in `from`.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the table has no row for `from` and `trigger`, or `reason` is blank.
     pub fn new(from: TaskState, trigger: Trigger, reason: String) -> Result<Self, Error> {
         let to = next(Some(from), trigger)?;
         Ok(Self {
@@ -489,7 +473,6 @@ impl StateChanged {
         }
     }
 
-    /// This change with `usage_limit` as the limit at which the agent stopped, if it did at one.
     #[must_use]
     pub fn with_usage_limit(self, usage_limit: Option<ReachedLimit>) -> Self {
         Self {
@@ -498,7 +481,6 @@ impl StateChanged {
         }
     }
 
-    /// This change with `unused` as why nothing came of what the agent was told, if that is so.
     #[must_use]
     pub fn with_unused(self, unused: Option<Unused>) -> Self {
         Self { unused, ..self }
@@ -515,7 +497,6 @@ impl StateChanged {
         Self { reason, ..self }.with_unused(Some(Unused::NotStarted))
     }
 
-    /// This change with `failure` as what the agent could fix by itself.
     #[must_use]
     pub fn with_failure(self, failure: Option<Failure>) -> Self {
         Self { failure, ..self }
@@ -542,13 +523,11 @@ impl StateChanged {
         }
     }
 
-    /// This change with `more_time` as the new limits of the gates that did not finish.
     #[must_use]
     pub fn with_more_time(self, more_time: Vec<GateLimit>) -> Self {
         Self { more_time, ..self }
     }
 
-    /// This change with `retry` as what the agent runs with again.
     #[must_use]
     pub fn with_retry(self, retry: Retry) -> Self {
         Self {
@@ -561,10 +540,6 @@ impl StateChanged {
     ///
     /// The reason of the change is the one the person gave, or says that the
     /// user approved if an approval has none.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the table has no row for `from` and the decision, or the reason is blank.
     pub fn decided(from: TaskState, decision: Decision) -> Result<Self, Error> {
         let (trigger, reason) = match &decision.verdict {
             Verdict::Approved { reason } => (

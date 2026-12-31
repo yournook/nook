@@ -31,7 +31,6 @@ pub mod status;
 pub struct Target {
     /// The repository on GitHub, as `owner/name`.
     pub repository: String,
-    /// The branch that the pull request is to be merged into.
     pub base: String,
     /// The commit to push, which is the one that the gates ran on.
     pub commit: String,
@@ -47,17 +46,13 @@ pub struct Target {
 /// [`Request::PlanPullRequest`](crate::protocol::Request::PlanPullRequest).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plan {
-    /// What the user has to confirm.
     pub target: Target,
-    /// The branch that is pushed, under the same name.
     pub branch: String,
     /// How many commits GitHub does not have yet, as far as the repository knows.
     pub commits: u64,
     /// How many of them are not from the task but were on its base branch already.
     pub from_base: u64,
-    /// The title of the open pull request, or one for a new pull request.
     pub title: String,
-    /// The text that Nook writes into a new pull request.
     pub body: String,
 }
 
@@ -65,11 +60,6 @@ impl Task {
     /// The commit that a pull request of the task lacks: one with changes that passed, and
     /// that Nook has not pushed to the pull request yet. One that was closed without a merge
     /// lacks every commit, because another one can take its place.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the task is not Passed, if it changed nothing, and if its pull request has
-    /// the commit.
     pub fn commit_to_push(&self) -> Result<&str, Error> {
         let (id, state) = (self.id, self.state);
         if state != TaskState::Passed {

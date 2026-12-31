@@ -61,7 +61,6 @@ pub struct AccountKey {
     pub id: Option<AccountId>,
 }
 
-/// The account [`DEFAULT`] of a kind.
 impl From<Kind> for AccountKey {
     fn from(kind: Kind) -> Self {
         Self { kind, id: None }

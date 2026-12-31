@@ -61,7 +61,6 @@ pub use crate::worktree::event::*;
 #[cfg(any(test, feature = "samples"))]
 pub mod samples;
 
-/// Something that happened to a task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum Event {
@@ -112,7 +111,6 @@ pub enum Event {
     ResumeDeclined(ResumeDeclined),
     BranchLeft(BranchLeft),
     CommitsFound(CommitsFound),
-    /// The run that begins takes these commits over.
     CommitsTaken(Box<ByHand>),
 }
 
@@ -122,14 +120,11 @@ pub enum Event {
 /// `{"seq":5,"task":1,"recorded_at_ms":1700000000000,"kind":"state_changed","data":{...}}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecordedEvent {
-    /// The position of the event among all events of the project, from 1.
     pub seq: u64,
-    /// The task the event belongs to.
     pub task: TaskId,
     /// When the event was recorded, to the millisecond.
     #[serde(rename = "recorded_at_ms", with = "unix_millis")]
     pub recorded_at: SystemTime,
-    /// The event.
     #[serde(flatten)]
     pub event: Event,
 }

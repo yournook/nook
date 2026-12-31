@@ -10,7 +10,6 @@ use crate::repository::project::{DisplayName, ProjectName, Registry, group};
 
 use group::{GroupKey, GroupName, ToGroup};
 
-/// A client that follows the projects.
 #[derive(Debug)]
 pub struct ProjectsWatcher {
     changed: watch::Receiver<()>,
@@ -41,16 +40,10 @@ impl Scheduler {
         }
     }
 
-    /// Tells every client that follows the projects that they are others now.
     pub(crate) fn projects_changed(&self) {
         self.0.projects_changed.send_replace(());
     }
 
-    /// Changes the name of `project`, its group, or both, as [`group::arrange`] does.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`group::arrange`].
     pub(crate) async fn arrange_project(
         &self,
         project: ProjectName,
@@ -72,11 +65,6 @@ impl Scheduler {
         .await
     }
 
-    /// Makes a group, as [`group::add`] does.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`group::add`].
     pub(crate) async fn add_group(
         &self,
         name: GroupName,
@@ -94,11 +82,6 @@ impl Scheduler {
         .await
     }
 
-    /// Renames a group, as [`group::rename`] does.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`group::rename`].
     pub(crate) async fn rename_group(
         &self,
         key: GroupKey,
@@ -116,11 +99,6 @@ impl Scheduler {
         .await
     }
 
-    /// Removes a group and none of its projects, as [`group::remove`] does.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`group::remove`].
     pub(crate) async fn remove_group(&self, key: GroupKey) -> Result<ChangedGroup, Error> {
         self.blocking(move |this| {
             let group = group::remove(&this.0.nook, &key)?;

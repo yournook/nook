@@ -81,7 +81,6 @@ impl<W: Write> Backend for Screen<W> {
         self.backend().window_size()
     }
 
-    /// Writes the frame. The terminal calls this once, at its end.
     fn flush(&mut self) -> io::Result<()> {
         let mut update = Vec::with_capacity(self.frame.len() + 16);
         queue!(update, BeginSynchronizedUpdate)?;

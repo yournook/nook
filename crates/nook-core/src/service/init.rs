@@ -31,7 +31,6 @@ impl Proposal {
         })
     }
 
-    /// Where the file will be.
     #[must_use]
     pub fn path(&self) -> PathBuf {
         self.root.join(config::CONFIG_FILE)
@@ -68,21 +67,14 @@ impl Proposal {
 
 /// What [`init`] would let the user choose from for the repository that contains `dir`, or
 /// `None` if it would create no `nook.toml`. Changes nothing.
-///
-/// # Errors
-///
-/// Fails if Git is too old, and returns the errors of [`project::worktree_root`] and
-/// [`config::home_settings`].
 pub fn propose(nook: &NookDir, dir: &Path) -> Result<Option<Proposal>, Error> {
     ensure_new_enough(None)?;
     let root = project::worktree_root(dir)?;
     Ok(Proposal::new(&root, &config::home_settings(nook)?))
 }
 
-/// The result of [`init`].
 #[derive(Debug)]
 pub struct Initialized {
-    /// What happened to the repository in the registry.
     pub registration: Registration,
     /// What happened to its `nook.toml`. The registration stays if this step
     /// fails, so it is told apart from the errors that stop before it.
@@ -103,12 +95,7 @@ pub struct Initialized {
 /// with the name that the project has, so that a run that stopped between the
 /// two steps can be completed.
 ///
-/// # Errors
-///
-/// Fails if Git is too old, and returns the errors of [`project::worktree_root`],
-/// [`config::home_settings`], `choose`, and [`project::register`]. Nothing is registered
-/// then. Also fails, and writes nothing, if the repository is registered under another name
-/// than `name`.
+/// If this fails, nothing is registered.
 pub fn init(
     nook: &NookDir,
     dir: &Path,

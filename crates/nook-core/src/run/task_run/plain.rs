@@ -1,8 +1,8 @@
 //! Whether a merge with the base branch can be brought into a worktree by just writing files.
 //!
-//! Nobody asked for that merge. So its files are looked at before the branch moves, and a merge that
-//! needs more than that is left out. Then the move takes moments and needs no network, no filter can
-//! hang in it, and the worktree matches the commit after it.
+//! Nobody asked for that merge. So its files are looked at before the branch moves, and a merge
+//! that needs more than that is left out. Then the move takes moments and needs no network, no
+//! filter can hang in it, and the worktree matches the commit after it.
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
@@ -15,10 +15,6 @@ use crate::run::commit::ALL_SUBMODULES;
 
 /// Makes sure that Git has just plain files to write to get from `commit` to `merged`, and that the
 /// repository `repo` has them all. The files are written to a new directory in `dir` to see that.
-///
-/// # Errors
-///
-/// Fails with the reason why the merge has to be left out.
 pub(super) fn ensure_plain(
     repo: &Path,
     dir: &Path,
@@ -107,9 +103,9 @@ pub(crate) fn first_filter(printed: &[String]) -> Option<(&str, &str)> {
     })
 }
 
-/// The first of the `added` paths for which `merged` has another one that differs from it, or from a
-/// directory of it, only in upper and lower case, if the disk of `repo` takes both for the same. The
-/// worktree can only have one of them then, and never matches the commit.
+/// The first of the `added` paths for which `merged` has another one that differs from it, or from
+/// a directory of it, only in upper and lower case, if the disk of `repo` takes both for the same.
+/// The worktree can only have one of them then, and never matches the commit.
 fn differs_in_case<'a>(
     repo: &Path,
     merged: &str,
@@ -134,7 +130,6 @@ fn folded(path: &Path) -> String {
     path.to_string_lossy().to_lowercase()
 }
 
-/// Whether `commit` and `merged` have a submodule at different commits.
 fn changes_submodule(repo: &Path, commit: &str, merged: &str) -> Result<bool, Error> {
     let changed = ["diff-tree", "-r", "--raw", "--no-renames", ALL_SUBMODULES];
     let changed = git(repo, changed).args([commit, merged]).text()?;

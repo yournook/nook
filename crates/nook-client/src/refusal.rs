@@ -11,7 +11,6 @@ pub fn unexpected(response: Response) -> anyhow::Error {
     Refusal::from(response).into()
 }
 
-/// What the daemon said instead of the answer to a request.
 #[derive(Debug)]
 pub struct Refusal(String);
 

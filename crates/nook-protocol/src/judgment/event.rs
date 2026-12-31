@@ -16,14 +16,12 @@ pub struct SignalsFound {
     pub signals: Vec<Signal>,
 }
 
-/// A fact that keeps a task that no check failed from being Passed until a person
-/// has looked at it.
+/// A fact that keeps a task that no check failed from being Passed until a person has looked at it.
 ///
-/// Signals are ordered by their kind, in the order of [`SignalKind`], then by
-/// their subject, and then by their detail.
+/// Signals are ordered by their kind, in the order of [`SignalKind`], then by their subject, and
+/// then by their detail.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Signal {
-    /// What was found.
     pub kind: SignalKind,
     /// What it is about, or `None` if that is the whole task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -44,12 +42,10 @@ pub enum Subject {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         line: Option<u32>,
     },
-    /// Every test that moved to another file with the same code.
     MovedTests {
         /// The tests, ordered by where they were. Never empty.
         tests: Vec<MovedTest>,
     },
-    /// A check that ran.
     Check {
         /// The name of the gate.
         name: String,
@@ -63,7 +59,6 @@ pub enum Subject {
         /// What it held after, or `None` if it was deleted.
         new: Option<String>,
     },
-    /// Several branches and tags that changed.
     Refs {
         /// Every one, ordered by name. At least two.
         refs: Vec<RefChange>,
@@ -73,7 +68,6 @@ pub enum Subject {
         /// The run of the agent, counted from 1.
         run: u32,
     },
-    /// What the agent of a run did.
     Agent {
         /// The run, counted from 1.
         run: u32,
@@ -105,7 +99,6 @@ pub struct MovedTest {
     pub name: String,
     /// Where it was in the base commit.
     pub from: Place,
-    /// Where it is in the commit of the task.
     pub to: Place,
 }
 
@@ -132,7 +125,6 @@ pub fn quoted(name: &str) -> Cow<'_, str> {
     }
 }
 
-/// A line of a file.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Place {
     /// The path of the file, relative to the repository root.
@@ -204,7 +196,6 @@ pub enum SignalKind {
 }
 
 impl SignalKind {
-    /// The stored name of the kind, which is also its serde name.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         self.into()

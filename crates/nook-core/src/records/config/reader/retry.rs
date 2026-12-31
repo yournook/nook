@@ -8,7 +8,6 @@ use toml::{Table, Value};
 use super::Reader;
 use nook_protocol::retry::rule::{Failure, RetryRule};
 
-/// The `[retry]` section of one file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct RetrySettings {
     max: Option<u32>,

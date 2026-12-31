@@ -17,7 +17,6 @@ use crate::input::Top;
 /// How many cards `half_down` and `half_up` move.
 const CARDS: isize = 3;
 
-/// What a click or an entry of the list of keys does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Press {
     /// The same as this key, which cannot be changed.
@@ -94,7 +93,6 @@ fn command(action: KeyAction) -> Option<&'static str> {
     }
 }
 
-/// The first key of `action`, for a button. Empty if it has none.
 pub(crate) fn label(keys: &Keys, action: KeyAction) -> String {
     let key = keys.of(action).first();
     let key = key.map_or_else(String::new, ToString::to_string);
@@ -152,7 +150,6 @@ pub(crate) fn in_the_list(keys: &Keys, action: KeyAction, does: &str) -> String 
     }
 }
 
-/// The key that goes on in an open conversation, which two actions do there.
 pub(crate) fn goes_on(keys: &Keys) -> String {
     match label(keys, KeyAction::Talk) {
         key if key.is_empty() => name(keys, KeyAction::Open),
@@ -168,7 +165,6 @@ pub(crate) fn moving(keys: &Keys, both: [KeyAction; 2], does: &str) -> String {
     }
 }
 
-/// What the keys that only move do, with the one that finds after them if it has one.
 pub(crate) fn with_find(keys: &Keys, moves: &[String]) -> String {
     let find = match label(keys, KeyAction::Find) {
         key if key.is_empty() => key,
@@ -203,7 +199,6 @@ pub(crate) fn fill(keys: &Keys, text: &str) -> String {
 }
 
 impl App {
-    /// What is in front, below a dialog or a field if one is open.
     pub(crate) fn in_front(&self) -> Screen {
         match &self.talk {
             _ if self.lead.is_some() => Screen::Lead,
@@ -216,7 +211,6 @@ impl App {
         }
     }
 
-    /// The screen that has the keys, if none of a dialog or a field is above it.
     pub(crate) fn screen(&self) -> Option<Screen> {
         let has_keys = matches!(
             self.top(),
@@ -225,7 +219,6 @@ impl App {
         has_keys.then(|| self.in_front())
     }
 
-    /// The keys in use where the user is.
     pub(crate) fn keys(&self) -> Keys {
         self.settings.keys().on(self.in_front().window())
     }
@@ -267,7 +260,6 @@ impl App {
         }
     }
 
-    /// Does what was clicked or chosen in the list of keys.
     pub(crate) fn press(&mut self, press: Press) {
         match press {
             Press::Key(key) => self.key(key),
@@ -280,7 +272,6 @@ impl App {
         }
     }
 
-    /// Does `action` on the screen that has the keys.
     pub(crate) fn perform(&mut self, action: KeyAction) {
         let is_done = match self.in_front() {
             Screen::Board => false,
@@ -381,7 +372,6 @@ impl App {
     }
 }
 
-/// What a terminal sends for `key`.
 #[cfg(test)]
 pub(crate) fn event_of(key: Key) -> KeyEvent {
     let code = match key.code {
@@ -409,14 +399,12 @@ pub(crate) fn event_of(key: Key) -> KeyEvent {
     KeyEvent::new(code, modifiers)
 }
 
-/// What a terminal sends for one key or two.
 #[cfg(test)]
 pub(crate) fn events_of(keys: Sequence) -> Vec<KeyEvent> {
     let all = std::iter::once(keys.first).chain(keys.then);
     all.map(event_of).collect()
 }
 
-/// The default key of `action`, or the second one of two.
 #[cfg(test)]
 pub(crate) fn default_of(action: KeyAction) -> KeyEvent {
     // Tests ask for it thousands of times.
@@ -424,7 +412,6 @@ pub(crate) fn default_of(action: KeyAction) -> KeyEvent {
     *events_of(KEYS.of(action)[0]).last().unwrap()
 }
 
-/// The default key of something that is done to a task.
 #[cfg(test)]
 pub(crate) fn letter(action: Action) -> char {
     default_of(action.key()).code.as_char().unwrap()

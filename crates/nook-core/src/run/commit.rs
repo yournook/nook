@@ -1,23 +1,21 @@
 //! Committing what the agent of a task changed.
 //!
-//! Once the agent has exited, nook commits everything it left uncommitted to
-//! the task branch. The head of the branch is then the code state that the
-//! checks verify.
+//! Once the agent has exited, nook commits everything it left uncommitted to the task branch. The
+//! head of the branch is then the code state that the checks verify.
 //!
-//! The files of `worktree.copy` and the links of `worktree.shared` were put in
-//! the worktree by nook, so they are left out of the commit unless the
-//! branch already tracks them. A copied `.env` can hold secrets, and a link
-//! such as `target` is not ignored by the pattern `target/`, which matches only
-//! directories. What the setup made and nobody has changed since is left out too, see
+//! The files of `worktree.copy` and the links of `worktree.shared` were put in the worktree by
+//! nook, so they are left out of the commit unless the branch already tracks them. A copied `.env`
+//! can hold secrets, and a link such as `target` is not ignored by the pattern `target/`, which
+//! matches only directories. What the setup made and nobody has changed since is left out too, see
 //! `repository/prepared/made.rs`.
 //!
-//! The subject of the commit is the title of the task, because people read it in the
-//! history of the base branch. The number of the task is in a trailer.
+//! The subject of the commit is the title of the task, because people read it in the history of the
+//! base branch. The number of the task is in a trailer.
 //!
-//! The commit has the author that git is configured with for the repository.
-//! No hook file runs and the commit is not signed: a hook could change or refuse the
-//! commit, and a signing program could wait for a passphrase that nobody types. Git has
-//! no option against a hook that is a command in the configuration (`hook.<name>.command`).
+//! The commit has the author that git is configured with for the repository. No hook file runs and
+//! the commit is not signed: a hook could change or refuse the commit, and a signing program could
+//! wait for a passphrase that nobody types. Git has no option against a hook that is a command in
+//! the configuration (`hook.<name>.command`).
 
 use std::collections::{BTreeMap, HashSet};
 use std::io::{self, Write as _};
@@ -49,30 +47,23 @@ use crate::system::private;
 pub(crate) mod event;
 mod unsolved;
 
-/// Without it, Git leaves out a submodule that has `ignore = all` in `.gitmodules`, which
-/// the agent can write.
+/// Without it, Git leaves out a submodule that has `ignore = all` in `.gitmodules`, which the agent
+/// can write.
 pub(crate) const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 
-/// Commits the changes left in the worktree of `task`, if there are any, and
-/// records and returns the commit to verify and its diff summary. The whole diff
-/// goes to the file `diff`, which only its owner can read. The file is empty if
-/// nothing changed. If the run takes over commits, or if Nook has just merged the base branch, the
-/// worktree must hold exactly that, and nothing is committed.
+/// Commits the changes left in the worktree of `task`, if there are any, and records and returns
+/// the commit to verify and its diff summary. The whole diff goes to the file `diff`, which only
+/// its owner can read. The file is empty if nothing changed. If the run takes over commits, or if
+/// nook has just merged the base branch, the worktree must hold exactly that, and nothing is
+/// committed.
 ///
-/// `base_commit` is the commit that [`worktree::create`](crate::run::worktree::create)
-/// returned. The changes are counted against it, or against the newest commit of
-/// the base branch that the task has merged since, see `bases.rs`. `config` is
-/// the configuration the worktree was prepared with, and `git` the one that was
-/// opened before the agent started.
+/// `base_commit` is the commit that [`worktree::create`](crate::run::worktree::create) returned.
+/// The changes are counted against it, or against the newest commit of the base branch that the
+/// task has merged since, see `bases.rs`. `config` is the configuration the worktree was prepared
+/// with, and `git` the one that was opened before the agent started.
 ///
-/// If a step fails, the task, which must be Verifying, moves to Error with the
-/// failure as the reason, and the failure is returned. On success the state does not change.
-///
-/// # Errors
-///
-/// Fails if the agent left another branch or no branch checked out or a new repository in
-/// the worktree, if git cannot be run or a git command fails, if the diff cannot be
-/// written, and if the store cannot record it.
+/// If a step fails, the task, which must be Verifying, moves to Error with the failure as the
+/// reason, and the failure is returned. On success the state does not change.
 pub async fn run(
     store: &mut EventStore,
     task: &Task,
@@ -199,16 +190,15 @@ async fn commit_and_record(
 /// What says with which commit the changes of a task are compared, as it is recorded now.
 pub(crate) struct Comparison {
     task: Task,
-    /// The commit of every task. The earlier ones can have changed since the run began.
+    /// The earlier ones can have changed since the run began.
     commits: BTreeMap<TaskId, Option<String>>,
     history: History,
     base_commit: String,
-    /// What is no part of the changes.
     left_out: LeftOut,
 }
 
 impl Comparison {
-    /// Reads it for the task `id`. `base_commit` and `config` are as for [`run`].
+    /// `base_commit` and `config` are as for [`run`].
     pub(crate) fn read(
         store: &EventStore,
         id: TaskId,
@@ -226,8 +216,8 @@ impl Comparison {
         })
     }
 
-    /// The commit to compare the worktree of `git` with, and before it what the branch is built
-    /// on by now, if that is not recorded yet.
+    /// The commit to compare the worktree of `git` with, and before it what the branch is built on
+    /// by now, if that is not recorded yet.
     pub(crate) fn start(&self, git: &TaskGit) -> Result<(Option<BuiltOn>, String), Error> {
         let (history, base_commit) = (&self.history, &self.base_commit);
         let taken = taken_since(git, &self.task, &self.commits, history, base_commit)?;
@@ -239,8 +229,7 @@ impl Comparison {
     }
 }
 
-/// Writes what changed between `base_commit` and `now`, a commit or a tree, to the file `diff`,
-/// which only its owner can read.
+/// `now` is a commit or a tree. Only the owner can read the file `diff`.
 fn write_diff(git: &TaskGit, base_commit: &str, now: &str, diff: &Path) -> Result<(), Error> {
     let patch = git.diff(base_commit, now)?;
     write_private(diff, &patch).map_err(|source| {
@@ -252,7 +241,6 @@ fn write_diff(git: &TaskGit, base_commit: &str, now: &str, diff: &Path) -> Resul
 }
 
 /// Commits what is left in the worktree after the last run of `task`, except what is `left_out`.
-/// `history` is that of the task.
 pub(crate) fn commit(
     git: &TaskGit,
     task: &Task,
@@ -287,8 +275,7 @@ pub(crate) fn commit(
     Ok(CommitRecorded { commit, created })
 }
 
-/// The message of a commit with what the last run of `task` changed. If it `solves` a conflict before
-/// the gates, it is the merge with the base branch.
+/// If it `solves` a conflict before the gates, it is the merge with the base branch.
 fn message(task: &Task, solves: bool) -> String {
     let (title, id) = (task.title(), task.id);
     let later = if let Some(conflict) = task.base_conflict().filter(|_| solves) {
@@ -301,8 +288,7 @@ fn message(task: &Task, solves: bool) -> String {
     format!("{title}{later}\n\nNook-Task: {id}")
 }
 
-/// What changed between `base_commit` and `commit`. A renamed file counts as a
-/// deleted and an added one.
+/// A renamed file counts as a deleted and an added one.
 fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<DiffSummary, Error> {
     let output = git.git([
         "diff-tree",
@@ -320,8 +306,8 @@ fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<Diff
     Ok(DiffSummary { base_commit, files })
 }
 
-/// Parses `:<modes and objects> <status>` and `<path>` of every file, and after them the
-/// entries that [`parse_numstat`] reads.
+/// Parses `:<modes and objects> <status>` and `<path>` of every file, and after them the entries
+/// that [`parse_numstat`] reads.
 fn parse_changes(entries: &[String]) -> Option<Vec<FileChange>> {
     let mut new = HashSet::new();
     let mut entries = entries.iter().peekable();
@@ -334,8 +320,7 @@ fn parse_changes(entries: &[String]) -> Option<Vec<FileChange>> {
     entries.map(|entry| parse_numstat(entry, &new)).collect()
 }
 
-/// Writes a file that only its owner can access, and its directory if needed.
-/// What an earlier run wrote is replaced.
+/// Only the owner can access the file. What an earlier run wrote is replaced.
 fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
     private::create_parent(path)?;
     private::file()
@@ -345,8 +330,8 @@ fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
         .write_all(contents)
 }
 
-/// Parses `<added>\t<deleted>\t<path>`, where both counts of a binary file
-/// are `-`. `new` has the paths of the files that the base does not have.
+/// Parses `<added>\t<deleted>\t<path>`, where both counts of a binary file are `-`. `new` has the
+/// paths of the files that the base does not have.
 fn parse_numstat(entry: &str, new: &HashSet<&str>) -> Option<FileChange> {
     let count = |text: &str| match text {
         "-" => Some(None),

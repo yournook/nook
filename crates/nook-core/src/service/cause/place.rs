@@ -105,7 +105,6 @@ fn page_of(url: &str) -> Place {
     }
 }
 
-/// The places of `signal`.
 fn of_signal(signal: &Signal, details: &TaskDetails, runs: &Runs) -> Vec<Place> {
     match &signal.subject {
         Some(Subject::File { path, line }) => vec![Place::File {

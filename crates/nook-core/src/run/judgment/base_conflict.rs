@@ -1,4 +1,4 @@
-//! The base branch has moved, and Nook could not take it in before the gates because it conflicts.
+//! The base branch has moved, and nook could not take it in before the gates because it conflicts.
 //!
 //! The gates ran on the commit of the task alone. What will be merged is something else, and
 //! somebody has to solve the conflict first. Or the merge is there, but not solved in every file.
@@ -19,7 +19,6 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
         .collect()
 }
 
-/// What there is to say about the agent of a task that still has this `conflict`.
 fn about_agent(conflict: &UpdateConflict, was_asked: bool) -> String {
     if was_asked {
         return "; nook asked its agent once, and that did not solve it".to_owned();

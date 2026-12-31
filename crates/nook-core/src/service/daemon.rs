@@ -46,10 +46,8 @@ use crate::system::room::{LOOK_AGAIN, Machine, Told};
 use crate::system::start_time::StartTime;
 use crate::system::supervisor::{GRACE, Supervisor};
 
-/// Why [`Daemon::run`] returned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ended {
-    /// The daemon was told to stop.
     Stopped,
     /// The daemon is to start again, with the program that is now where its own was.
     ToRestart,
@@ -88,12 +86,10 @@ fn take_lock(nook: &NookDir) -> Result<ProjectLock, Error> {
     Ok(lock)
 }
 
-/// Sets the permission bits of `path`.
 fn set_mode(path: &Path, mode: u32) -> Result<(), Error> {
     fs::set_permissions(path, Permissions::from_mode(mode)).map_err(socket_error(path))
 }
 
-/// Builds the function that wraps an I/O error from setting up the socket.
 fn socket_error(path: &Path) -> impl Fn(io::Error) -> Error {
     move |source| {
         Error::failed(
@@ -185,14 +181,6 @@ impl Daemon {
     /// socket is bound with mode `0600`. Clients can connect once this
     /// returns. Everything that this waits for shares one limit, which is
     /// below the [`START_TIMEOUT`](crate::system::start_time::START_TIMEOUT) of the clients.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::DaemonAlreadyRunning`] if another daemon runs. Also fails
-    /// if a signal handler cannot be installed, if the lock file cannot be locked, if the
-    /// program of the daemon is not there anymore, if the login shell gives no environment, if the project registry cannot be read, if the
-    /// socket path is too long to bind, and if the directory or the socket cannot be set
-    /// up.
     pub async fn start(nook: &NookDir) -> Result<Self, Error> {
         let time = StartTime::begin();
         let install = |kind| {
@@ -253,14 +241,13 @@ impl Daemon {
         self
     }
 
-    /// The environment loaded from the login shell at start, before a
-    /// project's `[env]` and the task variables are applied.
+    /// The environment loaded from the login shell, before a project's `[env]` and the task
+    /// variables are applied.
     #[must_use]
     pub fn environment(&self) -> &Environment {
         &self.environment
     }
 
-    /// The supervisor that starts and stops this daemon's processes.
     #[must_use]
     pub fn supervisor(&self) -> &Supervisor {
         &self.supervisor
@@ -281,10 +268,6 @@ impl Daemon {
     /// It also ends once no task is active after a client has asked for
     /// [a restart](crate::service::protocol::Request::RestartDaemon). Clients that wait for an
     /// answer, such as for the end of the last task, get a few seconds to receive it.
-    ///
-    /// # Errors
-    ///
-    /// Returns the error of [`Supervisor::shutdown`].
     pub async fn run(mut self) -> Result<Ended, Error> {
         let mut reclaiming = JoinSet::new();
         // No client is served yet, so all that is unfinished is of an earlier daemon. This comes

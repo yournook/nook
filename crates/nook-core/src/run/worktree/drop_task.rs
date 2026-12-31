@@ -1,6 +1,6 @@
-//! Giving up a task: removing its worktree and keeping its branch, with
-//! everything that was not committed yet. A task whose pull request was merged is closed in
-//! the same way, but its branch is deleted if the pull request had all of it.
+//! Giving up a task: removing its worktree and keeping its branch, with everything that was not
+//! committed yet. A task whose pull request was merged is closed in the same way, but its branch is
+//! deleted if the pull request had all of it.
 
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
@@ -38,43 +38,30 @@ pub use nook_protocol::worktree::drop_task::*;
 
 /// Where the task that is dropped lives.
 pub(crate) struct Place<'a> {
-    /// The lock file of the project.
     pub(crate) lock: &'a Path,
     /// Any path inside the repository.
     pub(crate) repo: &'a Path,
     /// The index for [`TaskGit`].
     pub(crate) index: PathBuf,
-    /// The configuration as it is now.
     pub(crate) loaded: &'a LoadedConfig,
-    /// What happens before the worktree is removed.
     pub(crate) teardown: Teardown<'a>,
 }
 
-/// Drops the task `id`: commits what is left in its worktree to its branch, runs the
-/// teardown, removes the worktree, and records the `note` of the user. The branch and the logs stay.
+/// Drops the task `id`: commits what is left in its worktree to its branch, runs the teardown,
+/// removes the worktree, and records the `note` of the user. The branch and the logs stay.
 ///
-/// Ignored files are not committed and go with the worktree. The copies and links
-/// that nook put there are not committed either. If one of them holds something
-/// else now, the task is not dropped, because nothing would have that any more.
+/// Ignored files are not committed and go with the worktree. The copies and links that nook put
+/// there are not committed either. If one of them holds something else now, the task is not
+/// dropped, because nothing would have that any more.
 ///
-/// The caller makes sure that no run of the task goes on, and that it does not start
-/// meanwhile.
-///
-/// # Errors
-///
-/// Fails if the state of the task does not allow it, if a file that nook copied into the worktree
-/// was edited, if the user locked the worktree, if something in it is only staged or only in a commit
-/// without a branch, as [`History::find_worktree`] does, if nobody can tell whether the worktree is still
-/// there, if the changes cannot be committed, if the daemon stops during the teardown, and if
-/// git cannot remove the worktree.
+/// The caller makes sure that no run of the task goes on, and that it does not start meanwhile.
 pub(crate) fn drop_task(
     store: &mut EventStore,
     place: &Place<'_>,
     id: TaskId,
     note: Option<String>,
 ) -> Result<Ended<DropOutcome>, Error> {
-    // Held until the new state is recorded, as in `clean`, because the branch may
-    // move.
+    // Held until the new state is recorded, as in `clean`, because the branch may move.
     let _lock = ProjectLock::acquire(place.lock)?;
     let task = store.task(id)?;
     StateChanged::new(task.state, Trigger::Drop, "checking".to_owned()).map_err(|_| {
@@ -96,16 +83,12 @@ pub(crate) fn drop_task(
     Ok(Ended::new(task, outcome, problems))
 }
 
-/// Removes the worktree that a retry made for the dropped task `id`, before the task goes
-/// back to `stop`, the change that dropped it. As in [`drop_task`], the branch stays and
-/// gets what is not committed, such as what the setup of the worktree left. Returns `stop`,
-/// whose reason then also says which commit has that, and if the teardown failed.
+/// Removes the worktree that a retry made for the dropped task `id`, before the task goes back to
+/// `stop`, the change that dropped it. As in [`drop_task`], the branch stays and gets what is not
+/// committed, such as what the setup of the worktree left. Returns `stop`, whose reason then also
+/// says which commit has that, and if the teardown failed.
 ///
 /// The caller is the run of the task, whose processes have all ended.
-///
-/// # Errors
-///
-/// Fails as [`drop_task`] does, except for the state of the task.
 pub(crate) fn drop_again(
     store: &mut EventStore,
     place: &Place<'_>,
@@ -122,7 +105,7 @@ pub(crate) fn drop_again(
     })
 }
 
-/// Whether Nook closes `task` once it is known that the merged `pull_request` has its commit.
+/// Whether nook closes `task` once it is known that the merged `pull_request` has its commit.
 /// Otherwise the user decides, whatever was merged: the task still runs, or was in Error. The
 /// worktree of such a task can hold what was never checked, also after the user resumed it in vain.
 pub(crate) fn may_close_merged(task: &Task, pull_request: &PullRequest) -> bool {
@@ -131,24 +114,19 @@ pub(crate) fn may_close_merged(task: &Task, pull_request: &PullRequest) -> bool 
         && allows(task.state, Trigger::Merge)
 }
 
-/// Closes the task `id`, whose pull request `pull_request` was merged on GitHub, as
-/// [`drop_task`] gives one up: the worktree is removed, and the logs stay. The local branch
-/// is deleted if it points to `merged`, the last commit of the pull request when it was
-/// merged, as GitHub says. Otherwise it stays, and the reason of the task says why. The
-/// local base branch does not matter, because it usually lacks the merge.
+/// Closes the task `id`, whose pull request `pull_request` was merged on GitHub, as [`drop_task`]
+/// gives one up: the worktree is removed, and the logs stay. The local branch is deleted if it
+/// points to `merged`, the last commit of the pull request when it was merged, as GitHub says.
+/// Otherwise it stays, and the reason of the task says why. The local base branch does not matter,
+/// because it usually lacks the merge.
 ///
 /// Returns `None` and changes nothing if the [user has to decide](may_close_merged), or if the task
-/// has a commit that the [pull request does not have](was_merged_with). It does not matter who pushed
-/// the commit, nor whether its gates passed: it is merged. Otherwise `status`, what GitHub said if
-/// that is new, is recorded with the change of the state. Nobody asks about a closed task again, and
-/// those that are built on it wait until GitHub has named the commit of the merge.
+/// has a commit that the [pull request does not have](was_merged_with). It does not matter who
+/// pushed the commit, nor whether its gates passed: it is merged. Otherwise `status`, what GitHub
+/// said if that is new, is recorded with the change of the state. Nobody asks about a closed task
+/// again, and those that are built on it wait until GitHub has named the commit of the merge.
 ///
-/// The caller makes sure that no run of the task goes on, and that it does not start
-/// meanwhile.
-///
-/// # Errors
-///
-/// Fails as [`drop_task`] does, except for the state of the task, and as [`was_merged_with`] does.
+/// The caller makes sure that no run of the task goes on, and that it does not start meanwhile.
 pub(crate) fn close_merged(
     store: &mut EventStore,
     place: &Place<'_>,
@@ -157,8 +135,8 @@ pub(crate) fn close_merged(
     merged: &str,
     status: Option<PullRequestStatus>,
 ) -> Result<Option<Ended<Outcome>>, Error> {
-    // Held until the new state is recorded, so that whoever compares the refs never sees the
-    // branch gone and the task still open.
+    // Held until the new state is recorded, so that whoever compares the refs never sees the branch
+    // gone and the task still open.
     let _lock = ProjectLock::acquire(place.lock)?;
     let task = store.task(id)?;
     let commit = { task.commit.as_deref() }.filter(|_| may_close_merged(&task, pull_request));
@@ -182,9 +160,9 @@ pub(crate) fn close_merged(
     Ok(Some(Ended::new(task, outcome, problems)))
 }
 
-/// `error`, because of which the merged `task` was not closed. If its worktree was refused because it
-/// has no branch, this says what a person has to do. Nook cannot tell a rebase that goes on from a
-/// commit that somebody looked at, and either can have work that is on no branch.
+/// `error` is why the merged `task` was not closed. If its worktree was refused because it has no
+/// branch, this says what a person has to do. nook cannot tell a rebase that goes on from a commit
+/// that somebody looked at, and either can have work that is on no branch.
 fn or_how_to_close(error: Error, repo: &Path, task: &Task) -> Error {
     let is_refused = matches!(error, Error::Refused { .. });
     if !is_refused || !is_detached(repo, task).unwrap_or(false) {
@@ -197,14 +175,13 @@ fn or_how_to_close(error: Error, repo: &Path, task: &Task) -> Error {
     ))
 }
 
-/// The reason of a task that was closed because `pull_request` was merged, without details.
+/// Without details.
 fn merged_reason(pull_request: &PullRequest) -> String {
     format!("PR #{}", pull_request.number)
 }
 
-/// Whether Nook deleted the branch of `task` when it closed the task as merged. If not, the
-/// reason of the task begins with the detail from [`delete_merged_branch`], or with that about
-/// the commit that the pull request does not have.
+/// If not, the reason of the task begins with the detail from [`delete_merged_branch`], or with
+/// that about the commit that the pull request does not have.
 pub(crate) fn was_branch_deleted(task: &Task) -> bool {
     let Some(pull_request) = &task.pull_request else {
         return false;
@@ -218,9 +195,9 @@ pub(crate) fn was_branch_deleted(task: &Task) -> bool {
         && details.is_some_and(|details| details.is_empty() || is_about_something_else(details))
 }
 
-/// Deletes the local branch `branch` of a task whose worktree was removed, if it points to
-/// `merged` and no other worktree has it checked out. Returns `None` if it did, and
-/// otherwise why not. The caller holds the [`ProjectLock`].
+/// Deletes the local branch `branch` of a task whose worktree was removed, if it points to `merged`
+/// and no other worktree has it checked out. Returns `None` if it did, and otherwise why not. The
+/// caller holds the [`ProjectLock`].
 fn delete_merged_branch(repo: &Path, branch: &str, merged: &str) -> Result<Option<String>, Error> {
     let Some(commit) = branch_commit(repo, branch)? else {
         return Ok(Some("the branch was gone already".to_owned()));
@@ -244,8 +221,8 @@ fn delete_merged_branch(repo: &Path, branch: &str, merged: &str) -> Result<Optio
     Ok(Some(format!("kept the branch because {why}")))
 }
 
-/// Removes the worktree of `task`, and everything else that was made only for it. Returns what
-/// did not go well too. The caller holds the [`ProjectLock`].
+/// Also removes everything else that was made only for the task. Returns what did not go well too.
+/// The caller holds the [`ProjectLock`].
 fn close_worktree(
     store: &mut EventStore,
     place: &Place<'_>,
@@ -256,11 +233,9 @@ fn close_worktree(
     Ok((outcome, problems))
 }
 
-/// What a drop finds of the worktree of a task.
 enum There {
     /// None, or one that is not of this task.
     Nothing,
-    /// Git knows it, and its directory is gone.
     OnlyInGit,
     /// Git has [`forgotten`] it. This is what a person is told.
     Forgotten(String),
@@ -268,8 +243,7 @@ enum There {
     Worktree,
 }
 
-/// Finds out what there is of the worktree of `task`, without looking into it. The caller holds
-/// the [`ProjectLock`].
+/// Does not look into the worktree. The caller holds the [`ProjectLock`].
 fn what_is_there(repo: &Path, task: &Task, history: &History) -> Result<There, Error> {
     let is_listed = has_worktree(repo, task)?;
     if !is_listed && !history.has_recorded_worktree() {

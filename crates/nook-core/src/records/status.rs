@@ -18,21 +18,12 @@ use crate::records::task_log::{self, LogFiles, Step, operations};
 pub use nook_protocol::status::*;
 
 /// Reads the details of task `id`, whose log directory is `logs`.
-///
-/// # Errors
-///
-/// Returns [`Error::TaskNotFound`] if there is no such task. Also fails as
-/// [`EventStore::events`] does.
 pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<TaskDetails, Error> {
     Ok(details_and(store, logs, id, |_, _| ())?.0)
 }
 
 /// Like [`details`], with what `also` finds out from the task and its history as they were read
 /// for that.
-///
-/// # Errors
-///
-/// Fails as [`details`] does.
 pub(crate) fn details_and<T>(
     store: &EventStore,
     logs: &Path,

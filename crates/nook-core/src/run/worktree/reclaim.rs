@@ -21,11 +21,9 @@ use crate::repository::task_git::TaskGit;
 use crate::system::delete::NO_LINK;
 use crate::system::task_dir::trash::Trash;
 
-/// A directory with nothing but output that Git ignores.
 #[derive(Debug)]
 pub(crate) struct Output<'a> {
     git: &'a TaskGit,
-    /// The directory that has it.
     parent: OwnedFd,
     name: OsString,
     /// What Git said about the worktree when this was looked up.
@@ -41,20 +39,16 @@ pub(crate) enum Moved {
     Back,
     /// The same, but something else is in its place by now, so it has this name next to that.
     Beside(OsString),
-    /// Something in it is or may be needed, but it could not get back into the worktree. It is
-    /// `at` this place, where it stays.
+    /// Something in it is or may be needed, but it could not get back into the worktree. It is `at`
+    /// this place, where it stays.
     Kept { at: PathBuf, why: Errno },
 }
 
 impl<'a> Output<'a> {
-    /// Looks up `dir` in the worktree of `git`. Returns `None` if there is no such directory or if it has
-    /// to stay: it is or is in a link, it has a file that Git tracks or does not ignore, it is
-    /// of another repository or has one anywhere below it, or it has to do with one of the paths
-    /// `kept`, which Nook put there and which nothing makes again.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the worktree cannot be read or git fails.
+    /// Looks up `dir` in the worktree of `git`. Returns `None` if there is no such directory or if
+    /// it has to stay: it is or is in a link, it has a file that Git tracks or does not ignore, it
+    /// is of another repository or has one anywhere below it, or it has to do with one of the paths
+    /// `kept`, which nook put there and which nothing makes again.
     pub(crate) fn find(
         git: &'a TaskGit,
         dir: &Path,
@@ -80,10 +74,6 @@ impl<'a> Output<'a> {
     /// is tracked by now, and it goes back. So it does if somebody has made a repository in it
     /// since it was looked up. If git fails, nobody can tell, so it goes back too, and the error is
     /// returned next to what became of it.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the directory cannot be moved. It is where it was then.
     pub(crate) fn move_to(self, trash: &mut Trash) -> Result<(Moved, Result<(), Error>), Error> {
         let Self {
             git,
@@ -137,7 +127,7 @@ fn ignored(git: &TaskGit, dir: &Path, kept: &[PathBuf]) -> Result<Option<LookedU
     Ok(list.args([dir]).entries()?.is_empty().then_some(found))
 }
 
-/// Whether `inside`, which is `dir`, can have a repository. What cannot be searched can have one.
+/// What cannot be searched can have one.
 fn can_have_repository(inside: &OwnedFd, dir: &Path) -> bool {
     let can_have = has_repository(inside).unwrap_or(true);
     if can_have {
@@ -146,19 +136,18 @@ fn can_have_repository(inside: &OwnedFd, dir: &Path) -> bool {
     can_have
 }
 
-/// What Git says about the worktree of `git`, without what differs inside a submodule. Git would
-/// run in there with its settings, which an agent can write, and which can name programs. No
-/// output is taken out of a submodule, so nothing in there is at stake.
+/// Without what differs inside a submodule. Git would run in there with its settings, which an
+/// agent can write, and which can name programs. No output is taken out of a submodule, so nothing
+/// in there is at stake.
 fn status(git: &TaskGit) -> Result<Vec<String>, Error> {
     let status = git.git_with_its_index(&STATUS);
     status.args(["--ignore-submodules=dirty"]).entries()
 }
 
-/// The directory that has another one, the name of that one in it, and that one, both opened.
 type LookedUp = (OwnedFd, OsString, OwnedFd);
 
-/// Looks up `dir`. Returns `None` if a part of the path is missing, is no directory but for example
-/// a link, or is a repository of its own.
+/// `None` if a part of the path is missing, is no directory but for example a link, or is a
+/// repository of its own.
 fn look_up(worktree: &Path, dir: &Path) -> Result<Option<LookedUp>, Errno> {
     let mut found = None;
     let mut parent = open(worktree, NO_LINK, Mode::empty())?;
@@ -185,8 +174,8 @@ fn look_up(worktree: &Path, dir: &Path) -> Result<Option<LookedUp>, Errno> {
 }
 
 /// Whether a `.git` is anywhere below `dir`: the directory of a repository, or the file of a
-/// worktree or a submodule. Git says nothing about a repository in a directory that it ignores,
-/// and its commits may be nowhere else. No link is followed.
+/// worktree or a submodule. Git says nothing about a repository in a directory that it ignores, and
+/// its commits may be nowhere else. No link is followed.
 fn has_repository(dir: &OwnedFd) -> Result<bool, Errno> {
     is_below(dir, c".git")
 }
@@ -256,7 +245,7 @@ pub(crate) mod tests {
     }
 
     /// Lets the next `git status` in `repo` run `script` as long as `out/` is not there, so after
-    /// Nook has moved it out and before it knows whether that was right. The repository has the
+    /// nook has moved it out and before it knows whether that was right. The repository has the
     /// file `file`, with `x` and a newline.
     pub(crate) fn once_out_is_gone(repo: &Path, file: &str, script: &str) {
         let program = format!("test -d out || {{ {script}; }}; cat");

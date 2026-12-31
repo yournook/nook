@@ -13,9 +13,7 @@ use crate::ui_settings::{KeyAction, Screen};
 /// meanwhile, but the keys stay with those that the row names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TalkTo {
-    /// The task that was chosen.
     card: Option<Card>,
-    /// The project of that task, or the one whose board is shown.
     project: Option<ProjectKey>,
 }
 
@@ -45,7 +43,6 @@ impl Bottom {
 }
 
 impl App {
-    /// Who can be talked to from the board now.
     pub(crate) fn who_is_there(&self) -> TalkTo {
         let card = self.spaces.selected();
         let project = match card {
@@ -117,7 +114,6 @@ impl App {
             .collect()
     }
 
-    /// What the project of `to` is called.
     fn lead_of(&self, to: &TalkTo) -> Option<String> {
         self.name_of(&Entry::Project(to.project.clone()?))
     }

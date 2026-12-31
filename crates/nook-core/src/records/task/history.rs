@@ -39,7 +39,6 @@ use nook_protocol::fix::Fault;
 pub(crate) struct History {
     /// The last event of the task that is in it.
     pub(crate) as_of: u64,
-    /// Every run, in order.
     pub(crate) runs: Vec<Run>,
     /// How many times the task stopped, as its [timeline](crate::records::timeline) counts it.
     pub(crate) stops: u32,
@@ -227,12 +226,10 @@ impl Run {
         pulled
     }
 
-    /// Which pass over the checks the last one is, counted from 1.
     fn pass(&self) -> u32 {
         self.restarts + 1
     }
 
-    /// The name of the `number`th check, from 1, of the last pass within the run.
     pub(crate) fn check_step(&self, number: usize) -> String {
         task_log::pass_step(self.pass(), &task_log::check_step(number))
     }
@@ -270,7 +267,6 @@ impl Run {
     }
 }
 
-/// What ended a task.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Stopped {
     /// The run that the state is from since. A decision is about the run before it, and so is the
@@ -306,13 +302,11 @@ impl Found {
     }
 }
 
-/// How far the worktree of a task is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Readiness {
     /// No preparation has succeeded, and the worktree may not exist.
     #[default]
     Unprepared,
-    /// A preparation succeeded.
     Ready,
     /// Dropping the task removed the worktree, and no run has made a new one from
     /// the branch since.
@@ -321,17 +315,12 @@ pub(crate) enum Readiness {
 
 impl EventStore {
     /// What happened to the task `id` so far.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`EventStore::events`] does.
     pub(crate) fn history(&self, id: TaskId) -> Result<History, Error> {
         Ok(History::read(self.events(id)?))
     }
 }
 
 impl History {
-    /// Reads `events`, which are those of one task.
     pub(crate) fn read(events: Vec<RecordedEvent>) -> Self {
         let mut history = Self::new();
         for recorded in events {
@@ -340,7 +329,6 @@ impl History {
         history
     }
 
-    /// What is known before the first event of a task.
     pub(crate) fn new() -> Self {
         Self {
             runs: vec![Run::default()],
@@ -350,7 +338,6 @@ impl History {
         }
     }
 
-    /// Takes in the next event of the task.
     pub(crate) fn take(&mut self, recorded: RecordedEvent) {
         self.as_of = recorded.seq;
         self.apply(recorded.event);
@@ -475,7 +462,6 @@ impl History {
         self.by_hand = Some(taken);
     }
 
-    /// Takes in what the branch has besides the recorded commit.
     fn find_commits(&mut self, found: CommitsFound) {
         if let Some(by_hand) = found.by_hand.as_deref().filter(|_| !found.without_base) {
             self.note_makers(by_hand);
@@ -517,7 +503,6 @@ impl History {
         }
     }
 
-    /// Changes what is known about the last run of an agent.
     fn in_last_run(&mut self, change: impl FnOnce(&mut AgentReport)) {
         if let Some(last) = self.agent_runs.last_mut() {
             change(last);
@@ -750,7 +735,6 @@ impl History {
         }
     }
 
-    /// The run that the state of a task that has ended is from.
     pub(crate) fn stopped_in(&self) -> u32 {
         self.stopped.as_ref().map_or(1, |stopped| stopped.run)
     }
@@ -834,7 +818,6 @@ impl History {
         [retried, anew, restarted].into_iter().flatten().collect()
     }
 
-    /// What the next checks are compared with.
     pub(crate) fn earlier_checks(&self) -> EarlierChecks<'_> {
         EarlierChecks {
             counted: &self.checks,
@@ -965,7 +948,6 @@ impl History {
         self.fixes() || run.resumes || run.tells_all || is_anew || has_more
     }
 
-    /// Whether the last run is a fix, whose text the user saw and could change.
     pub(crate) fn fixes(&self) -> bool {
         { self.agent_runs.last() }.is_some_and(|last| !last.fix.is_empty())
     }
@@ -1074,12 +1056,10 @@ impl History {
         });
     }
 
-    /// The number of the last run, counted from 1.
     pub(crate) fn run(&self) -> u32 {
         u32::try_from(self.runs.len()).unwrap_or(u32::MAX)
     }
 
-    /// Whether the user talks to the agent on a terminal in the last run.
     pub(crate) fn talks(&self) -> bool {
         self.runs.last().is_some_and(|run| run.talks)
     }
@@ -1098,7 +1078,6 @@ impl History {
         self.runs[0].talks
     }
 
-    /// What the user asked for when they created the task.
     pub(crate) fn first_prompt(&self) -> Option<&str> {
         self.agent_runs.first()?.prompt.as_deref()
     }
@@ -1138,12 +1117,10 @@ impl History {
         self.agent_runs.iter().rev().find_map(AgentReport::asked)
     }
 
-    /// The agent of the last run that has one.
     pub(crate) fn agent(&self) -> Option<&str> {
         self.agent_runs.last().map(|run| run.agent.as_str())
     }
 
-    /// The settings of the worktree in the last run that recorded them.
     pub(crate) fn worktree(&self) -> Option<&Worktree> {
         self.config.as_ref().map(|config| &config.worktree)
     }
@@ -1154,13 +1131,11 @@ impl History {
         config.map_or_default(|config| config.forbid.clone())
     }
 
-    /// Whether the last run was to be pushed if it passed.
     pub(crate) fn ran_with_auto(&self) -> bool {
         { self.config.as_ref() }.is_some_and(|config| config.auto_pull_request)
     }
 }
 
-/// The agent `name` in the settings `config`.
 fn agent_in<'a>(config: Option<&'a ConfigRecorded>, name: &str) -> Option<&'a Agent> {
     config?.agents.iter().find(|agent| agent.name == name)
 }
@@ -1170,8 +1145,7 @@ fn works(state: TaskState) -> bool {
     matches!(state, TaskState::Running | TaskState::Verifying)
 }
 
-/// What happens to the task if the run that starts with `change` changes nothing. A resumed task
-/// needs a new verdict, also if it had passed.
+/// A resumed task needs a new verdict, also if it had passed.
 fn if_unchanged(change: &StateChanged) -> Option<Trigger> {
     let is_fix = { change.retry.as_ref() }.is_some_and(|retry| !retry.fix.is_empty());
     match change.from {

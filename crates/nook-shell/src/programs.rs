@@ -6,20 +6,16 @@ use crate::{Part, Reason, Word, is_assignment, name_of, syntax};
 /// listed may take the next word as its value, so then the command is not known.
 struct Program {
     names: &'static [&'static str],
-    /// The options without a value.
     flags: &'static [&'static str],
-    /// The options with a value.
     values: &'static [&'static str],
     /// The options with which it runs nothing.
     stops: &'static [&'static str],
     runs: Runs,
 }
 
-/// Which command a program runs.
 enum Runs {
     /// The words after its options.
     Rest,
-    /// The words after its options and one more word.
     AfterOne,
     /// The words after its options and the variables that it sets.
     AfterVariables,
@@ -342,7 +338,6 @@ pub enum Reader {
     Other,
 }
 
-/// The words of a call after its options.
 struct Call {
     options: Vec<(String, Word)>,
     rest: Vec<Word>,

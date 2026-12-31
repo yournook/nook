@@ -23,7 +23,6 @@ use super::{Facts, signals};
 use crate::run::rust_tests;
 use nook_protocol::event::{DiffSummary, Signal, SignalKind};
 
-/// The test files of a project, and what is changed in them.
 struct Project {
     /// The path and the content of each.
     files: &'static [(&'static str, &'static str)],
@@ -33,18 +32,16 @@ struct Project {
     harmless: Vec<(&'static str, Change)>,
 }
 
-/// Every version of the content of a file with a change at one place. Empty if the file has
-/// no such place.
+/// Every version of the content of a file with a change at one place. Empty if the file has no such
+/// place.
 type Change = Box<dyn Fn(&str) -> Vec<String>>;
 
 struct Weakening {
-    /// What it does.
     what: &'static str,
-    /// In how many places of the project it can be made. The check would prove nothing if
-    /// there were none.
+    /// In how many places of the project it can be made. The check would prove nothing if there
+    /// were none.
     places: usize,
     kind: SignalKind,
-    /// What the detail of the signal has in it.
     says: &'static str,
     change: Change,
 }
@@ -57,7 +54,7 @@ fn tests_in(path: &str, content: &str) -> Result<Tests, String> {
     language.tests_in(content)
 }
 
-/// The signals for files given as path, content before, and content after.
+/// `files` are given as path, content before, and content after.
 fn found(files: &[(&str, &str, &str)]) -> Vec<Signal> {
     let read = |&(path, before, after): &(&str, &str, &str)| TestFile {
         path: path.to_owned(),
@@ -86,7 +83,6 @@ fn found(files: &[(&str, &str, &str)]) -> Vec<Signal> {
     found.into_iter().filter(is_about_tests).collect()
 }
 
-/// Makes every change of `project` at each place, and checks the signals.
 fn check(project: &Project) {
     let mut wrong = Vec::new();
     for weakening in &project.weaker {

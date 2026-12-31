@@ -197,8 +197,8 @@ pub fn run(daemon: &Address, args: RunArgs) -> anyhow::Result<ExitCode> {
     Ok(exit_code(task.state))
 }
 
-/// The prompt of the task and the issue that it is from. If the user gave the `number` of
-/// one, its text comes first, and then what they wrote.
+/// If the user gave the `number` of an issue, its text comes first in the prompt, and then what
+/// they wrote.
 fn with_issue(
     here: &mut Here,
     written: Option<String>,
@@ -231,7 +231,6 @@ fn create(here: &mut Here, request: &Request) -> anyhow::Result<TaskReport> {
     Ok(task)
 }
 
-/// Says that `task` was created, and what it does now.
 fn said(task: &TaskReport) -> String {
     let verb = match task.state {
         TaskState::Waiting => "created",

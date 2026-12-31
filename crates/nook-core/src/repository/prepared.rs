@@ -1,10 +1,9 @@
-//! The files and links that nook puts in a worktree when it prepares it, and those that the
-//! setup makes, see [`made`].
+//! The files and links that nook puts in a worktree when it prepares it, and those that the setup
+//! makes, see [`made`].
 //!
-//! They are often untracked, and cleaning a task must not take them for work
-//! of the agent. [`scan`] notes what each one is when the preparation ends, and
-//! [`unchanged`] later finds the ones that are still exactly that. Only those
-//! can be removed without losing anything.
+//! They are often untracked, and cleaning a task must not take them for work of the agent. [`scan`]
+//! notes what each one is when the preparation ends, and [`unchanged`] later finds the ones that
+//! are still exactly that. Only those can be removed without losing anything.
 
 use std::collections::HashSet;
 use std::fs::{self, DirBuilder, File};
@@ -21,9 +20,9 @@ use crate::Error;
 
 pub(crate) mod made;
 
-/// What an `earlier` preparation of `worktree` left that another one with `config`
-/// does not replace: a copy that was edited or replaced since, which holds
-/// somebody's work, and everything that `config` no longer names.
+/// What an `earlier` preparation of `worktree` left that another one with `config` does not
+/// replace: a copy that was edited or replaced since, which holds somebody's work, and everything
+/// that `config` no longer names.
 pub(crate) fn kept(
     earlier: &WorktreePrepared,
     worktree: &Path,
@@ -55,7 +54,6 @@ pub(crate) fn kept(
     }
 }
 
-/// Adds the paths of `placed` to what `config` copies and shares.
 pub(crate) fn add_paths(config: &mut config::Worktree, placed: &WorktreePrepared) {
     let known: HashSet<PathBuf> = paths(config).collect();
     let copied = placed.copied.iter().map(|file| &file.path);
@@ -65,9 +63,8 @@ pub(crate) fn add_paths(config: &mut config::Worktree, placed: &WorktreePrepared
     config.shared.extend(shared.filter(new).cloned());
 }
 
-/// The entries of `config` as they are in `worktree` now, and what was `kept` as it
-/// was recorded. An entry that is missing, or is not what nook puts there, is left
-/// out.
+/// The entries of `config` as they are in `worktree` now, and what was `kept` as it was recorded.
+/// An entry that is missing, or is not what nook puts there, is left out.
 pub(crate) fn scan(
     repo: &Path,
     worktree: &Path,
@@ -99,15 +96,14 @@ pub(crate) fn scan(
     }
 }
 
-/// Whether the copy at `entry` is one of those that were `kept`.
 pub(crate) fn is_kept(kept: &WorktreePrepared, entry: &Path) -> bool {
     let entry = normalized(entry);
     kept.copied.iter().any(|file| file.path == entry)
 }
 
-/// The paths of `prepared`, relative to `worktree`, that still are what was
-/// recorded: a file with the same content, a link with the same target, or a directory of
-/// the setup that was recorded as a whole.
+/// The paths of `prepared`, relative to `worktree`, that still are what was recorded: a file with
+/// the same content, a link with the same target, or a directory of the setup that was recorded as
+/// a whole.
 pub(crate) fn unchanged(prepared: &WorktreePrepared, worktree: &Path) -> HashSet<PathBuf> {
     let mut paths = still_the_same(&prepared.copied, &prepared.shared, worktree);
     if let Some(made) = &prepared.made {
@@ -128,10 +124,8 @@ fn still_the_same(files: &[CopiedFile], links: &[SharedLink], worktree: &Path) -
     copied.chain(shared).collect()
 }
 
-/// What [`compare`] says about a path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Comparison {
-    /// It is as recorded.
     Same,
     /// It is something else, for certain.
     Edited,
@@ -139,8 +133,8 @@ pub(crate) enum Comparison {
     Unclear,
 }
 
-/// Compares what is at `path` in `worktree` with what was `placed`, which has also what the setup
-/// made. Unlike [`unchanged`], it tells what was edited from what could not be read.
+/// `placed` has also what the setup made. Unlike [`unchanged`], this tells what was edited from
+/// what could not be read.
 pub(crate) fn compare(
     placed: Option<&WorktreePrepared>,
     worktree: &Path,
@@ -185,7 +179,7 @@ pub(crate) fn compare(
     Comparison::Edited
 }
 
-/// The paths of the copies and links of `config`, the way git prints them.
+/// The way git prints them.
 pub(crate) fn paths(config: &config::Worktree) -> impl Iterator<Item = PathBuf> {
     config
         .copy
@@ -194,7 +188,7 @@ pub(crate) fn paths(config: &config::Worktree) -> impl Iterator<Item = PathBuf> 
         .map(|entry| normalized(entry))
 }
 
-/// `entry` the way git prints it, without `.` components.
+/// The way git prints it, without `.` components.
 pub(crate) fn normalized(entry: &Path) -> PathBuf {
     entry
         .components()
@@ -202,8 +196,7 @@ pub(crate) fn normalized(entry: &Path) -> PathBuf {
         .collect()
 }
 
-/// The hash of the regular file at `path`, or `None` if there is none or it
-/// cannot be read. A symlink is not followed.
+/// `None` if there is no regular file or it cannot be read. A symlink is not followed.
 pub(crate) fn file_hash(path: &Path) -> Option<String> {
     if !fs::symlink_metadata(path).ok()?.is_file() {
         return None;
@@ -217,10 +210,10 @@ pub(crate) fn is_link_to(path: &Path, target: &Path) -> bool {
     fs::read_link(path).is_ok_and(|actual| actual == target)
 }
 
-/// Runs `remove`, which removes `worktree`, while the prepared files and links at `paths` are
-/// not in there, so that git does not have to be forced. They are deleted for good after it,
-/// or put back if it fails or one of them cannot be moved. A link is moved and deleted
-/// itself; its target is not touched.
+/// Runs `remove`, which removes `worktree`, while the prepared files and links at `paths` are not
+/// in there, so that git does not have to be forced. They are deleted for good after it, or put
+/// back if it fails or one of them cannot be moved. A link is moved and deleted itself; its target
+/// is not touched.
 ///
 /// `remove` gets those of `paths` that are still in there, because the system does not permit to
 /// move them, such as a file in a read-only directory.

@@ -6,11 +6,6 @@ use similar::TextDiff;
 ///
 /// With `UPDATE_GOLDEN=1` in the environment, writes `actual` to the file
 /// instead, creating parent directories.
-///
-/// # Panics
-///
-/// Panics with a unified diff if the file differs or is missing, or if it
-/// cannot be written.
 #[track_caller]
 pub fn assert_golden(path: impl AsRef<Path>, actual: &str) {
     let path = path.as_ref();

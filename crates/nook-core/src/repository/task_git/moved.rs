@@ -1,15 +1,15 @@
 //! Moving the branch of a worktree together with the index of the worktree itself.
 //!
-//! Git moves the branch and the files with an index of Nook. If a daemon ends right after that, or
+//! Git moves the branch and the files with an index of nook. If a daemon ends right after that, or
 //! the disk is full, the worktree itself still has the index from before. Git then shows what is
 //! new as staged to be taken back, and an ordinary commit does take it back. If Git is stopped
 //! before the branch moves, files of the new commit can be there already, and the next run would
 //! take them for the work of the task.
 //!
 //! So a note in the Git directory of the worktree says that a move began, until the index is there
-//! too. Whoever opens the worktree to work in it [looks for it](TaskGit::finish_move) first.
-//! Nothing else has to know that the branch moved. Nook puts no file back: nobody can tell one that
-//! Git has written from one that a person has changed since.
+//! too. Whoever opens the worktree to work in it [looks for it](TaskGit::finish_move) first. nook
+//! puts no file back: nobody can tell one that Git has written from one that a person has changed
+//! since.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -31,15 +31,14 @@ use crate::system::left::group::started_now;
 use crate::system::supervisor::git_group::group_of_thread;
 use crate::system::supervisor::may_run;
 
-/// The note, in the Git directory of the worktree, see [`Note`].
 const NOTE: &str = "nook-index-is-from";
 
-/// The new files that an interrupted move left, beside the [`NOTE`], with a zero byte after each. The
-/// commands for a person read it, see [`TaskGit::is_half_moved`].
+/// The new files that an interrupted move left, beside the [`NOTE`], with a zero byte after each.
+/// The commands for a person read it, see [`TaskGit::is_half_moved`].
 const NEW_FILES: &str = "nook-new-files";
 
-/// What is noted before a move: `<old> <new>`, the [`Mover`], and each file that only the new commit
-/// has, after what it was before. A zero byte is between them, and before the [`END`].
+/// What is noted before a move: `<old> <new>`, the [`Mover`], and each file that only the new
+/// commit has, after what it was before. A zero byte is between them, and before the [`END`].
 #[derive(Debug, PartialEq, Eq)]
 struct Note {
     /// The commit that the index is from.
@@ -50,19 +49,18 @@ struct Note {
     added: Added,
 }
 
-/// What the note ends with, where another file would begin with what it was before. No part of a path
-/// can be taken for that, because a path has no zero byte.
+/// What the note ends with, where another file would begin with what it was before. No part of a
+/// path can be taken for that, because a path has no zero byte.
 const END: &[u8] = b"end";
 
-/// The files that only the new commit has. One that was in the worktree before the move is with what
-/// it was then. While it is still that, it is not from the move, but somebody's own, such as an
-/// ignored `.env`.
+/// The files that only the new commit has. One that was in the worktree before the move is with
+/// what it was then. While it is still that, it is not from the move, but somebody's own, such as
+/// an ignored `.env`.
 type Added = BTreeMap<PathBuf, Option<Written>>;
 
-/// When a file was written last, in seconds and nanoseconds, and its number on the disk.
+/// When a file was written last, in seconds and nanoseconds, and its inode number.
 type Written = (i64, i64, u64);
 
-/// The process group in which Git moves the branch.
 #[derive(Debug, PartialEq, Eq)]
 struct Mover {
     group: u32,
@@ -76,7 +74,6 @@ struct Mover {
 #[derive(Debug, PartialEq, Eq)]
 struct Differs {
     path: PathBuf,
-    /// Whether it is one that only the new commit has.
     is_new: bool,
     /// `None` if it is gone.
     written: Option<Written>,
@@ -87,17 +84,15 @@ impl TaskGit {
     /// `commit`, which was made on top of the branch. A submodule keeps the commit that is checked
     /// out in it.
     ///
-    /// # Errors
-    ///
-    /// Fails also if only the index could not be moved, or if Git ended in the middle. The worktree
-    /// cannot be opened then until [that is over](Self::finish_move). If Git refuses the move,
-    /// everything is as before.
+    /// If this fails, the worktree cannot be opened until [that is over](Self::finish_move). If Git
+    /// refuses the move, everything is as before.
     pub(crate) fn move_to(&self, commit: &str) -> Result<(), Error> {
         self.move_with(|merge| merge, true, commit)
     }
 
-    /// The same, but fails if an ignored file is where `commit` has one. Git overwrites it
-    /// otherwise. Only `commit` says which filters run, and not a file that is left out of it.
+    /// Like [`move_to`](Self::move_to), but fails if an ignored file is where `commit` has one. Git
+    /// overwrites it otherwise. Only `commit` says which filters run, and not a file that is left
+    /// out of it.
     pub(crate) fn move_beside_ignored(&self, commit: &str) -> Result<(), Error> {
         let with = |merge: Git| {
             merge
@@ -107,7 +102,6 @@ impl TaskGit {
         self.move_with(with, false, commit)
     }
 
-    /// `overwrites` is whether Git writes over an ignored file.
     fn move_with(
         &self,
         with: impl FnOnce(Git) -> Git,
@@ -133,15 +127,16 @@ impl TaskGit {
         };
         self.read_to_replace(&Expected::default())?;
         let now = |added: &Added| Ok::<_, Error>((self.head()?, self.differing(added)?));
-        // Reads the files. Otherwise git takes every one for changed, because it does not know their
-        // times.
+        // Reads the files. Otherwise git takes every one for changed, because it does not know
+        // their times.
         let mut before = now(&note.added)?;
         let there = before.1.iter().filter(|it| it.is_new);
         let there: Added = there.map(|it| (it.path.clone(), it.written)).collect();
         if overwrites {
             note.added.extend(there);
         } else if !there.is_empty() {
-            // Git leaves them as they are, so they are never from the move, whatever becomes of them.
+            // Git leaves them as they are, so they are never from the move, whatever becomes of
+            // them.
             note.added.retain(|path, _| !there.contains_key(path));
             before = now(&note.added)?;
         }
@@ -166,17 +161,14 @@ impl TaskGit {
         remove(&self.git_dir.join(NOTE))
     }
 
-    /// Whether a move is noted that has not come to its end.
     pub(crate) fn is_moving(&self) -> Result<bool, Error> {
         Ok(read_if_exists(&self.git_dir.join(NOTE))?.is_some())
     }
 
     /// Makes sure that nothing is left of a move that did not come to its end. If the branch has
     /// moved, this brings the index of the worktree itself up to date, and what somebody has staged
-    /// since stays. If not, the files must be those of `HEAD`: Git had written none, or somebody has
-    /// undone or committed all of them.
-    ///
-    /// # Errors
+    /// since stays. If not, the files must be those of `HEAD`: Git had written none, or somebody
+    /// has undone or committed all of them.
     ///
     /// Fails if that Git may still run, if the index cannot be brought up to date, also because
     /// somebody staged a change of a file that is different now, and if there can be files of the
@@ -229,9 +221,8 @@ impl TaskGit {
             .succeeds()
     }
 
-    /// The files that are not as in `HEAD`, which the index has to hold: those that it has, and those
-    /// of `added` that are there without it, also if they are ignored. Other new files are not from
-    /// the move.
+    /// Those of the files of the index, which has to hold `HEAD`, and those of `added` that are
+    /// there without it, also if they are ignored. Other new files are not from the move.
     fn differing(&self, added: &Added) -> Result<Vec<Differs>, Error> {
         let changed = self.paths_that_differ("HEAD")?.tracked;
         let mut new = Vec::new();
@@ -254,10 +245,9 @@ impl TaskGit {
         Ok(all.collect())
     }
 
-    /// The files of the index that differ from it as they are on the disk. Git also shows a file as
-    /// changed that nobody has touched, if a filter would store it in another way, such as one that
-    /// was committed with CRLF before `.gitattributes` made it a text. Giving everything up does not
-    /// change that.
+    /// As they are on the disk. Git also shows a file as changed that nobody has touched, if a
+    /// filter would store it in another way, such as one that was committed with CRLF before
+    /// `.gitattributes` made it a text. Giving everything up does not change that.
     fn changed_without_filters(&self) -> Result<Vec<PathBuf>, Error> {
         // The tree without files, which Git knows without having it.
         let empty = self.git(["hash-object", "-t", "tree", "--stdin"]).text()?;
@@ -277,8 +267,8 @@ impl TaskGit {
         Ok(paths(&differs.bytes()?))
     }
 
-    /// The error for a person who has to decide about the files that `differ`, with the commands
-    /// for both ways out.
+    /// For a person who has to decide about the files that `differ`, with the commands for both
+    /// ways out.
     fn is_half_moved(&self, differ: &[Differs]) -> Error {
         let names = differ.iter().map(|it| {
             let letters = match it.written {
@@ -330,7 +320,7 @@ impl TaskGit {
         ))
     }
 
-    /// Writes the file `name` into the Git directory of the worktree.
+    /// Into the Git directory of the worktree.
     fn write_beside(&self, name: &str, content: &[u8]) -> Result<(), Error> {
         let path = self.git_dir.join(name);
         // Made anew, so that a link in its place is not followed.
@@ -383,7 +373,7 @@ impl Note {
         content
     }
 
-    /// What `content` says, if it is whole.
+    /// `None` if `content` is not whole.
     fn read(content: &[u8]) -> Option<Self> {
         let mut parts = content.split(|&byte| byte == 0);
         let (old, new) = str::from_utf8(parts.next()?).ok()?.split_once(' ')?;
@@ -435,8 +425,8 @@ impl Note {
         if this_boot()? != mover.boot || !may_run(group) {
             return Ok(());
         }
-        // It also is if another process has it by now. The system gives it to none while something of
-        // the group is left. If nobody knows when one of the two started, they can be the same.
+        // It also is if another process has it by now. The system gives it to none while something
+        // of the group is left. If nobody knows when one of the two started, they can be the same.
         if let (Some(now), Some(then)) = (started_now(group), &mover.started)
             && now != *then
         {

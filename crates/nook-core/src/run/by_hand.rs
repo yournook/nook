@@ -1,10 +1,10 @@
-//! The commits that the branch of a task has besides those that Nook recorded.
+//! The commits that the branch of a task has besides those that nook recorded.
 //!
 //! A person can correct a task in its worktree and commit that. The gates have not seen such a
-//! commit, so nothing that is known about the task holds for it. Nook says that it is there, and a
+//! commit, so nothing that is known about the task holds for it. nook says that it is there, and a
 //! recheck takes it over: it becomes the commit of the task, and the gates run on it.
 //!
-//! Git does not say who made a commit: the agent works with the name of the user. So Nook records
+//! Git does not say who made a commit: the agent works with the name of the user. So nook records
 //! where the branch is as soon as a step of a run is [over](nook_protocol::event::BranchLeft),
 //! before anybody can see that the task has ended. What comes later is by a person, unless
 //! something of the run [may still have run](nook_protocol::event::BranchLeft::is_quiet), or the
@@ -36,19 +36,14 @@ pub(crate) mod start;
 /// How many commits are named at most, the newest ones.
 const MAX_NAMED: usize = 100;
 
-/// How many files [`WorktreeNow`] names at most.
 const MAX_FILES: usize = 10;
 
 /// How much of an author or a subject is kept, in characters.
 const MAX_TEXT: usize = 200;
 
-/// Finds what the branch `branch` of the repository `repo` has besides what the `history` of its task
-/// says: nothing, also if it is certain that there is no such branch. `base` is the base branch of the
-/// project, if that is known. Without it, nobody is named for what came after the last run.
-///
-/// # Errors
-///
-/// Fails if Git cannot tell.
+/// What `branch` of `repo` has besides what the `history` of its task says: nothing, also if it is
+/// certain that there is no such branch. `base` is the base branch of the project, if that is
+/// known. Without it, nobody is named for what came after the last run.
 pub(crate) fn find(
     repo: &Path,
     base: Option<&str>,
@@ -107,8 +102,7 @@ pub(crate) fn kept(repo: &Path, history: &History, has: &[&str]) -> Result<Vec<N
     Ok(kept.cloned().collect())
 }
 
-/// What the branch has that is at `commit` instead of at the `recorded` one. `base` is what the
-/// repository has of the base branch, if that is known.
+/// `base` is what the repository has of the base branch, if that is known.
 fn look(
     repo: &Path,
     base: Option<Vec<String>>,
@@ -168,8 +162,8 @@ fn look(
     })
 }
 
-/// The newest commits of the branch `base` that the repository `repo` has: here, and on GitHub as it
-/// was fetched last. Empty if there is no such branch.
+/// The newest commits of the branch `base` that `repo` has: here, and on GitHub as it was fetched
+/// last. Empty if there is no such branch.
 pub(crate) fn refs_of_base(repo: &Path, base: &str) -> Result<Vec<String>, Error> {
     let [here, on_github] = ["heads", "remotes/origin"].map(|dir| format!("refs/{dir}/{base}"));
     let format = "--format=%(objectname)";
@@ -177,11 +171,9 @@ pub(crate) fn refs_of_base(repo: &Path, base: &str) -> Result<Vec<String>, Error
     Ok(refs.lines().map(str::to_owned).collect())
 }
 
-/// Which commits Git goes through.
 struct Range(Vec<String>);
 
 impl Range {
-    /// Those of `to` that `from` does not have.
     fn new(from: &str, to: &str) -> Self {
         Self(vec![to.to_owned(), format!("^{from}")])
     }
@@ -193,7 +185,7 @@ impl Range {
     }
 }
 
-/// What Git prints for each commit of `range`, the newest first.
+/// The newest commit comes first.
 fn walk(repo: &Path, options: &[&str], range: &Range) -> Result<Vec<String>, Error> {
     let max = format!("--max-count={MAX_NAMED}");
     git(repo, ["-c", "log.showSignature=false", "log", "-z"])
@@ -204,7 +196,7 @@ fn walk(repo: &Path, options: &[&str], range: &Range) -> Result<Vec<String>, Err
         .entries()
 }
 
-/// Each commit, and whether Nook made it.
+/// Each commit, and whether nook made it.
 fn lines(repo: &Path, range: &Range) -> Result<Vec<(CommitLine, bool)>, Error> {
     let text = |text: &str| one_line(&text.chars().take(MAX_TEXT).collect::<String>());
     // The text of a person is last, because it can have the separator in it.
@@ -238,8 +230,8 @@ fn count(repo: &Path, range: &Range) -> Result<usize, Error> {
     count.map_err(|_| Error::git("rev-list", "unexpected output"))
 }
 
-/// What keeps the commits of `branch` from being taken over in the worktree of `git`, if something
-/// does: another branch is checked out, or something is not finished there.
+/// What keeps the commits of `branch` from being taken over in the worktree of `git`: another
+/// branch is checked out, or something is not finished there.
 fn in_the_way(git: &TaskGit, branch: &str) -> Result<Option<String>, Error> {
     // First, because no branch is checked out during a rebase.
     if let Some(what) = unfinished(git.git_dir())? {
@@ -253,10 +245,6 @@ fn in_the_way(git: &TaskGit, branch: &str) -> Result<Option<String>, Error> {
 
 /// Fails unless the worktree of `git` has `branch` checked out and holds exactly its `commit`,
 /// besides what is `left_out`.
-///
-/// # Errors
-///
-/// Says what is in the way, or which files are not committed.
 pub(crate) fn ensure_all_committed(
     git: &TaskGit,
     branch: &str,
@@ -269,9 +257,8 @@ pub(crate) fn ensure_all_committed(
     git.ensure_matches(commit, left_out)
 }
 
-/// How the worktree of `git`, which is that of a task on `branch`, is now. A person waits for it, so
-/// one thread more asks Git at the same time. No [step](crate::run::git_step) may run this, because
-/// that Git would not be stopped with it.
+/// A person waits for it, so one thread more asks Git at the same time. No
+/// [step](crate::run::git_step) may run this, because that Git would not be stopped with it.
 pub(crate) fn worktree_now(
     git: &TaskGit,
     branch: &str,

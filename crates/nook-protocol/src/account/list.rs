@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 
 use super::AccountKey;
 
-/// The accounts of every kind that can have several.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AccountList {
     /// Those of one kind are together, with [`DEFAULT`](crate::account::DEFAULT) first and then in
@@ -22,7 +21,6 @@ pub struct AccountList {
     pub problem: Option<String>,
 }
 
-/// One account.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AccountReport {
     #[serde(flatten)]
@@ -47,7 +45,6 @@ pub struct Override {
     pub is_from_shell: bool,
 }
 
-/// The most projects that a sentence names.
 const NAMED: usize = 3;
 
 /// `projects` as a sentence names them, which says of the rest only how many there are.
@@ -113,13 +110,11 @@ impl AccountList {
         overrides.chain(scripts.map(Script::describe))
     }
 
-    /// The accounts of `kind`.
     pub fn of(&self, kind: Kind) -> impl Iterator<Item = &AccountReport> {
         let accounts = self.accounts.iter();
         accounts.filter(move |account| account.key.kind == kind)
     }
 
-    /// The accounts of `kind` that agents can use.
     pub fn usable(&self, kind: Kind) -> impl Iterator<Item = &AccountReport> {
         self.of(kind).filter(|account| !account.is_left_over)
     }
@@ -129,14 +124,12 @@ impl AccountList {
         self.accounts.iter().find(|account| account.key == key)
     }
 
-    /// The account that new agents of `kind` use.
     #[must_use]
     pub fn chosen(&self, kind: Kind) -> AccountKey {
         let chosen = self.of(kind).find(|account| account.is_chosen);
         chosen.map_or_else(|| kind.into(), |account| account.key)
     }
 
-    /// Whether agents can use more than one account of `kind`.
     #[must_use]
     pub fn has_several(&self, kind: Kind) -> bool {
         self.usable(kind).nth(1).is_some()

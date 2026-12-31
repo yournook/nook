@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use crate::Error;
 use crate::system::paths::NookDir;
 
-/// The program that runs now. Fails if it is not known where it is, or it is gone.
+/// Fails if it is not known where the program that runs now is, or it is gone.
 #[cfg(not(test))]
 pub(crate) fn running() -> io::Result<PathBuf> {
     if cfg!(target_os = "linux") {
@@ -29,7 +29,6 @@ pub(crate) fn running() -> io::Result<PathBuf> {
     Ok(nook_test_support::waiter())
 }
 
-/// The program in which steps wait.
 #[derive(Debug)]
 pub(crate) struct Program {
     path: PathBuf,
@@ -37,7 +36,6 @@ pub(crate) struct Program {
     kept: Option<Kept>,
 }
 
-/// The copy of a program.
 #[derive(Debug)]
 struct Kept {
     path: PathBuf,
@@ -45,17 +43,17 @@ struct Kept {
     file: Seen,
 }
 
-/// The device and the number of a file.
+/// The device and inode numbers.
 type FileId = (u64, u64);
 
 /// What tells whether a file is still the one that was seen, with the same content. A program that
-/// writes into it keeps its [`FileId`], as `cp` does, and can also set back when it was modified. When
-/// it was changed is for the system to say.
+/// writes into it keeps its [`FileId`], as `cp` does, and can also set back when it was modified.
+/// When it was changed is for the system to say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Seen {
     id: FileId,
     size: u64,
-    /// In seconds and nanoseconds, as the next one.
+    /// In seconds and nanoseconds, as `changed`.
     modified: (i64, i64),
     changed: (i64, i64),
 }
@@ -64,7 +62,7 @@ struct Seen {
 const COPIES: usize = 5;
 
 impl Seen {
-    /// The file at `path`, or the one that the link there leads to.
+    /// The file that a link at `path` leads to counts.
     fn at(path: &Path) -> io::Result<Self> {
         let file = fs::metadata(path)?;
         Ok(Self {
@@ -75,8 +73,8 @@ impl Seen {
         })
     }
 
-    /// Whether nothing tells that `now` has other content than this. The system also sets when a file
-    /// was changed if it only gets another name or an attribute, such as by a backup.
+    /// Whether nothing tells that `now` has other content than this. The system also sets when a
+    /// file was changed if it only gets another name or an attribute, such as by a backup.
     fn may_be_as_before(self, now: Self) -> bool {
         let changed = self.changed;
         self == Self { changed, ..now }
@@ -84,14 +82,13 @@ impl Seen {
 }
 
 impl Program {
-    /// The program at `path`, whatever is there.
     pub(crate) fn at(path: PathBuf) -> Self {
         Self { path, kept: None }
     }
 
-    /// Where the program is now. The copy is used only if it has to be, because macOS checks a new
-    /// file for a while when it first starts from it. It is also used while another program is still
-    /// being written into the file.
+    /// The copy is used only if it has to be, because macOS checks a new file for a while when it
+    /// first starts from it. It is also used while another program is still being written into the
+    /// file.
     pub(crate) fn path(&self) -> &Path {
         let is_replaced = |kept: &&Kept| Seen::at(&self.path).map_or(true, |now| now != kept.file);
         let kept = self.kept.as_ref().filter(is_replaced);
@@ -104,14 +101,11 @@ fn id_of(file: &Metadata) -> FileId {
 }
 
 /// Like [`running`], for the daemon of `nook`, which holds the single-instance lock. What this
-/// returns leads to the program for as long as the daemon runs. The daemon has to call this
-/// as soon as it has the lock, because another `nook` can take the place of its own at any time.
+/// returns leads to the program for as long as the daemon runs. The daemon has to call this as soon
+/// as it has the lock, because another `nook` can take the place of its own at any time.
 ///
-/// # Errors
-///
-/// Fails if the program is not there anymore, or if another one was put in its place right now. No step
-/// could start then, so the daemon must not. The next command starts one from the `nook` that is
-/// there by then.
+/// If this fails, no step could start, so the daemon must not. The next command starts one from the
+/// `nook` that is there by then.
 pub(crate) fn of_daemon(nook: &NookDir) -> Result<Program, Error> {
     let program = found(running())?;
     if cfg!(target_os = "linux") {
@@ -120,24 +114,18 @@ pub(crate) fn of_daemon(nook: &NookDir) -> Result<Program, Error> {
     keep(program, nook.daemon_program(), copy)
 }
 
-/// The program that was `looked` for, or what the daemon says if it is not there.
 fn found(looked: io::Result<PathBuf>) -> Result<PathBuf, Error> {
     let what = "could not find the nook of this daemon, which starts the steps of the tasks; was it \
                 replaced or removed just now? Run the command again";
     looked.map_err(|error| Error::failed(what, error))
 }
 
-/// Makes the file at the second path a copy of the first one.
 fn copy(from: &Path, to: &Path) -> io::Result<()> {
     fs::copy(from, to).map(drop)
 }
 
-/// Keeps what `copy` makes of `program` as `kept`, in place of what an earlier daemon kept there. If
-/// this is not possible, the program is only where it is.
-///
-/// # Errors
-///
-/// Fails if the program became another one meanwhile.
+/// Keeps what `copy` makes of `program` as `kept`, in place of what an earlier daemon kept there.
+/// If this is not possible, the program is only where it is.
 fn keep(
     program: PathBuf,
     kept: PathBuf,
@@ -166,12 +154,12 @@ fn keep(
     })
 }
 
-/// Makes `kept` what `copy` makes of `program`, and returns which file the program is, or `None` if it
-/// became another one meanwhile. Then the copy can have a part of each. What is there stays
-/// until the new one is complete, because it can be the last copy of nook, and the one that runs now.
+/// Returns which file the program is, or `None` if it became another one meanwhile. Then the copy
+/// can have a part of each. What is at `kept` stays until the new one is complete, because it can
+/// be the last copy of nook, and the one that runs now.
 ///
-/// It is no hard link. Whenever a name of a file goes, macOS can kill a program that starts from another
-/// name of it at that moment, see `docs/platform-behavior.md`, section 22.
+/// It is no hard link. Whenever a name of a file goes, macOS can kill a program that starts from
+/// another name of it at that moment, see `docs/platform-behavior.md`, section 22.
 fn put(
     program: &Path,
     kept: &Path,

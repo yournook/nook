@@ -20,33 +20,26 @@ pub(crate) const NAMED: usize = 50;
 /// The text of an issue as of its change at `changed_at`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KnownIssueText {
-    /// The text, which is empty if nobody wrote one.
+    /// The text is empty if nobody wrote one.
     pub body: String,
-    /// The issues in its lines that begin with `Depends on`.
     pub depends_on: Vec<IssueRef>,
     /// The last change of the issue when the text was read.
     pub changed_at: Timestamp,
 }
 
-/// An issue that has the label, or had it when it was read last.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KnownIssue {
-    /// Its number in the repository.
     pub number: u64,
-    /// Its page.
     pub url: String,
-    /// Its title, on one line.
+    /// On one line.
     pub title: String,
-    /// Whether it is open.
     pub state: KnownIssueState,
-    /// The login of its author.
+    /// The login.
     pub author: String,
     /// What the author is to the repository, in the words of GitHub, such as `OWNER`,
     /// `MEMBER`, or `NONE`.
     pub author_role: String,
-    /// The names of its labels.
     pub labels: Vec<String>,
-    /// The issues that GitHub lists under "Blocked by".
     pub blocked_by: Vec<IssueRef>,
     /// Its last change on GitHub.
     pub changed_at: Timestamp,
@@ -106,7 +99,6 @@ impl KnownIssue {
     }
 }
 
-/// The issues of a project by their numbers.
 #[derive(Debug, Default)]
 pub(crate) struct KnownIssues {
     issues: BTreeMap<u64, KnownIssue>,
@@ -179,7 +171,6 @@ impl KnownIssues {
         }
     }
 
-    /// The issues of which GitHub has said what became of them.
     pub(crate) fn settled(&self) -> impl Iterator<Item = &KnownIssue> {
         self.issues.values().filter(|issue| !issue.is_missing)
     }
@@ -197,7 +188,6 @@ impl KnownIssues {
         self.changed.iter().map(|number| &self.issues[number])
     }
 
-    /// Notes that what has [`changed`](KnownIssues::changed) is in the database.
     pub(crate) fn note_saved(&mut self) {
         self.changed.clear();
     }

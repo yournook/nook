@@ -56,7 +56,6 @@ pub struct LogArgs {
     follow: bool,
 }
 
-/// Prints a log of the task, or without a step the steps that have one.
 pub fn log(here: &mut Here, args: LogArgs) -> anyhow::Result<()> {
     let LogArgs {
         task_id: id,
@@ -153,8 +152,6 @@ fn choose_operations(
     bail!("{missing}; the runs with one are: {}", having.join(", "));
 }
 
-/// A row for each operation of `logged`: how long ago, what kind, what became of it, and
-/// what it was about, with the reason if Nook refused it.
 fn operations_text(logged: &LoggedOperations, now: SystemTime) -> String {
     let row = |logged: &LoggedOperation| {
         let (kind, about) = logged.operation.describe();
@@ -245,7 +242,6 @@ fn find<'a>(logs: &'a [StepLog], step: &str, run: Option<u32>) -> Option<&'a Ste
         .or_else(|| in_run().find(has_id))
 }
 
-/// The name of the step, with its ID if that differs.
 fn label(log: &StepLog) -> String {
     let name = one_line(&log.name);
     if log.name == log.step {

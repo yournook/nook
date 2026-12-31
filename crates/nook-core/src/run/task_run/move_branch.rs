@@ -1,15 +1,14 @@
-//! Moving the branch and the worktree of a task to a merge that Nook has made.
+//! Moving the branch and the worktree of a task to a merge that nook has made.
 //!
 //! The [`Update`] is recorded before that. Git runs in the process group of a [step](git_step), so
 //! if the daemon is killed, the next one stops it before it looks at the worktree.
 //!
 //! Nobody asked for a merge with the base branch, so it must not end in the middle. It is made only
 //! if Git has just [plain files](super::plain) to write then, which takes moments. A stop of the
-//! task and the end of the daemon wait for that. An update with the changes of earlier tasks can run
-//! a filter that downloads files, such as Git LFS. Somebody asked for it, and can stop it.
+//! task and the end of the daemon wait for that. An update with the changes of earlier tasks can
+//! run a filter that downloads files, such as Git LFS. Somebody asked for it, and can stop it.
 //!
-//! What is left if Git ended in the middle is for a person to decide, see
-//! [`TaskGit::finish_move`].
+//! What is left if Git ended in the middle is for a person to decide, see [`TaskGit::finish_move`].
 
 use std::future::pending;
 use std::path::Path;
@@ -28,12 +27,13 @@ use crate::run::earlier::event::Update;
 use crate::run::git_step::{self, Worked};
 use crate::system::error::describe;
 
-/// How long the move to a merge with the base branch may take, and how long Git may read the files of
-/// the worktree before it. The move takes moments. This is for a disk that hangs.
+/// How long the move to a merge with the base branch may take, and how long Git may read the files
+/// of the worktree before it. The move takes moments. This is for a disk that hangs.
 pub(crate) const LIMIT: Duration = Duration::from_mins(10);
 
-/// How long Git may read the files of the worktree after a move that did not come to its end. Somebody
-/// who stopped the task can wait for that, and whoever opens the worktree next looks again.
+/// How long Git may read the files of the worktree after a move that did not come to its end.
+/// Somebody who stopped the task can wait for that, and whoever opens the worktree next looks
+/// again.
 pub(crate) const LOOK_LIMIT: Duration = Duration::from_mins(1);
 
 /// Where the branch is after an attempt to move it.
@@ -45,7 +45,7 @@ pub(super) enum Moved {
 }
 
 impl TaskRun<'_> {
-    /// Does `work` with Git as a step of the active `task`, as [`git_step::run_in`] does.
+    /// Like [`git_step::run_in`], for the active `task`.
     pub(super) async fn run_git<T: Send + 'static>(
         &self,
         store: &mut EventStore,
@@ -62,12 +62,8 @@ impl TaskRun<'_> {
     /// Moves the branch of `task` and its worktree, that of `git`, to the merge of the recorded
     /// `update`.
     ///
-    /// Nobody asked for one with the base branch. So the branch stays where it is if anything differs
-    /// from the commit of the task, or if an ignored file is in the way.
-    ///
-    /// # Errors
-    ///
-    /// Fails if a process of Git could not be stopped, and as [`TaskGit::finish_move`] does.
+    /// Nobody asked for one with the base branch. So the branch stays where it is if anything
+    /// differs from the commit of the task, or if an ignored file is in the way.
     pub(super) async fn move_branch(
         &self,
         store: &mut EventStore,
@@ -87,8 +83,8 @@ impl TaskRun<'_> {
             }
         };
         let moved = if update.base.is_some() {
-            // This reads every file, which can run filters. So it can be cut off, and the move finds
-            // in the index what this has read.
+            // This reads every file, which can run filters. So it can be cut off, and the move
+            // finds in the index what this has read.
             let is_same = {
                 let (git, branch) = (git.clone(), task.branch.clone());
                 let (commit, left_out) = (update.commit.clone(), left_out.clone());
@@ -139,11 +135,7 @@ impl TaskRun<'_> {
         }
     }
 
-    /// Whether the branch of `task` has the commit `merged` after a move that failed.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`TaskGit::finish_move`] does, and if Git cannot read the files in time. Whoever opens
+    /// Whether the branch of `task` has the commit `merged` after a move that failed. Whoever opens
     /// the worktree next looks again then.
     async fn has_moved(
         &self,
@@ -162,8 +154,8 @@ impl TaskRun<'_> {
                 let git = git.clone();
                 move |_: &Path| git.finish_move()
             };
-            // It can run filters. A stop of the task does not end it, because that can be why the move
-            // failed.
+            // It can run filters. A stop of the task does not end it, because that can be why the
+            // move failed.
             let looked = self.run_git(store, task, LOOK_LIMIT, pending(), look);
             match looked.await? {
                 Worked::Done(looked) => looked?,
@@ -180,7 +172,6 @@ impl TaskRun<'_> {
     }
 }
 
-/// Whether `commit` is checked out in the worktree of `git`.
 pub(super) async fn is_at(git: &Arc<TaskGit>, commit: String) -> Result<bool, Error> {
     let git = git.clone();
     let head = spawn_blocking(move || git.head());

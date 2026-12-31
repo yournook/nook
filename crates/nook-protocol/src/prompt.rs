@@ -31,7 +31,6 @@ pub enum PromptEdit {
 /// A text that a person wrote for a task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewPrompt {
-    /// What they wrote.
     pub text: String,
     /// What they saw when they wrote it. If the task is not like that anymore, nothing changes.
     /// Without it, the state of the task decides what happens to the text.
@@ -51,7 +50,6 @@ pub enum Expected {
 }
 
 impl TaskReport {
-    /// What the text did that the task has just taken, if this is the answer to that.
     #[must_use]
     pub fn took_text(&self) -> PromptEdit {
         if self.state.is_pending() && self.starts.queued_by.is_none() {
@@ -93,11 +91,6 @@ impl Task {
 
     /// What is recorded if a person writes `new` for the task as it is now, or `None` if that is
     /// what it is asked already.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the text of a task in this state cannot be changed, if it is no longer what the
-    /// person saw, or if the new one is empty.
     pub fn take_prompt(&self, new: &NewPrompt) -> Result<Option<Event>, Error> {
         let id = self.id;
         let edit = self.prompt_edit();

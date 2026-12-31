@@ -44,7 +44,6 @@ pub use nook_protocol::subscription::*;
 /// The most events that one batch holds.
 const BATCH: usize = 100;
 
-/// The events of one project, from a point on. See the module documentation.
 #[derive(Debug)]
 pub struct Subscription {
     scheduler: Scheduler,
@@ -53,22 +52,16 @@ pub struct Subscription {
     /// The sequence number of the last event handed out, or `None` while the
     /// tasks have not been.
     after: Option<u64>,
-    /// The slots that were handed out last, or `None` while none were.
     slots: Option<Slots>,
     /// The message about the stop, or that there is none, that was handed out last. It is
     /// boxed, so that a subscription stays small.
     stop: Option<Box<Response>>,
-    /// The same about how far the issues are read.
     issues: Option<Box<Response>>,
-    /// The projects whose queued tasks wait for room.
     held: watch::Receiver<Held>,
-    /// The same as `stop` about whether this one is among them.
     no_room: Option<Box<Response>>,
     /// The merged tasks that could not be closed, in every project.
     unclosed: watch::Receiver<Unclosed>,
-    /// The same as `stop` about those of this one.
     not_closed: Option<Box<Response>>,
-    /// The activities that the client knows.
     activities: BTreeMap<TaskId, Activity>,
 }
 
@@ -97,10 +90,7 @@ impl Subscription {
 
     /// The next messages, which are never empty. Waits until there are some.
     ///
-    /// # Errors
-    ///
-    /// Returns the errors of reading the event store. The client can then
-    /// resume after the last event it received.
+    /// If this fails, the client can resume after the last event it received.
     pub(crate) async fn next(&mut self) -> Result<Vec<Response>, Error> {
         loop {
             // Marked as seen before anything is read, so that a commit after
@@ -188,7 +178,6 @@ impl Subscription {
         }
     }
 
-    /// Waits until something may be new.
     async fn wait(&mut self) {
         let news = async {
             let changed = tokio::select! {

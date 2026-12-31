@@ -39,13 +39,11 @@ struct Document<'a> {
     reader: Option<Reader>,
 }
 
-/// A word, and how it is written.
 struct Token<'a> {
     written: &'a str,
     word: Word,
 }
 
-/// What was read of a word.
 #[derive(Default)]
 struct Piece {
     text: String,
@@ -57,7 +55,6 @@ struct Piece {
 
 /// A list of commands while it is read.
 struct List<'a> {
-    /// The words of the current command.
     words: Vec<Token<'a>>,
     /// The here-document that is the standard input of the current command.
     input: Option<usize>,
@@ -120,10 +117,8 @@ const REDIRECTIONS: &[&str] = &[
     "&>>", "&>", "<<<", "<<-", "<<", "<>", "<&", ">>", ">&", ">|", "<", ">",
 ];
 
-/// What ends a command.
 const OPERATORS: &[&str] = &["&&", "||", ";;&", ";;", ";&", ";", "|&", "|", "&", "\n"];
 
-/// What ends a word.
 const BETWEEN_WORDS: &str = " \t\n;&|<>()";
 
 impl<'a> Scanner<'a> {
@@ -138,21 +133,18 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// The parts of the text, all of which was read.
     fn into_parts(mut self) -> Vec<Part> {
         // Those that are named in the last line are empty.
         self.read_documents();
         self.parts
     }
 
-    /// Reads the text if it is next.
     fn eat(&mut self, expected: &str) -> bool {
         let rest = self.rest.as_str().strip_prefix(expected);
         self.rest = rest.map_or(self.rest.clone(), str::chars);
         rest.is_some()
     }
 
-    /// Reads the first of the texts that is next.
     fn eat_one(&mut self, of: &[&'static str]) -> Option<&'static str> {
         of.iter().copied().find(|expected| self.eat(expected))
     }
@@ -244,7 +236,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Ends the current command, and adds what it runs.
     fn finish(&mut self, list: &mut List) {
         let words: Vec<Word> = take(&mut list.words)
             .into_iter()
@@ -334,7 +325,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads what follows a `(` between commands.
     fn parenthesis(&mut self, list: &mut List) {
         if list.words.is_empty() {
             if self.eat("(") {
@@ -378,7 +368,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads what belongs to a keyword.
     fn follow(&mut self, keyword: Keyword, token: Token<'a>, list: &mut List<'a>) {
         self.skip(false);
         match keyword {
@@ -465,7 +454,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads a word. `None` if none starts here.
     fn word(&mut self) -> Option<Token<'a>> {
         let before = self.rest.as_str();
         let mut piece = Piece::default();
@@ -508,7 +496,6 @@ impl<'a> Scanner<'a> {
         (!written.is_empty()).then_some(Token { written, word })
     }
 
-    /// Reads the rest of the values of an array, as in `x=(a b)`.
     fn array(&mut self) {
         self.skip(true);
         while self.word().is_some() {
@@ -519,7 +506,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads the rest of a text in single quotes.
     fn literal(&mut self, piece: &mut Piece) {
         let rest = self.rest.as_str();
         let (text, rest) = rest.split_once('\'').unwrap_or_else(|| {
@@ -565,7 +551,6 @@ impl<'a> Scanner<'a> {
         });
     }
 
-    /// Takes a character that is no quote, and what it starts.
     fn expand(&mut self, char: char, piece: &mut Piece) {
         match char {
             '$' => self.dollar(piece),
@@ -574,7 +559,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads what follows a `$`.
     fn dollar(&mut self, piece: &mut Piece) {
         let is_name = |next: char| next.is_ascii_alphanumeric() || "_@*#?$!-".contains(next);
         if self.eat("((") {

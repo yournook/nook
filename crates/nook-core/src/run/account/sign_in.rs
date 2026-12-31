@@ -1,7 +1,7 @@
 //! Signing in and out, which the agent does itself.
 //!
 //! The sign-in runs on a terminal of the daemon, so that it also works for a client on another
-//! machine. A client sees what it prints. Nook keeps none of it, and an error names only the
+//! machine. A client sees what it prints. nook keeps none of it, and an error names only the
 //! command and how it ended, because the output can have a part of the login.
 //!
 //! Only the program of the kind itself does it, never a command with another name. Such a script
@@ -30,22 +30,20 @@ use crate::system::supervisor::Supervisor;
 /// meanwhile.
 const SIGN_IN_LIMIT: Duration = Duration::from_mins(15);
 
-/// The side of the client that signs in. Dropping it cancels the sign-in.
+/// Dropping it cancels the sign-in.
 #[derive(Debug)]
 pub struct SigningIn {
     pub(crate) attachment: Attachment,
     pub(crate) outcome: Outcome,
 }
 
-/// What comes of a sign-in.
 #[derive(Debug)]
 pub(crate) struct Outcome {
     added: oneshot::Receiver<Result<AccountReport, NotAdded>>,
-    /// Nothing is sent. The other side waits for its end.
+    // Nothing is sent. The other side waits for its end.
     _cancel: oneshot::Sender<()>,
 }
 
-/// Why there is no account after a sign-in.
 #[derive(Debug)]
 pub(crate) struct NotAdded {
     pub(crate) error: Error,
@@ -55,7 +53,6 @@ pub(crate) struct NotAdded {
 }
 
 impl Outcome {
-    /// The account once it is there, or why there is none.
     pub(crate) async fn added(self) -> Result<AccountReport, NotAdded> {
         let added = self.added.await;
         added.unwrap_or_else(|_| {
@@ -67,25 +64,18 @@ impl Outcome {
     }
 }
 
-/// The side that runs the sign-in.
 #[derive(Debug)]
 pub(crate) struct SignIn {
     changing: Changing,
     host: Host,
     added: oneshot::Sender<Result<AccountReport, NotAdded>>,
     cancelled: oneshot::Receiver<()>,
-    /// See [`NotAdded::says_why`].
     says_why: bool,
 }
 
 impl Accounts {
     /// Makes a new account, and the two sides of the sign-in in it. A client with a screen of
     /// `size` gets the first one.
-    ///
-    /// # Errors
-    ///
-    /// Fails, and makes nothing, if the kind can have only one account, if the name is taken,
-    /// and if the home cannot be made.
     pub(crate) fn sign_in(
         &self,
         kind: Kind,
@@ -147,7 +137,7 @@ impl Accounts {
         made.await.expect("reading the settings does not panic")
     }
 
-    /// Lets the agent of the account `key` sign out, if it can. No process of it is left then.
+    /// If it can. No process of it is left then.
     async fn sign_out(&self, key: AccountKey) -> Result<(), Error> {
         let Some(args) = key.kind.login().and_then(|login| login.sign_out) else {
             return Ok(());
@@ -158,14 +148,11 @@ impl Accounts {
         done.map(drop)
     }
 
-    /// Removes the account `key`: its agent signs out, unless `without_sign_out`, and then its
-    /// home is deleted. If new agents used it, they use the login that they find by themselves.
+    /// Removes the account `key`: its agent signs out, unless `without_sign_out`, and then its home
+    /// is deleted. If new agents used it, they use the login that they find by themselves.
     ///
-    /// # Errors
-    ///
-    /// Fails if an agent works with the account, and if the agent cannot sign out. The account
-    /// is then as it was. One that is left over goes also if the agent cannot sign out, because
-    /// it can have done that before.
+    /// If this fails, the account is as it was. One that is left over goes also if the agent cannot
+    /// sign out, because it can have done that before.
     pub(crate) async fn remove(
         &self,
         key: AccountKey,
@@ -198,8 +185,8 @@ impl Accounts {
         }
     }
 
-    /// Takes over what an earlier daemon has not finished. Without the file there is nothing,
-    /// and the clients are told why.
+    /// What an earlier daemon has not finished. Without the file there is nothing, and the clients
+    /// are told why.
     pub(crate) fn unfinished(&self) -> Vec<(Changing, Unfinished)> {
         let mut uses = self.uses();
         let file = self.load();
@@ -246,7 +233,6 @@ impl Accounts {
     }
 }
 
-/// Says that the command `title`, which signs in or out, did not start.
 pub(super) fn not_started(kind: Kind, title: &str) -> String {
     let program = kind.program();
     format!("could not start {title}, and only the program {program} itself signs in and out")

@@ -130,12 +130,10 @@ fn replaceable_program() -> anyhow::Result<PathBuf> {
     Ok(program)
 }
 
-/// Whether an agent, a check, or a setup of a task runs this.
 fn is_in_task() -> bool {
     std::env::var_os("NOOK_TASK_ID").is_some()
 }
 
-/// The file of this program, also if it was started through a link.
 pub fn own_program() -> anyhow::Result<PathBuf> {
     std::env::current_exe()
         .and_then(fs::canonicalize)
@@ -170,7 +168,6 @@ fn stage(program: &Path, place: &Path) -> anyhow::Result<TempPath> {
     })
 }
 
-/// Puts `new` in the place of `program`, and keeps what was there.
 fn replace(nook: &NookDir, program: &Path, new: TempPath) -> anyhow::Result<()> {
     paths::create(nook)?;
     let kept = nook.replaced_program();

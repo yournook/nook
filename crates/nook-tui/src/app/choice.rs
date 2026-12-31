@@ -15,7 +15,6 @@ use crate::text::fold;
 use crate::ui_settings::{KeyAction, Keys, Window};
 
 impl App {
-    /// Opens the details of the chosen task, unless they are open.
     pub(crate) fn open_details(&mut self) {
         if let Some(id) = self.chosen() {
             self.open_details_of(id);
@@ -41,7 +40,6 @@ impl App {
         }
     }
 
-    /// Makes the open details fit what was read and what is chosen.
     pub(crate) fn settle_details(&mut self) {
         self.settle_the_project();
         self.look_at_selected();
@@ -95,7 +93,6 @@ impl App {
         }
     }
 
-    /// Shows the board of `project`, as [`Self::show_entry`] does.
     pub(crate) fn show(&mut self, project: &ProjectKey) {
         self.show_entry(&Entry::Project(project.clone()));
     }
@@ -134,8 +131,7 @@ impl App {
         self.glance = None;
     }
 
-    /// Selects the task `steps` places on in the column of the selected one,
-    /// or in the list. It stops at the ends.
+    /// Stops at the ends of the column, or of the list.
     pub(crate) fn step(&mut self, steps: isize) {
         let (board, selected) = (self.board(), self.spaces.selected());
         let Some((group, _)) = selected.and_then(|card| board.position(card)) else {

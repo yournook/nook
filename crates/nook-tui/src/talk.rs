@@ -59,25 +59,18 @@ pub(crate) type Decided = BTreeSet<(TaskId, SystemTime)>;
 /// How long to wait before a lost way to the agent is tried again.
 pub(crate) const AGAIN_AFTER: Duration = Duration::from_secs(2);
 
-/// How far the session is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Phase {
-    /// The agent has not started.
     Waiting,
-    /// The keys go to the agent.
     Typing,
-    /// The agent runs, and the keys are those of the UI.
     Beside,
-    /// The user asked for the end of the session.
     Finishing,
     Ended,
 }
 
 /// An open conversation.
 pub(crate) struct Talk {
-    /// What tells its messages from those of an earlier one.
     pub(crate) number: u64,
-    /// The project of the task.
     project: ProjectKey,
     pub(crate) task: TaskId,
     pub(crate) phase: Phase,
@@ -91,7 +84,6 @@ pub(crate) struct Talk {
     /// When the agent was told that the button of the mouse was released, as long as it
     /// may write the clipboard for that.
     released_at: Option<SystemTime>,
-    /// What the agent has changed so far.
     pub(crate) changes: TalkChanges,
     /// The part that the user chose with `d`. `None` is the usual one, see
     /// [`part`](Self::part).
@@ -106,10 +98,8 @@ pub(crate) struct Lost {
     since: Option<SystemTime>,
 }
 
-/// The parts of the conversation. With few columns, only one of them is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Part {
-    /// The terminal of the agent.
     Terminal,
     Changes,
 }
@@ -138,12 +128,10 @@ impl std::fmt::Debug for Talk {
     }
 }
 
-/// Whether the task has an open conversation, or the user can start one.
 pub(crate) fn is_possible(overview: &Task) -> bool {
     overview.has_open_talk() || overview.can_start_talk()
 }
 
-/// A small button that opens the conversation of the task or starts one.
 pub(crate) fn button(overview: &Task, keys: &Keys) -> Option<Button> {
     let name = if overview.has_open_talk() {
         "Go on talking"
@@ -159,7 +147,6 @@ pub(crate) fn on_the_board(keys: &Keys) -> Button {
     Button::of(keys, KeyAction::Talk, "Talk…")
 }
 
-/// The `button` of a task as the board has it.
 pub(crate) fn as_on_the_board(button: Button, keys: &Keys) -> Button {
     let asks = on_the_board(keys);
     if button.press() == asks.press() {
@@ -229,12 +216,10 @@ impl Talk {
         }
     }
 
-    /// Whether the user can go on talking.
     pub(crate) fn is_open(&self) -> bool {
         matches!(self.phase, Phase::Typing | Phase::Beside)
     }
 
-    /// Whether the agent gets what the mouse does in its screen.
     pub(crate) fn agent_has_the_mouse(&self) -> bool {
         let mode = self.parser.screen().mouse_protocol_mode();
         self.is_open() && mode != MouseProtocolMode::None
@@ -269,7 +254,6 @@ impl Talk {
         total.filter(|_| self.changes_failure().is_none())
     }
 
-    /// Gives the agent the keys, and shows its terminal.
     fn type_to_agent(&mut self) {
         (self.phase, self.chosen) = (Phase::Typing, None);
     }
@@ -279,7 +263,6 @@ impl Talk {
         scroll_back(self.parser.screen_mut(), rows);
     }
 
-    /// Moves what is shown of `part` down by `rows`, or up.
     fn scroll(&mut self, part: Part, rows: isize) {
         match (part, self.changes.pager()) {
             (Part::Terminal, _) => self.scroll_terminal(-rows),
@@ -288,7 +271,6 @@ impl Talk {
         }
     }
 
-    /// Goes to the first or the last row of `part`.
     fn go_to_end(&mut self, part: Part, last: bool) {
         match (part, self.changes.pager()) {
             (Part::Terminal, _) => {
@@ -316,11 +298,9 @@ pub(crate) enum Typed {
     OtherScript,
     Bytes {
         bytes: Vec<u8>,
-        /// Whether they end a message.
         is_message: bool,
         is_ctrl_c: bool,
     },
-    /// Where the mouse is decides.
     Mouse,
     Nothing,
 }
@@ -521,7 +501,6 @@ impl App {
         }
     }
 
-    /// Opens the conversation of task `id` over its details.
     pub(crate) fn open_talk(&mut self, id: TaskId) {
         let shown = self.spaces.shown();
         let (space, project) = (shown.number, shown.project.clone());
@@ -538,7 +517,6 @@ impl App {
         Some(talk)
     }
 
-    /// Goes back to the details.
     pub(crate) fn leave_talk(&mut self) {
         let Some(talk) = self.close_talk() else {
             return;
@@ -569,7 +547,6 @@ impl App {
         }
     }
 
-    /// Passes `bytes` to the agent. `is_message` is whether they end a message.
     fn type_bytes(&mut self, bytes: Vec<u8>, is_message: bool) {
         let now = self.clock;
         let Some(talk) = self.talk.as_mut().filter(|_| !bytes.is_empty()) else {
@@ -623,7 +600,6 @@ impl App {
         true
     }
 
-    /// Does what `ctrl` with `code` does in the conversation, if that cannot be changed.
     pub(crate) fn talk_control(&mut self, code: KeyCode) {
         let Some(talk) = &mut self.talk else {
             return;
@@ -654,7 +630,6 @@ impl App {
         matches!(talk.phase, Phase::Waiting | Phase::Finishing)
     }
 
-    /// Does what the key `code` does in the conversation, if that cannot be changed.
     pub(crate) fn talk_key(&mut self, code: KeyCode) {
         match code {
             KeyCode::Esc => self.leave_talk(),
@@ -662,7 +637,6 @@ impl App {
         }
     }
 
-    /// Does `action` in the conversation. Returns whether it is one of its own.
     pub(crate) fn talk_does(&mut self, action: KeyAction) -> bool {
         let Some(talk) = &mut self.talk else {
             return false;
@@ -697,7 +671,6 @@ impl App {
         true
     }
 
-    /// Asks the daemon to end the session and to run the gates.
     fn finish_talk(&mut self) {
         let Some(talk) = self.talk.as_mut().filter(|talk| talk.is_open()) else {
             return;
@@ -713,7 +686,6 @@ impl App {
         ));
     }
 
-    /// Takes in that the daemon was asked to end the session `number`.
     pub(crate) fn finish_answered(&mut self, number: u64, result: Result<(), String>) {
         let open = self.talk.as_mut().filter(|talk| talk.number == number);
         if let Err(error) = result {
@@ -724,7 +696,6 @@ impl App {
         }
     }
 
-    /// Takes in what the agent of the session `number` has changed so far.
     pub(crate) fn changes_answered(&mut self, number: u64, answer: Answered) {
         let now = self.clock;
         if let Some(talk) = self.talk.as_mut().filter(|talk| talk.number == number) {
@@ -732,7 +703,6 @@ impl App {
         }
     }
 
-    /// Takes in what comes from a session.
     pub(crate) fn session(&mut self, update: Update) {
         if self.lead.is_some() {
             return self.lead_session(update);
@@ -852,7 +822,6 @@ impl App {
         }
     }
 
-    /// Gives the changes the keys, also while the user types.
     pub(crate) fn choose_changes(&mut self) {
         if let Some(talk) = &mut self.talk {
             talk.chosen = Some(Part::Changes);

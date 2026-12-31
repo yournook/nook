@@ -318,7 +318,6 @@ enum Manager {
     Poetry,
     Pdm,
     Pipenv,
-    /// pip, in an environment in `.venv`.
     Pip,
 }
 
@@ -494,7 +493,6 @@ fn manager(dir: &Path) -> Option<Manager> {
     }
 }
 
-/// Whether `manager` installs the packages of the project, and they are as `are` says.
 fn installs(dir: &Path, manager: Manager, are: impl Fn(&Packages) -> bool) -> bool {
     self::manager(dir) == Some(manager) && are(&Packages::of(dir, manager))
 }
@@ -547,7 +545,6 @@ fn runs_pytest(dir: &Path, manager: Manager) -> bool {
     Packages::of(dir, manager).have_pytest() || has_pytest_settings(dir)
 }
 
-/// The packages of a project whose tests talk to a database server that they do not start.
 fn tested_on_a_server(dir: &Path) -> Option<Packages> {
     let manager = manager(dir)?;
     let packages = Packages::of(dir, manager);
@@ -568,7 +565,6 @@ fn has_pytest_settings(dir: &Path) -> bool {
         || at(&pyproject(dir), &["tool"]).get("pytest").is_some()
 }
 
-/// Whether the settings of the project read `DATABASE_URL`.
 fn reads_url(dir: &Path, packages: &Packages) -> bool {
     if URL_READERS.iter().any(|name| packages.has(name)) {
         return true;
@@ -634,7 +630,6 @@ fn mypy_knows_its_files(dir: &Path) -> bool {
     in_an_ini || FILES.iter().any(|key| settings.get(key).is_some())
 }
 
-/// The `pyproject.toml`, or an empty table if it is missing or no TOML.
 fn pyproject(dir: &Path) -> Table {
     table(&dir.join("pyproject.toml"))
 }
@@ -644,14 +639,12 @@ fn table(file: &Path) -> Table {
     text.parse().unwrap_or_default()
 }
 
-/// What is at `path` in `table`, or an empty table if nothing is.
 fn at(table: &Table, path: &[&str]) -> Value {
     let start = Value::Table(table.clone());
     let found = path.iter().try_fold(&start, |value, key| value.get(key));
     found.cloned().unwrap_or_else(|| Value::Table(Table::new()))
 }
 
-/// The keys of a table and what they stand for.
 fn entries(table: Option<&Value>) -> Vec<(&String, &Value)> {
     let table = table.and_then(Value::as_table);
     table.into_iter().flatten().collect()

@@ -17,15 +17,12 @@ const RELEASES: &str = "https://github.com/yournook/nook/releases";
 /// is no such setting, because a `nook.toml` can come from anyone who writes to a repository.
 const DOWNLOAD_URL: &str = "NOOK_DOWNLOAD_URL";
 
-/// Where the files of the releases are.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Source {
     GitHub,
-    /// The address of a directory with the files of one release.
     Directory(String),
 }
 
-/// A program that was downloaded, until this is dropped.
 #[derive(Debug)]
 pub struct Download(TempDir);
 
@@ -69,7 +66,7 @@ impl Source {
         Ok(version.parse()?)
     }
 
-    /// Downloads the program of `version` for this system, whose checksum has to be right.
+    /// The checksum of the program has to be right.
     pub fn download(&self, version: Version) -> anyhow::Result<Download> {
         // Not the latest one, which may be another by now.
         let base = match self {

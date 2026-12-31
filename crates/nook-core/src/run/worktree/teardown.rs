@@ -35,48 +35,43 @@ use crate::system::task_dir;
 /// Why a worktree stays that the user locked.
 pub(super) const IS_LOCKED: &str = "it is locked; unlock it with git worktree unlock";
 
-/// What happens in and around the worktree of a task before it is removed, as the counterpart
-/// of the setup in [`prepare`](super::prepare()): the command of the project runs, and what
-/// the task left outside of the worktree goes.
+/// What happens in and around the worktree of a task before it is removed, as the counterpart of
+/// the setup in [`prepare`](super::prepare()): the command of the project runs, and what the task
+/// left outside of the worktree goes.
 pub struct Teardown<'a> {
     pub nook: &'a NookDir,
     pub supervisor: &'a Supervisor,
-    /// The project of the task.
     pub project: &'a ProjectName,
-    /// The command, if the project has one, from the same configuration as `environment`. If
-    /// they did not fit together, the command could delete what belongs to somebody else.
+    /// The command, if the project has one, from the same configuration as `environment`. If they
+    /// did not fit together, the command could delete what belongs to somebody else.
     pub config: Option<config::Teardown>,
-    /// The environment of the project, with its `[env]` applied.
+    /// With the `[env]` of the project applied.
     pub environment: Environment,
-    /// The log directory of the task, from
-    /// [`NookDir::task_logs`](crate::system::paths::NookDir::task_logs).
+    /// From [`NookDir::task_logs`](crate::system::paths::NookDir::task_logs).
     pub logs: PathBuf,
-    /// Whether nothing of the task ran when it was looked for before the worktree went. Then nothing
-    /// can have started since: only a process of the task starts another one. `false` at first.
+    /// Whether nothing of the task ran when it was looked for before the worktree went. Then
+    /// nothing can have started since: only a process of the task starts another one. `false` at
+    /// first.
     pub is_empty: AtomicBool,
 }
 
-/// Runs `teardown` in the worktree of `task` and removes the worktree, also if the teardown
-/// fails. Returns why it did not succeed, and what of the worktree could not be deleted, for the
-/// reason of the task. What the teardown leaves in the worktree is deleted.
+/// Runs `teardown` in the worktree of `task` and removes the worktree, also if the teardown fails.
+/// Returns why it did not succeed, and what of the worktree could not be deleted, for the reason of
+/// the task. What the teardown leaves in the worktree is deleted.
 ///
-/// The processes that the task left are stopped after the command, which may need them, and
-/// before the worktree goes, because they could write in it again.
+/// The processes that the task left are stopped after the command, which may need them, and before
+/// the worktree goes, because they could write in it again.
 ///
-/// Without a teardown, this is [`remove_worktree`]. The teardown does not run in a worktree
-/// that cannot be removed, because the task then stays and still needs what it deletes.
+/// Without a teardown, this is [`remove_worktree`]. The teardown does not run in a worktree that
+/// cannot be removed, because the task then stays and still needs what it deletes.
 ///
 /// `git` is that of the worktree, or `None` if its directory is gone.
 ///
 /// Must be called where it may block, with a Tokio runtime, and by the holder of the
 /// [`ProjectLock`](crate::system::lock::ProjectLock).
 ///
-/// # Errors
-///
-/// Fails if the worktree cannot be removed, as when something other than the paths
-/// `untracked_prepared` is not committed. Also fails if the daemon stops meanwhile, or if a commit
-/// that somebody made in a submodule during the teardown [may be nowhere else](submodules). The
-/// worktree then stays as it is, so the teardown runs again once the worktree can be removed.
+/// If this fails, the worktree stays as it is, so the teardown runs again once the worktree can be
+/// removed.
 pub(super) fn tear_down(
     store: &mut EventStore,
     repo: &Path,
@@ -192,7 +187,8 @@ pub(super) fn check_not_kept(
 }
 
 /// Fails if the user locked the worktree of `git`, or if a commit was [left](left_commit) in it
-/// without a branch. Unlike the rest, a commit of what is in the worktree changes nothing about these.
+/// without a branch. Unlike the rest, a commit of what is in the worktree changes nothing about
+/// these.
 pub(super) fn check_before_commit(git: &TaskGit) -> Result<(), Error> {
     if is_there(&git.git_dir().join("locked"))? {
         let why = not_removed(git.worktree(), IS_LOCKED);
@@ -212,8 +208,8 @@ pub(super) fn check_before_commit(git: &TaskGit) -> Result<(), Error> {
 }
 
 impl Teardown<'_> {
-    /// Runs the command to its end or its timeout. Returns why it did not succeed, also if it
-    /// could not start, as on a full disk.
+    /// Runs the command to its end or its timeout. Returns why it did not succeed, also if it could
+    /// not start, as on a full disk.
     ///
     /// If the task has no directory for temporary files, the command gets the `TMPDIR` of the
     /// project, and this returns that too. Only the command can remove what the task made
@@ -298,10 +294,10 @@ impl Teardown<'_> {
         self.is_empty.store(is_empty, Ordering::Relaxed);
     }
 
-    /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary
-    /// files, unless something [can still need them](task_left::remove::NeededBy), and the note that
-    /// its setup has to run again. Does nothing if it is gone too. Returns what Nook has moved out
-    /// of the worktree and does not delete, for the user, also if the temporary files stay.
+    /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary files,
+    /// unless something [can still need them](task_left::remove::NeededBy), and the note that its
+    /// setup has to run again. Does nothing if it is gone too. Returns what nook has moved out of
+    /// the worktree and does not delete, for the user, also if the temporary files stay.
     pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) -> Option<String> {
         // Usually there is none.
         let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));

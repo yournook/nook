@@ -4,8 +4,8 @@
 //! the project lock. So a worktree moves to `<task>.gone/<number>`, next to the directory for the
 //! temporary files of the task, where a later run of the task does not meet it.
 //!
-//! Only what Git has forgotten and nobody can need any more gets there. So it is deleted without the
-//! lock and without a look at the task, also by the next daemon.
+//! Only what Git has forgotten and nobody can need any more gets there. So it is deleted without
+//! the lock and without a look at the task, also by the next daemon.
 
 use std::fs;
 use std::io;
@@ -25,9 +25,9 @@ use nook_protocol::task::TaskId;
 /// How the name of a directory with such worktrees ends.
 const GONE: &str = "gone";
 
-/// Takes the worktree of the task `id` that [`take_in`](super::take_in) has `moved`, for [`delete_all`].
-/// Returns whether it did. It leaves one that has something that Nook may be unable to delete,
-/// because whoever closes the task has to be told of that.
+/// Takes the worktree of the task `id` that [`take_in`](super::take_in) has `moved`, for
+/// [`delete_all`]. Returns whether it did. It leaves one that has something that nook may be unable
+/// to delete, because whoever closes the task has to be told of that.
 ///
 /// The caller holds the [`ProjectLock`](crate::system::lock::ProjectLock) of the project.
 pub(crate) fn take(nook: &NookDir, project: &ProjectName, id: TaskId, moved: &Path) -> bool {
@@ -49,7 +49,7 @@ pub(crate) fn take(nook: &NookDir, project: &ProjectName, id: TaskId, moved: &Pa
     })
 }
 
-/// Whether nothing in `dir` is known to stay if this user deletes it. No link is followed.
+/// No link is followed.
 fn can_be_deleted(dir: &Path) -> io::Result<bool> {
     let own = rustix::process::geteuid().as_raw();
     let mut dirs = vec![dir.to_owned()];
@@ -69,7 +69,7 @@ fn can_be_deleted(dir: &Path) -> io::Result<bool> {
     Ok(true)
 }
 
-/// Whether the file has a flag of macOS, such as `uchg`, that keeps it from being deleted.
+/// Such as `uchg` on macOS.
 #[cfg(not(target_os = "linux"))]
 fn is_locked(found: &fs::Metadata) -> bool {
     use std::os::macos::fs::MetadataExt as _;

@@ -23,7 +23,6 @@ use crate::system::paths::NookDir;
 
 pub use nook_protocol::project::group::*;
 
-/// One group in `projects.toml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(super) struct GroupEntry {
     name: GroupName,
@@ -65,7 +64,6 @@ impl Registry {
         }
     }
 
-    /// Refuses `name` if a group other than `own` has one that looks the same.
     fn ensure_free(&self, name: &GroupName, own: Option<&GroupId>) -> Result<(), Error> {
         let groups = self.groups().into_iter();
         let mut others = groups.filter(|group| Some(&group.id) != own);
@@ -91,7 +89,7 @@ impl Registry {
         Ok(id)
     }
 
-    /// Does `change`, and removes the groups that have no project then. Returns their names.
+    /// Returns the names of the groups that have no project after `change`, and removes them.
     pub(super) fn regroup<T>(
         &mut self,
         change: impl FnOnce(&mut Self) -> Result<T, Error>,
@@ -113,13 +111,8 @@ impl Registry {
     }
 }
 
-/// Makes a group of `projects`, which leave the groups that they were in. Returns it, and the
-/// names of the groups that lost their last project and are gone.
-///
-/// # Errors
-///
-/// Fails without a project, if there is no such project, if another group has a name that looks
-/// the same, and if the registry cannot be read or written.
+/// The `projects` leave the groups that they were in. Returns the group, and the names of the
+/// groups that lost their last project and are gone.
 pub fn add(
     nook: &NookDir,
     name: GroupName,
@@ -140,12 +133,7 @@ pub fn add(
     })
 }
 
-/// Gives the group `key` another name. Returns it as it was and as it is.
-///
-/// # Errors
-///
-/// Fails if there is no such group, if another one has a name that looks the same, and if the
-/// registry cannot be read or written.
+/// Returns the group as it was and as it is.
 pub fn rename(
     nook: &NookDir,
     key: &GroupKey,
@@ -164,12 +152,7 @@ pub fn rename(
     })
 }
 
-/// Removes the group `key`, whose projects are then in none. Nothing else changes. Returns the
-/// group as it was.
-///
-/// # Errors
-///
-/// Fails if there is no such group, and if the registry cannot be read or written.
+/// The projects of the group are then in none. Returns the group as it was.
 pub fn remove(nook: &NookDir, key: &GroupKey) -> Result<ProjectGroup, Error> {
     Registry::change(nook, |registry| {
         let group = registry.find_group(key)?;
@@ -180,11 +163,6 @@ pub fn remove(nook: &NookDir, key: &GroupKey) -> Result<ProjectGroup, Error> {
 
 /// Changes the display name of `project`, its group, or both in one step. What is `None` stays.
 /// Returns the name of the group that lost its last project and is gone, if one did.
-///
-/// # Errors
-///
-/// Fails if there is no such project or group, if a new group would look like another one, and
-/// if the registry cannot be read or written.
 pub fn arrange(
     nook: &NookDir,
     project: &ProjectName,

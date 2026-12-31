@@ -127,7 +127,6 @@ fn has_output(body: Node<'_>, source: &str) -> bool {
     })
 }
 
-/// What the call `node` is, or `None` if it does not matter.
 fn call<'t>(node: Node<'t>, place: &Place<'_, 't>) -> Option<Role<'t>> {
     let code = |node: Node<'_>| &place.source[node.byte_range()];
     let (operand, name) = called(node, place.source)?;

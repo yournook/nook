@@ -129,7 +129,6 @@ mod update;
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
 
-/// Runs the tasks of every project. Clones share the same tasks.
 #[derive(Debug, Clone)]
 pub struct Scheduler(Arc<Inner>);
 
@@ -186,7 +185,6 @@ struct Inner {
     passed_over: passed_over::PassedOver,
 }
 
-/// The tasks that are running.
 #[derive(Debug, Default)]
 struct Running {
     tasks: JoinSet<()>,
@@ -204,7 +202,6 @@ struct Running {
 /// What reaches a task that is running.
 #[derive(Debug)]
 struct Controls {
-    /// Stops the task.
     interruption: Interruption,
     /// The terminal of the agent, which is never used if the task is not
     /// interactive.
@@ -327,12 +324,10 @@ impl Scheduler {
         &self.0.stores
     }
 
-    /// Where the agents say what they do.
     pub(crate) fn hooks(&self) -> &Hooks {
         &self.0.hooks
     }
 
-    /// What starts and stops the agents.
     pub(crate) fn supervisor(&self) -> &Supervisor {
         &self.0.supervisor
     }
@@ -373,16 +368,6 @@ impl Scheduler {
     ///
     /// By then, it is recorded where the run left the branch. So a commit that somebody makes once
     /// this has returned is not taken for one of the run.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there
-    /// is no such project or task. Also fails if a newer nook has migrated the event
-    /// store.
-    ///
-    /// # Panics
-    ///
-    /// Panics if reading the event store panics.
     pub async fn wait(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Subscribed before the state is read, so that no end is missed.

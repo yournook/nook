@@ -40,7 +40,6 @@ const LIST_HEIGHT: u16 = 9;
 /// The rows of a screen from which the actions have a row of their own.
 const ROWS_WITH_ACTIONS: u16 = 26;
 
-/// Where the task is among those that need the user, or its mark.
 fn place_of(card: Card, mark: Mark, waiting: &[Card], motion: Motion) -> String {
     match waiting.iter().position(|&other| other == card) {
         Some(at) => format!("{} of {}", at + 1, waiting.len()),
@@ -181,7 +180,6 @@ pub(crate) fn frame_in(screen: Rect, layout: Layout, link: &Link) -> Option<Rect
     (frame.width >= 4 && frame.height >= 4).then_some(frame)
 }
 
-/// Where the list and the text are.
 fn areas(body: Rect, layout: Layout) -> (Rect, Rect) {
     let mut text = body;
     let list = match layout {
@@ -253,7 +251,6 @@ fn large_buttons(
     all
 }
 
-/// What can be done in the details, and the keys that only move.
 fn keys_of(
     details: &Details,
     actions: Vec<Button>,
@@ -304,13 +301,9 @@ fn keys_of(
 /// What the window of a task says above its parts.
 pub(crate) struct Head<'a> {
     pub(crate) overview: &'a Task,
-    /// The label of its project, on the board of a group.
     pub(crate) project: Option<String>,
-    /// What is before the title.
     pub(crate) place: String,
-    /// Which run it is, if that is said.
     pub(crate) run: Option<u32>,
-    /// The color of the frame and the title.
     pub(crate) hue: Hue,
     pub(crate) status: Status,
     pub(crate) status_hue: Hue,
@@ -414,12 +407,9 @@ pub(crate) fn pane_border(theme: Theme, has_the_keys: bool, hue: Hue) -> Style {
     }
 }
 
-/// A row of the list.
 enum Row<'a> {
     Heading(&'a str, Tone),
-    /// The first line of the item at this place.
     Item(usize, &'a Item),
-    /// What the item is about.
     About(usize, String),
 }
 
@@ -604,7 +594,6 @@ fn draw_next(
         .put(end, whole.y, &THIN.horizontal.repeat(rest), border);
 }
 
-/// The line of an item in `row`.
 fn item_line(ui: &mut Ui<'_>, mut row: Rect, item: &Item, chosen: bool) {
     let (theme, motion) = (ui.theme(), ui.look.motion);
     let mut style = match item.reason {
@@ -641,7 +630,6 @@ fn item_line(ui: &mut Ui<'_>, mut row: Rect, item: &Item, chosen: bool) {
     ui.put(row, &item.beside, dim);
 }
 
-/// The style of a line, and its background if it has one.
 fn line_style(theme: Theme, kind: LineKind) -> (Style, Option<Hue>) {
     match kind {
         LineKind::Plain => (theme.fg(Hue::Text), None),
@@ -656,7 +644,6 @@ fn line_style(theme: Theme, kind: LineKind) -> (Style, Option<Hue>) {
     }
 }
 
-/// Why what is said about a pull request is old.
 pub(crate) fn silence(unreachable: &PullRequestUnreachable, now: SystemTime) -> String {
     let since = age(unreachable.last_answer, now);
     format!(

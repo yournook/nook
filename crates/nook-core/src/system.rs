@@ -1,5 +1,4 @@
-//! What Nook needs from the machine: its directories and files, locks, processes, and room on the
-//! disk and in the memory.
+//! What nook needs from the machine: files, locks, processes, and room on disk and in memory.
 
 pub mod boot;
 pub(crate) mod delete;

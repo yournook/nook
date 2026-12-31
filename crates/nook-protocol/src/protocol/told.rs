@@ -71,7 +71,6 @@ impl Request {
 }
 
 impl Response {
-    /// Every task that this tells of.
     pub fn tasks_mut(&mut self) -> Vec<&mut TaskReport> {
         match self {
             Self::Task(task) => vec![task],

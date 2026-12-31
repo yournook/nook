@@ -23,29 +23,22 @@ use super::TaskGit;
 use crate::Error;
 use crate::system::files::{file_error, read_if_exists, remove};
 
-/// The file with the patterns, in the Git directory of each worktree.
+/// In the Git directory of each worktree.
 pub(crate) const PATTERNS: &str = "info/sparse-checkout";
 
 /// How `git ls-files -t` begins the line of a file in conflict.
 const IN_CONFLICT: &[u8] = b"M ";
 
-/// The files of an index that are outside the patterns.
 #[derive(Debug, Default)]
 pub(super) struct Outside {
     all: HashSet<Vec<u8>>,
-    /// Those that are not in the worktree.
     gone: HashSet<Vec<u8>>,
-    /// Those that a merge left in conflict.
     in_conflict: HashSet<Vec<u8>>,
 }
 
 impl TaskGit {
     /// Gives the bit in `index` to each file that is outside the patterns and not there, and takes
     /// it from every other one. One in conflict cannot get it. Returns the files outside.
-    ///
-    /// # Errors
-    ///
-    /// Fails if git fails, or if nobody can tell whether a file is there.
     pub(super) fn mark_left_out(&self, index: &Path) -> Result<Outside, Error> {
         let mut outside = Outside::default();
         if !self.has_patterns()? {
@@ -93,8 +86,8 @@ impl TaskGit {
     }
 
     /// Writes the index of the worktree itself to `copy`, with the bits as
-    /// [`mark_left_out`](Self::mark_left_out) sets them, and returns what that does. Returns
-    /// `None` without a copy if there is no sparse checkout, or no such index.
+    /// [`mark_left_out`](Self::mark_left_out) sets them, and returns what that does. Returns `None`
+    /// without a copy if there is no sparse checkout, or no such index.
     pub(super) fn copy_marked(&self, copy: &Path) -> Result<Option<Outside>, Error> {
         if self.has_patterns()? && self.copy_own(copy)? {
             return self.mark_left_out(copy).map(Some);
@@ -102,7 +95,7 @@ impl TaskGit {
         Ok(None)
     }
 
-    /// Writes the index of the worktree itself to `copy`, and returns whether there is one.
+    /// Returns whether there is an index to copy.
     pub(super) fn copy_own(&self, copy: &Path) -> Result<bool, Error> {
         let own = self.git_dir.join("index");
         // Before the content, so that it is never too new.
@@ -125,8 +118,8 @@ impl TaskGit {
         Ok(true)
     }
 
-    /// Whether the worktree may have a sparse checkout. A setting can still turn it off, and then
-    /// Git takes every file for one inside.
+    /// A setting can still turn the sparse checkout off, and then Git takes every file for one
+    /// inside.
     pub(super) fn has_patterns(&self) -> Result<bool, Error> {
         let patterns = self.git_dir.join(PATTERNS);
         match fs::metadata(&patterns) {
@@ -154,7 +147,7 @@ impl TaskGit {
         Ok(inside.unwrap_or_default())
     }
 
-    /// Whether nothing is at `path`, relative to the worktree.
+    /// `path` is relative to the worktree.
     pub(crate) fn is_gone(&self, path: &Path) -> Result<bool, Error> {
         let path = self.worktree.join(path);
         let Err(error) = fs::symlink_metadata(&path) else {
@@ -167,7 +160,6 @@ impl TaskGit {
         }
     }
 
-    /// Changes the bit of `paths` in `index` as `option` says.
     fn set_bits(&self, index: &Path, option: &str, paths: &[&[u8]]) -> Result<(), Error> {
         if paths.is_empty() {
             return Ok(());
@@ -176,7 +168,7 @@ impl TaskGit {
         self.feed(index, &set, &paths.join(&0))
     }
 
-    /// Runs git on `index` with `input`, which can be more than fits into arguments.
+    /// `input` can be more than fits into arguments.
     fn feed(&self, index: &Path, args: &[&str], input: &[u8]) -> Result<(), Error> {
         let list = index.with_extension("paths");
         let opened = fs::write(&list, input).and_then(|()| File::open(&list));
@@ -191,7 +183,6 @@ impl TaskGit {
     }
 }
 
-/// `path` for an error.
 fn displayed(path: &[u8]) -> String {
     String::from_utf8_lossy(path).replace(char::is_control, "?")
 }

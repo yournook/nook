@@ -14,7 +14,6 @@ impl Scheduler {
         &self.0.accounts
     }
 
-    /// The accounts, and why the choice does not count for some agents.
     pub(crate) async fn list_accounts(&self) -> Result<AccountList, Error> {
         self.0.accounts.look_again_in_time().await
     }
@@ -56,7 +55,6 @@ impl Scheduler {
         .await
     }
 
-    /// Lets every agent that starts from now on use the account `key`.
     pub(crate) async fn use_account(&self, key: AccountKey) -> Result<AccountList, Error> {
         self.blocking(move |this| this.0.accounts.choose(key))
             .await?;

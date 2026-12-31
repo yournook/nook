@@ -16,7 +16,6 @@ pub const AT_LIMIT: &str = "usage limit";
 /// Every stop and start of a task, the oldest first.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Timeline {
-    /// How many times the task stopped, also those that were left out.
     pub stops: u32,
     /// How many entries were left out, which are older than those that are here.
     pub left_out: usize,
@@ -27,14 +26,10 @@ pub struct Timeline {
 /// One stop or start of a task, or what decided about it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
-    /// When it was recorded.
     #[serde(rename = "at_ms", with = "unix_millis")]
     pub at: SystemTime,
-    /// The run of the task that it belongs to, from 1. A start begins a new one.
     pub run: u32,
-    /// What happened.
     pub what: What,
-    /// Who did it, if that is known.
     pub by: Option<By>,
     /// Why, on one line, for a person.
     pub reason: Option<String>,
@@ -43,7 +38,6 @@ pub struct Entry {
     pub told: Option<String>,
 }
 
-/// What happened to a task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum What {
@@ -90,7 +84,6 @@ pub enum What {
     Cleaned,
 }
 
-/// Who did something to a task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum By {
@@ -151,7 +144,6 @@ impl What {
         }
     }
 
-    /// Whether the task stopped with it, so that it counts for [`Timeline::stops`].
     #[must_use]
     pub fn is_stop(self) -> bool {
         matches!(self, Self::Stopped | Self::Paused)

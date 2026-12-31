@@ -38,7 +38,6 @@ pub(crate) fn says(app: &App, form: &Form, theme: Theme) -> Vec<(String, Style)>
     given_up.chain(rules).collect()
 }
 
-/// The priorities to choose from, which fit into every dialog.
 pub(crate) fn priorities(form: &Form, ui: &mut Ui<'_>, area: Rect) {
     let names = PRIORITIES.map(|priority| priority.to_string());
     let mut all = PRIORITIES.iter();
@@ -47,7 +46,6 @@ pub(crate) fn priorities(form: &Form, ui: &mut Ui<'_>, area: Rect) {
     chips(ui, area, &names, marked, does);
 }
 
-/// The tasks that the task of the dialog waits for.
 pub(crate) fn earlier(app: &App, form: &Form, ui: &mut Ui<'_>, area: Rect) {
     let chosen: Vec<TaskId> = form.schedule.after.iter().copied().collect();
     let live = &app.spaces.shown().live;
@@ -121,7 +119,6 @@ pub(crate) fn draw(
     cursor
 }
 
-/// One task of the list, with a mark if it is among the chosen ones.
 fn draw_task(task: &Task, is_chosen: bool, is_marked: bool, ui: &mut Ui<'_>, mut row: Rect) {
     let theme = ui.theme();
     ui.row_ground(row, is_marked);

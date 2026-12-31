@@ -31,16 +31,11 @@ use crate::requests::AskedPart;
 pub use crate::resume::IfResumed;
 use crate::task::{Task, TaskId, TaskState};
 
-/// A task in short.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskReport {
-    /// The ID of the task.
     pub id: TaskId,
-    /// The branch of the task.
     pub branch: String,
-    /// The state of the task.
     pub state: TaskState,
-    /// Why the task is in that state.
     pub reason: String,
     /// The check of a Verifying task that waits for that of another task, if one does.
     pub waiting_check: Option<Box<CheckWaiting>>,
@@ -96,14 +91,11 @@ impl From<Task> for TaskReport {
 /// [`Request::ShowTask`](crate::protocol::Request::ShowTask).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskDetails {
-    /// The task in short.
     #[serde(flatten)]
     pub task: TaskReport,
     /// The worktree directory. It exists only while the task has a worktree.
     pub worktree: PathBuf,
-    /// The name of the agent of its last run.
     pub agent: Option<String>,
-    /// Whether the user talks to the agent on a terminal.
     pub interactive: bool,
     /// What the user wrote for the last run of the agent, or `None` for an interactive or a
     /// resumed run without a prompt.
@@ -143,7 +135,6 @@ pub struct TaskDetails {
     /// scheduler looks.
     #[serde(default)]
     pub worktree_now: Option<WorktreeNow>,
-    /// How many runs the task has had, as in [`Task::runs`].
     pub runs: u32,
     /// The run that the state is from, if every later one was a conversation in which
     /// nothing happened. The task is then as it was after this run.
@@ -277,7 +268,6 @@ impl TaskDetails {
         )
     }
 
-    /// Takes in what a resume does now, or why it is not possible.
     pub fn take_resume(&mut self, if_resumed: Result<IfResumed, String>) {
         match if_resumed {
             Ok(does) => self.if_resumed = Some(does),
@@ -292,7 +282,6 @@ impl TaskDetails {
         self.settled_in_run.unwrap_or(self.runs)
     }
 
-    /// The limit that the user gave the check of `result`, if it ran with one.
     #[must_use]
     pub fn given_limit(&self, result: &CheckResult) -> Option<Duration> {
         let given = self.limits.iter().find(|limit| limit.name == result.name)?;
@@ -321,11 +310,9 @@ pub fn did_not_finish(checks: &[CheckReport], run: u32) -> Vec<GateLimit> {
         .collect()
 }
 
-/// The commit at which a task branch started.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StartedAt {
     pub commit: String,
-    /// The tasks whose changes the commit has, because this one needs them.
     pub contains: Vec<TaskId>,
 }
 
@@ -344,12 +331,9 @@ impl StartedAt {
     }
 }
 
-/// One run of the agent, which may still be waiting to start.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentReport {
-    /// The run of the task, counted from 1.
     pub run: u32,
-    /// The name of the agent.
     pub agent: String,
     /// The account with which the agent works, as it was called then. `None` for the one that
     /// every agent finds by itself, and until it starts.
@@ -362,7 +346,6 @@ pub struct AgentReport {
     pub resumed: bool,
     /// What the user wrote, or `None` for an interactive or a resumed run without a prompt.
     pub prompt: Option<String>,
-    /// The whole text that the agent got, once it was started with one.
     pub agent_prompt: Option<String>,
     /// What Nook added to the start of the agent because of its `kind`.
     pub added: AgentExtended,
@@ -372,9 +355,7 @@ pub struct AgentReport {
     /// What the agent printed last, read from its log once it has ended. `None` for a
     /// conversation, if it printed nothing, and if its log is gone.
     pub last_message: Option<LastMessage>,
-    /// The note that the agent left for the user in that message, if it did.
     pub note: Option<AgentNote>,
-    /// The issue that the user opened on GitHub from the note, if they did.
     pub issue: Option<NoteIssue>,
     /// The ID of its last conversation, if Nook chose it or the agent told it.
     pub session: Option<String>,
@@ -398,7 +379,6 @@ pub struct Operations {
 }
 
 impl Operations {
-    /// Notes one more that Nook refused.
     pub fn add_refused(&mut self, refused: OperationRefused) {
         self.refused += 1;
         self.last_refused.push(refused);
@@ -416,10 +396,8 @@ pub const LAST_REFUSED: usize = 20;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OperationsSource {
-    /// The agent has not started.
     #[default]
     NotStarted,
-    /// The agent has no `kind`, so Nook does not know how to ask it.
     NoKind,
     /// Agents of its kind have no hook that could tell.
     NoHook,
@@ -432,7 +410,6 @@ pub enum OperationsSource {
 /// The file with the operations of one run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OperationsLog {
-    /// How many are in the file.
     pub total: usize,
     /// Whether there were more than fit.
     pub is_cut: bool,
@@ -451,7 +428,6 @@ impl AgentReport {
         }
     }
 
-    /// A run whose agent has not started.
     #[must_use]
     pub fn new(run: u32, agent: String, prompt: Option<String>) -> Self {
         Self {
@@ -480,41 +456,32 @@ impl AgentReport {
     }
 }
 
-/// A check that has ended.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckReport {
     /// The step that ran the check, which its [`StepLog`] has too. A check that kept
     /// its result has the step of the run in which it ran.
     pub step: String,
-    /// The run that the check belongs to, counted from 1.
     pub run: u32,
     /// The command of the gate that ran, or `None` if the settings of the run have no such
     /// gate. Only the daemon knows it.
     #[serde(skip)]
     pub command: Option<String>,
-    /// The recorded result.
     #[serde(flatten)]
     pub result: CheckResult,
 }
 
-/// A check that has no result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnfinishedCheck {
     /// The step of the check, as in [`CheckReport`].
     pub step: String,
-    /// The run that the check belongs to, counted from 1.
     pub run: u32,
-    /// The name of the check, from the configuration of that run.
     pub name: String,
-    /// Why it has no result.
     pub state: UnfinishedState,
 }
 
-/// Why a check has no result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum UnfinishedState {
-    /// It runs now.
     Running,
     /// It was started, and the run was cut short before it ended.
     Stopped,
@@ -530,11 +497,8 @@ pub enum UnfinishedState {
 /// What still ran when a step had ended. Nook did not stop it, and does not look again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeftRunning {
-    /// The step, as in [`StepLog`].
     pub step: String,
-    /// The run that the step belongs to, counted from 1.
     pub run: u32,
-    /// What a person calls the step, as in [`StepLog`].
     pub name: String,
     /// The processes. Empty if Nook could not find out which ones.
     pub processes: Vec<LeftProcess>,
@@ -565,21 +529,16 @@ pub struct StepLog {
     /// `run-<run>/` in a later one. If a restarted daemon ran the checks of the run again,
     /// theirs is `pass-<pass>/check-<number>`. Unique among the steps of the task.
     pub step: String,
-    /// The run that the step belongs to, counted from 1.
     pub run: u32,
     /// What a person calls the step: the name of the check, `setup`, or `agent`.
     /// The same as `step` for a check whose log is there before its start was recorded.
     pub name: String,
-    /// Whether the step has ended, so that its files no longer change.
     pub ended: bool,
-    /// The file that holds the standard output.
     pub stdout: PathBuf,
-    /// The file that holds the standard error.
     pub stderr: PathBuf,
 }
 
 impl StepLog {
-    /// Whether the step is a gate.
     #[must_use]
     pub fn is_gate(&self) -> bool {
         let step = self.step.rsplit('/').next();

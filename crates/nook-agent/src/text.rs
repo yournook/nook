@@ -38,8 +38,6 @@ pub fn plain_line(raw: &str) -> String {
     plain(raw).replace(['\n', '\t'], " ")
 }
 
-/// `raw` as [`plain`] gives it, on one line, with one space between two words, and not too
-/// long.
 #[must_use]
 pub fn short_line(raw: &str) -> String {
     let text = plain(raw);
@@ -65,7 +63,6 @@ pub fn last_bytes(text: &str, limit: usize) -> (&str, bool) {
     (&text[from..], from > 0)
 }
 
-/// `text` as one word of a shell.
 pub(crate) fn shell_word(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
 }

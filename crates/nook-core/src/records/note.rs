@@ -24,14 +24,12 @@ pub use nook_protocol::note::*;
 
 pub mod event;
 
-/// The most bytes of the end of the output that count as the last message.
 const MESSAGE_LIMIT: usize = 16 * 1024;
 
 /// In how many bytes of the end of the output a message in JSON is looked for. It is found only
 /// if its whole line is in there, and a character can take several bytes.
 const JSON_LIMIT: usize = 1 << 20;
 
-/// The most bytes of a note that are recorded.
 const NOTE_LIMIT: usize = 4 * 1024;
 
 const OPENING: &str = "<nook-note>";
@@ -72,7 +70,7 @@ pub(crate) fn read(
     Ok(message.and_then(|message| find_in(&message)))
 }
 
-/// The note in the whole `message` of an agent, of which only as much counts as of any other.
+/// Only as much of the message counts as of any other.
 fn find_in(message: &str) -> Option<AgentNote> {
     find(last_bytes(&clean(message), MESSAGE_LIMIT).0)
 }
@@ -140,7 +138,6 @@ pub(crate) fn read_end(path: &Path, limit: usize) -> io::Result<(Vec<u8>, bool)>
     Ok((bytes, start > 0))
 }
 
-/// `text` without escape sequences, and without control characters other than line breaks.
 fn clean(text: &str) -> String {
     plain(text).replace('\t', "    ")
 }

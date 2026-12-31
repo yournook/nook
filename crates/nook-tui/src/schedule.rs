@@ -18,7 +18,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 /// From left to right in their row.
 pub(crate) const PRIORITIES: [Priority; 3] = [Priority::Low, Priority::Normal, Priority::Urgent];
 
-/// The priority after `priority`, or the one before it. After the last one comes the first.
 pub(crate) fn turned(priority: Priority, forward: bool) -> Priority {
     match (priority, forward) {
         (Priority::Low, true) | (Priority::Urgent, false) => Priority::Normal,
@@ -40,7 +39,6 @@ pub(crate) struct Schedule {
     pub(crate) list: Option<TaskList>,
 }
 
-/// The tasks of the project to choose from.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct TaskList {
@@ -55,7 +53,6 @@ pub(crate) struct TaskList {
 }
 
 impl Schedule {
-    /// As `task` has it now.
     pub(crate) fn of(task: &Task) -> Self {
         let after: BTreeSet<TaskId> = task.after.iter().copied().collect();
         Self {
@@ -66,7 +63,6 @@ impl Schedule {
         }
     }
 
-    /// What the user changed, if they did.
     pub(crate) fn change(&self) -> Option<Reschedule> {
         let (priority, after) = &self.first;
         let change = Reschedule {
@@ -93,7 +89,6 @@ impl Schedule {
 }
 
 impl Form {
-    /// Goes back from the list to the dialog, with what was chosen before it was opened.
     pub(crate) fn leave_list(&mut self) {
         if let Some(list) = self.schedule.list.take() {
             self.schedule.after = list.before;
@@ -127,14 +122,12 @@ impl App {
         matching(dependency::to_wait_for(tasks, form.task(), is_known), find)
     }
 
-    /// The place of the marked task in the list of `form`, which shows `tasks`.
     pub(crate) fn place_in_list(form: &Form, tasks: &[&Task]) -> usize {
         let at = form.schedule.list.as_ref().and_then(|list| list.at);
         let place = tasks.iter().position(|task| Some(task.id) == at);
         place.unwrap_or(0)
     }
 
-    /// Does what `key` does while the list of tasks is open.
     pub(crate) fn list_key(&self, form: &mut Form, key: KeyEvent) {
         match key.code {
             KeyCode::Esc => form.leave_list(),
@@ -162,7 +155,6 @@ impl App {
         }
     }
 
-    /// Moves the mark in the list by `steps`. It stops at the ends.
     pub(crate) fn step_in_list(&self, form: &mut Form, steps: isize) {
         let tasks = self.tasks_to_wait_for(form);
         let last = tasks.len().saturating_sub(1);
@@ -174,7 +166,6 @@ impl App {
         }
     }
 
-    /// Chooses `task` in the list, or takes it away, and says if that makes a circle.
     pub(crate) fn switch_after(&self, form: &mut Form, task: TaskId) {
         let after = &mut form.schedule.after;
         if !after.remove(&task) {

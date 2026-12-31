@@ -16,14 +16,10 @@ use crate::ui_settings::KeyAction;
 
 use ratatui::layout::Rect;
 
-/// What the row is about.
 enum Notice<'a> {
-    /// The tasks of this project may be out of date.
     NoLink(&'a Space),
-    /// The daemon has not answered for this long.
     Waits(Duration),
     Stop(&'a Space, &'a Stop),
-    /// The issues that wait, or why they are not read.
     Issues,
 }
 
@@ -41,12 +37,10 @@ fn notice(app: &App) -> Option<Notice<'_>> {
         .or(issues)
 }
 
-/// Whether the row says something.
 pub(crate) fn is_there(app: &App) -> bool {
     notice(app).is_some()
 }
 
-/// Writes the notice into `row`, if there is one.
 pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
     let Some(notice) = notice(app) else {
         return;
@@ -79,7 +73,6 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
     ui.put(row, &notice, ui.theme().bold(hue));
 }
 
-/// What is `said` about the project of `space`, which the board of a group names.
 fn named(app: &App, space: &Space, said: &str) -> String {
     let project = app.names(space);
     project.map_or_else(|| said.to_owned(), |label| format!("{label}: {said}"))

@@ -25,7 +25,6 @@ pub(super) use retry::RetrySettings;
 
 mod retry;
 
-/// The keys of `[forbid_default]`.
 const DEFAULTS: [(&str, DefaultRule); 3] = [
     ("git_push", DefaultRule::GitPush),
     ("gh", DefaultRule::Gh),
@@ -82,9 +81,7 @@ pub(super) struct Reader {
     pub(super) issues: Vec<String>,
 }
 
-/// One entry of a list whose entries have a `name`.
 struct NamedEntry<'a> {
-    /// The key path of the entry, such as `gate[1]`.
     path: String,
     name: String,
     table: &'a Table,
@@ -146,7 +143,6 @@ impl Reader {
         }
     }
 
-    /// How many tasks `key` allows.
     fn limit(&mut self, root: &Table, key: &str) -> Option<NonZeroUsize> {
         let count = self.get(Some(root), "", key, "an integer", Value::as_integer)?;
         let limit = usize::try_from(count).ok().and_then(NonZeroUsize::new);
@@ -454,8 +450,6 @@ impl Reader {
             .collect()
     }
 
-    /// The `level` of a risk rule, which must be present. Returns `Low` after
-    /// reporting.
     fn risk_level(&mut self, table: &Table, path: &str) -> RiskLevel {
         let text = self.required_text(Some(table), path, "level");
         match text.as_str() {
@@ -505,7 +499,6 @@ impl Reader {
         }
     }
 
-    /// The section `name` for the program in front of the user.
     fn personal<'a>(&mut self, root: &'a Table, name: &str, known: &[&str]) -> Option<&'a Table> {
         self.only_home(root, name, known, IS_PERSONAL)
     }

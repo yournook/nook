@@ -40,12 +40,10 @@ use issue::ForIssue;
 use merge::ForMerge;
 use pull_request::ForPullRequest;
 
-/// What a dialog is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Purpose {
     New,
     Act(Action, TaskId),
-    /// Open an issue on GitHub from a note of the agent of the task.
     Issue(TaskId),
 }
 
@@ -69,52 +67,38 @@ impl Purpose {
     }
 }
 
-/// A part of a dialog that takes keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Row {
-    /// The prompt, the reason, or the note.
     Text,
-    /// The project that a new task goes to, on the board of a group.
     Project,
     Agent,
-    /// Whether the user talks with the agent.
     Talk,
     Branch,
     Scope,
-    /// Whether the pull request is a draft.
     Draft,
-    /// How the pull request is merged.
     Method,
-    /// What the user looks for among the issues.
     Find,
-    /// The title of an issue.
     Title,
     Priority,
-    /// The tasks that have to be done before this one starts.
     After,
 }
 
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Form {
-    /// Which dialog an answer belongs to.
     pub(crate) number: u64,
     /// The project of its task, or the one that a new task goes to. What the dialog asks for
     /// goes there, whichever project is shown by then.
     pub(crate) project: ProjectKey,
     pub(crate) purpose: Purpose,
-    /// The row that has the keys, if the dialog has any.
     pub(crate) row: Option<Row>,
     pub(crate) text: Field,
-    /// What was in the field before the user wrote anything.
     pub(crate) first: String,
     pub(crate) branch: Field,
     /// The name that the branch gets from the title of the issue. It is in the field
     /// until the user changes it, and empty without an issue.
     pub(crate) suggested: String,
-    /// Patterns with spaces between them.
     pub(crate) scope: Field,
-    /// The names of the agents, once they were read.
     pub(crate) agents: Option<Result<Vec<String>, String>>,
     /// The agent that the user chose. It stays if the project gets another one that does not
     /// have it.
@@ -124,7 +108,6 @@ pub(crate) struct Form {
     pub(crate) said: Option<String>,
     pub(crate) pull_request: ForPullRequest,
     pub(crate) merge: ForMerge,
-    /// The number of the pull request that the dialog closes.
     pub(crate) closes: Option<u64>,
     /// The last run of the task when the dialog was opened, or when the daemon refused
     /// what it asks for.
@@ -135,22 +118,17 @@ pub(crate) struct Form {
     pub(crate) expects: Option<Expected>,
     pub(crate) issue: ForIssue,
     pub(crate) schedule: Schedule,
-    /// Where the text of a new task comes from.
     pub(crate) way: Way,
     pub(crate) picker: Picker,
     pub(crate) group: ForGroup,
-    /// Whether a new task begins a conversation with its agent.
     pub(crate) talks: bool,
     /// Whether the dialog of a recheck asks how much more time the gates get that did
     /// not finish. Its field then has one gate in each line.
     pub(crate) more_time: bool,
     pub(crate) take_over: ForTakeOver,
-    /// The first reason that is shown.
     pub(crate) scroll: usize,
-    /// Which results were known when the dialog was drawn last.
     pub(crate) shown: Option<u64>,
     pub(crate) error: Option<String>,
-    /// Whether the daemon was asked and has not answered.
     pub(crate) sending: bool,
     /// The place of the task among those that need the user, when they confirmed.
     place: usize,
@@ -204,7 +182,6 @@ impl Form {
         form
     }
 
-    /// Puts `text` into the field, as what is there before the user writes anything.
     pub(crate) fn fill(&mut self, text: &str) {
         self.text = if self.purpose.has_one_line() {
             Field::line()
@@ -304,12 +281,10 @@ impl Form {
         !is_retry && (waits || self.resume.has_no_way())
     }
 
-    /// Whether the daemon said what is missing for what the dialog is about.
     pub(crate) fn lacks_something(&self) -> bool {
         self.preview().is_some_and(Answer::is_refused)
     }
 
-    /// Takes in what the dialog would do. Gives back what is no answer to what it asked.
     fn take_plan(&mut self, plan: Response) -> Option<Response> {
         match (self.purpose, plan) {
             (Purpose::Act(Action::PullRequest, _), Response::PullRequestPlan(plan)) => {
@@ -329,7 +304,6 @@ impl Form {
         None
     }
 
-    /// Goes to the first row if the dialog does not have the one with the keys anymore.
     pub(crate) fn keep_a_row(&mut self) {
         if self.row.is_none_or(|row| !self.rows().contains(&row)) {
             self.row = self.rows().first().copied();
@@ -356,7 +330,6 @@ impl Form {
         }
     }
 
-    /// Whether closing the dialog would lose something that the user wrote.
     pub(crate) fn has_text(&self) -> bool {
         self.text.text() != self.first
             || self.issue.title.text() != self.issue.first_title
@@ -383,7 +356,6 @@ impl Form {
     }
 }
 
-/// What is known about the results of a task.
 pub(crate) enum Known<'a> {
     Reading,
     Failed(&'a str),
@@ -455,13 +427,11 @@ impl App {
         }
     }
 
-    /// The last run of the task that the dialog is about.
     fn last_run(&self, form: &Form) -> Option<u32> {
         let space = self.spaces.by_project(&form.project)?;
         Some(space.live.task(form.task()?)?.runs)
     }
 
-    /// The agent of the last run of the task that the dialog is about.
     pub(crate) fn last_agent(&self, form: &Form) -> Option<String> {
         match self.known(form.task()?) {
             Known::Results(results) => results.details.agent.clone(),
@@ -470,7 +440,6 @@ impl App {
     }
 }
 
-/// Why the task does not allow `action`, and what the person can do instead.
 fn why_not(action: Action, overview: &Task, keys: &Keys) -> String {
     let (id, state, done) = (overview.id, overview.state, action.done());
     let what_is_missing = match action {

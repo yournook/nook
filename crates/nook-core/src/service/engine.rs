@@ -20,12 +20,10 @@ use crate::service::protocol::{ErrorCode, Reply, Request, Response, hello};
 use crate::service::scheduler::Scheduler;
 use crate::system::error::describe;
 
-/// Runs requests and returns their replies.
 #[derive(Debug)]
 pub struct Engine {
     scheduler: Scheduler,
     meter: Arc<Meter>,
-    /// How many requests are being answered.
     answering: watch::Sender<usize>,
 }
 
@@ -40,7 +38,6 @@ impl Drop for Answering<'_> {
 }
 
 impl Engine {
-    /// An engine that runs its tasks with `scheduler`.
     #[must_use]
     pub fn new(scheduler: Scheduler) -> Self {
         let tell_usage = Kind::all().filter(|kind| kind.usage().is_some());
@@ -51,13 +48,11 @@ impl Engine {
         }
     }
 
-    /// Counts a request until its answer is written.
     pub(crate) fn begin_answer(&self) -> Answering<'_> {
         self.answering.send_modify(|count| *count += 1);
         Answering(&self.answering)
     }
 
-    /// Waits until every request is answered.
     pub(crate) async fn all_answered(&self) {
         let mut answering = self.answering.subscribe();
         // It fails only without the sender, which is in here.
@@ -81,7 +76,6 @@ impl Engine {
         self.scheduler.active_tasks()
     }
 
-    /// What finds out the usage.
     pub(crate) fn meter(&self) -> &Arc<Meter> {
         &self.meter
     }

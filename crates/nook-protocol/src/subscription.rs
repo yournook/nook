@@ -87,7 +87,6 @@ impl LiveTasks {
         }
     }
 
-    /// What holds back every queued task, as far as the daemon has said so.
     fn hold_of_queue(&self) -> Option<Box<Hold>> {
         if self.stop.is_some() {
             return Some(Box::new(Hold::Stopped));
@@ -103,7 +102,6 @@ impl LiveTasks {
         self.tasks.values()
     }
 
-    /// The task `id`, if the project has it.
     #[must_use]
     pub fn task(&self, id: TaskId) -> Option<&Task> {
         self.tasks.get(&id)
@@ -119,19 +117,16 @@ impl LiveTasks {
         self.tasks.values().rfind(is_of_it)
     }
 
-    /// The slots, once the daemon has sent them.
     #[must_use]
     pub fn slots(&self) -> Option<Slots> {
         self.slots
     }
 
-    /// Why the project is stopped, if the daemon has said that it is.
     #[must_use]
     pub fn stop(&self) -> Option<&Stop> {
         self.stop.as_ref()
     }
 
-    /// How far the issues are read, if the daemon has said that Nook reads them.
     #[must_use]
     pub fn issues(&self) -> Option<&IssueSync> {
         self.issues.as_ref()

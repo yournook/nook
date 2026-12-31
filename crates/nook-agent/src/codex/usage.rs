@@ -80,7 +80,7 @@ struct Told {
     rate_limits: Limits,
 }
 
-/// The limits, which have other names in a transcript than in an answer.
+/// The limits have other names in a transcript than in an answer.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Limits {
@@ -115,7 +115,7 @@ struct Credits {
     unlimited: bool,
 }
 
-/// The report in `output`, or why there is none. There is none if anything is not as expected.
+/// There is no report if anything is not as expected.
 fn read(output: &[u8]) -> Result<Report, String> {
     let mut answers = output.split(|&byte| byte == b'\n').filter_map(answer);
     let last = answers.next_back().ok_or(CHANGED)?;
@@ -132,7 +132,6 @@ fn read(output: &[u8]) -> Result<Report, String> {
 }
 
 impl Limits {
-    /// The report, or `None` if a share or a time is not one.
     fn report(self) -> Option<Report> {
         // With a limit that is reached, credits do not pay, whatever is left of them.
         let is_reached = self.rate_limit_reached_type.is_some();
@@ -186,7 +185,6 @@ impl Window {
     }
 }
 
-/// The length of a window in the largest unit that it is a whole number of.
 fn length(minutes: u32) -> String {
     match minutes {
         60 => "hour".to_owned(),

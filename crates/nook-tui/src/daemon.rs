@@ -37,7 +37,6 @@ pub(crate) type Accesses = BTreeMap<MachineId, Access>;
 /// every other way to connect in this crate.
 #[derive(Debug, Clone)]
 pub(crate) struct Access {
-    /// Whose daemon it is.
     pub(crate) id: MachineId,
     daemon: Address,
     /// The same for what is said about it.
@@ -53,21 +52,17 @@ pub(crate) struct Access {
     handshakes: Arc<Mutex<Handshakes>>,
 }
 
-/// The handshakes of all threads.
 #[derive(Debug, Default)]
 struct Handshakes {
     next: Next,
-    /// How many threads do one now.
     running: usize,
     /// These wait for what one of them finds. They hear nothing if that says nothing about their
     /// own, and look again.
     waiting: Vec<Sender<Heard>>,
 }
 
-/// Who may begin a handshake.
 #[derive(Debug, Default, PartialEq, Eq)]
 enum Next {
-    /// One thread, for all.
     #[default]
     One,
     /// Nobody, until the one that does it for all is done. So none begins after one that found a
@@ -80,14 +75,10 @@ enum Next {
     NoMore,
 }
 
-/// What a thread that waits hears of the handshake of another one.
 #[derive(Debug)]
 enum Heard {
-    /// The daemon answered, so this one looks again, with all of its time.
     Answered,
-    /// The daemon is not there, or goes away.
     Nothing,
-    /// It failed, and that is the failure of this one too.
     Failed(String),
 }
 
@@ -111,7 +102,6 @@ impl Access {
         }
     }
 
-    /// Connects for something that the user asked for.
     pub(crate) fn connect(&self) -> anyhow::Result<Connection> {
         match self.attempt()? {
             Tried::Ready(connection) => Ok(connection),
@@ -241,7 +231,6 @@ impl Access {
     }
 }
 
-/// Whether a handshake failed with `error` because the daemon did not answer in time.
 fn is_timeout(error: &Error) -> bool {
     // It depends on the system which of the two it is.
     let is_late = |kind| matches!(kind, io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut);
@@ -252,7 +241,6 @@ fn is_timeout(error: &Error) -> bool {
 #[derive(Debug)]
 enum Tried {
     Ready(Connection),
-    /// The daemon is not there, or goes away.
     Nothing,
     OtherVersion,
 }
@@ -275,7 +263,6 @@ struct Followed {
 /// How far a project is followed.
 #[derive(Debug)]
 struct Progress {
-    /// The number of its space.
     space: u64,
     /// The last event that came, or `None` before the snapshot.
     after: Option<u64>,
@@ -387,7 +374,6 @@ impl Follower {
         Some(why)
     }
 
-    /// Tells the space of every project. Returns whether the UI is there.
     fn tell_all(&self, updates: &Sender<Message>, update: impl Fn() -> Update) -> bool {
         let followed = self.followed();
         let mut spaces = followed.projects.values().map(|progress| progress.space);
@@ -400,7 +386,6 @@ impl Follower {
 }
 
 impl Followed {
-    /// Asks for every project over the new `connection`.
     fn begin(&mut self, connection: Following) {
         self.connection = Some(connection);
         for progress in self.projects.values_mut() {
@@ -409,7 +394,6 @@ impl Followed {
         self.ask();
     }
 
-    /// Asks the daemon for each project whose time has come.
     fn ask(&mut self) {
         let Some(connection) = &mut self.connection else {
             return;

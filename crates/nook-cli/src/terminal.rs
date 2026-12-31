@@ -14,7 +14,6 @@ pub fn print(text: &str) -> anyhow::Result<()> {
     write(&mut io::stdout().lock(), text.as_bytes()).map(drop)
 }
 
-/// Writes `bytes`, or breaks if the reader has closed the output.
 fn write(out: &mut impl Write, bytes: &[u8]) -> anyhow::Result<ControlFlow<()>> {
     match out.write_all(bytes).and_then(|()| out.flush()) {
         Ok(()) => Ok(ControlFlow::Continue(())),
@@ -59,7 +58,6 @@ impl Copier {
         Self { out, escaper }
     }
 
-    /// Copies `from` to its end, or breaks if the reader has closed the output.
     pub fn copy(&mut self, mut from: impl Read) -> anyhow::Result<ControlFlow<()>> {
         let mut buffer = vec![0; 64 * 1024];
         loop {
@@ -120,7 +118,6 @@ impl Escaper {
         text
     }
 
-    /// The text of what is left when no more bytes come.
     fn finish(self) -> &'static str {
         if self.incomplete.is_empty() {
             ""

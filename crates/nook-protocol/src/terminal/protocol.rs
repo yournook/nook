@@ -16,7 +16,6 @@ use crate::terminal::TerminalSize;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SessionInput {
-    /// Types on the terminal.
     Input {
         /// What is typed. A message has to fit into [`MAX_LINE_BYTES`].
         #[serde(with = "base64_text")]

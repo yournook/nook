@@ -113,7 +113,6 @@ fn ask_through(replaced: &Path, args: HookArgs, input: &[u8]) -> anyhow::Result<
     })
 }
 
-/// The refusal of an operation that Nook knows nothing about.
 fn not_asked(error: &anyhow::Error) -> Refusal {
     Refusal {
         reason: format!("nook could not be asked whether this is allowed: {error:#}."),

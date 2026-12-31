@@ -9,11 +9,6 @@ use crate::records::task::TaskId;
 pub use nook_protocol::worktree::event::*;
 
 impl EventStore {
-    /// Records that the branch and the worktree of a task were created.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
     pub fn record_worktree_created(
         &mut self,
         id: TaskId,
@@ -22,11 +17,6 @@ impl EventStore {
         self.record(id, Event::WorktreeCreated(created))
     }
 
-    /// Records what nook put in the worktree of a task.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
     pub(crate) fn record_prepared(
         &mut self,
         id: TaskId,

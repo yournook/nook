@@ -18,7 +18,6 @@ use ratatui::style::Style;
 /// How many rows there are for what a pull request lacks.
 pub(crate) const MISSING_ROWS: usize = 6;
 
-/// What a dialog says above its field, in rows with room for `room` columns.
 #[derive(Default)]
 pub(crate) struct Says {
     pub(crate) title: String,
@@ -42,14 +41,12 @@ impl Says {
         self.before.push((fit(line, self.room), style));
     }
 
-    /// The same for more than one line.
     pub(crate) fn lines(&mut self, lines: &[&str], style: Style) {
         for line in lines {
             self.line(line, style);
         }
     }
 
-    /// The same below the reasons.
     pub(crate) fn after(&mut self, line: &str, style: Style) {
         self.after.push((fit(line, self.room), style));
     }

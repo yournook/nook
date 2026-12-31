@@ -21,17 +21,14 @@ use crate::system::environment::Environment;
 pub(super) struct Reading {
     pub(super) repository: String,
     pub(super) known: KnownIssues,
-    /// The issues that are asked for by their numbers.
     named: Vec<u64>,
     /// The numbers in the pages of the list so far.
     listed: HashSet<u64>,
     next: Next,
     pub(super) sync: IssueSync,
-    /// The setting of the project.
     pub(super) labels: IssueLabels,
 }
 
-/// What of the list is asked for next.
 enum Next {
     First,
     After(String),
@@ -121,7 +118,6 @@ impl Reading {
         }
     }
 
-    /// Takes in the answer to [`Reading::parts`].
     pub(super) fn take(&mut self, answers: &mut Answers) {
         let is_first = matches!(self.next, Next::First);
         match read_list(answers, &self.repository) {
@@ -204,12 +200,10 @@ impl Reading {
         true
     }
 
-    /// Whether something could not be read.
     pub(super) fn has_failed(&self) -> bool {
         self.sync.problem.is_some()
     }
 
-    /// Keeps what was read.
     pub(super) fn save(&mut self, store: &mut EventStore) -> Result<(), Error> {
         store.save_issues(&self.sync, self.known.changed())?;
         self.known.note_saved();

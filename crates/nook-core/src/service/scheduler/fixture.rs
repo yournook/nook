@@ -45,7 +45,6 @@ pub(super) const DO_NOTHING: &str = "[[agent]]\nname = \"fake\"\ncommand = \"tru
 /// [`App::write_hold`] writes. It names neither the home nor the test.
 pub(super) const HOLD: &str = ". ../../../../hold";
 
-/// The project `app` and a scheduler that runs its tasks.
 pub(super) struct App {
     pub(super) scheduler: Scheduler,
     pub(super) project: ProjectName,
@@ -120,17 +119,14 @@ impl App {
         });
     }
 
-    /// A task for the agent, which nobody has asked for yet.
     pub(super) fn new_task(&self) -> NewTask {
         NewTask::new(self.project.clone(), Work::Prompt("a prompt".to_owned()))
     }
 
-    /// Asks for a task, which starts if a slot is free.
     pub(super) async fn request(&self) -> TaskId {
         self.scheduler.request(self.new_task()).await.unwrap().id
     }
 
-    /// Runs a task with `prompt` to its end.
     pub(super) async fn run(&self, prompt: &str) -> Task {
         let mut new = self.new_task();
         new.work = Work::Prompt(prompt.to_owned());
@@ -304,7 +300,6 @@ pub(super) async fn until_retry_fails(scheduler: &Scheduler, start: impl Future)
     resume();
 }
 
-/// What a client hears that sends `request`.
 pub(super) async fn asked(scheduler: &Scheduler, request: Request) -> Response {
     let engine = Engine::new(scheduler.clone());
     match engine.handle(request, Peer::own()).await {

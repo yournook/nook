@@ -14,11 +14,8 @@ use crate::repository::bases::{has_commit, is_ancestor};
 /// Only recorded commits count, and not where the branch is: people tidy up after a merge, for example
 /// with a reset to the base branch.
 ///
-/// # Errors
-///
-/// Fails if more of the task was merged: a person moved the branch back, and the gates ran on that.
-/// Nook never forces a push, so the pull request still has what they took out, unless they forced one.
-/// Fails too if Git cannot tell, for example because the repository `repo` does not have `merged`.
+/// Nook never forces a push, so the pull request still has what they took out, unless they forced
+/// one.
 pub(crate) fn was_merged_with(
     repo: &Path,
     pull_request: &PullRequest,

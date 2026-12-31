@@ -14,22 +14,17 @@ use crate::system::files::remove;
 /// What [`TaskGit::uncommitted`] found.
 #[derive(Debug)]
 pub(crate) struct Uncommitted {
-    /// The changes as [`STATUS`] prints them, also those in submodules.
+    /// As [`STATUS`] prints them, also those in submodules.
     pub(crate) changes: Vec<String>,
-    /// The paths of the submodules, also of those that are not filled in, but without those in
-    /// other submodules.
+    /// Also of those that are not filled in, but without those in other submodules.
     pub(crate) submodules: Vec<PathBuf>,
 }
 
 impl TaskGit {
-    /// What is not committed in the worktree. What somebody has staged there or in a submodule
-    /// counts too. Ignored files do not, but those in a submodule without a repository do,
-    /// because nothing says which files it had. A file that a sparse checkout leaves out is no
-    /// change, whatever the index of the worktree says.
-    ///
-    /// # Errors
-    ///
-    /// Fails if git fails, or if a submodule cannot be compared.
+    /// What somebody has staged in the worktree or in a submodule counts too. Ignored files do not,
+    /// but those in a submodule without a repository do, because nothing says which files it had. A
+    /// file that a sparse checkout leaves out is no change, whatever the index of the worktree
+    /// says.
     pub(crate) fn uncommitted(&self) -> Result<Uncommitted, Error> {
         let copy = self.index.with_extension("own");
         let found = self
@@ -39,7 +34,7 @@ impl TaskGit {
         found
     }
 
-    /// What differs from `copy`, that of the index of the worktree itself, or else from that index.
+    /// `copy` is that of the index of the worktree itself, or else that index counts.
     fn uncommitted_in(&self, copy: Option<&Path>) -> Result<Uncommitted, Error> {
         let git = |args: &[&str]| match copy {
             Some(copy) => self.git_in(&self.worktree, copy, args),
@@ -60,8 +55,8 @@ impl TaskGit {
         })
     }
 
-    /// The files in the directory of the submodule at `path`, which has no `.git`, also ignored
-    /// ones. The paths are relative to the worktree.
+    /// For a submodule that has no `.git`, also ignored files. The paths are relative to the
+    /// worktree.
     pub(super) fn files_without_repository(&self, path: &Path) -> Result<Vec<PathBuf>, Error> {
         // There is no such index, so Git knows nothing about the submodule.
         let none = self.index.with_extension("none");
@@ -72,8 +67,8 @@ impl TaskGit {
         Ok(files.map(|file| path.join(file)).collect())
     }
 
-    /// The files whose staged content in the submodule at `path` is not that of its `commit`.
-    /// Only the index and the objects of the repository in there are used.
+    /// The files whose staged content in the submodule at `path` is not that of its `commit`. Only
+    /// the index and the objects of the repository in there are used.
     pub(super) fn staged_in(&self, path: &Path, commit: &str) -> Result<Vec<PathBuf>, Error> {
         let index = self.place_in(path, "index")?;
         let objects = self.place_in(path, "objects")?;

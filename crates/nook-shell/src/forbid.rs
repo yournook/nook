@@ -10,21 +10,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Part, Reason, Word, git, take_apart};
 
-/// What an agent must not run: the defaults, and the rules of the user.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rules {
     /// The defaults that the user turned off.
     pub off: Vec<DefaultRule>,
-    /// The rules of the user.
     pub own: Vec<Rule>,
 }
 
-/// A rule of the user.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rule {
-    /// The commands that it forbids.
     pub commands: Vec<CommandPattern>,
-    /// Why they are forbidden.
     pub reason: String,
 }
 
@@ -45,7 +40,6 @@ pub enum DefaultRule {
 #[serde(into = "String", try_from = "String")]
 pub struct CommandPattern(String);
 
-/// Whether a command line may run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
     Forbidden(Refusal),
@@ -69,7 +63,6 @@ pub struct Refusal {
     pub by_user: String,
 }
 
-/// What a default forbids, and what it says about it.
 struct Builtin {
     name: &'static str,
     commands: &'static [&'static str],
@@ -80,7 +73,6 @@ struct Builtin {
     by_user: &'static str,
 }
 
-/// One command that is forbidden.
 struct Forbidden<'a> {
     rule: &'a str,
     words: Vec<&'a str>,
@@ -90,7 +82,6 @@ struct Forbidden<'a> {
     by_user: &'a str,
 }
 
-/// What a rule says about a part of a command line.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Verdict {
     Allowed,
@@ -233,7 +224,6 @@ impl Rules {
         Decision::Allowed { unclear }
     }
 
-    /// Every command that is forbidden, those of the defaults first.
     fn forbidden(&self) -> Vec<Forbidden<'_>> {
         let defaults = DEFAULTS
             .iter()
@@ -372,7 +362,6 @@ fn is_called(program: &str, name: &str) -> bool {
         .is_some_and(|path| path.is_empty() || path.ends_with('/'))
 }
 
-/// The words in a script of any language.
 fn words_in(text: &str) -> impl Iterator<Item = &str> {
     text.split(|char: char| char.is_whitespace() || "\"'`\\;|&<>()[]{},=".contains(char))
         .filter(|word| !word.is_empty())
@@ -382,7 +371,6 @@ fn text_of(words: &[Word]) -> String {
     words.iter().map(Word::text).collect::<Vec<_>>().join(" ")
 }
 
-/// The text on one line, and cut off if it is long.
 fn shortened(text: &str) -> String {
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     match text.char_indices().nth(SHOWN) {

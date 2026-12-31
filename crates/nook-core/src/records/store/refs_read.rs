@@ -14,7 +14,6 @@ use crate::records::store::kept::{Kept, StopOf};
 use crate::records::task::{StoppedBy, Task, TaskId, TaskState};
 use crate::system::error::describe;
 
-/// Removes what is kept about the run of the task `id`, if there is something.
 pub(super) fn forget(conn: &Connection, path: &Path, id: TaskId) -> Result<(), Error> {
     conn.execute("DELETE FROM refs_read WHERE task_id = ?1", [id.get()])
         .in_db(path)?;
@@ -90,12 +89,10 @@ fn name_the_daemon(end: &mut StateChanged, kept: &Kept, by: Option<StopOf>, gate
 }
 
 impl Folded {
-    /// Who stopped the current run of the task `id` first, whatever could be kept.
     fn stopped_by(&self, id: TaskId) -> Option<StopOf> {
         self.stopped.get(&id)?.stopped
     }
 
-    /// Whether a gate has failed the run of the task `id` that is on.
     fn gate_failed(&self, id: TaskId) -> bool {
         let fails = |task: &Task| task.state == TaskState::Verifying && task.retries.gate_failed();
         self.tasks.get(&id).is_some_and(fails)
@@ -213,11 +210,7 @@ impl EventStore {
     /// Brings the task `id` with `back` to where it was before Nook began to run it again by itself,
     /// so that Nook plans that again.
     ///
-    /// # Errors
-    ///
-    /// Fails as [`change_state`](Self::change_state) does, and if the user has stopped the task: it
-    /// ends as stopped then, and Nook plans nothing. A stop that comes later finds a task that has
-    /// ended, because this is one transaction.
+    /// A stop that comes later finds a task that has ended, because this is one transaction.
     pub(crate) fn give_back(&mut self, id: TaskId, back: StateChanged) -> Result<Task, Error> {
         self.change_state_within(id, Vec::new(), |folded| {
             // Only this daemon can have started the run, so it knows of each stop.
@@ -277,7 +270,6 @@ impl EventStore {
 }
 
 impl Folded {
-    /// The active tasks that `is_it` holds for.
     fn active(&self, is_it: impl Fn(TaskId) -> bool) -> Vec<TaskId> {
         let active = self.tasks.values().filter(|task| task.state.is_active());
         active.map(|task| task.id).filter(|&id| is_it(id)).collect()

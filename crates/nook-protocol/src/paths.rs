@@ -68,11 +68,8 @@ pub const MERGE: &str = "merge-";
 
 /// Returns the nook data directory, `~/.nook`, without creating it.
 ///
-/// # Errors
-///
-/// Fails if the home directory cannot be determined or is not an absolute path. A
-/// relative `HOME` would put the data directory under the current directory, possibly
-/// inside a repository.
+/// A relative `HOME` would put the data directory under the current directory, possibly inside a
+/// repository.
 pub fn nook_dir() -> Result<PathBuf, Error> {
     std::env::home_dir()
         .filter(|home| home.is_absolute())
@@ -91,21 +88,14 @@ pub struct NookDir {
 }
 
 impl NookDir {
-    /// Uses `root` as the data directory.
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self { root: root.into() }
     }
 
-    /// Uses `~/.nook` as the data directory.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the home directory cannot be determined or is not an absolute path.
     pub fn from_home() -> Result<Self, Error> {
         nook_dir().map(Self::new)
     }
 
-    /// The data directory itself.
     #[must_use]
     pub fn root(&self) -> &Path {
         &self.root
@@ -124,13 +114,11 @@ impl NookDir {
         self.root.join("daemon.lock")
     }
 
-    /// The daemon's log file.
     #[must_use]
     pub fn daemon_log(&self) -> PathBuf {
         self.root.join("daemon.log")
     }
 
-    /// The settings for every project, which the user writes.
     #[must_use]
     pub fn config_file(&self) -> PathBuf {
         self.root.join("nook.toml")
@@ -142,13 +130,11 @@ impl NookDir {
         self.root.join("ui.toml")
     }
 
-    /// The project registry.
     #[must_use]
     pub fn projects_file(&self) -> PathBuf {
         self.root.join("projects.toml")
     }
 
-    /// The lock file held while the project registry is rewritten.
     #[must_use]
     pub fn projects_lock(&self) -> PathBuf {
         self.root.join("projects.toml.lock")
@@ -166,8 +152,7 @@ impl NookDir {
         self.root.join("accounts").join(id.to_string())
     }
 
-    /// The file with the internal name of the project whose board was open last in
-    /// the terminal UI.
+    /// The project whose board was open last in the terminal UI.
     #[must_use]
     pub fn last_project(&self) -> PathBuf {
         self.root.join("last-project")
@@ -211,19 +196,16 @@ impl NookDir {
         self.root.join("trace.pipe")
     }
 
-    /// The directory holding the data of `project`.
     #[must_use]
     pub fn project_dir(&self, project: &ProjectName) -> PathBuf {
         self.root.join("projects").join(project.as_str())
     }
 
-    /// The SQLite database of `project`.
     #[must_use]
     pub fn database(&self, project: &ProjectName) -> PathBuf {
         self.project_dir(project).join("nook.db")
     }
 
-    /// The lock file held while the worktrees or branches of `project` change.
     #[must_use]
     pub fn project_lock(&self, project: &ProjectName) -> PathBuf {
         self.project_dir(project).join("git.lock")
@@ -258,13 +240,11 @@ impl NookDir {
         self.project_dir(project).join(format!("{MERGE}{id}-{run}"))
     }
 
-    /// The directory holding the log files of task `id` of `project`.
     #[must_use]
     pub fn task_logs(&self, project: &ProjectName, id: TaskId) -> PathBuf {
         self.project_dir(project).join("logs").join(id.to_string())
     }
 
-    /// The file holding the diff of task `id` of `project`.
     #[must_use]
     pub fn task_diff(&self, project: &ProjectName, id: TaskId) -> PathBuf {
         self.project_dir(project)
@@ -293,31 +273,26 @@ impl NookDir {
         self.task_tmp(project, id).with_added_extension("gitconfig")
     }
 
-    /// The directory that has a directory for the temporary files of each project.
     #[must_use]
     pub fn tmp(&self) -> PathBuf {
         self.root.join("tmp")
     }
 
-    /// The directory of the lead of `project`.
     #[must_use]
     pub fn lead(&self, project: &ProjectName) -> PathBuf {
         self.root.join("leads").join(project.as_str())
     }
 
-    /// The record of the lead of `project`.
     #[must_use]
     pub fn lead_record(&self, project: &ProjectName) -> PathBuf {
         self.lead(project).join("lead.json")
     }
 
-    /// The directory holding the task worktrees of `project`.
     #[must_use]
     pub fn worktrees(&self, project: &ProjectName) -> PathBuf {
         self.root.join("worktrees").join(project.as_str())
     }
 
-    /// The worktree of the task working on `branch`.
     #[must_use]
     pub fn task_worktree(&self, project: &ProjectName, branch: &BranchName) -> PathBuf {
         self.worktrees(project).join(branch.dir_name())

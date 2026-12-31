@@ -10,7 +10,6 @@ use std::process::{Child, Command, Output, Stdio};
 use crate::system::spawn;
 use crate::system::supervisor::Joining;
 
-/// The process group in which every git of a thread runs.
 #[derive(Debug, Clone)]
 struct Group {
     joining: Joining,
@@ -20,8 +19,8 @@ struct Group {
 }
 
 thread_local! {
-    /// That of this thread, if it is in [`in_group`]. The calls of git are deep in functions that
-    /// others use too. One that did not get the group from there would not be stopped with it.
+    /// That of this thread. The calls of git are deep in functions that others use too. One that
+    /// did not get the group from there would not be stopped with it.
     static GROUP: RefCell<Option<Group>> = const { RefCell::new(None) };
 }
 
@@ -35,7 +34,6 @@ pub(crate) fn in_group<T>(
     printed: &Path,
     work: impl FnOnce() -> T,
 ) -> T {
-    /// Lets the thread start git as before, also after a panic.
     struct Leave;
 
     impl Drop for Leave {
@@ -53,12 +51,10 @@ pub(crate) fn in_group<T>(
     work()
 }
 
-/// The process group that every git of this thread joins, if it is in [`in_group`].
 pub(crate) fn group_of_thread() -> Option<u32> {
     GROUP.with_borrow(|group| group.as_ref().map(|group| group.id))
 }
 
-/// Starts `command` in the group of this thread, if there is one.
 pub(crate) fn start(command: &mut Command) -> io::Result<Child> {
     match GROUP.with_borrow(Clone::clone) {
         Some(Group { joining, id, .. }) => joining.start(id, command),

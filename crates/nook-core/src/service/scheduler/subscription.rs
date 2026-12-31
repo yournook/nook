@@ -18,12 +18,6 @@ impl Scheduler {
     /// the current tasks first, or with `after` only the events recorded after
     /// the event with that sequence number, and then every later event in
     /// order, without a gap or a duplicate.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, if `after` is past the last event, which means
-    /// that the client followed another event store, and if the event store cannot be
-    /// read.
     pub async fn subscribe(
         &self,
         project: ProjectName,

@@ -10,20 +10,19 @@ use super::{Git, PROTOCOLS, git};
 use crate::Error;
 use crate::system::files::{file_error, remove_dir};
 
-/// What a merge of two commits gives.
 #[derive(Debug)]
 pub(crate) struct Merged {
-    /// The hash of the tree, in which a file in conflict has the marks of it.
+    /// The tree, in which a file in conflict has the marks of it.
     pub(crate) tree: String,
     /// The files in conflict.
     pub(crate) files: Vec<String>,
 }
 
 impl Merged {
-    /// What `git merge-tree` has `printed` with `--name-only` and `-z`, if that is whole. If the merge
-    /// is not `clean`, an empty entry ends the files, and what follows is for a person. Git ends with
-    /// status 1 as for every conflict if it could not write all of that, as on a full disk, and with
-    /// another one if the merge is clean.
+    /// What `git merge-tree` has `printed` with `--name-only` and `-z`, if that is whole. If the
+    /// merge is not `clean`, an empty entry ends the files, and what follows is for a person. Git
+    /// ends with status 1 as for every conflict if it could not write all of that, as on a full
+    /// disk, and with another one if the merge is clean.
     fn read(clean: bool, printed: &[u8]) -> Option<Self> {
         let printed = String::from_utf8_lossy(printed);
         let mut entries = printed.split_terminator('\0').map(str::to_owned);
@@ -53,23 +52,18 @@ pub(crate) fn merge_with(git: impl Fn() -> Git, ours: &str, theirs: &str) -> Res
         .ok_or_else(|| Error::git("merge-tree", "it could not write its whole answer"))
 }
 
-/// Whether `git merge-tree` could merge, also with a conflict. It also ends with 1 if it does not know
-/// a commit, but it prints no tree then.
+/// Also true with a conflict. `git merge-tree` ends with 1 also if it does not know a commit, but
+/// it prints no tree then.
 pub(crate) fn is_merged(output: &Output) -> bool {
     matches!(output.status.code(), Some(0 | 1)) && !output.stdout.is_empty()
 }
 
 /// Merges `theirs` into `ours` with `git merge-tree` and the `options`, and returns what it
-/// printed. It makes objects only, and ends with status 1 if there is a conflict. `git` gives Git
-/// in the repository.
+/// printed. It makes objects only, and ends with status 1 if there is a conflict.
 ///
 /// If both moved a submodule, Git looks for the commits in the submodule. It would fetch one that
 /// is missing there with a program that the settings of the submodule name, and an agent can write
 /// those. So the merge fetches nothing for a submodule. One whose commit is missing is in conflict.
-///
-/// # Errors
-///
-/// Fails if git cannot be run, if it does not know a commit, or if an object is missing.
 pub(crate) fn merge_tree(
     git: impl Fn() -> Git,
     options: &[&str],
@@ -150,7 +144,6 @@ impl Nowhere {
         self.dir.join("worktree")
     }
 
-    /// Git here, with the objects and the settings of the repository of `git`.
     fn git(&self, git: impl Fn() -> Git) -> Result<Git, Error> {
         let common = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
         let common = git().args(common).path()?;

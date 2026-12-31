@@ -34,16 +34,6 @@ impl Scheduler {
     /// conversation.
     ///
     /// A refusal changes nothing.
-    ///
-    /// # Errors
-    ///
-    /// Fails once the scheduler is closed, if there is no such project or task, if the
-    /// task is not Failed, Error, or Dropped, if `prompt` is blank and the task is not
-    /// interactive, if there is no prompt to use, if the task is interactive and the
-    /// agent cannot run so, if its worktree was removed, is not one of the repository, or
-    /// is on another branch, if the branch is gone, and as
-    /// [`config::load`](crate::records::config::load),
-    /// [`Config::agent`](crate::records::config::Config::agent), and the event store do.
     pub async fn retry(
         &self,
         project: ProjectName,

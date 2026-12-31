@@ -10,13 +10,9 @@ pub mod event;
 /// [`Request::DraftIssue`](crate::protocol::Request::DraftIssue).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IssueDraft {
-    /// The run whose note it is from.
     pub run: u32,
-    /// The repository on GitHub, as `owner/name`.
     pub repository: String,
-    /// The title.
     pub title: String,
-    /// The text.
     pub body: String,
 }
 

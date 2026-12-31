@@ -1,4 +1,4 @@
-//! The wire protocol between a client (the CLI, later the TUI) and the daemon.
+//! The wire protocol between a client, such as the CLI and the terminal UI, and the daemon.
 //!
 //! Client and daemon exchange newline-delimited JSON over a Unix domain
 //! socket. The client sends one [`Request`] per line, and the daemon answers
@@ -91,17 +91,15 @@
 //!
 //! The handshake messages (`hello`, `welcome` and the `version_mismatch`
 //! error) must stay readable by every protocol version, because they are what
-//! two versions use to find out that they differ. Change them never. For
-//! everything else, the next release raises [`PROTOCOL_VERSION`].
+//! two versions use to find out that they differ. Change them never.
 //!
 //! [`Request`] and [`Response`] have the fields of every message, and
 //! `Engine::handle` says what the daemon does for each request. A type of its own is in
 //! a `protocol.rs` next to the code of its feature.
 //!
-//! The wire format is stable: the golden files in
-//! `tests/golden/protocol/` fix the JSON of every message, so changing
-//! it fails a test. The next release raises [`PROTOCOL_VERSION`] if the change
-//! is not backward compatible.
+//! The golden files in `tests/golden/protocol/` fix the JSON of every message, so changing it fails
+//! a test. The next release raises [`PROTOCOL_VERSION`] after any change that an older client or
+//! daemon does not understand.
 //!
 //! This module has no I/O. The `Session` of the daemon turns one line into one `Reply`, so the
 //! protocol is testable without a socket.
@@ -164,7 +162,6 @@ pub const MAX_LINE_BYTES: usize = 1024 * 1024;
 pub enum Request {
     /// The handshake. It must be the first message of a connection.
     Hello {
-        /// The protocol version the client speaks.
         protocol: u32,
     },
     /// Asks whether the daemon is alive. It answers [`Response::Pong`].
@@ -219,7 +216,6 @@ pub enum Request {
     },
     /// Lists the tasks of a project. It answers [`Response::Tasks`].
     ListTasks {
-        /// The project of the tasks.
         project: ProjectName,
     },
     /// Asks for the results of a task. It answers [`Response::TaskDetails`].
@@ -300,7 +296,6 @@ pub enum Request {
     DropTask {
         project: ProjectName,
         task: TaskId,
-        /// Why, if the user wrote it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         note: Option<String>,
     },
@@ -313,7 +308,6 @@ pub enum Request {
         /// again since. `None` if the client showed nothing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         run: Option<u32>,
-        /// What the person decided.
         verdict: Verdict,
     },
     /// Runs the checks of a task that has ended again, on the commit that was
@@ -353,7 +347,6 @@ pub enum Request {
         /// before. If missing, it gets only what they wrote when they created the task.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prompt: Option<String>,
-        /// The name of the agent, or the agent of the last run if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
     },
@@ -406,16 +399,13 @@ pub enum Request {
     /// Asks GitHub for the open issues of the repository. It answers
     /// [`Response::OpenIssues`], or with what is missing.
     ListIssues {
-        /// The project of the repository.
         project: ProjectName,
     },
     /// Asks GitHub for one issue of the repository, open or closed, also if it is too old
     /// for [`Request::ListIssues`]. It answers [`Response::Issue`], or with why there is
     /// none.
     ReadIssue {
-        /// The project of the repository.
         project: ProjectName,
-        /// The number of the issue.
         number: u64,
     },
     /// Reads the issues with the label of a project now, also if its settings do not turn
@@ -427,16 +417,13 @@ pub enum Request {
     /// Asks GitHub for an open issue, so that a person can read its text and agree to it. It
     /// answers [`Response::AgreementPlan`], or with why there is none.
     PlanAgreement {
-        /// The project of the repository.
         project: ProjectName,
-        /// The number of the issue.
         number: u64,
     },
     /// Agrees that an agent gets the text of an issue that somebody else wrote. The label of
     /// the issue then makes a task while GitHub has this text, and no other one. It answers
     /// [`Response::AgreementRecorded`].
     AgreeToIssue {
-        /// The project of the repository.
         project: ProjectName,
         /// The issue that the person has read, as [`Response::AgreementPlan`] had it.
         issue: Issue,
@@ -534,7 +521,6 @@ pub enum Request {
     /// [`Request::Unsubscribe`] can come from then on. The daemon sends the messages described in
     /// the documentation of [`crate::protocol`], each in a [`Response::Followed`].
     Subscribe {
-        /// The project to follow.
         project: ProjectName,
         /// The sequence number of the last event the client has. The first
         /// message is then the next event, and there is no snapshot. Without
@@ -542,7 +528,6 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         after: Option<u64>,
     },
-    /// Follows a project no longer. The others that the connection follows go on.
     Unsubscribe {
         project: ProjectName,
     },
@@ -581,7 +566,6 @@ pub enum Request {
     /// Deletes the logs of one closed task, or of all of them. It answers
     /// [`Response::LogsDeleted`].
     DeleteLogs {
-        /// The project of the tasks.
         project: ProjectName,
         /// The ID of the task, or every closed task of the project if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -621,7 +605,6 @@ pub enum Request {
         /// At least one.
         projects: Vec<ProjectName>,
     },
-    /// Changes the name of a group. It answers [`Response::GroupChanged`].
     RenameGroup {
         group: GroupKey,
         name: GroupName,
@@ -671,7 +654,6 @@ pub enum Request {
     /// refused while a task is waiting, queued, or active. It answers
     /// [`Response::ProjectRemoved`].
     RemoveProject {
-        /// The project to remove.
         project: ProjectName,
     },
     /// Stops a project: no agent and no gate starts in it until [`Request::StartProject`], also
@@ -854,7 +836,6 @@ pub fn names_of_variants<T: DeserializeOwned>(tag: &str) -> &'static [&'static s
     T::deserialize(unknown).map_or_else(|Names(names)| names, |_| &[])
 }
 
-/// The error that [`names_of_variants`] asks for. It is never shown.
 #[derive(Debug)]
 pub struct Names(&'static [&'static str]);
 
@@ -894,15 +875,12 @@ pub mod base64_text {
     }
 }
 
-/// A message from the daemon to a client. Its `type` is the variant in snake case.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Response {
     /// The answer to a successful handshake.
     Welcome {
-        /// The protocol version the daemon speaks.
         protocol: u32,
-        /// The version of nook the daemon runs.
         version: String,
     },
     /// The answer to [`Request::Ping`].
@@ -955,7 +933,6 @@ pub enum Response {
     Issue(NamedIssue),
     /// The answer to [`Request::SyncIssues`].
     IssuesSynced {
-        /// How far the issues are read, with why if something could not be.
         issues: IssueSync,
         /// The tasks that were made, changed, or dropped, as they are then.
         tasks: Vec<TaskReport>,
@@ -981,9 +958,7 @@ pub enum Response {
     PullRequestPlan(Box<Plan>),
     /// The answer to [`Request::OpenPullRequest`].
     PullRequest {
-        /// The task.
         task: Box<TaskReport>,
-        /// The pull request that has its changes now.
         pull_request: Box<PullRequest>,
     },
     MergePlan(Box<MergePlan>),
@@ -1091,7 +1066,6 @@ impl From<Task> for Response {
 }
 
 impl Response {
-    /// An error response.
     #[must_use]
     pub fn error(code: ErrorCode, message: impl Into<String>) -> Self {
         Self::Error {

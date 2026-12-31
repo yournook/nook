@@ -1,7 +1,7 @@
-//! The tests in the files that a task changed, in every language that Nook compares.
+//! The tests in the files that a task changed, in every language that nook compares.
 //!
-//! Both versions of a file are read from Git, and nothing is run. The tests of Rust are
-//! found by [`rust_tests`], and those of the other languages by [`nook_test_reader`].
+//! Both versions of a file are read from Git, and nothing is run. The tests of Rust are found by
+//! [`rust_tests`], and those of the other languages by [`nook_test_reader`].
 
 use nook_protocol::event::DiffSummary;
 use nook_test_reader::{Language, TestFile, Tests, language_of};
@@ -10,19 +10,16 @@ use crate::Error;
 use crate::repository::task_git::{Blobs, TaskGit};
 use crate::run::rust_tests::{self, RustFile};
 
-/// The largest file that is read, in bytes.
+/// In bytes.
 const MAX_SIZE: usize = 4 << 20;
 
 /// The changed files that can hold tests.
 #[derive(Debug)]
 pub(crate) struct TestFiles {
-    /// Those in Rust.
     pub(crate) rust: Vec<RustFile>,
-    /// Those in every other language.
     pub(crate) other: Vec<TestFile>,
 }
 
-/// What finds the tests in a file.
 #[derive(Clone, Copy)]
 enum Reader {
     Rust,
@@ -30,7 +27,7 @@ enum Reader {
 }
 
 impl Reader {
-    /// The one for the file `path`, or `None` if it holds no tests that Nook compares.
+    /// `None` if the file `path` holds no tests that nook compares.
     fn of(path: &str) -> Option<Self> {
         if rust_tests::is_rust(path) {
             return Some(Self::Rust);
@@ -46,13 +43,10 @@ impl Reader {
     }
 }
 
-/// Reads the tests of every file with tests in `changes`, as they are in the base commit
-/// and in `commit`.
+/// Reads the tests of every file with tests in `changes`, as they are in the base commit and in
+/// `commit`.
 ///
-/// # Errors
-///
-/// Fails if git cannot list the changed files. A file that cannot be read is not an error
-/// here: its [`TestFile`] says so.
+/// A file that cannot be read is not an error here: its [`TestFile`] says so.
 pub(crate) fn read(git: &TaskGit, changes: &DiffSummary, commit: &str) -> Result<TestFiles, Error> {
     let mut files = TestFiles {
         rust: Vec::new(),

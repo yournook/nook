@@ -21,7 +21,6 @@ pub(crate) const NEXT: &str = "<recheck> runs the gates on the new commits";
 
 const ONCE_MORE: &str = "The task loses the commits above. Press enter once more to go on.";
 
-/// What only the dialog of a recheck has.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForTakeOver {
@@ -40,7 +39,6 @@ pub(crate) fn title(task: TaskId) -> String {
     format!("Check task {task} as its branch is now?")
 }
 
-/// What the dialog says, each line with its color.
 pub(crate) fn says(found: &ByHand, now: Option<&WorktreeNow>) -> Vec<(String, Hue)> {
     let of = |lines: Vec<String>, hue| lines.into_iter().map(move |line| (line, hue));
     let mut says: Vec<_> = of(new_commits(found, MOST_NEW), Hue::Text).collect();
@@ -63,7 +61,6 @@ impl App {
         overview.by_hand.as_deref().filter(|_| !form.more_time)
     }
 
-    /// What the worktree of the task of `form` has besides its commits, as it was read last.
     pub(crate) fn worktree_now(&self, form: &Form) -> Option<&WorktreeNow> {
         match self.known(form.task()?) {
             Known::Results(results) => results.details.worktree_now.as_ref(),

@@ -14,11 +14,8 @@ pub mod known;
 /// An issue on GitHub, with its text as it was when it was read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Issue {
-    /// Its number in the repository.
     pub number: u64,
-    /// Its page.
     pub url: String,
-    /// Its title.
     pub title: String,
     /// Its text, which is empty if nobody wrote one.
     pub body: String,
@@ -75,20 +72,16 @@ impl Issue {
 /// [`Request::ReadIssue`](crate::protocol::Request::ReadIssue).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NamedIssue {
-    /// The issue.
     #[serde(flatten)]
     pub issue: Issue,
-    /// Whether it is closed.
     pub is_closed: bool,
 }
 
 /// An issue in the list of the open ones.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenIssue {
-    /// The issue.
     #[serde(flatten)]
     pub issue: Issue,
-    /// The names of its labels.
     pub labels: Vec<String>,
 }
 

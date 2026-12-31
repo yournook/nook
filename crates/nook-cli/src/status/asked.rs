@@ -12,7 +12,6 @@ fn is_only_the_first(asked: &[AskedPart]) -> bool {
     matches!(asked, [one] if one.by == AskedBy::User && one.run == Some(1))
 }
 
-/// Each part, with who wrote it and for which run, in the order in which it was added.
 pub(super) fn sections(asked: &[AskedPart]) -> String {
     let mut text = String::new();
     if is_only_the_first(asked) {

@@ -1,19 +1,19 @@
-//! The default branch of a repository, which is found once and kept until a file that it
-//! depends on changes.
+//! The default branch of a repository, which is found once and kept until a file that it depends on
+//! changes.
 //!
-//! The daemon asks for it on every batch of events, and git takes three processes or more
-//! to answer. So Nook remembers the answer with the content of the files that git read for
-//! it, and compares the files each time, which starts no process. These are the files:
+//! The daemon asks for it on every batch of events, and git takes three processes or more to
+//! answer. So nook remembers the answer with the content of the files that git read for it, and
+//! compares the files each time, which starts no process. These are the files:
 //! - `origin/HEAD` and the branch that it points to.
 //! - The local branches that git looked for, up to the one that it found, and `packed-refs`.
-//! - If `origin/HEAD` did not decide: every file that can set `init.defaultBranch`, also
-//!   those that do not exist yet, and `HEAD`, on which a conditional include can depend.
+//! - If `origin/HEAD` did not decide: every file that can set `init.defaultBranch`, also those that
+//!   do not exist yet, and `HEAD`, on which a conditional include can depend.
 //!
-//! A wrong default branch would give a task the wrong checks. So the answer is only kept if
-//! the files explain it, and else git is asked again the next time. That happens with refs
-//! in the `reftable` format, with a ref that is an alias of another one, with a directory
-//! that is not the Git directory of a repository, and with a Git before 2.42, which cannot
-//! say where the configuration of the user is.
+//! A wrong default branch would give a task the wrong checks. So the answer is only kept if the
+//! files explain it, and else git is asked again the next time. That happens with refs in the
+//! `reftable` format, with a ref that is an alias of another one, with a directory that is not the
+//! Git directory of a repository, and with a Git before 2.42, which cannot say where the
+//! configuration of the user is.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -31,19 +31,14 @@ const ORIGIN_HEAD: &str = "refs/remotes/origin/HEAD";
 
 /// Returns the name of the repository's default branch.
 ///
-/// Only local refs are consulted and nothing is fetched. The candidates, in
-/// order, are the branch `origin/HEAD` points to, `init.defaultBranch`,
-/// `main` and `master`. The first one that exists as a local branch wins.
-///
-/// # Errors
-///
-/// Returns [`Error::DefaultBranchNotFound`] if none of them exists. Also fails if
-/// git cannot be run.
+/// Only local refs are consulted and nothing is fetched. The candidates, in order, are the branch
+/// `origin/HEAD` points to, `init.defaultBranch`, `main` and `master`. The first one that exists as
+/// a local branch wins.
 pub fn default_branch(repo: &Path) -> Result<String, Error> {
     default_branch_at(repo).map(|(branch, _)| branch)
 }
 
-/// The default branch, as [`default_branch`] finds it, and the full hash of its commit.
+/// Like [`default_branch`], with the full hash of its commit.
 pub(crate) fn default_branch_at(repo: &Path) -> Result<(String, String), Error> {
     static LAST: Mutex<BTreeMap<PathBuf, Arc<Kept>>> = Mutex::new(BTreeMap::new());
     let last = || LAST.lock().unwrap_or_else(PoisonError::into_inner);
@@ -62,14 +57,12 @@ pub(crate) fn default_branch_at(repo: &Path) -> Result<(String, String), Error> 
     Ok(found)
 }
 
-/// A default branch with its commit, and the files that it depends on.
 struct Kept {
     found: (String, String),
     files: Files,
 }
 
-/// Asks git for the default branch and its commit. The files are those that it depends on,
-/// or `None` if they do not explain it.
+/// The files are `None` if they do not explain the answer.
 fn find(repo: &Path) -> Result<((String, String), Option<Files>), Error> {
     let target = git(repo, ["symbolic-ref", "--quiet", ORIGIN_HEAD]).line()?;
     let origin_head = target
@@ -98,8 +91,8 @@ fn find(repo: &Path) -> Result<((String, String), Option<Files>), Error> {
     Ok((found, files))
 }
 
-/// The files of the refs, if they say what git said: `origin/HEAD` points to `target`, and
-/// of the branches `tried`, only the last one exists and is at `commit`.
+/// The files of the refs, if they say what git said: `origin/HEAD` points to `target`, and of the
+/// branches `tried`, only the last one exists and is at `commit`.
 ///
 /// They are read after git was asked, so a change in between also gives `None`.
 fn refs_that_explain(
@@ -134,8 +127,8 @@ fn refs_that_explain(
     is_explained.then_some(files)
 }
 
-/// `init.defaultBranch`, and the files that can set it, or `None` instead of them if they
-/// are not all known or changed meanwhile.
+/// `init.defaultBranch`, and the files that can set it, or `None` instead of them if they are not
+/// all known or changed meanwhile.
 fn configured(repo: &Path) -> Result<(Option<String>, Option<Files>), Error> {
     let Some(of_user) = files_of_user() else {
         return Ok((Settings::read(repo)?.default_branch, None));
@@ -158,8 +151,8 @@ fn configured(repo: &Path) -> Result<(Option<String>, Option<Files>), Error> {
     Ok((settings.default_branch, files))
 }
 
-/// The configuration files of the system and of the user, whether they exist or not, or
-/// `None` if git cannot say it. They depend on the environment, which stays as it is.
+/// The configuration files of the system and of the user, whether they exist or not, or `None` if
+/// git cannot say it. They depend on the environment, which stays as it is.
 fn files_of_user() -> Option<&'static [PathBuf]> {
     static FILES: OnceLock<Option<Vec<PathBuf>>> = OnceLock::new();
     let find = || {
@@ -175,13 +168,12 @@ fn files_of_user() -> Option<&'static [PathBuf]> {
     FILES.get_or_init(find).as_deref()
 }
 
-/// What the configuration that applies in a repository says.
 struct Settings {
     default_branch: Option<String>,
-    /// The files that have settings, and those that they include, also if these do not
-    /// exist or their condition is not met.
+    /// The files that have settings, and those that they include, also if these do not exist or
+    /// their condition is not met.
     files: BTreeSet<PathBuf>,
-    /// Whether `files` has all of them. Some names only git understands.
+    /// Some names only git understands.
     names_all_files: bool,
 }
 
@@ -221,8 +213,8 @@ impl Settings {
     }
 }
 
-/// The file that `name` in the configuration means, if it is relative to `dir`, or `None`
-/// if only git knows it, as with `~user/`.
+/// `name` of the configuration, relative to `dir`, or `None` if only git knows the file, as with
+/// `~user/`.
 fn file_in(dir: &Path, name: &str) -> Option<PathBuf> {
     // The name was not UTF-8, or is relative to where git is installed.
     if name.contains(char::REPLACEMENT_CHARACTER) || name.starts_with("%(") {
@@ -235,7 +227,7 @@ fn file_in(dir: &Path, name: &str) -> Option<PathBuf> {
     rest.strip_prefix('/').map(|rest| home.join(rest))
 }
 
-/// What files hold, in the order in which they were read.
+/// In the order in which they were read.
 #[derive(Default)]
 struct Files(Vec<(PathBuf, Option<Content>)>);
 
@@ -266,8 +258,8 @@ impl Files {
     }
 }
 
-/// What a file holds. The times alone would not do, because two changes can have the same
-/// one. With them, a file that was changed and put back does not count as unchanged.
+/// The times alone would not do, because two changes can have the same one. With them, a file that
+/// was changed and put back does not count as unchanged.
 #[derive(PartialEq)]
 struct Content {
     inode: u64,
@@ -276,7 +268,6 @@ struct Content {
 }
 
 impl Content {
-    /// `None` if there is no file at `path`.
     fn read(path: &Path) -> Result<Option<Self>, Error> {
         let metadata = match fs::metadata(path) {
             Ok(metadata) => metadata,

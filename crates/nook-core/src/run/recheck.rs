@@ -1,13 +1,12 @@
 //! What a recheck of a task starts from: the commit that an earlier run verified.
 //!
-//! A recheck runs the checks again on that commit, without the agent. Everything
-//! it needs is in the [`History`] of the task, so that a recheck never takes
-//! the state of the worktree for the truth: it only finds out whether the
-//! worktree still holds the commit.
+//! A recheck runs the checks again on that commit, without the agent. Everything it needs is in the
+//! [`History`] of the task, so that a recheck never takes the state of the worktree for the truth:
+//! it only finds out whether the worktree still holds the commit.
 //!
-//! A recheck can give the gates that did not finish more time. Only they run again
-//! then, because the others have a result for the commit. The new limits apply to the
-//! later runs of the task too, and never to another task.
+//! A recheck can give the gates that did not finish more time. Only they run again then, because
+//! the others have a result for the commit. The new limits apply to the later runs of the task too,
+//! and never to another task.
 
 use nook_protocol::event::{CheckOutcome, DiffSummary};
 use nook_protocol::limit::GateLimit;
@@ -17,14 +16,11 @@ use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId, TaskState};
 use crate::run::by_hand::ByHand;
 
-/// The commit that a recheck of the task `id` with this `history` runs the checks on, and
-/// what the task changed.
+/// The commit that a recheck of the task `id` with this `history` runs the checks on, and what the
+/// task changed.
 ///
-/// # Errors
-///
-/// Fails if no commit or no summary of the changes was recorded since the agent last
-/// started, which is so if it did not end. The commit of an earlier run does not
-/// count then, because the agent may have changed the worktree since.
+/// If this fails, the commit of an earlier run does not count, because the agent may have changed
+/// the worktree since.
 pub(crate) fn verified(id: TaskId, history: &History) -> Result<(&str, &DiffSummary), Error> {
     let found = &history.found;
     { found.commit.as_deref() }
@@ -34,10 +30,6 @@ pub(crate) fn verified(id: TaskId, history: &History) -> Result<(&str, &DiffSumm
 
 /// The commit that the checks of the task `id` run on: the one that its run takes over, if it does,
 /// or else the [`verified`] one.
-///
-/// # Errors
-///
-/// Fails as [`verified`] does.
 pub(crate) fn to_check(id: TaskId, history: &History) -> Result<&str, Error> {
     match &history.taken {
         Some(taken) => Ok(&taken.commit),
@@ -45,12 +37,8 @@ pub(crate) fn to_check(id: TaskId, history: &History) -> Result<&str, Error> {
     }
 }
 
-/// Fails unless the person has `seen` the commit at which the branch of the task `id` is, if Nook
+/// Fails unless the person has `seen` the commit at which the branch of the task `id` is, if nook
 /// `found` that it is not the recorded one.
-///
-/// # Errors
-///
-/// Fails if they saw another one or none, and says what there is.
 pub(crate) fn ensure_seen(
     id: TaskId,
     found: Option<&ByHand>,
@@ -69,11 +57,7 @@ pub(crate) fn ensure_seen(
 }
 
 /// Fails unless the gates of `task` with this `history` may run again: on the recorded commit, with
-/// `more_time` for some of them, or on what its branch has instead, if Nook found that.
-///
-/// # Errors
-///
-/// Fails if they may not, and says why.
+/// `more_time` for some of them, or on what its branch has instead, if nook found that.
 pub(crate) fn ensure_checkable(
     task: &Task,
     history: &History,
@@ -100,13 +84,8 @@ pub(crate) fn ensure_checkable(
     Ok(())
 }
 
-/// Fails unless each of `more_time` is a gate that did not finish in the last run of the
-/// `task` with this `history`, and gets a limit that a `nook.toml` could have.
-/// It names each gate once.
-///
-/// # Errors
-///
-/// Fails if one of them is not such a gate or limit, and says why.
+/// Fails unless each of `more_time` is a gate that did not finish in the last run of the `task`
+/// with this `history`, and gets a limit that a `nook.toml` could have. It names each gate once.
 pub(crate) fn ensure_more_time_fits(
     task: &Task,
     history: &History,
@@ -144,13 +123,8 @@ pub(crate) fn ensure_more_time_fits(
     Ok(())
 }
 
-/// Fails unless the checks of `task` may run again: it needs review, failed, or
-/// ended in an error, and its last change of state is not a rejection by a
-/// person.
-///
-/// # Errors
-///
-/// Fails if the task is in another state, or a person rejected it.
+/// Fails unless the checks of `task` may run again: it needs review, failed, or ended in an error,
+/// and its last change of state is not a rejection by a person.
 pub(crate) fn ensure_recheckable(task: &Task, history: &History) -> Result<(), Error> {
     if !matches!(
         task.verdict_state(),

@@ -46,25 +46,18 @@ pub(crate) struct Spot {
 
 pub(crate) type Span = Range<Spot>;
 
-/// The areas in which text can be selected. A selection stays in the one where it began.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Place {
-    /// What is said above the text of the details.
     Note,
-    /// The text of the details.
     Text,
-    /// The changes beside a conversation.
     Changes,
-    /// The screen of the agent.
     Agent,
-    /// The screen of an agent that signs in to a new account.
     SignIn,
 }
 
 /// A press of the button: where and when it was, and how much it selects.
 pub(crate) type Press = (Position, SystemTime, Unit);
 
-/// How much one press selects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Unit {
     Character,
@@ -119,7 +112,6 @@ impl Still {
         }
     }
 
-    /// Whether the next line only goes on with this one.
     fn goes_on(&mut self, line: usize) -> bool {
         match self {
             Self::Text(pager) => pager.doc.goes_on(line),
@@ -182,7 +174,6 @@ impl Still {
         }
     }
 
-    /// The whole character that the cell at `spot` is part of.
     fn character(&mut self, spot: Spot) -> Span {
         let cells = self.cells(spot.line);
         let begins = |at: &usize| !cells[*at].is_empty();
@@ -239,7 +230,6 @@ impl Still {
         start..end
     }
 
-    /// The whole line that `spot` is in, over all its rows.
     fn line(&mut self, spot: Spot) -> Span {
         let (mut first, mut last) = (spot.line, spot.line);
         while first > 0 && self.goes_on(first - 1) {
@@ -255,7 +245,6 @@ impl Still {
         }
     }
 
-    /// The text of `span`. It has a line break only where the text itself has one.
     fn text(&mut self, span: &Span) -> String {
         let mut text = String::new();
         let last = span.end.line.min(self.len().saturating_sub(1));
@@ -303,7 +292,6 @@ fn empty(line: usize, at: usize) -> Span {
     Spot { line, at }..Spot { line, at }
 }
 
-/// The cells of `line`, which has `len`, that are in `span`.
 fn marked(span: &Span, line: usize, len: usize) -> Range<usize> {
     let cut = |spot: Spot| match spot.line.cmp(&line) {
         std::cmp::Ordering::Less => 0,
@@ -377,7 +365,6 @@ pub(crate) struct Selection {
     area: Rect,
     still: Still,
     unit: Unit,
-    /// What the press selected, and what is under the mouse now.
     from: Span,
     to: Span,
     pointer: Position,
@@ -440,7 +427,6 @@ impl Selection {
         span.map_or(String::new(), |span| self.still.text(&span))
     }
 
-    /// The text that stands still.
     pub(crate) fn pager(&mut self) -> Option<&mut Pager> {
         match &mut self.still {
             Still::Text(pager) => Some(pager),
@@ -577,7 +563,6 @@ impl App {
         true
     }
 
-    /// Moves the text if the mouse is beyond an edge and it is time for it.
     pub(crate) fn go_on_selecting(&mut self) {
         let now = self.clock;
         let Some(selection) = &mut self.selection else {

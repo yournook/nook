@@ -8,7 +8,6 @@ use nook_core::system::paths::NookDir;
 
 use crate::host;
 
-/// Opens the board of `daemon`. It registers nothing.
 pub fn open(daemon: &Address) -> anyhow::Result<ExitCode> {
     let nook = NookDir::from_home()?;
     let mut connection = host::connect(daemon)?;

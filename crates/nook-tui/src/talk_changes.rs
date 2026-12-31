@@ -21,14 +21,11 @@ const IGNORED: &str = "Files that Git ignores are not shown.";
 /// are known.
 pub(crate) type Answered = Result<(u64, Option<ChangesSoFar>), String>;
 
-/// The changes of one conversation.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct TalkChanges {
-    /// The computation that the text is from.
     known: Option<u64>,
     text: Option<Text>,
-    /// Why the daemon could not answer the last time.
     failure: Option<String>,
     is_asked: bool,
     answered_at: Option<SystemTime>,
@@ -55,7 +52,6 @@ impl TalkChanges {
         is_time
     }
 
-    /// The computation that this knows, which the daemon is told.
     pub(crate) fn known(&self) -> Option<u64> {
         self.known
     }
@@ -95,7 +91,6 @@ impl TalkChanges {
         }
     }
 
-    /// The number of changed files, once it is known.
     pub(crate) fn total(&self) -> Option<u64> {
         self.text.as_ref().map(|text| text.total)
     }

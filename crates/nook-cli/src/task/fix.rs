@@ -40,7 +40,6 @@ pub struct FixArgs {
     prompt: Option<String>,
 }
 
-/// Starts the fix and says what it is for, without waiting for the agent.
 pub fn fix(here: &mut Here, args: FixArgs) -> anyhow::Result<()> {
     let id = args.task_id;
     let request = Request::PlanFix {

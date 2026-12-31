@@ -21,22 +21,17 @@ use ratatui::crossterm::event::KeyCode;
 /// How many rows what the agent gets for a fix has at most.
 const EVIDENCE_ROWS: usize = 3;
 
-/// What only the dialog for a fix has.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForFix {
-    /// What is wrong, or why nothing can be fixed, once the daemon has answered.
     pub(crate) plan: Preview<FixPlan>,
-    /// Whether the user changes what the agent is told.
     pub(crate) edits: bool,
-    /// Whether the text of the user is about what was wrong before.
     pub(crate) is_old: bool,
     /// The last event of the task that the plan knew from which the text in the field is.
     pub(crate) as_of: u64,
 }
 
 impl Form {
-    /// Takes in what is wrong with the task. A text that the user changed stays.
     pub(super) fn take_fix_plan(&mut self, plan: Box<FixPlan>) {
         let is_new = Field::lines().with(&plan.prompt).text() != self.first;
         if self.text.text() == self.first {
@@ -48,7 +43,6 @@ impl Form {
         self.fix.plan.take(plan);
     }
 
-    /// Whether a pull request that was closed is to be done again.
     pub(crate) fn is_about_closed(&self) -> bool {
         let plan = self.fix.plan.plan();
         plan.is_some_and(|plan| plan.faults().contains(&Fault::Closed))
@@ -109,7 +103,6 @@ pub(super) fn request(
     })
 }
 
-/// What is wrong with a task, and what its agent gets to fix it.
 pub(crate) fn says(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let mut says = Says::new(format!("Fix task {task}?"), room);
@@ -201,7 +194,6 @@ fn evidence(plan: &FixPlan) -> String {
     }
 }
 
-/// What else the dialog for a fix leads to.
 pub(crate) fn buttons(app: &App, form: &Form) -> Vec<Button> {
     let mut all = Vec::new();
     if form.fix.plan.plan().is_some() {

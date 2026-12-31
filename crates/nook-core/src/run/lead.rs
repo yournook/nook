@@ -1,10 +1,10 @@
 //! The lead of a project: an agent that a person talks with outside of any task, as if they had
-//! started it in the project themselves. Nook only shows it and keeps its terminal.
+//! started it in the project themselves. nook only shows it and keeps its terminal.
 //!
-//! The program goes on when the person leaves, and ends when they end it, clear the conversation, or
-//! remove the project, or with the daemon. The scheduler does that, in `service/scheduler/lead.rs`.
-//! A lead is no task and takes no slot of one. What its processes may ask the daemon for is in
-//! [`crate::service::peer`].
+//! The program goes on when the person leaves, and ends when they end it, clear the conversation,
+//! or remove the project, or with the daemon. The scheduler does that, in
+//! `service/scheduler/lead.rs`. A lead is no task and takes no slot of one. What its processes may
+//! ask the daemon for is in [`crate::service::peer`].
 
 use std::collections::HashMap;
 use std::fs;
@@ -52,7 +52,6 @@ script: they are asked.";
 /// `lead.json`, what the next start and the next daemon have to know.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Record {
-    /// The name of the agent.
     pub(crate) agent: String,
     pub(crate) kind: Option<Kind>,
     /// The account in which the conversation began.
@@ -64,7 +63,7 @@ pub(crate) struct Record {
 }
 
 impl Record {
-    /// Reads the record at `file`, or `None` if there is none.
+    /// `None` if there is none.
     pub(crate) fn read(file: &Path) -> Result<Option<Self>, Error> {
         let failed = |error: Box<dyn std::error::Error + Send + Sync>| {
             let what = format!(
@@ -82,7 +81,7 @@ impl Record {
         }
     }
 
-    /// Writes the record to `file`, so that whoever reads it finds all of it or all of the last one.
+    /// Whoever reads `file` finds all of the record or all of the last one.
     pub(crate) fn write(&self, file: &Path) -> Result<(), Error> {
         let text = serde_json::to_vec(self).expect("names and numbers are valid JSON");
         private::create_parent(file)
@@ -90,7 +89,7 @@ impl Record {
             .map_err(|error| Error::failed(format!("could not write {}", file.display()), error))
     }
 
-    /// The conversation in which the agent can go on, if its ID is known.
+    /// `None` if the ID is not known.
     pub(crate) fn conversation(&self) -> Option<Conversation> {
         Some(Conversation {
             agent: self.agent.clone(),
@@ -126,7 +125,7 @@ impl Program {
         activity.is_some_and(|it| !it.waits_for_user && it.quiet_for(now).is_none())
     }
 
-    /// Attaches a client whose screen has `size`, unless it is about to end.
+    /// `None` if it is about to end.
     pub(crate) fn attach(&self, size: TerminalSize) -> Option<Attachment> {
         (!self.is_ending()).then(|| self.terminal.attach(size))
     }
@@ -135,7 +134,6 @@ impl Program {
         self.ends.load(Ordering::SeqCst)
     }
 
-    /// Takes in that it has ended or is about to.
     pub(crate) fn set_ending(&self) {
         self.ends.store(true, Ordering::SeqCst);
     }
@@ -150,7 +148,6 @@ impl Program {
         self.over.send_replace(true);
     }
 
-    /// Waits until its end is recorded.
     pub(crate) async fn until_over(&self) {
         let mut over = self.over.subscribe();
         // It fails only without the sender, which is in here.
@@ -169,7 +166,6 @@ pub(crate) struct Seat {
 }
 
 impl Seat {
-    /// Waits until nobody else has it.
     pub(crate) async fn alone(&self) -> Alone {
         Arc::clone(&self.alone).lock_owned().await
     }
@@ -182,7 +178,6 @@ impl Seat {
         *lock(&self.program) = program;
     }
 
-    /// Whether its program is in the middle of something.
     pub(crate) fn works(&self) -> bool {
         self.program().is_some_and(|program| program.works())
     }
@@ -206,11 +201,7 @@ impl Leads {
         Arc::clone(state.seats.entry(project.clone()).or_default())
     }
 
-    /// Lets `runner` run until it ends, also if the client is gone that wanted it.
-    ///
-    /// # Errors
-    ///
-    /// Fails once the daemon is about to end.
+    /// Also if the client is gone that wanted it.
     pub(crate) fn run(
         &self,
         runner: impl Future<Output = ()> + Send + 'static,
@@ -231,8 +222,8 @@ impl Leads {
         u32::try_from(working).unwrap_or(u32::MAX)
     }
 
-    /// Ends all programs and starts no other one from now on, unless one is in the middle of something
-    /// or just starts. Returns whether they end, without waiting for that.
+    /// Ends all programs and starts no other one from now on, unless one is in the middle of
+    /// something or just starts. Returns whether they end, without waiting for that.
     pub(crate) fn close_unless_busy(&self) -> bool {
         let mut state = lock(&self.0);
         let mut held = Vec::new();
@@ -257,7 +248,7 @@ impl Leads {
     }
 }
 
-/// A holder that panics leaves nothing half done.
+// A holder that panics leaves nothing half done.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

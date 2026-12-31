@@ -20,23 +20,18 @@ use crate::ui::{Does, Ui};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
-/// What only the dialog for a merge has.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForMerge {
-    /// What would be merged, or why nothing can be, once GitHub has answered.
     pub(crate) plan: Preview<MergePlan>,
-    /// How the user wants it merged, if they chose that.
     pub(crate) chosen: Option<MergeMethod>,
 }
 
 impl ForMerge {
-    /// How the repository allows a merge, with the default first.
     pub(crate) fn methods(&self) -> &[MergeMethod] {
         self.plan.plan().map_or(&[], |plan| &plan.methods)
     }
 
-    /// The place of the method that is marked, among [`Self::methods`].
     pub(crate) fn at(&self) -> usize {
         let mut methods = self.methods().iter();
         let chosen = methods.position(|method| Some(*method) == self.chosen);
@@ -153,7 +148,6 @@ pub(crate) fn says(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says
     says
 }
 
-/// How a pull request is merged, as GitHub calls it.
 fn method_name(method: MergeMethod) -> &'static str {
     match method {
         MergeMethod::Merge => "merge commit",

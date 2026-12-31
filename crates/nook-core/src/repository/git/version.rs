@@ -1,6 +1,6 @@
-//! The oldest Git that Nook works with.
+//! The oldest Git that nook works with.
 //!
-//! Of what Nook needs, Git got the attributes from a commit (`GIT_ATTR_SOURCE`) last, in 2.41, and
+//! Of what nook needs, Git got the attributes from a commit (`GIT_ATTR_SOURCE`) last, in 2.41, and
 //! an older one ignores that without a word. The limit is a little above it, at the Git of Ubuntu
 //! 24.04, because CI can run the tests with that one, and few people have one in between.
 //!
@@ -16,12 +16,7 @@ use crate::system::environment::Environment;
 /// The job "Oldest Git" in `.github/workflows/ci.yml` and `docs/install.md` name it too.
 const OLDEST: (u32, u32) = (2, 43);
 
-/// Fails if the Git in `environment`, that of the tasks, or else that of nook itself, is too old
-/// for Nook.
-///
-/// # Errors
-///
-/// Also fails if there is no Git.
+/// `environment` is that of the tasks, or else that of nook itself counts.
 pub(crate) fn ensure_new_enough(environment: Option<&Environment>) -> Result<(), Error> {
     let git = Git::new(Hooks::Off, environment, Path::new("/"));
     let said = git.args(["version"]).text()?;
@@ -43,7 +38,7 @@ pub(crate) fn ensure_new_enough(environment: Option<&Environment>) -> Result<(),
 }
 
 /// The version in `said`, the output of `git version`, if it is older than [`OLDEST`]. One that
-/// Nook cannot read is not taken for old.
+/// nook cannot read is not taken for old.
 fn too_old(said: &str) -> Option<&str> {
     let version = said.trim().strip_prefix("git version ")?;
     let mut numbers = version.split('.').map(str::parse);

@@ -29,11 +29,10 @@ const IS_OFF: &str = "nook does not read the issues of this project. \
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum AboutSync {
-    /// What came of reading the issues of the project.
     Read(ProjectKey),
-    /// The text of an issue to agree to.
-    Text { ask: u64 },
-    /// Whether it is recorded that the user agrees to `issue`.
+    Text {
+        ask: u64,
+    },
     Agreed {
         ask: u64,
         project: ProjectKey,
@@ -57,17 +56,12 @@ pub(crate) fn waiting(sync: &IssueSync) -> Vec<Waiting> {
     issues.cloned().map(Waiting::Issue).chain(circles).collect()
 }
 
-/// The dialog, while it is open.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct AgreeDialog {
-    /// The project that it was opened for.
     pub(crate) project: ProjectKey,
-    /// The place of the chosen row in the list.
     pub(crate) at: usize,
-    /// The first row of the list that is in view.
     pub(crate) first: usize,
-    /// The issue that is open over the list.
     pub(crate) open: Option<Opened>,
 }
 
@@ -97,14 +91,11 @@ pub(crate) struct Opened {
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum State {
-    /// GitHub was asked for it.
     Asked,
-    /// It could not be read. The text says why.
     Refused,
     Read(Box<Shown>),
 }
 
-/// An issue whose text is in the dialog.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Shown {
@@ -113,12 +104,10 @@ pub(crate) struct Shown {
     pub(crate) is_read: bool,
     /// Whether the daemon was told that the user agrees, and has not answered yet.
     pub(crate) is_sending: bool,
-    /// Why the daemon did not record it.
     pub(crate) error: Option<String>,
 }
 
 impl Shown {
-    /// Whether the user can still agree to the text.
     pub(crate) fn needs_agreement(&self) -> bool {
         !self.plan.agreement.is_enough()
     }
@@ -303,7 +292,6 @@ impl App {
         self.tell_about(project, Bottom::Wrong(said));
     }
 
-    /// Opens the list of what waits for a person.
     pub(crate) fn open_waiting_issues(&mut self) {
         if let Some((number, project)) = self.ensure_sync() {
             self.turn_to(number);
@@ -311,7 +299,6 @@ impl App {
         }
     }
 
-    /// Chooses the row at `at` of the list, and opens its issue.
     pub(crate) fn open_waiting_issue(&mut self, at: usize) {
         let row = self.waiting_issues().into_iter().nth(at);
         if let Some(dialog) = &mut self.agree {
@@ -343,13 +330,11 @@ impl App {
         self.asks.push(Ask::daemon(machine, request, then));
     }
 
-    /// The issue that was asked for with the number `ask`, if it is still open.
     fn opened(&mut self, ask: u64) -> Option<&mut Opened> {
         let open = self.agree.as_mut()?.open.as_mut()?;
         (open.ask == ask).then_some(open)
     }
 
-    /// Takes in the text of an issue, or why there is none.
     fn agreement_read(&mut self, ask: u64, plan: Result<AgreementPlan, String>) {
         let Some(dialog) = &self.agree else {
             return;
@@ -441,7 +426,6 @@ impl App {
         self.tell_about(project, Bottom::Wrong(said));
     }
 
-    /// Opens the page of the issue that is shown in the browser.
     pub(crate) fn open_page_of_agreement(&mut self) {
         let open = self.agree.as_ref().and_then(|dialog| dialog.open.as_ref());
         let Some(Opened {

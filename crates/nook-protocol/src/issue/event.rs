@@ -10,12 +10,10 @@ use crate::queue::Priority;
 /// not on GitHub any more as it was when the task got it. The default is that nothing has changed.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IssueChange {
-    /// Whether it is open.
     pub state: KnownIssueState,
     /// Whether it has lost the label since the task was created. This stays if it gets the
     /// label again, which then makes another task.
     pub lost_label: bool,
-    /// Whether its title or its text is another one than that of the task.
     pub has_new_text: bool,
     /// The issues that block it only since the task started, which does not wait for them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -35,7 +33,6 @@ pub struct IssueChange {
 /// them are here as they are from then on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BlockersChanged {
-    /// The issues, see [`Task::blocked_by`](crate::task::Task::blocked_by).
     pub blocked_by: Vec<Blocker>,
 }
 
@@ -43,12 +40,10 @@ pub struct BlockersChanged {
 /// issue of a task that has not started give the task another priority than before.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PriorityChanged {
-    /// The priority from then on, see [`Task::priority`](crate::task::Task::priority).
     pub priority: Priority,
 }
 
 impl IssueChange {
-    /// What the user has to know, or `None` if nothing has changed.
     #[must_use]
     pub fn describe(&self) -> Option<String> {
         let state = match self.state {

@@ -1,13 +1,11 @@
-//! Telling a branch that moved in another worktree of the repository from one
-//! that the agent moved.
+//! Telling a branch that moved in another worktree of the repository from one that the agent moved.
 //!
-//! Git logs each move of a branch in the reflog of that branch. If the command
-//! ran in a worktree that has the branch checked out, Git writes the same line to
-//! the reflog of `HEAD` of that worktree. A `git update-ref` in the worktree of
-//! the task writes only the first one.
+//! Git logs each move of a branch in the reflog of that branch. If the command ran in a worktree
+//! that has the branch checked out, Git writes the same line to the reflog of `HEAD` of that
+//! worktree. A `git update-ref` in the worktree of the task writes only the first one.
 //!
-//! This says where a command ran, not who ran it. An agent that runs Git in
-//! another worktree, or writes to the reflogs, is not found out.
+//! This says where a command ran, not who ran it. An agent that runs Git in another worktree, or
+//! writes to the reflogs, is not found out.
 
 use std::collections::HashSet;
 use std::fs;
@@ -17,17 +15,15 @@ use nook_protocol::event::RefChange;
 
 use crate::repository::task_git::TaskGit;
 
-/// The worktrees of a repository, without the one of a task.
+/// Without the one of a task.
 #[derive(Debug)]
 pub(super) struct OtherWorktrees {
     common_dir: PathBuf,
-    /// The Git directory of each worktree.
     git_dirs: Vec<PathBuf>,
 }
 
 impl OtherWorktrees {
-    /// Finds the worktrees that the repository of `git` has now, without that of `git`,
-    /// which [`TaskGit::reopen`] found to be one of the repository.
+    /// Without that of `git`, which [`TaskGit::reopen`] found to be one of the repository.
     pub(super) fn find(git: &TaskGit) -> Self {
         let (common_dir, own) = (git.common_dir().to_path_buf(), git.git_dir());
         let linked = fs::read_dir(common_dir.join("worktrees"))
@@ -44,9 +40,8 @@ impl OtherWorktrees {
         }
     }
 
-    /// Whether `change` is a branch that was moved only by commands that ran in
-    /// these worktrees while they had it checked out. A reflog that is missing or
-    /// cannot be read proves nothing.
+    /// Whether `change` is a branch that was moved only by commands that ran in these worktrees
+    /// while they had it checked out. A reflog that is missing or cannot be read proves nothing.
     pub(super) fn moved(&self, change: &RefChange) -> bool {
         let (Some(old), Some(new)) = (&change.old, &change.new) else {
             return false;
@@ -76,8 +71,8 @@ impl OtherWorktrees {
     }
 }
 
-/// Whether the branch held `commit` after the move in `line`, which starts with
-/// the old and the new commit.
+/// Whether the branch held `commit` after the move in `line`, which starts with the old and the new
+/// commit.
 fn leads_to(line: &str, commit: &str) -> bool {
     line.split(' ').nth(1) == Some(commit)
 }

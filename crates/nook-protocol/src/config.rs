@@ -144,7 +144,6 @@ pub enum IssueWriting {
     CommentAndLabels,
 }
 
-/// One `[[agent]]` entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Agent {
     /// The unique, non-empty name of the agent.
@@ -154,7 +153,6 @@ pub struct Agent {
     pub kind: Option<Kind>,
     /// The program to run. Never empty.
     pub command: String,
-    /// Arguments passed to the program. `{prompt}` is replaced by the caller.
     pub args: Vec<String>,
     /// The arguments for an interactive run, in place of [`Agent::args`]. `None`
     /// for an agent that cannot run interactively.
@@ -183,10 +181,6 @@ impl Agent {
     }
 
     /// The arguments for an interactive run.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the agent has none.
     pub fn interactive_args(&self) -> Result<&[String], Error> {
         self.interactive_args.as_deref().ok_or_else(|| {
             Error::other(format!(
@@ -240,10 +234,6 @@ impl Agent {
 
     /// Checks that the agent can run interactively, and that it gets the prompt if
     /// there is one.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the agent cannot run interactively, or would not get the prompt.
     pub fn check_interactive(&self, with_prompt: bool) -> Result<(), Error> {
         let args = self.interactive_args()?;
         if with_prompt && !args.iter().any(|arg| arg.contains(PROMPT)) {
@@ -267,14 +257,12 @@ pub enum OnFail {
     Review,
 }
 
-/// One `[[gate]]` entry: a check with a name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Gate {
     /// The unique, non-empty name of the gate.
     pub name: String,
     /// The shell command to run. Never empty.
     pub command: String,
-    /// How long the check may take.
     #[serde(rename = "timeout_ms", with = "millis")]
     pub timeout: Duration,
     /// What happens if the check does not pass.
@@ -296,7 +284,6 @@ pub struct Protect {
     pub added: bool,
     /// Why they are protected. Never empty.
     pub reason: String,
-    /// The file that the entry is from.
     pub file: ConfigFile,
 }
 
@@ -318,22 +305,18 @@ pub enum RiskLevel {
 pub struct RiskRule {
     /// The patterns of the files. Never empty.
     pub paths: Vec<PathPattern>,
-    /// The risk of changing one of them.
     pub level: RiskLevel,
     /// Why the risk has that level. Never empty.
     pub reason: String,
-    /// The file that the entry is from.
     pub file: ConfigFile,
 }
 
-/// The `[worktree]` section.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Worktree {
     /// The branch task branches start from. `None` means the default branch.
     pub base: Option<String>,
     /// A shell command run once in each new worktree.
     pub setup: Option<String>,
-    /// How long `setup` may take.
     #[serde(rename = "setup_timeout_ms", with = "millis")]
     pub setup_timeout: Duration,
     /// Files copied from the original repository. Relative, without `..`.
@@ -347,16 +330,12 @@ pub struct Worktree {
 pub struct Teardown {
     /// The shell command. Never empty.
     pub command: String,
-    /// How long it may take.
     pub timeout: Duration,
 }
 
-/// How the terminal UI tells the user that a task needs them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Notify {
-    /// Whether it sends a desktop notification.
     pub desktop: bool,
-    /// Whether it rings the bell of the terminal.
     pub sound: bool,
 }
 
@@ -372,7 +351,6 @@ impl Default for Notify {
 /// A configuration whose project part was read from a specific commit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoadedConfig {
-    /// The validated configuration.
     pub config: Config,
     /// The local branch that the `nook.toml` of the repository was read from, which
     /// is the default branch of a project.
@@ -401,10 +379,6 @@ impl Config {
     }
 
     /// The agent called `name`, or the default one without a name.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no agent at all, or none has that name.
     pub fn agent(&self, name: Option<&str>) -> Result<&Agent, Error> {
         let default = self.agents.first().ok_or_else(|| {
             Error::other(
@@ -434,10 +408,6 @@ impl Config {
 
     /// The agent for the tasks that a label makes: the one that `[github.issues]` names, or
     /// the default one if it names none.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`Config::agent`] does, and says which setting names the agent.
     pub fn agent_for_issues(&self) -> Result<&Agent, Error> {
         let Some(name) = &self.issue_agent else {
             return self.agent(None);

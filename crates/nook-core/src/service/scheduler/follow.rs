@@ -79,11 +79,9 @@ const LOG_TRIES: u32 = 3;
 /// The most bytes that are kept of the log of a job. The end says why it failed.
 const LOG_LIMIT: usize = 4 * 1024 * 1024;
 
-/// What is known of a project from one round to the next.
 #[derive(Debug, Default)]
 struct Memory {
     pace: Pace,
-    /// How often the log of each job was asked for.
     log_tries: HashMap<u64, u32>,
 }
 
@@ -91,17 +89,13 @@ struct Memory {
 #[derive(Debug, Default)]
 struct Pace {
     last_answer: Option<SystemTime>,
-    /// How many rounds in a row failed.
     failures: u32,
-    /// How many rounds to leave out.
     pause: u32,
 }
 
-/// The project that is asked about, and what that needs.
 struct Round<'a> {
     scheduler: &'a Scheduler,
     project: &'a ProjectName,
-    /// Any path inside the repository.
     repo: &'a Path,
     store: EventStore,
     log_tries: &'a mut HashMap<u64, u32>,
@@ -120,7 +114,6 @@ struct Pulls {
 /// A pull request of a task of which GitHub has said something that is not complete yet.
 type Unfinished<'a> = (GitHub<'a>, TaskId, &'a PullRequest);
 
-/// How a round went.
 #[derive(Default)]
 struct Asked<'a> {
     has_answer: bool,
@@ -201,7 +194,6 @@ impl Scheduler {
         }
     }
 
-    /// Returns whether there is still such a project.
     fn ask_about_project(&self, name: &ProjectName, memory: &mut Memory) -> bool {
         // Whoever looks for new projects says why it cannot be read.
         let Ok(registry) = Registry::load(&self.0.nook) else {

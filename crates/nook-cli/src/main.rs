@@ -102,9 +102,7 @@ enum Command {
 /// What a command about the tasks of the current project works with.
 struct Here {
     daemon: Address,
-    /// The project of the current directory.
     project: Project,
-    /// What a person reads for the project.
     label: String,
     connection: Connection,
 }
@@ -124,7 +122,6 @@ impl Here {
         })
     }
 
-    /// The internal name of the project.
     fn name(&self) -> ProjectName {
         self.project.name.clone()
     }
@@ -159,7 +156,6 @@ fn main() -> ExitCode {
     code
 }
 
-/// Prints `error`, and returns the exit code for it.
 fn report(error: &anyhow::Error) -> ExitCode {
     // The standard error of a daemon that runs in the background may be
     // closed, and `eprintln!` would panic on that.
@@ -205,7 +201,6 @@ fn print_help() -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// The current directory, as the daemon can be asked about it.
 fn current_dir() -> anyhow::Result<PathBuf> {
     let dir = std::env::current_dir().context("could not find the current directory")?;
     let shown = dir.display();

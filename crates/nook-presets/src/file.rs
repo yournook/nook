@@ -37,10 +37,8 @@ const MAX_PARALLEL: &str = "# max_parallel = 3";
 const ENV: &str = r#"# [env]
 # RUST_BACKTRACE = "1""#;
 
-/// A `nook.toml` that is not written yet.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Draft {
-    /// The whole content.
     pub text: String,
     /// Whether it has a gate. Without one, a person has to look at every task.
     pub has_gate: bool,
@@ -50,7 +48,6 @@ pub struct Draft {
 }
 
 impl Draft {
-    /// Says which files each worktree gets a copy of, or nothing if there are none.
     #[must_use]
     pub fn copies(&self) -> Option<String> {
         let files = self.copied.join(", ");
@@ -63,10 +60,8 @@ impl Draft {
     }
 }
 
-/// What an agent needs so that it can run the gates of a project itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Needs {
-    /// How the commands start, which can have any further arguments.
     pub commands: Vec<&'static str>,
     /// The directories outside of the worktree that they write to.
     pub write: Vec<&'static str>,
@@ -168,7 +163,6 @@ pub fn draft(
     }
 }
 
-/// The lines for `max_parallel` and for `[env]`.
 fn parallel(dir: &Path, presets: &[&'static Preset]) -> (String, String) {
     let mut alone = Vec::new();
     let mut env = Vec::new();
@@ -200,7 +194,6 @@ fn parallel(dir: &Path, presets: &[&'static Preset]) -> (String, String) {
     (max_parallel, env)
 }
 
-/// The lines of `[env]` that set `pairs`.
 fn assignments(pairs: &[(&str, &str)]) -> impl Iterator<Item = String> {
     let pairs = pairs.iter();
     pairs.map(|(name, value)| format!("{name} = {value:?}"))
@@ -246,7 +239,6 @@ fn rule(table: &str, paths: &[&str], reason: &str) -> String {
     format!("[[{table}]]\npaths = {paths:?}\nreason = {reason:?}")
 }
 
-/// `parts` with an empty line between them, or `example` if there is none.
 fn or_example<T: Into<String>>(parts: impl IntoIterator<Item = T>, example: &str) -> String {
     let parts: Vec<String> = parts.into_iter().map(Into::into).collect();
     if parts.is_empty() {

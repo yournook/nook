@@ -137,7 +137,6 @@ impl App {
         self.form = Some(form);
     }
 
-    /// Pasted text goes into the field that has the keys.
     pub(crate) fn paste_into_form(&mut self, pasted: &str) {
         if let Some(form) = self.form.as_mut().filter(|form| !form.sending)
             && let Some(field) = form.field_mut()
@@ -148,7 +147,6 @@ impl App {
         }
     }
 
-    /// Does something with the open dialog, which is closed if `work` returns true.
     fn change_form(&mut self, work: impl FnOnce(&mut Self, &mut Form) -> bool) {
         if let Some(mut form) = self.form.take()
             && !work(self, &mut form)
@@ -178,7 +176,6 @@ impl App {
                     form.pull_request.draft ^= row == Row::Draft;
                     form.talks ^= row == Row::Talk;
                 }
-                // They are in their rows.
                 Does::Agent(agent) => {
                     form.row = Some(Row::Agent);
                     form.chosen = Some(agent);
@@ -219,7 +216,6 @@ impl App {
         }
     }
 
-    /// The wheel over the open dialog moves its list, or its reasons.
     pub(crate) fn scroll_form(&mut self, steps: isize) {
         self.change_form(|app, form| {
             if form.schedule.list.is_some() {

@@ -21,13 +21,6 @@ impl Scheduler {
     /// Merges what the earlier tasks changed since into the branch of the task, and runs its
     /// checks again, as a new run of the task. Returns the task, which is then Verifying,
     /// without waiting for the checks.
-    ///
-    /// # Errors
-    ///
-    /// Fails if Git is too old, if the task did not start from the changes of another one or
-    /// has them all, if they conflict, which is recorded so that a fix can solve it, if one of the earlier
-    /// tasks is not done, if the task is not Needs review, Passed, or Failed or a person
-    /// rejected it, and as [`Scheduler::recheck`] does.
     pub async fn update(&self, project: ProjectName, id: TaskId) -> Result<Task, Error> {
         let reason = "the user asked for the new changes of the tasks that it needs";
         self.blocking(move |this| {

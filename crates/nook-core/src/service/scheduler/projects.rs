@@ -17,11 +17,6 @@ use crate::system::error::describe;
 use crate::system::paths::NookDir;
 
 impl Scheduler {
-    /// The registered projects, and what `dir` is.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Registry::load`].
     pub(crate) async fn projects(&self, dir: Option<PathBuf>) -> Result<ProjectList, Error> {
         self.blocking(move |this| {
             let registry = Registry::load(&this.0.nook)?;
@@ -36,12 +31,6 @@ impl Scheduler {
         .await
     }
 
-    /// The project that `key` names.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Registry::load`], [`Registry::resolve`], and
-    /// [`Registry::find`].
     pub(crate) async fn find_project(&self, key: ProjectKey) -> Result<ListedProject, Error> {
         self.blocking(move |this| {
             let registry = Registry::load(&this.0.nook)?;
@@ -54,11 +43,6 @@ impl Scheduler {
         .await
     }
 
-    /// Changes the display name of `project`, and returns the project as it is then.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`project::rename`].
     pub(crate) async fn rename_project(
         &self,
         project: ProjectName,
@@ -72,11 +56,6 @@ impl Scheduler {
         .await
     }
 
-    /// The names of the agents of `project`. The first one is the default.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`config::load_project`].
     pub(crate) async fn agents(&self, project: ProjectName) -> Result<Vec<String>, Error> {
         self.blocking(move |this| {
             let (_, loaded) = config::load_project(&this.0.nook, &project)?;
@@ -88,10 +67,6 @@ impl Scheduler {
 
     /// The repositories that can be added as projects: the one in the folder `first` unless
     /// it is registered, and then those that [`repositories::find`] finds.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the home directory is not known, and as [`Registry::load`] does.
     pub(crate) async fn repositories(&self, first: Option<PathBuf>) -> Result<Vec<PathBuf>, Error> {
         self.blocking(move |this| {
             let home = home(&this.0.nook);
@@ -120,10 +95,8 @@ impl Scheduler {
     /// needs none. It is for the kinds of project with the names `presets`, or else for those
     /// that Nook finds. Changes nothing.
     ///
-    /// # Errors
-    ///
-    /// Fails as [`init::propose`] does, and if there is no such kind. Also if `presets` are
-    /// given and no file is needed, because the user has not agreed to go without one.
+    /// Also if `presets` are given and no file is needed, because the user has not agreed to go
+    /// without one.
     pub(crate) async fn propose_project(
         &self,
         dir: PathBuf,
@@ -157,10 +130,6 @@ impl Scheduler {
 
     /// Registers the repository with the directory `dir`, and writes `nook_toml` if it has
     /// none and needs one.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`init::init`].
     pub(crate) async fn add_project(
         &self,
         dir: PathBuf,
@@ -185,7 +154,6 @@ impl Scheduler {
     }
 }
 
-/// The home directory of the user, which has the data directory.
 fn home(nook: &NookDir) -> Option<&Path> {
     nook.root().parent()
 }

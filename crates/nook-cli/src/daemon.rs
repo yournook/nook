@@ -91,8 +91,7 @@ const ROOM_FILE: &str = "NOOK_ROOM_FILE";
 /// How often the daemon checks whether the process of [`STOP_WITH_PID`] is there.
 const STOP_WITH_INTERVAL: Duration = Duration::from_millis(500);
 
-/// Sends this process `SIGTERM` once the process that [`STOP_WITH_PID`] names is
-/// gone. Does nothing if the variable is not set.
+/// @109-109c
 fn stop_with_test() -> anyhow::Result<()> {
     let Some(value) = std::env::var_os(STOP_WITH_PID) else {
         return Ok(());
@@ -112,7 +111,6 @@ fn stop_with_test() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// How often to ask GitHub, if [`FOLLOW_EVERY`] says it.
 fn follow_interval() -> anyhow::Result<Option<Duration>> {
     let Some(value) = std::env::var_os(FOLLOW_EVERY) else {
         return Ok(None);

@@ -128,8 +128,6 @@ pub fn wait(
     }
 }
 
-/// Waits before the next try, and says `why` there has to be one, unless that is what was
-/// `said` last.
 fn rest(why: String, said: &mut String) {
     if why != *said {
         eprintln!("{}; trying again", one_line(&why));
@@ -158,7 +156,6 @@ pub fn interrupt(daemon: &Address, interrupt: &Request) -> anyhow::Result<()> {
     }
 }
 
-/// How the user calls nook with `arguments` for the same daemon.
 pub fn command_for(daemon: &Address, arguments: &str) -> String {
     match daemon {
         Address::Local(_) => format!("nook {arguments}"),

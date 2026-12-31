@@ -13,7 +13,6 @@ pub(crate) use gone::is_gone;
 
 mod gone;
 
-/// The content of the file at `path`, or `None` if there is none.
 pub(crate) fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>, Error> {
     let read = || {
         let mut content = Vec::new();
@@ -50,8 +49,8 @@ pub(crate) fn file_error(path: &Path, error: &std::io::Error) -> Error {
     Error::other(format!("could not use {}: {error}", path.display()))
 }
 
-/// The canonical form of `path`, which git prints for worktrees. If `path` no
-/// longer exists, that of the nearest directory above it that does is used.
+/// The canonical form of `path`, which git prints for worktrees. If `path` no longer exists, that
+/// of the nearest directory above it that does is used.
 pub(crate) fn canonical(path: &Path) -> PathBuf {
     path.canonicalize()
         .unwrap_or_else(|_| match (path.parent(), path.file_name()) {

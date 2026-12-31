@@ -28,7 +28,6 @@ const LIMIT: Duration = Duration::from_secs(30);
 /// How long reading what it has printed may take, once it has ended.
 const READ_LIMIT: Duration = Duration::from_secs(5);
 
-/// The most bytes that are read of what it prints.
 const PRINTED_LIMIT: u64 = 1024;
 
 /// The arguments with which a program is asked for its version.
@@ -95,7 +94,6 @@ pub(super) async fn check_program(kind: Kind, asked: (Command, String)) -> Resul
     ask_version(command, &title, not_started(kind, &title), check).await
 }
 
-/// Fails if the program that `command` asks for its version does not pass `check`.
 async fn ask_version(
     command: Command,
     title: &str,

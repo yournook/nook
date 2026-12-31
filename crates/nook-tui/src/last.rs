@@ -15,18 +15,15 @@ use nook_protocol::paths::NookDir;
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::GroupId;
 
-/// What a terminal UI begins with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Last {
     /// The project whose board was open, or that of the chosen card on the board of a group,
     /// which is shown if that group is gone.
     pub(crate) project: ProjectName,
-    /// The group whose board was open, if it was not that of a project.
     pub(crate) group: Option<GroupId>,
     pub(crate) folded: Vec<GroupId>,
 }
 
-/// The file in `nook` for the projects of the daemon at `address`.
 pub(crate) fn file(nook: &NookDir, address: &Address) -> PathBuf {
     match address {
         Address::Local(_) => nook.last_project(),

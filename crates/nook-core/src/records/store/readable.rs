@@ -11,10 +11,6 @@ use crate::system::paths::NookDir;
 use crate::system::paths::has_database;
 
 /// Fails if this nook cannot read the database of a project. Changes none of them.
-///
-/// # Errors
-///
-/// Fails if another version of nook made a database, and if one or the registry cannot be read.
 pub fn ensure_readable(nook: &NookDir) -> Result<(), Error> {
     for project in Registry::load(nook)?.projects() {
         if !has_database(nook, &project.name)? {

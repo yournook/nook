@@ -13,7 +13,6 @@ use crate::next_start::{NextStart, StartReason};
 use crate::retry::rule::{Failure, RetryRule};
 use crate::task::TaskState;
 
-/// What decides about the next automatic retry of a task.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AutoRetries {
     /// The rule that the task started with, once it has. A later one does not reach it.
@@ -30,7 +29,6 @@ pub struct AutoRetries {
     began_last: bool,
 }
 
-/// What the way in which a task stopped says about its next retry.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Stop {
     /// Why it stopped, if its agent could fix that. Any other change of the state, such as one
@@ -53,10 +51,8 @@ struct Stop {
     by_hand: bool,
 }
 
-/// The automatic retries of a task, for a person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AutoRetryReport {
-    /// How many the task had.
     pub had: u32,
     /// How many its settings still allow. None of them starts after `same_gate`, nor after commits
     /// of a person were taken over, until somebody starts the agent.
@@ -141,7 +137,6 @@ impl AutoRetries {
         self.stop.failure = None;
     }
 
-    /// Why the task stopped, if its agent could fix that.
     #[must_use]
     pub fn failure(&self) -> Option<Failure> {
         self.stop.failure
@@ -152,13 +147,11 @@ impl AutoRetries {
         self.stop.changed_settings
     }
 
-    /// Whether a gate already failed the checks that run now.
     #[must_use]
     pub fn gate_failed(&self) -> bool {
         !self.stop.failing.is_empty()
     }
 
-    /// Whether the last run of the task is an automatic retry.
     #[must_use]
     pub fn began_last(&self) -> bool {
         self.began_last
@@ -209,7 +202,6 @@ impl Stop {
 }
 
 impl AutoRetryReport {
-    /// How many of them there were, and why no more come if a gate decided that.
     #[must_use]
     pub fn describe(&self) -> String {
         let of = format!("{} of {}", self.had, self.had.saturating_add(self.left));

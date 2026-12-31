@@ -28,18 +28,14 @@ pub(crate) const NO_LINK: OFlags = OFlags::DIRECTORY
     .union(OFlags::NOFOLLOW)
     .union(OFlags::CLOEXEC);
 
-/// How many of the files that could not be deleted are named.
 const NAMED: usize = 3;
 
-/// What became of files that were to be deleted. One that cannot be deleted does not keep the
-/// others.
+/// One file that cannot be deleted does not keep the others.
 #[derive(Debug, Default)]
 pub(crate) struct Deletion {
-    /// How many files and directories are gone.
     pub(crate) removed: u64,
-    /// How many bytes they had on the disk. Those of a file count with its last link.
+    /// Bytes on the disk. Those of a file count with its last link.
     pub(crate) freed: u64,
-    /// The first of those that could not be deleted, with the reasons.
     left: Vec<(PathBuf, Errno)>,
     number_left: usize,
 }
@@ -58,12 +54,10 @@ pub(crate) fn remove_all(path: &Path) -> io::Result<()> {
 }
 
 impl Deletion {
-    /// Deletes `path` as [`remove_all`] does.
     pub(crate) fn delete(&mut self, path: &Path) {
         self.remove(CWD, path, path);
     }
 
-    /// Deletes everything in the directory `dir` except the entries `kept`.
     pub(crate) fn delete_others(&mut self, dir: &Path, kept: &[&CStr]) {
         let emptied = make_writable(CWD, dir)
             .and_then(|()| openat(CWD, dir, NO_LINK, Mode::empty()))
@@ -73,7 +67,6 @@ impl Deletion {
         }
     }
 
-    /// Notes that what is at `path` could not be deleted because of `error`.
     pub(crate) fn keep(&mut self, path: &Path, error: Errno) {
         self.number_left += 1;
         if self.number_left <= NAMED {
@@ -96,7 +89,6 @@ impl Deletion {
         (!parts.is_empty()).then(|| parts.join(", "))
     }
 
-    /// Deletes the entry `name` of `parent`, whose path is `path`.
     pub(crate) fn remove(&mut self, parent: impl AsFd, name: impl Arg + Copy, path: &Path) {
         let removed = self.unlink(&parent, name).and_then(|dir| match dir {
             Some((dir, freed)) if self.empty(&dir, path, &[])? => {
@@ -107,7 +99,7 @@ impl Deletion {
         self.is_gone(path, removed);
     }
 
-    /// Whether what has the `path` is gone, also if somebody else has deleted it.
+    /// Also true if somebody else has deleted it.
     fn is_gone(&mut self, path: &Path, removed: Result<(), Errno>) -> bool {
         match removed {
             Ok(()) | Err(Errno::NOENT) => true,
@@ -118,7 +110,7 @@ impl Deletion {
         }
     }
 
-    /// Deletes the entry `name` of `parent`, unless it is a directory. Then this opens it, and also
+    /// Deletes the entry `name` of `parent`, unless it is a directory. Then this opens it. Also
     /// returns how many bytes come free with it.
     fn unlink(
         &mut self,
@@ -126,7 +118,7 @@ impl Deletion {
         name: impl Arg + Copy,
     ) -> Result<Option<(OwnedFd, u64)>, Errno> {
         let found = statat(&parent, name, AtFlags::SYMLINK_NOFOLLOW)?;
-        // A block has this size here, whatever the disk has.
+        // `st_blocks` counts blocks of 512 bytes, whatever the disk has.
         let bytes = u64::try_from(found.st_blocks).unwrap_or_default() * 512;
         if FileType::from_raw_mode(found.st_mode) == FileType::Directory {
             make_writable(&parent, name)?;
@@ -148,7 +140,7 @@ impl Deletion {
         Ok(())
     }
 
-    /// Deletes everything in `dir`, whose path is `path`, except `kept`. Returns whether it is gone.
+    /// Returns whether `dir` is gone.
     fn empty(&mut self, dir: &OwnedFd, path: &Path, kept: &[&CStr]) -> Result<bool, Errno> {
         let mut names = names_in(dir)?;
         names.retain(|name| !kept.contains(&&**name));
@@ -184,8 +176,8 @@ impl Deletion {
         }
     }
 
-    /// Deletes `name` in the directory that the `way` leads to. If it is a directory, this goes on
-    /// into it instead, and returns what is to be deleted there.
+    /// If `name` is a directory, this goes on into it instead of deleting, and returns what is to
+    /// be deleted there.
     fn go_into(&mut self, way: &mut Descent<'_>, name: &CStr) -> Result<Option<Level>, Errno> {
         let Some((dir, freed)) = self.unlink(way.here()?, name)? else {
             return Ok(None);
@@ -196,13 +188,9 @@ impl Deletion {
     }
 }
 
-/// A directory that is being emptied.
 struct Level {
-    /// What is still to be deleted in it.
     names: std::vec::IntoIter<CString>,
-    /// Whether everything before that is gone.
     is_empty: bool,
-    /// How many bytes come free with the directory itself.
     freed: u64,
 }
 
@@ -216,7 +204,7 @@ impl Level {
     }
 }
 
-/// The names in `dir`, read before anything there changes.
+/// Read before anything in `dir` changes.
 pub(crate) fn names_in(dir: &OwnedFd) -> Result<Vec<CString>, Errno> {
     let names = Dir::read_from(dir)?.map(|entry| Ok(entry?.file_name().to_owned()));
     let mut names: Vec<_> = names.collect::<Result<_, Errno>>()?;
@@ -230,8 +218,8 @@ pub(crate) fn names_in(dir: &OwnedFd) -> Result<Vec<CString>, Errno> {
 pub(crate) fn make_writable(parent: impl AsFd, name: impl Arg) -> Result<(), Errno> {
     use std::os::fd::AsRawFd as _;
 
-    // Linux cannot change the mode of a path without following a link. This opens the
-    // directory also without a permission for it, but only its name in `/proc` can be used then.
+    // Linux cannot change the mode of a path without following a link. This opens the directory
+    // also without a permission for it, but only its name in `/proc` can be used then.
     let dir = openat(parent, name, NO_LINK.union(OFlags::PATH), Mode::empty())?;
     let name = format!("/proc/self/fd/{}", dir.as_raw_fd());
     rustix::fs::chmod(name, Mode::RWXU)

@@ -85,7 +85,6 @@ pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
     ui.put(row, &problem, theme.fg(Hue::Red));
 }
 
-/// Draws the dialog in the middle of `screen`, if it is open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     let Some(mut dialog) = app.agree.take() else {
         return;
@@ -100,12 +99,10 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     app.agree = Some(dialog);
 }
 
-/// How many rows of a dialog on `screen` can be for its list or its text.
 fn most_rows(screen: Rect) -> u16 {
     screen.height.saturating_sub(FREE_ROWS + OTHER_ROWS)
 }
 
-/// Where a dialog with `rows` for its list or its text is.
 fn frame_of(screen: Rect, rows: u16) -> Rect {
     let width = WIDTH.min(screen.width.saturating_sub(4));
     centered(screen, width, (rows + OTHER_ROWS).min(screen.height))

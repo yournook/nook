@@ -1,11 +1,10 @@
-//! Taking an active task through its steps: creating and preparing the
-//! worktree, running the agent, committing, and running the checks.
+//! Taking an active task through its steps: creating and preparing the worktree, running the agent,
+//! committing, and running the checks.
 //!
-//! [`TaskRun`] holds what all steps need. Each step is a method of its own that
-//! takes what it needs from the step before, so a run can also start later than
-//! at the first one: a retry goes on in the worktree of the earlier runs, a
-//! conversation begins with the agent, and a recheck runs only the checks, on the
-//! commit that an earlier run verified.
+//! [`TaskRun`] holds what all steps need. Each step is a method of its own that takes what it needs
+//! from the step before, so a run can also start later than at the first one: a retry goes on in
+//! the worktree of the earlier runs, a conversation begins with the agent, and a recheck runs only
+//! the checks, on the commit that an earlier run verified.
 
 pub(crate) mod move_branch;
 pub(crate) mod plain;
@@ -70,39 +69,32 @@ use nook_protocol::limit::GateLimit;
 /// How often a run looks whether something else still works in the repository.
 const POLL: Duration = Duration::from_millis(50);
 
-/// One run of a task, with the configuration as it was when the run started. A
-/// later change of a `nook.toml` does not reach it. The first run and a retry start
-/// a task in Preparing, a conversation starts one in Running, and a recheck in
-/// Verifying.
+/// One run of a task, with the configuration as it was when the run started. A later change of a
+/// `nook.toml` does not reach it. The first run and a retry start a task in Preparing, a
+/// conversation starts one in Running, and a recheck in Verifying.
 #[derive(Debug)]
 pub(crate) struct TaskRun<'a> {
     pub(crate) nook: &'a NookDir,
     pub(crate) stores: &'a Stores,
     pub(crate) supervisor: &'a Arc<Supervisor>,
-    /// Where the exclusive checks of every project wait for their turn.
     pub(crate) line: &'a Line,
     pub(crate) hooks: &'a Hooks,
     pub(crate) accounts: &'a Accounts,
-    /// Tells once the user has interrupted the task.
     pub(crate) interruption: &'a Interruption,
     pub(crate) project: &'a ProjectName,
     pub(crate) git_dir: PathBuf,
     /// The configuration from the default branch and from `~/.nook/nook.toml`.
     pub(crate) loaded: LoadedConfig,
-    /// The environment of the daemon, with the `[env]` of the project applied.
+    /// That of the daemon, with the `[env]` of the project applied.
     pub(crate) environment: Environment,
-    /// The environment of the daemon alone, in which it talks to GitHub.
+    /// That of the daemon alone, in which it talks to GitHub.
     pub(crate) daemon_environment: &'a Environment,
 }
 
-/// What a run of the checks verifies, and what it compares the results with.
 #[derive(Debug, Clone, Copy)]
 struct Checked<'a> {
-    /// The commit to verify.
     commit: &'a str,
-    /// What the task changed.
     changes: &'a DiffSummary,
-    /// The configuration of the run.
     loaded: &'a LoadedConfig,
     /// The checks that ended before.
     earlier: EarlierChecks<'a>,
@@ -127,20 +119,16 @@ impl<'a> Checked<'a> {
     }
 }
 
-/// What the run of an agent has besides the [`AgentRun`].
 #[derive(Debug, Clone, Copy)]
 struct Around<'a> {
     history: &'a Arc<History>,
-    /// The configuration of the run.
     loaded: &'a LoadedConfig,
-    /// The commit that the task branch started at.
     base_commit: &'a str,
     /// Gets what the agent changes, if somebody needs it.
     changes: &'a changes::Shared,
 }
 
-/// The repository as it was before the agent of a run started, or before the
-/// checks of a recheck.
+/// The repository as it was before the agent of a run started, or before the checks of a recheck.
 #[derive(Debug)]
 struct Before {
     refs: Arc<refs::Snapshot>,
@@ -152,10 +140,9 @@ struct Before {
 }
 
 impl TaskRun<'_> {
-    /// Runs `task` to its end: from its first step if it is Preparing, from the agent
-    /// if it is Running, and as a recheck if it is Verifying. If it is interactive, its
-    /// agent runs on the terminal of `host`, which is taken then, and `changes` gets
-    /// what it changes.
+    /// Runs `task` to its end: from its first step if it is Preparing, from the agent if it is
+    /// Running, and as a recheck if it is Verifying. If it is interactive, its agent runs on the
+    /// terminal of `host`, which is taken then, and `changes` gets what it changes.
     pub(crate) async fn run(
         &self,
         store: &mut EventStore,
@@ -301,8 +288,8 @@ impl TaskRun<'_> {
                 },
                 given,
             };
-            // The commit that holds everything there is, if it was checked already. An agent that solves
-            // a conflict before the gates can have committed that itself.
+            // The commit that holds everything there is, if it was checked already. An agent that
+            // solves a conflict before the gates can have committed that itself.
             let checked = if history.solves() {
                 Some((Trigger::SolvingFailed, None))
             } else {
@@ -354,16 +341,16 @@ impl TaskRun<'_> {
         }
     }
 
-    /// Fails if the agent of `task` may not start, see [`by_hand::start::ensure_may_start`].
+    /// See [`by_hand::start::ensure_may_start`].
     async fn ensure_may_start(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
         // If it fails, the task can be back where it was. Its run ends then without another state.
         let base = self.loaded.base_branch();
         by_hand::start::ensure_may_start(store, &self.git_dir, base, task.id).await
     }
 
-    /// Commits what the agent of the Verifying `task` changed since `base_commit`, takes in the base
-    /// branch, lets the agent solve a conflict with that once, and runs the checks. `watch` watches the
-    /// agent.
+    /// Commits what the agent of the Verifying `task` changed since `base_commit`, takes in the
+    /// base branch, lets the agent solve a conflict with that once, and runs the checks. `watch`
+    /// watches the agent.
     async fn verify(
         &self,
         store: &mut EventStore,
@@ -385,8 +372,8 @@ impl TaskRun<'_> {
             TakenIn::Nothing => None,
             TakenIn::Merged(recorded, changes) => Some((recorded, changes)),
             TakenIn::Conflict(conflict) => {
-                // The next agent is compared with what is there when it starts, so what changed since
-                // the last comparison would be lost.
+                // The next agent is compared with what is there when it starts, so what changed
+                // since the last comparison would be lost.
                 let refs = self.changed_refs(task, &before).await?;
                 let compared = refs::record(store, task.clone(), refs)?;
                 if compared.state != TaskState::Verifying {
@@ -404,8 +391,8 @@ impl TaskRun<'_> {
         self.run_checks(store, task, checked, &before).await
     }
 
-    /// Lets the agent of the Running `task`, which is asked for that, solve a conflict, and runs the
-    /// checks then. `before` is what the repository was before the last agent.
+    /// Lets the agent of the Running `task`, which is asked for that, solve a conflict, and runs
+    /// the checks then. `before` is what the repository was before the last agent.
     async fn solve_and_check(
         &self,
         store: &mut EventStore,
@@ -414,8 +401,8 @@ impl TaskRun<'_> {
         before: Before,
         watch: &Watch,
     ) -> Result<(), Error> {
-        // The agent can wait for hours until it starts. What a person changes meanwhile would be taken
-        // for a change by the task if the daemon stopped.
+        // The agent can wait for hours until it starts. What a person changes meanwhile would be
+        // taken for a change by the task if the daemon stopped.
         store.forget_refs_read(task.id)?;
         drop(before);
         let Some(solved) = self.solve(store, task, around, watch).await? else {
@@ -427,7 +414,7 @@ impl TaskRun<'_> {
             .await
     }
 
-    /// Prepares the worktree of `task`, or sets it up again if an earlier run has prepared it.
+    /// Sets it up again if an earlier run has prepared it.
     async fn make_ready(
         &self,
         store: &mut EventStore,
@@ -448,9 +435,9 @@ impl TaskRun<'_> {
         self.set_up_again(store, task, loaded, &Arc::new(git)).await
     }
 
-    /// What the agent of `task` is told in the run that `events` end in, or `None` if the user
-    /// says it on the terminal. The second is what it is told in a new conversation if the one in
-    /// which it goes on is gone, or `None` if the user decides then.
+    /// What the agent of `task` is told in the run that `events` end in, or `None` if the user says
+    /// it on the terminal. The second is what it is told in a new conversation if the one in which
+    /// it goes on is gone, or `None` if the user decides then.
     fn prompt(
         &self,
         task: &Task,
@@ -478,11 +465,10 @@ impl TaskRun<'_> {
         Ok((prompt, history.prompt_if_gone()))
     }
 
-    /// Runs the checks again on the commit that the last run verified, as the
-    /// next run of the Verifying `task`, or as the same one if an earlier daemon stopped during
-    /// its checks. The worktree was prepared with the settings of the first run, so they are kept
-    /// and the rest is read again. If the user gave the checks that did not finish more time, only
-    /// those run.
+    /// Runs the checks again on the commit that the last run verified, as the next run of the
+    /// Verifying `task`, or as the same one if an earlier daemon stopped during its checks. The
+    /// worktree was prepared with the settings of the first run, so they are kept and the rest is
+    /// read again. If the user gave the checks that did not finish more time, only those run.
     async fn recheck(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
         let mut history = store.history(task.id)?;
         let mut loaded = self.loaded.clone();
@@ -527,10 +513,9 @@ impl TaskRun<'_> {
         self.run_checks(store, task, checked, &before).await
     }
 
-    /// Finds the worktree of an earlier run, or creates it: from the branch if the
-    /// task was dropped, and together with the branch if there is none. Returns the
-    /// commit that the branch started at, or `None` if the task waits again because the
-    /// changes that it needs conflict.
+    /// Finds the worktree of an earlier run, or creates it: from the branch if the task was
+    /// dropped, and together with the branch if there is none. Returns the commit that the branch
+    /// started at, or `None` if the task waits again because the changes that it needs conflict.
     async fn open_worktree(&self, task: &Task) -> Result<Option<String>, Error> {
         let lock = self.nook.project_lock(self.project);
         let index = self.nook.task_index(self.project, task.id);
@@ -602,7 +587,7 @@ impl TaskRun<'_> {
         .await
     }
 
-    /// The working tree of the user, which the files for the worktree of a task come from.
+    /// Of the user. The files for the worktree of a task come from it.
     async fn main_worktree(&self) -> Result<PathBuf, Error> {
         let lock = self.nook.project_lock(self.project);
         let git_dir = self.git_dir.clone();
@@ -635,7 +620,7 @@ impl TaskRun<'_> {
         Ok(())
     }
 
-    /// Whether the setup of `task` has to run again, because Nook has removed output since that it
+    /// Whether the setup of `task` has to run again, because nook has removed output since that it
     /// may have made. Waits then until the project is not stopped.
     async fn has_to_set_up(&self, store: &mut EventStore, task: &Task) -> Result<bool, Error> {
         if !is_there(&self.nook.setup_again(self.project, task.id))? {
@@ -677,9 +662,9 @@ impl TaskRun<'_> {
     /// Runs the setup of `task` again in its worktree, which is that of `git`. If this fails, the
     /// next run tries it again.
     ///
-    /// `loaded` has the settings that the worktree was prepared with, and its setup is the one
-    /// that runs. Only if it does not succeed, the one that a new task would get now is tried, or
-    /// else a setup that was corrected would never run here.
+    /// `loaded` has the settings that the worktree was prepared with, and its setup is the one that
+    /// runs. Only if it does not succeed, the one that a new task would get now is tried, or else a
+    /// setup that was corrected would never run here.
     async fn set_up_again(
         &self,
         store: &mut EventStore,
@@ -707,8 +692,8 @@ impl TaskRun<'_> {
             .map_err(|error| Error::failed(format!("could not delete {}", note.display()), error))
     }
 
-    /// `environment` for the agent of `task`, in which Git does not push. The setup, the checks, and
-    /// Nook itself do not get it.
+    /// `environment` for the agent of `task`, in which Git does not push. The setup, the checks,
+    /// and nook itself do not get it.
     async fn environment_of_agent(
         &self,
         environment: &Environment,
@@ -721,8 +706,8 @@ impl TaskRun<'_> {
             .expect("reading the remotes does not panic")
     }
 
-    /// The agent of an earlier run may have changed what the worktree points to, so
-    /// that is compared with the repository.
+    /// The agent of an earlier run may have changed what the worktree points to, so that is
+    /// compared with the repository.
     async fn look_before(&self, task: &Task) -> Result<Before, Error> {
         let (id, worktree) = (task.id, task.worktree.clone());
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
@@ -746,8 +731,8 @@ impl TaskRun<'_> {
         .await
     }
 
-    /// Keeps the files of the worktree as they are before the agent starts, so that
-    /// `changes` can tell what it changes. What it kept before is dropped.
+    /// Keeps the files of the worktree as they are before the agent starts, so that `changes` can
+    /// tell what it changes. What it kept before is dropped.
     async fn watch_changes(
         &self,
         task: &Task,
@@ -796,8 +781,8 @@ impl TaskRun<'_> {
         }
     }
 
-    /// Whether the agent of `task` left everything as it was: the worktree is as
-    /// `changes` kept it, and no ref or setting of the repository changed since `before`.
+    /// Whether the agent of `task` left everything as it was: the worktree is as `changes` kept it,
+    /// and no ref or setting of the repository changed since `before`.
     async fn compare(
         &self,
         task: &Task,
@@ -829,8 +814,7 @@ impl TaskRun<'_> {
         })
     }
 
-    /// Removes the worktree of `task`, which goes back to `stop`, as
-    /// [`worktree::drop_again`] does.
+    /// `task` goes back to `stop`, as with [`worktree::drop_again`].
     async fn drop_again(&self, task: &Task, stop: StateChanged) -> Result<StateChanged, Error> {
         let (id, git_dir, loaded) = (task.id, self.git_dir.clone(), self.loaded.clone());
         let lock = self.nook.project_lock(self.project);
@@ -862,10 +846,11 @@ impl TaskRun<'_> {
     }
 
     /// Whether the worktree of `task` is on its branch and holds exactly `commit`, and no ref or
-    /// setting of the repository changed since `before`. What cannot be found out counts as a change.
+    /// setting of the repository changed since `before`. What cannot be found out counts as a
+    /// change.
     ///
-    /// Without a `commit`, it is the last one of the branch, which has to have the recorded one. The
-    /// gates run on it then, so of the refs only what [`refs::stops`] them counts.
+    /// Without a `commit`, it is the last one of the branch, which has to have the recorded one.
+    /// The gates run on it then, so of the refs only what [`refs::stops`] them counts.
     async fn is_unchanged(
         &self,
         task: &Task,
@@ -910,8 +895,7 @@ impl TaskRun<'_> {
         compared.is_ok()
     }
 
-    /// Commits what the agent of the Verifying `task` left. `base_commit` is
-    /// where the task branch started.
+    /// `base_commit` is where the task branch started.
     async fn commit(
         &self,
         store: &mut EventStore,
@@ -924,8 +908,8 @@ impl TaskRun<'_> {
         commit::run(store, task, base_commit, config, &before.git, &diff).await
     }
 
-    /// Runs every check on `checked.commit`, which the worktree of the Verifying
-    /// `task` has to hold, and records the verdict.
+    /// Runs every check on `checked.commit`, which the worktree of the Verifying `task` has to
+    /// hold, and records the verdict.
     async fn run_checks(
         &self,
         store: &mut EventStore,
@@ -1003,12 +987,12 @@ impl TaskRun<'_> {
         }
     }
 
-    /// The log directory of the last run of `task`.
+    /// Of the last run of `task`.
     fn logs(&self, task: &Task) -> PathBuf {
         task_log::run_dir(&self.nook.task_logs(self.project, task.id), task.runs)
     }
 
-    /// The log directory of the checks that `task`, which has this `history`, runs now.
+    /// Of the checks that `task` runs now.
     fn check_logs(&self, task: &Task, history: &History) -> PathBuf {
         history.check_logs(&self.nook.task_logs(self.project, task.id))
     }
@@ -1022,7 +1006,6 @@ impl TaskRun<'_> {
     }
 }
 
-/// Gives each gate of `loaded` its limit in `given`, if the user gave it one.
 fn with_given_limits(loaded: &mut LoadedConfig, given: &[GateLimit]) {
     for limit in given {
         let gates = loaded.config.gates.iter_mut();

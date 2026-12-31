@@ -33,13 +33,6 @@ pub(crate) mod event;
 /// project, from [`NookDir::project_lock`](crate::system::paths::NookDir::project_lock).
 /// The [`ProjectLock`] is held while the task is read and changed, so that the
 /// task is not cleaned meanwhile.
-///
-/// # Errors
-///
-/// Fails if the project lock cannot be taken, if there is no such task, if it does not
-/// need review, if `shown` is not its last run, if it has no recorded commit, if an
-/// approval finds the branch gone or moved, if the reason of a rejection is blank, and if
-/// git cannot be run. Also fails as [`EventStore::change_state`] does.
 pub fn decide(
     store: &mut EventStore,
     lock: &Path,
@@ -70,10 +63,6 @@ pub fn decide(
 }
 
 /// The commit that a decision about `task` with this `history` is about.
-///
-/// # Errors
-///
-/// Fails if the task does not need review, or if it has no recorded commit.
 pub(crate) fn ensure_decidable<'a>(task: &Task, history: &'a History) -> Result<&'a str, Error> {
     let id = task.id;
     if task.state != TaskState::NeedsReview {

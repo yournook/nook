@@ -5,7 +5,6 @@ use nook_core::records::status::{TaskDetails, TaskReport};
 
 use super::section;
 
-/// What the branch has besides what Nook recorded, and how it is taken over.
 pub(super) fn fact(task: &TaskReport) -> Option<String> {
     let found = task.by_hand.as_ref()?.describe();
     let id = task.id;

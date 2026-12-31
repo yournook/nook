@@ -80,7 +80,6 @@ impl Scheduler {
         tried
     }
 
-    /// The tasks of all projects that are to start by themselves, now or later.
     fn planned_starts(&self) -> Vec<Planned> {
         let registry = match Registry::load(&self.0.nook) {
             Ok(registry) => registry,
@@ -234,11 +233,6 @@ fn sort_out(planned: Vec<Planned>, now: SystemTime) -> (Vec<Planned>, Duration) 
     (due, wait)
 }
 
-/// The automatic retry of `task`, as [`by_itself`] says.
-///
-/// # Errors
-///
-/// Fails as [`by_itself`] does.
 fn auto_retry(
     task: &Task,
     history: &History,
@@ -254,11 +248,6 @@ fn auto_retry(
     })
 }
 
-/// The resume of `task` after a limit of the plan, as [`by_itself`] says.
-///
-/// # Errors
-///
-/// Fails as [`by_itself`] does.
 fn after_limit(
     task: &Task,
     history: &History,
@@ -287,11 +276,6 @@ fn after_limit(
 /// The run of `task` that Nook starts by itself: in its last conversation if that can go on, and
 /// otherwise in a new one of the same agent, with why. The user is not there, so it never talks to
 /// them.
-///
-/// # Errors
-///
-/// Fails, among other things, if nobody can say now whether the conversation can go on. A new one
-/// would give it up for good.
 fn by_itself(
     task: &Task,
     history: &History,

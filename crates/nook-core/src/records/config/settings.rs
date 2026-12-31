@@ -48,7 +48,6 @@ pub struct Settings {
     pub update: Update,
 }
 
-/// The `[github.issues]` section of one file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct IssueSettings {
     pub(super) sync: Option<bool>,
@@ -60,7 +59,6 @@ pub(super) struct IssueSettings {
     pub(super) write_labels: Option<bool>,
 }
 
-/// The `[worktree]` section of one file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct WorktreeSettings {
     pub(super) base: Option<String>,
@@ -75,14 +73,7 @@ pub(super) struct WorktreeSettings {
 }
 
 impl Settings {
-    /// Parses and validates `text`, the contents of `file`.
-    ///
     /// Every problem found is reported, not just the first.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the text is not valid TOML or has a setting that is not valid. The error
-    /// names every problem.
     pub fn parse(file: ConfigFile, text: &str) -> Result<Self, Error> {
         let root: Table = text
             .parse()

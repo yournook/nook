@@ -38,13 +38,10 @@ const FREE_COLUMNS: u16 = 16;
 /// the empty ones around.
 const DECISION_COLUMNS: u16 = 52;
 
-/// How wide the dialog is at most.
 const WIDTH: u16 = 67;
 
-/// Where the name of an account begins in its row.
 const NAME_AT: u16 = 4;
 
-/// How far everything about an account is below its row to the right.
 const INDENT: u16 = 4;
 
 /// The columns of what a row says of the 5 hours, before what it says of the week.
@@ -65,7 +62,6 @@ const BAR_WIDTH: u16 = 14;
 const REASON_ROWS: usize = 4;
 
 impl App {
-    /// Does what `key` does while the dialog is open.
     pub(crate) fn usage_key(&mut self, key: KeyEvent) {
         let is_plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let is_asked = self.account_dialog.question.is_some();
@@ -162,13 +158,11 @@ fn parts(report: &Report, now: SystemTime, detail: Detail) -> Vec<Part> {
     said.collect()
 }
 
-/// What the daemon knows of the usage of the account `key`.
 pub(crate) fn usage_of(app: &App, key: AccountKey) -> Option<&Usage> {
     let mut usages = app.usages().into_iter().flatten();
     usages.find(|usage| usage.key() == key)
 }
 
-/// The account whose limit it is.
 pub(crate) fn account_of(stop: &LimitStop) -> AccountKey {
     AccountKey {
         kind: stop.limit.agent,
@@ -226,7 +220,6 @@ struct Used<'a> {
     report: Option<&'a Report>,
 }
 
-/// The kinds of agents that are used, always in the same order.
 fn used(app: &App) -> Vec<Used<'_>> {
     let all = Kind::all().filter_map(|kind| {
         let key = app.account_of_new(kind);
@@ -369,14 +362,12 @@ enum Line<'a> {
     Head(Kind, String),
     /// One account, with its usage in short.
     Account(&'a AccountReport, Vec<Part>),
-    /// Adds an account of this kind.
     Add(Kind),
     Limit(&'a Limit),
     Credits(bool),
     Text(String, Style),
 }
 
-/// The title of a failure, and under it the reason.
 fn failure<'a>(title: &str, reason: &str, look: Look, room: usize) -> Vec<Line<'a>> {
     let theme = look.theme;
     let rows = wrap_words(reason, room, REASON_ROWS).into_iter();
@@ -391,7 +382,6 @@ const UNAVAILABLE: &str = "Usage unavailable";
 const NOT_KNOWN: &str = "nook does not know its usage";
 
 impl Line<'_> {
-    /// What the row is as a choice, if the keys can be on it.
     fn choice(&self) -> Option<Choice> {
         match self {
             Self::Account(account, _) => Some(Choice::Account(account.key)),
@@ -536,7 +526,6 @@ fn hint(usage: &Usage, app: &App) -> String {
     }
 }
 
-/// Everything that is known of the usage of the account that new agents use.
 fn details_of(usage: &Usage, now: SystemTime, look: Look, room: usize) -> Vec<Line<'_>> {
     let theme = look.theme;
     let numbers = usage.numbers(now);

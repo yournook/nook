@@ -9,7 +9,7 @@ use crate::repository::git::Printed;
 use crate::repository::task_git::TaskGit;
 use crate::system::spawn;
 
-/// Reads blobs with one Git, which starts with the first one.
+/// The Git starts with the first blob.
 #[derive(Debug)]
 pub(crate) struct Blobs<'a> {
     git: &'a TaskGit,
@@ -29,11 +29,7 @@ impl<'a> Blobs<'a> {
         Self { git, running: None }
     }
 
-    /// The content of the blob `id`, or `None` if it has more than `limit` bytes.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such blob or it cannot be read. The next one can be read all the same.
+    /// `None` if the blob has more than `limit` bytes. The next one can be read all the same.
     pub(crate) fn read(&mut self, id: &str, limit: usize) -> Result<Option<Vec<u8>>, Error> {
         let mut running = match self.running.take() {
             Some(running) => running,
@@ -76,7 +72,7 @@ impl Running {
         Ok(Some(content))
     }
 
-    /// Asks for `what` of the blob `id`. The answer begins with its size.
+    /// The answer begins with its size.
     fn size(&mut self, what: &str, id: &str) -> io::Result<usize> {
         self.questions
             .write_all(format!("{what} {id}\n").as_bytes())?;

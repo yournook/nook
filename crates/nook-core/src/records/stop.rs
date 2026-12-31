@@ -19,11 +19,6 @@ use crate::system::supervisor::Supervisor;
 pub use nook_protocol::stop::*;
 
 /// Waits while the project of `store` is stopped. `step` is what comes next in the task.
-///
-/// # Errors
-///
-/// Fails if `cancel` completes or the daemon stops before the project is started again, and if
-/// the event store cannot be read.
 pub(crate) async fn wait_until_started(
     supervisor: &Supervisor,
     store: &mut EventStore,

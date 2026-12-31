@@ -16,24 +16,22 @@ use crate::opencode::OpenCode;
 /// user chooses another one.
 const ADAPTERS: &[&dyn Adapter] = &[&ClaudeCode, &Codex, &OpenCode];
 
-/// The kind of an agent, which is its [`Adapter`]. In files and messages it is the name of
-/// that.
+/// In files and messages a kind is the name of its [`Adapter`].
 #[derive(Clone, Copy)]
 pub struct Kind(&'static dyn Adapter);
 
 impl Kind {
-    /// The kind that `adapter` is about. A user can name it only if it is in `ADAPTERS` too.
+    /// A user can name the kind only if `adapter` is in `ADAPTERS` too.
     #[must_use]
     pub const fn new(adapter: &'static dyn Adapter) -> Self {
         Self(adapter)
     }
 
-    /// Every kind that the user can name, always in the same order.
+    /// Always in the same order.
     pub fn all() -> impl Iterator<Item = Self> {
         ADAPTERS.iter().copied().map(Self)
     }
 
-    /// The kind of the agent that `nook init` writes unless the user chooses another one.
     #[must_use]
     pub fn of_template() -> Self {
         Self(ADAPTERS[0])
@@ -75,7 +73,6 @@ impl fmt::Debug for Kind {
     }
 }
 
-/// A `kind` that Nook does not know.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownKind(String);
 

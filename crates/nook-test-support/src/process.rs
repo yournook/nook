@@ -49,10 +49,6 @@ pub fn end_with_the_parent() {
 
 /// Returns the pids of the processes that `parent` has started and that are
 /// still alive.
-///
-/// # Panics
-///
-/// Panics if `ps` cannot run.
 #[must_use]
 pub fn child_processes(parent: u32) -> Vec<u32> {
     live_processes("ppid=", parent)
@@ -60,10 +56,6 @@ pub fn child_processes(parent: u32) -> Vec<u32> {
 
 /// Returns the pids of the processes in process group `pgid` that are still
 /// alive. Zombies, which have exited and only wait to be reaped, are left out.
-///
-/// # Panics
-///
-/// Panics if `ps` cannot run.
 #[must_use]
 pub fn live_processes_in_group(pgid: u32) -> Vec<u32> {
     live_processes("pgid=", pgid)
@@ -71,10 +63,6 @@ pub fn live_processes_in_group(pgid: u32) -> Vec<u32> {
 
 /// Whether the process `pid` is still alive. A zombie, which has exited and only waits to be
 /// reaped, is not.
-///
-/// # Panics
-///
-/// Panics if `ps` cannot run.
 #[must_use]
 pub fn is_live_process(pid: u32) -> bool {
     !live_processes("pid=", pid).is_empty()
@@ -106,23 +94,17 @@ fn live_processes(column: &str, wanted: u32) -> Vec<u32> {
 
 /// Sends `SIGKILL` to every process in process group `pgid`. Does nothing if
 /// the group is already gone.
-///
-/// # Panics
-///
-/// Panics if `kill` cannot run.
 pub fn kill_process_group(pgid: u32) {
     let mut kill = Command::new("kill");
     kill.args(["-s", "KILL", "--"]).arg(format!("-{pgid}"));
     output(kill.stdin(Stdio::null())).expect("kill should run");
 }
 
-/// The standard error of a command as text.
 #[must_use]
 pub fn stderr_of(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
-/// The standard output of a command as text.
 #[must_use]
 pub fn stdout_of(output: &Output) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()

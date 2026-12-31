@@ -19,41 +19,31 @@ use crate::task::{StoppedBy, TaskId, TaskState, TaskTitle};
 /// Always the first event of a task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskCreated {
-    /// The branch the task works on.
     pub branch: String,
-    /// The worktree directory of the task. Must be valid UTF-8.
     pub worktree: PathBuf,
-    /// The state the task starts in.
     pub state: TaskState,
-    /// Why the task starts in that state.
     pub reason: String,
     /// What the user wrote. `None` if they started a conversation without a prompt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
-    /// The name of the agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
     /// The files that the user expects the task to change. Empty if the user gave
     /// no scope.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scope: Vec<PathPattern>,
-    /// Whether the user talks to the agent on a terminal.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interactive: bool,
-    /// The issue that the user started the task from, as they read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue: Option<Issue>,
-    /// The title that the user gave the task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<TaskTitle>,
     /// Whether the label of the issue made the task, so that the issue also changes and
     /// drops it until it starts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_label: bool,
-    /// The tasks that the user wants done before this one starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
-    /// The issues that block that of the task on GitHub.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocked_by: Vec<Blocker>,
     /// The priority that the user gave the task, or that the labels of its issue did if
@@ -70,20 +60,15 @@ pub struct TaskCreated {
 )]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StateChanged {
-    /// The state the task was in.
     pub from: TaskState,
-    /// The state the task is now in.
     pub to: TaskState,
-    /// Why the state changed.
     pub reason: String,
-    /// The decision of a person that caused the change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decision: Option<Decision>,
     /// What the agent runs with again, if the change starts or queues a retry, or
     /// starts a conversation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry: Option<Retry>,
-    /// Whether the user interrupted the task with this change.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interrupted: bool,
     /// Whether the agent goes on in the conversation that it had, because the user resumed the
@@ -253,7 +238,6 @@ impl StateChanged {
         self.from.is_finished() && self.to == TaskState::Running
     }
 
-    /// Whether the user talks to the agent from this change on, if it runs one again.
     #[must_use]
     pub fn interactive(&self) -> Option<bool> {
         self.retry.as_ref().map(|retry| retry.interactive)

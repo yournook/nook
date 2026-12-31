@@ -23,25 +23,25 @@ use crate::system::supervisor::ProcessGroup;
 /// How long the end of a run waits for this. The disk of the repository can be away.
 const PATIENCE: Duration = Duration::from_secs(10);
 
-/// Records where the branch of the task `id` of the repository `repo` is, unless that is known since
-/// the last step. If this fails, it is only logged: nobody can tell then who made a commit.
+/// Records where the branch of the task `id` of the repository `repo` is, unless that is known
+/// since the last step. If this fails, it is only logged: nobody can tell then who made a commit.
 pub(crate) async fn note(store: &mut EventStore, repo: &Path, id: TaskId) {
     look_within(PATIENCE, store, repo, id, true)
         .record(store)
         .await;
 }
 
-/// Begins to read where the branch of the task `id` of the repository `repo` is, unless that is known
-/// since the last step. Whatever a person commits after that is not from the step, also if the end of
-/// the step has to be settled or kept before this is [recorded](Looking::record).
+/// Begins to read where the branch of the task `id` of the repository `repo` is, unless that is
+/// known since the last step. Whatever a person commits after that is not from the step, also if
+/// the end of the step has to be settled or kept before this is [recorded](Looking::record).
 ///
 /// This is for the end of a step that had no terminal.
 pub(crate) fn look(store: &EventStore, repo: &Path, id: TaskId) -> Looking {
     look_within(PATIENCE, store, repo, id, false)
 }
 
-/// Does what [`look`] says, but [records](Looking::record) nothing after `limit`. `had_terminal` is
-/// whether the last step can have been on a terminal.
+/// Like [`look`], but [records](Looking::record) nothing after `limit`. `had_terminal` is whether
+/// the last step can have been on a terminal.
 pub(crate) fn look_within(
     limit: Duration,
     store: &EventStore,
@@ -56,7 +56,6 @@ pub(crate) fn look_within(
     }
 }
 
-/// A look at the branch of a task that has [begun](look).
 #[derive(Debug)]
 #[must_use = "nobody knows where the branch was before this is recorded"]
 pub(crate) struct Looking {
@@ -73,7 +72,6 @@ struct Looked {
 }
 
 impl Looking {
-    /// Records what it found, once that is known.
     pub(crate) async fn record(self, store: &mut EventStore) {
         let id = self.id;
         if let Err(error) = self.try_record(store).await {
@@ -125,7 +123,7 @@ fn begin(
     Ok(Some(Looked { state_event, left }))
 }
 
-/// Where the branch of `task` is, or `None` if its run did not get as far as making it.
+/// `None` if the run of `task` did not get as far as making its branch.
 pub(crate) fn now(repo: &Path, task: &Task, is_quiet: bool) -> Result<Option<BranchLeft>, Error> {
     match resolve_branch(repo, &task.branch) {
         Err(Error::BranchNotFound { .. }) => Ok(None),

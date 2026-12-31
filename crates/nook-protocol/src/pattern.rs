@@ -38,7 +38,6 @@ const OPTIONS: MatchOptions = MatchOptions {
     require_literal_leading_dot: false,
 };
 
-/// Why a text is not a [`PathPattern`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("invalid pattern {text:?}: {problem}")]
 pub struct InvalidPattern {
@@ -47,8 +46,7 @@ pub struct InvalidPattern {
 }
 
 impl PathPattern {
-    /// Whether the pattern matches the file at `path`, which is relative to the
-    /// root of the repository.
+    /// `path` is relative to the root of the repository.
     #[must_use]
     pub fn matches(&self, path: &str) -> bool {
         self.globs

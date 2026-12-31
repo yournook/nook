@@ -12,16 +12,11 @@ pub(crate) const ANEW: &str = "; retry the task in a new conversation?";
 /// How the advice begins if a variable is [in the way](crate::run::resume::in_the_way).
 pub(crate) const AGAIN: &str = ": remove the variable and resume the task again";
 
-/// A conversation of an agent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Conversation {
-    /// The name of the agent.
     pub(crate) agent: String,
-    /// The kind that it had then.
     pub(crate) kind: Option<Kind>,
-    /// The ID.
     pub(crate) session: String,
-    /// The file in which the agent keeps it, if it named one.
     pub(crate) transcript: Option<PathBuf>,
     /// The account in which it began. No other one can go on in it. `None` for the one that every
     /// agent finds by itself.
@@ -46,7 +41,6 @@ impl Conversations {
         }
     }
 
-    /// The `agent` said which conversation it has.
     pub(crate) fn report(
         &mut self,
         agent: String,

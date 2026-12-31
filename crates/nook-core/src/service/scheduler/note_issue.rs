@@ -16,11 +16,6 @@ use crate::repository::project::{ProjectName, Registry};
 impl Scheduler {
     /// Drafts an issue from the note of `run` of a task, or from its last note without an
     /// issue. Asks nobody and changes nothing.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or task, if there is no such note, if it has an
-    /// issue, if the project has no repository on GitHub, and as the event store does.
     pub async fn draft_issue(
         &self,
         project: ProjectName,
@@ -35,13 +30,6 @@ impl Scheduler {
         .await
     }
 
-    /// Opens the issue that the user confirmed on GitHub, and records it with the task.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`Scheduler::draft_issue`] does for the run of `confirmed`, if its title
-    /// is blank, if the project pushes to another repository by now, and if GitHub did
-    /// not open the issue.
     pub async fn open_issue(
         &self,
         project: ProjectName,

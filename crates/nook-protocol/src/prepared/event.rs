@@ -9,9 +9,7 @@ use serde::{Deserialize, Serialize};
 /// counts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorktreePrepared {
-    /// The files copied for `worktree.copy`.
     pub copied: Vec<CopiedFile>,
-    /// The symlinks made for `worktree.shared`.
     pub shared: Vec<SharedLink>,
     /// What `worktree.setup` made, or `None` if no setup has ended yet or there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -29,11 +27,8 @@ pub struct WorktreePrepared {
 /// ignore, in [`WorktreePrepared`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MadeBySetup {
-    /// What a person has to know about them, sorted by path.
     pub entries: Vec<MadeEntry>,
-    /// The files, each with its content.
     pub files: Vec<CopiedFile>,
-    /// The symlinks.
     pub links: Vec<SharedLink>,
     /// The directories of which nook did not record every file.
     pub directories: Vec<PathBuf>,
@@ -54,16 +49,13 @@ pub struct MadeEntry {
 pub struct CopiedFile {
     /// The path of the file, relative to the worktree.
     pub path: PathBuf,
-    /// The SHA-256 of its content when the preparation ended, in hexadecimal.
     pub sha256: String,
 }
 
 /// One symlink in [`WorktreePrepared`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SharedLink {
-    /// The path of the link, relative to the worktree.
     pub path: PathBuf,
-    /// What it points to: a directory of the repository, or whatever the setup chose.
     pub target: PathBuf,
 }
 

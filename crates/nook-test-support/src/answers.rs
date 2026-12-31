@@ -16,15 +16,11 @@ use crate::agent::write_executable;
 /// A way to change one value of an answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Change {
-    /// The value is `null`.
     Null,
-    /// The key is not in the object.
     Missing,
-    /// The value has another JSON type than it should.
     OtherType,
 }
 
-/// What a test names as allowed at one path.
 #[derive(Debug, Clone, Copy)]
 pub struct Allow {
     /// Where, from the root. An object key follows a dot, and an array has `[]`, so
@@ -37,7 +33,6 @@ pub struct Allow {
 }
 
 impl Allow {
-    /// `null` is allowed at `path`, because GitHub documents the field as nullable.
     #[must_use]
     pub const fn null(path: &'static str, why: &'static str) -> Self {
         Self {
@@ -47,7 +42,6 @@ impl Allow {
         }
     }
 
-    /// `null` and a missing key are both allowed at `path`.
     #[must_use]
     pub const fn null_or_missing(path: &'static str, why: &'static str) -> Self {
         Self {
@@ -57,7 +51,6 @@ impl Allow {
         }
     }
 
-    /// A missing key is allowed at `path`, but not `null`.
     #[must_use]
     pub const fn missing(path: &'static str, why: &'static str) -> Self {
         Self {
@@ -83,7 +76,6 @@ impl Allow {
 struct Variation {
     /// The path of the value, as in [`Allow::path`].
     path: String,
-    /// What was done to it.
     change: Change,
     /// The whole answer after the change.
     answer: Value,
@@ -109,7 +101,6 @@ fn other_types(value: &Value) -> impl Iterator<Item = Value> {
         .filter(move |sample| std::mem::discriminant(sample) != own)
 }
 
-/// A step of a path to a value inside an answer.
 #[derive(Debug, Clone)]
 enum Step {
     Key(String),
@@ -199,11 +190,6 @@ fn path_of(at: &[Step]) -> String {
 /// The reader must go on with `valid`, and with exactly the changes that `allowed` names.
 /// An allowed change that it refuses is a mistake of the test, so the list cannot go
 /// stale. Also bytes that are no JSON are tried: nothing, text, and half of the answer.
-///
-/// # Panics
-///
-/// Panics with every change that was judged wrongly, or if an [`Allow`] names a path that
-/// `valid` does not have.
 pub fn assert_malformed_answers_refused(
     valid: &Value,
     allowed: &[Allow],
@@ -263,10 +249,6 @@ pub struct FixedGh {
 
 impl FixedGh {
     /// Writes `gh` into a directory of `home`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
     #[must_use]
     pub fn new(home: &Path) -> Self {
         let dir = home.join("fixed-gh");
@@ -279,10 +261,6 @@ impl FixedGh {
     }
 
     /// The `PATH` in which `gh` is the first program.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `PATH` is not set.
     #[must_use]
     pub fn path(&self) -> String {
         let path = std::env::var("PATH").expect("PATH should be set");
@@ -290,10 +268,6 @@ impl FixedGh {
     }
 
     /// From now on `gh` prints `bytes`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn print(&self, bytes: &[u8]) {
         fs::write(self.dir.join("answer"), bytes).expect("the answer should be written");
     }

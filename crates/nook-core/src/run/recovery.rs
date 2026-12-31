@@ -1,16 +1,14 @@
-//! Crash recovery: what a starting daemon does with the tasks that an earlier
-//! daemon left in Preparing, Running, or Verifying.
+//! Crash recovery: what a starting daemon does with the tasks that an earlier daemon left in
+//! Preparing, Running, or Verifying.
 //!
-//! Only a daemon moves a task through those states, and the caller holds the
-//! single-instance lock, so a task found in one of them was left there by a
-//! daemon that stopped without finishing it. Its process group may still run
-//! without a supervisor (`docs/platform-behavior.md`, section 1), so recovery
-//! stops the group first if it is still [that one](groups), then records the refs that
-//! changed since the run read them, as that daemon would have (see [`refs`](crate::run::refs)),
-//! and what becomes of the task, see [`left`].
-//! Queued tasks are left as they are, for the [`Scheduler`](crate::service::scheduler::Scheduler)
-//! to start. A [`teardown`] that ran for a task that is over is stopped too, and so is the program
-//! of a [`lead`].
+//! Only a daemon moves a task through those states, and the caller holds the single-instance lock,
+//! so a task found in one of them was left there by a daemon that stopped without finishing it. Its
+//! process group may still run without a supervisor (`docs/platform-behavior.md`, section 1), so
+//! recovery stops the group first if it is still [that one](groups), then records the refs that
+//! changed since the run read them, as that daemon would have (see [`refs`](crate::run::refs)), and
+//! what becomes of the task, see [`left`]. Queued tasks are left as they are, for the
+//! [`Scheduler`](crate::service::scheduler::Scheduler) to start. A [`teardown`] that ran for a task
+//! that is over is stopped too, and so is the program of a [`lead`].
 
 use std::cell::LazyCell;
 use std::path::{Path, PathBuf};
@@ -46,42 +44,35 @@ pub(crate) mod unsaid;
 /// How the reason begins that is recorded for each task that an earlier daemon left active.
 pub const REASON: &str = "daemon stopped unexpectedly";
 
-/// The active tasks of one project, and the store to record in what becomes of them.
+/// Of one project, and the store to record in what becomes of them.
 struct Orphans {
     project: ProjectName,
-    /// The Git directory of its repository.
     git_dir: PathBuf,
     store: EventStore,
     tasks: Vec<Task>,
-    /// The process groups that were started last for these tasks, and for the teardowns of others.
+    /// Those started last for these tasks, and for the teardowns of others.
     groups: Vec<Group>,
 }
 
-/// What a starting daemon found of an earlier one and has to go on with.
 #[derive(Debug, Default)]
 pub(crate) struct Recovered {
-    /// The tasks that are still Verifying. Their [checks run
-    /// again](crate::service::scheduler::Scheduler::check_again).
+    /// The tasks that are still Verifying. Their
+    /// [checks run again](crate::service::scheduler::Scheduler::check_again).
     pub(crate) to_check: Vec<(ProjectName, TaskId)>,
-    /// What the system did not say in time. The daemon [looks
-    /// again](crate::service::scheduler::Scheduler::look_again).
+    /// What the system did not say in time. The daemon
+    /// [looks again](crate::service::scheduler::Scheduler::look_again).
     pub(crate) unsaid: Unsaid,
 }
 
-/// Stops the process groups of the tasks that an earlier daemon left active
-/// in every registered project, then records what becomes of each task, as [`left`] says.
-/// The caller holds the single-instance lock, and has to go on with what this returns.
+/// Stops the process groups of the tasks that an earlier daemon left active in every registered
+/// project, then records what becomes of each task, as [`left`] says. The caller holds the
+/// single-instance lock, and has to go on with what this returns.
 ///
 /// A group is stopped only if it was started in the current boot and is [proven](groups) to be that
-/// of the step. Another one that may still run is recorded. If the system did not say in time what runs,
-/// the task stays as it is, and is [returned](Recovered::unsaid) for another look. A project
-/// whose database cannot be read is logged and skipped, so that one broken
-/// project does not keep the daemon from starting. To stop the groups takes no longer than there
-/// is `time`.
-///
-/// # Errors
-///
-/// Returns the errors of [`Registry::load`].
+/// of the step. Another one that may still run is recorded. If the system did not say in time what
+/// runs, the task stays as it is, and is [returned](Recovered::unsaid) for another look. A project
+/// whose database cannot be read is logged and skipped, so that one broken project does not keep
+/// the daemon from starting. To stop the groups takes no longer than there is `time`.
 pub(crate) async fn recover_within(stores: &Stores, time: StartTime) -> Result<Recovered, Error> {
     let boot = boot_id()
         .inspect_err(|error| {
@@ -91,7 +82,6 @@ pub(crate) async fn recover_within(stores: &Stores, time: StartTime) -> Result<R
     recover_in_boot(stores, boot.as_deref(), time).await
 }
 
-/// Like [`recover_within`], for a daemon that starts now. Returns the tasks whose checks run again.
 #[cfg(test)]
 pub(crate) async fn recover(nook: &NookDir) -> Result<Vec<(ProjectName, TaskId)>, Error> {
     let stores = Stores::new(nook.clone());
@@ -107,7 +97,7 @@ pub(crate) async fn recover_without_an_answer(nook: &NookDir) -> Recovered {
     recover_with(&stores, Some(&boot), stop).await.unwrap()
 }
 
-/// Like [`recover`], in this `boot` of the machine if it is known.
+/// `boot` is that of the machine if it is known.
 #[cfg(test)]
 async fn recover_in(
     nook: &NookDir,
@@ -118,7 +108,7 @@ async fn recover_in(
     Ok(recover_in_boot(&stores, boot, time).await?.to_check)
 }
 
-/// Like [`recover_within`], in this `boot` of the machine if it is known.
+/// `boot` is that of the machine if it is known.
 async fn recover_in_boot(
     stores: &Stores,
     boot: Option<&str>,
@@ -130,7 +120,7 @@ async fn recover_in_boot(
     recover_with(stores, boot, stop).await
 }
 
-/// Does what [`recover_within`] says, with this way to `stop` the groups.
+/// [`recover_within`], with this way to `stop` the groups.
 async fn recover_with(
     stores: &Stores,
     boot: Option<&str>,
@@ -215,15 +205,11 @@ async fn recover_with(
     Ok(Recovered { to_check, unsaid })
 }
 
-/// Records in `store` what becomes of the active task that was `found`, after what may still run of it
-/// is recorded, and returns it as it is then.
+/// Records in `store` what becomes of the active task that was `found`, after what may still run of
+/// it is recorded, and returns it as it is then.
 ///
-/// A daemon that starts has no time to ask the remote, and does not try again after an error of the store.
-/// A later caller does both, and gives the environment that it `asks_with`.
-///
-/// # Errors
-///
-/// Fails as [`Left::settle`] does.
+/// A daemon that starts has no time to ask the remote, and does not try again after an error of the
+/// store. A later caller does both, and gives the environment that it `asks_with`.
 fn settle(
     nook: &NookDir,
     found: &OpenTask,
@@ -262,7 +248,7 @@ fn settle(
     Ok(now)
 }
 
-/// Removes the files that Git needed only while the task `id` was active.
+/// Those that Git needed only while the task `id` was active.
 fn remove_git_files(nook: &NookDir, project: &ProjectName, id: TaskId) {
     // Usually gone already. A task that had none is no failure either.
     let _ = std::fs::remove_file(nook.task_index(project, id));
@@ -276,13 +262,10 @@ fn remove_git_files(nook: &NookDir, project: &ProjectName, id: TaskId) {
 ///
 /// A step that succeeded is left to the caller, because nothing went on after it.
 ///
-/// Unlike the next daemon, this asks the remote with `environment` whether a branch was only pulled.
+/// Unlike the next daemon, this asks the remote with `environment` whether a branch was only
+/// pulled.
 ///
 /// This has to be called where [`ensure_over`] can be.
-///
-/// # Errors
-///
-/// Fails if the store still does.
 pub(crate) fn record_kept_end(
     nook: &NookDir,
     project: &ProjectName,
@@ -315,17 +298,13 @@ pub(crate) fn record_kept_end(
     Ok(true)
 }
 
-/// Makes sure that nothing runs anymore of the group `started`, which is what is known of the last run
-/// of `task`. That has ended, but it may be that nobody could stop it, or that the daemon was gone
-/// before it had. Stops nothing. Every [proof](groups) counts, so what only got the ID of a group that
-/// is gone does not.
+/// Makes sure that nothing runs anymore of the group `started`, which is what is known of the last
+/// run of `task`. That has ended, but it may be that nobody could stop it, or that the daemon was
+/// gone before it had. Stops nothing. Every [proof](groups) counts, so what only got the ID of a
+/// group that is gone does not.
 ///
-/// This waits for the runtime, so it has to be called where it may block, and while nothing is locked
-/// that the runtime can wait for.
-///
-/// # Errors
-///
-/// Fails if a process of it may still run. That can be over later.
+/// This waits for the runtime, so it has to be called where it may block, and while nothing is
+/// locked that the runtime can wait for.
 pub(crate) fn ensure_over(task: &Task, started: Option<ProcessGroupStarted>) -> Result<(), Error> {
     if started.is_none() {
         return Ok(());
@@ -337,8 +316,7 @@ pub(crate) fn ensure_over(task: &Task, started: Option<ProcessGroupStarted>) -> 
     left.map_or(Ok(()), |why| Err(Error::other(why)))
 }
 
-/// Trims the logs of the last run of `task` in `logs`, its log directory, also those of its
-/// checks if they ran again.
+/// `logs` is the log directory of `task`. The logs of its checks are trimmed too if they ran again.
 fn trim_logs(logs: &Path, store: &EventStore, task: &Task) {
     task_log::trim_existing(&task_log::run_dir(logs, task.runs));
     match store.history(task.id) {
@@ -347,8 +325,8 @@ fn trim_logs(logs: &Path, store: &EventStore, task: &Task) {
     }
 }
 
-/// The active tasks of `project` in `stores`, and the process groups that may still run
-/// for its tasks: the last group started for each, unless that was in another `boot`.
+/// The active tasks of `project` in `stores`, and the process groups that may still run for its
+/// tasks: the last group started for each, unless that was in another `boot`.
 fn find_orphans(stores: &Stores, project: &Project, boot: Option<&str>) -> Result<Orphans, Error> {
     let store = stores.open(&project.name)?;
     let mut tasks = Vec::new();
@@ -384,7 +362,7 @@ fn find_orphans(stores: &Stores, project: &Project, boot: Option<&str>) -> Resul
     })
 }
 
-/// The group `started` by the `step` of `task`, unless that was in another `boot`.
+/// `None` if it was in another `boot`.
 fn group_of(
     task: &Task,
     step: Step,
@@ -395,7 +373,6 @@ fn group_of(
     Group::new((task.id, step), started.leader(), &task.worktree)
 }
 
-/// The step that the active `task` was at.
 fn step_of(task: &Task, history: &History) -> Step {
     match task.state {
         TaskState::Preparing => Step::Setup,

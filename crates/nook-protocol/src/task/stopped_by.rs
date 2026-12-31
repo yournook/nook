@@ -28,7 +28,6 @@ pub enum StoppedBy {
 }
 
 impl StoppedBy {
-    /// What `trigger` says about it. `None` if it stops no task.
     pub(crate) fn of(trigger: Trigger) -> Option<Self> {
         match trigger {
             Trigger::PreparationFailed => Some(Self::Preparation),

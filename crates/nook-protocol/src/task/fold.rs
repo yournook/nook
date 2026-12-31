@@ -302,7 +302,6 @@ impl Task {
         is_change
     }
 
-    /// Its state is not known anymore, because the event that changed it cannot be read.
     pub fn lose_state(&mut self, reason: String) {
         self.leave_check();
         self.end_without_limit();
@@ -379,14 +378,12 @@ impl Task {
         }
     }
 
-    /// It ended for another reason than the limit that is still known.
     fn end_without_limit(&mut self) {
         if let Some(stop) = &mut self.stopped_at_limit {
             stop.is_last_end = false;
         }
     }
 
-    /// The check that ran or waited does not anymore.
     fn leave_check(&mut self) {
         self.running_check = None;
         self.waiting_check = None;

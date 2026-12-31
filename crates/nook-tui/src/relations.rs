@@ -27,7 +27,6 @@ pub(crate) enum Side {
 }
 
 impl Side {
-    /// The word that marks the task, so that color is not the only difference.
     pub(crate) fn word(self) -> &'static str {
         match self {
             Self::Before => "Before",
@@ -216,7 +215,6 @@ impl App {
         true
     }
 
-    /// Opens the details of `task` over the ones that are open.
     fn open_related(&mut self, task: TaskId) {
         let number = self.next_number();
         let Some(before) = self.details.take() else {
@@ -226,7 +224,6 @@ impl App {
         self.details = Some(next.after(Some(before)));
     }
 
-    /// Goes back to the details from which the open ones were opened, or closes them.
     pub(crate) fn leave_details(&mut self) {
         let number = self.next_number();
         let open = self.details.take();

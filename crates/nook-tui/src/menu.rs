@@ -34,10 +34,8 @@ const ENDS: [KeyAction; 2] = [KeyAction::First, KeyAction::Last];
 const HALVES: [KeyAction; 2] = [KeyAction::HalfDown, KeyAction::HalfUp];
 
 pub(crate) struct Entry {
-    /// The key, as it is shown. Empty if it has none.
     pub(crate) label: String,
     pub(crate) name: String,
-    /// What choosing it presses, or `None` for keys that only move.
     pub(crate) key: Option<Press>,
 }
 
@@ -46,7 +44,6 @@ pub(crate) struct Section {
     pub(crate) entries: Vec<Entry>,
 }
 
-/// An entry with a key that cannot be changed.
 fn does(label: &str, key: impl Into<KeyEvent>, name: impl Into<String>) -> Entry {
     Entry {
         label: label.to_owned(),
@@ -109,7 +106,6 @@ fn moves_with(keys: &Keys, [first, second]: [KeyAction; 2], name: &str) -> Vec<E
         .into()
 }
 
-/// What moves the `part` of a conversation that is chosen.
 fn scrolls(keys: &Keys, part: &str) -> Vec<Entry> {
     let mut all = moves_with(keys, STEPS, &format!("Scroll the {part}"));
     all.extend(moves_with(keys, ENDS, "To its start, its end"));
@@ -117,7 +113,6 @@ fn scrolls(keys: &Keys, part: &str) -> Vec<Entry> {
     all
 }
 
-/// What can be done in the conversation with a lead.
 fn sections_of_lead(lead: &LeadTalk, keys: &Keys) -> Vec<Section> {
     let goes_on = match lead.phase {
         _ if lead.is_clearing => None,
@@ -226,7 +221,6 @@ impl App {
         all
     }
 
-    /// What can be done on the screen now.
     pub(crate) fn sections(&self) -> Vec<Section> {
         let keys = &self.keys();
         if let Some(lead) = &self.lead {
@@ -346,7 +340,6 @@ impl App {
         entries
     }
 
-    /// The keys that only move, on the screen that is shown.
     fn moves_here(&self) -> Vec<Entry> {
         let keys = &self.keys();
         if let Some(talk) = &self.talk {
@@ -384,7 +377,6 @@ impl App {
         }
     }
 
-    /// Where the user can go from here.
     fn ways(&self) -> Vec<Entry> {
         let keys = &self.keys();
         let mut all = Vec::new();
@@ -469,14 +461,12 @@ impl App {
         all
     }
 
-    /// What the entries do that can be chosen.
     fn choices(&self) -> Vec<Press> {
         let sections = self.sections();
         let entries = sections.iter().flat_map(|section| &section.entries);
         entries.filter_map(|entry| entry.key).collect()
     }
 
-    /// Opens the list with its first entry chosen.
     pub(crate) fn open_menu(&mut self) {
         self.menu = self.choices().first().copied();
     }
@@ -515,7 +505,6 @@ impl App {
         true
     }
 
-    /// Closes the list and does what one of its entries does.
     pub(crate) fn choose_entry(&mut self, press: Press) {
         self.menu = None;
         self.press(press);

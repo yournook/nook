@@ -27,9 +27,7 @@ pub(crate) struct Closed {
     /// Where the selected task was, to choose the one that takes its place if it
     /// runs again.
     at: usize,
-    /// The first task that is shown.
     scroll: usize,
-    /// How many tasks there is room for.
     room: usize,
 }
 
@@ -42,12 +40,10 @@ impl App {
         self.keep_a_closed_selection();
     }
 
-    /// The task that is chosen in the list, if it is open, or else on the board.
     pub(crate) fn chosen(&self) -> Option<TaskId> {
         self.chosen_card().map(|card| card.task)
     }
 
-    /// The same, with its project.
     pub(crate) fn chosen_card(&self) -> Option<Card> {
         match &self.closed {
             Some(closed) => closed.selected,
@@ -55,7 +51,6 @@ impl App {
         }
     }
 
-    /// Makes the choice in the list fit the tasks.
     pub(crate) fn keep_a_closed_selection(&mut self) {
         let Some(closed) = &mut self.closed else {
             return;
@@ -75,7 +70,6 @@ impl App {
         self.keep_a_closed_selection();
     }
 
-    /// Moves the choice by `steps` tasks. It stops at the ends.
     pub(crate) fn step_closed(&mut self, steps: isize) {
         if let Some(closed) = &mut self.closed {
             let last = self.spaces.closed().len().saturating_sub(1);
@@ -85,7 +79,6 @@ impl App {
         self.keep_a_closed_selection();
     }
 
-    /// Moves the choice by half of the tasks in view.
     fn half_page_closed(&mut self, down: bool) {
         let room = self.closed.as_ref().map_or(0, |closed| closed.room);
         let half = isize::try_from((room / 2).max(1)).unwrap_or(1);

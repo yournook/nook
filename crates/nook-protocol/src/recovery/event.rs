@@ -11,10 +11,7 @@ use serde::{Deserialize, Serialize};
 /// an unrelated one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProcessGroupStarted {
-    /// The ID of the process group.
     pub pgid: u32,
-    /// The ID of the boot the group was started in, as the system
-    /// tells it.
     pub boot_id: String,
     /// When the process that leads the group started, as
     /// [`LeftProcess::started`](crate::event::LeftProcess::started) says it. By the time the next
@@ -32,16 +29,12 @@ pub struct ProcessGroupStarted {
 /// The process that leads a process group, and by what the next daemon knows the group.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Leader {
-    /// The ID of the process, which is that of the group.
     pub pgid: u32,
-    /// As [`ProcessGroupStarted::leader_started`].
     pub started: Option<String>,
-    /// As [`ProcessGroupStarted::mark`].
     pub mark: Option<String>,
 }
 
 impl ProcessGroupStarted {
-    /// The group that `leader` leads, started in the boot `boot_id`.
     #[must_use]
     pub fn new(leader: Leader, boot_id: String) -> Self {
         Self {

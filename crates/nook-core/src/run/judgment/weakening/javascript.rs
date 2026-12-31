@@ -46,7 +46,7 @@ fn has_f(line: &str) -> bool {
     starts(line, &["it", "describe("])
 }
 
-/// Whether a test has a name in quotes and no rows.
+/// A test with a name in quotes and no rows.
 fn is_plain(line: &str) -> bool {
     starts(line, &["it(\"", "test(\""])
 }
@@ -70,7 +70,6 @@ fn is_assertion(line: &str) -> bool {
         || line.contains(".should(\"")
 }
 
-/// What puts `word` after the name of the function, such as `.only`.
 fn mark(word: &'static str) -> impl Fn(&str) -> String {
     move |line| {
         let indent = line.len() - line.trim_start().len();
@@ -84,7 +83,6 @@ fn mark(word: &'static str) -> impl Fn(&str) -> String {
     }
 }
 
-/// What puts `letter` before the name of the function.
 fn letter(letter: char) -> impl Fn(&str) -> String {
     move |line| {
         let call = line.trim_start();
@@ -101,7 +99,6 @@ fn only_the_name(word: &'static str) -> impl Fn(&[&str]) -> String {
     }
 }
 
-/// Takes away what a value is compared with.
 fn without_matcher(line: &str) -> String {
     let start = line.find("expect(").expect("a comparison") + "expect".len();
     let mut open = 0;

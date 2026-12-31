@@ -14,7 +14,6 @@ use vt100::{Callbacks, Screen};
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Clipboard {
-    /// Whether the user wants text to be copied.
     pub(crate) copies: bool,
     in_tmux: bool,
     waiting: Vec<u8>,
@@ -42,7 +41,6 @@ impl Clipboard {
         Some(text.lines().count())
     }
 
-    /// What has to be sent to the terminal now, if anything.
     pub(crate) fn take(&mut self) -> Option<Vec<u8>> {
         Some(std::mem::take(&mut self.waiting)).filter(|bytes| !bytes.is_empty())
     }

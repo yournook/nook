@@ -17,27 +17,19 @@ pub(crate) enum Action {
     Approve,
     Reject,
     Stop,
-    /// Change the priority of a task that has not started, and what it waits for.
     Change,
-    /// Let the agent fix what is wrong with the task or its pull request.
     Fix,
-    /// Let the agent go on in its last conversation, or retry if it cannot.
     Resume,
-    /// Run the agent again in a new conversation.
     Retry,
     /// Change what a task is asked that has not started, or add to what its next automatic retry
     /// is told.
     Prompt,
     /// Keep Nook from resuming it by itself once a usage limit is over.
     NoResume,
-    /// Bring in what the tasks that it needs have now, and run the gates again.
     Update,
     Recheck,
-    /// Push the branch and open a pull request, or push to the one that is open.
     PullRequest,
-    /// Merge the pull request on GitHub.
     Merge,
-    /// Close the pull request on GitHub without a merge.
     Close,
     Drop,
 }
@@ -80,7 +72,6 @@ impl Action {
         })
     }
 
-    /// Whether the task allows it.
     pub(crate) fn is_possible(self, overview: &Task) -> bool {
         match self {
             Self::Stop => overview.state.is_active(),
@@ -92,7 +83,6 @@ impl Action {
         }
     }
 
-    /// The actions that are shown for a task.
     pub(crate) fn offered(overview: &Task) -> Vec<Self> {
         let mut all = Self::ALL.to_vec();
         all.retain(|action| action.is_possible(overview));
@@ -110,7 +100,6 @@ impl Action {
         self == Self::Resume && self.is_possible(overview) && !Self::Retry.is_possible(overview)
     }
 
-    /// Whether it is done less often for the task, so that it has only a small button.
     pub(crate) fn is_small(self, overview: &Task) -> bool {
         matches!(
             self,
@@ -128,7 +117,6 @@ impl Action {
         Some(action)
     }
 
-    /// What has its key.
     pub(crate) fn key(self) -> KeyAction {
         match self {
             Self::Approve => KeyAction::Approve,

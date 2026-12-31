@@ -4,11 +4,11 @@
 //! until each disk that it writes to has `min_free_disk` free, see [`crate::records::hold`]. While
 //! memory is short, no task and no gate starts. What runs already goes on.
 //!
-//! Memory that Nook does not use may never come back. So nothing waits for it if nothing else of
-//! Nook works. For that, a [`Room`] counts the tasks that work, without those that wait
-//! themselves: for the turn of an exclusive gate, for the start of a stopped project, for memory,
-//! or in a conversation, whose agent can wait for its user for days. Space on a disk is waited for
-//! also if nothing else runs, because without it the task would fail for sure.
+//! Memory that nook does not use may never come back. So nothing waits for it if nothing else of
+//! nook works. For that, a [`Room`] counts the tasks that work, without those that wait themselves:
+//! for the turn of an exclusive gate, for the start of a stopped project, for memory, or in a
+//! conversation, whose agent can wait for its user for days. Space on a disk is waited for also if
+//! nothing else runs, because without it the task would fail for sure.
 //!
 //! What cannot be measured counts as enough, and the log says so once.
 
@@ -46,12 +46,11 @@ mod macos;
 #[cfg(any(target_os = "linux", test))]
 mod memory;
 
-/// How long until something that waits for room looks again. Nothing tells that there is some.
+/// Nothing tells that there is room again, so whoever waits looks again after this.
 pub(crate) const LOOK_AGAIN: Duration = Duration::from_secs(10);
 
-/// What tells how much room there is. It is called where it may block.
+/// It is called where it may block.
 pub(crate) trait Measure: fmt::Debug + Send + Sync {
-    /// The disk with the file or directory `path`.
     fn disk(&self, path: &Path) -> io::Result<Disk>;
 
     fn is_memory_short(&self) -> Result<bool, Error>;
@@ -59,13 +58,11 @@ pub(crate) trait Measure: fmt::Debug + Send + Sync {
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Disk {
-    /// The same for every path on it.
     pub(crate) id: u64,
-    /// How many bytes a normal user can still write.
+    /// Bytes that a normal user can still write.
     pub(crate) free: u64,
 }
 
-/// This machine.
 #[derive(Debug)]
 pub(crate) struct Machine {
     /// What is before the paths of the files of the system, which only Linux has.
@@ -91,7 +88,6 @@ impl Measure for Machine {
     }
 }
 
-/// How many bytes a normal user can still write.
 #[cfg(target_os = "linux")]
 fn free_of(stat: &StatVfs) -> u64 {
     stat.f_bavail.saturating_mul(stat.f_frsize)
@@ -121,7 +117,7 @@ impl Measure for Told {
     }
 }
 
-/// The room of the machine, and how much of Nook works in it. Clones share the same one.
+/// The room of the machine, and how much of nook works in it. Clones share the same one.
 ///
 /// It measures nothing, and there is always room, until [`Room::measure_with`] says how. So the
 /// tests do not depend on the machine that they run on.
@@ -134,12 +130,10 @@ struct Inner {
     /// How many tasks work. It can be below 0 if something rests that was never
     /// counted, as in a test of a gate alone.
     at_work: watch::Sender<isize>,
-    /// What the log has said that it cannot be measured.
     logged: Mutex<BTreeSet<String>>,
 }
 
-/// Counts for the tasks that work, or against them while one rests, until it is
-/// dropped.
+/// Counts for the tasks that work, or against them while one rests, until it is dropped.
 #[derive(Debug)]
 pub(crate) struct Work {
     room: Room,
@@ -171,12 +165,11 @@ impl Drop for Work {
 }
 
 impl Room {
-    /// Measures with `measure` from now on. Only the first call counts.
+    /// Only the first call counts.
     pub(crate) fn measure_with(&self, measure: impl Measure + 'static) {
         let _ = self.0.measure.set(Box::new(measure));
     }
 
-    /// Counts a task that works.
     pub(crate) fn work(&self) -> Work {
         self.count(1)
     }
@@ -196,7 +189,7 @@ impl Room {
         *self.0.at_work.borrow() > 0
     }
 
-    /// Whether memory is short. It must be called where it may block.
+    /// It must be called where it may block.
     pub(crate) fn is_memory_short(&self) -> bool {
         let Some(measure) = self.0.measure.get() else {
             return false;
@@ -207,8 +200,8 @@ impl Room {
         })
     }
 
-    /// The disks that a task of `project` writes to and that have less than `min` bytes free, each
-    /// once.
+    /// Each disk once, of those that a task of `project` writes to and that have less than `min`
+    /// bytes free.
     pub(crate) fn short_disks(
         &self,
         nook: &NookDir,
@@ -271,7 +264,6 @@ impl Room {
     }
 }
 
-/// `path` as a person writes it, with `~` for their home.
 fn in_home(path: &Path, home: Option<&Path>) -> String {
     let within = home.and_then(|home| path.strip_prefix(home).ok());
     within.map_or_else(
@@ -280,16 +272,12 @@ fn in_home(path: &Path, home: Option<&Path>) -> String {
     )
 }
 
-/// Waits while memory is short and something else of Nook works. `tell` is called once if so, and
+/// Waits while memory is short and something else of nook works. `tell` is called once if so, and
 /// `step` is what starts then.
 ///
 /// An exclusive gate gives back its `turn` meanwhile. One that runs before an agent ends does not
 /// wait for memory, and the agent would lose its time while it waits for a gate that does. Returns
 /// whether it gave the turn back, so that it has to wait for one again.
-///
-/// # Errors
-///
-/// Fails if `cancel` completes or the daemon stops meanwhile, and as `tell` does.
 pub(crate) async fn wait_for_memory(
     supervisor: &Supervisor,
     step: impl Fn() -> String,

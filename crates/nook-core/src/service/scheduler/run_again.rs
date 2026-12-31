@@ -25,7 +25,6 @@ use crate::run::recheck;
 use crate::run::recovery::ensure_over;
 use crate::run::worktree::has_worktree;
 
-/// Another run of a task that has ended.
 pub(super) struct Again {
     pub(super) reason: String,
     pub(super) runs: Runs,
@@ -34,7 +33,6 @@ pub(super) struct Again {
 /// Whether an agent goes on in the conversation that it had.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum GoesOn {
-    /// It starts a new one.
     No,
     /// It starts a new one, because the one that it had is gone, and gets everything that the
     /// user asked for.
@@ -66,7 +64,6 @@ pub(super) enum Runs {
 }
 
 impl Runs {
-    /// What was asked of the agent, or `None` if only gates run.
     fn agent(&self) -> Option<&Retry> {
         match self {
             Self::Agent(retry, ..) | Self::Conversation(retry) => Some(retry),

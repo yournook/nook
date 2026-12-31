@@ -1,10 +1,10 @@
 //! Looking at the branch of a task right before its agent starts.
 //!
-//! A person can commit while the task waits for its slot, is prepared, or waits for an account. What
-//! a person started goes on with that. What Nook began by itself does not: the task goes back to
-//! where it was, and what Nook had planned for it is planned again once the commits are gone. But an
-//! agent that is to solve a conflict before the gates goes on: its run has made changes by then, and to
-//! go back would hide them.
+//! A person can commit while the task waits for its slot, is prepared, or waits for an account.
+//! What a person started goes on with that. What nook began by itself does not: the task goes back
+//! to where it was, and what nook had planned for it is planned again once the commits are gone.
+//! But an agent that is to solve a conflict before the gates goes on: its run has made changes by
+//! then, and to go back would hide them.
 
 use std::path::Path;
 
@@ -21,10 +21,7 @@ use crate::system::error::describe;
 /// Records what the branch of the task `id`, whose agent starts next, has besides the recorded
 /// commit, because nobody could tell later whose that is. `base` is the base branch of the project.
 ///
-/// # Errors
-///
-/// Fails if the agent may not start: Nook began the run by itself, and the branch has commits from
-/// after the last agent, or Git cannot tell. The task is then where it was before the run.
+/// If this fails, the task is where it was before the run.
 pub(crate) async fn ensure_may_start(
     store: &mut EventStore,
     repo: &Path,
@@ -65,7 +62,7 @@ pub(crate) async fn ensure_may_start(
     }
 }
 
-/// Why Nook may not start the agent of a task by itself after it `looked` at the branch.
+/// Why nook may not start the agent of a task by itself after it `looked` at the branch.
 pub(crate) fn why_not(looked: Result<Option<&ByHand>, &Error>) -> Option<String> {
     match looked {
         Ok(found) => {
@@ -82,7 +79,7 @@ pub(crate) fn why_not(looked: Result<Option<&ByHand>, &Error>) -> Option<String>
     }
 }
 
-/// Brings `task`, which Nook has begun to run again by itself, back to where `stop` had put it,
+/// Brings `task`, which nook has begun to run again by itself, back to where `stop` had put it,
 /// because of `why`. Its agent has not started. Fails if the user has stopped it meanwhile.
 pub(crate) fn give_back(
     store: &mut EventStore,

@@ -192,7 +192,6 @@ impl KeyAction {
         self.row().verb
     }
 
-    /// What it does, in a few words.
     #[must_use]
     pub fn label(self) -> &'static str {
         self.row().label
@@ -381,7 +380,6 @@ fn is_kept_by_macos(key: Key) -> bool {
     key.ctrl && matches!(key.code, Code::Named("up" | "down" | "left" | "right"))
 }
 
-/// The keys as the file has them.
 fn as_written(keys: &[Sequence]) -> String {
     let quoted = |keys: &Sequence| toml::Value::from(keys.to_string()).to_string();
     let all: Vec<_> = keys.iter().map(quoted).collect();

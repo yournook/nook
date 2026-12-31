@@ -5,7 +5,6 @@ use nook_protocol::event::{Signal, SignalKind, Subject};
 
 use super::found;
 
-/// A signal about `path`, which names the `line` if it is about a test.
 fn signal(kind: SignalKind, path: &str, line: Option<u32>, detail: &str) -> Signal {
     Signal {
         kind,
@@ -25,7 +24,6 @@ fn focused(path: &str, line: u32, detail: &str) -> Signal {
     signal(SignalKind::TestFocused, path, Some(line), detail)
 }
 
-/// The file `path`, which is not valid in the commit of the task.
 fn not_compared(path: &str, language: &str, line: u32) -> Signal {
     let detail = format!(
         "the tests in {path} were not compared, because in the commit of the task it is not \

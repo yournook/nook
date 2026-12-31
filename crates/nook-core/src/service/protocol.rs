@@ -45,9 +45,7 @@ fn parse_request(line: &[u8]) -> Result<Request, Box<Response>> {
 /// What to do about one line of a connection.
 #[derive(Debug)]
 pub enum Reply {
-    /// Write this response and read the next line.
     One(Response),
-    /// Write the pieces of this text and read the next line.
     Text(Text),
     /// Send what is new in the projects that the client follows from now on. The request, and those
     /// that come, say which these are.
@@ -56,7 +54,6 @@ pub enum Reply {
     Usage(Watcher),
     /// Send the projects from now on, and read no more requests.
     Projects(ProjectsWatcher),
-    /// Connect the client with this session from now on.
     Session(Attachment),
     /// Connect the client with this sign-in from now on, and cancel it when the client closes
     /// the connection.
@@ -77,7 +74,6 @@ pub enum Session {
 }
 
 impl Session {
-    /// A session for a new connection.
     #[must_use]
     pub fn new() -> Self {
         Self::default()

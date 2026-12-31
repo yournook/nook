@@ -35,13 +35,11 @@ pub(crate) fn says(overview: &Task, now: Now<'_>, keys: &Keys) -> Vec<String> {
     vec![plan, fill(keys, then)]
 }
 
-/// What is said once it is done.
 pub(crate) fn said(task: TaskId, keys: &Keys) -> String {
     let resumes = fill(keys, "<resume> resumes it.");
     format!("nook does not resume task {task} by itself. {resumes}")
 }
 
-/// Why there is nothing to keep the task from.
 pub(crate) fn why_not(task: TaskId) -> String {
     format!("nook does not plan to resume task {task} by itself.")
 }

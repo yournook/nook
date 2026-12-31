@@ -14,12 +14,6 @@ impl Scheduler {
     /// of its tasks is waiting, queued, or active, or is being pushed, or its lead works.
     /// The conversation with a lead that waits for the person ends. Returns
     /// the name of the group if that is gone too.
-    ///
-    /// # Errors
-    ///
-    /// Fails once the scheduler is closed, if there is no such project, if a task has not
-    /// ended or is being pushed, while the lead works, and if the event store
-    /// cannot be read or the registry not be written.
     pub async fn remove_project(&self, project: ProjectName) -> Result<Option<GroupName>, Error> {
         let seat = self.seat_of(&project).await?;
         self.lead_goes_on(async move |this| {

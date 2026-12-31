@@ -13,18 +13,16 @@ use crate::Error;
 use crate::run::account::event::AccountUsed;
 use crate::system::private;
 
-/// The contents.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub(super) struct File {
-    /// The account that new agents of a kind use, by the name of the kind. A kind that is not
-    /// here uses the login that its agent finds by itself.
+    /// By the name of the kind. A kind that is not here uses the login that its agent finds by
+    /// itself.
     #[serde(default)]
     chosen: BTreeMap<String, AccountId>,
     #[serde(default, rename = "account")]
     accounts: Vec<Entry>,
 }
 
-/// One account.
 #[derive(Debug, Serialize, Deserialize)]
 pub(super) struct Entry {
     pub(super) id: AccountId,
@@ -34,7 +32,7 @@ pub(super) struct Entry {
     pub(super) unfinished: Option<Unfinished>,
 }
 
-/// What is not over yet. The next daemon goes on with it.
+/// The next daemon goes on with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Unfinished {
@@ -56,7 +54,7 @@ impl From<&Entry> for AccountUsed {
 }
 
 impl File {
-    /// Reads the file at `path`. Without it, there are no accounts.
+    /// Without the file, there are no accounts.
     pub(super) fn load(path: &Path) -> Result<Self, Error> {
         match fs::read_to_string(path) {
             Ok(text) => toml::from_str(&text)
@@ -75,7 +73,7 @@ impl File {
         private::replace(path, text.as_bytes()).map_err(|error| Error::failed(what(), error))
     }
 
-    /// The accounts of `kind`, also those that are unfinished.
+    /// Also those that are unfinished.
     pub(super) fn of(&self, kind: Kind) -> impl Iterator<Item = &Entry> {
         let accounts = self.accounts.iter();
         accounts.filter(move |it| it.kind == kind)
@@ -88,13 +86,12 @@ impl File {
         accounts.find(|it| it.id == id && it.unfinished != Some(Unfinished::Deleting))
     }
 
-    /// The account `id`, unless it is unfinished.
+    /// `None` if the account is unfinished.
     pub(super) fn ready(&self, kind: Kind, id: AccountId) -> Option<&Entry> {
         let mut ready = self.of(kind).filter(|it| it.unfinished.is_none());
         ready.find(|it| it.id == id)
     }
 
-    /// Fails, with why, if nobody can use the account `id`.
     fn ensure_ready(&self, kind: Kind, id: AccountId) -> Result<(), Error> {
         if self.ready(kind, id).is_some() {
             return Ok(());
@@ -106,7 +103,6 @@ impl File {
         )))
     }
 
-    /// Those that are being added or removed.
     pub(super) fn unfinished(&self) -> impl Iterator<Item = (AccountKey, Unfinished)> {
         self.accounts.iter().filter_map(|it| {
             let (kind, id) = (it.kind, Some(it.id));
@@ -114,14 +110,14 @@ impl File {
         })
     }
 
-    /// The account that a new agent of `kind` uses, or `None` for the login that the agent finds
-    /// by itself. That also takes the place of one that is being removed.
+    /// `None` is the login that the agent finds by itself. That also takes the place of an account
+    /// that is being removed.
     pub(super) fn chosen(&self, kind: Kind) -> Result<Option<&Entry>, Error> {
         let named = self.named(kind)?;
         Ok(named.filter(|it| it.unfinished.is_none()))
     }
 
-    /// The account that the person has chosen for `kind`, also if it is unfinished.
+    /// Also if it is unfinished.
     pub(super) fn named(&self, kind: Kind) -> Result<Option<&Entry>, Error> {
         let Some(&id) = self.chosen.get(kind.name()) else {
             return Ok(None);
@@ -149,7 +145,7 @@ impl File {
         Ok(())
     }
 
-    /// Adds an account in which nobody has signed in yet.
+    /// Nobody has signed in to it yet.
     pub(super) fn add(
         &mut self,
         kind: Kind,

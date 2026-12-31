@@ -43,7 +43,6 @@ fn held_by(task: &TaskReport) -> Option<String> {
     Some(task.turn.as_ref()?.same_files_hold()?.to_string())
 }
 
-/// The priority of the task, and the one that it took over: `low, urgent for task 5`.
 fn priority(task: &TaskReport) -> String {
     let taken_over = task.turn.as_ref().and_then(|turn| turn.taken_over);
     taken_over.map_or_else(
@@ -88,7 +87,6 @@ fn open_conflict(task: &TaskReport) -> Option<&StartConflict> {
     task.turn.as_ref()?.open_conflict(&task.held_back_by)
 }
 
-/// The rows of the details about when the task starts.
 pub(super) fn facts(task: &TaskReport, now: SystemTime) -> [(&'static str, Option<String>); 2] {
     let turn = task.turn.as_ref();
     let has_priority =

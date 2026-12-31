@@ -23,10 +23,8 @@ pub const SECRET: &str = "NOOK_HOOK_SECRET";
 /// change `HOME`, so `nook hook` must not look there.
 pub const DIR: &str = "NOOK_HOOK_DIR";
 
-/// What an agent tells Nook through its hook.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Message {
-    /// The ID that the agent gives its conversation, if it says one.
     pub session: Option<String>,
     /// The file in which the agent keeps that conversation, if its adapter can read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -39,15 +37,12 @@ pub struct Message {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "said", rename_all = "snake_case")]
 pub enum Said {
-    /// The agent has started.
     Started,
-    /// It is about to do this.
     Asks {
         /// The ID that the agent gives the operation, if it says one.
         call: Option<String>,
         operation: Operation,
     },
-    /// An operation is over.
     Ended {
         /// The ID that the operation had when the agent asked.
         call: String,
@@ -55,7 +50,6 @@ pub enum Said {
     },
 }
 
-/// How an operation ended, as the agent says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OperationEnd {
@@ -110,7 +104,7 @@ impl Operation {
         kept
     }
 
-    /// What kind of operation it is, and what it is about in the words of the agent.
+    /// The kind of operation, and what it is about in the words of the agent.
     #[must_use]
     pub fn describe(&self) -> (&'static str, String) {
         match self {
@@ -142,7 +136,6 @@ pub enum Answer {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Refusal {
     pub reason: String,
-    /// What to do instead.
     pub instead: String,
 }
 
@@ -162,7 +155,6 @@ pub struct Hook {
     pub is_often_silent: bool,
 }
 
-/// How `nook hook` ends.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Told {
     pub code: u8,
@@ -177,7 +169,6 @@ pub(crate) fn hook_command(nook: &Path, adapter: &dyn Adapter) -> Result<String,
     Ok(format!("{} hook {}", shell_word(nook), adapter.name()))
 }
 
-/// The text `field` of the `input` that the agent of `adapter` gave its `tool`.
 pub(crate) fn text_of(
     input: &Value,
     field: &str,

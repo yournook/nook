@@ -25,11 +25,8 @@ pub(crate) const GITHUB: &str = "https://github.com/";
 /// Where the text of a new task comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Way {
-    /// The user writes it.
     Write,
-    /// The user chooses an issue.
     Pick,
-    /// From this issue, and the user can change it.
     Issue(Issue),
 }
 
@@ -53,13 +50,9 @@ pub(crate) struct Picker {
     pub(crate) find: Field,
     /// `None` until the user has looked at the issues.
     pub(crate) listing: Option<Listing>,
-    /// The place of the chosen issue among those that match.
     pub(crate) at: usize,
-    /// The first one that is shown.
     pub(crate) first: usize,
-    /// What the user wrote without an issue.
     pub(crate) written: Field,
-    /// What the user made of the texts of issues, by their numbers.
     pub(crate) drafts: BTreeMap<u64, Field>,
 }
 
@@ -75,7 +68,6 @@ impl Picker {
         }
     }
 
-    /// The issues that have what the user looks for, the newest first.
     pub(crate) fn matches(&self) -> Vec<&OpenIssue> {
         let Some(Listing::Listed { issues, .. }) = &self.listing else {
             return Vec::new();
@@ -85,18 +77,15 @@ impl Picker {
         found.map(|(open, _)| open).collect()
     }
 
-    /// The chosen issue.
     pub(crate) fn chosen(&self) -> Option<&Issue> {
         self.matches().get(self.at).map(|open| &open.issue)
     }
 
-    /// Moves the choice by `steps`. It stops at the ends.
     pub(crate) fn step(&mut self, steps: isize) {
         let last = self.matches().len().saturating_sub(1);
         self.at = self.at.saturating_add_signed(steps).min(last);
     }
 
-    /// Takes in what GitHub says.
     pub(crate) fn take(&mut self, issues: Result<OpenIssues, String>) {
         self.listing = Some(match issues {
             Err(error) => Listing::Failed(error),
@@ -107,13 +96,11 @@ impl Picker {
         });
     }
 
-    /// Whether there is a text that is not on the screen.
     pub(crate) fn has_text(&self) -> bool {
         !self.written.text().is_empty() || !self.drafts.is_empty()
     }
 }
 
-/// `open` without what could control a terminal, and what is searched of it.
 fn cleaned(open: OpenIssue) -> (OpenIssue, String) {
     let labels = open.labels.iter().map(|label| plain_line(label));
     let open = OpenIssue {
@@ -126,7 +113,6 @@ fn cleaned(open: OpenIssue) -> (OpenIssue, String) {
 }
 
 impl Form {
-    /// Puts the text aside and shows the issues.
     fn show_issues(&mut self) {
         let text = std::mem::replace(&mut self.text, Field::lines());
         match std::mem::replace(&mut self.way, Way::Pick) {
@@ -141,7 +127,6 @@ impl Form {
         self.row = self.rows().first().copied();
     }
 
-    /// Goes back to what the user wrote without an issue.
     fn show_written(&mut self) {
         if self.way == Way::Write {
             return;
@@ -264,7 +249,6 @@ impl App {
         url.starts_with(GITHUB).then_some((name, url))
     }
 
-    /// Opens the page of the current task in the browser, or says why there is none.
     pub(crate) fn open_page(&mut self) {
         let Some((name, url)) = self.page() else {
             self.say_that_there_is_no_page();

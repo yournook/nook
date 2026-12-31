@@ -11,7 +11,6 @@ use crate::keys::fill;
 use crate::theme::{Hue, Theme};
 use crate::ui_settings::Keys;
 
-/// What is above the field for the note.
 const WHY: &str = "Why, if you want to keep a note";
 
 pub(crate) fn is_cancelled(app: &App, task: TaskId) -> bool {

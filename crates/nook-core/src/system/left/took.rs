@@ -1,21 +1,22 @@
-//! What the log says of a question to the system that was slow, or that nobody waited for any longer.
+//! What the log says of a question to the system that was slow, or that nobody waited for any
+//! longer.
 
 use std::time::Duration;
 
 use tokio::time::Instant;
 
-/// From when on the log says how long an answer took. On a quiet machine, each takes some milliseconds.
+/// On a quiet machine, each answer takes some milliseconds.
 const SLOW: Duration = Duration::from_secs(1);
 
-/// A question that was asked. It is given up if it is dropped without an answer.
+/// It is given up if it is dropped without an answer.
 struct Question {
-    /// What the system is to say, such as `which processes run`.
+    /// Such as `which processes run`.
     what: String,
     asked: Instant,
     is_answered: bool,
 }
 
-/// What `ask` returns. The log says how long that took if it was slow or given up.
+/// The log says how long `ask` took if it was slow or given up.
 pub(super) async fn timed<T>(what: impl Into<String>, ask: impl Future<Output = T>) -> T {
     let mut question = Question {
         what: what.into(),
@@ -35,9 +36,8 @@ impl Drop for Question {
     }
 }
 
-/// What the log says of a question about `what` that `took` so long, if anything. One that was given up
-/// before it was slow says nothing about the system: its answer was not needed anymore, or it began right
-/// before the end.
+/// One that was given up before it was slow says nothing about the system: its answer was not
+/// needed anymore, or it began right before the end.
 fn said(what: &str, took: Duration, is_answered: bool) -> Option<String> {
     let seconds = took.as_secs_f64();
     (took >= SLOW).then(|| {

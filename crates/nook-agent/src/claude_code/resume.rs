@@ -26,8 +26,8 @@ const OWN: [&str; 6] = [
     "--no-session-persistence",
 ];
 
-/// The arguments for `conversation` that go before those of the `user`, and its ID, if Nook
-/// decides about it.
+/// The arguments for `conversation` that go before those of the `user`, and its ID, if nook decides
+/// about it.
 pub(super) fn arguments(
     conversation: Conversation<'_>,
     user: &[String],
@@ -57,7 +57,6 @@ fn check(args: &[String], _: Option<&Sandbox>, session: &str) -> Result<(), Stri
     Ok(())
 }
 
-/// The first of the arguments that decides about the conversation.
 fn own_option(args: &[String]) -> Option<&str> {
     let mut options = args.iter().take_while(|arg| *arg != "--");
     options.find_map(|arg| {
@@ -73,7 +72,6 @@ fn is_short(arg: &str) -> bool {
     letters.is_some_and(|letters| letters.starts_with(['c', 'r']))
 }
 
-/// Any line of the file.
 #[derive(Debug, Deserialize)]
 struct Line {
     #[serde(rename = "type")]

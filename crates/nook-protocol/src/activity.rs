@@ -10,7 +10,6 @@ use crate::event::unix_millis;
 /// seconds without a line.
 const QUIET_AFTER: Duration = Duration::from_mins(1);
 
-/// What the agent or the gate that runs is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Activity {
     /// When it last printed something, in milliseconds since the epoch, or `None` if it

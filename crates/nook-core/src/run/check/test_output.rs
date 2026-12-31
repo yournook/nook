@@ -1,7 +1,7 @@
 //! Whether a gate that passed ran no test, from what it printed.
 //!
-//! Only the exact words of a known runner say so, and only if none in the same output ran one.
-//! In doubt, it is not said: to be wrong about every task is worse than to miss one.
+//! Only the exact words of a known runner say so, and only if none in the same output ran one. In
+//! doubt, it is not said: to be wrong about every task is worse than to miss one.
 //!
 //! It knows no words of a runner that fails by itself if it finds no test, such as nextest. Of
 //! pytest, Jest, and Vitest, it knows those of a run that skipped every test, which passes.
@@ -21,11 +21,6 @@ const RAN: [&str; 8] = [
     "passed", "pass", "passing", "failed", "failing", "measured", "xfailed", "xpassed",
 ];
 
-/// Whether the gate with this `log` ran no test.
-///
-/// # Errors
-///
-/// Fails if the log cannot be read.
 pub(super) fn ran_no_test(log: &LogFiles) -> io::Result<bool> {
     let mut output = TestOutput::default();
     for path in [&log.stdout, &log.stderr] {
@@ -37,7 +32,6 @@ pub(super) fn ran_no_test(log: &LogFiles) -> io::Result<bool> {
     Ok(output.ran_no_test())
 }
 
-/// What the lines of an output said so far.
 #[derive(Debug, Default)]
 struct TestOutput {
     /// A runner ran a test.
@@ -79,8 +73,7 @@ impl TestOutput {
     }
 }
 
-/// Whether a runner says in `line`, which has these `words`, that it ran a test, or that it ran
-/// none. `None` if it says neither.
+/// `None` if `line`, which has these `words`, says neither that a test ran nor that none did.
 fn ran_tests(line: &str, words: &[&str]) -> Option<bool> {
     let number = |word: &str| word.parse::<u64>().ok();
     match *words {

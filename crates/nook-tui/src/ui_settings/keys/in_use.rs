@@ -28,7 +28,6 @@ impl Window {
         Self::Projects,
     ];
 
-    /// What the file calls it, after `keys.`.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -79,7 +78,6 @@ impl Window {
     }
 }
 
-/// Where it is, such as "on the board".
 impl fmt::Display for Window {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.screens()[0].fmt(f)
@@ -133,7 +131,6 @@ impl From<KeyAction> for KeyName {
     }
 }
 
-/// As the file has it.
 impl fmt::Display for KeyName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "keys.{}.{}", self.window.name(), self.action.verb())
@@ -346,7 +343,6 @@ pub struct Keys {
     here: Window,
 }
 
-/// Those of the board.
 impl Default for Keys {
     fn default() -> Self {
         Found::default().settle(|at| at)
@@ -363,7 +359,6 @@ impl Keys {
         }
     }
 
-    /// The window whose keys [`Self::of`] says.
     #[must_use]
     pub fn window(&self) -> Window {
         self.here

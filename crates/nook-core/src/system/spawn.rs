@@ -1,13 +1,12 @@
 //! Starting processes one at a time, so that none inherits a pipe of another.
 //!
-//! macOS cannot create a pipe that is close-on-exec from the beginning. The
-//! standard library sets the flag right after, and `pty-process` does the same
-//! for a terminal. A process that another thread starts in between inherits the
-//! pipe and keeps it open. Whoever reads the pipe to its end then waits for that
-//! process as well, which can be an agent that runs for hours.
+//! macOS cannot create a pipe that is close-on-exec from the beginning. The standard library sets
+//! the flag right after, and `pty-process` does the same for a terminal. A process that another
+//! thread starts in between inherits the pipe and keeps it open. Whoever reads the pipe to its end
+//! then waits for that process as well, which can be an agent that runs for hours.
 //!
-//! Clippy refuses every other way to start a process in this crate, see
-//! `clippy.toml`. One that starts outside the lock could inherit any pipe.
+//! Clippy refuses every other way to start a process in this crate, see `clippy.toml`. One that
+//! starts outside the lock could inherit any pipe.
 
 use std::cell::Cell;
 use std::io::{self, PipeReader, PipeWriter};
@@ -45,8 +44,8 @@ thread_local! {
     static QUICK: Cell<u32> = const { Cell::new(0) };
 }
 
-/// The guard of a lock that everybody needs, so nobody may wait for a program while they hold it.
-/// A thread that starts one then panics, unless this is a release.
+/// The guard of a lock that everybody needs, so nobody may wait for a program while they hold it. A
+/// thread that starts one then panics, unless this is a release.
 pub(crate) struct Quick<G>(G);
 
 impl<G> Quick<G> {
@@ -85,7 +84,6 @@ fn starting() -> impl Sized {
     alone()
 }
 
-/// Starts `command`.
 #[expect(clippy::disallowed_methods, reason = "it holds the lock")]
 pub(crate) fn spawn(command: &mut tokio::process::Command) -> io::Result<tokio::process::Child> {
     let _starting = starting();
@@ -101,13 +99,12 @@ pub(crate) fn spawn_blocking(
     command.spawn()
 }
 
-/// Runs `command` without input until it ends, and returns what it printed.
+/// Without input.
 #[cfg(any(test, target_os = "macos"))]
 pub(crate) fn output(command: &mut std::process::Command) -> io::Result<Output> {
     output_with(command, Stdio::null())
 }
 
-/// Runs `command` with `input` until it ends, and returns what it printed.
 pub(crate) fn output_with(command: &mut std::process::Command, input: Stdio) -> io::Result<Output> {
     command
         .stdin(input)
@@ -116,13 +113,13 @@ pub(crate) fn output_with(command: &mut std::process::Command, input: Stdio) -> 
     spawn_blocking(command)?.wait_with_output()
 }
 
-/// Opens a pipe, neither end of which another process inherits by itself.
+/// Neither end is inherited by another process by itself.
 pub(crate) fn pipe() -> io::Result<(PipeReader, PipeWriter)> {
     let _starting = starting();
     io::pipe()
 }
 
-/// Opens a terminal of `size`: the end that Nook reads, and the one for a process.
+/// Returns the end that nook reads, and the one for a process.
 pub(crate) fn open_terminal(size: TerminalSize) -> io::Result<(Pty, Pts)> {
     let _starting = starting();
     let (pty, pts) = pty_process::open().map_err(as_io)?;
@@ -134,9 +131,8 @@ pub(crate) fn size_of(size: TerminalSize) -> pty_process::Size {
     pty_process::Size::new(size.rows.get(), size.cols.get())
 }
 
-/// Starts `command` as the leader of a new process group without input. With a `terminal`,
-/// it leads a new session as well, and the terminal is its standard input, output, and
-/// error.
+/// Starts `command` as the leader of a new process group without input. With a `terminal`, it leads
+/// a new session as well, and the terminal is its standard input, output, and error.
 ///
 /// It and everything that it starts inherit the write end of the pipe that is returned. On macOS,
 /// that has the name `pipe` until it is open. No other process may use the name.
@@ -168,7 +164,7 @@ fn trace_pipe(_name: &Path) -> io::Result<(PipeReader, PipeWriter)> {
     io::pipe()
 }
 
-/// Does what [`spawn_leader`] says, for a caller that holds the lock.
+/// [`spawn_leader`] for a caller that holds the lock.
 fn start_leader(
     mut command: tokio::process::Command,
     terminal: Option<Pts>,

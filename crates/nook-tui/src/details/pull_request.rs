@@ -57,16 +57,13 @@ pub(super) fn pull_request(results: &Results, open: &PullRequest) -> Section {
     section(&heading, Tone::Busy, vec![item])
 }
 
-/// What is known about the pull request of a task, for its text.
 pub(crate) struct KnownPullRequest<'a> {
     pub(crate) open: &'a PullRequest,
-    /// What GitHub said last, if it was asked.
     pub(crate) status: Option<&'a PullRequestStatus>,
     pub(crate) problems: Vec<Problem<'a>>,
     pub(crate) readiness: Readiness<'a>,
     /// What the user has to know about commits that Nook did not push.
     pub(crate) other_commits: Option<&'static str>,
-    /// The issue that it closes.
     pub(crate) issue: Option<&'a Issue>,
     pub(crate) branch: &'a str,
     /// How many commits the task has, or 0 if that is not known.
@@ -183,7 +180,6 @@ fn review_lines(
     lines
 }
 
-/// A check with its mark.
 fn check_text(check: &PullRequestCheck) -> String {
     let name = one_line(&check.name);
     match check.outcome {

@@ -7,15 +7,12 @@ use crate::task::{Task, TaskState};
 
 pub mod event;
 
-/// What the branch of a task has besides the commit that Nook recorded last.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ByHand {
-    /// The commit of the branch.
     pub commit: String,
     /// The commits that Nook did not record and that the base branch does not have, the oldest
     /// first. A merge is one commit. Only the newest are named if there are very many.
     pub commits: Vec<NewCommit>,
-    /// How many there are.
     pub count: usize,
     /// Whether the branch also has commits of the base branch that came without a merge commit, for
     /// example with a rebase.
@@ -38,7 +35,6 @@ pub struct CommitLine {
     pub subject: String,
 }
 
-/// A commit that Nook did not record.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewCommit {
     #[serde(flatten)]
@@ -46,7 +42,6 @@ pub struct NewCommit {
     pub by: CommitBy,
 }
 
-/// Who made a commit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CommitBy {
@@ -72,7 +67,6 @@ pub struct WorktreeNow {
 }
 
 impl CommitLine {
-    /// Such as `1f3c5a7 Correct the name (Ada)`.
     #[must_use]
     pub fn describe(&self) -> String {
         let hash = self.hash.get(..7).unwrap_or(&self.hash);
@@ -81,7 +75,6 @@ impl CommitLine {
 }
 
 impl CommitBy {
-    /// Who that is, for a person.
     #[must_use]
     pub fn describe(self) -> &'static str {
         match self {
@@ -93,7 +86,6 @@ impl CommitBy {
 }
 
 impl ByHand {
-    /// What there is, such as `2 commits by you`.
     #[must_use]
     pub fn describe(&self) -> String {
         let plural = if self.count == 1 { "" } else { "s" };
@@ -164,13 +156,11 @@ impl ByHand {
 }
 
 impl WorktreeNow {
-    /// Whether there is nothing to say.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
     }
 
-    /// The files that are not committed, on one line.
     #[must_use]
     pub fn describe_uncommitted(&self) -> Option<String> {
         let mut files = self.uncommitted.clone();

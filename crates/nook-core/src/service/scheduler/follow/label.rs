@@ -38,11 +38,6 @@ impl Scheduler {
     /// Reads the issues with the label of `project` now, also if its settings do not turn
     /// that on, and does with its tasks what follows from it. Returns how far the issues
     /// are read, and the tasks that were made or changed.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, if its settings cannot be read, and if the event
-    /// store fails. Why GitHub could not be asked is in the [`IssueSync`].
     pub async fn sync_issues(&self, project: ProjectName) -> Result<(IssueSync, Vec<Task>), Error> {
         self.blocking(move |this| {
             let (registered, loaded) = load_project(&this.0.nook, &project)?;

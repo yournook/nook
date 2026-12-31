@@ -35,7 +35,6 @@ pub(super) fn alone<T>(path: &Path, f: impl FnOnce() -> T) -> T {
     f()
 }
 
-/// A connection that is closed only while this process opens no other one to the same database.
 #[derive(Debug)]
 pub(super) struct SharedConnection {
     /// There until it is dropped.

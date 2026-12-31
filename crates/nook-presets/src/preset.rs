@@ -36,23 +36,18 @@ static NONE: Preset = Preset {
     parallel: |_| Parallel::Safe,
 };
 
-/// A kind of project, and what its `nook.toml` has.
 #[derive(Debug)]
 pub struct Preset {
     /// The name for `nook init --preset`.
     pub name: &'static str,
-    /// What people call it.
     pub title: &'static str,
     /// A project is of this kind if its top directory has one of these files.
     pub found_by: &'static [&'static str],
-    /// What prepares a new worktree, in order.
     pub setup: &'static [Setup],
     /// What prepares a new worktree after the `setup` of every kind, so that it can use what
     /// those installed.
     pub prepare: &'static [Setup],
-    /// What deletes the things of a task outside its worktree before that is removed, in order.
     pub teardown: &'static [Setup],
-    /// The directories with output that the gates and the agent make again when they run.
     pub reclaim: &'static [&'static str],
     /// The directories that only the `setup` makes again. The file has them only if one of
     /// those applies.
@@ -65,7 +60,6 @@ pub struct Preset {
     /// Whether the tests of the project with this top directory need a server on this machine,
     /// such as a database.
     pub localhost: fn(&Path) -> bool,
-    /// The gates that fail a task, in order.
     pub gates: &'static [Gate],
     /// Other gates that a project can choose in place of its own, as TOML. The file has them as
     /// a comment.
@@ -77,9 +71,7 @@ pub struct Preset {
     /// only adds some does not. Where Nook compares the tests itself, only the files that they
     /// read, or none.
     pub tests: &'static [&'static str],
-    /// The files that only people should change.
     pub protect: &'static [Rule],
-    /// The files whose change is a high risk.
     pub risk: &'static [Rule],
     /// Files that a task needs and that Git often does not have. The `nook.toml` names those
     /// that exist and that Git does not track, because a missing one stops every task.
@@ -92,19 +84,15 @@ pub struct Preset {
 /// use one database.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Parallel {
-    /// They do not.
     Safe,
     /// They do not if they have the variables `env`, whose values differ between tasks. The
     /// file has `why` as a comment.
     With {
-        /// The names and the values, for `[env]`.
         env: &'static [(&'static str, &'static str)],
-        /// Why, in one or more lines.
         why: &'static str,
     },
     /// They do, so only one runs at a time. The file has `why` as a comment.
     OneAtATime {
-        /// Why, in one or more lines.
         why: &'static str,
     },
 }
@@ -112,20 +100,15 @@ pub enum Parallel {
 /// A command that prepares a worktree, or that runs before it is removed.
 #[derive(Debug)]
 pub struct Setup {
-    /// The shell command.
     pub command: &'static str,
     /// Whether the project with this top directory has what the command needs.
     pub applies: fn(&Path) -> bool,
 }
 
-/// Variables for `[env]`.
 #[derive(Debug)]
 pub struct Env {
-    /// The names and the values.
     pub env: &'static [(&'static str, &'static str)],
-    /// Why, in one or more lines.
     pub why: &'static str,
-    /// Whether the project with this top directory needs them.
     pub applies: fn(&Path) -> bool,
 }
 
@@ -135,7 +118,6 @@ pub struct Write {
     /// Their paths, which start with `~/`. People with different systems share the file, so it
     /// has the paths of macOS and those of Linux.
     pub dirs: &'static [&'static str],
-    /// Whether the project with this top directory uses the program.
     pub applies: fn(&Path) -> bool,
 }
 
@@ -144,9 +126,7 @@ pub struct Write {
 pub struct Gate {
     /// The name. If two kinds in one file use it, each gets the name of its kind in front.
     pub name: &'static str,
-    /// The shell command.
     pub command: &'static str,
-    /// How long it may take, as in `nook.toml`.
     pub timeout: &'static str,
     /// How the commands start that the agent may run, so that it can check its work and fix
     /// what the gate finds.
@@ -158,9 +138,7 @@ pub struct Gate {
 /// Files that a person should look at when they change.
 #[derive(Debug)]
 pub struct Rule {
-    /// The patterns of the files.
     pub paths: &'static [&'static str],
-    /// Why.
     pub reason: &'static str,
 }
 
@@ -178,18 +156,12 @@ impl Preset {
         PRESETS.iter().copied().chain([&NONE])
     }
 
-    /// The names of all kinds, for the user to choose from.
     #[must_use]
     pub fn names() -> String {
         let names: Vec<_> = Self::all().map(|preset| preset.name).collect();
         names.join(", ")
     }
 
-    /// The kind called `name`.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is none. The error lists those that there are.
     pub fn named(name: &str) -> Result<&'static Self, UnknownPreset> {
         Self::all()
             .find(|preset| preset.name == name)

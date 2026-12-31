@@ -61,7 +61,6 @@ pub(crate) struct Told {
     pub(crate) machine: Machine,
 }
 
-/// Items with a heading.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Section {
@@ -72,7 +71,6 @@ pub(crate) struct Section {
     is_seldom: bool,
 }
 
-/// Which part of the details the keys move in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Pane {
     List,
@@ -82,22 +80,17 @@ pub(crate) enum Pane {
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Details {
-    /// The project of the task.
     pub(crate) project: ProjectKey,
     pub(crate) task: TaskId,
     pub(crate) reading: Reading,
-    /// All of them. Those that are seldom needed come last.
     pub(crate) sections: Vec<Section>,
-    /// What stands for those that are seldom needed, while they are not shown.
     more: Option<Section>,
-    /// Whether the user opened that.
     shows_more: bool,
     /// What the user chose. Until then, the first thing to look at is chosen,
     /// which can be another one when the task goes on.
     chosen: Option<ItemId>,
     pub(crate) pane: Pane,
     text: Option<Text>,
-    /// The first row of the list that is shown.
     pub(crate) scroll: usize,
     /// What was looked for in the text, in the form that [`fold`] gives.
     pub(crate) search: Option<String>,
@@ -156,7 +149,6 @@ impl Details {
         }
     }
 
-    /// Takes in what is known besides the results.
     pub(crate) fn tell(&mut self, told: Told) {
         if self.told != told {
             self.told = told;
@@ -251,7 +243,6 @@ impl Details {
         self.shown().flat_map(|section| &section.items)
     }
 
-    /// The place of the chosen item among all of them.
     pub(crate) fn at(&self) -> Option<usize> {
         self.chosen
             .as_ref()
@@ -298,14 +289,12 @@ impl Details {
         found.or_else(|| (!self.sections.is_empty()).then_some(0))
     }
 
-    /// Chooses the item at `at`, or the last one.
     pub(crate) fn choose(&mut self, at: usize) {
         let last = self.items().count().saturating_sub(1);
         let chosen = self.items().nth(at.min(last)).map(|item| item.id.clone());
         self.chosen = chosen;
     }
 
-    /// Chooses what was asked, also before it was read.
     pub(crate) fn choose_asked(&mut self) {
         self.chosen = Some(ItemId::Asked);
     }
@@ -314,7 +303,6 @@ impl Details {
         self.current().is_some_and(|item| item.id == ItemId::Asked)
     }
 
-    /// Whether something else than what was asked is chosen.
     pub(crate) fn shows_another(&self) -> bool {
         self.current().is_some_and(|item| item.id != ItemId::Asked)
     }

@@ -15,10 +15,6 @@ const SYSTEM: &str = "/usr/bin:/bin";
 ///
 /// On a Mac, `/usr/bin/git` only looks for the Git of the developer tools and starts that, which
 /// takes three times as long as Git itself. So the directory of that Git comes first there.
-///
-/// # Panics
-///
-/// Panics if what an earlier test found cannot be read.
 #[track_caller]
 pub fn system_path() -> &'static str {
     static PATH: OnceLock<String> = OnceLock::new();

@@ -1,17 +1,16 @@
 //! Which of the recorded starts the branch of a task has, and which commits of the earlier tasks
 //! belong to that one.
 //!
-//! Several starts can be recorded: one for each run that was about to make the branch, and one
-//! for each update, whether the branch got it or not. There is one rule for all of them. The
-//! [`newest`] start that the branch has counts, with exactly the tasks that were recorded with
-//! it. History decides what is newer, and never the order in which the starts were recorded,
-//! unless neither of two has the other.
+//! Several starts can be recorded: one for each run that was about to make the branch, and one for
+//! each update, whether the branch got it or not. There is one rule for all of them. The [`newest`]
+//! start that the branch has counts, with exactly the tasks that were recorded with it. History
+//! decides what is newer, and never the order in which the starts were recorded, unless neither of
+//! two has the other.
 //!
-//! An agent can also merge a newer commit of an earlier task by itself. That is the start then,
-//! but only if it has everything that the start had. Otherwise no commit has both, and the start
-//! stays. Each task is at the newest of its commits whose changes the start has. So a task whose
-//! newer commit the branch has and the start does not is still behind, and an update corrects
-//! that.
+//! An agent can also merge a newer commit of an earlier task by itself. That is the start then, but
+//! only if it has everything that the start had. Otherwise no commit has both, and the start stays.
+//! Each task is at the newest of its commits whose changes the start has. So a task whose newer
+//! commit the branch has and the start does not is still behind, and an update corrects that.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -37,9 +36,9 @@ pub(crate) fn taken_since(
 ) -> Result<Option<BuiltOn>, Error> {
     let recorded = task.built_on(start);
     if recorded.of.is_empty() && history.offered.is_empty() {
-        // Whatever the branch has, there is only one start, and no task whose commit could be newer.
-        // But nothing else looks at each commit since the start, and one that is missing or damaged
-        // must not pass.
+        // Whatever the branch has, there is only one start, and no task whose commit could be
+        // newer. But nothing else looks at each commit since the start, and one that is missing or
+        // damaged must not pass.
         if git.git(["cat-file", "-e", start]).succeeds()? {
             // `merge-base` says nothing about it before Git 2.45.
             let since = format!("{start}..HEAD");
@@ -78,8 +77,8 @@ pub(crate) fn taken_since(
     Ok(Some(found).filter(|found| *found != recorded))
 }
 
-/// The commit of a task that `start` has: the one that was `taken` with the start `before`, or
-/// the one that the task has `now`, if that is newer.
+/// The one that was `taken` with the start `before`, or the one that the task has `now`, if that is
+/// newer.
 fn commit_in(
     repo: &Path,
     start: &str,
@@ -140,10 +139,6 @@ pub(super) fn keeps_changes_of(
 
 /// The place in `commits` of the newest one that one of `heads` has: none of the others that they
 /// have was made on top of it. If that is so for several, it is the last of those.
-///
-/// # Errors
-///
-/// Fails if git fails.
 pub(crate) fn newest(
     repo: &Path,
     commits: &[&str],
@@ -166,7 +161,6 @@ pub(crate) fn newest(
     Ok(commits.iter().rposition(|commit| newest.contains(commit)))
 }
 
-/// Whether one of `heads` has `commit`.
 fn is_in(repo: &Path, commit: &str, heads: &[&str]) -> Result<bool, Error> {
     // Git removes a merge that no branch has, such as that of an update long ago.
     if !has_commit(repo, commit)? {

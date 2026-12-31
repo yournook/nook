@@ -28,11 +28,6 @@ impl Scheduler {
     /// the project, and cancels a queued one. One that is queued for a retry is
     /// cancelled and loses its worktree too. No queued task of the project starts
     /// until this is over.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, if the task is being pushed, and as
-    /// [`config::load`](crate::records::config::load) and [`worktree::clean`] do.
     pub async fn clean(&self, project: ProjectName, id: TaskId) -> Result<Ended<Outcome>, Error> {
         self.blocking(move |this| {
             let cleaned = this.clean_now(&project, id);
@@ -109,14 +104,6 @@ impl Scheduler {
     /// why. Its worktree is removed, and its branch and logs are kept. What is not
     /// committed in the worktree is committed to the branch first, except for
     /// ignored files. No queued task of the project starts until this is over.
-    ///
-    /// # Errors
-    ///
-    /// Fails once the scheduler is closed, if there is no such project or task, if the
-    /// task is being pushed, if it is active or closed, if a file that nook copied into
-    /// the worktree was edited, if the worktree is not one of the repository or is on
-    /// another branch, if the changes cannot be committed, and as
-    /// [`config::load`](crate::records::config::load) and the event store do.
     pub async fn drop_task(
         &self,
         project: ProjectName,

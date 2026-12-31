@@ -5,7 +5,7 @@
 //! handles the signal exits with a code like any other. In an automatic retry, that result would
 //! end the task for good: a gate that fails twice in a row, or in the last retry, is for a person.
 //!
-//! So Nook waits a [`MOMENT`] before it records that a gate of an automatic retry failed. If the
+//! So nook waits a [`MOMENT`] before it records that a gate of an automatic retry failed. If the
 //! daemon begins to stop by then, the gate was stopped with it, and the next daemon runs it again.
 //! A person who stops the task meanwhile ends the wait.
 
@@ -22,9 +22,9 @@ use crate::system::supervisor::Supervisor;
 /// is busy, and the few automatic retries that fail can wait.
 pub(crate) const MOMENT: Duration = Duration::from_secs(5);
 
-/// Whether the run of the task `id` is an automatic retry that was stopped with the daemon, although
-/// one of its gates just failed. If so, that is kept before anything else is: the scheduler does it
-/// for one project after the other, and may not have come to this one.
+/// Whether the run of the task `id` is an automatic retry that was stopped with the daemon,
+/// although one of its gates just failed. If so, that is kept before anything else is: the
+/// scheduler does it for one project after the other, and may not have come to this one.
 ///
 /// This waits until that is known, or until somebody stops the task, which completes `cancel`.
 pub(super) async fn stopped_too(

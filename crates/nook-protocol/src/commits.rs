@@ -21,8 +21,6 @@ pub fn name_in_header(names: &[u8]) -> &[u8] {
 /// A commit on the branch of a task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskCommit {
-    /// The full hash.
     pub hash: String,
-    /// The whole message.
     pub message: String,
 }

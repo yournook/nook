@@ -41,7 +41,6 @@ impl Task {
         }
     }
 
-    /// Whether the agent of the task runs and talks to a person.
     #[must_use]
     pub fn is_talking(&self) -> bool {
         self.interactive && self.state == TaskState::Running

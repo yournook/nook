@@ -26,16 +26,13 @@ pub(super) const HOOK: Hook = Hook {
 /// it through the login shell of the user, which can take a part of that.
 const TIMEOUT: u64 = 10;
 
-/// The file with the lines that make Codex trust the hooks.
 const TRUST_FILE: &str = "trust.toml";
 
 /// What Codex takes for the file of the hooks that are in its arguments.
 const SOURCE: &str = "/<session-flags>/config.toml";
 
-/// The hook of Nook for one event.
 struct EventHook {
     name: &'static str,
-    /// What the trust calls the event.
     key: &'static str,
     command: String,
     timeout: u64,
@@ -98,8 +95,7 @@ pub(super) fn args(context: &StartContext<'_>) -> Result<Vec<String>, String> {
     Ok(hooks.collect())
 }
 
-/// The file with the lines that make Codex trust the hooks, and a sentence for the user about
-/// it. `home` is the directory with their configuration.
+/// The file with the lines that make Codex trust the hooks, and a sentence for the user about it.
 pub(super) fn trust(
     context: &StartContext<'_>,
     home: &Path,
@@ -145,7 +141,6 @@ fn trusted_hash(event: &EventHook) -> String {
     format!("sha256:{:x}", Sha256::digest(form))
 }
 
-/// What Codex sends to a hook, as far as Nook needs it.
 #[derive(Debug, Deserialize)]
 struct Input {
     session_id: Option<String>,
@@ -214,7 +209,6 @@ fn operation(call: Call) -> Result<Operation, String> {
     })
 }
 
-/// What stands in front of a path in a patch.
 const PATHS: [&str; 4] = [
     "*** Add File:",
     "*** Update File:",

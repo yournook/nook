@@ -12,11 +12,10 @@ use crate::system::error::describe;
 /// Lets Git take a submodule from a directory.
 pub(crate) const ALLOW_FILES: [&str; 2] = ["-c", "protocol.file.allow=always"];
 
-/// The submodule of the repository and the one in it.
 pub(crate) const SUBMODULES: [&str; 2] = ["sub", "sub/inner"];
 
-/// A repository with the submodule `sub`, which has the submodule `inner`. Both are filled
-/// in, and the settings of both name a program that leaves a trace.
+/// A repository with the submodule `sub`, which has the submodule `inner`. Both are filled in, and
+/// the settings of both name a program that leaves a trace.
 pub(crate) struct Fixture {
     pub(crate) home: TempHome,
     pub(crate) repo: TestRepo,
@@ -72,8 +71,8 @@ impl Fixture {
         program.to_str().unwrap().to_owned()
     }
 
-    /// Lets Git fetch what is missing in the repository in `dir`, with a program that leaves
-    /// a trace. It never reads its input, or Git and it would wait for each other.
+    /// Lets Git fetch what is missing in the repository in `dir`, with a program that leaves a
+    /// trace. It never reads its input, or Git and it would wait for each other.
     pub(crate) fn fetch_what_is_missing(&self, dir: &str) {
         let program = self.program("upload-pack", "exit 1");
         let url = self.home.path().join("outer");
@@ -119,7 +118,6 @@ impl Fixture {
         describe(&self.git().uncommitted().unwrap_err())
     }
 
-    /// Makes a commit with no other files in `submodule`, and returns it.
     pub(crate) fn commit_in(&self, submodule: &str) -> String {
         let identity = ["-c", "user.name=a", "-c", "user.email=a@example.com"];
         let commit = ["commit", "--quiet", "--allow-empty", "-m", "another one"];
@@ -127,7 +125,7 @@ impl Fixture {
         self.in_dir(submodule, &["rev-parse", "HEAD"])
     }
 
-    /// Commits everything as after an agent.
+    /// As after an agent.
     pub(crate) fn commit(&self) {
         let git = self.git();
         git.read("HEAD").unwrap();
@@ -137,7 +135,7 @@ impl Fixture {
         git.publish_index().unwrap();
     }
 
-    /// The mode and the object that the last commit has at `path`, or nothing.
+    /// Empty if there is nothing.
     pub(crate) fn committed(&self, path: &str) -> String {
         let format = "--format=%(objectmode) %(objectname)";
         self.repo

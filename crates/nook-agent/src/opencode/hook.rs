@@ -57,7 +57,6 @@ fn read(input: &[u8]) -> Result<Message, String> {
     })
 }
 
-/// The operation that `call` is about, in the common form.
 fn operation(call: Call) -> Result<Operation, String> {
     let tool = call.tool;
     let field = |name: &str| text_of(&call.input, name, &OpenCode, &tool);

@@ -10,7 +10,6 @@ use crate::motion::Mark;
 use crate::reader::{Results, Source};
 use crate::text::sentence;
 
-/// The gates of one run of the task, if any is known.
 pub(super) fn gates(results: &Results, run: u32) -> Option<Section> {
     let details = &results.details;
     let running = results.running_gate.as_ref();
@@ -123,7 +122,6 @@ fn gate_not_started(details: &TaskDetails, check: &UnfinishedCheck) -> Option<It
     })
 }
 
-/// The step `name`, with its run if that is a later one.
 pub(super) fn step_name(name: &str, run: u32) -> String {
     if run > 1 {
         format!("{name}  run {run}")
@@ -132,7 +130,6 @@ pub(super) fn step_name(name: &str, run: u32) -> String {
     }
 }
 
-/// The item of a step that has only a log.
 /// The name of the step in the list, where the setup and the agent are words and a gate is a name.
 pub(super) fn listed(log: &StepLog) -> String {
     let name = step_name(&log.name, log.run);

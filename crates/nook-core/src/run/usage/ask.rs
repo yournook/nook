@@ -22,18 +22,17 @@ use crate::system::paths::NookDir;
 use crate::system::spawn::spawn;
 use crate::system::supervisor::{KillOnDrop, ProcessGroup};
 
-/// How long an answer may take. It usually takes 2 to 5 seconds, but more than 40 on a
-/// busy machine. Nobody waits for it in front of the screen.
+/// How long an answer may take. It usually takes 2 to 5 seconds, but more than 40 on a busy
+/// machine. Nobody waits for it in front of the screen.
 const TIMEOUT: Duration = Duration::from_mins(2);
 
-/// How long an agent that has answered in a [`Dialog`] may take to end by itself. It may be
-/// writing something down, such as a new login, which a kill would cut off.
+/// How long an agent that has answered in a [`Dialog`] may take to end by itself. It may be writing
+/// something down, such as a new login, which a kill would cut off.
 const GOODBYE: Duration = Duration::from_secs(10);
 
-/// The most bytes that are read of each output.
+/// Of each output.
 const OUTPUT_LIMIT: u64 = 4 * 1024 * 1024;
 
-/// Asks the first agent of a kind that the user has, with one of its accounts.
 #[derive(Debug, Clone)]
 pub(crate) struct Asker {
     pub(crate) nook: NookDir,
@@ -41,8 +40,8 @@ pub(crate) struct Asker {
 }
 
 impl Asker {
-    /// Finds out the usage of `account`, and calls `begins` if there is an agent to ask. If this
-    /// is dropped, what it started is killed.
+    /// `begins` is called if there is an agent to ask. If this is dropped, what it started is
+    /// killed.
     pub(crate) async fn ask(
         &self,
         account: impl Into<AccountKey>,
@@ -76,7 +75,7 @@ impl Asker {
     }
 }
 
-/// The question for the first agent with the account `key` in any project. An account of Nook is
+/// The question for the first agent with the account `key` in any project. An account of nook is
 /// asked in a project in which nothing else decides about the login, if there is one, and there
 /// rather through the program of the kind than through a script that may choose the login itself.
 fn find(key: AccountKey, accounts: &Accounts) -> Result<Option<(Question, InUse)>, Error> {
@@ -114,7 +113,7 @@ struct Question {
 }
 
 impl Question {
-    /// The question to `program`, if agents of its `kind` can tell their usage.
+    /// `None` if agents of its `kind` cannot tell their usage.
     fn to(program: String, kind: Kind, environment: Environment) -> Option<Self> {
         Some(Self {
             title: kind.title(),
@@ -124,8 +123,7 @@ impl Question {
         })
     }
 
-    /// Runs the agent in `dir` and reads its answer, or says why there is none. No process
-    /// of it is left then.
+    /// No process of the agent is left then. The error says why there is no answer.
     async fn ask(&self, dir: &Path, limit: Duration) -> Result<Report, String> {
         let Self { title, program, .. } = self;
         let mut command = std::process::Command::new(program);
@@ -188,7 +186,6 @@ impl Question {
 /// Why nobody listens until an agent ends.
 #[derive(Debug)]
 enum Early {
-    /// It has said all that it was asked for, which is this.
     Answered(Vec<u8>),
     Failed(std::io::Error),
 }
@@ -199,8 +196,7 @@ impl From<std::io::Error> for Early {
     }
 }
 
-/// Talks with an agent as `dialog` says. Returns what it has printed if it ends before the
-/// dialog does.
+/// Returns what it has printed if it ends before the `dialog` does.
 async fn converse(
     dialog: Dialog,
     mut stdin: ChildStdin,
@@ -234,7 +230,7 @@ async fn read_all(output: Option<impl AsyncRead + Unpin>) -> std::io::Result<Vec
     Ok(bytes)
 }
 
-/// Why the agent failed, with the last line that it printed about it.
+/// With the last line that the agent printed about it.
 fn failure(title: &str, status: ExitStatus, stderr: &[u8]) -> String {
     let stderr = plain(&String::from_utf8_lossy(stderr));
     let last = stderr

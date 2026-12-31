@@ -6,7 +6,6 @@
 
 use crate::records::status::CheckReport;
 
-/// The checks that ended before those that run now.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct EarlierChecks<'a> {
     /// Those whose results count for their run, oldest first.

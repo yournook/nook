@@ -20,9 +20,7 @@ const PAUSE: Duration = Duration::from_millis(500);
 /// Tells a change from a file that somebody is still writing.
 #[derive(Debug)]
 struct Watch {
-    /// What the UI was told last.
     told: Look,
-    /// What the last look found.
     last: Look,
 }
 
@@ -57,7 +55,6 @@ pub(crate) fn watch(nook: &NookDir, told: Look, sender: &Sender<Message>) {
 }
 
 impl App {
-    /// Uses the settings that there are when the UI starts. Says what is wrong with them.
     pub(crate) fn begin_with_settings(&mut self, look: &Look) {
         let (settings, wrong) = InUse::begin(look);
         *self.settings = settings;
@@ -102,7 +99,6 @@ impl App {
         message(&*self.about_settings.take()?)
     }
 
-    /// Gives each part that keeps its own setting the one in use.
     fn use_settings(&mut self) {
         let settings = &self.settings;
         self.notifier.settings = Notify {

@@ -22,13 +22,10 @@ pub(crate) mod says;
 
 use says::says;
 
-/// How wide a dialog is at most.
 pub(crate) const WIDTH: u16 = 76;
 
-/// Where the value of a row with a name begins.
 pub(crate) const VALUE_AT: u16 = 8;
 
-/// Where the field that finds something begins.
 pub(crate) const FIND_AT: u16 = 5;
 
 /// The same as [`VALUE_AT`] in a dialog with a row for the priority, whose name is longer.
@@ -37,7 +34,6 @@ const VALUE_AT_LONG: u16 = 10;
 /// How many rows an error has at least.
 const ERROR_ROWS: usize = 3;
 
-/// The frame of a dialog of this size in the middle of `screen`.
 pub(crate) fn centered(screen: Rect, width: u16, height: u16) -> Rect {
     Rect {
         x: screen.x + (screen.width - width) / 2,
@@ -180,9 +176,7 @@ fn put_rows<'a>(
 pub(crate) struct Finder<'a> {
     pub(crate) ui: Ui<'a>,
     pub(crate) frame: Rect,
-    /// What is above the error and the last row.
     pub(crate) rest: Rect,
-    /// How many rows the list has.
     pub(crate) listed: u16,
     pub(crate) last: Rect,
 }
@@ -231,7 +225,6 @@ pub(crate) fn find_row(
     field(ui, row, find, hint)
 }
 
-/// Writes the rows of an `error` above the last row of a dialog.
 pub(crate) fn put_error(ui: &mut Ui<'_>, area: Rect, error: &[String]) {
     for (line, row) in error.iter().zip(area.rows()) {
         ui.put(row, line, ui.theme().bold(Hue::Red));
@@ -355,7 +348,6 @@ pub(crate) fn foot(ui: &mut Ui<'_>, mut row: Rect, all: &[Button], hint: &str) {
     ui.put(row, hint, ui.theme().fg(Hue::Dim));
 }
 
-/// Draws the buttons and the keys of the dialog, or that it waits for the daemon.
 fn last_row(app: &App, form: &Form, ui: &mut Ui<'_>, last: Rect) {
     let (hue, verb) = main_button(app, form);
     if form.sending {
@@ -392,7 +384,6 @@ fn last_row(app: &App, form: &Form, ui: &mut Ui<'_>, last: Rect) {
     foot(ui, last, &all, &hint(app, form));
 }
 
-/// The color of a dialog, and what its main button says.
 fn main_button(app: &App, form: &Form) -> (Hue, String) {
     let (hue, verb) = match form.purpose {
         Purpose::New => (Hue::Blue, "Start"),
@@ -421,7 +412,6 @@ fn main_button(app: &App, form: &Form) -> (Hue, String) {
     (hue, sentence(verb))
 }
 
-/// The keys of the row that has them, after the buttons.
 fn hint(app: &App, form: &Form) -> String {
     let next = if form.rows().len() > 1 {
         "tab Next"
@@ -457,7 +447,6 @@ pub(crate) fn field(
     field.draw(&mut ui.canvas, inner, &theme)
 }
 
-/// The agents to choose from. The marked one is always in view.
 fn agents(app: &App, form: &Form, ui: &mut Ui<'_>, area: Rect) {
     let theme = ui.theme();
     let names = match &form.agents {

@@ -27,13 +27,11 @@ pub(crate) use nook_client::text::age;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
-/// How tall a card is.
 pub(crate) const CARD_HEIGHT: u16 = 4;
 
 /// The narrowest card that shows how far its task is.
 const WIDTH_FOR_STEPS: u16 = 27;
 
-/// How `sign` is drawn. Color is never the only difference.
 pub(crate) fn mark(sign: Sign) -> Mark {
     Mark::Still(match sign {
         Sign::Runs => return Mark::Runs,
@@ -76,7 +74,6 @@ pub(crate) fn text_styles(theme: Theme, overview: &Task, chosen: bool) -> [Style
     [title, theme.fg(reason)]
 }
 
-/// What the task is doing, or why it is where it is, as of `now`.
 pub(crate) fn reason(overview: &Task, now: Now<'_>) -> String {
     let (text, end) = reason_and_end(overview, now, true);
     text + &end
@@ -243,7 +240,6 @@ fn first_and_others(overview: &Task) -> (String, String) {
     (text, others.unwrap_or_default())
 }
 
-/// Which tasks that run may change the same files, if some do.
 fn same_files(overview: &Task) -> Option<String> {
     let hold = overview.turn.as_deref().and_then(Turn::same_files_hold);
     hold.map(|hold| hold.to_string())

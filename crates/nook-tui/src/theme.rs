@@ -14,14 +14,10 @@ use ratatui::buffer::Cell;
 use ratatui::style::{Color, Modifier, Style};
 use terminal_colorsaurus::{QueryOptions, ThemeMode};
 
-/// Which set of colors to use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Scheme {
-    /// For a dark background.
     Dark,
-    /// For a light background.
     Light,
-    /// No color.
     Plain,
 }
 
@@ -41,12 +37,9 @@ impl Scheme {
     }
 }
 
-/// How many colors the terminal has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Depth {
-    /// Every color, as 24 bits.
     Exact,
-    /// 256 colors.
     Fixed,
 }
 
@@ -83,7 +76,6 @@ pub(crate) enum Hue {
 }
 
 impl Hue {
-    /// The color of the heading of `group`.
     pub(crate) fn of(group: Group) -> Self {
         match group {
             Group::Queued => Self::Dim,
@@ -141,10 +133,8 @@ const LIGHT: Palette = [
 /// it goes to the ground.
 pub(crate) const BEHIND_A_TASK: u32 = 35;
 
-/// The same for the board while the list of projects has the keys.
 pub(crate) const BESIDE_THE_LIST: u32 = 50;
 
-/// The styles that everything is drawn with.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Theme {
     /// `None` without colors.
@@ -195,7 +185,6 @@ impl Theme {
         }
     }
 
-    /// The same in bold.
     pub(crate) fn bold(self, hue: Hue) -> Style {
         self.fg(hue).add_modifier(Modifier::BOLD)
     }
@@ -311,7 +300,6 @@ fn fixed(index: u8) -> [u8; 3] {
 
 #[cfg(test)]
 impl Theme {
-    /// The name of a color of this theme, or its value if it has none.
     pub(crate) fn name(self, color: Color) -> String {
         let palette = self.palette.into_iter().flatten();
         let known = palette.zip(Hue::ALL);

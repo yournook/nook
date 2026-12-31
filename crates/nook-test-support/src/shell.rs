@@ -9,7 +9,6 @@ pub fn fakes() -> &'static str {
     env!("NOOK_TEST_FAKES")
 }
 
-/// A command of [`fakes`] for this test, in words of the shell.
 fn command(name: &str, words: &str) -> String {
     let command = format!("{} {name} {} {words}", quote(fakes()), id());
     command.trim_end().to_owned()

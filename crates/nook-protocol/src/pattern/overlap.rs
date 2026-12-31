@@ -15,7 +15,6 @@ pub(super) fn may_overlap(ours: &[Pattern], theirs: &[Pattern]) -> bool {
     ours.any(|one| theirs.iter().any(|two| can_be_equal(&one, two)))
 }
 
-/// A piece of a sequence.
 #[derive(Debug)]
 enum Piece<T> {
     /// Any number of them, also none: `**` for the parts of a path, and `*` for the
@@ -34,7 +33,6 @@ enum Character {
     OneOf(Pattern),
 }
 
-/// Whether two of them can stand for the same thing.
 trait Meets {
     fn meets(&self, other: &Self) -> bool;
 }
@@ -81,7 +79,6 @@ fn can_be_equal<T: Meets>(one: &[Piece<T>], two: &[Piece<T>]) -> bool {
     row[0]
 }
 
-/// The parts of the paths that `glob` matches.
 fn parts_of(glob: &Pattern) -> Vec<Piece<Name>> {
     let mut names = vec![Name::new()];
     let mut rest = glob.as_str();

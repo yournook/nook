@@ -1,13 +1,13 @@
-//! What `worktree.setup` made in a worktree and Git does not ignore, which is not the work of
-//! the agent.
+//! What `worktree.setup` made in a worktree and Git does not ignore, which is not the work of the
+//! agent.
 //!
-//! [`find`] records it once, when the setup has ended. A file or a link is no part of the
-//! change of the task while it is as recorded, and [`LeftOut`] compares it each time that
-//! matters. One that was changed since is the work of whoever changed it.
+//! [`find`] records it once, when the setup has ended. A file or a link is no part of the change of
+//! the task while it is as recorded, and [`LeftOut`] compares it each time that matters. One that
+//! was changed since is the work of whoever changed it.
 //!
-//! Reading every file of a `node_modules` before each gate would be slow. Of a directory that
-//! does not fit into the [`Budget`], only the path is recorded, and nothing in it is a part
-//! of the change.
+//! Reading every file of a `node_modules` before each gate would be slow. Of a directory that does
+//! not fit into the [`Budget`], only the path is recorded, and nothing in it is a part of the
+//! change.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -25,10 +25,8 @@ use crate::repository::git::git;
 struct Budget {
     /// The files and links in directories of which every file is recorded.
     files: usize,
-    /// Their size.
     bytes: u64,
-    /// The entries. What comes after them is a part of the change, because Git gets each path
-    /// as an argument.
+    /// What comes after them is a part of the change, because Git gets each path as an argument.
     entries: usize,
 }
 
@@ -39,7 +37,6 @@ const BUDGET: Budget = Budget {
 };
 
 impl Budget {
-    /// Takes `files` with `bytes` in all, or nothing if they do not fit.
     fn take(&mut self, files: usize, bytes: u64) -> bool {
         let left = self
             .files
@@ -52,8 +49,7 @@ impl Budget {
     }
 }
 
-/// What is untracked in `worktree` and not ignored, except the paths of `others`, which the
-/// setup did not make.
+/// `others` are the paths that the setup did not make.
 pub(crate) fn find(worktree: &Path, others: &HashSet<PathBuf>) -> Result<MadeBySetup, Error> {
     find_within(BUDGET, worktree, others)
 }
@@ -114,8 +110,7 @@ fn find_within(
     Ok(made)
 }
 
-/// The untracked files in `worktree` that Git does not ignore, relative to it. A repository of
-/// its own is one path, with `/` at the end.
+/// Relative to `worktree`. A repository of its own is one path, with `/` at the end.
 pub(crate) fn untracked(worktree: &Path) -> Result<Vec<String>, Error> {
     list(worktree, &[])
 }
@@ -151,7 +146,7 @@ fn size(path: &Path) -> u64 {
     fs::symlink_metadata(path).map_or(0, |metadata| metadata.len())
 }
 
-/// The entry for `path`, which ends with `/` if it is a directory.
+/// `path` ends with `/` if it is a directory.
 fn entry(path: &str, as_a_whole: bool) -> MadeEntry {
     let mut ignore = "/".to_owned();
     for char in path.chars() {
@@ -192,17 +187,16 @@ impl LeftOut {
         }
     }
 
-    /// The paths of the copies and links of nook.
     pub(crate) fn placed(&self) -> &[PathBuf] {
         &self.placed
     }
 
-    /// The paths of what the setup made and nobody has changed in `worktree` since.
+    /// What the setup made and nobody has changed since.
     pub(crate) fn made_in(&self, worktree: &Path) -> HashSet<PathBuf> {
         unchanged(&self.made, worktree)
     }
 
-    /// Every path that is left out now. What is [below](is_below) one of them is too.
+    /// What is [below](is_below) one of them is left out too.
     pub(crate) fn paths_in(&self, worktree: &Path) -> HashSet<PathBuf> {
         let mut paths = self.made_in(worktree);
         paths.extend(self.placed.iter().cloned());

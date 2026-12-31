@@ -12,10 +12,6 @@ impl EventStore {
     /// The task `id` as it was when it ended for the first time after the event `seq`, or `None`
     /// if it has not ended since. If the event of an end cannot be read, it is the next one that can,
     /// or the task as it is now. The task must not have ended before `seq`.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
     pub(crate) fn first_end(&self, id: TaskId, seq: u64) -> Result<Option<Task>, Error> {
         let now = self.task(id)?;
         let mut end = None;

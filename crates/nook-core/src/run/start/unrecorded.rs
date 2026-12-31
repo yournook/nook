@@ -1,10 +1,10 @@
-//! What a daemon leaves that is killed after it made the worktree of a task and before it
-//! recorded that.
+//! What a daemon leaves that is killed after it made the worktree of a task and before it recorded
+//! that.
 //!
 //! Which changes the branch has of the tasks that this one needs cannot be told from Git later:
-//! they can have another commit by then, or be merged, and the base branch goes on. So Nook
-//! records [where the task starts](Event::StartFound) before it makes the branch, and whatever
-//! uses the worktree next completes the record from that.
+//! they can have another commit by then, or be merged, and the base branch goes on. So nook records
+//! [where the task starts](Event::StartFound) before it makes the branch, and whatever uses the
+//! worktree next completes the record from that.
 
 use std::path::Path;
 
@@ -25,12 +25,7 @@ use crate::system::lock::ProjectLock;
 #[cfg(doc)]
 use nook_protocol::event::Event;
 
-/// Creates the branch and the worktree of `task` at the start of `built_on`, and records that so
-/// that [`complete`] can go on if the daemon is killed meanwhile.
-///
-/// # Errors
-///
-/// Fails as [`worktree::create`] and [`Making::make`] do, except for the base, and if SQLite fails.
+/// Records it so that [`complete`] can go on if the daemon is killed meanwhile.
 pub(crate) fn create(
     store: &mut EventStore,
     making: &Making<'_>,
@@ -49,8 +44,8 @@ pub(crate) fn create(
 }
 
 /// Deletes the branch of `task` if an earlier run got no further than that, or else no later one
-/// could start. Git makes the branch first, and leaves it if there is no room for the worktree.
-/// It is only that branch if it is exactly where Nook was about to make it, so nothing is lost.
+/// could start. Git makes the branch first, and leaves it if there is no room for the worktree. It
+/// is only that branch if it is exactly where nook was about to make it, so nothing is lost.
 fn delete_unused_branch(store: &EventStore, repo: &Path, task: &Task) -> Result<(), Error> {
     let starts = store.history(task.id)?.starts;
     let Some(commit) = worktree::branch_commit(repo, &task.branch)? else {
@@ -64,19 +59,15 @@ fn delete_unused_branch(store: &EventStore, repo: &Path, task: &Task) -> Result<
     Ok(())
 }
 
-/// The history of `task`, in which its worktree is recorded if Nook made one. The caller holds
-/// the [`ProjectLock`].
+/// The history of `task`, in which its worktree is recorded if nook made one. The caller holds the
+/// [`ProjectLock`].
 ///
 /// Several starts can be recorded, because a `git` that goes on after its daemon was killed can
-/// make the branch when a later run has found another start. The [`newest`] one that the branch
-/// has counts, and not the last one, which can be an older commit. If it has none, Nook did not
-/// make the worktree, and nothing is recorded.
+/// make the branch when a later run has found another start. The [`newest`] one that the branch has
+/// counts, and not the last one, which can be an older commit. If it has none, nook did not make
+/// the worktree, and nothing is recorded.
 ///
 /// With a `keeper`, a worktree whose Git was cut off before all files were there is removed.
-///
-/// # Errors
-///
-/// Fails if git or SQLite fails, and if Git has not finished making the worktree.
 pub(crate) fn complete(
     store: &mut EventStore,
     repo: &Path,
@@ -109,8 +100,8 @@ pub(crate) fn complete(
 /// agent had deleted them.
 ///
 /// Returns `false` if it was cut off and is removed now. Git writes the index after the files, so
-/// without one, nobody can have used the worktree. Otherwise Nook does not remove it, and neither if a
-/// `git` can still write in it.
+/// without one, nobody can have used the worktree. Otherwise nook does not remove it, and neither
+/// if a `git` can still write in it.
 fn ensure_finished(
     repo: &Path,
     task: &Task,

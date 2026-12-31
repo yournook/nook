@@ -40,10 +40,8 @@ struct Sharers {
     names: Names,
 }
 
-/// An issue, as its address says it.
 #[derive(Debug, Clone)]
 struct IssuePlace {
-    /// The repository, as `owner/name`.
     repository: String,
     number: u64,
 }
@@ -81,7 +79,6 @@ impl Names {
 /// What is known from one round to the next.
 #[derive(Debug, Default)]
 struct Memory {
-    /// The tasks whose issue could not be written to.
     paces: HashMap<Key, Pace>,
     /// The signals of the tasks in Needs review, so that their events are not read each time.
     signals: HashMap<Key, Signals>,
@@ -101,10 +98,8 @@ impl Memory {
     }
 }
 
-/// How often the issue of a task could not be written to.
 #[derive(Debug, Clone, Copy, Default)]
 struct Pace {
-    /// How many tries in a row failed.
     failures: u32,
     /// How many rounds to leave out.
     pause: u32,
@@ -119,11 +114,9 @@ struct Signals {
     kinds: Vec<SignalKind>,
 }
 
-/// A task that was made from an issue.
 struct Told {
     task: Task,
     place: IssuePlace,
-    /// What was written to the issue, if anything was.
     report: Option<IssueReport>,
 }
 
@@ -132,7 +125,6 @@ struct Told {
 struct Job {
     key: Key,
     issue: IssueKey,
-    /// The address of the issue, whose repository may be called something else now.
     place: IssuePlace,
     change: Change,
     report: IssueReport,
@@ -431,7 +423,6 @@ impl Scheduler {
     }
 }
 
-/// The kinds of the signals of `task` if it is in Needs review.
 fn signals_of(
     store: &EventStore,
     task: &Task,

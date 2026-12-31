@@ -23,7 +23,6 @@ pub enum Agreement {
 }
 
 impl Agreement {
-    /// Whether the text may reach an agent.
     #[must_use]
     pub fn is_enough(self) -> bool {
         matches!(self, Self::NotNeeded | Self::Given)
@@ -39,7 +38,6 @@ pub struct AgreementPlan {
     pub issue: Issue,
     /// The login of its author.
     pub author: String,
-    /// What a person has agreed to so far.
     pub agreement: Agreement,
     /// The issue as a person agreed to it before, if that is [`Agreement::Outdated`].
     #[serde(default, skip_serializing_if = "Option::is_none")]

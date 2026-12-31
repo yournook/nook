@@ -1,4 +1,4 @@
-//! What Nook itself says in the text of a fix fits in a room of its own.
+//! What nook itself says in the text of a fix fits in a room of its own.
 //!
 //! What the user asked for can be as long as
 //! [`LONGEST_TEXT`](crate::records::prompt::LONGEST_TEXT), and any number of checks, files, and
@@ -8,37 +8,35 @@
 use super::{Fault, part};
 use crate::run::retry::opening::TEXT_LIMIT;
 
-/// How many bytes Nook can say at least, however much the user asked for: the beginning, the
+/// How many bytes nook can say at least, however much the user asked for: the beginning, the
 /// headings of their texts as far as those do not count as text, and [`FAULTS`].
 pub(super) const OWN: usize = 4 * 1024 + 512;
 
-/// How many bytes it can say about the faults at least, after everything that is there already.
-/// The rest of [`OWN`] is enough for what is there, so the user can still add to a planned fix.
+/// How many bytes it can say about the faults at least, after everything that is there already. The
+/// rest of [`OWN`] is enough for what is there, so the user can still add to a planned fix.
 const FAULTS: usize = 3 * 1024;
 
-/// How many bytes the part has at most that only names faults.
 const NAMES: usize = 1024;
 
-/// How many bytes the names in it have at most. The rest is for what is around them.
+/// The rest of [`NAMES`] is for what is around the names.
 const NAMES_ALONE: usize = 600;
 
-/// How much of what Nook can say about the faults the files of one conflict get: one part of this
-/// many. So how to solve both conflicts that a task can have fits beside [`NAMES`].
+/// The files of one conflict get one part of this many of what nook can say about the faults. So
+/// how to solve both conflicts that a task can have fits beside [`NAMES`].
 const FILES_SHARE: usize = 8;
 
-/// How long a text can be that has `there` bytes before Nook says anything about the faults, as
-/// far as it does not depend on logs and comments. What is there are the beginning, and what the
-/// user asked for and adds, with the headings.
+/// How long a text can be that has `there` bytes before nook says anything about the faults, as far
+/// as it does not depend on logs and comments. What is there are the beginning, and what the user
+/// asked for and adds, with the headings.
 pub(super) fn limit(there: usize) -> usize {
     TEXT_LIMIT.max(there + FAULTS)
 }
 
-/// How many bytes the list of the files of one conflict can have in it.
 pub(super) fn of_files(there: usize) -> usize {
     (limit(there) - there) / FILES_SHARE
 }
 
-/// The first of `items` that fit in a list of `room` bytes, and how many others there are.
+/// And how many others there are.
 pub(super) fn listed(items: &[String], room: usize) -> Vec<String> {
     let mut left = room;
     let fitting = items.iter().take_while(|item| {
@@ -73,7 +71,7 @@ pub(super) fn that_fit(parts: &[(&Fault, usize)], room: usize) -> Vec<bool> {
     fits
 }
 
-/// The part of the text that only names `faults`, at most [`NAMES`] bytes.
+/// At most [`NAMES`] bytes.
 pub(super) fn named(faults: &[String]) -> String {
     let body = format!(
         "There is no room here to say more about these, so find out yourself why. The pull request \

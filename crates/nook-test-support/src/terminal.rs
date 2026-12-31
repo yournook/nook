@@ -21,9 +21,7 @@ use crate::wait_until;
 /// How a [`Terminal`] is set up.
 #[derive(Debug, Clone)]
 pub struct TerminalOptions {
-    /// The number of rows.
     pub rows: u16,
-    /// The number of columns.
     pub cols: u16,
     /// The background color, as red, green and blue, that the terminal tells
     /// when a program asks for it. `None` makes the terminal ignore the
@@ -56,7 +54,6 @@ impl Default for TerminalOptions {
 }
 
 impl TerminalOptions {
-    /// The size of the terminal.
     #[must_use]
     pub fn size(mut self, rows: u16, cols: u16) -> Self {
         self.rows = rows;
@@ -80,7 +77,6 @@ impl TerminalOptions {
         self
     }
 
-    /// Sets a variable in the environment of the program.
     #[must_use]
     pub fn env(mut self, name: &str, value: &str) -> Self {
         self.env.push((name.to_owned(), value.to_owned()));
@@ -96,15 +92,10 @@ impl TerminalOptions {
     reason = "each is one mode, and a test compares them all"
 )]
 pub struct Modes {
-    /// Whether the alternate screen is shown.
     pub alternate_screen: bool,
-    /// Whether the terminal reports the mouse.
     pub mouse: bool,
-    /// Whether pasted text comes between markers.
     pub bracketed_paste: bool,
-    /// Whether the cursor is hidden.
     pub cursor_hidden: bool,
-    /// Whether keys are reported by the kitty keyboard protocol.
     pub exact_keys: bool,
 }
 
@@ -210,10 +201,6 @@ impl Replies {
 impl Terminal {
     /// Runs `command` on a new terminal with `TERM=xterm-256color` and
     /// without `NO_COLOR`, `TMUX`, and `COLORTERM`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the terminal cannot be made or the program cannot start.
     #[must_use]
     pub fn spawn(mut command: Command, options: &TerminalOptions) -> Self {
         command
@@ -291,17 +278,11 @@ impl Terminal {
         }
     }
 
-    /// The process ID of the program.
     #[must_use]
     pub fn pid(&self) -> u32 {
         self.child.id()
     }
 
-    /// Sends bytes to the program, as typed keys would be.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the terminal cannot be written to.
     pub fn send(&self, bytes: &[u8]) {
         (&*self.pty)
             .write_all(bytes)
@@ -310,10 +291,6 @@ impl Terminal {
 
     /// Changes the size of the terminal, as a user who drags the corner of the
     /// window does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the terminal cannot be resized.
     pub fn resize(&self, rows: u16, cols: u16) {
         let size = |length| std::num::NonZeroU16::new(length).expect("a size is not 0");
         self.screen
@@ -330,7 +307,6 @@ impl Terminal {
         self.screen.lock().expect("the screen is not poisoned")
     }
 
-    /// Reads the screen that the program shows now.
     pub fn with_screen<T>(&self, read: impl FnOnce(&Screen) -> T) -> T {
         read(self.parser().screen())
     }
@@ -352,10 +328,6 @@ impl Terminal {
     }
 
     /// Everything that the program printed so far, as it was printed.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the thread that reads the terminal has panicked.
     #[must_use]
     pub fn output(&self) -> Vec<u8> {
         self.output
@@ -364,7 +336,6 @@ impl Terminal {
             .clone()
     }
 
-    /// The modes of the terminal now.
     #[must_use]
     pub fn modes(&self) -> Modes {
         let parser = self.parser();
@@ -380,11 +351,6 @@ impl Terminal {
 
     /// Waits until `condition` holds for the screen, and returns what it
     /// returned.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it has not held after `timeout`. The message shows the
-    /// screen.
     #[track_caller]
     pub fn wait_for<T>(
         &self,
@@ -411,11 +377,6 @@ impl Terminal {
         }
     }
 
-    /// Waits until the screen shows `text`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it does not within `timeout`.
     #[track_caller]
     pub fn wait_for_text(&self, timeout: Duration, text: &str) {
         self.wait_for(timeout, |screen| {
@@ -427,11 +388,6 @@ impl Terminal {
     ///
     /// If another key is sent too early, the program can read it together with
     /// the `esc`, as that key with `alt`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the screen does not show `text` before, or still shows it
-    /// after `timeout`.
     #[track_caller]
     pub fn esc_until_gone(&self, timeout: Duration, text: &str) {
         let shown = self.screen_text();
@@ -444,10 +400,6 @@ impl Terminal {
 
     /// Waits until the program has ended and what it printed is on the
     /// screen, and returns how it ended.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it has not ended after `timeout`.
     #[track_caller]
     pub fn wait_for_exit(&mut self, timeout: Duration) -> ExitStatus {
         let status = wait_until(timeout, || {
@@ -505,10 +457,6 @@ pub struct SettingsRecord {
 impl SettingsRecord {
     /// Records into the files `before`, `after` and `status` of `dir`.
     #[must_use]
-    ///
-    /// # Panics
-    ///
-    /// Panics if the directory cannot be created.
     pub fn new(dir: &Path) -> Self {
         std::fs::create_dir_all(dir).expect("the directory should be created");
         Self {
@@ -544,10 +492,6 @@ impl SettingsRecord {
 
     /// The settings before the program ran, without the flag that the kernel
     /// sets on its own when a program leaves raw mode (`PENDIN`).
-    ///
-    /// # Panics
-    ///
-    /// Panics if they were not saved.
     #[must_use]
     pub fn before(&self) -> String {
         without_pending_input(&self.read("before"))
@@ -555,20 +499,11 @@ impl SettingsRecord {
 
     /// The settings after the program ended, without `PENDIN`. Wait for the
     /// wrapper to end first.
-    ///
-    /// # Panics
-    ///
-    /// Panics if they were not saved.
     #[must_use]
     pub fn after(&self) -> String {
         without_pending_input(&self.read("after"))
     }
 
-    /// The exit code of the program.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the program has not ended.
     #[must_use]
     pub fn exit_code(&self) -> i32 {
         self.read("status").parse().expect("the status is a number")

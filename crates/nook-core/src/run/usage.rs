@@ -1,15 +1,14 @@
 //! How much of the plan of an agent is used.
 //!
 //! The agent itself is asked, see `run/usage/ask.rs`, in the way that the adapter of its kind
-//! knows. Nook never reads its login and never calls the API of its maker, whose terms may
-//! not let other products use these credentials.
+//! knows. nook never reads its login and never calls the API of its maker, whose terms may not let
+//! other products use these credentials.
 //!
-//! The [`Meter`] asks only while a client watches: when the first one comes, once per
-//! [`INTERVAL`], and when a client wants it. After a failure it asks again sooner, see
-//! [`pause_after`]. All clients get the same answers, and nothing is kept once the last
-//! one has left. Each account of each kind of agent is asked on its own, so none waits for
-//! another. One that new agents do not use is asked only when a client wants it, because every
-//! question starts an agent.
+//! The [`Meter`] asks only while a client watches: when the first one comes, once per [`INTERVAL`],
+//! and when a client wants it. After a failure it asks again sooner, see [`pause_after`]. All
+//! clients get the same answers, and nothing is kept once the last one has left. Each account of
+//! each kind of agent is asked on its own, so none waits for another. One that new agents do not
+//! use is asked only when a client wants it, because every question starts an agent.
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -27,7 +26,6 @@ pub(crate) use ask::Asker;
 
 mod ask;
 
-/// How long to wait after an answer before the agent is asked again.
 const INTERVAL: Duration = Duration::from_mins(5);
 
 /// The same after a first failure. Each one that follows doubles it, up to [`INTERVAL`].
@@ -41,17 +39,15 @@ fn keep_wanted(runs: &mut Vec<((AccountKey, bool), AbortHandle)>, wanted: &[(Acc
     }
 }
 
-/// Finds out the usage while a client watches it.
 #[derive(Debug)]
 pub(crate) struct Meter {
-    /// One for each account of each kind of agent, always in the same order.
+    /// Always in the same order.
     usages: watch::Sender<Vec<Usage>>,
-    /// How many clients watch.
     watchers: watch::Sender<usize>,
 }
 
 impl Meter {
-    /// A meter for these accounts. Each of them needs its own [`Meter::run`].
+    /// Each account needs its own [`Meter::run`].
     pub(crate) fn new<K: Into<AccountKey>>(accounts: impl IntoIterator<Item = K>) -> Self {
         Self {
             usages: watch::Sender::new(accounts.into_iter().map(Usage::unknown).collect()),
@@ -59,7 +55,7 @@ impl Meter {
         }
     }
 
-    /// Changes which `accounts` there are. What is known of one that was there stays.
+    /// What is known of an account that was there stays.
     fn keep(&self, accounts: &[(AccountKey, bool)]) {
         self.usages.send_if_modified(|usages| {
             let of = |(key, _): &(AccountKey, bool)| {
@@ -101,7 +97,7 @@ impl Meter {
         }
     }
 
-    /// Watches the usage and the `accounts` until the returned value is dropped.
+    /// Until the returned value is dropped.
     pub(crate) fn watch(self: &Arc<Self>, accounts: &Accounts) -> Watcher {
         self.watchers.send_modify(|count| *count += 1);
         let mut usages = self.usages.subscribe();
@@ -113,7 +109,7 @@ impl Meter {
         }
     }
 
-    /// Asks every account now, unless that is going on or no client watches.
+    /// Does nothing if that is going on or no client watches.
     pub(crate) fn refresh(&self) {
         if *self.watchers.borrow() > 0 {
             let keys: Vec<_> = self.usages.borrow().iter().map(Usage::key).collect();
@@ -133,8 +129,8 @@ impl Meter {
 
     /// Calls `ask` for the usage of an account while a client watches: again and again if it
     /// `is_chosen` for new agents, and only when a client wants it if not. It calls
-    /// [`Meter::set_asking`] itself once it knows that there is something to ask, and is
-    /// dropped when the last client leaves. Never returns.
+    /// [`Meter::set_asking`] itself once it knows that there is something to ask, and is dropped
+    /// when the last client leaves. Never returns.
     pub(crate) async fn run<A: Future<Output = Finding>>(
         &self,
         account: impl Into<AccountKey>,
@@ -174,7 +170,7 @@ impl Meter {
         }
     }
 
-    /// Says what came of asking the account `key`. A failure keeps the numbers from before it.
+    /// A failure keeps the numbers from before it.
     fn answer(&self, key: AccountKey, mut finding: Finding) {
         self.change(key, |usage| {
             if let Finding::Unavailable { earlier, .. } = &mut finding {
@@ -192,7 +188,7 @@ impl Meter {
         });
     }
 
-    /// Says that an agent of the account is being asked, which also wakes the one that asks.
+    /// This also wakes the one that asks.
     pub(crate) fn set_asking(&self, account: impl Into<AccountKey>) {
         self.change(account.into(), |usage| {
             !std::mem::replace(&mut usage.asking, true)
@@ -229,8 +225,8 @@ fn to_ask(list: &AccountList) -> Vec<(AccountKey, bool)> {
     accounts.collect()
 }
 
-/// How long to wait after the last of so many `failures` in a row: 1, 2, and 4 minutes,
-/// and then as long as after an answer.
+/// How long to wait after the last of so many `failures` in a row: 1, 2, and 4 minutes, and then as
+/// long as after an answer.
 fn pause_after(failures: u32) -> Duration {
     match failures {
         0 => INTERVAL,
@@ -238,7 +234,6 @@ fn pause_after(failures: u32) -> Duration {
     }
 }
 
-/// A client that watches the usage.
 #[derive(Debug)]
 pub struct Watcher {
     usages: watch::Receiver<Vec<Usage>>,

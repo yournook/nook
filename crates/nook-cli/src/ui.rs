@@ -46,7 +46,6 @@ pub fn run(args: &UiArgs) -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// Prints what is wrong with the file, or that nothing is.
 fn checked(look: &Look) -> anyhow::Result<ExitCode> {
     let problems = match look {
         Look::Missing => {

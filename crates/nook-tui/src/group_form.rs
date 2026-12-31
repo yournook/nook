@@ -8,11 +8,9 @@ use crate::machine::ProjectKey;
 use crate::space::Spaces;
 use crate::text::{fold, sentence};
 
-/// Where a project can go.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Choice {
     Existing(GroupId),
-    /// Into a group that saving makes.
     New(GroupName),
     None,
 }
@@ -23,14 +21,11 @@ pub(crate) struct GroupRow {
     /// What the user looks for, which can be the name of a new group.
     pub(crate) find: Field,
     groups: Vec<(GroupId, GroupName)>,
-    /// The group that the project is in.
     current: Option<GroupId>,
     /// What the user chose. It is kept by what it is, because another client can change the
     /// groups meanwhile.
     chosen: Option<Choice>,
-    /// Whether it has the keys, and its list is open.
     pub(crate) has_keys: bool,
-    /// The first row of the list that is shown.
     pub(crate) first_row: usize,
 }
 
@@ -102,7 +97,6 @@ impl GroupRow {
         self.exact().unwrap_or_else(|| rows[0].clone())
     }
 
-    /// The place of the choice in `rows`.
     pub(crate) fn at(&self, rows: &[Choice]) -> usize {
         let choice = self.choice();
         rows.iter().position(|row| *row == choice).unwrap_or(0)
@@ -114,7 +108,6 @@ impl GroupRow {
         self.pick(at);
     }
 
-    /// Chooses the row at `at`, or the last one if there are fewer.
     pub(crate) fn pick(&mut self, at: usize) {
         let mut rows = self.rows();
         let at = at.min(rows.len() - 1);
@@ -127,7 +120,6 @@ impl GroupRow {
         self.first_row = 0;
     }
 
-    /// What `choice` is called.
     pub(crate) fn label(&self, choice: &Choice) -> String {
         match choice {
             Choice::Existing(id) => {

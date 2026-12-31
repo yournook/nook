@@ -52,7 +52,6 @@ pub(crate) enum Change {
 }
 
 impl Change {
-    /// The machine that has the project or the group.
     pub(crate) fn machine(&self) -> MachineId {
         match self {
             Self::Add(machine) => *machine,
@@ -72,22 +71,17 @@ pub(crate) struct Changed {
     /// changes when another project with the same name comes or goes.
     pub(crate) projects: Vec<(Project, String)>,
     pub(crate) groups: Vec<ProjectGroup>,
-    /// What was done, if a repository was added.
     pub(crate) added: Option<Added>,
-    /// Whether the project has another name now.
     pub(crate) is_renamed: bool,
-    /// Whether the project is in another group now, or in none anymore.
     pub(crate) is_regrouped: bool,
     /// The group that lost its last project and is gone.
     pub(crate) removed_group: Option<GroupName>,
 }
 
-/// A Git repository that the dialog offers.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Repository {
     pub(crate) path: PathBuf,
-    /// The name of its folder.
     pub(crate) name: String,
     /// Its path as it is shown, with `~` for the home directory.
     pub(crate) shown: String,
@@ -112,12 +106,9 @@ impl Repository {
     }
 }
 
-/// A row of the list of repositories.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Row {
-    /// The repository at this place among those that were found.
     Found(usize),
-    /// The path that the user wrote.
     Typed,
 }
 
@@ -125,30 +116,23 @@ pub(crate) enum Row {
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ProjectForm {
-    /// Which dialog an answer belongs to.
     pub(crate) number: u64,
     pub(crate) change: Change,
-    /// The name of the project for a person, for a dialog about one.
     pub(crate) label: String,
     /// Where its repository is, as it is shown. For a group, the names of its projects.
     pub(crate) folder: String,
     /// The group of the project, in the dialog that changes it.
     pub(crate) group: Option<GroupRow>,
-    /// Who stopped it and why, if it was stopped when the dialog was opened.
     pub(crate) stop: String,
-    /// What the user looks for, or the name or the reason that the user writes.
     pub(crate) field: Field,
-    /// What was in the field before the user wrote anything.
     first: String,
     pub(crate) error: Option<String>,
-    /// Whether the thread that does it was asked and has not answered.
     pub(crate) sending: bool,
     /// The repositories once they were found, or why they were not.
     pub(crate) found: Option<Result<Vec<Repository>, String>>,
     /// The chosen row. Until the user chooses, it is the path that was written, if
     /// there is one, and else the first row.
     at: Option<usize>,
-    /// The first row that is shown.
     pub(crate) first_row: usize,
 }
 
@@ -172,7 +156,6 @@ impl ProjectForm {
         }
     }
 
-    /// The dialog about the project of `space`, which is one of `spaces`.
     fn about(
         number: u64,
         change: Change,
@@ -195,7 +178,6 @@ impl ProjectForm {
         }
     }
 
-    /// The dialog about the group `id`, if there is one.
     fn about_group(
         number: u64,
         change: Change,
@@ -220,7 +202,6 @@ impl ProjectForm {
         self.field.text() != self.first || group.is_some_and(|group| group.change().is_some())
     }
 
-    /// Whether what the user wrote is a path.
     fn is_path(&self) -> bool {
         is_path(self.field.text().trim())
     }
@@ -275,20 +256,17 @@ impl ProjectForm {
         self.at = Some(at);
     }
 
-    /// Moves the choice by `steps`. It stops at the ends.
     fn step(&mut self, steps: isize) {
         let count = self.rows().len();
         let at = self.at(count).saturating_add_signed(steps);
         self.at = Some(at.min(count.saturating_sub(1)));
     }
 
-    /// What is chosen, if there is a row.
     fn chosen(&self) -> Option<Row> {
         let rows = self.rows();
         rows.get(self.at(rows.len())).copied()
     }
 
-    /// Takes in the folders that were found.
     fn take_found(&mut self, found: Result<Vec<PathBuf>, String>, home: Option<&Path>) {
         self.found = Some(match found {
             Ok(folders) => Ok(folders
@@ -299,7 +277,6 @@ impl ProjectForm {
         });
     }
 
-    /// The field that has the keys, if the dialog has one.
     fn field_mut(&mut self) -> Option<&mut Field> {
         if self.open_group().is_some() {
             return self.open_group().map(|group| &mut group.find);
@@ -312,7 +289,6 @@ impl ProjectForm {
         }
     }
 
-    /// What was typed, which changes what the rows are.
     fn typed(&mut self) {
         self.at = None;
         self.first_row = 0;
@@ -327,7 +303,6 @@ impl ProjectForm {
         self.group.as_mut().filter(|group| group.has_keys)
     }
 
-    /// Moves the choice in the list of the dialog, if it has one that is open.
     fn step_list(&mut self, steps: isize) {
         if matches!(self.change, Change::Add(_)) {
             self.step(steps);
@@ -336,7 +311,6 @@ impl ProjectForm {
         }
     }
 
-    /// The name that the user wrote, if it is another one.
     fn new_name<T: FromStr<Err = Error>>(&self) -> Result<Option<T>, String> {
         if self.field.text() == self.first {
             return Ok(None);
@@ -346,7 +320,6 @@ impl ProjectForm {
     }
 }
 
-/// Whether `text` is an absolute path, or one that begins in the home directory.
 fn is_path(text: &str) -> bool {
     text == "~" || text.starts_with("~/") || text.starts_with('/')
 }
@@ -388,7 +361,6 @@ pub(crate) fn stop_sentence(stop: &Stop) -> String {
     sentence(&one_line(&stop.to_string()))
 }
 
-/// The name of the folder that a path written by the user ends with.
 pub(crate) fn name_of(text: &str) -> &str {
     text.trim()
         .trim_end_matches('/')
@@ -572,7 +544,6 @@ impl App {
             .ok_or_else(|| format!("Nothing is chosen. {PATH_HINT}"))
     }
 
-    /// Pasted text goes into the field of the dialog.
     pub(crate) fn paste_into_project_form(&mut self, pasted: &str) {
         if let Some(form) = self.project_form.as_mut().filter(|form| !form.sending)
             && let Some(field) = form.field_mut()
@@ -582,7 +553,6 @@ impl App {
         }
     }
 
-    /// Gives the keys to the group of the project, or else to its name.
     pub(crate) fn choose_group_row(&mut self, has_keys: bool) {
         let form = self.project_form.as_mut().filter(|form| !form.sending);
         if let Some(group) = form.and_then(|form| form.group.as_mut()) {
@@ -609,7 +579,6 @@ impl App {
         }
     }
 
-    /// The wheel moves in the list of the dialog.
     pub(crate) fn scroll_project_form(&mut self, steps: isize) {
         if let Some(form) = &mut self.project_form {
             form.step_list(steps);
@@ -722,7 +691,6 @@ impl App {
         self.tell(said);
     }
 
-    /// What is said when `change` was not done.
     fn not_done(&self, change: &Change) -> String {
         match change {
             Change::Add(_) => "No project was added".to_owned(),
@@ -735,25 +703,21 @@ impl App {
         }
     }
 
-    /// The name of `project` for a person.
     fn label_of(&self, project: &ProjectKey) -> String {
         let space = self.spaces.by_project(project);
         space.map_or_else(|| project.name.to_string(), |space| space.label.clone())
     }
 
-    /// The name of the group `id`, or its internal one if it is gone.
     fn name_of_group(&self, id: &MachineGroup) -> String {
         let group = self.spaces.group(id);
         group.map_or_else(|| id.id.to_string(), |group| group.name.to_string())
     }
 }
 
-/// The name of a group as a message has it, so that what follows it is seen.
 fn quoted(group: &GroupName) -> String {
     format!("“{}”", fit(group.as_str(), SAID_NAME))
 }
 
-/// Says what became of `project`, which was called `label`.
 fn arranged_as(project: &ProjectName, label: &str, done: &Changed) -> String {
     let mut said = Vec::new();
     if done.is_renamed {
@@ -774,7 +738,6 @@ fn arranged_as(project: &ProjectName, label: &str, done: &Changed) -> String {
     said.join(" ")
 }
 
-/// Says how a repository came to be in the list.
 fn added_as(added: &Added, projects: &[(Project, String)]) -> String {
     let found = projects
         .iter()

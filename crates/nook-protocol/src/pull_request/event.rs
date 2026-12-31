@@ -10,9 +10,7 @@ use serde::{Deserialize, Serialize};
 /// told which pull request it is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullRequest {
-    /// Its number in the repository.
     pub number: u64,
-    /// Its page.
     pub url: String,
     /// Its title when it was recorded.
     pub title: String,
@@ -38,7 +36,6 @@ pub struct PushFailed {
 }
 
 impl PushFailed {
-    /// Why it failed, for a person, and that they have nothing to do if Nook tries again.
     #[must_use]
     pub fn told(&self) -> String {
         let detail = &self.detail;

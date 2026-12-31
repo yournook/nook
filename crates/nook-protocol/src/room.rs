@@ -12,7 +12,6 @@ pub enum Place {
     Repository,
 }
 
-/// A disk with less free space than there has to be.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShortDisk {
     /// What a person knows on it, such as `~/.nook`.

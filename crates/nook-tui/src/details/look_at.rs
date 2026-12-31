@@ -20,7 +20,6 @@ use crate::reader::{Results, Source};
 use crate::text::sentence;
 use crate::then;
 
-/// The heading of the reasons.
 pub(crate) const LOOK_AT: &str = "Look at";
 
 /// Why the task needs a person, as it is remembered once it was seen.
@@ -47,7 +46,6 @@ fn is_about_signals(kind: CauseKind) -> bool {
     )
 }
 
-/// Whether the signals are what there is to look at now.
 pub(super) fn has_the_signals(needs_you: &NeedsYou) -> bool {
     { needs_you.causes.iter() }.any(|cause| is_about_signals(cause.kind))
 }
@@ -243,7 +241,6 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
 }
 
 impl Details {
-    /// The reasons, each with its place in the list.
     fn reasons(&self) -> impl Iterator<Item = (usize, &Item)> {
         let items = { self.sections.iter() }.flat_map(|section| {
             let is_here = section.title == LOOK_AT;
@@ -255,7 +252,6 @@ impl Details {
         })
     }
 
-    /// The place of the first reason.
     pub(super) fn first_reason(&self) -> Option<usize> {
         self.reasons().next().map(|(at, _)| at)
     }
@@ -264,7 +260,6 @@ impl Details {
         self.first_reason().is_some()
     }
 
-    /// For each reason whether the user has seen it.
     pub(crate) fn seen(&self, looked: &Looked) -> Vec<bool> {
         let reasons = self.reasons();
         reasons
@@ -282,7 +277,6 @@ impl Details {
         left.min_by_key(|(of, _)| of.wrapping_sub(at))
     }
 
-    /// The reasons after the chosen one, if a reason is chosen.
     pub(super) fn reasons_after(&self) -> Vec<ItemId> {
         let chosen = self.chosen.as_ref();
         let ids = self.reasons().map(|(_, item)| &item.id);

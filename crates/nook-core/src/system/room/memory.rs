@@ -1,15 +1,15 @@
 //! Whether the memory of a machine with Linux is short. For macOS, see [`super::macos`].
 //!
-//! It is short if less than 1 GB is available, or less than a tenth where there is
-//! less than 10 GB in all. That is looked at for the whole machine and for each group (cgroup) that
-//! Nook is in, because a group can have a limit of its own, and so can each one around it.
+//! It is short if less than 1 GB is available, or less than a tenth where there is less than 10 GB
+//! in all. That is looked at for the whole machine and for each group (cgroup) that nook is in,
+//! because a group can have a limit of its own, and so can each one around it.
 
 use std::path::Path;
 use std::{fs, io};
 
 use crate::Error;
 
-/// Memory with a limit: that of the machine, or of a group.
+/// That of the machine, or of a group.
 struct Memory {
     total: u64,
     available: u64,
@@ -47,12 +47,7 @@ const V1: Files = Files {
     cached: ["total_inactive_file", "total_active_file"],
 };
 
-/// Whether memory is short now, as the files of the system below `root` say. It must be called
-/// where it may block.
-///
-/// # Errors
-///
-/// Fails if they do not say it.
+/// Reads the files of the system below `root`. It must be called where it may block.
 pub(super) fn is_short(root: &Path) -> Result<bool, Error> {
     let info = root.join("proc/meminfo");
     let info = read(&info)?.unwrap_or_default();
@@ -94,7 +89,7 @@ pub(super) fn is_short(root: &Path) -> Result<bool, Error> {
     Ok(false)
 }
 
-/// The memory of the group at `dir`, or `None` if it has no limit.
+/// `None` if the group at `dir` has no limit.
 fn group_memory(dir: &Path, files: &Files) -> Result<Option<Memory>, Error> {
     let number =
         |name| Ok::<_, Error>(read(&dir.join(name))?.and_then(|it| it.trim().parse().ok()));
@@ -118,7 +113,6 @@ fn value_of(text: &str, name: &str) -> Option<u64> {
     line.next()?.parse().ok()
 }
 
-/// The text of the file at `path`, or `None` if there is none.
 fn read(path: &Path) -> Result<Option<String>, Error> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),

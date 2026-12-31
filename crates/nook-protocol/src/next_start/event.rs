@@ -11,9 +11,7 @@ use crate::next_start::StartReason;
 /// the task stays as it is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StartFailed {
-    /// Why it was to start.
     pub why: StartReason,
-    /// What went wrong.
     pub detail: String,
 }
 

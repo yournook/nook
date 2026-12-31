@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::event::unix_millis;
 
-/// A line of the file.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Line {
@@ -38,14 +37,11 @@ impl Line {
     }
 }
 
-/// An operation that the agent asked about, and what became of it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LoggedOperation {
-    /// The run of the task, counted from 1.
     pub run: u32,
     /// Its place among the operations of the run, counted from 1.
     pub number: usize,
-    /// When the agent asked.
     #[serde(rename = "at_ms", with = "unix_millis")]
     pub at: SystemTime,
     /// The ID that the agent gives the operation.
@@ -59,7 +55,6 @@ pub struct LoggedOperation {
     pub end: Option<OperationEnd>,
 }
 
-/// What a file has in it.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct LoggedOperations {
     /// In the order in which the agent asked.
@@ -69,10 +64,6 @@ pub struct LoggedOperations {
 }
 
 /// Reads the operations in `file`. A line that is not whole is left out.
-///
-/// # Errors
-///
-/// Fails if `file` cannot be read.
 pub fn read(file: impl Read) -> io::Result<LoggedOperations> {
     let mut logged = LoggedOperations::default();
     let mut calls = HashMap::new();

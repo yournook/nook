@@ -38,15 +38,11 @@ pub(crate) struct Meaning {
     only: Only,
 }
 
-/// When something is said.
 #[derive(Clone, Copy)]
 enum Only {
     Always,
-    /// For a key that only a terminal with exact keys reports.
     WithExactKeys,
-    /// While all of these have their default keys.
     WithDefaults(&'static [KeyAction]),
-    /// Once one of these has other keys.
     WithOthers(&'static [KeyAction]),
 }
 
@@ -494,7 +490,6 @@ impl Topic {
         format!("{DOCS}{}", self.page().address)
     }
 
-    /// The topic `steps` places on in the list, which has no end.
     pub(crate) fn step(self, steps: isize) -> Self {
         let last = Self::ALL.len().cast_signed();
         let at = Self::ALL.iter().position(|&topic| topic == self);
@@ -504,7 +499,6 @@ impl Topic {
 }
 
 impl App {
-    /// Opens the help over the screen, at the topic that fits it.
     pub(crate) fn open_help(&mut self) {
         self.help = Some(if self.lead.is_some() {
             Topic::Lead
@@ -552,7 +546,6 @@ impl App {
         }
     }
 
-    /// Opens the page about `topic` in the browser.
     pub(crate) fn read_more(&mut self, topic: Topic) {
         self.bottom = Bottom::done("Opening the page in the browser.");
         self.asks.push(Ask {

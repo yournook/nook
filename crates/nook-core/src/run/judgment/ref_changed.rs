@@ -1,7 +1,7 @@
 //! Other branches or tags, or shared Git settings, changed while the task ran.
 //!
-//! Nook cannot tell for certain whether the agent or a person changed a ref, so all of them are
-//! one signal that says what probably happened. If what was heard of the agents of several runs
+//! nook cannot tell for certain whether the agent or a person changed a ref, so all of them are one
+//! signal that says what probably happened. If what was heard of the agents of several runs
 //! differs, there is one for each. What is known to be from elsewhere is not here, see
 //! [`refs`](crate::run::refs). A setting is here only if it changed in an earlier run, because the
 //! run itself ends in an Error.
@@ -63,7 +63,6 @@ fn of_one(change: &RefChange) -> Subject {
     }
 }
 
-/// Who probably changed the refs.
 fn probably(heard: HeardOfRefs) -> &'static str {
     match heard {
         HeardOfRefs::Change => "probably by the agent, which ran something that can do this",

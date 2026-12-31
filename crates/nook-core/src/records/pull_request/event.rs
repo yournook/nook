@@ -11,10 +11,6 @@ pub use nook_protocol::pull_request::event::*;
 
 impl EventStore {
     /// Records the pull request that has the changes of a task.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
     pub fn record_pull_request(
         &mut self,
         id: TaskId,
@@ -59,10 +55,6 @@ impl EventStore {
 
     /// Records what GitHub said about `pull_request`, or that it does not answer, unless
     /// the task has been pushed since it was asked.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
     pub fn record_about_pull_request(
         &mut self,
         id: TaskId,

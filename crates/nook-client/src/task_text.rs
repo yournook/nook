@@ -16,11 +16,6 @@ use crate::{Connection, Refusal, has_hung_up, unexpected};
 impl Connection {
     /// Reads `text` of the task `id` of `project`. The connection can be used again after the
     /// end of the text. It is closed if the reader is dropped before that.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Connection::request`] and the error that the daemon answers
-    /// with, for example that there is no such text.
     pub fn read_text(
         &mut self,
         project: ProjectName,
@@ -65,11 +60,6 @@ impl Connection {
     }
 
     /// The whole rest of a text, and whether it begins again, see [`TextReader::restarts`].
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Connection::read_text`], and fails if the text breaks off, or
-    /// if `goes_on` says no before all of it is here. The connection is of no use then.
     pub fn whole_text(
         &mut self,
         project: ProjectName,
@@ -93,11 +83,8 @@ pub struct TextReader<'a> {
     /// before.
     pub restarts: bool,
     piece: TextPiece,
-    /// How much of `piece` was read.
     taken: usize,
-    /// How many bytes of the text were read so far.
     pub read: u64,
-    /// Says whether the text is still wanted.
     goes_on: Box<dyn FnMut() -> bool + 'a>,
 }
 

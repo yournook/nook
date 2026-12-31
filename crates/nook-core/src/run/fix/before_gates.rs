@@ -1,20 +1,15 @@
 //! What the agent of a task is told that is to solve a conflict with the base branch before the
 //! gates.
 //!
-//! It has just ended, and goes on in the same conversation. So it is told only what is new, with the
-//! same words and the same rules as an agent that a person lets fix that conflict.
+//! It has just ended, and goes on in the same conversation. So it is told only what is new, with
+//! the same words and the same rules as an agent that a person lets fix that conflict.
 
 use super::{RULES, merge, part, room, solve, with_added, with_base};
 use crate::Error;
 use crate::records::task::TaskId;
 use crate::run::earlier::event::UpdateConflict;
 
-/// The text for the agent of the task `id`, whose branch is `branch` and has the `conflict`. The
-/// `undelivered` prompts are those of the user that no agent got yet.
-///
-/// # Errors
-///
-/// Fails if an agent cannot get all of it.
+/// The `undelivered` prompts are those of the user that no agent got yet.
 pub(crate) fn to_solve(
     id: TaskId,
     branch: &str,

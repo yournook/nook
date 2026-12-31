@@ -1,8 +1,8 @@
 //! How much of what the failed gates printed the agent of an automatic retry gets.
 //!
-//! Every gate is named, with the files that hold all of its output. The ends of the outputs share
-//! a limit: what a short one does not need goes to the longer ones, first among the gates and
-//! then among the outputs of a gate. So one gate that prints a lot does not hide another.
+//! Every gate is named, with the files that hold all of its output. The ends of the outputs share a
+//! limit: what a short one does not need goes to the longer ones, first among the gates and then
+//! among the outputs of a gate. So one gate that prints a lot does not hide another.
 
 use std::path::Path;
 
@@ -14,7 +14,6 @@ use crate::records::note::end_of;
 use crate::records::status::TaskDetails;
 use crate::run::resume::record;
 
-/// How much of the end of one output is read.
 pub(super) const OUTPUT_LIMIT: usize = 4096;
 
 /// How many bytes of output the agent gets at most, with the quoting and what introduces it.
@@ -41,7 +40,6 @@ struct FailedGate {
 /// The end of one output of a gate.
 #[derive(Debug)]
 struct Output {
-    /// What the agent is told that it is.
     name: &'static str,
     quoted: String,
     /// Whether the file has more before it.
@@ -49,8 +47,7 @@ struct Output {
 }
 
 impl FailedGates {
-    /// Reads the end of what each gate of `details` printed that did not pass, or gives `None` if
-    /// there is no such gate.
+    /// `None` if no gate of `details` did not pass.
     pub(super) fn read(details: &TaskDetails) -> Option<Self> {
         let run = details.checked_run();
         let checks = details.checks.iter().filter(|check| check.run == run);
@@ -65,7 +62,7 @@ impl FailedGates {
         (!gates.is_empty()).then_some(Self(gates))
     }
 
-    /// What the agent is told about them, in at most `room` bytes if the names alone fit.
+    /// In at most `room` bytes if the names alone fit.
     pub(super) fn text(&self, room: usize) -> String {
         let lines: Vec<&str> = self.0.iter().map(|gate| gate.line.as_str()).collect();
         let room = TOTAL_LIMIT.min(room.saturating_sub(lines.join(GAP).len()));
@@ -83,8 +80,7 @@ impl FailedGates {
 }
 
 impl FailedGate {
-    /// Reads the end of what the gate `name` printed, which `ended` as that says. `files` have its
-    /// standard output and error, if they are there.
+    /// `files` have the standard output and error of the gate, if they are there.
     fn read(name: &str, ended: &str, files: Option<[&Path; 2]>) -> Self {
         let line = conversation::gate(name, ended, files);
         let named = files.map(|[stdout, stderr]| [("output", stdout), ("error output", stderr)]);
@@ -107,7 +103,6 @@ impl FailedGate {
         Self { line, outputs }
     }
 
-    /// How many bytes its outputs need.
     fn size(&self) -> usize {
         self.outputs.iter().map(|output| output.whole().len()).sum()
     }
@@ -169,8 +164,7 @@ fn end_of_quote(quoted: &str, room: usize) -> String {
     lines.join("\n")
 }
 
-/// Divides `room` among those who want `wants`. Nobody gets more than that, and what one does not
-/// need goes to the others in equal parts.
+/// Nobody gets more than it `wants`, and what one does not need goes to the others in equal parts.
 fn share(wants: &[usize], mut room: usize) -> Vec<usize> {
     let mut smallest_first: Vec<usize> = (0..wants.len()).collect();
     smallest_first.sort_by_key(|&index| wants[index]);

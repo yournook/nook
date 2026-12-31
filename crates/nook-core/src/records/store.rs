@@ -143,12 +143,6 @@ impl Stores {
     /// Opens the database of `project` and never makes one. If it has none yet, the store is
     /// empty and refuses to record anything. Only what [`create`](Self::create) opens can record
     /// something about a project that has no task.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if nobody can tell whether there is a database, for example
-    /// because the project is a link to a disk that is away, and if SQLite fails. Also fails if
-    /// another version of nook or another program made the database.
     pub fn open(&self, project: &ProjectName) -> Result<EventStore, Error> {
         if has_database(&self.nook, project)? {
             return self.open_file(project);
@@ -174,10 +168,6 @@ impl Stores {
     ///
     /// A directory or file that this creates is readable by its owner only; the mode of an
     /// existing one is left as it is.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`open`](Self::open) does, and if the directory or file cannot be created.
     pub fn create(&self, project: &ProjectName) -> Result<EventStore, Error> {
         if !has_database(&self.nook, project)? {
             self.create_file(project)?;
@@ -244,7 +234,6 @@ impl Stores {
     }
 }
 
-/// The event store of one project.
 #[derive(Debug)]
 pub struct EventStore {
     conn: SharedConnection,
@@ -350,7 +339,6 @@ impl Folded {
         }
     }
 
-    /// The task `id`.
     fn task(&self, id: TaskId) -> Result<&Task, Error> {
         self.tasks.get(&id).ok_or(Error::TaskNotFound { id })
     }
@@ -481,7 +469,6 @@ impl Folded {
         Ok(settled)
     }
 
-    /// The ID that the next new task gets.
     fn next_id(&self) -> TaskId {
         let id = self.last_task.map_or(1, |last| last.get() + 1);
         TaskId::new(id).expect("it is not 0")
@@ -519,20 +506,12 @@ fn is_met(
 
 impl EventStore {
     /// Opens the database of `project` on its own, as [`Stores::open`] does.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Stores::open`].
     pub fn open(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
         Stores::new(nook.clone()).open(project)
     }
 
     /// Opens the database of `project` on its own and makes it if there is none, as
     /// [`Stores::create`] does.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Stores::create`].
     pub fn create(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
         Stores::new(nook.clone()).create(project)
     }
@@ -556,7 +535,6 @@ impl EventStore {
         tx.commit().in_db(path)
     }
 
-    /// What the tasks are now.
     fn folded(&self) -> Result<MutexGuard<'_, Folded>, Error> {
         let mut folded = lock(&self.folded);
         folded.catch_up(&self.conn, &self.path)?;
@@ -631,12 +609,6 @@ impl EventStore {
     ///
     /// The worktree path is compared as it is given, so callers must build it
     /// the same way every time, from [`NookDir::worktrees`].
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails. Also fails if the worktree path
-    /// is not UTF-8, or a task that has not been closed already uses the branch or the
-    /// worktree.
     pub fn create_task(&mut self, init: impl FnOnce(TaskId) -> TaskCreated) -> Result<Task, Error> {
         self.add_task(|_, id| Ok(init(id)))
     }
@@ -647,12 +619,6 @@ impl EventStore {
     /// done. It is given [`Trigger::Run`] if the task `talks`, or if nothing holds it back
     /// and no task is queued, and otherwise [`Trigger::RunAtLimit`] with what holds it back,
     /// so a new task never overtakes a queued one.
-    ///
-    /// # Errors
-    ///
-    /// Returns the error of `init` and the errors of
-    /// [`EventStore::create_task`]. Also fails if one of the tasks in `after` does not
-    /// exist, and if tasks would need each other.
     pub fn request_task(
         &mut self,
         limits: &Limits,
@@ -716,13 +682,6 @@ impl EventStore {
     /// that it still needs is done, and waits again if something is not. Nothing is recorded if
     /// that is how the task already is, unless `change` names the priority that the task has
     /// from a label, which then stays.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task or one that it is to wait
-    /// for does not exist, and [`Error::EventStore`] if SQLite fails. Also fails if the task
-    /// does not wait to start, if it does not need a task that is to be taken away, and if
-    /// tasks would need each other.
     pub fn reschedule(&mut self, id: TaskId, change: &Reschedule) -> Result<Task, Error> {
         let has_other_agent = match change.agent.as_deref() {
             Some(agent) => self.history(id)?.agent() != Some(agent),
@@ -769,10 +728,6 @@ impl EventStore {
     /// All of it is decided in the transaction that changes the state, so callers
     /// on other connections cannot exceed the limits of the project together, and a task that
     /// is cancelled meanwhile is not started.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn start_next(&mut self, limits: &Limits) -> Result<Option<Task>, Error> {
         self.append(|tasks| {
             let next = tasks.next_to_start(limits);
@@ -796,14 +751,6 @@ impl EventStore {
     /// from an outdated view of the task is rejected. Only a task that is given up before it
     /// starts can have moved between Waiting and Queued meanwhile. The change is then recorded
     /// from the state in which it is now.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task,
-    /// [`Error::ProjectStopped`] if an agent or a gate would start in a stopped project, and
-    /// [`Error::EventStore`] if SQLite fails. Also fails if the task is not in
-    /// `change.from`, or if a closed task would become active while another active task
-    /// uses its branch or worktree.
     pub fn change_state(&mut self, id: TaskId, change: StateChanged) -> Result<Task, Error> {
         self.change_state_after(id, Vec::new(), change)
     }
@@ -822,12 +769,6 @@ impl EventStore {
     /// Moves a task like [`EventStore::change_state`], and checks in the same
     /// transaction that nothing holds it back before it moves. The `events` come before the
     /// change.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::HeldBack`] if one of the `limits` is reached or a task runs that may
-    /// change the same files, and fails as [`EventStore::change_state`] does, also if the
-    /// project is stopped.
     pub fn change_state_in_slot(
         &mut self,
         id: TaskId,
@@ -847,10 +788,6 @@ impl EventStore {
 
     /// Closes a task like [`EventStore::change_state`], and records in the same transaction what
     /// GitHub said about the merge, if that is new.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`EventStore::change_state`] does.
     pub(crate) fn record_merged(
         &mut self,
         id: TaskId,
@@ -866,11 +803,6 @@ impl EventStore {
     /// [`EventStore::request_task`] does. `talks` is whether the new run is a
     /// conversation, and `init` is given what keeps it from starting, if anything does. The `events`
     /// come before the change.
-    ///
-    /// # Errors
-    ///
-    /// Returns the error of `init` and the errors of
-    /// [`EventStore::change_state`].
     pub fn request_retry(
         &mut self,
         id: TaskId,
@@ -951,31 +883,16 @@ impl EventStore {
         changed.map_or_else(|| self.task(id), Ok)
     }
 
-    /// The current state of a task.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::EventStore`] if SQLite fails.
     pub fn task(&self, id: TaskId) -> Result<Task, Error> {
         self.folded()?.task(id).cloned()
     }
 
-    /// Whether a task is queued.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn has_queued(&self) -> Result<bool, Error> {
         Ok(self.folded()?.queued().next().is_some())
     }
 
     /// What the machine lacks, if that is what holds back the queued tasks that are no
     /// conversations.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails.
     pub(crate) fn no_room(&self, limits: &Limits) -> Result<Option<Hold>, Error> {
         let folded = self.folded()?;
         let needs_none = |task: &Task| task.talks || task.is_left_in_the_queue();
@@ -987,60 +904,33 @@ impl EventStore {
     }
 
     /// The current state of every task, ordered by ID.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn tasks(&self) -> Result<Vec<Task>, Error> {
         Ok(self.folded()?.tasks.values().cloned().collect())
     }
 
     /// Every event of a task, oldest first. A task that does not exist has
     /// no events.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails. Also fails if a stored event
-    /// cannot be read.
     pub fn events(&self, id: TaskId) -> Result<Vec<RecordedEvent>, Error> {
         read_events(&self.conn, &self.path, EVENTS_OF_TASK, [id.get()])
     }
 
     /// At most `limit` events of the project that come after the event `seq`,
     /// oldest first. Use 0 for `seq` to start at the first event.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails. Also fails if a stored event
-    /// cannot be read.
     pub fn events_after(&self, seq: u64, limit: usize) -> Result<Vec<RecordedEvent>, Error> {
         read_events(&self.conn, &self.path, EVENTS_AFTER, params![seq, limit])
     }
 
     /// Every event of the project with this `kind`, oldest first.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails. Also fails if a stored event
-    /// cannot be read.
     pub(crate) fn events_of_kind(&self, kind: &str) -> Result<Vec<RecordedEvent>, Error> {
         read_events(&self.conn, &self.path, EVENTS_OF_KIND, [kind])
     }
 
     /// The sequence number of the last event, or 0 if there is none.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn last_seq(&self) -> Result<u64, Error> {
         Ok(self.folded()?.seq())
     }
 
     /// Every task as it was after the event `seq`, by its ID.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails.
     pub(crate) fn tasks_after(&self, seq: u64) -> Result<BTreeMap<TaskId, Task>, Error> {
         let mut folded = Folded::default();
         folded.take_all(&self.conn, &self.path, EVENTS_UP_TO, [seq])?;
@@ -1048,10 +938,6 @@ impl EventStore {
     }
 
     /// The last event and every task as of it.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn snapshot(&self) -> Result<Snapshot, Error> {
         let folded = self.folded()?;
         Ok(Snapshot {
@@ -1062,10 +948,6 @@ impl EventStore {
 
     /// How many slots are in use: the number of tasks in Preparing, Running, or Verifying
     /// that are no conversations.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn used_slots(&self) -> Result<u32, Error> {
         let used = hold::used_slots(&self.folded()?.tasks);
         Ok(u32::try_from(used).unwrap_or(u32::MAX))
@@ -1073,11 +955,6 @@ impl EventStore {
 
     /// Refuses a run of the ended task `id` that takes a slot at once if something holds it back
     /// now, for the reason that [`EventStore::change_state_in_slot`] would name.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::ProjectStopped`], [`Error::HeldBack`], or an error of
-    /// [`EventStore::hold`].
     pub(crate) fn ensure_free(&self, limits: &Limits, id: TaskId) -> Result<(), Error> {
         let folded = self.folded()?;
         if let Some(stop) = &folded.stop {
@@ -1091,11 +968,6 @@ impl EventStore {
 
     /// What keeps the queued task `id` from starting besides the tasks that it needs and its
     /// [closed pull request](Task::is_left_in_the_queue), if anything does.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::TaskNotFound`] if there is no such task and
-    /// [`Error::EventStore`] if SQLite fails.
     pub(crate) fn hold(&self, limits: &Limits, id: TaskId) -> Result<Option<Hold>, Error> {
         let folded = self.folded()?;
         let task = folded.task(id)?;
@@ -1109,11 +981,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Whether the database has the schema, or is empty.
-///
-/// # Errors
-///
-/// Fails if another version of nook, or another program, made the database.
 fn has_schema(conn: &Connection, path: &Path) -> Result<bool, Error> {
     let (version, content): (u32, u32) = conn
         .query_row(
@@ -1177,7 +1044,6 @@ fn configure(conn: &Connection, path: &Path) -> Result<(), Error> {
     has_schema(conn, path).map(drop)
 }
 
-/// Starts a transaction that no other connection writes during.
 fn begin(conn: &mut Connection) -> rusqlite::Result<Transaction<'_>> {
     // The one in memory of a project without a database has no other connection, and refuses a
     // transaction that is to write, although most look first whether there is the task.
@@ -1189,7 +1055,6 @@ fn begin(conn: &mut Connection) -> rusqlite::Result<Transaction<'_>> {
     })
 }
 
-/// Appends `event` to the events of task `id`.
 fn insert(tx: &Transaction<'_>, id: TaskId, event: Event) -> rusqlite::Result<RecordedEvent> {
     let recorded_at = to_millis(SystemTime::now());
     let (kind, data) =
@@ -1208,7 +1073,6 @@ fn insert(tx: &Transaction<'_>, id: TaskId, event: Event) -> rusqlite::Result<Re
     })
 }
 
-/// Splits an event into its kind and its data as JSON text.
 fn encode(event: &Event) -> serde_json::Result<(String, String)> {
     let Value::Object(mut object) = serde_json::to_value(event)? else {
         unreachable!("events are adjacently tagged, so they serialize to objects");
@@ -1220,7 +1084,6 @@ fn encode(event: &Event) -> serde_json::Result<(String, String)> {
     Ok((kind, data))
 }
 
-/// Joins a kind and its data back into an event.
 fn decode(kind: &str, data: &str) -> serde_json::Result<Event> {
     let kind = Value::from(kind);
     serde_json::from_str(&format!(r#"{{"kind":{kind},"data":{data}}}"#))
@@ -1296,7 +1159,6 @@ fn read_events(
 }
 
 trait InDatabase<T> {
-    /// Attaches the database path to a SQLite error.
     fn in_db(self, path: &Path) -> Result<T, Error>;
 }
 
@@ -1338,7 +1200,6 @@ fn start_again(database: &Path) -> String {
     )
 }
 
-/// The ID of a task in the `column` of `row`.
 fn task_id(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<TaskId> {
     TaskId::new(row.get(column)?).ok_or(rusqlite::Error::IntegralValueOutOfRange(column, 0))
 }

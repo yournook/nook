@@ -13,7 +13,6 @@ use crate::text::{fit, fit_end, wrap_words};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area as _, Does, Ui};
 
-/// How tall the dialog that adds a project is.
 const ADD_HEIGHT: u16 = 17;
 
 /// How many of its rows are not for repositories: the borders, the note, the
@@ -23,10 +22,8 @@ const OTHER_ROWS: u16 = 8;
 /// How wide the names of the repositories are at most, in the list of them.
 const NAME_WIDTH: u16 = 24;
 
-/// How many columns of a title are for the name of the project.
 const TITLE_NAME: usize = 24;
 
-/// How many rows an error has at least.
 const ERROR_ROWS: usize = 4;
 
 /// How wide the dialog with the name and the group of a project is at most.
@@ -54,7 +51,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     cursor
 }
 
-/// The dialog that finds a repository to add.
 fn draw_add(
     app: &App,
     form: &mut ProjectForm,
@@ -126,7 +122,6 @@ fn repositories(form: &mut ProjectForm, ui: &mut Ui<'_>, mut area: Rect) {
 struct About {
     title: String,
     hue: Hue,
-    /// What its main button says.
     verb: &'static str,
     lines: Vec<(Line, Style)>,
 }
@@ -229,7 +224,6 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
     }
 }
 
-/// The dialogs about the project or the group that is shown.
 fn draw_about(form: &mut ProjectForm, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
     let theme = ui.theme();
     let widest = if form.group.is_some() {
@@ -373,7 +367,6 @@ enum Line {
     Choice(usize),
 }
 
-/// Draws the buttons and the keys of the dialog, or that it waits for the thread.
 fn last_row(
     form: &ProjectForm,
     ui: &mut Ui<'_>,

@@ -1,12 +1,12 @@
 //! Making the worktree of a task without holding up the project.
 //!
-//! `git worktree add` first makes the branch and an entry in the repository, which takes moments, and
-//! then writes the files. That can take long or hang, because of a filter such as Git LFS, a hook, or a
-//! network disk. Only the first part needs the [`ProjectLock`], so Nook lets Git do the two one after
-//! the other, as one [step](crate::run::git_step) of the task.
+//! `git worktree add` first makes the branch and an entry in the repository, which takes moments,
+//! and then writes the files. That can take long or hang, because of a filter such as Git LFS, a
+//! hook, or a network disk. Only the first part needs the [`ProjectLock`], so Nook lets Git do the
+//! two one after the other, as one [step](crate::run::git_step) of the task.
 //!
-//! Until all files are there, the worktree is locked, as Git itself does it. So whoever finds it later
-//! knows that it is only half made.
+//! Until all files are there, the worktree is locked, as Git itself does it. So whoever finds it
+//! later knows that it is only half made.
 
 use std::cell::Cell;
 use std::fs;
@@ -30,11 +30,10 @@ use crate::run::interruption::Interruption;
 use crate::system::error::describe;
 use crate::system::lock::ProjectLock;
 
-/// How long Git may write the files. Only the task itself waits for that, and a download of Git LFS can
-/// take long. What it has downloaded is there for the next try.
+/// How long Git may write the files. Only the task itself waits for that, and a download of Git LFS
+/// can take long. What it has downloaded is there for the next try.
 pub(super) const FILES_LIMIT: Duration = Duration::from_hours(1);
 
-/// What makes the worktree of a task.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Making<'a> {
     /// The lock file of the project.
@@ -65,15 +64,12 @@ enum Failed {
 }
 
 impl Making<'_> {
-    /// Makes the worktree at `commit`, together with the branch of the task if that `is_new`, and lets
-    /// go of `locks` before the files are written. If this fails, it removes what there is, unless
-    /// nobody can do that now: then the next run [does](super::super::start::unrecorded::complete).
+    /// Makes the worktree at `commit`, together with the branch of the task if that `is_new`, and
+    /// lets go of `locks` before the files are written. If this fails, it removes what there is,
+    /// unless nobody can do that now: then the next run
+    /// [does](super::super::start::unrecorded::complete).
     ///
     /// Must be called where it may block, with a Tokio runtime.
-    ///
-    /// # Errors
-    ///
-    /// Fails if git fails or takes too long, and if the user stops the task.
     pub(crate) fn make(
         &self,
         store: &mut EventStore,
@@ -119,8 +115,7 @@ impl Making<'_> {
         Err(self.undo_after(failed, is_new.then_some(commit)))
     }
 
-    /// Says how the step failed that `made` the worktree. `is_late` is whether it was stopped because it
-    /// held the lock for too long.
+    /// `is_late` is whether the step was stopped because it held the lock for too long.
     fn failure(&self, made: Result<Worked<()>, Error>, is_late: bool) -> Result<(), Failed> {
         let too_long = |limit| {
             Err(Failed::CutOff(Error::other(format!(
@@ -150,8 +145,8 @@ impl Making<'_> {
         Err(Failed::Ended(error))
     }
 
-    /// Removes what a step left that `failed`. The caller holds the [`ProjectLock`]. Returns why there
-    /// is no worktree, and what a person has to do if something is left.
+    /// The caller holds the [`ProjectLock`]. Returns why there is no worktree, and what a person
+    /// has to do if something is left.
     fn undo_after(&self, failed: Failed, new: Option<&str>) -> Error {
         let Self { repo, task, .. } = *self;
         let error = match failed {

@@ -25,7 +25,6 @@ const LONGEST_WAIT: Duration = Duration::from_hours(1);
 #[derive(Debug, Default)]
 pub(crate) struct Unclosed(HashMap<(ProjectName, TaskId), Tries>);
 
-/// The tries to close one task, which all failed.
 #[derive(Debug)]
 struct Tries {
     /// The event of the state that the task had. In another state, everything begins anew.
@@ -33,13 +32,11 @@ struct Tries {
     /// Whether the first of them was also when Nook heard of the merge. Otherwise it is recorded
     /// that the task is merged and open, and everybody sees that already.
     since_merge: bool,
-    /// How many there were.
     count: u32,
     /// What was in the way last, as a person is told it.
     why: NotClosed,
     /// How many tries in a row found just that.
     alike: u32,
-    /// When the next one is due.
     next: Instant,
 }
 
@@ -78,7 +75,6 @@ impl Unclosed {
             .told()
     }
 
-    /// How many tries failed for the task `id`.
     #[cfg(test)]
     pub(super) fn tries(&self, project: &ProjectName, id: TaskId) -> u32 {
         { self.0.get(&(project.clone(), id)) }.map_or(0, |tries| tries.count)
@@ -200,12 +196,10 @@ impl Scheduler {
         });
     }
 
-    /// The tasks of `project` for which a try to close them failed.
     pub(super) fn tried_to_close(&self, project: &ProjectName) -> Vec<TaskId> {
         self.0.unclosed.borrow().tried(project)
     }
 
-    /// Forgets the tries for the tasks `ids`.
     pub(super) fn forget_unclosed(&self, project: &ProjectName, ids: &[TaskId]) {
         self.change_unclosed(project, |unclosed| unclosed.forget(project, ids));
     }

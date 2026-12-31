@@ -169,7 +169,6 @@ pub fn open_pull_request(here: &mut Here, args: PrArgs) -> anyhow::Result<()> {
     terminal::print(&format!("\n{}\n", one_line(&pull_request.url)))
 }
 
-/// Why it is too early for what `plan` does, if it is.
 fn too_early(daemon: &Address, plan: &Plan) -> Option<String> {
     let early = plan.target.early.as_deref();
     early.map(|early| host::commands_in(daemon, early))
@@ -281,7 +280,6 @@ pub fn merge(
     })
 }
 
-/// What is merged where and how, and what GitHub says about it.
 fn merge_summary(plan: &MergePlan, method: Option<MergeMethod>) -> String {
     let target = &plan.target;
     let into = if target.into_queue {

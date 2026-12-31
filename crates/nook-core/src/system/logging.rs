@@ -22,12 +22,11 @@ use crate::system::private;
 
 const LOG_ENV_VAR: &str = "NOOK_LOG";
 
-/// Where log records are written.
 #[derive(Debug)]
 pub enum LogSink {
-    /// Write to standard error. The default level is `warn`.
+    /// The default level is `warn`.
     Stderr,
-    /// Append to the file at the given path. The default level is `info`.
+    /// The default level is `info`.
     File(PathBuf),
 }
 
@@ -42,14 +41,8 @@ impl LogSink {
 
 /// Installs the global logger for the given sink.
 ///
-/// The filter comes from `NOOK_LOG`, which accepts the `tracing` env-filter
-/// directive syntax such as `debug` or `nook_core=trace`. An unset or empty
-/// variable selects the default level of the sink.
-///
-/// # Errors
-///
-/// Returns an error if `NOOK_LOG` is invalid, the log file cannot be opened,
-/// or a global logger is already installed.
+/// The filter comes from `NOOK_LOG`, in the `tracing` env-filter syntax such as
+/// `nook_core=trace`. An unset or empty variable selects the default level of the sink.
 pub fn init(sink: LogSink) -> Result<(), Error> {
     let value = match env::var(LOG_ENV_VAR) {
         Ok(value) => value,

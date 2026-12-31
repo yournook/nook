@@ -45,12 +45,10 @@ pub(crate) struct Drawn<'a> {
     pub(crate) app: &'a App,
     pub(crate) overview: &'a Task,
     pub(crate) theme: Theme,
-    /// The columns of a row.
     pub(crate) room: usize,
 }
 
 impl Drawn<'_> {
-    /// `said` in at most `rows` rows.
     fn wrapped(self, said: &str, style: Style, rows: usize) -> Vec<Line> {
         let rows = wrap_between_words(said, self.room, rows).into_iter();
         rows.map(|row| (row, style)).collect()
@@ -63,7 +61,6 @@ impl Drawn<'_> {
             .collect()
     }
 
-    /// What holds whether the conversation goes on or not.
     fn always(self) -> Vec<Line> {
         let overview = self.overview;
         let kept = if overview.state == TaskState::Dropped {
@@ -170,7 +167,6 @@ impl Drawn<'_> {
         self.wrapped(&with(fitting.saturating_sub(1)), style, rows)
     }
 
-    /// What a retry does.
     fn retries(self) -> Vec<Line> {
         let (text, dim) = (self.theme.fg(Hue::Text), self.theme.fg(Hue::Dim));
         let empty = if self.overview.prompt.is_some() {
@@ -239,7 +235,6 @@ impl Drawn<'_> {
     }
 }
 
-/// `lines` with empty ones after them, up to `rows`.
 fn filled(mut lines: Vec<Line>, rows: usize) -> Vec<Line> {
     lines.resize(rows.max(lines.len()), Line::default());
     lines

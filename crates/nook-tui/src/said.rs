@@ -12,7 +12,6 @@ use crate::app::{App, Bottom};
 pub(crate) const STAYS: Duration = Duration::from_secs(4);
 
 impl Bottom {
-    /// Confirms what was done, and asks nothing of the user.
     pub(crate) fn done(text: impl Into<String>) -> Self {
         Self::Done {
             text: text.into(),

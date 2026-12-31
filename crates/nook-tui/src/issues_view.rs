@@ -13,16 +13,13 @@ use crate::text::wrap;
 use crate::theme::Hue;
 use crate::ui::{Area as _, Does, Ui};
 
-/// How tall the dialog with the issues is.
 const HEIGHT: u16 = 19;
 
 /// How many of its rows are not for issues.
 const OTHER_ROWS: u16 = 9;
 
-/// How wide the labels of an issue and its task are together.
 const RIGHT_WIDTH: u16 = 21;
 
-/// How many rows there are for why the issues could not be read.
 const FAILURE_ROWS: usize = 6;
 
 /// Draws the two ways to start a task in `row`. `from_issue` is whether the second one
@@ -108,7 +105,6 @@ pub(crate) fn draw(
     cursor.filter(|_| form.row == Some(Row::Find))
 }
 
-/// Draws the issues that match, or why there are none.
 fn list(app: &App, form: &mut Form, ui: &mut Ui<'_>, mut area: Rect) {
     let theme = ui.theme();
     let dim = theme.fg(Hue::Dim);
@@ -168,7 +164,6 @@ pub(crate) fn around(row: Rect) -> Rect {
     }
 }
 
-/// Says in the lower edge how many issues are out of view.
 fn edge(form: &Form, ui: &mut Ui<'_>, frame: Rect, visible: usize) {
     let picker = &form.picker;
     let mut hint = out_of_view(picker.first, visible, picker.matches().len());

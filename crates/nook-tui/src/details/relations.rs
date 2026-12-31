@@ -86,7 +86,6 @@ impl Details {
         Some(before)
     }
 
-    /// The task whose details are open again after [`Self::go_back`].
     pub(crate) fn came_from(&self) -> Option<TaskId> {
         self.before.as_ref().map(|before| before.task)
     }

@@ -49,7 +49,6 @@ pub fn priority_parser() -> impl clap::builder::TypedValueParser<Value = Priorit
     PossibleValuesParser::new(Priority::NAMES).try_map(|name| name.parse::<Priority>())
 }
 
-/// Changes the task and says where it is now.
 pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
     let ChangeArgs {
         task_id: id,
@@ -72,7 +71,6 @@ pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// What `task`, which waited to start, does after the change.
 pub(crate) fn now(task: &TaskReport) -> String {
     if task.is_left_in_the_queue() {
         return format!("waits because {YOU_DECIDE}");

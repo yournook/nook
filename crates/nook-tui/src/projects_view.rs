@@ -40,8 +40,6 @@ const NAME_AT_WITH_GROUPS: u16 = 5;
 const MEMBER_AT: u16 = 4;
 const MEMBER_NAME_AT: u16 = 7;
 
-/// What the last row says while the list has the keys, in the order of the
-/// buttons.
 pub(crate) fn buttons(app: &App) -> Vec<Button> {
     let keys = &app.settings.keys().on(Window::Projects);
     let add = Button::of(keys, KeyAction::AddProject, "Add");
@@ -102,7 +100,6 @@ fn window(heights: &[u16], room: u16, shown: usize, scroll: usize) -> Range<usiz
     first..end
 }
 
-/// Since when the project of `entry` is stopped, if it is one and is stopped.
 fn stopped(app: &App, entry: &Entry) -> Option<SystemTime> {
     match entry {
         Entry::Project(name) => Some(app.spaces.by_project(name)?.live.stop()?.at),
@@ -223,7 +220,6 @@ fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown:
         (true, true) => (MEMBER_AT, MEMBER_NAME_AT),
     };
     let (x, y) = (row.x, row.y);
-    // The projects under an open group have their own marks.
     if !is_open && spaces.iter().any(|space| space.is_marked) {
         let mark = theme.bold(Hue::Yellow);
         ui.canvas.put(x + number_at - 1, y, "●", mark);
@@ -359,7 +355,6 @@ fn say_counts(
     }
 }
 
-/// The mark of the tasks of a group.
 fn mark(group: Group) -> &'static str {
     match group {
         Group::NeedsYou => "?",

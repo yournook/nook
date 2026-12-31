@@ -19,7 +19,6 @@ use sha2::{Digest as _, Sha256};
 use crate::files::{append, code, matches, open, read, said_in, shell, write};
 use crate::{fail, say};
 
-/// What Codex calls the hooks that are in its arguments.
 const FLAGS: &str = "/<session-flags>/config.toml";
 
 const EVENTS: [(&str, &str); 3] = [
@@ -28,7 +27,6 @@ const EVENTS: [(&str, &str); 3] = [
     ("SessionStart", "session_start"),
 ];
 
-/// A hook in a configuration for an event.
 struct Hook {
     key: String,
     hash: String,
@@ -36,7 +34,6 @@ struct Hook {
     itself: Value,
 }
 
-/// What it was started with.
 #[derive(Default)]
 struct Options {
     /// The configuration of its `-c`.
@@ -84,7 +81,6 @@ impl Options {
 }
 
 struct Codex {
-    /// Where the test says what it is to do, and it says what it did.
     dir: String,
     session: String,
     transcript: String,

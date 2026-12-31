@@ -28,19 +28,16 @@ pub struct Earlier {
 }
 
 impl Earlier {
-    /// Whether its pull request was merged.
     #[must_use]
     pub fn is_merged(&self) -> bool {
         self.closed == Some(TaskState::Merged)
     }
 
-    /// Whether it has another commit than the one that is known.
     #[must_use]
     pub fn has_changed(&self) -> bool {
         self.now != self.had
     }
 
-    /// Says how it changed, and names both commits.
     #[must_use]
     pub fn change(&self) -> String {
         let short = |commit: &Option<String>| match commit {
@@ -159,7 +156,6 @@ impl Task {
             .filter(|about| !self.reason.contains(about))
     }
 
-    /// What is recorded about the changes of the earlier tasks that the branch has since `start`.
     #[must_use]
     pub fn built_on(&self, start: &str) -> BuiltOn {
         let of = { self.earlier.iter() }.map(|earlier| Taken {
@@ -189,9 +185,7 @@ impl Task {
 /// each one. It belongs to one map of tasks and has to be [told](Self::note) of each that changes.
 #[derive(Debug, Clone, Default)]
 pub struct Links {
-    /// The tasks that started from each one. Some may have been built on others since.
     later: BTreeMap<TaskId, BTreeSet<TaskId>>,
-    /// The tasks that have changed since the last look.
     changed: BTreeSet<TaskId>,
 }
 
@@ -248,7 +242,6 @@ fn look_at(tasks: &mut BTreeMap<TaskId, Task>, id: TaskId) {
     task.leave_old_conflict();
 }
 
-/// The state that `task` was closed in, see [`Earlier::closed`].
 fn closed(task: &Task) -> Option<TaskState> {
     let status = task.pull_request_status.as_ref();
     let is_known = status.is_some_and(|status| status.state == PullRequestState::Merged);

@@ -19,16 +19,12 @@ pub const UI_FILE: &str = "~/.nook/ui.toml";
 /// One setting. Each is on until somebody turns it off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Setting {
-    /// Whether a task that needs the user sends a desktop notification.
     Desktop,
-    /// Whether it rings the bell of the terminal.
     Sound,
     /// Whether text that is selected with the mouse is copied. Without it, nothing is
     /// selected, and the clipboard is never written, also not for an agent.
     Copy,
-    /// Whether the mark of what nook runs turns. Without it, the mark stands still.
     Motion,
-    /// Whether the last row of the screen lists keys.
     Hints,
 }
 
@@ -41,7 +37,6 @@ impl Setting {
         Self::Hints,
     ];
 
-    /// Its table and its key.
     #[must_use]
     pub fn name(self) -> (&'static str, &'static str) {
         match self {
@@ -152,10 +147,6 @@ struct Written {
 }
 
 /// Reads `text`. A line that is wrong is left out, and the others count.
-///
-/// # Errors
-///
-/// Fails if the text is not TOML.
 fn read(text: &str) -> Result<Written, Problem> {
     let line = |at| line_of(text.as_bytes(), at);
     let root = DeTable::parse(text).map_err(|error| Problem {
@@ -281,7 +272,6 @@ pub fn check(text: &str) -> Vec<Problem> {
     read(text).map_or_else(|problem| vec![problem], |written| written.problems)
 }
 
-/// Where a value comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
     Default,
@@ -310,12 +300,9 @@ const DEFAULT: Used = Used {
     source: Source::Default,
 };
 
-/// What there is to say after the file was read.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Said {
-    /// The settings that have another value now.
     pub took: Vec<(Setting, bool)>,
-    /// The actions that have other keys now, with those as the file has them.
     pub took_keys: Vec<(KeyName, String)>,
     /// What is wrong, each without a full stop.
     pub wrong: Vec<String>,
@@ -353,7 +340,6 @@ pub struct InUse {
     is_wrong: bool,
 }
 
-/// Each setting is its default.
 impl Default for InUse {
     fn default() -> Self {
         Self {
@@ -366,7 +352,6 @@ impl Default for InUse {
 }
 
 impl InUse {
-    /// The settings to begin with, and what is wrong in the file.
     #[must_use]
     pub fn begin(look: &Look) -> (Self, Vec<String>) {
         let mut this = Self::default();
@@ -459,7 +444,6 @@ impl InUse {
         self.used[setting as usize].is_on
     }
 
-    /// Every setting with its value and where that comes from.
     pub fn all(&self) -> impl Iterator<Item = (Setting, Used)> {
         Setting::ALL.into_iter().zip(self.used)
     }

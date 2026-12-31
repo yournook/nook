@@ -1,7 +1,7 @@
 //! The programs that the [leads](crate::run::lead) of an earlier daemon had.
 //!
-//! They are stopped together with the steps of the tasks. The conversation stays, and the next talk goes
-//! on in it.
+//! They are stopped together with the steps of the tasks. The conversation stays, and the next talk
+//! goes on in it.
 
 use nook_protocol::event::ProcessGroupStarted;
 
@@ -15,10 +15,9 @@ use crate::system::error::describe;
 use crate::system::paths::NookDir;
 use crate::system::start_time::StartTime;
 
-/// What a lead belongs to, which is no task.
 const NO_TASK: Option<TaskId> = None;
 
-/// What may still run of the leads of the projects in the `registry`, unless they ran in another `boot`.
+/// Without those that ran in another `boot`.
 pub(super) fn find(nook: &NookDir, registry: &Registry, boot: Option<&str>) -> Vec<Group> {
     let projects = registry.projects().map(|project| project.name);
     let found = projects.filter_map(|project| {
@@ -30,7 +29,7 @@ pub(super) fn find(nook: &NookDir, registry: &Registry, boot: Option<&str>) -> V
     found.collect()
 }
 
-/// The process group in which the lead of `project` `ran`, unless that was in another `boot`.
+/// `None` if the lead `ran` in another `boot`.
 fn group_of(
     nook: &NookDir,
     project: &ProjectName,
@@ -38,14 +37,14 @@ fn group_of(
     boot: Option<&str>,
 ) -> Option<Group> {
     let here = Some(ran).filter(|it| boot.is_none_or(|boot| boot == it.boot_id))?;
-    // Its environment proves nothing, because it is that of the person. No process has this directory in
-    // its own, so only the start of the program and the mark count.
+    // Its environment proves nothing, because it is that of the person. No process has this
+    // directory in its own, so only the start of the program and the mark count.
     let dir = nook.lead(project);
     Group::new((NO_TASK, Step::Agent), here.leader(), &dir)
 }
 
-/// Stops what is left of the program of the lead of `project`, which `ran` there, if that is proven to be
-/// the program. Returns what may still run after that.
+/// Stops what is left of the program of the lead of `project`, which `ran` there, if that is proven
+/// to be the program. Returns what may still run after that.
 pub(crate) async fn stop_left(
     nook: &NookDir,
     project: &ProjectName,

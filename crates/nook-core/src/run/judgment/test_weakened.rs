@@ -1,33 +1,32 @@
 //! A test was removed, runs less often, or asserts less, or tests moved to other files.
 //!
-//! The tests of every language are compared in the same way, those of Rust apart from the
-//! others. A test is known by its file, what it is in, such as a module, and its name. One
-//! that is gone from there is no signal if the same file has a new test with the same code,
-//! which is then the same test with another name or in another module.
+//! The tests of every language are compared in the same way, those of Rust apart from the others. A
+//! test is known by its file, what it is in, such as a module, and its name. One that is gone from
+//! there is no signal if the same file has a new test with the same code, which is then the same
+//! test with another name or in another module.
 //!
-//! A test that moved to another file is a signal, because nothing here shows that the
-//! other file is compiled. All tests that moved with their name and their code, and are
-//! not weaker, are one signal together, so that they do not hide the others. Every other
-//! test that is gone has a signal of its own, which names the place of a new one with the
-//! same name.
+//! A test that moved to another file is a signal, because nothing here shows that the other file is
+//! compiled. All tests that moved with their name and their code, and are not weaker, are one
+//! signal together, so that they do not hide the others. Every other test that is gone has a signal
+//! of its own, which names the place of a new one with the same name.
 //!
 //! That the other file is compiled cannot be told for certain. A `mod` line can be under a
-//! condition, come from a macro, or name another path, and `Cargo.toml` decides which files
-//! are the roots. A gate is any command: it can leave out tests, and its output need not
-//! name them, or not say which file they are in.
+//! condition, come from a macro, or name another path, and `Cargo.toml` decides which files are the
+//! roots. A gate is any command: it can leave out tests, and its output need not name them, or not
+//! say which file they are in.
 //!
-//! Tests under different conditions can have the same name, so those with the same
-//! conditions are compared first. In JavaScript, a name can also be a variable, and then
-//! several tests have it. Those with the same code are the same test. The others are taken
-//! in the order of the file, and the signal says so if that can hide a weaker one.
+//! Tests under different conditions can have the same name, so those with the same conditions are
+//! compared first. In JavaScript, a name can also be a variable, and then several tests have it.
+//! Those with the same code are the same test. The others are taken in the order of the file, and
+//! the signal says so if that can hide a weaker one.
 //!
-//! Each case of a test, such as a `#[case]` of rstest, runs as a test of its own, so one
-//! that is gone or weaker is a signal too. What all cases share is compared only once, with
-//! the test. A case with other arguments is no signal, like a changed value in an
-//! assertion, unless it also has another name.
+//! Each case of a test, such as a `#[case]` of rstest, runs as a test of its own, so one that is
+//! gone or weaker is a signal too. What all cases share is compared only once, with the test. A
+//! case with other arguments is no signal, like a changed value in an assertion, unless it also has
+//! another name.
 //!
-//! What one new marker does to several tests of a file or a class, such as `pytestmark` in
-//! Python, is one signal that names them. A test that also lost an assertion has its own.
+//! What one new marker does to several tests of a file or a class, such as `pytestmark` in Python,
+//! is one signal that names them. A test that also lost an assertion has its own.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -44,7 +43,6 @@ const UNSURE: &str = "may show less than before, because its code changed and it
 /// A test and the path of its file.
 type Located<'a> = (&'a str, &'a Test);
 
-/// What two cases have in common if they are the same one.
 type CaseKey = fn(&Test) -> (&str, &str);
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
@@ -53,7 +51,7 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     signals
 }
 
-/// The signals for the tests in `files`. `ignored` is what people call a test that never runs.
+/// `ignored` is what people call a test that never runs.
 fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
     let weaker = |old: &Test, new: &Test| weaker(old, new, ignored);
     let mut signals = Vec::new();
@@ -136,8 +134,8 @@ fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
     signals
 }
 
-/// The signal for the tests in `gone` that are in `added` with the same code and are not
-/// weaker there, if there are any. Takes them out of both.
+/// The signal for the tests in `gone` that are in `added` with the same code and are not weaker
+/// there, if there are any. Takes them out of both.
 fn moved(gone: &mut Vec<Located<'_>>, added: &mut Vec<Located<'_>>) -> Option<Signal> {
     let place = |(path, test): Located<'_>| Place {
         path: path.to_owned(),
@@ -175,8 +173,7 @@ fn moved(gone: &mut Vec<Located<'_>>, added: &mut Vec<Located<'_>>) -> Option<Si
     })
 }
 
-/// The line of the marker because of which `new` runs less often than `old`, if there is one
-/// and nothing else is weaker.
+/// `None` unless `new` runs less often than `old` because of a marker and nothing else is weaker.
 fn new_marker(old: &Test, new: &Test) -> Option<u32> {
     if new.assertions < old.assertions {
         return None;
@@ -193,7 +190,6 @@ fn new_marker(old: &Test, new: &Test) -> Option<u32> {
     marker.map(|marker| marker.line)
 }
 
-/// The signal for `test`, which shows less than before in the way that `weaker` says.
 fn weaker_test((path, test): Located<'_>, weaker: &str) -> Signal {
     let (name, line) = (quoted(&test.name), test.line);
     let detail = format!("the test {name} at {path}:{line} {weaker}");
@@ -215,14 +211,13 @@ fn signal_at(path: &str, line: u32, detail: String) -> Signal {
     }
 }
 
-/// Whether neither `new` nor one of its cases is weaker than in `old`.
 fn shows_as_much(old: &Test, new: &Test) -> bool {
     weaker(old, new, "").is_none() && weaker_cases("", old, new, "").is_empty()
 }
 
-/// The signals for the cases of `old` that are gone or weaker in `new`, which is the same
-/// test of the file `path`. There are none if `new` as a whole is now ignored, because that
-/// is a signal already.
+/// The signals for the cases of `old` that are gone or weaker in `new`, which is the same test of
+/// the file `path`. There are none if `new` as a whole is now ignored, because that is a signal
+/// already.
 fn weaker_cases(path: &str, old: &Test, new: &Test, ignored: &str) -> Vec<Signal> {
     if new.is_ignored && !old.is_ignored {
         return Vec::new();
@@ -275,13 +270,11 @@ fn weaker_cases(path: &str, old: &Test, new: &Test, ignored: &str) -> Vec<Signal
     signals
 }
 
-/// Whether nothing shows that `case` runs.
 fn may_not_run(case: &Test) -> bool {
     case.is_ignored || !case.conditions.is_empty()
 }
 
-/// How `new` shows less than `old`, as what follows the name of the test. `ignored` is what
-/// people call a test that never runs.
+/// The text follows the name of the test. `ignored` is what people call a test that never runs.
 fn weaker(old: &Test, new: &Test, ignored: &str) -> Option<String> {
     let mut changes = Vec::new();
     let is_new = |condition: &String| !old.conditions.contains(condition);

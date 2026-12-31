@@ -29,10 +29,8 @@ const LANGUAGES: &[&Language] = &[
     &ruby::RUBY,
 ];
 
-/// What is found in one version of a file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Tests {
-    /// Every test, in the order of the file.
     pub all: Vec<Test>,
     /// Everything that is focused, in the order of the file.
     pub focused: Vec<Focus>,
@@ -51,20 +49,15 @@ impl From<Vec<Test>> for Tests {
 /// function that it calls can have them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Focus {
-    /// Its name after the names of what it is in, such as [`Test::name`].
     pub name: String,
-    /// The line on which it begins, from 1.
     pub line: u32,
-    /// Its code after the name, such as [`Test::code`].
     pub code: String,
 }
 
 /// A test in one version of a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Test {
-    /// Its name after the names of what it is in, such as `tests::adds`.
     pub name: String,
-    /// The line of its name, from 1.
     pub line: u32,
     /// Whether it never runs, such as with `#[ignore]` in Rust or `t.Skip()` in Go. If
     /// only under a condition, that is one of the `conditions` instead.
@@ -88,7 +81,6 @@ pub struct Test {
 }
 
 impl Test {
-    /// The name without what the test is in.
     #[must_use]
     pub fn short_name(&self) -> &str {
         self.name.rsplit("::").next().unwrap_or(&self.name)
@@ -98,7 +90,6 @@ impl Test {
 /// What skips every test of a file or a class, such as `pytestmark` in Python.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Marker {
-    /// The line on which it begins, from 1.
     pub line: u32,
     /// Those of [`Test::conditions`] that come from it. Empty if the tests never run.
     pub conditions: Vec<String>,
@@ -108,11 +99,8 @@ pub struct Marker {
 /// could not be read, and empty if the file did not exist in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TestFile {
-    /// The path of the file, relative to the repository root.
     pub path: String,
-    /// The tests in the base commit of the task.
     pub before: Result<Tests, String>,
-    /// The tests in the recorded commit of the task.
     pub after: Result<Tests, String>,
 }
 

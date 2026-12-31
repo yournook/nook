@@ -27,7 +27,6 @@ impl Details {
         said.join(" · ")
     }
 
-    /// The run whose note is chosen, if one is.
     pub(crate) fn chosen_note(&self) -> Option<u32> {
         match &self.current()?.id {
             ItemId::Note(run) => Some(*run),
@@ -54,7 +53,6 @@ pub(super) fn above_note(note: &AgentNote, issue: Option<&NoteIssue>) -> String 
     format!("The agent wrote this, and it can be wrong.{caveat}{issue}")
 }
 
-/// What is at the right end of the line of a note.
 pub(super) fn beside_note(issue: Option<&NoteIssue>, run: &str) -> String {
     let issue = issue.map_or_else(String::new, |issue| format!("issue #{}", issue.number));
     sentence(format!("{issue}  {run}").trim())
@@ -85,7 +83,6 @@ pub(super) fn other_notes(details: &TaskDetails) -> Vec<Item> {
         .collect()
 }
 
-/// The last message of the agent of each run, the last one first.
 pub(super) fn last_messages(details: &TaskDetails) -> Vec<Item> {
     let runs = details.agent_runs.iter().rev();
     runs.filter_map(|report| {

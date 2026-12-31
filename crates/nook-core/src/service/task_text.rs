@@ -26,7 +26,6 @@ const PIECE: usize = 256 * 1024;
 #[derive(Debug)]
 pub struct Text {
     source: Source,
-    /// What it is, for an error.
     name: String,
     restarts: bool,
 }

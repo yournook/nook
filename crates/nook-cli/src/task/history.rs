@@ -36,7 +36,6 @@ pub struct HistoryArgs {
     json: bool,
 }
 
-/// What `--json` prints.
 #[derive(Serialize)]
 struct Printed<'a> {
     task: TaskId,
@@ -44,7 +43,6 @@ struct Printed<'a> {
     history: &'a Timeline,
 }
 
-/// Prints the history of the task.
 pub fn history(here: &mut Here, args: &HistoryArgs) -> anyhow::Result<()> {
     let id = args.task_id;
     let project = here.name();
@@ -67,7 +65,6 @@ fn width() -> Option<usize> {
     (size.ws_col > 0).then_some(size.ws_col.into())
 }
 
-/// The place in a terminal of `width`.
 fn room(width: Option<usize>) -> Room {
     Room {
         columns: width,
@@ -75,7 +72,6 @@ fn room(width: Option<usize>) -> Room {
     }
 }
 
-/// The text of `lines`.
 fn joined(lines: &[Line]) -> String {
     let lines = lines.iter().flat_map(|line| [line.text.as_str(), "\n"]);
     lines.collect()

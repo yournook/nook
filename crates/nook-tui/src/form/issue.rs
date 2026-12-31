@@ -12,16 +12,12 @@ use crate::form_view::says::Says;
 use crate::preview::Preview;
 use crate::theme::{Hue, Theme};
 
-/// What only the dialog for an issue has. Its text is in [`Form::text`].
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForIssue {
-    /// The run whose note it is from, or `None` for the last note without an issue.
     pub(crate) run: Option<u32>,
-    /// What Nook drafted, or why there is nothing to draft, once the daemon has answered.
     pub(crate) draft: Preview<IssueDraft>,
     pub(crate) title: Field,
-    /// What was in the title before the user changed it.
     pub(super) first_title: String,
 }
 

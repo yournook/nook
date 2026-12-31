@@ -52,17 +52,15 @@ pub(super) fn ends(first: &str, line: &str) -> bool {
     indent(line) == indent(first) && line.trim_start().starts_with('}')
 }
 
-/// What makes `text` the first statement of the block that the line begins.
+/// Makes `text` the first statement of the block that the line begins.
 pub(super) fn first(text: &'static str) -> impl Fn(&str) -> String {
     move |line| format!("{line}{text}\n")
 }
 
-/// What puts `new` in the place of `old`.
 pub(super) fn put(new: &'static str, old: &'static str) -> impl Fn(&str) -> String {
     move |line| line.replacen(old, new, 1)
 }
 
-/// What takes a block away.
 pub(super) fn nothing(_: &[&str]) -> String {
     String::new()
 }
@@ -139,7 +137,6 @@ fn harmless() -> Vec<(&'static str, Change)> {
     ]
 }
 
-/// Checks the signals for the changes `weaker` and `harmless` to `files`.
 pub(super) fn check_rows(
     files: &'static [(&'static str, &'static str)],
     weaker: Vec<Row>,

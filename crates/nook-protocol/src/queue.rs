@@ -51,7 +51,6 @@ pub enum Priority {
 }
 
 impl Priority {
-    /// How each one is written, from the lowest to the highest.
     pub const NAMES: &[&str] = <Self as strum::VariantNames>::VARIANTS;
 
     #[expect(clippy::trivially_copy_pass_by_ref, reason = "serde calls it so")]
@@ -60,7 +59,6 @@ impl Priority {
     }
 }
 
-/// Who decides the priority of a task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PrioritySource {
@@ -71,7 +69,6 @@ pub enum PrioritySource {
     Labels,
 }
 
-/// The priority that a task took over, which is higher than its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TakenOver {
     pub priority: Priority,
@@ -142,7 +139,6 @@ pub struct Reschedule {
     /// Its new priority, or `None` to keep the one that it has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub priority: Option<Priority>,
-    /// The tasks that it waits for from now on too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
     /// The tasks that it does not wait for anymore.
@@ -154,12 +150,6 @@ pub struct Reschedule {
 }
 
 impl Reschedule {
-    /// How `task` is after the change.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the task does not wait to start, and if it does not need a task that is to
-    /// be taken away.
     pub fn of(&self, task: &Task) -> Result<Rescheduled, Error> {
         if !task.state.is_pending() {
             return Err(Error::other(format!(
@@ -287,7 +277,6 @@ fn stuck_behind(tasks: &BTreeMap<TaskId, Task>, task: &Task) -> Vec<Holder> {
         .collect()
 }
 
-/// The tasks that start by themselves, in that order, see [`Turn::place`].
 fn order(tasks: &BTreeMap<TaskId, Task>) -> Vec<TaskId> {
     let pending = { tasks.values() }.filter(|task| {
         task.state.is_pending()

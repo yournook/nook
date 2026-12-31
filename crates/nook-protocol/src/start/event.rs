@@ -13,13 +13,10 @@ use crate::text::one_line;
 /// stays until one of the tasks has another commit, was merged, or is not needed anymore.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StartConflict {
-    /// The tasks, by their numbers.
     pub tasks: Vec<Conflicting>,
-    /// The files in conflict, by their paths in the repository.
     pub files: Vec<String>,
 }
 
-/// A task whose changes conflict with those of another one, as it was then.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Conflicting {
     pub task: TaskId,

@@ -29,18 +29,15 @@ impl Turn {
         }
     }
 
-    /// Whether the agent works.
     #[must_use]
     pub fn works(&self, now: SystemTime) -> bool {
         is_within(self.active_at, QUIET, now)
     }
 
-    /// Takes in that the user typed something or that the screen has another size.
     pub fn stirred(&mut self, now: SystemTime) {
         self.stirred_at = now;
     }
 
-    /// Takes in that the user sent a message.
     pub fn told(&mut self, now: SystemTime) {
         self.stirred_at = now;
         self.active_at = Some(now);

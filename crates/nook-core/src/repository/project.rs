@@ -2,18 +2,16 @@
 //!
 //! A project is a Git repository registered under two names.
 //!
-//! The internal name is a [`ProjectName`]: the name of the folder, made safe
-//! to use as a directory name, and four random characters. It is the key in
-//! the registry and names the directories under `~/.nook`, so it is unique and
-//! never changes. The display name is a [`DisplayName`]: it starts as the name
-//! of the folder, may be changed at any time with [`rename`], and may be shared
-//! by several projects. Everything a person reads shows the display name.
+//! The internal name is a [`ProjectName`]: the name of the folder, made safe to use as a directory
+//! name, and four random characters. It is the key in the registry and names the directories under
+//! `~/.nook`, so it is unique and never changes. The display name is a [`DisplayName`]: it starts
+//! as the name of the folder, may be changed at any time with [`rename`], and may be shared by
+//! several projects. Everything a person reads shows the display name.
 //!
-//! The repository is identified by its Git directory as shared by all of its
-//! worktrees (`git rev-parse --git-common-dir`), so a command run anywhere in
-//! the repository, in a linked worktree, a submodule or a repository with a
-//! separate Git directory, finds the same project. Git commands accept that
-//! directory as their `-C` argument.
+//! The repository is identified by its Git directory as shared by all of its worktrees
+//! (`git rev-parse --git-common-dir`), so a command run anywhere in the repository, in a linked
+//! worktree, a submodule or a repository with a separate Git directory, finds the same project. Git
+//! commands accept that directory as their `-C` argument.
 //!
 //! ```toml
 //! [projects.my-app-k3x9]
@@ -22,24 +20,22 @@
 //! added_at_ms = 1767225600000
 //! ```
 //!
-//! An entry without `name`, as a person may write it, shows its key as the
-//! display name. The entry is not rewritten until it is renamed.
+//! An entry without `name`, as a person may write it, shows its key as the display name. The entry
+//! is not rewritten until it is renamed.
 //!
-//! `added_at_ms` is the time at which [`register`] added the project, in
-//! milliseconds since the epoch. [`Registry::in_order_added`] orders the
-//! projects by it, the oldest first, so that a project keeps its place. An
-//! entry without it comes before the others, and equal times are ordered by
+//! `added_at_ms` is when [`register`] added the project, in milliseconds since the epoch.
+//! [`Registry::in_order_added`] orders the projects by it, the oldest first, so that a project
+//! keeps its place. An entry without it comes before the others, and equal times are ordered by
 //! internal name.
 //!
-//! A project that was removed keeps its entry, with the time in
-//! `removed_at_ms`. Nook then acts as if the project were not registered, and
-//! [`register`] finds the entry again, with everything stored under its name,
-//! `added_at_ms` included, so that the project returns to its place.
+//! A project that was removed keeps its entry, with the time in `removed_at_ms`. nook then acts as
+//! if the project were not registered, and [`register`] finds the entry again, with everything
+//! stored under its name, so that the project returns to its place.
 //!
 //! Projects can be put together in groups, see [`group`].
 //!
-//! Keys nook does not know are kept as they are, so a registry written by a
-//! newer nook can still be read and updated by an older one.
+//! Keys nook does not know are kept as they are, so a registry written by a newer nook can still be
+//! read and updated by an older one.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -67,35 +63,30 @@ pub use nook_protocol::project::*;
 pub mod group;
 pub mod protocol;
 
-/// The characters drawn after the name of the folder.
 const SUFFIX_LEN: usize = 4;
 
-/// The result of [`register`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Registration {
-    /// The repository was registered now.
     Added(Project),
-    /// The repository was registered before and then removed. It is the same
-    /// project again, with its tasks.
+    /// The repository was registered before and then removed. It is the same project again, with
+    /// its tasks.
     Restored(Project),
-    /// The repository was registered before, and nothing was written.
+    /// Nothing was written.
     AlreadyRegistered(Project),
 }
 
-/// The result of [`relocate`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Relocation {
-    /// The project with its new Git directory.
+    /// With its new Git directory.
     pub project: Project,
-    /// What git said about the worktrees that it could not connect to the new
-    /// Git directory, if there are any.
+    /// What git said about the worktrees that it could not connect to the new Git directory, if
+    /// there are any.
     pub unrepaired: Option<String>,
 }
 
-/// The contents of `projects.toml`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Registry {
-    /// The keys that nook does not know, so that rewriting the file keeps them.
+    /// Kept, so that rewriting the file does not lose them.
     #[serde(flatten)]
     unknown: Table,
     #[serde(default)]
@@ -104,19 +95,17 @@ pub struct Registry {
     groups: BTreeMap<GroupId, GroupEntry>,
 }
 
-/// One project in `projects.toml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Entry {
     #[serde(deserialize_with = "absolute")]
     git_dir: PathBuf,
-    /// An entry without it shows its key.
     name: Option<DisplayName>,
     /// In milliseconds since the epoch. An entry without it comes before the others.
     added_at_ms: Option<i64>,
-    /// A project that was removed. In milliseconds since the epoch: of two with the
-    /// same repository, the later one is restored.
+    /// A project that was removed. In milliseconds since the epoch: of two with the same
+    /// repository, the later one is restored.
     removed_at_ms: Option<i64>,
-    /// The group that the project is in. It is in none if there is no group with this name.
+    /// It is in none if there is no group with this name.
     group: Option<GroupId>,
     #[serde(flatten)]
     unknown: Table,
@@ -142,11 +131,7 @@ impl Entry {
 }
 
 impl Registry {
-    /// Reads the registry. A missing file is an empty registry.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the file cannot be read or is not valid.
+    /// A missing file is an empty registry.
     pub fn load(nook: &NookDir) -> Result<Self, Error> {
         let path = nook.projects_file();
         match fs::read_to_string(&path) {
@@ -164,10 +149,10 @@ impl Registry {
         toml::from_str(text).map_err(|error| error.to_string())
     }
 
-    /// Changes the registry on disk, unless `change` fails or leaves it as it is. The
-    /// registry is locked while it is read and rewritten, and the new file replaces the old
-    /// one in a single rename, so concurrent changes do not lose each other's entries and
-    /// readers never see a partial file.
+    /// Changes the registry on disk, unless `change` fails or leaves it as it is. The registry is
+    /// locked while it is read and rewritten, and the new file replaces the old one in a single
+    /// rename, so concurrent changes do not lose each other's entries and readers never see a
+    /// partial file.
     fn change<T>(
         nook: &NookDir,
         change: impl FnOnce(&mut Self) -> Result<T, Error>,
@@ -186,16 +171,15 @@ impl Registry {
         Ok(done)
     }
 
-    /// Every registered project, ordered by internal name.
+    /// Ordered by internal name.
     pub fn projects(&self) -> impl Iterator<Item = Project> + '_ {
         let entries = self.projects.iter();
         let entries = entries.filter(|(_, entry)| entry.removed_at_ms.is_none());
         entries.map(|(name, entry)| entry.project(name))
     }
 
-    /// Every registered project, in the order in which they were added. A
-    /// project without the time of its registration comes before the others,
-    /// and projects with the same time are ordered by internal name.
+    /// In the order in which they were added. A project without that time comes before the others,
+    /// and equal times are ordered by internal name.
     #[must_use]
     pub fn in_order_added(&self) -> Vec<Project> {
         let mut projects: Vec<_> = self.projects().collect();
@@ -205,11 +189,6 @@ impl Registry {
         projects
     }
 
-    /// The project registered under the internal name `name`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::ProjectNotFound`] if no project has that name.
     pub fn find_by_name(&self, name: &ProjectName) -> Result<Project, Error> {
         let entry = self.projects.get(name);
         entry
@@ -220,13 +199,8 @@ impl Registry {
             })
     }
 
-    /// The project that a person calls `name`: the one with that internal
-    /// name, or else the only one with that display name.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::ProjectNotFound`] if no project has that name. Also fails
-    /// if several have it as their display name.
+    /// The project that a person calls `name`: the one with that internal name, or else the only
+    /// one with that display name.
     pub fn find(&self, name: &str) -> Result<Project, Error> {
         if let Some(project) = self
             .projects()
@@ -254,9 +228,8 @@ impl Registry {
         })
     }
 
-    /// The project whose Git directory is `git_dir`, as returned by
-    /// [`find_repository`]. The path in the registry may be another path of the
-    /// same directory, because a person may have written it.
+    /// `git_dir` is as returned by [`find_repository`]. The path in the registry may be another
+    /// path of the same directory, because a person may have written it.
     #[must_use]
     pub(crate) fn find_by_git_dir(&self, git_dir: &Path) -> Option<Project> {
         // Equal paths first, so that the other projects, which may be on a disk
@@ -270,11 +243,6 @@ impl Registry {
     }
 
     /// The project of the repository that contains `dir`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::ProjectNotRegistered`] if the repository is not
-    /// registered. Also fails as [`find_repository`] does.
     pub fn resolve(&self, dir: &Path) -> Result<Project, Error> {
         let git_dir = find_repository(dir)?;
         self.find_by_git_dir(&git_dir)
@@ -283,9 +251,8 @@ impl Registry {
             })
     }
 
-    /// How to name `project` to a person: its display name, followed by its
-    /// folder in parentheses if another registered project has the same
-    /// display name.
+    /// The display name of `project`, followed by its folder in parentheses if another registered
+    /// project has the same display name.
     #[must_use]
     pub fn label(&self, project: &Project) -> String {
         let shared = self
@@ -299,8 +266,7 @@ impl Registry {
         }
     }
 
-    /// Changes the entry of the registered project `name`, and nothing else in it. Returns the
-    /// project as it was.
+    /// Changes nothing else than the entry of `name`. Returns the project as it was.
     fn update(
         &mut self,
         name: &ProjectName,
@@ -311,9 +277,8 @@ impl Registry {
         Ok(project)
     }
 
-    /// Takes the mark off the project with the Git directory `git_dir` that was
-    /// removed last, and returns it, or `None` if there is none. It is shown as
-    /// `display_name` if that is given.
+    /// Takes the mark off the project with the Git directory `git_dir` that was removed last, and
+    /// returns it, or `None` if there is none. It is shown as `display_name` if that is given.
     fn restore(&mut self, git_dir: &Path, display_name: Option<&DisplayName>) -> Option<Project> {
         let removed = self.projects.iter_mut();
         let removed = removed.filter(|(_, entry)| {
@@ -330,40 +295,26 @@ impl Registry {
 
 /// Registers the repository that contains `dir`, unless it is registered.
 ///
-/// A new project gets a display name, `display_name` or else the name of the
-/// folder of the repository, and an internal name made from the name of the
-/// folder, not from the display name. The folder is the parent of the Git
-/// directory, so a linked worktree or a subdirectory gives the folder of the
-/// main worktree. A repository with a separate Git directory or a submodule
-/// uses the root of the worktree that contains `dir`.
+/// A new project gets a display name, `display_name` or else the name of the folder of the
+/// repository, and an internal name made from the name of the folder, not from the display name.
+/// The folder is the parent of the Git directory, so a linked worktree or a subdirectory gives the
+/// folder of the main worktree. A repository with a separate Git directory or a submodule uses the
+/// root of the worktree that contains `dir`.
 ///
-/// The internal name is the name of the folder in lowercase ASCII, where each
-/// run of other characters becomes one `-`, shortened to leave room for `-`
-/// and four random lowercase letters or digits, so that it is a valid
-/// [`ProjectName`]. A folder that leaves nothing is called `project`. The
-/// random characters are drawn again while the name is in the registry, or
-/// while `~/.nook` still holds the data of a project of that name, for example
-/// after its entry was deleted by hand.
+/// The internal name is the name of the folder in lowercase ASCII, where each run of other
+/// characters becomes one `-`, shortened to leave room for `-` and four random lowercase letters or
+/// digits, so that it is a valid [`ProjectName`]. A folder that leaves nothing is called `project`.
+/// The random characters are drawn again while the name is in the registry, or while `~/.nook`
+/// still holds the data of a project of that name, for example after its entry was deleted by hand.
 ///
-/// A repository that is registered already is not changed, whatever
-/// `display_name` is. Use [`rename`] to change the display name.
+/// A repository that is registered already is not changed, whatever `display_name` is. Use
+/// [`rename`] to change the display name.
 ///
-/// A repository whose project was removed gets that project back, under the same
-/// internal name, and it keeps the time it was added at. Its display name is
-/// `display_name`, or else the one it had.
+/// A repository whose project was removed gets that project back, under the same internal name, and
+/// it keeps the time it was added at. Its display name is `display_name`, or else the one it had.
 ///
-/// A new project gets the time it is added at, in `added_at_ms`, which
-/// [`Registry::in_order_added`] orders by.
-///
-/// The registry is locked while it is read and rewritten, and the new file
-/// replaces the old one in a single rename, so concurrent registrations do not
-/// lose each other's entries and readers never see a partial file. The file
-/// is readable by its owner only.
-///
-/// # Errors
-///
-/// Fails as [`find_repository`] and [`worktree_root`] do, if the Git directory path is
-/// not UTF-8, and if the registry cannot be read or written.
+/// The registry is locked and replaced as in every change of it. The file is readable by its owner
+/// only.
 pub fn register(
     nook: &NookDir,
     dir: &Path,
@@ -372,7 +323,6 @@ pub fn register(
     register_with(nook, dir, display_name, random_suffix)
 }
 
-/// [`register`], with the source of the random characters given.
 fn register_with(
     nook: &NookDir,
     dir: &Path,
@@ -433,17 +383,10 @@ fn register_with(
     Ok(registration)
 }
 
-/// Changes the display name of the project `name`. Nothing else changes: the
-/// internal name, the directories under `~/.nook`, and the other keys of the
-/// entry stay as they are. It does not need the repository, so a project whose
-/// repository is gone can be renamed.
+/// Changes the display name of the project `name` and nothing else. It does not need the
+/// repository, so a project whose repository is gone can be renamed.
 ///
 /// The registry is locked and replaced as in [`register`].
-///
-/// # Errors
-///
-/// Returns [`Error::ProjectNotFound`] if no project has that name. Also fails if
-/// the registry cannot be read or written.
 pub fn rename(
     nook: &NookDir,
     name: &ProjectName,
@@ -464,21 +407,15 @@ pub fn rename(
     })
 }
 
-/// Makes nook forget the project `name` and returns it, with the name of its group if it was
-/// the last project there, so that the group is gone too. Its entry stays, with a
-/// mark, so that [`register`] finds it again, then in no group. Nothing else changes: the
-/// repository, the worktrees, and the directories under `~/.nook` stay.
+/// Makes nook forget the project `name` and returns it, with the name of its group if it was the
+/// last project there, so that the group is gone too. Its entry stays, with a mark, so that
+/// [`register`] finds it again, then in no group. Nothing else changes: the repository, the
+/// worktrees, and the directories under `~/.nook` stay.
 ///
-/// It does not look at the tasks. Only the
-/// [`Scheduler`](crate::service::scheduler::Scheduler) can tell that none is active or
-/// starts meanwhile.
+/// It does not look at the tasks. Only the [`Scheduler`](crate::service::scheduler::Scheduler) can
+/// tell that none is active or starts meanwhile.
 ///
 /// The registry is locked and replaced as in [`register`].
-///
-/// # Errors
-///
-/// Returns [`Error::ProjectNotFound`] if no project has that name. Also fails if
-/// the registry cannot be read or written.
 pub(crate) fn unregister(
     nook: &NookDir,
     name: &ProjectName,
@@ -496,24 +433,16 @@ pub(crate) fn unregister(
     Ok((project, groups.into_iter().next()))
 }
 
-/// Re-points the project `name` to the repository that contains `dir`, for
-/// example after the repository was moved. Its names and the directories under
-/// `~/.nook` stay as they are.
+/// Re-points the project `name` to the repository that contains `dir`, for example after the
+/// repository was moved. Its names and the directories under `~/.nook` stay as they are.
 ///
-/// Git loses the linked worktrees of a repository that is moved, which are the
-/// worktrees of the tasks. If the old Git directory is gone, they are connected
-/// to the new one with `git worktree repair`. If it still exists, they belong to
-/// it and are left alone. A worktree that cannot be repaired does not stop the
-/// change, because it may have been broken before and may not be one of nook.
+/// Git loses the linked worktrees of a repository that is moved, which are the worktrees of the
+/// tasks. If the old Git directory is gone, they are connected to the new one with
+/// `git worktree repair`. If it still exists, they belong to it and are left alone. A worktree that
+/// cannot be repaired does not stop the change, because it may have been broken before and may not
+/// be one of nook.
 ///
-/// The registry is locked and replaced as in [`register`].
-///
-/// # Errors
-///
-/// Returns [`Error::ProjectNotFound`] if no project has that name. Also fails as
-/// [`find_repository`] does, if another project has the repository, if the Git directory
-/// path is not UTF-8, if the project lock cannot be taken, if nobody can tell whether the project
-/// has tasks, and if the registry cannot be read or written. The registry is unchanged then.
+/// The registry is locked and replaced as in [`register`]. If this fails, it is unchanged.
 pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Relocation, Error> {
     let git_dir = find_repository(dir)?;
     // Not while the registry is locked, because the disk may not answer.
@@ -578,7 +507,7 @@ pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Reloca
     Ok(relocation)
 }
 
-/// The time now, in milliseconds since the epoch.
+/// In milliseconds since the epoch.
 fn now_ms() -> i64 {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -586,7 +515,6 @@ fn now_ms() -> i64 {
     i64::try_from(now.as_millis()).unwrap_or(i64::MAX)
 }
 
-/// Whether both paths lead to the same existing directory.
 fn is_same_dir(a: &Path, b: &Path) -> bool {
     let id = |path| fs::metadata(path).map(|found| (found.dev(), found.ino()));
     matches!((id(a), id(b)), (Ok(a), Ok(b)) if a == b)
@@ -597,7 +525,7 @@ fn utf8(path: &Path) -> Result<&str, Error> {
     path.to_str().ok_or_else(|| Error::non_utf8_path(path))
 }
 
-/// The folder of a repository whose Git directory is `<folder>/.git`.
+/// `<folder>` if `git_dir` is `<folder>/.git`.
 pub(crate) fn dot_git_parent(git_dir: &Path) -> Option<&Path> {
     if git_dir.file_name() == Some(OsStr::new(".git")) {
         git_dir.parent()
@@ -606,7 +534,6 @@ pub(crate) fn dot_git_parent(git_dir: &Path) -> Option<&Path> {
     }
 }
 
-/// The part of an internal name before the `-` and the random characters.
 fn internal_name_base(folder: &str) -> String {
     let mut base = String::new();
     let mut in_run = false;
@@ -630,19 +557,11 @@ fn internal_name_base(folder: &str) -> String {
     }
 }
 
-/// Four random lowercase letters or digits.
 fn random_suffix() -> String {
     (0..SUFFIX_LEN).map(|_| fastrand::digit(36)).collect()
 }
 
-/// Returns the canonical Git directory shared by all worktrees of the
-/// repository that contains `dir`.
-///
-/// # Errors
-///
-/// Fails if `dir` is not a directory or not in a Git repository, if the repository has no
-/// worktree, and if git fails otherwise, for example in a linked worktree whose
-/// repository was moved.
+/// The canonical Git directory shared by all worktrees of the repository that contains `dir`.
 pub(crate) fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
     if !dir.is_dir() {
         return Err(Error::other(format!(
@@ -684,12 +603,6 @@ pub(crate) fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
         .map_err(|error| unexpected(format!("could not resolve {}: {error}", git_dir.display())))
 }
 
-/// Returns the root of the working tree that contains `dir`.
-///
-/// # Errors
-///
-/// Fails as [`find_repository`] does, and if `dir` is in a repository but not in a
-/// working tree, for example in `.git`.
 pub fn worktree_root(dir: &Path) -> Result<PathBuf, Error> {
     find_repository(dir)?;
     let printed = git(dir, ["rev-parse", "--show-toplevel"]).bytes()?;

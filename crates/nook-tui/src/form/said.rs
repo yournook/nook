@@ -30,7 +30,6 @@ fn why_it_waits(task: &TaskReport, for_what: &str) -> String {
     }
 }
 
-/// What a task that does not run yet waits for.
 pub(crate) fn what_it_waits_for(task: &TaskReport) -> &'static str {
     let turn = task.turn.as_deref();
     let conflict = turn.and_then(|turn| turn.open_conflict(&task.held_back_by));
@@ -51,7 +50,6 @@ pub(super) fn but_short(reason: &str) -> String {
 /// Where a task is that is not on the board anymore, for [`fill`].
 pub(crate) const SHOWS_CLOSED: &str = "<closed> shows the closed tasks.";
 
-/// What is said after `task` was to stop.
 fn said_of_stop(task: &TaskReport) -> Bottom {
     let id = task.id;
     match task.state {

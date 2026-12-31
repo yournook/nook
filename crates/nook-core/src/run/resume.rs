@@ -1,13 +1,12 @@
 //! Going on in the conversation that the agent of a task had last.
 //!
 //! A retry starts a new conversation, and a resumed task goes on in the last one. Only the agent
-//! keeps what was said, in a file that it names through its hook, or that Nook finds with the ID
-//! that the agent printed ([`printed`]). That record can be gone, for
-//! example because the agent deletes old ones. So Nook looks for it when the user asks, again
-//! just before the agent starts, and once more if the agent ends at once. A task whose
-//! conversation is gone is no Error: the user is asked whether to retry it. If a variable decides
-//! about the login, the conversation can still be there. If it is, they are also told that it goes
-//! on without that ([`in_the_way`]).
+//! keeps what was said, in a file that it names through its hook, or that nook finds with the ID
+//! that the agent printed ([`printed`]). That record can be gone, for example because the agent
+//! deletes old ones. So nook looks for it when the user asks, again just before the agent starts,
+//! and once more if the agent ends at once. A task whose conversation is gone is no Error: the user
+//! is asked whether to retry it. If a variable decides about the login, the conversation can still
+//! be there. If it is, they are also told that it goes on without that ([`in_the_way`]).
 
 use std::fs;
 use std::io::{self, BufReader, ErrorKind, Read as _};
@@ -39,15 +38,15 @@ pub(crate) mod in_the_way;
 pub(crate) mod printed;
 pub(crate) mod record;
 
-/// How much of a record Nook reads until something was said in it. The first message can have
+/// How much of a record nook reads until something was said in it. The first message can have
 /// pictures.
 const RECORD_LIMIT: u64 = 1 << 24;
 
-/// How much of the end of what an agent printed Nook reads.
+/// How much of the end of what an agent printed nook reads.
 const PRINTED_LIMIT: usize = 1 << 14;
 
-/// Fails, with the reason, unless `agent` can go on in `conversation` now. `talks` says whether
-/// the user talks to it on a terminal. This reads the record.
+/// Fails, with the reason, unless `agent` can go on in `conversation` now. `talks` says whether the
+/// user talks to it on a terminal. This reads the record.
 pub(crate) fn check(
     conversation: Option<&Conversation>,
     agent: &config::Agent,
@@ -146,7 +145,6 @@ fn look_for(
     }
 }
 
-/// Whether the agent that `resume` is about can go on with the record of `session` at `path`.
 fn is_remembered(path: &Path, session: &str, resume: Resume) -> io::Result<bool> {
     let Some(file) = record::open(path)? else {
         return Ok(false);
@@ -182,7 +180,7 @@ pub(crate) async fn is_gone(
     looked.err()
 }
 
-/// Like [`is_gone`] for an agent that has failed without a word to Nook, and whose log is in
+/// Like [`is_gone`] for an agent that has failed without a word to nook, and whose log is in
 /// `logs`, the directory of the run. It can also have printed that it does not know the
 /// conversation, after the first `earlier` bytes there, which are not from this agent.
 pub(crate) async fn was_lost(
@@ -219,8 +217,8 @@ pub(crate) async fn was_lost(
     })
 }
 
-/// Where the record of `conversation` ends, just before an agent goes on in it. `None` if it
-/// cannot be read, so that nobody can tell later what the agent added.
+/// Where the record of `conversation` ends, just before an agent goes on in it. `None` if it cannot
+/// be read, so that nobody can tell later what the agent added.
 pub(crate) async fn mark(conversation: &Conversation) -> Option<Mark> {
     let path = conversation.transcript.clone()?;
     let marked = spawn_blocking(move || Mark::at_end_of(&path).map_err(|error| (path, error)));
@@ -232,19 +230,17 @@ pub(crate) async fn mark(conversation: &Conversation) -> Option<Mark> {
         .ok()
 }
 
-/// Asks the user what to do about a task whose conversation is gone, and says `why` it is.
+/// Asks the user what to do about a task whose conversation is gone.
 pub(crate) fn ask(why: String) -> String {
     why + ANEW
 }
 
-/// The error for a user who wanted to resume `task`, with `why` that is not possible and what
-/// they can do instead.
+/// For a user who wanted to resume `task`: `why` that is not possible and what they can do instead.
 pub(crate) fn refuse(task: &Task, why: &str) -> Error {
     Error::other(refusal(task.id, task.state, why))
 }
 
-/// What a resume does for the task with `history`, if `agent` goes on. `talks` says whether the user
-/// talks to it.
+/// `talks` says whether the user talks to the agent.
 pub(crate) fn resumed_by(history: &History, agent: &config::Agent, talks: bool) -> IfResumed {
     let left = { history.undelivered.last() }.filter(|_| agent.takes_prompt(talks));
     IfResumed {
@@ -267,10 +263,6 @@ pub(crate) fn agent_of<'a>(
 /// What a resume of `task` does now. `config` reads the present settings, which a resume uses too,
 /// so that a user who corrected them can go on. It is called only if the state of the task allows a
 /// resume.
-///
-/// # Errors
-///
-/// Fails, with the reason, if it cannot be resumed.
 pub(crate) fn if_resumed(
     task: &Task,
     history: &History,
@@ -289,8 +281,8 @@ pub(crate) fn if_resumed(
 }
 
 /// What the agent is told that goes on in the run that `events` end in, or `None` if that run is
-/// another one, or if the user says it on the terminal. `task` is the task that they belong to,
-/// and `logs` its log directory.
+/// another one, or if the user says it on the terminal. `task` is the task that they belong to, and
+/// `logs` its log directory.
 ///
 /// The agent remembers what it was asked before. What happened after its last words is new to it.
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<String> {

@@ -12,7 +12,6 @@ pub struct ProcessesLeft {
     pub processes: Vec<LeftProcess>,
 }
 
-/// A process that still ran when its step had ended.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeftProcess {
     /// The ID of the process. Once it has ended, another one can have the same.

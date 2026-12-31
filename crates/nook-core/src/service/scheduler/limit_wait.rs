@@ -9,11 +9,6 @@ use crate::repository::project::{ProjectName, Registry};
 impl Scheduler {
     /// Keeps Nook from resuming the task by itself after the limit at which its agent stopped.
     /// Returns the task as it is then. A person can still do everything with it.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, and as
-    /// [`EventStore::decline_resume`](crate::records::store::EventStore::decline_resume) does.
     pub(crate) async fn decline_resume(
         &self,
         project: ProjectName,

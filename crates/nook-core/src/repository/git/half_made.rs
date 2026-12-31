@@ -1,9 +1,9 @@
 //! Reading the worktrees of a repository while somebody adds one.
 //!
-//! `git worktree add` makes the entry of the new worktree file by file. For a moment, its `commondir`
-//! is empty and its `HEAD` names no commit, and every git that reads all worktrees fails then. The
-//! [`ProjectLock`](crate::system::lock::ProjectLock) keeps only nook from that, and not a person or an
-//! agent.
+//! `git worktree add` makes the entry of the new worktree file by file. For a moment, its
+//! `commondir` is empty and its `HEAD` names no commit, and every git that reads all worktrees
+//! fails then. The [`ProjectLock`](crate::system::lock::ProjectLock) keeps only nook from that, and
+//! not a person or an agent.
 
 use std::process::Output;
 use std::time::Duration;
@@ -32,7 +32,6 @@ pub(crate) fn until_whole<E>(
     run()
 }
 
-/// Whether a git that failed `said` that it could not read a worktree that can be half made.
 fn is_half_made(said: &[u8]) -> bool {
     let said = String::from_utf8_lossy(said);
     said.contains("bad object worktrees/")

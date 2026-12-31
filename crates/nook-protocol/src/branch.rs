@@ -10,12 +10,10 @@ use crate::task::TaskId;
 /// that a task was created still fits into a row of 80 columns.
 const LONGEST_FROM_TITLE: usize = 55;
 
-/// A valid name for the local branch of a task.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BranchName(pub String);
 
 impl BranchName {
-    /// The default branch name of a task, `nook/<id>`.
     #[must_use]
     pub fn for_task(id: TaskId) -> Self {
         Self(format!("nook/{id}"))
@@ -68,7 +66,6 @@ impl BranchName {
         name
     }
 
-    /// The name as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0

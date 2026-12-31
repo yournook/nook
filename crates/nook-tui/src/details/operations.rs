@@ -16,7 +16,6 @@ use crate::motion::Mark;
 use crate::reader::Source;
 use crate::text::sentence;
 
-/// What is in front of an operation that Nook refused.
 pub(crate) const REFUSED: &str = "✗";
 
 /// The most characters of a row, so that a row is never split into two lines of a text.
@@ -38,7 +37,6 @@ pub(super) fn operations(details: &TaskDetails) -> Option<Section> {
     (!items.is_empty()).then(|| section(&heading(&runs), Tone::Busy, items))
 }
 
-/// The list of a run, if Nook heard of its operations.
 fn known(run: &AgentReport) -> Option<&OperationsLog> {
     let log = run.operations.log.as_ref();
     log.filter(|_| run.operations.source == OperationsSource::Hook)
@@ -65,7 +63,6 @@ fn heading(runs: &[&AgentReport]) -> String {
     format!("What the agent did  {counts}")
 }
 
-/// An item for each of the last operations that Nook refused in `run`.
 fn refused(details: &TaskDetails, run: &AgentReport) -> Vec<Item> {
     let operations = &run.operations;
     let earlier = (operations.refused as usize).saturating_sub(operations.last_refused.len());
@@ -117,7 +114,6 @@ fn refused(details: &TaskDetails, run: &AgentReport) -> Vec<Item> {
     items
 }
 
-/// Whether the agent of `run` works now.
 fn is_running(details: &TaskDetails, run: &AgentReport) -> bool {
     details.task.state == TaskState::Running && run.run == details.runs
 }
@@ -188,7 +184,6 @@ pub(super) fn growing(details: &TaskDetails) -> Option<u32> {
     Some(run.run)
 }
 
-/// Takes in how many operations the agent of `run` has done now, and whether there were more.
 pub(super) fn count(details: &mut TaskDetails, run: u32, (total, is_cut): (usize, bool)) {
     let mut runs = details.agent_runs.iter_mut();
     let report = runs.find(|report| report.run == run);

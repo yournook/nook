@@ -54,7 +54,6 @@ pub(super) struct Round {
 }
 
 impl Round {
-    /// Logs why `what` could not be read, unless the round `before` had the same.
     fn note(&mut self, before: &Self, what: String, looked: Result<(), Error>) {
         let Err(error) = looked else {
             return;
@@ -70,7 +69,6 @@ impl Round {
 /// What a look at the branch of a task came to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Noted {
-    /// All that there is to say, until the branch moves.
     Yes,
     /// There are commits, and nobody knew the base branch. Later, there can be more to say.
     WithoutBase,
@@ -168,7 +166,6 @@ impl Scheduler {
         rounds
     }
 
-    /// One round in `project` after the round `before`.
     pub(super) fn look_after(&self, project: &Project, before: &Round) -> Round {
         let mut round = Round::default();
         if self.look_for_database(&project.name) == Some(true) {
@@ -225,7 +222,6 @@ impl Scheduler {
         Ok(())
     }
 
-    /// The base branch of `project`, which its settings say.
     fn base_of(&self, project: &ProjectName) -> Result<String, Error> {
         let (_, loaded) = load_project(&self.0.nook, project)?;
         Ok(loaded.base_branch().to_owned())
@@ -356,11 +352,6 @@ impl Scheduler {
 
     /// What a merge of the pull request of the task `id` would be now, after a look at its branch. The
     /// merge closes the task, and nobody could take its new commits over then.
-    ///
-    /// # Errors
-    ///
-    /// Fails if it cannot be merged now, also because of such commits, and if Git cannot tell
-    /// whether there are any.
     pub(super) fn merge_target_now(
         &self,
         project: &ProjectName,

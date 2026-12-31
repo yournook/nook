@@ -125,7 +125,6 @@ fn declaration<'t>(node: Node<'t>, around: &[Node<'t>], source: &str) -> Role<'t
     }
 }
 
-/// The name of a function or a class.
 fn name<'s>(definition: Node<'_>, source: &'s str) -> &'s str {
     let name = definition.child_by_field_name("name");
     name.map_or("", |name| &source[name.byte_range()])

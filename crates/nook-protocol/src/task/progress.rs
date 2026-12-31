@@ -24,11 +24,9 @@ pub enum Sign {
 /// How far a task is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Progress {
-    /// The task as a whole.
     pub task: Sign,
     pub agent: Sign,
     pub gates: Sign,
-    /// The decision of a person.
     pub person: Sign,
 }
 

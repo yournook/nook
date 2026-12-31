@@ -8,44 +8,34 @@ use std::path::{Path, PathBuf};
 
 use crate::{Hook, ReachedLimit, Report, Sandbox};
 
-/// Everything that Nook does for one kind of agent and not for another.
+/// Everything that nook does for one kind of agent and not for another. What an agent can do is
+/// what its adapter has besides the defaults here.
 ///
 /// Two rules hold for every adapter:
 ///
-/// - It never adds an argument, a variable, or a file that gives an agent more permissions
-///   than the user gave it. Only [`Adapter::template`] names permissions, in a file that the
-///   user reviews and commits.
-/// - It never changes the user's own settings of the agent. What it adds goes into the
-///   arguments, the environment, or files in [`StartContext::files`].
-///
-/// What an agent can do is what its adapter has besides the defaults here. An agent that
-/// cannot tell its usage has no [`Adapter::usage`], for example.
+/// - It never adds an argument, a variable, or a file that gives an agent more permissions than the
+///   user gave it. Only [`Adapter::template`] names permissions, in a file that the user reviews
+///   and commits.
+/// - It never changes the user's own settings of the agent. What it adds goes into the arguments,
+///   the environment, or files in [`StartContext::files`].
 pub trait Adapter: Debug + Sync {
     /// The `kind` in `nook.toml`. It is stored with each task, so it never changes.
     fn name(&self) -> &'static str;
 
-    /// What people call the agent.
     fn title(&self) -> &'static str;
 
     /// The program of the agent, as it is called when it is installed. An agent that runs it
     /// without a `kind` gets a hint, see [`Kind::suggested`](crate::Kind::suggested).
     fn program(&self) -> &'static str;
 
-    /// The directory below the home folder with the user's settings of the agent. No sandbox
-    /// opens it, because a command could change the hooks there and get out.
+    /// The directory below the home folder with the user's settings of the agent. No sandbox opens
+    /// it, because a command could change the hooks there and get out.
     fn settings(&self) -> &'static str;
 
-    /// The `[[agent]]` for the `nook.toml` that `nook init` creates, with comments. It lets
-    /// the agent edit files and run `commands`, those of the gates, with any further
-    /// arguments. Its sandbox opens what `sandbox` says, as far as the agent can do that.
+    /// The `[[agent]]` for the `nook.toml` that `nook init` creates, with comments. It lets the
+    /// agent edit files and run `commands`, those of the gates, with any further arguments.
     fn template(&self, commands: &[&str], sandbox: &Sandbox) -> String;
 
-    /// How the agent is started. By default, it is as the user wrote it.
-    ///
-    /// # Errors
-    ///
-    /// Fails with a sentence for the user if the agent must not start, for example because
-    /// their settings cannot be read. The task is then an Error.
     fn start(&self, context: &StartContext<'_>) -> Result<Start, String> {
         Ok(Start::unchanged(context.args))
     }
@@ -56,14 +46,12 @@ pub trait Adapter: Debug + Sync {
         None
     }
 
-    /// Whether the agent has a sandbox for its commands. If it has, [`Adapter::start`] turns
-    /// it on for a [`StartContext::sandbox`], so that the agent does not start without it and
-    /// runs no command outside of it.
+    /// If it has one, [`Adapter::start`] turns it on for a [`StartContext::sandbox`], so that the
+    /// agent does not start without it and runs no command outside of it.
     fn has_sandbox(&self) -> bool {
         false
     }
 
-    /// How the agent tells how much of its plan is used, or `None` if it cannot.
     fn usage(&self) -> Option<UsageQuery> {
         None
     }
@@ -80,13 +68,9 @@ pub trait Adapter: Debug + Sync {
         None
     }
 
-    /// How the agent is started as the lead of a project, in which a person talks with it and nothing
-    /// limits it but its own settings. By default, it is as the user wrote it, and Nook knows neither
-    /// its conversation nor whether it asks before a command.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`Adapter::start`] does.
+    /// How the agent is started as the lead of a project, in which a person talks with it and
+    /// nothing limits it but its own settings. By default, it is as the user wrote it, and nook
+    /// knows neither its conversation nor whether it asks before a command.
     fn lead(&self, context: &LeadContext<'_>) -> Result<LeadStart, String> {
         Ok(LeadStart::unchanged(context.args))
     }
@@ -107,7 +91,6 @@ pub trait Adapter: Debug + Sync {
     }
 }
 
-/// What an adapter can look at before an agent starts.
 #[derive(Debug, Clone, Copy)]
 pub struct StartContext<'a> {
     /// The arguments in `nook.toml`, where `{prompt}` still stands for the prompt, so that no
@@ -153,12 +136,9 @@ pub struct LeadContext<'a> {
     pub asks_before: &'a [String],
 }
 
-/// How a lead is started.
 #[derive(Debug, Clone, Default)]
 pub struct LeadStart {
-    /// As in [`Start::args`].
     pub args: Vec<Arg>,
-    /// As in [`Start::files`].
     pub files: Vec<(String, String)>,
     /// The ID of the conversation, if Nook knows it.
     pub session: Option<String>,
@@ -178,7 +158,6 @@ impl LeadStart {
     }
 }
 
-/// The conversation of an agent that starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Conversation<'a> {
     /// A new one. This is a new UUID, for an agent that lets others choose the ID.
@@ -187,16 +166,13 @@ pub enum Conversation<'a> {
     Resumed(&'a str),
 }
 
-/// The directory for the temporary files of one task.
 #[derive(Debug, Clone, Copy)]
 pub struct Temporary<'a> {
-    /// Its absolute path.
     pub dir: &'a Path,
     /// The name of the file in it that says whose it is. The agent must not change it.
     pub mark: &'a str,
 }
 
-/// How an agent is started.
 #[derive(Debug, Clone, Default)]
 pub struct Start {
     /// All arguments, in order. If the agent takes only the last of an argument, such as its
@@ -227,7 +203,6 @@ pub struct Printed {
     /// The file below [`records`](Self::records) in which the agent keeps the conversation with
     /// this ID, if it is there already.
     pub record: fn(records: &Path, session: &str) -> Option<PathBuf>,
-    /// The directory with the files of all conversations.
     pub records: PathBuf,
 }
 
@@ -242,7 +217,6 @@ impl Start {
     }
 }
 
-/// An argument, and who it is from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Arg {
     /// It is from `nook.toml`. The prompt replaces `{prompt}` in it.
@@ -252,11 +226,9 @@ pub enum Arg {
     Nook(String),
 }
 
-/// See [`Resume::check`].
 pub type CheckResume =
     fn(args: &[String], sandbox: Option<&Sandbox>, session: &str) -> Result<(), String>;
 
-/// See [`Login::check_version`].
 pub type CheckVersion = fn(printed: &[u8]) -> Result<(), String>;
 
 /// How to find out whether an agent can go on in an earlier conversation.
@@ -330,7 +302,6 @@ impl DataDir {
 }
 
 impl Login {
-    /// Every variable that says with which login the agent works.
     pub fn variables(&self) -> impl Iterator<Item = &'static str> {
         std::iter::once(self.home).chain(self.deciding.iter().copied())
     }
@@ -365,10 +336,7 @@ pub struct Dialog {
 /// What Nook does in a [`Dialog`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
-    /// It waits for the next line.
     Wait,
-    /// It writes this, which has a line break at its end, and waits for the next line.
     Say(&'static str),
-    /// It has everything that [`UsageQuery::read`] needs.
     End,
 }

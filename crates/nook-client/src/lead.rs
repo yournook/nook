@@ -9,10 +9,7 @@ use crate::{Connection, SessionWriter, Subscription};
 impl Connection {
     /// Attaches to the terminal of the lead of `project`, which gets `size`. The connection is used up.
     ///
-    /// # Errors
-    ///
-    /// Returns an error if the request cannot be sent. A refusal of the daemon is the first message
-    /// of the session.
+    /// A refusal of the daemon is the first message of the session.
     pub fn attach_lead(
         self,
         project: ProjectName,

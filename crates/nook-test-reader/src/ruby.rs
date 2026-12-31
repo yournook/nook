@@ -50,7 +50,6 @@ const SETUPS: &[&str] = &[
 /// The condition of a test that runs only where something else asks for it.
 const TAKEN_OVER: &str = "taken over by another group";
 
-/// What a call makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Test,
@@ -101,13 +100,11 @@ fn role<'t>(place: &Place<'_, 't>) -> Role<'t> {
     }
 }
 
-/// The text of the field `name` of `node`, or nothing if it has none.
 fn field<'s>(node: Node<'_>, name: &str, source: &'s str) -> &'s str {
     let field = node.child_by_field_name(name);
     field.map_or("", |field| &source[field.byte_range()])
 }
 
-/// What `call` gets, apart from its block.
 fn arguments(call: Node<'_>) -> Vec<Node<'_>> {
     let arguments = call.child_by_field_name("arguments");
     arguments.map_or_else(Vec::new, items)

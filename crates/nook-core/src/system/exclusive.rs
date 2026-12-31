@@ -1,12 +1,10 @@
 //! The line in which the exclusive checks of every project wait for their turn.
 //!
-//! The first in the line has the turn, and the others follow in the order in which
-//! they came. A [`Place`] leaves the line when it is dropped, whether its check ran,
-//! could not start, or only waited, so no way of ending can keep the turn.
+//! The first in the line has the turn, and the others follow in the order in which they came. A
+//! [`Place`] leaves the line when it is dropped, so no way of ending can keep the turn.
 //!
-//! The daemon has one line, in its memory. After a restart it is empty, and the
-//! checks that an earlier daemon left behind are stopped before a task starts, see
-//! [`crate::run::recovery`].
+//! The daemon has one line, in its memory. After a restart it is empty, and the checks that an
+//! earlier daemon left behind are stopped before a task starts, see [`crate::run::recovery`].
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -15,19 +13,17 @@ use tokio::sync::watch;
 
 pub use nook_protocol::exclusive::*;
 
-/// The line. Clones share the same one.
+/// Clones share the same line.
 #[derive(Debug, Clone, Default)]
 pub struct Line(Arc<watch::Sender<Places>>);
 
 #[derive(Debug, Default)]
 struct Places {
-    /// The number that the next place gets.
     next: u64,
-    /// The number and the task of every place, with the one that has the turn first.
+    /// The one that has the turn is first.
     places: VecDeque<(u64, Holder)>,
 }
 
-/// A place in the line, until it is dropped.
 #[derive(Debug)]
 pub(crate) struct Place {
     line: Line,
@@ -35,7 +31,6 @@ pub(crate) struct Place {
 }
 
 impl Line {
-    /// Takes the last place for `holder`.
     pub(crate) fn join(&self, holder: Holder) -> Place {
         let mut number = 0;
         self.0.send_modify(|line| {

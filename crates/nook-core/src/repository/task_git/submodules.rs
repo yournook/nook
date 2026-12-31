@@ -1,11 +1,11 @@
 //! Staging which commit is checked out in each submodule, without looking into it.
 //!
-//! `git add` runs Git in each submodule that has a repository, with the settings of that
-//! submodule, which an agent can write, and which can name programs. It has no option against
-//! that. It does not do so for a file in whose place there is a repository now: then it only reads
-//! which commit is checked out there, and stages that. So the index gets a file in the place of
-//! each such submodule first. Everything else is left to Git, such as what is outside a sparse
-//! checkout or behind a link.
+//! `git add` runs Git in each submodule that has a repository, with the settings of that submodule,
+//! which an agent can write, and which can name programs. It has no option against that. It does
+//! not do so for a file in whose place there is a repository now: then it only reads which commit
+//! is checked out there, and stages that. So the index gets a file in the place of each such
+//! submodule first. Everything else is left to Git, such as what is outside a sparse checkout or
+//! behind a link.
 
 use std::fs;
 use std::io::ErrorKind;
@@ -15,7 +15,6 @@ use super::{GITLINK, TaskGit, gitlinks, known_path};
 use crate::Error;
 use crate::system::files::file_error;
 
-/// The mode of an entry that is a file.
 const FILE: &str = "100644";
 
 /// A submodule that is a file in the index for now.

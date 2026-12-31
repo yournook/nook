@@ -34,14 +34,12 @@ const FREE_ROWS: u16 = 3;
 
 pub(crate) struct SignIn {
     number: u64,
-    /// The machine that gets the account.
     machine: MachineId,
     kind: Kind,
     name: AccountName,
     pub(crate) parser: Parser,
     /// The size that the terminal was given last, once there was one to give.
     size: Option<TerminalSize>,
-    /// Why there is no account, once it is over.
     failure: Option<String>,
 }
 
@@ -84,7 +82,6 @@ impl App {
         }));
     }
 
-    /// Closes the sign-in, which cancels it unless it is over.
     pub(crate) fn close_sign_in(&mut self) {
         if let Some(sign_in) = self.sign_in.take() {
             self.to_sign_in.push(Command::Close);
@@ -94,7 +91,6 @@ impl App {
         }
     }
 
-    /// Passes `event` to the agent that signs in. Returns whether that was all.
     pub(crate) fn sign_in_event(&mut self, event: &Event) -> bool {
         let Some(sign_in) = self.sign_in.as_ref().filter(|it| it.failure.is_none()) else {
             return false;

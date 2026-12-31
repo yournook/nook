@@ -6,10 +6,6 @@ const GB: u64 = 1000 * MB;
 pub const TB: u64 = 1000 * GB;
 
 /// Reads a size such as `500MB`, `5GB`, or `1TB`. A `0` needs no unit.
-///
-/// # Errors
-///
-/// Returns what is wrong with `text`, for a person to read.
 pub fn parse(text: &str) -> Result<u64, String> {
     if text == "0" {
         return Ok(0);

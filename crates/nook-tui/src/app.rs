@@ -56,35 +56,26 @@ const BOARD_WIDTH: u16 = 100;
 /// on, also with a key that is held, is faster.
 const STANDS_STILL: Duration = Duration::from_millis(200);
 
-/// What the daemon thread tells the UI.
 #[derive(Debug)]
 pub(crate) enum Update {
-    /// A message of the subscription.
     Message(Response),
-    /// The connection is lost, and why.
     Lost(String),
     /// The daemon belongs to another version of nook, and will not be tried
     /// again.
     OtherVersion,
 }
 
-/// How the UI stands with the daemon.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Link {
-    /// The first connection is made, and no task has come yet.
     Connecting,
-    /// The tasks are up to date.
     Live,
-    /// The connection was lost, for this reason. The tasks may be out of date.
     Lost(String),
     /// The daemon answered that it does not follow the project, for this reason. The tasks may
     /// be out of date.
     Refused(String),
-    /// The daemon runs another version of nook.
     OtherVersion,
 }
 
-/// The key that was pressed to ask whether to leave.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LeaveKey {
     Q,
@@ -94,7 +85,6 @@ pub(crate) enum LeaveKey {
 /// What the end of the screen shows. It is one thing at a time.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Bottom {
-    /// The keys that work now.
     Keys,
     /// What the user can do next, what they wait for, or something to keep, until the
     /// next key.
@@ -105,19 +95,15 @@ pub(crate) enum Bottom {
         text: String,
         since: Option<SystemTime>,
     },
-    /// What went wrong, until the next key.
     Wrong(String),
     /// The question whether to leave, which the same key answers.
     Leave(LeaveKey),
-    /// The field for finding a task, or something in the text of the details.
     Find(Field),
-    /// The field for a command.
     Command(Field),
     /// The first of two keys, or the question who `talk` is for, until one more key.
     Waits(FirstKey),
 }
 
-/// How the tasks are laid out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Layout {
     Columns,
@@ -142,7 +128,6 @@ pub(crate) struct App {
     /// What was shown before the list of projects got the keys. The list has them while
     /// this is set.
     pub(crate) choosing: Option<Entry>,
-    /// How the list of projects is placed.
     pub(crate) projects: ProjectList,
     /// The results of the selected task, which say what the board offers for it. They
     /// are read for this one task, so nothing has to be sent for all the others. Before them
@@ -152,9 +137,7 @@ pub(crate) struct App {
     glance_since: Option<SystemTime>,
     /// What was just typed to choose a task or a project.
     pub(crate) digits: Option<Digits>,
-    /// The list of the closed tasks, if it is open over the board.
     pub(crate) closed: Option<Closed>,
-    /// The details that are open over the board, or over that list.
     pub(crate) details: Option<Details>,
     /// The conversation that is open in place of the details of its task, which are
     /// behind it.
@@ -167,7 +150,6 @@ pub(crate) struct App {
     pub(crate) unheard: Option<SystemTime>,
     /// What has to be done to the terminal of the agent or the lead, until it is done.
     pub(crate) to_session: Vec<Command>,
-    /// The dialog that asks before something is done, over everything else.
     pub(crate) form: Option<Form>,
     /// The dialog that adds, renames, or removes a project. It is never open
     /// together with [`Self::form`]. It is boxed, so that the state of the UI stays
@@ -176,7 +158,6 @@ pub(crate) struct App {
     /// The dialog about the `nook.toml` of a project that is added, which takes the place of
     /// [`Self::project_form`].
     pub(crate) new_project: Option<Box<NewProject>>,
-    /// Everything that there is once for each daemon.
     pub(crate) machines: Machines,
     /// What [`Self::newly_open`] gave last.
     pub(crate) told_open: Option<(MachineId, Last)>,
@@ -192,18 +173,14 @@ pub(crate) struct App {
     /// The machine whose usage and accounts the dialog shows, if it is open, over everything
     /// else. It stays the same if the project that is shown behind it goes away.
     pub(crate) shows_usage: Option<MachineId>,
-    /// What that dialog keeps while it is open.
     pub(crate) account_dialog: AccountsDialog,
     /// The sign-in to a new account, over that dialog. It is boxed, so that the state of the UI
     /// stays small.
     pub(crate) sign_in: Option<Box<SignIn>>,
-    /// What has to be done to its terminal, until it is done.
     pub(crate) to_sign_in: Vec<Command>,
     /// The dialog with the issues that wait for a person, over the board.
     pub(crate) agree: Option<Box<AgreeDialog>>,
-    /// Where the user is, for the time of a reset.
     pub(crate) zone: TimeZone,
-    /// What the asking thread has to do, until it is given to it.
     pub(crate) asks: Vec<Ask>,
     /// The last number that was given to something that has to be read or asked.
     last_number: u64,
@@ -212,18 +189,14 @@ pub(crate) struct App {
     pub(crate) later: Option<Bottom>,
     /// What there is to say about the settings, once nothing else is said and nothing waits.
     pub(crate) about_settings: Option<Box<Said>>,
-    /// The task that was chosen when `:` was pressed.
     pub(crate) command_for: Option<Card>,
-    /// What the last search looked for, as it was typed.
     pub(crate) search: Option<String>,
     pub(crate) layout: Layout,
     pub(crate) hits: Hits,
     pub(crate) leave: bool,
     pub(crate) theme: Theme,
     pub(crate) keyboard: Keyboard,
-    /// Where the pointer of the mouse is, once it was seen.
     pub(crate) pointer: Option<Position>,
-    /// The time of what happens now.
     pub(crate) clock: SystemTime,
     /// Whether the mark of what nook runs turns, as the user set it.
     pub(crate) has_motion: bool,
@@ -231,11 +204,8 @@ pub(crate) struct App {
     pub(crate) settings: Box<InUse>,
     /// How long after the last drawing such a mark turns, if one is on the screen.
     pub(crate) turns_in: Option<Duration>,
-    /// What the user is told when a task begins to need them.
     pub(crate) notifier: Notifier,
-    /// What is selected while the button of the mouse is held.
     pub(crate) selection: Option<Selection>,
-    /// The last press that can select, for a double and a triple click.
     pub(crate) last_press: Option<Press>,
     pub(crate) clipboard: Clipboard,
     /// Since when the open details say that the settings have to be corrected, after the last
@@ -297,7 +267,6 @@ impl App {
         }
     }
 
-    /// Whether the open dialog has something that the user wrote.
     #[cfg(test)]
     pub(crate) fn has_dialog_text(&self) -> bool {
         let task = self.form.as_ref().is_some_and(crate::form::Form::has_text);
@@ -326,7 +295,6 @@ impl App {
         }
     }
 
-    /// How things are drawn that nothing covers.
     pub(crate) fn look_on_top(&self) -> Look {
         Look {
             theme: self.theme,
@@ -336,7 +304,6 @@ impl App {
         }
     }
 
-    /// When and where the user reads the screen.
     pub(crate) fn now(&self) -> Now<'_> {
         Now {
             at: self.clock,
@@ -353,7 +320,6 @@ impl App {
         self.notifier.due(&self.spaces, now, clock)
     }
 
-    /// What moves in a drawing of now.
     pub(crate) fn motion(&self) -> Motion {
         Motion {
             now: self.clock,

@@ -1,17 +1,15 @@
 //! What an interactive agent has changed since the conversation started, while it runs.
 //!
-//! [`Changes::open`] keeps the files as they are before the agent starts, and
-//! [`Changes::since`] compares the worktree with them, whether the agent committed
-//! something or not. If the agent merges the base branch, what others changed there
-//! would count too, so the worktree is then compared with the merged commit, see
-//! [`crate::repository::bases`].
+//! [`Changes::open`] keeps the files as they are before the agent starts, and [`Changes::since`]
+//! compares the worktree with them, whether the agent committed something or not. If the agent
+//! merges the base branch, what others changed there would count too, so the worktree is then
+//! compared with the merged commit, see [`crate::repository::bases`].
 //!
-//! Nothing in the worktree, its index, the branch, or the objects of the repository is
-//! touched: the index and the files from the start are in files of their own below the
-//! data directory.
+//! Nothing in the worktree, its index, the branch, or the objects of the repository is touched: the
+//! index and the files from the start are in files of their own below the data directory.
 //!
-//! However many clients ask, the changes are computed at most once in [`INTERVAL`],
-//! and Git is at rest for most of the time also if it is slow.
+//! However many clients ask, the changes are computed at most once in [`INTERVAL`], and Git is at
+//! rest for most of the time also if it is slow.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read as _};
@@ -35,47 +33,37 @@ pub use nook_protocol::changes::*;
 /// After a computation, this many times its duration pass before the next one.
 const REST: u32 = 4;
 
-/// The most bytes of patches that are shown.
 const MAX_PATCH: usize = 2 * 1024 * 1024;
 
-/// The most files that are named.
 const MAX_FILES: usize = 500;
 
-/// The most bytes of paths that one Git command gets.
 const MAX_PATHS: usize = 64 * 1024;
 
 /// How far Git looks for a zero byte, which makes a file binary.
 const BINARY_WITHIN: usize = 8000;
 
-/// The changes of the session of a task, once its agent is about to start.
+/// `None` until the agent is about to start.
 pub(crate) type Shared = Arc<Mutex<Option<Changes>>>;
 
 /// What a comparison with the start found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Compared {
-    /// Everything is as it was.
     Untouched,
-    /// Something is not.
     Changed,
     /// Nook cannot tell.
     Unknown,
 }
 
-/// The worktree of one conversation and what is known about it.
 #[derive(Debug)]
 pub(crate) struct Changes {
     git: TaskGit,
-    /// The tree with the files from the start, or the commit that was checked out
-    /// then if they could not be kept.
+    /// The tree with the files from the start, or the commit that was checked out then if they
+    /// could not be kept.
     start: String,
-    /// Whether they could be kept.
     is_kept: bool,
-    /// The commit that was checked out then.
     head_at_start: String,
-    /// The commit that the task branch started at.
     base_commit: String,
     bases: Bases,
-    /// What [`Bases::merged`] said at the start.
     merged_at_start: String,
     /// What is not a change unless it is committed.
     left_out: LeftOut,
@@ -94,11 +82,6 @@ impl Changes {
     ///
     /// `base_commit` is the commit that the task branch started at, `left_out` what is not
     /// committed, and `objects` a directory that nothing else uses.
-    ///
-    /// # Errors
-    ///
-    /// Fails if git fails, but not if only the files that are not committed cannot be
-    /// kept. Those then count as changes of the agent.
     pub(crate) fn open(
         mut git: TaskGit,
         base_commit: String,
@@ -130,12 +113,8 @@ impl Changes {
         })
     }
 
-    /// The number of the last computation, counted from 1, and what it found. That is
-    /// left out if it is the same as at the computation `known`.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the last computation failed.
+    /// The number of the last computation, counted from 1, and what it found, which is left out if
+    /// it is the same as at the computation `known`.
     pub(crate) fn since(
         &mut self,
         known: Option<u64>,
@@ -161,13 +140,9 @@ impl Changes {
         }
     }
 
-    /// Whether the worktree is as it was at the start: `branch` is checked out, with the
-    /// same commit and the same files. Ignored files do not count. What was in a
-    /// submodule at the start is not known, and neither are files that could not be kept.
-    ///
-    /// # Errors
-    ///
-    /// Fails if git fails.
+    /// Whether `branch` is checked out with the same commit and the same files as at the start.
+    /// Ignored files do not count. What was in a submodule at the start is not known, and neither
+    /// are files that could not be kept.
     pub(crate) fn compare(&self, branch: &str) -> Result<Compared, Error> {
         if !self.git.is_on_branch(branch)? || self.git.head()? != self.head_at_start {
             return Ok(Compared::Changed);
@@ -182,7 +157,7 @@ impl Changes {
         })
     }
 
-    /// The paths of the files that are not as in `start`, without what is left out.
+    /// Without what is left out.
     fn differing(&self, start: &str) -> Result<Differing, Error> {
         self.git.read(start)?;
         let mut differing = self.git.paths_that_differ(start)?;
@@ -261,12 +236,10 @@ impl Changes {
     }
 }
 
-/// How long nothing is computed after a computation that took `took`.
 fn rest_after(took: Duration) -> Duration {
     INTERVAL.max(took * REST)
 }
 
-/// The files of a patch of Git.
 fn files_in(whole: &[u8]) -> Vec<FileSoFar> {
     let mut files: Vec<FileSoFar> = Vec::new();
     let mut in_header = false;
@@ -315,11 +288,10 @@ fn files_in(whole: &[u8]) -> Vec<FileSoFar> {
     files
 }
 
-/// The lines of the file `path` in `worktree`, which Git does not know. `None` if it
-/// is not there.
+/// For a file which Git does not know. `None` if it is not there.
 ///
-/// Nook reads it on its own, because Git would first need it in an index, and the agent
-/// can delete it in between.
+/// nook reads it on its own, because Git would first need it in an index, and the agent can delete
+/// it in between.
 fn content_of_new(worktree: &Path, path: &str) -> Option<Content> {
     if path.ends_with('/') {
         return Some(Content::Repository);
@@ -363,7 +335,7 @@ fn read_new(file: &File) -> io::Result<Content> {
     Ok(lines_of_new(&bytes))
 }
 
-/// All of `bytes` as added lines, like Git shows a new file.
+/// As added lines, like Git shows a new file.
 fn lines_of_new(bytes: &[u8]) -> Content {
     let mut patch = Vec::new();
     let mut added = 0;

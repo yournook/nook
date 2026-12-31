@@ -16,26 +16,19 @@ pub(crate) const TURN: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "
 /// The mark of what runs while the motion is turned off.
 const AT_REST: &str = "▸";
 
-/// The mark in front of something.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mark {
-    /// It is always this one.
     Still(&'static str),
-    /// Nook runs it now, so the mark turns.
     Runs,
 }
 
-/// What moves in a drawing.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Motion {
-    /// The time of the drawing.
     pub(crate) now: SystemTime,
-    /// Whether the mark of what runs turns.
     pub(crate) is_on: bool,
 }
 
 impl Motion {
-    /// How `mark` is drawn now.
     pub(crate) fn symbol(self, mark: Mark) -> &'static str {
         match mark {
             Mark::Still(symbol) => symbol,
@@ -48,7 +41,6 @@ impl Motion {
         }
     }
 
-    /// How long it is until the mark of what runs is another one.
     pub(crate) fn next_turn(self) -> Duration {
         let into_the_step = self.since_epoch().as_nanos() % STEP.as_nanos();
         let into_the_step = u64::try_from(into_the_step).unwrap_or(0);
@@ -69,7 +61,6 @@ impl Motion {
         }
     }
 
-    /// How long ago something was found out, such as `3m ago`.
     pub(crate) fn ago(self, since: SystemTime) -> String {
         format!("{} ago", age(since, self.now))
     }

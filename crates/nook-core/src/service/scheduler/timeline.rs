@@ -7,11 +7,6 @@ use crate::records::timeline::Timeline;
 use crate::repository::project::{ProjectName, Registry};
 
 impl Scheduler {
-    /// When and why the task stopped and started again.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or task, or the event store cannot be read.
     pub(crate) async fn timeline(
         &self,
         project: &ProjectName,

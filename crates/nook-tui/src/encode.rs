@@ -8,7 +8,6 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use vt100::{MouseProtocolEncoding, MouseProtocolMode, Screen};
 
-/// The bytes for `key`, or none for a key that an xterm does not send.
 pub(crate) fn key(key: KeyEvent, screen: &Screen) -> Vec<u8> {
     let shift = key.modifiers.contains(KeyModifiers::SHIFT);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
@@ -77,7 +76,6 @@ fn control_byte(char: char) -> Option<u8> {
     })
 }
 
-/// The number that stands for the modifiers in a sequence, or `None` without any.
 fn modifier_number(modifiers: KeyModifiers) -> Option<u8> {
     let number = [
         (KeyModifiers::SHIFT, 1),
@@ -103,7 +101,6 @@ fn letter(letter: u8, modifiers: KeyModifiers, application: bool) -> Vec<u8> {
     .into_bytes()
 }
 
-/// A key whose sequence has a number.
 fn number(key: u8, modifiers: KeyModifiers) -> Vec<u8> {
     match modifier_number(modifiers) {
         Some(number) => format!("\x1b[{key};{number}~"),

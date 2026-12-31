@@ -14,11 +14,6 @@ impl Scheduler {
     /// set: then every task that runs is interrupted as [`stop`](Self::stop) does, and this
     /// waits until all of them have ended. Returns the stop that the project has then, which is
     /// the earlier one if that was by Nook, or by the user for the same reason.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, if the event store does, and with `now` if the
-    /// daemon stops meanwhile.
     pub async fn stop_project(
         &self,
         project: ProjectName,
@@ -40,10 +35,6 @@ impl Scheduler {
 
     /// Lets the agents and the gates of `project` start again, the queued tasks in the order
     /// that they have by now. Does nothing if it is not stopped.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or the event store does.
     pub async fn start_project(&self, project: ProjectName) -> Result<(), Error> {
         self.blocking(move |this| {
             Registry::load(&this.0.nook)?.find_by_name(&project)?;
@@ -84,7 +75,6 @@ impl Scheduler {
     }
 }
 
-/// `text` in one line, or `None` if there is nothing in it.
 fn one_line(text: &str) -> Option<String> {
     let words: Vec<_> = text.split_whitespace().collect();
     (!words.is_empty()).then(|| words.join(" "))

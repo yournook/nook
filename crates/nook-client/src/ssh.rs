@@ -46,12 +46,9 @@ const HASH_AND_SUFFIX: usize = 40 + 17;
 /// The most that is kept of what `ssh` prints as the reason of a failure.
 const MAX_REASON: u64 = 4096;
 
-/// Where a daemon is.
 #[derive(Debug, Clone)]
 pub enum Address {
-    /// On this machine, with this data directory.
     Local(NookDir),
-    /// On another machine.
     Ssh(Host),
 }
 
@@ -87,7 +84,6 @@ pub struct Host {
     control: Option<String>,
 }
 
-/// Why nothing can be asked of a machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
     /// `ssh` finds no nook there.
@@ -143,11 +139,6 @@ fn script(command: &str) -> String {
 }
 
 impl Host {
-    /// The machine that `ssh` knows as `name`. What is needed to reach it is in `nook`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if `ssh` would take the name for an option, or if it is none.
     pub fn new(name: &str, nook: &NookDir) -> anyhow::Result<Self> {
         let is_name = !name.is_empty()
             && !name.starts_with('-')
@@ -159,7 +150,6 @@ impl Host {
         })
     }
 
-    /// `ssh` with the options that every use has.
     fn ssh(&self) -> Command {
         let mut ssh = Command::new("ssh");
         ssh.arg("-T");
@@ -182,10 +172,6 @@ impl Host {
     }
 
     /// Logs in. `ssh` may ask for a passphrase or whether the machine is the right one.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if `ssh` cannot be started or cannot log in. It has said why then.
     pub fn sign_in(&self) -> anyhow::Result<()> {
         let status = self
             .ssh()
@@ -203,10 +189,6 @@ impl Host {
 
     /// Runs the `install.sh` of the releases there, for the version of this nook. It says on
     /// the standard error what it does.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the script fails.
     pub fn install(&self) -> anyhow::Result<()> {
         let install = format!(
             "curl -fsSL https://github.com/yournook/nook/releases/latest/download/install.sh \

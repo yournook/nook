@@ -41,11 +41,8 @@ pub struct Watch(Arc<Mutex<Watched>>);
 
 #[derive(Debug, Default)]
 struct Watched {
-    /// The log directory of the run.
     logs: Option<PathBuf>,
-    /// The session of the interactive agent, while it runs.
     session: Option<Session>,
-    /// When the agent last told of an operation.
     last_operation: Option<SystemTime>,
 }
 
@@ -61,7 +58,7 @@ impl Watch {
         self.watched().session = Some(Session::new(SystemTime::now(), has_work));
     }
 
-    /// Looks at the logs again. Returns whether the user has sent the agent a message.
+    /// Returns whether the user has sent the agent a message.
     pub(crate) fn end_session(&self) -> bool {
         let session = self.watched().session.take();
         session.is_some_and(|session| session.was_told())
@@ -98,7 +95,6 @@ impl Watch {
     }
 }
 
-/// What happened in the session of an interactive agent.
 #[derive(Debug)]
 pub(crate) struct Session {
     waiting: Waiting,
@@ -124,7 +120,6 @@ impl Session {
         }
     }
 
-    /// Whether the user has sent the agent a message.
     pub(crate) fn was_told(&self) -> bool {
         self.typed.has_message
     }
@@ -156,7 +151,6 @@ impl Session {
 /// Whatever is not clear counts as a message.
 #[derive(Debug, Default)]
 struct Typed {
-    /// What was typed since the last Enter.
     line: Vec<u8>,
     has_message: bool,
 }

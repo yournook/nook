@@ -17,13 +17,17 @@ use crate::text::sentence;
 /// What is possible for a task that a person wants to resume.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Possible {
-    /// Its agent goes on in the conversation.
     Resume(IfResumed),
     /// It can only be retried, because of this.
-    Retry { why: String },
+    Retry {
+        why: String,
+    },
     /// It can be neither resumed nor retried. The refusal has `why` in it, and ends with what the
     /// person can do instead.
-    Neither { why: String, refusal: String },
+    Neither {
+        why: String,
+        refusal: String,
+    },
 }
 
 impl Possible {

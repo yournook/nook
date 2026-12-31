@@ -56,12 +56,10 @@ pub enum Step {
 }
 
 impl Step {
-    /// A [`Step::Git`].
     pub fn git(args: &[&str]) -> Self {
         Self::Git(args.iter().map(|&arg| arg.to_owned()).collect())
     }
 
-    /// A [`Step::Delete`].
     pub fn delete(path: &str) -> Self {
         Self::Delete {
             path: path.to_owned(),
@@ -86,14 +84,12 @@ impl FakeAgent {
         Self::default()
     }
 
-    /// Adds a step.
     #[must_use]
     pub fn step(mut self, step: Step) -> Self {
         self.steps.push(step);
         self
     }
 
-    /// Adds a [`Step::Write`].
     #[must_use]
     pub fn write(self, path: &str, contents: &str) -> Self {
         self.step(Step::Write {
@@ -102,7 +98,6 @@ impl FakeAgent {
         })
     }
 
-    /// Adds a [`Step::Commit`].
     #[must_use]
     pub fn commit(self, message: &str) -> Self {
         self.step(Step::Commit {
@@ -110,7 +105,6 @@ impl FakeAgent {
         })
     }
 
-    /// Adds a [`Step::Exit`].
     #[must_use]
     pub fn exit(self, code: i32) -> Self {
         self.step(Step::Exit(code))
@@ -119,10 +113,6 @@ impl FakeAgent {
     /// Writes the executable script `dir/agent.sh`, and creates the directory
     /// `dir/agent-records/` where it records what it saw. Both are outside the
     /// agent's working directory, so they never end up in a commit.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
     #[must_use]
     pub fn write_to(&self, dir: &Path) -> AgentScript {
         let script = dir.join("agent.sh");
@@ -155,10 +145,6 @@ const LAUNCHER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/launcher.sh");
 /// - Linux refuses to exec a file that any process holds open for writing
 ///   (`ETXTBSY`), and a child that another test thread forks holds it open until
 ///   it execs.
-///
-/// # Panics
-///
-/// Panics if the files cannot be written, or if `text` is for another shell.
 pub fn write_executable(path: &Path, text: &str) {
     assert!(text.starts_with("#!/bin/sh\n"), "not a sh script: {text}");
     // A link that leads nowhere would let the real program further on in PATH run.
@@ -179,17 +165,12 @@ pub struct AgentScript {
 }
 
 impl AgentScript {
-    /// The path of the executable script.
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.script
     }
 
     /// The arguments recorded by [`Step::RecordArgs`].
-    ///
-    /// # Panics
-    ///
-    /// Panics if the step has not run.
     #[must_use]
     pub fn args(&self) -> Vec<String> {
         let bytes = self.read("args");
@@ -201,10 +182,6 @@ impl AgentScript {
     }
 
     /// The working directory recorded by [`Step::RecordCwd`].
-    ///
-    /// # Panics
-    ///
-    /// Panics if the step has not run.
     #[must_use]
     pub fn cwd(&self) -> PathBuf {
         let text = String::from_utf8_lossy(&self.read("cwd")).into_owned();
@@ -213,10 +190,6 @@ impl AgentScript {
 
     /// The environment recorded by [`Step::RecordEnv`]. A variable whose value
     /// contains a newline is not recorded correctly.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the step has not run.
     #[must_use]
     pub fn env(&self) -> BTreeMap<String, String> {
         String::from_utf8_lossy(&self.read("env"))
@@ -228,10 +201,6 @@ impl AgentScript {
 
     /// The pids of the processes started by [`Step::Background`], in the order
     /// they were started. Empty if none was started.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the record is damaged.
     #[must_use]
     pub fn children(&self) -> Vec<u32> {
         std::fs::read_to_string(self.records.join("children"))

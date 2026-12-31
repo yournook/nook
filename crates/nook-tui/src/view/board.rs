@@ -14,7 +14,6 @@ use crate::ui::{Area as _, Does, Ui};
 
 use ratatui::layout::Rect;
 
-/// How wide the folded column of the queued tasks is.
 const FOLDED_WIDTH: u16 = 11;
 
 /// How much of the width each column takes, in percent. The last one takes the

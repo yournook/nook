@@ -4,7 +4,6 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// A place where something about a [`Cause`](super::Cause) can be seen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Place {
@@ -32,11 +31,7 @@ pub enum Place {
     /// What the task changed.
     Diff,
     /// The page of its pull request, or of a check of that.
-    Page {
-        /// The address.
-        url: String,
-    },
-    /// The worktree of the task.
+    Page { url: String },
     Worktree {
         /// The directory.
         path: PathBuf,

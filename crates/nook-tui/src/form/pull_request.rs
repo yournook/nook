@@ -12,17 +12,14 @@ use crate::preview::Preview;
 use crate::text::{fit, wrap, wrap_words};
 use crate::theme::{Hue, Theme};
 
-/// What only the dialog for a pull request has.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForPullRequest {
-    /// What would be done, or what is missing for it, once GitHub has answered.
     pub(crate) plan: Preview<Plan>,
     pub(crate) draft: bool,
 }
 
 impl Form {
-    /// Whether a new pull request is opened, as far as GitHub has answered.
     pub(super) fn opens_one(&self) -> bool {
         let plan = self.pull_request.plan.plan();
         plan.is_some_and(|plan| plan.target.pull_request.is_none())

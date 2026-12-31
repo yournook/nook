@@ -23,9 +23,7 @@ const DATABASE: &[u8] = b"SQLite format 3\0";
 /// The home that a [copy](TempHome::copy_of) was made from.
 #[derive(Debug)]
 pub struct Original {
-    /// Where it was.
     pub path: PathBuf,
-    /// How long ago it was filled.
     pub age: Duration,
 }
 
@@ -45,11 +43,8 @@ impl TempHome {
     ///   commit, a fetch, or a push, but not in the repositories that this crate makes, nor if
     ///   [`git`] runs the command. Turn it off in a clone or a submodule where others do that.
     ///
-    /// # Panics
-    ///
-    /// Panics if a file cannot be copied, or is neither a file, a directory, nor a link, and if an
-    /// index in the home is out of date. If that is right for a home, `fill` has to refresh the
-    /// index, and to say there why that is no fault of Nook.
+    /// If that is right for a home, `fill` has to refresh the index, and to say there why that is
+    /// no fault of Nook.
     #[track_caller]
     pub fn copy_of(begins: &[&str], fill: impl FnOnce() -> Self) -> (Self, Original) {
         let mut hasher = DefaultHasher::new();

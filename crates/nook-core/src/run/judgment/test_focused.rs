@@ -1,9 +1,9 @@
 //! A test or a group of tests was focused, so that the others do not run.
 //!
-//! The others are as they were, so comparing them shows nothing, and there can be very many.
-//! So each focus is one signal, whether or not a test is seen in it. One that was there
-//! before, also with another name, is none. In a file that is new it is one, because nothing
-//! here tells which file it came from.
+//! The others are as they were, so comparing them shows nothing, and there can be very many. So
+//! each focus is one signal, whether or not a test is seen in it. One that was there before, also
+//! with another name, is none. In a file that is new it is one, because nothing here tells which
+//! file it came from.
 
 use nook_protocol::event::{Signal, SignalKind, Subject};
 

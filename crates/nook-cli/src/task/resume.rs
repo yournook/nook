@@ -45,7 +45,6 @@ pub struct ResumeArgs {
     or_retry: bool,
 }
 
-/// Resumes the task, or retries it if the user wants that, and says where it is now.
 pub fn resume(here: &mut Here, args: ResumeArgs) -> anyhow::Result<()> {
     let id = args.task_id;
     let task = here.connection.request_task(&Request::ResumeTask {

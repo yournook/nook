@@ -28,15 +28,11 @@ use ratatui::layout::Rect;
 /// What is said if the core knows nothing that helps.
 const NOTHING: &str = "nook does not know what helps";
 
-/// What does it here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum By {
     Act(Action),
-    /// The conversation with the agent.
     Talk,
-    /// A merge that is not possible now.
     NoMerge,
-    /// The page on GitHub.
     Page,
     /// Nothing here: a person does it elsewhere.
     Hand,
@@ -103,13 +99,11 @@ impl By {
         Some((large, small, hue))
     }
 
-    /// Whether it is done less often, so that it has no large button unless it goes on.
     fn is_small(self, overview: &Task) -> bool {
         matches!(self, Self::Act(action) if action.is_small(overview))
     }
 }
 
-/// One thing behind `then`.
 #[derive(Debug)]
 struct Step {
     by: By,
@@ -117,13 +111,10 @@ struct Step {
     does: String,
 }
 
-/// What stands behind `then` for a task.
 pub(crate) struct Then<'a> {
     overview: &'a Task,
     steps: Vec<Step>,
-    /// How many reasons an approval is about.
     reasons: usize,
-    /// How many of the reasons the user has not seen.
     left: usize,
     keys: &'a Keys,
 }
@@ -163,7 +154,6 @@ fn can_talk(needs_you: &NeedsYou) -> bool {
 }
 
 impl<'a> Then<'a> {
-    /// `None` if the task needs nobody, or if it was not read yet why it does.
     pub(crate) fn of(
         details: &Details,
         overview: &'a Task,
@@ -253,7 +243,6 @@ impl<'a> Then<'a> {
         self.steps.iter().filter(|step| step.goes_on)
     }
 
-    /// What goes on, and what is not done less often.
     fn large(&self) -> impl Iterator<Item = &Step> {
         let is_large = |step: &&Step| step.goes_on || !step.by.is_small(self.overview);
         self.steps.iter().filter(is_large)
@@ -403,7 +392,6 @@ impl<'a> Then<'a> {
     }
 }
 
-/// The key and the name of `button` from the left of `row` on, without its ground.
 fn put_key(ui: &mut Ui<'_>, row: &mut Rect, button: &Button) {
     let theme = ui.theme();
     let at = row.take_left(button.width() - 2);

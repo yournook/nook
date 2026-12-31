@@ -12,17 +12,14 @@ use crate::ui_settings::KeyAction;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 
-/// A number of the first row.
 pub(super) struct Count {
     text: String,
     style: Style,
     /// Whether its background goes on for a cell at each side.
     is_filled: bool,
-    /// What a click on it does.
     does: Option<Does>,
 }
 
-/// The numbers of the first row, with the most important one first.
 pub(super) fn counts(app: &App, board: &Board<Card>) -> Vec<Count> {
     let theme = app.theme;
     let count = |text: String| Count {
@@ -71,7 +68,6 @@ pub(super) fn counts(app: &App, board: &Board<Card>) -> Vec<Count> {
 /// if the row names another machine too.
 const PROJECT_KEEPS: u16 = 12;
 
-/// The first row.
 pub(super) fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
     let theme = ui.theme();
     let mut counts = counts(app, board);

@@ -21,11 +21,12 @@ use crate::system::supervisor::git_group;
 /// The columns of `ps` that [`process`] reads.
 const COLUMNS: &str = "pid=,stat=,lstart=,command=";
 
-/// Opens a pipe for the trace of a step, whose two ends are a file on the disk that has no name anymore.
+/// Opens a pipe for the trace of a step, whose two ends are a file on the disk that has no name
+/// anymore.
 ///
-/// macOS tells the pipes of [`io::pipe`] apart only by an address in its memory, which another one can
-/// get later. The number of a file is never used again. If there can be no such file, as on a full
-/// disk, it is a pipe without a [mark](mark_of), and the step runs all the same.
+/// macOS tells the pipes of [`io::pipe`] apart only by an address in its memory, which another one
+/// can get later. The number of a file is never used again. If there can be no such file, as on a
+/// full disk, it is a pipe without a [mark](mark_of), and the step runs all the same.
 ///
 /// It is made as `name`, which only one caller at a time may use.
 pub(crate) fn trace_pipe(name: &Path) -> io::Result<(PipeReader, PipeWriter)> {
@@ -51,7 +52,6 @@ fn named_pipe(name: &Path) -> io::Result<(PipeReader, PipeWriter)> {
     opened
 }
 
-/// The mark of a pipe of [`trace_pipe`], as [`marks`] says it.
 pub(super) fn mark_of(pipe: &PipeReader) -> io::Result<String> {
     let file = File::from(pipe.as_fd().try_clone_to_owned()?).metadata()?;
     // Only a file is on a device.
@@ -61,12 +61,10 @@ pub(super) fn mark_of(pipe: &PipeReader) -> io::Result<String> {
     Ok(mark(file.ino()))
 }
 
-/// The mark of the named pipe whose file has this `number`.
 fn mark(number: impl std::fmt::Display) -> String {
     format!("fifo:[{number}]")
 }
 
-/// The other processes that have the pipe with this `mark`.
 pub(super) async fn holders(mark: String) -> io::Result<Vec<LeftProcess>> {
     let files = open_files(&[]).await?;
     let own = std::process::id();
@@ -81,7 +79,7 @@ pub(super) async fn holders(mark: String) -> io::Result<Vec<LeftProcess>> {
     Ok(processes.lines().filter_map(process).collect())
 }
 
-/// The answer to each of `asked`, for which `lsof` runs once. If it fails, nobody knows any of them.
+/// `lsof` runs once for all of `asked`. If it fails, nobody knows any of them.
 pub(super) async fn are_held(asked: Vec<Asked<'_>>) -> Vec<io::Result<bool>> {
     let own = std::process::id();
     let ids = asked.iter().flat_map(|asked| &asked.ids).chain([&own]);
@@ -100,7 +98,6 @@ pub(super) async fn are_held(asked: Vec<Asked<'_>>) -> Vec<io::Result<bool>> {
     asked.iter().map(answer).collect()
 }
 
-/// What `lsof` says about the open files of the processes that `which` selects, for [`marks`].
 async fn open_files(which: &[&str]) -> io::Result<String> {
     // Without names of hosts and ports, which take long to look up. `-b` as in `working_dirs`: the
     // number of a pipe is known also without the calls that can hang.
@@ -108,7 +105,7 @@ async fn open_files(which: &[&str]) -> io::Result<String> {
     output_of("/usr/sbin/lsof", &[&args, which].concat()).await
 }
 
-/// The process `id`, unless it has exited or `ps` does not say.
+/// `None` if the process has exited or `ps` does not say.
 pub(super) async fn process_with(id: u32) -> Option<LeftProcess> {
     let args = ["-ww", "-o", COLUMNS, "-p", &id.to_string()];
     let listed = output_of("/bin/ps", &args).await;
@@ -125,7 +122,7 @@ pub(super) fn process_now(id: u32) -> Option<LeftProcess> {
     String::from_utf8_lossy(&listed).lines().find_map(process)
 }
 
-/// All processes, without those that have exited. Without their arguments, `ps` is several times as fast.
+/// Without those that have exited. Without their arguments, `ps` is several times as fast.
 pub(super) async fn listed() -> io::Result<Vec<Listed>> {
     let output = finished("/bin/ps", &["-A", "-o", "pid=,pgid=,stat="]).await?;
     // It lists what there is, so it does not fail because a process has ended.
@@ -135,8 +132,8 @@ pub(super) async fn listed() -> io::Result<Vec<Listed>> {
     listed_in(&String::from_utf8_lossy(&output.stdout))
 }
 
-/// The processes in what `ps` prints for [`listed`]. Fails if a line is another one, because the list is
-/// not whole then.
+/// Fails if a line is another one than [`listed`] asks `ps` for, because the list is not whole
+/// then.
 fn listed_in(printed: &str) -> io::Result<Vec<Listed>> {
     let mut listed = Vec::new();
     for line in printed.lines() {
@@ -152,7 +149,7 @@ fn listed_in(printed: &str) -> io::Result<Vec<Listed>> {
     Ok(listed)
 }
 
-/// The process `id`, unless it has exited or `ps` does not say it. Its environment takes `ps` a second
+/// `None` if the process has exited or `ps` does not say it. Its environment takes `ps` a second
 /// call, so it is only there if it `shows` that. It fails if `ps` does not say it.
 pub(super) async fn with_environment(
     id: u32,
@@ -170,14 +167,14 @@ pub(super) async fn with_environment(
     Some((process, environment))
 }
 
-/// The environment of `process` in what `ps -E` prints as its command, or `None` if that has another
-/// command: it has ended or started another program since `process` was read.
+/// `None` if `ps -E` prints another command than that of `process`: it has ended or started another
+/// program since `process` was read.
 fn environment_in(whole: &str, process: &LeftProcess) -> Option<String> {
     let environment = whole.trim_start().strip_prefix(&process.command)?;
     Some(environment.trim().to_owned())
 }
 
-/// Every process, without those that have exited.
+/// Without those that have exited.
 pub(super) async fn running() -> io::Result<Vec<Running>> {
     // It prints the environment right after the arguments. Without them, an argument that
     // names the worktree would count. Each of the two takes 0.1 s or more, so they run at once.
@@ -202,7 +199,7 @@ pub(super) async fn running() -> io::Result<Vec<Running>> {
     Ok(running.collect())
 }
 
-/// The working directory of each process in `ids` that can be read, by its ID.
+/// By ID, without those that cannot be read.
 pub(super) async fn working_dirs(ids: Vec<u32>) -> io::Result<HashMap<u32, PathBuf>> {
     let ids: Vec<String> = ids.iter().map(u32::to_string).collect();
     let ids = ids.join(",");
@@ -221,7 +218,7 @@ pub(super) async fn working_dirs(ids: Vec<u32>) -> io::Result<HashMap<u32, PathB
     Ok(dirs)
 }
 
-/// The process in a line of `ps` with [`COLUMNS`], unless it has exited.
+/// `None` if the process has exited.
 fn process(line: &str) -> Option<LeftProcess> {
     let mut rest = line.trim_start();
     let mut next = || {
@@ -239,7 +236,7 @@ fn process(line: &str) -> Option<LeftProcess> {
     })
 }
 
-/// `program` with `args`, which prints the same words whoever runs Nook.
+/// What it prints is the same whoever runs nook.
 fn command(program: &str, args: &[&str]) -> std::process::Command {
     let mut command = std::process::Command::new(program);
     command
@@ -253,14 +250,12 @@ fn command(program: &str, args: &[&str]) -> std::process::Command {
     command
 }
 
-/// What `program` prints. Its exit code says nothing: `lsof` and `ps` fail if one of many
-/// processes has ended meanwhile.
+/// The exit code says nothing: `lsof` and `ps` fail if one of many processes has ended meanwhile.
 async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
     let output = finished(program, args).await?;
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// The output of `program`, once it has ended.
 async fn finished(program: &str, args: &[&str]) -> io::Result<Output> {
     /// `lsof` can hang on a network drive that does not answer.
     const LIMIT: Duration = Duration::from_secs(20);
@@ -277,8 +272,7 @@ async fn finished(program: &str, args: &[&str]) -> io::Result<Output> {
         .map_err(|_| io::Error::other(format!("{program} did not end in {LIMIT:?}")))?
 }
 
-/// The mark of each named pipe in `files`, the output of `lsof -F pfti`, with the process that has it
-/// open. `lsof` does not say on which disk one is.
+/// From the output of `lsof -F pfti`. `lsof` does not say on which disk a named pipe is.
 fn marks(files: &str) -> impl Iterator<Item = (u32, String)> {
     let (mut pid, mut kind) = (0, "");
     files.lines().filter_map(move |line| {

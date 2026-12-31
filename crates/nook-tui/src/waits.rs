@@ -9,19 +9,16 @@ use std::time::{Duration, Instant};
 /// network come earlier.
 const NOTABLE: Duration = Duration::from_secs(3);
 
-/// The requests that have no answer yet, which all threads share.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Waits(Arc<Mutex<Begun>>);
 
 #[derive(Debug, Default)]
 struct Begun {
-    /// The number of the next request.
     next: u64,
     /// When each request was made. The numbers only grow, so the first is the oldest.
     open: BTreeMap<u64, Instant>,
 }
 
-/// A request that waits until this is dropped.
 #[derive(Debug)]
 pub(crate) struct Waiting {
     waits: Waits,

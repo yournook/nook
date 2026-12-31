@@ -40,17 +40,10 @@ pub(crate) const CONFIG_FILE: &str = "nook.toml";
 /// commit first and the file is read from that commit, so a branch that moves
 /// meanwhile cannot cause a mismatch. The working tree is never consulted.
 /// `repo` is any path inside the repository.
-///
-/// # Errors
-///
-/// Returns [`Error::BranchNotFound`] if `branch` is not a local branch. Also fails
-/// if a file is not valid, if the one of the repository is not a regular file, if
-/// `~/.nook/nook.toml` cannot be read, and if git cannot be run.
 pub fn load(nook: &NookDir, repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
     load_at(nook, repo, branch, resolve_branch(repo, branch)?)
 }
 
-/// As [`load`], from `config_commit`, which `branch` points to.
 fn load_at(
     nook: &NookDir,
     repo: &Path,
@@ -69,11 +62,6 @@ fn load_at(
 
 /// The project `name` and its configuration, from the default branch of its
 /// repository and from `~/.nook/nook.toml`.
-///
-/// # Errors
-///
-/// Returns the errors of [`Registry::load`], [`Registry::find_by_name`],
-/// [`default_branch`](crate::repository::branch::default_branch), and [`load`].
 pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
     let project = Registry::load(nook)?.find_by_name(name)?;
     let (branch, commit) = default_branch_at(&project.git_dir)?;
@@ -83,11 +71,6 @@ pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, Load
 
 /// Reads and validates `~/.nook/nook.toml`. Without that file, there are no
 /// settings for every project.
-///
-/// # Errors
-///
-/// Fails if the file cannot be read, also if it is a symbolic link to nothing, and if it
-/// is not valid.
 pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
     let path = nook.config_file();
     let bytes = match fs::read(&path) {
@@ -122,7 +105,6 @@ fn project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
     Ok(settings)
 }
 
-/// Reads and validates the `nook.toml` at the root of `commit`, if it has one.
 fn read_project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
     let Some(entry) = git(repo, ["ls-tree", "--full-tree", commit, "--", CONFIG_FILE]).line()?
     else {
@@ -164,10 +146,6 @@ pub(crate) fn kind_hints_in(home: Settings, root: &Path) -> Vec<String> {
 /// Creates a `nook.toml` with the content `text` in `root`, the root of a working tree.
 ///
 /// Returns `false`, and changes nothing, if something of that name exists.
-///
-/// # Errors
-///
-/// Fails if the file cannot be written.
 pub(crate) fn create(root: &Path, text: &str) -> Result<bool, Error> {
     let path = root.join(CONFIG_FILE);
     // `create_new` never opens an existing file, not even one that appears
@@ -187,7 +165,6 @@ pub(crate) fn create(root: &Path, text: &str) -> Result<bool, Error> {
     }
 }
 
-/// An error for a problem with the file as a whole rather than with one key.
 fn file_issue(file: ConfigFile, message: &str) -> Error {
     invalid(file, &[format!("{CONFIG_FILE}: {message}")])
 }

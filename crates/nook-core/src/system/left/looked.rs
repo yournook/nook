@@ -13,19 +13,17 @@ use nook_protocol::event::LeftProcess;
 /// How often it is asked for an environment that the system does not say for a moment.
 const ASK_LIMIT: usize = 3;
 
-/// How long is waited before it is asked again.
 const PAUSE: Duration = Duration::from_millis(100);
 
-/// A process that was looked at.
 pub(super) struct Looked {
     pub(super) running: Running,
-    /// Whether the system said all that was asked of it. If not, nobody knows what the rest would have
-    /// proved.
+    /// Whether the system said all that was asked of it. If not, nobody knows what the rest would
+    /// have proved.
     pub(super) is_whole: bool,
 }
 
 impl Looked {
-    /// The process `id`, of which the system says only that it is there.
+    /// The system says of it only that it is there.
     pub(super) fn silent(id: u32) -> Self {
         let process = LeftProcess {
             pid: id,
@@ -43,7 +41,7 @@ impl Looked {
     }
 }
 
-/// The process `id`, unless it has exited or the system does not say it, with its environment if it
+/// `None` if the process has exited or the system does not say it. With its environment if it
 /// `shows` that.
 pub(super) async fn look(id: u32, shows: bool) -> Option<Looked> {
     // Linux shows an empty one while the process starts another program.
@@ -51,9 +49,9 @@ pub(super) async fn look(id: u32, shows: bool) -> Option<Looked> {
     look_whole(shows, can_lack, || with_environment(id, shows)).await
 }
 
-/// The process that `look` finds. If it `shows` the environment and there is none, it is looked at
-/// again, because that can be so for a moment. An empty one is only such a case if the system `can_lack`
-/// it. The system refuses that of another user for good, so nothing more is to be known of it.
+/// If it `shows` the environment and there is none, the process is looked at again, because that
+/// can be so for a moment. An empty one is only such a case if the system `can_lack` it. The system
+/// refuses that of another user for good, so nothing more is to be known of it.
 async fn look_whole<F: Future<Output = Option<(LeftProcess, io::Result<String>)>>>(
     shows: bool,
     can_lack: bool,
@@ -78,7 +76,7 @@ async fn look_whole<F: Future<Output = Option<(LeftProcess, io::Result<String>)>
     }
 }
 
-/// Whether the system refuses it to this user, and will the next time too.
+/// And will the next time too.
 pub(super) fn is_refusal(error: &io::Error) -> bool {
     error.kind() == io::ErrorKind::PermissionDenied
 }

@@ -21,13 +21,11 @@ impl<T> Default for Preview<T> {
 }
 
 impl<T> Preview<T> {
-    /// Takes in what would be done. The user has not seen it yet.
     pub(crate) fn take(&mut self, plan: Box<T>) {
         self.said = Some(Ok(plan));
         self.is_drawn = false;
     }
 
-    /// What would be done, if that is known.
     pub(crate) fn plan(&self) -> Option<&T> {
         match &self.said {
             Some(Ok(plan)) => Some(plan),
@@ -35,7 +33,6 @@ impl<T> Preview<T> {
         }
     }
 
-    /// What would be done, if the user could see it.
     pub(crate) fn seen(&self) -> Option<&T> {
         self.plan().filter(|_| self.is_drawn)
     }
@@ -45,13 +42,10 @@ impl<T> Preview<T> {
 pub(crate) trait Answer {
     fn is_there(&self) -> bool;
 
-    /// Whether the daemon said why nothing can be done.
     fn is_refused(&self) -> bool;
 
-    /// Forgets what the daemon said. With a `refusal`, that is why nothing can be done.
     fn reset(&mut self, refusal: Option<String>);
 
-    /// Records whether the dialog had room on the screen when it was drawn last.
     fn set_drawn(&mut self, is_drawn: bool);
 }
 

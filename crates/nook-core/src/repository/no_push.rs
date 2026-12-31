@@ -1,27 +1,27 @@
 //! Keeping the Git of an agent from pushing.
 //!
-//! Git takes options from variables, which every script that the agent starts inherits. Nook
-//! uses them to change the address of a push into one that cannot exist. The address of a
-//! fetch stays, and so does a local one, because tests push to local repositories.
+//! Git takes options from variables, which every script that the agent starts inherits. nook uses
+//! them to change the address of a push into one that cannot exist. The address of a fetch stays,
+//! and so does a local one, because tests push to local repositories.
 //!
-//! Git puts [`NOWHERE`] in front of an address that begins with a prefix, and the longest
-//! prefix wins. The empty one is for every address, also of a remote that the agent adds. The
-//! prefix of a `pushInsteadOf` of the user gets [`NOWHERE`] too, unless the rule leads to this
-//! machine: that one Git follows by itself. An `insteadOf` is never followed, also one to this
-//! machine, because Git looks at it only where no rule for pushes matches.
+//! Git puts [`NOWHERE`] in front of an address that begins with a prefix, and the longest prefix
+//! wins. The empty one is for every address, also of a remote that the agent adds. The prefix of a
+//! `pushInsteadOf` of the user gets [`NOWHERE`] too, unless the rule leads to this machine: that
+//! one Git follows by itself. An `insteadOf` is never followed, also one to this machine, because
+//! Git looks at it only where no rule for pushes matches.
 //!
-//! None of this applies to a `pushurl`. So the remotes that push to another machine when the
-//! agent starts also get [`NOWHERE`] as their `pushurl`. Which ones do is what Git says, because
-//! only Git knows all of its rules.
+//! None of this applies to a `pushurl`. So the remotes that push to another machine when the agent
+//! starts also get [`NOWHERE`] as their `pushurl`. Which ones do is what Git says, because only Git
+//! knows all of its rules.
 //!
-//! The options are for every repository in which the agent starts Git, and there Git can have
-//! other rules, or a remote of the same name. So Nook never gives it a real address or repeats a
-//! rule of the user: what is too much in another repository is a refusal, and no wrong place.
+//! The options are for every repository in which the agent starts Git, and there Git can have other
+//! rules, or a remote of the same name. So nook never gives it a real address or repeats a rule of
+//! the user: what is too much in another repository is a refusal, and no wrong place.
 //!
-//! Git pushes to each `pushurl` in their order, and ends at the first one that does not exist.
-//! The variables come after the configuration of the repository, and only Git since 2.46 lets
-//! an empty `pushurl` take back those before it. So [`NOWHERE`] also comes before all others, in
-//! a file that Git reads in the place of the configuration of the system, which it includes.
+//! Git pushes to each `pushurl` in their order, and ends at the first one that does not exist. The
+//! variables come after the configuration of the repository, and only Git since 2.46 lets an empty
+//! `pushurl` take back those before it. So [`NOWHERE`] also comes before all others, in a file that
+//! Git reads in the place of the configuration of the system, which it includes.
 //!
 //! A script can lose one of the two, so each has the refusals together with the exemptions for
 //! local addresses:
@@ -29,13 +29,13 @@
 //! - With both, all of the above holds.
 //! - Only the file is left if a script sets a `GIT_CONFIG_COUNT` of its own, and on the other side
 //!   of a local push, where Git drops the variables. All of the above holds, except that an empty
-//!   `pushurl` of the user takes back that of Nook since Git 2.46.
+//!   `pushurl` of the user takes back that of nook since Git 2.46.
 //! - Only the variables are left if a script sets `GIT_CONFIG_NOSYSTEM`, or a `GIT_CONFIG_SYSTEM`
 //!   of its own. Then Git has read the rules of the user first, and of two for the same prefix the
-//!   first one wins. So a `pushInsteadOf` to another machine is followed, but not for an address
-//!   of a remote that was there at the start, unless the rule is for all of that address, or a
+//!   first one wins. So a `pushInsteadOf` to another machine is followed, but not for an address of
+//!   a remote that was there at the start, unless the rule is for all of that address, or a
 //!   password is in it. And before Git 2.46, a `pushurl` of the user is pushed to before that of
-//!   Nook.
+//!   nook.
 //!
 //! This is no boundary: an agent can remove the variables, and a script can lose both.
 
@@ -49,50 +49,39 @@ use crate::system::environment::Environment;
 use crate::system::error::describe;
 use crate::system::private;
 
-/// Where a push goes instead. It cannot exist, because `/dev/null` is no directory, and Git
-/// prints it when the push fails.
+/// Where a push goes instead. It cannot exist, because `/dev/null` is no directory, and Git prints
+/// it when the push fails.
 const NOWHERE: &str =
     "/dev/null/An agent cannot push. End your work, and nook pushes it after the checks passed./";
 
-/// How an address begins that is on this machine.
 const LOCAL: [&str; 3] = ["/", ".", "file://"];
 
-/// How many options the environment sets. Without it, Git reads none of them.
+/// Without it, Git reads none of the options of the environment.
 pub(crate) const COUNT: &str = "GIT_CONFIG_COUNT";
 
-/// The file that Git reads before all others.
 pub(crate) const SYSTEM: &str = "GIT_CONFIG_SYSTEM";
 
-/// A rule of the user: `url.<base>.insteadOf` or `url.<base>.pushInsteadOf`.
+/// `url.<base>.insteadOf` or `url.<base>.pushInsteadOf` of the user.
 #[derive(Debug)]
 struct Rule {
-    /// What an address gets as its new beginning.
     base: String,
-    /// How an address has to begin.
     prefix: String,
-    /// Whether it is a `pushInsteadOf`.
     is_for_pushes: bool,
 }
 
 /// What Git reads before the configuration of the user.
 #[derive(Debug)]
 enum BeforeUser {
-    /// This configuration of the system.
     System(PathBuf),
     /// Only a file that no variable names, such as the one that the Git of Apple has in Xcode.
     Unnamed,
-    /// Nothing, for example because the user set `GIT_CONFIG_NOSYSTEM`.
+    /// For example because the user set `GIT_CONFIG_NOSYSTEM`.
     Nothing,
 }
 
-/// `environment` for an agent in `worktree`, in which Git does not push to another machine.
-/// The options that `environment` already gives to Git stay. `first` is written for it, and has
-/// to be there as long as the agent runs.
-///
-/// # Errors
-///
-/// Fails if Git cannot read its configuration there, if `first` cannot be written, and if Git
-/// would still push to another machine.
+/// `environment` for an agent in `worktree`, in which Git does not push to another machine. The
+/// options that `environment` already gives to Git stay. `first` is written for it, and has to be
+/// there as long as the agent runs.
 pub(crate) fn without_push(
     environment: &Environment,
     worktree: &Path,
@@ -137,8 +126,8 @@ pub(crate) fn without_push(
     )))
 }
 
-/// Each address in `listed`, the output of `git remote -v`, to which a remote pushes, after the
-/// name of the remote. Git before 2.46 lists an empty one too, and cannot push to it.
+/// From the output of `git remote -v`. Git before 2.46 lists an empty address too, and cannot push
+/// to it.
 fn pushes(listed: &str) -> impl Iterator<Item = (&str, &str)> {
     let pushes = listed
         .lines()
@@ -147,8 +136,7 @@ fn pushes(listed: &str) -> impl Iterator<Item = (&str, &str)> {
     pushes.filter(|(_, address)| !address.is_empty())
 }
 
-/// The addresses on other machines that a push to a remote reaches, if `listed` is the output of
-/// `git remote -v`.
+/// From the output of `git remote -v`: the addresses on other machines that a push reaches.
 fn pushed_elsewhere(listed: &str) -> Vec<&str> {
     // The remote whose pushes have ended.
     let mut ended = None;
@@ -161,7 +149,6 @@ fn pushed_elsewhere(listed: &str) -> Vec<&str> {
     addresses.collect()
 }
 
-/// `environment` in which Git reads `first` before all others.
 fn with_first(environment: &Environment, first: &Path) -> Environment {
     environment.with_overrides(&BTreeMap::from([
         (SYSTEM.to_owned(), first.display().to_string()),
@@ -173,7 +160,6 @@ fn with_first(environment: &Environment, first: &Path) -> Environment {
     ]))
 }
 
-/// `environment` in which Git has `options` after those that it has already.
 fn with_options(environment: &Environment, options: Vec<(String, String)>) -> Environment {
     let count = environment.variables().get(OsStr::new(COUNT));
     // Git takes an empty one for 0, and has just refused any other that is not a number.
@@ -252,8 +238,7 @@ fn first_file(
     text.into_bytes()
 }
 
-/// The options in the configuration of Git whose names match `names`, each with its value, or
-/// `None` for one that is not UTF-8.
+/// A value is `None` if it is not UTF-8.
 fn configured(
     environment: &Environment,
     worktree: &Path,
@@ -274,7 +259,7 @@ fn configured(
     Ok(options.collect())
 }
 
-/// The rules of the user that change the beginning of an address.
+/// Those that change the beginning of an address.
 fn rules(environment: &Environment, worktree: &Path) -> Result<Vec<Rule>, Error> {
     let options = configured(
         environment,
@@ -300,8 +285,7 @@ fn rules(environment: &Environment, worktree: &Path) -> Result<Vec<Rule>, Error>
     Ok(rules.collect())
 }
 
-/// Whether `rule`, the one of `rules` for pushes, stays without a refusal: it leads to this
-/// machine, and Git follows it by itself.
+/// Whether `rule` stays without a refusal: it leads to this machine, and Git follows it by itself.
 fn stays(rule: &Rule, rules: &[Rule]) -> bool {
     // Git takes the first of two rules for the same beginning, by when it read the new address.
     // Those in LOCAL are new addresses of Nook too, which are first, so they would win.
@@ -312,9 +296,8 @@ fn stays(rule: &Rule, rules: &[Rule]) -> bool {
     is_local(&rule.base) && !wins_by_nook
 }
 
-/// The rules of Nook for the addresses of pushes, whatever the remote is: a new beginning, and the
-/// one that it replaces. None has an address of the user, because they are for other repositories
-/// too, and there Git may send the push elsewhere.
+/// Each is a new beginning and the one that it replaces. None has an address of the user, because
+/// they are for other repositories too, and there Git may send the push elsewhere.
 fn for_addresses(rules: &[Rule]) -> Vec<(&'static str, String)> {
     let mut nooks = vec![(NOWHERE, String::new())];
     for local in LOCAL {
@@ -341,7 +324,7 @@ fn for_addresses(rules: &[Rule]) -> Vec<(&'static str, String)> {
 
 /// The addresses of the remotes in `worktree`, as they are written and as `git remote -v` shows
 /// them, each with and without its end, that one of `rules` sends to another machine. Without the
-/// file, that rule wins over the one of Nook for the same beginning, but not over one for the whole
+/// file, that rule wins over the one of nook for the same beginning, but not over one for the whole
 /// address. Whatever else begins with the address is refused with the file too, unless a longer
 /// rule for pushes to this machine matches.
 fn known(
@@ -378,20 +361,19 @@ fn known(
     Ok(addresses)
 }
 
-/// Whether `address` can have a password or a token in it. The user of SSH is neither.
+/// The user of SSH is neither a password nor a token.
 fn has_secret(address: &str) -> bool {
     !address.starts_with("ssh://") && without_logins(address) != address
 }
 
-/// The option that changes the beginning `prefix` of an address into `base` for a push.
 fn instead_of(base: &str, prefix: &str) -> (String, String) {
     (format!("url.{base}.pushInsteadOf"), prefix.to_owned())
 }
 
-/// The names of the remotes in `worktree` that get no push at all: those that push to another
-/// machine, and those that would push to one more address with the options `for_addresses`. If a
-/// rule for pushes matches one address of a remote, Git pushes to no other one of it, and those of
-/// Nook match them all.
+/// The remotes in `worktree` that get no push at all: those that push to another machine, and those
+/// that would push to one more address with the options `for_addresses`. If a rule for pushes
+/// matches one address of a remote, Git pushes to no other one of it, and those of nook match them
+/// all.
 fn refused(
     environment: &Environment,
     worktree: &Path,
@@ -410,7 +392,6 @@ fn refused(
     Ok(far.chain(added).map(|(name, _)| name.to_owned()).collect())
 }
 
-/// The options that keep the remotes `refused` from pushing, each with its value.
 fn for_remotes(refused: &BTreeSet<String>) -> impl Iterator<Item = (String, String)> {
     refused.iter().flat_map(|name| {
         let key = format!("remote.{name}.pushurl");

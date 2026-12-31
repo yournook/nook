@@ -51,7 +51,6 @@ enum Push {
 }
 
 impl Scheduler {
-    /// Pushes every task that passes. Never returns.
     pub(crate) async fn push_passed_tasks(self) {
         let mut pushes = JoinSet::new();
         loop {
@@ -138,7 +137,6 @@ impl Scheduler {
         Ok(found)
     }
 
-    /// Pushes the task `id`, unless that is done or going on, and records why if it fails.
     pub(super) fn push_unasked(&self, project: &ProjectName, id: TaskId) {
         let Ok(mut pushing) = Pushing::new(self, project, id) else {
             return;

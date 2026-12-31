@@ -16,10 +16,6 @@ const NO_NAME: &str = "(no name)";
 
 /// Reads the name of a check, a commit status, a step, or a person, which nothing is looked
 /// up by: one line without escape sequences, and not too long.
-///
-/// # Errors
-///
-/// Fails if it is not a string.
 pub fn name<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     String::deserialize(deserializer).map(|raw| short(&raw))
 }
@@ -30,19 +26,11 @@ fn short(raw: &str) -> String {
 }
 
 /// [`exact`] for a field that can be `null`.
-///
-/// # Errors
-///
-/// Fails if it is not a string or `null`.
 pub fn some_exact<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
     Option::<String>::deserialize(deserializer).map(|raw| raw.map(|raw| line(&raw)))
 }
 
 /// [`exact`] for the names of files.
-///
-/// # Errors
-///
-/// Fails if it is not a list of strings or `null`.
 pub fn some_files<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Vec<String>>, D::Error> {
@@ -50,10 +38,6 @@ pub fn some_files<'de, D: Deserializer<'de>>(
 }
 
 /// [`some_files`] for a field that cannot be `null`.
-///
-/// # Errors
-///
-/// Fails if it is not a list of strings.
 pub fn files<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<String>, D::Error> {
     Vec::<String>::deserialize(deserializer).map(|raw| lines(&raw))
 }
@@ -74,10 +58,6 @@ pub fn line(raw: &str) -> String {
 
 /// Reads the address of a page that whoever made a check chose. An address has no blanks, so
 /// none stay, and one of which nothing else is left is none.
-///
-/// # Errors
-///
-/// Fails if it is not a string or `null`.
 pub fn address<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
     let raw: Option<String> = Option::deserialize(deserializer)?;
     let address = raw.map(|raw| plain(&raw).split_whitespace().collect::<String>());
@@ -95,10 +75,6 @@ fn seen(name: String) -> String {
 }
 
 /// Reads the name of a branch or a file, as [`line`] gives it.
-///
-/// # Errors
-///
-/// Fails if it is not a string.
 pub fn exact<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     String::deserialize(deserializer).map(|raw| line(&raw))
 }

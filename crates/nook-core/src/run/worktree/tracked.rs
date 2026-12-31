@@ -1,13 +1,13 @@
 //! Finding out whether tracked files changed while a setup ran again.
 //!
 //! A setup that runs again works in a worktree with a commit to check. What it changed there and
-//! did not finish would be taken for a change of the task: a recheck would refuse the worktree,
-//! and a retry would commit it as the work of the agent. Nook changes nothing itself, because it
-//! cannot know whether the setup or a person made a change.
+//! did not finish would be taken for a change of the task: a recheck would refuse the worktree, and
+//! a retry would commit it as the work of the agent. nook changes nothing itself, because it cannot
+//! know whether the setup or a person made a change.
 //!
-//! An agent has worked in the worktree, so Git must not run there with settings that the agent
-//! can write unnoticed: they can name programs. [`TaskGit`] knows the repository of the worktree
-//! from before the setup, and uses only the objects of a submodule.
+//! An agent has worked in the worktree, so Git must not run there with settings that the agent can
+//! write unnoticed: they can name programs. [`TaskGit`] knows the repository of the worktree from
+//! before the setup, and uses only the objects of a submodule.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
@@ -42,11 +42,10 @@ pub(super) struct Tracked {
     unknown: BTreeSet<PathBuf>,
 }
 
-/// How a file differs from the commit.
 #[derive(Debug, PartialEq, Eq)]
 struct State {
-    /// What Git says about it: its modes, and its content in the commit and in the index. Empty
-    /// for a file in a submodule.
+    /// What Git says about it: its modes, and its content in the commit and in the index. Empty for
+    /// a file in a submodule.
     record: Vec<u8>,
     /// What is on the disk, of which Git says only that it differs. For a submodule, the commit
     /// that is checked out in there.
@@ -104,9 +103,8 @@ impl Tracked {
         Ok(tracked)
     }
 
-    /// Adds the submodule at `path` if another commit than `commit` is checked out in there, and
-    /// its files that differ from `commit`, also those in its own submodules. One that cannot
-    /// be compared is no error, because the setup has to run all the same.
+    /// Also adds the files that differ from `commit`, also those in its own submodules. One that
+    /// cannot be compared is no error, because the setup has to run all the same.
     fn add_submodule(&mut self, git: &TaskGit, path: &Path, commit: &str) -> Result<(), Error> {
         let dir = git.worktree().join(path);
         // It is not filled in, and Git would look at the repository around it.
@@ -142,8 +140,8 @@ impl Tracked {
         Ok(())
     }
 
-    /// The paths of what is not the same in `later`, without the files of a submodule that could
-    /// be compared only once: what differs there can be a change from before the setup.
+    /// Without the files of a submodule that could be compared only once: what differs there can be
+    /// a change from before the setup.
     pub(super) fn changed_until(&self, later: &Self) -> Vec<PathBuf> {
         let paths: BTreeSet<&PathBuf> = self.files.keys().chain(later.files.keys()).collect();
         let is_known = |path: &Path| {
@@ -156,8 +154,7 @@ impl Tracked {
     }
 }
 
-/// The path in a `record` of `git status --porcelain=v2`. `None` for a line that is about no file
-/// and no commit.
+/// `None` for a line of `git status --porcelain=v2` that is about no file and no commit.
 fn path_in(record: &[u8]) -> Option<&Path> {
     if record.starts_with(b"# branch.oid ") {
         return Some(Path::new(HEAD));
@@ -172,7 +169,7 @@ fn path_in(record: &[u8]) -> Option<&Path> {
     fields.last().map(|path| Path::new(OsStr::from_bytes(path)))
 }
 
-/// The first of `paths`, for an error, and how many there are besides.
+/// For an error.
 pub(super) fn named(paths: &[PathBuf]) -> String {
     let first = paths.iter().take(MAX_NAMED);
     let first: Vec<_> = first.map(|path| path.to_string_lossy()).collect();

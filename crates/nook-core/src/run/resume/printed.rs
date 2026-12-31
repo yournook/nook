@@ -2,7 +2,7 @@
 //!
 //! An agent tells its ID through its hook. Where that does not run, for example because the user
 //! has not trusted it, the first line of the output can have the ID too, and the file with the
-//! conversation is found by it. Nook looks while the agent runs, so that the ID is known also if
+//! conversation is found by it. nook looks while the agent runs, so that the ID is known also if
 //! the daemon is killed then.
 
 use std::io::{self, BufRead as _, BufReader, Read as _};
@@ -22,23 +22,20 @@ use crate::run::operation::Asking;
 /// The longest first line that can have an ID. The next ones can have whole files.
 const LINE_LIMIT: u64 = 1 << 14;
 
-/// How long Nook waits before it looks again: at first, and at most. The wait doubles until there
+/// How long nook waits before it looks again: at first, and at most. The wait doubles until there
 /// is news.
 const PAUSES: (Duration, Duration) = (Duration::from_millis(100), Duration::from_secs(5));
 
-/// What is known of the conversation so far.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Found {
-    /// The first line is not there yet.
     Nothing,
-    /// The agent has this conversation, but no file for it yet.
+    /// Its ID, but no file for it yet.
     Session(String),
-    /// There is nothing else to find.
     All(Option<SessionReported>),
 }
 
 impl Found {
-    /// What an agent whose output is at `output` shows now, after this. This blocks.
+    /// What an agent whose output is at `output` shows now. This blocks.
     fn look(self, printed: &Printed, output: &Path) -> Self {
         let session = match self {
             Self::Nothing => match first_line(output) {
@@ -67,7 +64,6 @@ impl Found {
         }
     }
 
-    /// What there is to record.
     fn to_report(&self) -> Option<SessionReported> {
         match self {
             Self::Nothing => None,
@@ -79,8 +75,7 @@ impl Found {
         }
     }
 
-    /// What is known after this was found, and `before` earlier. `record` returns whether it
-    /// recorded the news. If not, they are news again the next time.
+    /// `record` returns whether it recorded the news. If not, they are news again the next time.
     fn recorded(self, before: Self, record: impl FnOnce(SessionReported) -> bool) -> Self {
         if self == before {
             return before;
@@ -93,17 +88,15 @@ impl Found {
     }
 }
 
-/// The first line of an output.
 enum Line {
-    /// It is not there yet, or not all of it.
+    /// Or not all of it.
     Incomplete,
-    /// It is there. One that is too long is cut.
+    /// One that is too long is cut.
     Complete(Vec<u8>),
     /// The output is no file, and never will be.
     NoFile,
 }
 
-/// The first line of the file at `path`.
 fn first_line(path: &Path) -> io::Result<Line> {
     let Some(file) = record::open(path)? else {
         return Ok(Line::NoFile);
@@ -118,7 +111,6 @@ fn first_line(path: &Path) -> io::Result<Line> {
     })
 }
 
-/// Looks for the conversation of one run.
 struct Search<'a> {
     printed: Printed,
     asking: &'a Asking<'a>,
@@ -127,7 +119,6 @@ struct Search<'a> {
 }
 
 impl Search<'_> {
-    /// Looks once, and records what is new.
     async fn look(&mut self) {
         let (printed, output) = (self.printed.clone(), self.output.clone());
         let before = self.found.clone();
@@ -137,7 +128,6 @@ impl Search<'_> {
         self.found = found.recorded(before, |news| self.asking.finds(news));
     }
 
-    /// Looks again and again until there is nothing else to find.
     async fn look_until_all(&mut self) {
         let (first, longest) = PAUSES;
         let mut pause = first;
@@ -158,8 +148,8 @@ impl Search<'_> {
     }
 }
 
-/// Lets the agent `work`, which can talk through `asking`, and records meanwhile which
-/// conversation it has, if it prints that. `logs` is the directory of its run.
+/// Lets the agent `work`, which can talk through `asking`, and records meanwhile which conversation
+/// it has, if it prints that. `logs` is the directory of its run.
 pub(crate) async fn follow<T>(
     asking: Option<&Asking<'_>>,
     logs: &Path,

@@ -10,7 +10,6 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::text;
 use crate::theme::Theme;
 
-/// The corners and lines of a frame.
 pub(crate) struct Border {
     pub(crate) top_left: &'static str,
     pub(crate) top_right: &'static str,
@@ -59,7 +58,6 @@ impl<'a> Canvas<'a> {
         Self { buffer, clip }
     }
 
-    /// A canvas of the same buffer that is also clipped to `area`.
     pub(crate) fn within(&mut self, area: Rect) -> Canvas<'_> {
         Canvas {
             clip: self.clip.intersection(area),
@@ -119,7 +117,6 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Draws a frame along the edge of `area`.
     pub(crate) fn frame(&mut self, area: Rect, border: &Border, style: Style) {
         if area.width < 2 || area.height < 2 {
             return;
@@ -146,7 +143,6 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Whether a cell shows `symbol`.
     pub(crate) fn shows(&self, symbol: &str) -> bool {
         let mut positions = self.clip.positions();
         positions.any(|position| self.buffer[position].symbol() == symbol)

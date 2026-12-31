@@ -11,28 +11,28 @@ use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt as _;
 use std::process::{Command, ExitCode, Stdio};
 
-/// The first argument of `nook` in such a process. If a daemon could not keep
-/// its program, it can run a newer `nook` after an update, so what this file and its caller say to
-/// each other must stay as it is.
+/// The first argument of `nook` in such a process. If a daemon could not keep its program, it can
+/// run a newer `nook` after an update, so what this file and its caller say to each other must stay
+/// as it is.
 pub const NAME: &str = "__launch";
 
 /// The second argument if the command gets a terminal, which is then its standard output already.
 pub const ON_TERMINAL: &str = "terminal";
 
-/// The second argument if the command gets no input.
 pub const WITHOUT_INPUT: &str = "null";
 
-/// What the daemon writes last to let the command run. Before it comes the environment of the command,
-/// a NUL after each name and each value, and before that its length as a `usize` of the system.
+/// What the daemon writes last to let the command run. Before it comes the environment of the
+/// command, a NUL after each name and each value, and before that its length as a `usize` of the
+/// system.
 pub const GO: u8 = b'g';
 
 /// What the process answers right before it becomes the command. After it comes the number of the
 /// error if that fails, and otherwise nothing.
 pub const STARTS: u8 = b's';
 
-/// Waits until the daemon lets the command in `args` run, and becomes it. The standard input is
-/// the socket to the daemon. This returns only if there is no command to run: the daemon is gone,
-/// has given the command up, or gets to know why it cannot start.
+/// Waits until the daemon lets the command in `args` run, and becomes it. The standard input is the
+/// socket to the daemon. This returns only if there is no command to run: the daemon is gone, has
+/// given the command up, or gets to know why it cannot start.
 pub fn run(args: impl Iterator<Item = OsString>) -> ExitCode {
     // Nobody but the daemon wants to know, and the output belongs to the command.
     let _ = become_command(args);

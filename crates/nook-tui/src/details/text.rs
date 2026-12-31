@@ -10,7 +10,6 @@ use crate::text::fold;
 /// The section with the logs of the steps that are no gates.
 pub(super) const LOGS: &str = "Logs";
 
-/// How far the text of the chosen item is.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum TextState {
@@ -20,13 +19,10 @@ pub(crate) enum TextState {
     Ready(Box<[Pager; 2]>),
 }
 
-/// The text of the chosen item.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(super) struct Text {
-    /// The number that the reader answers with.
     pub(super) id: u64,
-    /// The item that it is the text of.
     pub(super) item: ItemId,
     pub(super) show: Show,
     pub(super) state: TextState,
@@ -88,7 +84,6 @@ impl Details {
         }
     }
 
-    /// Moves in the part that has the keys: by items, or by rows of the text.
     pub(crate) fn move_by(&mut self, steps: isize) {
         match self.pane {
             Pane::List => self.step(steps),
@@ -100,7 +95,6 @@ impl Details {
         }
     }
 
-    /// Moves to the last item or row, or else to the first.
     pub(crate) fn move_to_end(&mut self, last: bool) {
         match self.pane {
             Pane::List => self.choose(if last { usize::MAX } else { 0 }),
@@ -120,7 +114,6 @@ impl Details {
         self.text.as_ref().map(|text| &text.state)
     }
 
-    /// Whether the standard error is shown.
     pub(crate) fn shows_stderr(&self) -> bool {
         let Some(text) = &self.text else {
             return false;
@@ -139,7 +132,6 @@ impl Details {
             && matches!(self.text(), Some(TextState::Ready(pagers)) if !pagers[other].doc.is_empty())
     }
 
-    /// Shows the other one of the standard output and the standard error.
     pub(crate) fn switch_stream(&mut self) {
         let stderr = self.shows_stderr();
         if self.current().is_some_and(Item::is_log)
@@ -149,7 +141,6 @@ impl Details {
         }
     }
 
-    /// The text in view, once it was read.
     pub(crate) fn pager(&mut self) -> Option<&mut Pager> {
         let at = usize::from(self.shows_stderr());
         match &mut self.text.as_mut()?.state {
@@ -168,7 +159,6 @@ impl Details {
         self.find_again(true)
     }
 
-    /// Goes to the next or the previous line that has what was looked for.
     pub(crate) fn find_again(&mut self, forward: bool) -> bool {
         let Some(needle) = self.search.clone() else {
             return true;

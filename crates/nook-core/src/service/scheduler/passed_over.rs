@@ -38,7 +38,6 @@ impl PassedOver {
         before.is_none_or(|(_, before)| before != why)
     }
 
-    /// How many times a project was passed over until now.
     pub(super) fn count(&self) -> u64 {
         self.notes().count
     }

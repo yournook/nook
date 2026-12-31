@@ -18,7 +18,6 @@ use crate::records::store::EventStore;
 use crate::repository::project::{Project, ProjectName, Registry};
 use crate::system::error::describe;
 
-/// A project with queued tasks, and what is needed to start them.
 struct Queue {
     project: ProjectName,
     store: EventStore,
@@ -184,7 +183,6 @@ impl Scheduler {
         }
     }
 
-    /// Starts the next queued task of `project`, and returns whether one could start.
     fn start_one(
         &self,
         running: &mut Running,

@@ -23,19 +23,14 @@ use ratatui::crossterm::terminal::{
 
 use crate::screen::Screen;
 
-/// The terminal that the UI draws on.
 pub(crate) type Tui = Terminal<Screen<Stdout>>;
 
-/// Whether the terminal is taken over and not yet given back.
 static TAKEN: AtomicBool = AtomicBool::new(false);
 
-/// Whether the terminal was told to report keys exactly.
 static EXACT_KEYS: AtomicBool = AtomicBool::new(false);
 
-/// How the terminal reports keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Keyboard {
-    /// Every key with its modifiers, by the kitty keyboard protocol.
     Exact,
     /// As terminals always did. `shift+enter` is the same as `enter`, and `ctrl` with some
     /// digits is that digit alone, `esc`, or another key.
@@ -75,11 +70,6 @@ type Hook = dyn Fn(&panic::PanicHookInfo<'_>) + Sync + Send + 'static;
 ///
 /// A panic restores the terminal before its message is printed, so that the
 /// message stays on the screen of the shell. The previous panic hook then runs.
-///
-/// # Errors
-///
-/// Returns the error of `run`, and the error if the terminal cannot be taken
-/// over.
 pub(crate) fn with_terminal<T>(
     run: impl FnOnce(&mut Tui, Keyboard) -> anyhow::Result<T>,
 ) -> anyhow::Result<T> {

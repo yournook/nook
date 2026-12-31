@@ -24,7 +24,6 @@ use ratatui::layout::{Position, Rect};
 /// What is said when `esc` is pressed on the board.
 const ESCAPE_HINT: &str = "Press <leave> twice to leave nook. The tasks keep running.";
 
-/// How far the wheel moves a text.
 pub(crate) const WHEEL_ROWS: isize = 3;
 
 /// What is said when a key of the board is a letter of another script.
@@ -35,7 +34,6 @@ pub(crate) const LETTER_HINT: &str = "The keys are English letters. Switch the i
 pub(crate) enum Top {
     Help(Topic),
     Usage,
-    /// The issues that wait for a person.
     Agree,
     Form,
     ProjectForm,
@@ -45,9 +43,7 @@ pub(crate) enum Top {
     Waits,
     /// The conversation with a lead, also over the list of projects.
     Lead,
-    /// The list of projects, while it has the keys.
     Projects,
-    /// The field in the last row.
     Field,
     Talk,
     Details,
@@ -83,7 +79,6 @@ impl App {
         self.settle_details();
     }
 
-    /// What gets the keys, because it is above everything else that is open.
     pub(crate) fn top(&self) -> Top {
         if let Some(topic) = self.help {
             return Top::Help(topic);
@@ -106,7 +101,6 @@ impl App {
         }
     }
 
-    /// Does what `key` does on the screen that is shown.
     pub(crate) fn key(&mut self, mut key: KeyEvent) {
         let control = key.modifiers == KeyModifiers::CONTROL;
         let digits = self.take_digits(control);
@@ -218,7 +212,6 @@ impl App {
         }
     }
 
-    /// Does what a key does in the details that cannot be changed.
     fn details_key(&mut self, code: KeyCode) {
         let Some(details) = &mut self.details else {
             return;
@@ -230,7 +223,6 @@ impl App {
         }
     }
 
-    /// Does `action` in the details. Returns whether it is one of theirs.
     pub(crate) fn details_does(&mut self, action: KeyAction) -> bool {
         let reads = { self.details.as_ref() }.is_some_and(|details| details.pane == Pane::Text);
         if action == KeyAction::Open && (reads && self.show_next_reason() || self.follow_item()) {
@@ -514,7 +506,6 @@ impl App {
         }
     }
 
-    /// Closes what is open over the board, or only what is on top of that.
     fn close_window(&mut self) {
         match self.top() {
             Top::Help(_) => self.help = None,
@@ -531,7 +522,6 @@ impl App {
         }
     }
 
-    /// Opens the page that the window on top is about.
     fn open_page_of_window(&mut self) {
         match self.top() {
             Top::Help(topic) => self.read_more(topic),
@@ -546,7 +536,6 @@ impl App {
         }
     }
 
-    /// Moves what is at a place by `steps` of the wheel.
     fn wheel(&mut self, does: &Does, steps: isize) {
         let rows = steps * WHEEL_ROWS;
         match self.top() {

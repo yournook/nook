@@ -17,7 +17,6 @@ use std::fmt::Display;
 use std::io::{Write as _, stdout};
 use std::process::exit;
 
-/// Does what the arguments of this process say.
 pub fn run() {
     // Not `args`, which would panic for what is no UTF-8.
     let mut args = std::env::args_os().map(|arg| arg.to_string_lossy().into_owned());

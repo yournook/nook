@@ -44,7 +44,6 @@ const PAGE: usize = 100;
 /// ones listed.
 const PAGES: usize = 10;
 
-/// An issue as GitHub gives it, alone or in a list.
 #[derive(Debug, Deserialize)]
 struct Entry {
     number: u64,
@@ -53,7 +52,6 @@ struct Entry {
     #[serde(deserialize_with = "nullable")]
     body: Option<String>,
     labels: Vec<Label>,
-    /// `open` or `closed`.
     state: String,
     /// Only a pull request has this. To GitHub, they are issues too.
     #[serde(default, deserialize_with = "only_if_there")]

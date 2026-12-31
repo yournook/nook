@@ -4,9 +4,7 @@ use std::process::{Command, Stdio};
 
 use crate::process::output;
 
-/// Author and committer name used by every test repository.
 pub(crate) const IDENTITY_NAME: &str = "nook Test";
-/// Author and committer email used by every test repository.
 pub(crate) const IDENTITY_EMAIL: &str = "test@example.com";
 /// Author and committer date used by every test repository: 2026-01-01T00:00:00Z.
 pub(crate) const FIXED_DATE: &str = "@1767225600 +0000";
@@ -37,10 +35,6 @@ pub fn isolate_git(command: &mut Command) -> &mut Command {
 }
 
 /// Runs isolated git in `dir` and returns its trimmed standard output.
-///
-/// # Panics
-///
-/// Panics with git's standard error if git cannot run or exits with a failure.
 #[track_caller]
 pub fn git(dir: &Path, args: &[&str]) -> String {
     let mut command = Command::new("git");
@@ -71,10 +65,6 @@ pub(crate) fn without_maintenance(dir: &Path) {
 }
 
 /// The directories of the worktrees of `repo`, the main one first.
-///
-/// # Panics
-///
-/// Panics if git fails or a directory does not exist.
 #[track_caller]
 pub fn worktree_paths(repo: &Path) -> Vec<PathBuf> {
     git(repo, &["worktree", "list", "--porcelain"])

@@ -21,18 +21,12 @@ const PAGE_ROWS: isize = 10;
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct NewProject {
-    /// Which dialog an answer belongs to.
     pub(crate) number: u64,
-    /// The machine that the repository is on.
     pub(crate) machine: MachineId,
-    /// The folder of the repository.
     folder: PathBuf,
-    /// The same as it is shown.
     pub(crate) shown_folder: String,
-    /// Where its `nook.toml` is, as it is shown.
     pub(crate) path: String,
     pub(crate) step: Step,
-    /// The first row of the text that is shown.
     pub(crate) first_row: usize,
     pub(crate) error: Option<String>,
 }
@@ -53,7 +47,6 @@ pub(crate) struct Choice {
     pub(crate) found: Vec<&'static Preset>,
     /// Those that the file is to be for, in the order of [`PRESETS`].
     pub(crate) marked: Vec<&'static Preset>,
-    /// The place of the kind that the keys are on.
     pub(crate) at: usize,
     pub(crate) draft: Draft,
     /// Whether `draft` is for the marked kinds. It can be written only then.
@@ -92,7 +85,6 @@ impl NewProject {
         }
     }
 
-    /// Asks for the work `file` on the project.
     fn ask(&self, file: File) -> Ask {
         Ask {
             want: Want::Projects(Work::Add(self.machine, self.folder.clone(), file)),
@@ -132,7 +124,6 @@ impl NewProject {
         }
     }
 
-    /// Moves the text by `rows`. The next drawing keeps it in its limits.
     fn scroll(&mut self, rows: isize) {
         self.first_row = self.first_row.saturating_add_signed(rows);
     }
@@ -221,7 +212,6 @@ impl App {
         }
     }
 
-    /// A click on the kind at the place `at`.
     pub(crate) fn pick_kind(&mut self, at: usize) {
         if let Some(mut open) = self.new_project.take() {
             self.mark_kind(&mut open, at);

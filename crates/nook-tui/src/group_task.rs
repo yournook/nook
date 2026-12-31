@@ -17,14 +17,12 @@ use crate::ui::{Does, Ui};
 
 use ratatui::layout::Rect;
 
-/// How wide the name of a project is at most in the title of a dialog.
 const LABEL_WIDTH: usize = 24;
 
 /// What the dialog for a new task has for the projects of a group.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForGroup {
-    /// Whether the user chooses the project of the task.
     pub(crate) has_projects: bool,
     /// What belongs to the projects that were chosen before, by the numbers of their spaces.
     aside: BTreeMap<u64, Aside>,
@@ -55,14 +53,12 @@ impl Default for Aside {
 }
 
 impl Aside {
-    /// Whether there is a text or an issue to start a task from.
     fn has_work(&self) -> bool {
         self.picker.has_text()
     }
 }
 
 impl ForGroup {
-    /// Whether the user wrote or marked something for a project that is not chosen now.
     pub(crate) fn has_text(&self) -> bool {
         let mut aside = self.aside.values();
         aside.any(|it| it.has_work() || !it.after.is_empty())
@@ -86,7 +82,6 @@ impl Form {
         }
     }
 
-    /// Whether the user marked an agent, and those of the project could not be read.
     pub(crate) fn lacks_agents(&self) -> bool {
         self.chosen.is_some() && matches!(self.agents, Some(Err(_)))
     }
@@ -121,7 +116,6 @@ impl App {
         form.error.clone().or_else(about_agent)
     }
 
-    /// Takes in which agents the project of the open dialog `number` has.
     pub(crate) fn take_agents(&mut self, number: u64, agents: Result<Vec<String>, String>) {
         let label = &self.spaces.shown().label;
         if let Some(form) = self.form.as_mut().filter(|form| form.number == number) {
@@ -157,7 +151,6 @@ impl App {
         }
     }
 
-    /// Closes the dialog that is open about a task, if there is one, as `esc` does.
     pub(crate) fn close_form(&mut self) {
         if let Some(form) = self.form.take() {
             self.go_back_behind(&form.group);
@@ -300,7 +293,6 @@ impl App {
         self.put_into(form, numbers[(at.unwrap_or(0) + by) % numbers.len()]);
     }
 
-    /// Draws the projects of the group to choose from in `area`.
     pub(crate) fn draw_projects(&self, ui: &mut Ui<'_>, area: Rect) {
         let spaces = self.spaces.on_the_board();
         let shown = self.spaces.shown().number;

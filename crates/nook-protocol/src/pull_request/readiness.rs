@@ -17,7 +17,6 @@ use super::status::{
 use crate::event::{Event, PullRequest, RecordedEvent};
 use crate::task::TaskState;
 
-/// How far the pull request of a task is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Readiness<'a> {
     /// No pull request has the last commit of the task, or the task is not Passed: it works
@@ -25,9 +24,7 @@ pub enum Readiness<'a> {
     NotPushed,
     /// It needs the user, with the most important reason first.
     NeedsYou(Vec<Problem<'a>>),
-    /// It is open, and nothing is wrong with it.
     Open(Open),
-    /// It was merged, and the task with it.
     Merged,
 }
 
@@ -37,22 +34,18 @@ pub struct Open {
     /// Whether its branch on GitHub has commits that Nook did not push, so no gate checked
     /// them. GitHub may merge it, but Nook does not.
     pub has_other_commits: bool,
-    /// How its checks go.
     pub checks: Checks,
     /// What else stops a merge, in words.
     pub stops: Vec<String>,
 }
 
-/// How the checks of an open pull request go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Checks {
-    /// One of them runs.
     Run,
     /// GitHub has not decided yet about the last commit.
     Undecided,
     /// It is in the merge queue, where GitHub runs them once more before it merges.
     Queued,
-    /// Every one passed or was skipped.
     Passed,
     /// The commit has none.
     None,
@@ -77,7 +70,6 @@ impl Open {
     }
 }
 
-/// What a card says about the pull request after its number.
 impl fmt::Display for Open {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let checks = match self.checks {

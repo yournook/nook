@@ -19,12 +19,6 @@ impl Scheduler {
     /// again: that one has a worktree, which [`clean`](Self::clean) removes. One
     /// that has ended is left as it is, but it is not resumed by itself: a client that waits for
     /// the end does not see that it was too late.
-    ///
-    /// # Errors
-    ///
-    /// Fails once the scheduler is closed, if there is no such project or task, if the
-    /// task waits to run again or has ended and will be retried, and as
-    /// [`EventStore::change_state`] does.
     pub async fn interrupt(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
         self.blocking(move |this| this.interrupt_now(project, id))
             .await
@@ -76,11 +70,6 @@ impl Scheduler {
     ///
     /// The run can go on for a moment after that: Nook still compares what the agent changed in
     /// the repository, which waits for whatever else works there. The user does not wait for that.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the task has not started or has ended, once the scheduler is closed, and as
-    /// [`Scheduler::wait`] does.
     pub async fn stop(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         let name = project.clone();
         let interruption = self.blocking(move |this| this.interrupt_active(name, id));

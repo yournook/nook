@@ -60,7 +60,6 @@ impl Sandbox {
         })
     }
 
-    /// What it is, in a few words for people.
     #[must_use]
     pub fn describe(&self) -> String {
         let hosts = self.hosts.iter().map(String::as_str);
@@ -80,10 +79,6 @@ impl Sandbox {
 
     /// The absolute paths of the directories in [`Sandbox::write`], without links, for an agent
     /// with the variables `environment`.
-    ///
-    /// # Errors
-    ///
-    /// Fails with a sentence for the user if one of them would undo the sandbox.
     pub(crate) fn writable(
         &self,
         environment: &BTreeMap<OsString, OsString>,

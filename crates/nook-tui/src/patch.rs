@@ -70,7 +70,6 @@ pub(crate) fn commit(commit: &TaskCommit, patch: &[u8]) -> Vec<u8> {
     out
 }
 
-/// `+12 -3`, or `binary` for a file without lines.
 pub(crate) fn counts_of(added: Option<u64>, deleted: Option<u64>) -> String {
     match (added, deleted) {
         (Some(added), Some(deleted)) => format!("+{added} -{deleted}"),

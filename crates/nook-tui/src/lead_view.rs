@@ -72,7 +72,6 @@ fn draw_terminal(
     (cursor, more)
 }
 
-/// How the conversation stands.
 fn stands(lead: &LeadTalk) -> (&'static str, Hue) {
     match lead.phase {
         _ if lead.is_clearing => ("Clearing the conversation…", Hue::Yellow),
@@ -84,7 +83,6 @@ fn stands(lead: &LeadTalk) -> (&'static str, Hue) {
     }
 }
 
-/// What can be done now, and what is said beside that.
 fn keys_of(lead: &LeadTalk, keys: &Keys) -> (Vec<Button>, String) {
     if lead.phase == Phase::Typing {
         let all = vec![
@@ -107,7 +105,6 @@ fn keys_of(lead: &LeadTalk, keys: &Keys) -> (Vec<Button>, String) {
     (all, moves)
 }
 
-/// The keys that do something with the conversation now.
 fn can_do(lead: &LeadTalk, keys: &Keys) -> Vec<Button> {
     let goes_on = match lead.phase {
         _ if lead.is_clearing => None,

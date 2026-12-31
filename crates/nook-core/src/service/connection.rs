@@ -35,7 +35,6 @@ use crate::service::scheduler::{ProjectsWatcher, Scheduler};
 use crate::service::task_text::Text;
 use crate::system::error::describe;
 
-/// The result of reading one line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Line {
     /// A line of at most [`MAX_LINE_BYTES`] bytes is in the buffer, without
@@ -88,15 +87,12 @@ async fn discard_rest_of_line<R: AsyncRead + Unpin>(reader: &mut BufReader<R>) -
     }
 }
 
-/// Why a connection ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Closed {
-    /// The client closed the connection.
     ByClient,
     /// The daemon sent a response for which
     /// [`Response::stops_the_daemon`] holds, so the daemon stops.
     ToStopDaemon,
-    /// The session or the sign-in that the client was attached to has ended.
     SessionEnded,
 }
 
@@ -110,11 +106,6 @@ pub(crate) enum Closed {
 ///
 /// A session takes over the connection too, until it ends or the client closes the
 /// connection. So does a sign-in.
-///
-/// # Errors
-///
-/// Returns the I/O error of reading from or writing to `stream`, and an error for a
-/// line that is not valid for a subscription or a session.
 pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
     stream: S,
     peer: Peer,
@@ -256,7 +247,6 @@ async fn follow<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     }
 }
 
-/// Gives `told` what is new in `project`, and why that ended as the last message.
 async fn tell_news(
     scheduler: Scheduler,
     project: ProjectName,
@@ -359,7 +349,6 @@ async fn converse<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     }
 }
 
-/// Writes each message as a line, with one write for all of them.
 async fn write_all<W: AsyncWrite + Unpin>(writer: &mut W, messages: &[Response]) -> io::Result<()> {
     let mut out = Vec::new();
     for message in messages {

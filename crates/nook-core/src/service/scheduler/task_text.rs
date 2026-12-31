@@ -10,12 +10,6 @@ use crate::repository::project::{ProjectName, Registry};
 use crate::service::task_text::{Stream, TaskText, Text};
 
 impl Scheduler {
-    /// Opens `text` of task `id`, which is read only as it is sent.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, task, step, or commit of the task, or if the text
-    /// cannot be opened, for example because the logs were deleted.
     pub(crate) async fn read_text(
         &self,
         project: ProjectName,
@@ -71,10 +65,6 @@ impl Scheduler {
     }
 
     /// The commits of task `id`, the oldest first, or none if it has no commit to check.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or task, and as [`commits::list`] does.
     pub(crate) async fn commits(
         &self,
         project: &ProjectName,
@@ -90,10 +80,6 @@ impl Scheduler {
 
     /// How many operations the list of the agent of `run` has, and whether there were more
     /// than fit.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such list.
     pub(crate) async fn count_operations(
         &self,
         project: &ProjectName,

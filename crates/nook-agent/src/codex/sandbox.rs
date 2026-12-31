@@ -90,7 +90,6 @@ pub(super) fn turn_on(
     Ok(added)
 }
 
-/// The arguments for a sandbox that reaches `hosts`.
 fn with_hosts(mode: &str, hosts: &[String]) -> Result<Vec<String>, String> {
     if mode != WRITES {
         return Err(format!(
@@ -119,17 +118,14 @@ fn with_hosts(mode: &str, hosts: &[String]) -> Result<Vec<String>, String> {
     Ok(added)
 }
 
-/// What of the arguments `args` can be an option.
 fn options(args: &[String]) -> impl Iterator<Item = &String> + Clone {
     args.iter().take_while(|&arg| arg != "--")
 }
 
-/// Whether the option `arg` turns the sandbox off.
 fn turns_off(arg: &str) -> bool {
     arg.starts_with("--dangerously-bypass-approvals") || arg == "--yolo"
 }
 
-/// Fails if something in the arguments `user` could open the sandbox.
 fn check_args(user: &[String]) -> Result<(), String> {
     let options = options(user);
     let opens = |arg: &&String| turns_off(arg) || arg.contains(PROXY);

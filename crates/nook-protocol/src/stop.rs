@@ -26,7 +26,6 @@ pub struct Stop {
 #[serde(rename_all = "snake_case")]
 pub enum StoppedBy {
     User,
-    /// Nook itself, because of what it found.
     Nook,
 }
 

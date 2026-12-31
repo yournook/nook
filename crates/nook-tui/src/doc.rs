@@ -61,7 +61,6 @@ pub(crate) enum LineKind {
     Waits,
     /// It names a person.
     Author,
-    /// It matters less.
     Quiet,
 }
 
@@ -113,7 +112,6 @@ impl Doc {
         Self { breaks, ..self }
     }
 
-    /// Adds one line to a text of [`Kind::Styled`]. A line break in it is a space.
     pub(crate) fn add(&mut self, kind: LineKind, text: &str) {
         self.add_hanging(kind, 0, text);
     }
@@ -126,7 +124,6 @@ impl Doc {
         self.push(b"\n");
     }
 
-    /// Adds what comes after the bytes it has.
     pub(crate) fn push(&mut self, more: &[u8]) {
         let mut from = self.bytes.len();
         self.bytes.extend_from_slice(more);
@@ -151,7 +148,6 @@ impl Doc {
         }
     }
 
-    /// How many lines there are.
     pub(crate) fn len(&self) -> usize {
         let last = self.starts[self.starts.len() - 1];
         self.starts.len() - usize::from(last == self.bytes.len())
@@ -358,7 +354,6 @@ struct Place {
     row: usize,
 }
 
-/// What is at the top of the area that shows a [`Doc`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Top {
     At(Place),
@@ -372,7 +367,6 @@ pub(crate) struct Row {
     pub(crate) line: usize,
     /// How many graphemes of the line are in the rows before.
     pub(crate) from: usize,
-    /// How many columns are empty before its text.
     pub(crate) indent: usize,
     pub(crate) text: String,
     /// The graphemes that were looked for, by their places.
@@ -384,20 +378,17 @@ pub(crate) struct Row {
 pub(crate) struct Pager {
     pub(crate) doc: Doc,
     top: Top,
-    /// The columns and rows of the area it was drawn in the last time.
     size: (usize, usize),
     /// The first and the last line that were drawn the last time.
     shown: (usize, usize),
     /// The line that was found last.
     found: Option<usize>,
-    /// The line that the text is shown for.
     about: Option<usize>,
     /// The line that has to be in view in the next drawing.
     wanted: Option<usize>,
 }
 
 impl Pager {
-    /// Shows `doc` from its beginning, or from its end.
     pub(crate) fn new(doc: Doc, at_the_end: bool) -> Self {
         let mut pager = Self {
             doc,
@@ -451,7 +442,6 @@ impl Pager {
         self.wanted = self.about;
     }
 
-    /// Whether the user is led to this line.
     pub(crate) fn points_at(&self, line: usize) -> bool {
         self.found.or(self.about) == Some(line)
     }
@@ -536,7 +526,6 @@ impl Pager {
         shown
     }
 
-    /// The first place from which the end is in view.
     fn last_place(&self) -> Place {
         let (columns, rows) = self.size;
         let mut left = rows;
@@ -559,7 +548,6 @@ impl Pager {
         }
     }
 
-    /// Whether the end of the text was in view in the last drawing.
     pub(crate) fn shows_its_end(&self) -> bool {
         self.place() == self.last_place()
     }
@@ -597,7 +585,6 @@ impl Pager {
         };
     }
 
-    /// Moves by half of the area, at least one row.
     pub(crate) fn half_page(&mut self, down: bool) {
         let half = isize::try_from(self.size.1 / 2).unwrap_or(1).max(1);
         self.scroll(if down { half } else { -half });

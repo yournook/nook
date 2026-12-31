@@ -60,7 +60,6 @@ impl Undelivered {
         self.told = told.cloned().collect();
     }
 
-    /// The command of an agent of the run runs.
     pub(crate) fn start(&mut self) {
         self.has_started = true;
     }
@@ -79,12 +78,10 @@ impl Undelivered {
         self.has_started.then_some(&self.told)
     }
 
-    /// The oldest first.
     pub(crate) fn prompts(&self) -> &[String] {
         &self.prompts
     }
 
-    /// The one that the user wrote last.
     pub(crate) fn last(&self) -> Option<&str> {
         self.prompts.last().map(String::as_str)
     }

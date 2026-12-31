@@ -13,7 +13,7 @@ use crate::system::supervisor::git_group;
 const SAID: usize = 4096;
 
 impl Git {
-    /// What git prints, but at most `limit` bytes of it. `cut` follows if git has more.
+    /// At most `limit` bytes of it. `cut` follows if git has more.
     pub(crate) fn stream(mut self, limit: u64, cut: &'static str) -> Result<Printed, Error> {
         self.command
             .stdin(self.input.take().map_or_else(Stdio::null, Stdio::from))
@@ -47,11 +47,10 @@ impl Git {
 pub(crate) struct Printed {
     git: Git,
     child: Child,
-    /// The thread that reads what git says about errors, and returns the end of it.
+    /// Reads what git says about errors, and returns the end of it.
     said: Option<JoinHandle<Vec<u8>>>,
     stdout: Take<ChildStdout>,
     cut: &'static str,
-    /// What is left of the text that follows the output, once that is over.
     end: Option<&'static [u8]>,
 }
 
@@ -71,7 +70,6 @@ impl Write for End {
 }
 
 impl Printed {
-    /// All that is left.
     pub(super) fn into_bytes(mut self) -> Result<Vec<u8>, Error> {
         let mut bytes = Vec::new();
         match self.read_to_end(&mut bytes) {
@@ -84,7 +82,7 @@ impl Printed {
         }
     }
 
-    /// Finds out why the output is over, and returns what follows it.
+    /// Returns what follows the output.
     fn finish(&mut self) -> io::Result<&'static [u8]> {
         // One more byte tells whether git had more than fits. At the end, there is none.
         self.stdout.set_limit(1);

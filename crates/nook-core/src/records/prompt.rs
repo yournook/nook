@@ -29,12 +29,6 @@ impl EventStore {
     /// Changes what the task `id` is asked, or adds to what its next automatic retry is told, as
     /// [`Task::prompt_edit`] says. Returns the task as it is then. Its place in the queue and the
     /// time of the retry stay.
-    ///
-    /// # Errors
-    ///
-    /// Fails, and changes nothing, if the task has started or waits for no automatic retry, if it
-    /// is not as the person saw it, if the text leaves the agent with nothing, if it is too long
-    /// for an agent, and as [`EventStore::events`] does.
     pub(crate) fn edit_prompt(&mut self, id: TaskId, new: &NewPrompt) -> Result<Task, Error> {
         let history = self.history(id)?;
         self.record_checked(id, |task| {

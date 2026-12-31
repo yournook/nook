@@ -17,7 +17,6 @@ pub const MAX: Duration = Duration::from_hours(168);
 /// The limit that a person gave a gate of one task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GateLimit {
-    /// The name of the gate.
     pub name: String,
     /// How long its check may take from now on.
     #[serde(rename = "timeout_ms", with = "millis")]
@@ -26,10 +25,6 @@ pub struct GateLimit {
 
 /// Reads a limit such as `90s`, `10m`, or `2h`. It is greater than zero and not
 /// longer than [`MAX`].
-///
-/// # Errors
-///
-/// Returns what is wrong with `text`, for a person to read.
 pub fn parse(text: &str) -> Result<Duration, String> {
     let invalid = || {
         format!(

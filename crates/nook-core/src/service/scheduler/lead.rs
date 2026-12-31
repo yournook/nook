@@ -38,7 +38,6 @@ use crate::system::supervisor::{Role, Spawned};
 /// How much of the end of what the program printed Nook reads.
 const PRINTED_LIMIT: usize = 1 << 14;
 
-/// A program that runs, and what belongs to it.
 struct Running<'h> {
     program: Arc<Program>,
     process: Spawned,
@@ -53,7 +52,6 @@ struct Running<'h> {
     _account: Option<InUse>,
 }
 
-/// What a start has found out.
 struct Plan {
     dir: PathBuf,
     agent: config::Agent,
@@ -66,12 +64,6 @@ impl Scheduler {
     /// Starts the lead of `project` unless its program runs. A client can attach then. It goes on in
     /// its last conversation if Nook knows how. Of two that come at once, the second one finds the
     /// program of the first.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, and if the program does not run and cannot start: the project
-    /// is stopped, no agent can run interactively, what an earlier daemon has left still runs, or the
-    /// daemon ends.
     pub async fn start_lead(&self, project: ProjectName) -> Result<(), Error> {
         let seat = self.seat_of(&project).await?;
         let alone = seat.alone().await;
@@ -88,11 +80,6 @@ impl Scheduler {
         told.await.unwrap_or_else(|_| Err(Error::daemon_stopping()))
     }
 
-    /// Attaches a client to the lead of `project`, as [`attach`](Self::attach) does for a task.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, and if the program of its lead does not run.
     pub async fn attach_lead(
         &self,
         project: ProjectName,
@@ -107,10 +94,6 @@ impl Scheduler {
 
     /// Ends the conversation with the lead of `project` for good, so that the next talk begins a new
     /// one. Its program ends, whatever it does. Returns whether there was something to end.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, and if something of the program can still run.
     pub async fn clear_lead(&self, project: ProjectName) -> Result<bool, Error> {
         let seat = self.seat_of(&project).await?;
         self.lead_goes_on(async move |this| {
@@ -316,7 +299,6 @@ impl Scheduler {
         }
     }
 
-    /// Finds out where the lead of `project` runs, with which agent, and in which conversation.
     fn plan_lead(&self, name: &ProjectName) -> Result<Plan, Error> {
         let nook = &self.0.nook;
         let (project, loaded) = load_project(nook, name)?;
@@ -423,8 +405,6 @@ impl Scheduler {
     /// Stops what an earlier program of the lead of `project` has left as far as Nook knows. The caller
     /// holds the seat, and no program runs that this daemon has started for it.
     ///
-    /// # Errors
-    ///
     /// Fails if it can still run, because two would be in one conversation.
     async fn stop_left(&self, project: &ProjectName) -> Result<(), Error> {
         let project = project.clone();
@@ -461,7 +441,6 @@ fn says_it_is_lost(conversation: &Conversation, logs: &Path) -> bool {
     said.is_some_and(|(resume, (printed, _))| (resume.is_lost)(&conversation.session, &printed))
 }
 
-/// How `agent` starts as a lead in `dir`.
 fn lead_start(
     agent: &config::Agent,
     conversation: Option<&Conversation>,

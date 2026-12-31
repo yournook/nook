@@ -45,7 +45,6 @@ impl fmt::Display for GroupId {
 pub struct GroupName(String);
 
 impl GroupName {
-    /// The name as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -110,7 +109,6 @@ impl fmt::Display for GroupName {
     }
 }
 
-/// A group, and the projects in it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProjectGroup {
     pub id: GroupId,
@@ -122,10 +120,6 @@ pub struct ProjectGroup {
 impl ProjectGroup {
     /// The one of `groups` that a person calls `name`. It only has to look like the name, or be the
     /// internal one.
-    ///
-    /// # Errors
-    ///
-    /// Fails if none is called that, and names those that there are.
     pub fn find(groups: Vec<Self>, name: &str) -> Result<Self, Error> {
         let known: Vec<_> = { groups.iter() }
             .map(|group| format!("{:?}", group.name.as_str()))
@@ -146,7 +140,6 @@ impl ProjectGroup {
     }
 }
 
-/// How a client names a group.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GroupKey {
@@ -155,15 +148,11 @@ pub enum GroupKey {
     Name(String),
 }
 
-/// Where a project goes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ToGroup {
-    /// Into a group that there is.
     Existing(GroupKey),
-    /// Into a new group with this name.
     New(GroupName),
-    /// Out of its group.
     None,
 }
 

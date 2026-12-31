@@ -27,21 +27,17 @@ const CUT: &str = "\n\nThere is no room here for the rest of this part.";
 struct Part {
     heading: &'static str,
     body: String,
-    /// Whether the user asked for this.
     is_asked: bool,
 }
 
-/// The parts, in order.
 #[derive(Default)]
 pub(crate) struct Parts(Vec<Part>);
 
 impl Parts {
-    /// Adds what the user asked for.
     pub(crate) fn ask(&mut self, heading: &'static str, body: impl Into<String>) {
         self.add(heading, body.into(), true);
     }
 
-    /// Adds what Nook knows about the task.
     pub(crate) fn tell(&mut self, heading: &'static str, body: impl Into<String>) {
         self.add(heading, body.into(), false);
     }

@@ -12,7 +12,6 @@ use rustix::termios::tcgetwinsize;
 
 use crate::{fail, say};
 
-/// The process of the test that a script belongs to.
 #[derive(Clone, Copy)]
 pub(crate) struct Test(Pid);
 

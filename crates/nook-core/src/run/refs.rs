@@ -1,39 +1,35 @@
-//! Detecting branches, tags, and Git settings that changed while the agent or
-//! the checks of a task ran.
+//! Detecting branches, tags, and Git settings that changed while the agent or the checks of a task
+//! ran.
 //!
-//! A task worktree shares its refs with the original repository, so an agent
-//! can move any branch or tag from inside it (`docs/platform-behavior.md`,
-//! section 6). Moving the default branch would change the `nook.toml`, and with it
-//! the checks, of every later task. Nook compares the refs from before and
-//! after the agent, and again after the checks. Who changed a ref is not known,
-//! and often it was a person who pulled, so the task goes on. The change is a
-//! signal that keeps the task from being Passed on its own.
+//! A task worktree shares its refs with the original repository, so an agent can move any branch or
+//! tag from inside it (`docs/platform-behavior.md`, section 6). Moving the default branch would
+//! change the `nook.toml`, and with it the checks, of every later task. nook compares the refs from
+//! before and after the agent, and again after the checks. Who changed a ref is not known, and
+//! often it was a person who pulled, so the task goes on. The change is a signal that keeps the
+//! task from being Passed on its own.
 //!
-//! A branch that moved forward to what GitHub has is recorded, but is no signal, whoever
-//! moved it, see [`Snapshot::sort_out`]. A branch that only moved by commands in another
-//! worktree is left out, see [`elsewhere`]. The default branch is not, because later tasks
-//! take their settings from it. Nothing shows where a branch was created or deleted, so that
-//! always counts, and what the agent told says who probably did it.
+//! A branch that moved forward to what GitHub has is recorded, but is no signal, whoever moved it,
+//! see [`Snapshot::sort_out`]. A branch that only moved by commands in another worktree is left
+//! out, see [`elsewhere`]. The default branch is not, because later tasks take their settings from
+//! it. Nothing shows where a branch was created or deleted, so that always counts, and what the
+//! agent told says who probably did it.
 //!
-//! The settings are compared in the same way, because a worktree shares them
-//! too: the configuration, the hooks, the files in `info`, and which branch is
-//! the default one. They decide what Git commits and reports, and what runs in
-//! the worktrees of later tasks. So do the settings of the worktree itself. A result
-//! that was found with changed settings cannot be trusted, so the task is an Error. Every later
-//! task would run with those that the worktrees share, so Nook also [stops](crate::records::stop)
-//! the project then, and a person starts it again.
-//! [`GitSettings`] are also compared before each check, because an earlier one could
-//! change them and put them back.
+//! The settings are compared in the same way, because a worktree shares them too: the
+//! configuration, the hooks, the files in `info`, and which branch is the default one. They decide
+//! what Git commits and reports, and what runs in the worktrees of later tasks. So do the settings
+//! of the worktree itself. A result that was found with changed settings cannot be trusted, so the
+//! task is an Error. Every later task would run with those that the worktrees share, so nook also
+//! [stops](crate::records::stop) the project then, and a person starts it again. [`GitSettings`]
+//! are also compared before each check, because an earlier one could change them and put them back.
 //!
-//! Tasks run in parallel, so the branches of other tasks change too. A change
-//! to a branch is expected if the task that owns it was active or was closed
-//! in the meantime. The branch of a task that had already finished is compared
-//! like any other, also if a person approved or rejected it in the meantime, because
-//! that moves no branch. When Nook closes a task as merged, it deletes the branch or says in
-//! the reason why not. A deletion by anybody else is reported.
+//! Tasks run in parallel, so the branches of other tasks change too. A change to a branch is
+//! expected if the task that owns it was active or was closed in the meantime. The branch of a task
+//! that had already finished is compared like any other, also if a person approved or rejected it
+//! in the meantime, because that moves no branch. When nook closes a task as merged, it deletes the
+//! branch or says in the reason why not. A deletion by anybody else is reported.
 //!
-//! The snapshot is kept in the database from before the agent or the checks start until the
-//! run ends. If the daemon stops while they run, the next one compares with it at
+//! The snapshot is kept in the database from before the agent or the checks start until the run
+//! ends. If the daemon stops while they run, the next one compares with it at
 //! [`recovery`](crate::run::recovery), so that the changes reach a person after a retry too.
 
 use std::collections::BTreeMap;
@@ -71,40 +67,32 @@ mod elsewhere;
 pub mod event;
 pub(crate) mod pulled;
 
-/// The name of the setting that holds the name of the default branch.
 const DEFAULT_BRANCH: &str = "the default branch";
 
-/// How the names of the settings begin that are in the configuration of the repository, and in that of
-/// its main worktree.
+/// How the names of the settings begin that are in the configuration of the repository, and in that
+/// of its main worktree.
 const CONFIG: &str = "config";
 const MAIN_WORKTREE_CONFIG: &str = "config.worktree";
 
-/// The names of the settings that only one worktree has: how those of its own configuration
-/// begin, and the file that says where its repository is.
+/// The names of the settings that only one worktree has: how those of its own configuration begin,
+/// and the file that says where its repository is.
 const WORKTREE_CONFIG: &str = "worktree config";
 const COMMONDIR: &str = "commondir";
 
-/// How the keys of the settings begin that are about branches.
 const BRANCHES: &str = "branch.";
 
-/// The settings that only say when Git cleans up by itself. What it does then, and with which programs,
-/// is up to others, which count. `docs/security-model.md` names them too.
+/// The settings that only say when Git cleans up by itself. What it does then, and with which
+/// programs, is up to others, which count. `docs/security-model.md` names them too.
 const WHEN_TO_CLEAN_UP: [&str; 3] = ["gc.auto", "gc.autopacklimit", "maintenance.auto"];
 
-/// The setting that names the commits whose parents Git leaves out.
 const SHALLOW: &str = "shallow";
 
-/// The Git settings that apply in the worktree of a task, apart from those of the user,
-/// each with a hash of its value.
+/// The Git settings that apply in the worktree of a task, apart from those of the user, each with a
+/// hash of its value.
 #[derive(Debug)]
 pub struct GitSettings(BTreeMap<String, String>);
 
 impl GitSettings {
-    /// Reads the settings that the worktree of `git` has now.
-    ///
-    /// # Errors
-    ///
-    /// Fails if git cannot read the configuration or a file cannot be read.
     pub fn read(git: &TaskGit) -> Result<Self, Error> {
         // Git writes this section itself when it creates, pushes, or deletes a branch, and nothing
         // in it changes what is committed or run.
@@ -127,30 +115,29 @@ impl GitSettings {
     }
 }
 
-/// The branches, tags, and settings of a repository, and the states of the tasks that
-/// may change the branches.
+/// The branches, tags, and settings of a repository, and the states of the tasks that may change
+/// the branches.
 #[derive(Debug)]
 pub(crate) struct Snapshot {
-    /// What each ref holds, by its full name, and the default branch.
+    /// By its full name, and the default branch.
     refs: BTreeMap<String, String>,
     settings: Arc<GitSettings>,
-    /// The tasks from then. How many runs each has tells one that ran in between and
-    /// ended in the same state apart from one that did not run.
+    /// The tasks from then. How many runs each has tells one that ran in between and ended in the
+    /// same state apart from one that did not run.
     tasks: BTreeMap<TaskId, Task>,
-    /// Only those that existed, so that one that the agent adds does not count. `None` in
-    /// one that was [`kept`](Self::kept), which does not know them, so that a branch that
-    /// moved in another worktree counts too.
+    /// Only those that existed, so that one that the agent adds does not count. `None` in one that
+    /// was [`kept`](Self::kept), which does not know them, so that a branch that moved in another
+    /// worktree counts too.
     others: Option<OtherWorktrees>,
 }
 
 impl Snapshot {
-    /// Takes the snapshot that [`changes`](Self::changes) compares with, and keeps it
-    /// for the run of the task `id`.
+    /// Takes the snapshot that [`changes`](Self::changes) compares with, and keeps it for the run
+    /// of the task `id`.
     ///
-    /// `repo` is the Git directory of the original repository. A worktree
-    /// would not do, because the agent can point it to another repository.
-    /// `lock` is the lock file of the project, and `git` that of the worktree of the
-    /// task, from [`TaskGit::reopen`].
+    /// `repo` is the Git directory of the original repository. A worktree would not do, because the
+    /// agent can point it to another repository. `lock` is the lock file of the project, and `git`
+    /// that of the worktree of the task, from [`TaskGit::reopen`].
     pub(crate) fn take(
         store: &mut EventStore,
         id: TaskId,
@@ -162,8 +149,8 @@ impl Snapshot {
         // Each records that as one step under the lock. Whoever creates the branch of a task has
         // recorded before that the task is Preparing.
         let _lock = ProjectLock::acquire_to_compare(lock)?;
-        // The tasks come first here and last in `changes`, so that one that changed
-        // its branch in between was active in one of them.
+        // The tasks come first here and last in `changes`, so that one that changed its branch in
+        // between was active in one of them.
         let now = store.snapshot()?;
         let refs = read_refs(repo)?;
         let settings = GitSettings::read(git)?;
@@ -182,7 +169,7 @@ impl Snapshot {
         })
     }
 
-    /// The snapshot that `read` is from, with the tasks from `store`.
+    /// `read` is what [`take`](Self::take) kept.
     pub(crate) fn kept(store: &EventStore, read: RefsRead) -> Result<Self, Error> {
         Ok(Self {
             refs: read.refs,
@@ -192,15 +179,13 @@ impl Snapshot {
         })
     }
 
-    /// The settings from then.
     pub(crate) fn settings(&self) -> &Arc<GitSettings> {
         &self.settings
     }
 
-    /// The refs that differ from this snapshot, ordered by name, without the
-    /// branches that tasks were expected to change, those that moved in another
-    /// worktree, and the settings [`WHEN_TO_CLEAN_UP`]. The parameters are those of
-    /// [`take`](Self::take). Without `git`, only the refs are compared.
+    /// The refs that differ from this snapshot, ordered by name, without the branches that tasks
+    /// were expected to change, those that moved in another worktree, and the settings
+    /// [`WHEN_TO_CLEAN_UP`]. Without `git`, only the refs are compared.
     pub(crate) fn changes(
         &self,
         store: &EventStore,
@@ -228,8 +213,7 @@ impl Snapshot {
         Ok(unexpected)
     }
 
-    /// Whether `change` is a branch, other than the default one, that moved in
-    /// another worktree.
+    /// Never true for the default branch.
     fn moved_elsewhere(&self, change: &RefChange) -> bool {
         let branch = change.name.strip_prefix("refs/heads/");
         let default = self.refs.get(DEFAULT_BRANCH).map(String::as_str);
@@ -245,12 +229,12 @@ impl Snapshot {
     }
 
     /// Tells the branches among `changes` that somebody only pulled from the rest: they moved
-    /// forward to what the remote of `repo` has. The remote is asked with `environment`, so
-    /// this blocks, and the lock must not be held. If it does not answer, none was pulled.
+    /// forward to what the remote of `repo` has. The remote is asked with `environment`, so this
+    /// blocks, and the lock must not be held. If it does not answer, none was pulled.
     ///
-    /// An agent cannot push to GitHub, so what is there is not from it. It could have pushed
-    /// to another remote. So there, the branch must also have moved in another worktree, and
-    /// the agent, of which this was `heard`, must have told of nothing that can do it.
+    /// An agent cannot push to GitHub, so what is there is not from it. It could have pushed to
+    /// another remote. So there, the branch must also have moved in another worktree, and the
+    /// agent, of which this was `heard`, must have told of nothing that can do it.
     pub(crate) fn sort_out(
         &self,
         changes: Vec<RefChange>,
@@ -268,8 +252,8 @@ impl Snapshot {
         }
     }
 
-    /// Those of `changes` about which [`sort_out`](Self::sort_out) asks the remote, each with the commit
-    /// to which its branch moved.
+    /// Those of `changes` about which [`sort_out`](Self::sort_out) asks the remote, each with the
+    /// commit to which its branch moved.
     pub(crate) fn to_ask<'a>(
         &self,
         changes: &'a [RefChange],
@@ -296,9 +280,9 @@ impl Snapshot {
             .collect()
     }
 
-    /// Whether `change` is to the branch of one of `tasks` that is active, or that ran
-    /// or was closed since the tasks were as `known`. After a merge, the branch has to be gone if
-    /// Nook deleted it, and to be there if not.
+    /// Whether `change` is to the branch of one of `tasks` that is active, or that ran or was
+    /// closed since the tasks were as `known`. After a merge, the branch has to be gone if nook
+    /// deleted it, and to be there if not.
     pub(crate) fn is_expected(
         known: &BTreeMap<TaskId, Task>,
         change: &RefChange,
@@ -314,8 +298,8 @@ impl Snapshot {
                 (before.state, before.state_event) != (task.state, task.state_event)
             });
             match task.state {
-                // A task that was queued since then has no branch yet, unless it was
-                // known before and is queued for a retry.
+                // A task that was queued since then has no branch yet, unless it was known before
+                // and is queued for a retry.
                 TaskState::Waiting | TaskState::Queued => before.is_some() && changed,
                 TaskState::Preparing | TaskState::Running | TaskState::Verifying => true,
                 TaskState::NeedsReview
@@ -348,7 +332,7 @@ pub(crate) fn record(
     }
 }
 
-/// Why `task` cannot go on after what `changed`, if one change [`stops`] it.
+/// `None` unless one change [`stops`] the task.
 pub(crate) fn why_stopped(task: &Task, changed: &RefsChanged) -> Option<String> {
     if !{ changed.changes.iter() }.any(|change| stops(change, task)) {
         return None;
@@ -360,14 +344,13 @@ pub(crate) fn why_stopped(task: &Task, changed: &RefsChanged) -> Option<String> 
     ))
 }
 
-/// What the reason of a task says if `error` kept Nook from comparing. No other run follows then.
+/// No other run follows then.
 pub(crate) fn why_not_compared(error: &Error) -> String {
     let why = describe(error);
     format!("could not find out whether Git settings changed: {why}")
 }
 
-/// Stops the project if one of `changes`, which were found after a run of the task `id`, would
-/// also be there for every later task.
+/// Only for changes that would also be there for every later task.
 fn stop_project(store: &mut EventStore, id: TaskId, changes: &[RefChange]) -> Result<(), Error> {
     let task = store.task(id)?;
     let stay = { changes.iter() }.filter(|it| stops(it, &task) && !is_of_worktree(it));
@@ -380,14 +363,13 @@ fn stop_project(store: &mut EventStore, id: TaskId, changes: &[RefChange]) -> Re
     Ok(())
 }
 
-/// Whether `change` is to a setting that only the worktree of the task has.
 fn is_of_worktree(change: &RefChange) -> bool {
     [COMMONDIR, PATTERNS].contains(&&*change.name) || change.name.starts_with(WORKTREE_CONFIG)
 }
 
-/// Records what `changed` for the last run of the task `id`, if there is anything and the run
-/// has not recorded it yet. Stops the project if later tasks would run with a change that ends
-/// this one.
+/// Records what `changed` for the last run of the task `id`, if there is anything and the run has
+/// not recorded it yet. Stops the project if later tasks would run with a change that ends this
+/// one.
 pub(crate) fn note(store: &mut EventStore, id: TaskId, changed: RefsChanged) -> Result<(), Error> {
     if changed.changes.is_empty() && changed.pulled.is_empty() {
         return Ok(());
@@ -411,14 +393,12 @@ pub(crate) fn note(store: &mut EventStore, id: TaskId, changed: RefsChanged) -> 
     Ok(())
 }
 
-/// Whether `change` is to one of the settings [`WHEN_TO_CLEAN_UP`], in any of the files.
 fn is_about_cleaning_up(change: &RefChange) -> bool {
     let of_file = |file: &&str| change.name.strip_prefix(*file)?.strip_prefix(' ');
     let files = [CONFIG, MAIN_WORKTREE_CONFIG, WORKTREE_CONFIG];
     { files.iter().filter_map(of_file) }.any(|key| WHEN_TO_CLEAN_UP.contains(&key))
 }
 
-/// What became of each entry of `before` that is not in `now`, and what is new there.
 pub(crate) fn differences(
     before: &BTreeMap<String, String>,
     now: &BTreeMap<String, String>,
@@ -436,8 +416,7 @@ pub(crate) fn differences(
         .collect()
 }
 
-/// Every branch and tag of `repo` and its default branch with what they hold, as in
-/// [`RefChange`].
+/// Every branch and tag of `repo` and its default branch with what they hold, as in [`RefChange`].
 fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
     let mut refs = list_refs(repo, &["refs/heads", "refs/tags"])?;
     // Depends on more than the settings of the repository, and decides which `nook.toml`
@@ -452,7 +431,6 @@ fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
     Ok(refs)
 }
 
-/// The refs of `repo` that match one of `patterns` with what they hold, as in [`RefChange`].
 fn list_refs(repo: &Path, patterns: &[&str]) -> Result<BTreeMap<String, String>, Error> {
     let format = "--format=%(refname) %(objectname) %(symref)";
     let args = [&["for-each-ref", format], patterns].concat();
@@ -463,8 +441,8 @@ fn list_refs(repo: &Path, patterns: &[&str]) -> Result<BTreeMap<String, String>,
             // A ref name contains no space.
             let mut fields = line.splitn(3, ' ');
             let (name, object, target) = (fields.next()?, fields.next()?, fields.next()?);
-            // Compared by its target: a branch that was made an alias of the
-            // task branch holds the same commit until the task branch moves.
+            // Compared by its target: a branch that was made an alias of the task branch holds the
+            // same commit until the task branch moves.
             let value = if target.is_empty() {
                 object.to_owned()
             } else {
@@ -476,9 +454,9 @@ fn list_refs(repo: &Path, patterns: &[&str]) -> Result<BTreeMap<String, String>,
         .ok_or_else(|| Error::git(&args.join(" "), "unexpected output"))
 }
 
-/// The settings in `common`, the Git directory that the worktrees of a repository share,
-/// and in `own`, that of one of them. Each has a hash of its value, and a name without
-/// logins. Those of the configuration are only the keys that `counts` holds for.
+/// The settings in `common`, the Git directory that the worktrees of a repository share, and in
+/// `own`, that of one of them. Each has a hash of its value, and a name without logins. Those of
+/// the configuration are only the keys that `counts` holds for.
 fn read_settings(
     common: &Path,
     own: &Path,
@@ -547,9 +525,8 @@ fn read_settings(
     Ok(settings)
 }
 
-/// What a setting holds that is the file at `path`, or `None` if there is none. Git runs a
-/// hook only if it is executable, so the mode counts. Anything but a file is not read: a
-/// FIFO would wait for a writer.
+/// `None` if there is nothing at `path`. Git runs a hook only if it is executable, so the mode
+/// counts. Anything but a file is not read: a FIFO would wait for a writer.
 fn value_of(path: &Path) -> Result<Option<String>, Error> {
     let metadata = match fs::metadata(path) {
         Ok(metadata) => metadata,

@@ -5,7 +5,6 @@ use std::process::Command;
 
 use crate::starting;
 
-/// Keeps a file from being deleted or renamed, until it is dropped.
 #[derive(Debug)]
 pub struct Locked {
     dir: PathBuf,
@@ -13,10 +12,6 @@ pub struct Locked {
 
 impl Locked {
     /// Locks `file`, which stays somewhere in `dir`, also if a directory above it is moved.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be locked.
     pub fn new(dir: &Path, file: &Path) -> Self {
         assert!(chflags(&["uchg"], file), "{}", file.display());
         Self {

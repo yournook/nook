@@ -73,24 +73,20 @@ pub(crate) fn run_gate(
     shell.current_dir(dir.path()).output().unwrap()
 }
 
-/// The commands that the agent may run.
 pub(crate) fn allowed(file: &Table) -> Vec<&str> {
     let args = file["agent"][0]["args"].as_array().unwrap().iter();
     args.map(|arg| arg.as_str().unwrap()).collect()
 }
 
-/// The directories outside of the worktree that the commands of the agent write to.
 pub(crate) fn writes(file: &Table) -> Vec<&str> {
     let write = file["agent"][0]["write"].as_array().unwrap().iter();
     write.map(|dir| dir.as_str().unwrap()).collect()
 }
 
-/// Whether the commands of the agent need a server on this machine.
 pub(crate) fn needs_localhost(file: &Table) -> bool {
     file["agent"][0]["localhost"].as_bool().unwrap()
 }
 
-/// The name and the command of each gate.
 pub(crate) fn gates(file: &Table) -> Vec<(&str, &str)> {
     let gates = file.get("gate").and_then(Value::as_array);
     let gates = gates.into_iter().flatten().map(|gate| {

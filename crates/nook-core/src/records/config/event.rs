@@ -9,11 +9,6 @@ use crate::records::task::TaskId;
 pub use nook_protocol::config::event::*;
 
 impl EventStore {
-    /// Records the configuration that a task runs with.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
     pub(crate) fn record_config(
         &mut self,
         id: TaskId,

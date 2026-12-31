@@ -55,8 +55,8 @@ const UNFINISHED: [(&str, &str); 7] = [
 const HASH_LENGTHS: [usize; 2] = [40, 64];
 
 /// The commits that `git_dir` names, with those that it `noted`, and to which no ref of the
-/// repository `common_dir` leads, nor the reflog of a branch, which stays. Whoever keeps these keeps
-/// all: a commit to which another one of them leads is left out, however many there are.
+/// repository `common_dir` leads, nor the reflog of a branch, which stays. Whoever keeps these
+/// keeps all: a commit to which another one of them leads is left out, however many there are.
 fn named_only_in(
     git_dir: &Path,
     common_dir: &Path,
@@ -86,9 +86,7 @@ fn named_only_in(
 /// The commits that files of `repository` name besides the refs, as far as it still has them: what
 /// was [put aside](put_aside), and `ORIG_HEAD`.
 ///
-/// # Errors
-///
-/// Fails if nobody can tell. A [damaged](Notes::damaged) note is [`Error::Refused`].
+/// A [damaged](Notes::damaged) note is [`Error::Refused`].
 pub(super) fn noted(repository: &Path) -> Result<BTreeSet<String>, Error> {
     let names = [&PUT_ASIDE[..], &[ORIG_HEAD]].concat();
     let notes = Notes::read(&names, repository, repository)?;
@@ -102,10 +100,8 @@ pub(super) fn noted(repository: &Path) -> Result<BTreeSet<String>, Error> {
 /// The commit with the changes that Git put aside in the worktree of `git_dir`, if no ref of the
 /// repository `common_dir` leads to it.
 ///
-/// # Errors
-///
-/// Fails if nobody can tell. A [damaged](Notes::damaged) note is [`Error::Refused`], which names
-/// the commits that would be lost too.
+/// A [damaged](Notes::damaged) note is [`Error::Refused`], which names the commits that would be
+/// lost too.
 pub(super) fn put_aside(git_dir: &Path, common_dir: &Path) -> Result<Option<String>, Error> {
     let aside = Notes::read(&PUT_ASIDE, git_dir, common_dir)?;
     if let Some(file) = aside.damaged {
@@ -129,7 +125,7 @@ pub(super) fn put_aside(git_dir: &Path, common_dir: &Path) -> Result<Option<Stri
 
 /// What files of a Git directory say about commits.
 struct Notes {
-    /// The commits that they name and that the repository still has.
+    /// Those that the repository still has.
     commits: BTreeSet<String>,
     /// The first of them that names none, as after a full disk. It stays so until a person deletes
     /// it.
@@ -137,11 +133,6 @@ struct Notes {
 }
 
 impl Notes {
-    /// Those in the files `names` of `git_dir`, whose objects are in the repository `common_dir`.
-    ///
-    /// # Errors
-    ///
-    /// Fails if one cannot be read now.
     fn read(names: &[&str], git_dir: &Path, common_dir: &Path) -> Result<Self, Error> {
         let mut notes = Self {
             commits: BTreeSet::new(),
@@ -176,8 +167,8 @@ impl Notes {
 
 /// The error for a person that `file`, in which Git notes a commit of `repository`, is
 /// [damaged](Notes::damaged). It says what they can do, and names the commits `lost`, which are
-/// known and would go too. What damaged the file can also have damaged what names those, and then it
-/// says that nobody knows them.
+/// known and would go too. What damaged the file can also have damaged what names those, and then
+/// it says that nobody knows them.
 fn damaged(file: &Path, repository: &Path, lost: Result<Vec<String>, Error>) -> Error {
     let file = file.display();
     let git = git_in(repository);
@@ -208,10 +199,6 @@ fn damaged(file: &Path, repository: &Path, lost: Result<Vec<String>, Error>) -> 
 }
 
 /// What Git has begun in the worktree of `git_dir` and not finished, such as a merge.
-///
-/// # Errors
-///
-/// Fails if nobody can tell.
 pub(crate) fn unfinished(git_dir: &Path) -> Result<Option<&'static str>, Error> {
     for (name, what) in UNFINISHED {
         let path = git_dir.join(name);
@@ -231,7 +218,7 @@ pub(crate) fn unfinished(git_dir: &Path) -> Result<Option<&'static str>, Error> 
     Ok(None)
 }
 
-/// Each commit at which the ref `name` ever was, as far as its reflog says.
+/// As far as the reflog of the ref `name` says.
 fn once_at(in_worktree: impl Fn(&[&str]) -> Git, name: &str) -> Result<BTreeSet<String>, Error> {
     if !in_worktree(&["reflog", "exists", name]).succeeds()? {
         return Ok(BTreeSet::new());

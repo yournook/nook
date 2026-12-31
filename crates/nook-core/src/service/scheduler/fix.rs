@@ -29,12 +29,6 @@ pub(super) struct Confirmed {
 impl Scheduler {
     /// Finds out what [`Scheduler::fix`] would do for a task, with room in the text for `adds`
     /// more bytes. Asks GitHub about its pull request and starts nothing.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or task, if nothing is wrong with the task that
-    /// its agent could fix, if there is a conflict and GitHub did not give the commit to
-    /// merge, and as the event store does.
     pub async fn plan_fix(
         &self,
         project: ProjectName,
@@ -65,11 +59,6 @@ impl Scheduler {
     /// as it was. Otherwise every gate runs.
     ///
     /// A refusal changes nothing but what is known about the pull request.
-    ///
-    /// # Errors
-    ///
-    /// Fails if nothing is wrong anymore, if something else is wrong than `faults`, if
-    /// `prompt` is blank or too long for an agent, and as [`Scheduler::retry`] does.
     pub async fn fix(
         &self,
         project: ProjectName,
@@ -100,7 +89,6 @@ impl Scheduler {
         .await
     }
 
-    /// Asks GitHub about the pull request of the task, if it has one.
     fn ask_again(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
         match self.ask_about(project, id) {
             Err(error @ (Error::ProjectNotFound { .. } | Error::TaskNotFound { .. })) => Err(error),

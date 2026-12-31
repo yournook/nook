@@ -95,3 +95,6 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
+# When a function fails is what its code says. A comment has only what surprises.
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"

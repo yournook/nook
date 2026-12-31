@@ -11,12 +11,6 @@ use crate::repository::project::{ProjectName, Registry};
 impl Scheduler {
     /// Takes in what a person wrote for a task that no agent works on yet. Returns the task as it
     /// was changed. Nothing starts, and the place of the task in the queue stays.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, if the task is a conversation whose agent gets no
-    /// prompt, and as [`EventStore::edit_prompt`](crate::records::store::EventStore::edit_prompt)
-    /// does.
     pub(crate) async fn edit_prompt(
         &self,
         project: ProjectName,

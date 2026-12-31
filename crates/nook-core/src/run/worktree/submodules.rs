@@ -38,7 +38,6 @@ use crate::system::error::describe;
 use crate::system::files::{canonical, file_error, read_if_exists};
 use crate::system::paths::{NookDir, is_there};
 
-/// Where the repositories of submodules are in the Git directory of a worktree.
 const MODULES: &str = "modules";
 
 /// The file with the objects of a repository that names other directories with some.
@@ -58,13 +57,13 @@ fn give_up(common_dir: &Path, worktree: &Path) -> String {
     )
 }
 
-/// How a command begins that a person can run in any directory to use `repository`. The settings of
-/// that of a submodule name the files of the submodule, which may be gone.
+/// The settings of the repository of a submodule name its files, which may be gone, so the command
+/// names them anew.
 pub(super) fn git_in(repository: &Path) -> String {
     format!("git --git-dir={} --work-tree=.", quoted(repository))
 }
 
-/// `path` as one word of the shell, also if it is not UTF-8 and so cannot be in a message.
+/// Also if `path` is not UTF-8 and so cannot be in a message.
 fn quoted(path: &Path) -> String {
     if let Some(path) = path.to_str() {
         return format!("'{}'", path.replace('\'', r"'\''"));
@@ -85,7 +84,7 @@ fn quoted(path: &Path) -> String {
 /// needs the objects of another repository that goes. `submodules` are the paths of those that are
 /// filled in, also in other submodules. `before` are the commits that the setup
 /// [brought in](nook_protocol::event::WorktreePrepared::in_submodules). Nothing in the directory of
-/// Nook, that of `keeper`, counts as somewhere else, because Nook deletes the temporary files and
+/// nook, that of `keeper`, counts as somewhere else, because nook deletes the temporary files and
 /// the worktrees there.
 ///
 /// The error is [`Error::Refused`] unless Git failed in one of the submodules, or a file in there
@@ -100,7 +99,6 @@ pub(super) fn check(
     check_in(git.worktree(), dirs, submodules, before, keeper)
 }
 
-/// The repositories of the submodules of a worktree at one time.
 #[derive(Debug)]
 pub(super) struct Seen {
     /// Where `git submodule` puts them. The others are known only if a commit names them.
@@ -118,8 +116,8 @@ struct Unknown {
 }
 
 impl Seen {
-    /// Those of `worktree` now. `index` is as for [`TaskGit::open`]. As in [`check`], nothing in
-    /// the directory of `nook` counts as somewhere else.
+    /// `index` is as for [`TaskGit::open`]. As in [`check`], nothing in the directory of `nook`
+    /// counts as somewhere else.
     pub(super) fn now(nook: &NookDir, worktree: &Path, index: PathBuf) -> Result<Self, Error> {
         let git = TaskGit::open(worktree, index)?;
         let git_dir = canonical(git.git_dir());
@@ -265,9 +263,9 @@ fn cannot_tell(name: &str, error: &Error) -> String {
     format!("nobody can tell whether everything in {name} is somewhere else too: {error}")
 }
 
-/// The repositories of the `filled_in` submodules of `worktree`, by their paths, and those of
-/// submodules whose files are gone, each with what it is called in an error. `git_dir` is the
-/// canonical Git directory of the worktree. Fails with the reason if nobody can tell.
+/// Also those of submodules whose files are gone, each with what it is called in an error.
+/// `git_dir` is the canonical Git directory of the worktree. Fails with the reason if nobody can
+/// tell.
 fn repositories_of(
     worktree: &Path,
     git_dir: &Path,
@@ -301,8 +299,7 @@ fn repositories_of(
     Ok(repositories)
 }
 
-/// Says that only the `repository` of the submodule `name` has the `commits`, the newest first, and
-/// what a person can do.
+/// The `commits` are the newest first.
 fn only_there(repository: &Path, name: &str, commits: &[String]) -> String {
     let more = match commits.len() {
         1 => String::new(),
@@ -371,12 +368,8 @@ fn lines_of(text: &str) -> HashSet<String> {
     text.lines().map(str::to_owned).collect()
 }
 
-/// The commits in `repository` that have a name there and that no remote is known to have, the
-/// newest first. A remote in one of the directories `going` does not count.
-///
-/// # Errors
-///
-/// Fails if git fails, and if this is not all that could be lost.
+/// Those that have a name there, the newest first. A remote in one of the directories `going` does
+/// not count.
 fn without_a_remote(repository: &Path, going: &[PathBuf]) -> Result<Vec<String>, Error> {
     let git = |args: &[&str]| git_of(repository, args);
     // Where the refs and the reflogs are, in the one format or in the other.
@@ -457,8 +450,8 @@ fn is_elsewhere(url: &str, going: &[PathBuf]) -> bool {
     repository.is_some_and(|repository| is_whole_without(&repository, going))
 }
 
-/// The repository that Git uses for the remote at `path`, or `None` if there is none, or if this
-/// is not clear. That is so for a file, which can lead to any other place.
+/// `None` if there is none, or if it is not clear which Git would use. That is so for a file, which
+/// can lead to any other place.
 fn repository_at(path: &str) -> Option<PathBuf> {
     // Where Git looks for it, in this order.
     for end in ["/.git", "", ".git/.git", ".git"] {
@@ -483,18 +476,12 @@ fn is_whole_without(repository: &Path, going: &[PathBuf]) -> bool {
     objects_of(repository).is_ok_and(|needed| are_whole_without(repository, needed, going))
 }
 
-/// The same if the repository [needs](objects_of) the objects in the directories `needed`.
 fn are_whole_without(repository: &Path, mut needed: Vec<PathBuf>, going: &[PathBuf]) -> bool {
     needed.push(canonical(repository));
     needed.iter().all(|dir| dir.is_dir() && !is_in(dir, going))
 }
 
-/// The directories from which `repository` takes its objects, its own first. A path is canonical
-/// if something is there.
-///
-/// # Errors
-///
-/// Fails if it is no repository, and if nobody can tell.
+/// Its own directory is first. A path is canonical if something is there.
 fn objects_of(repository: &Path) -> Result<Vec<PathBuf>, Error> {
     let own = ["--path-format=absolute", "--git-path", "objects"];
     let own = git_of(repository, &["rev-parse"]).args(own).path()?;
@@ -525,7 +512,7 @@ fn objects_of(repository: &Path) -> Result<Vec<PathBuf>, Error> {
     Ok(found)
 }
 
-/// Whether the canonical `path` is in one of the directories `dirs`.
+/// `path` is canonical.
 fn is_in(path: &Path, dirs: &[PathBuf]) -> bool {
     dirs.iter().any(|dir| path.starts_with(dir))
 }
@@ -540,19 +527,17 @@ fn commits_of(repository: &Path, going: &[PathBuf]) -> Result<HashSet<String>, E
     commits_in(repository, &["--single-worktree", "--all"])
 }
 
-/// What `git rev-list` with `args` prints in `repository`, or nothing if it fails.
+/// Nothing if it fails.
 fn listed_commits(repository: &Path, args: &[&str]) -> HashSet<String> {
     commits_in(repository, args).unwrap_or_default()
 }
 
-/// What `git rev-list` with `args` prints in `repository`.
 fn commits_in(repository: &Path, args: &[&str]) -> Result<HashSet<String>, Error> {
     let commits = git_of(repository, &["rev-list"]).args(args).text()?;
     Ok(lines_of(&commits))
 }
 
-/// Git with `args` in `repository`, that of a submodule or of a worktree, whose files may be gone.
-/// It fetches nothing.
+/// The files of `repository` may be gone. It fetches nothing.
 pub(super) fn git_of(repository: &Path, args: &[&str]) -> Git {
     git(repository, args)
         .env("GIT_DIR", repository)
@@ -560,8 +545,8 @@ pub(super) fn git_of(repository: &Path, args: &[&str]) -> Git {
         .env(PROTOCOLS, "")
 }
 
-/// The repositories of submodules below `modules`, also those of submodules in them. The name of
-/// a submodule can have slashes, so they are not all directly in it.
+/// Also those of submodules in them. The name of a submodule can have slashes, so they are not all
+/// directly in it.
 fn repositories_in(modules: &Path) -> Result<Vec<PathBuf>, Error> {
     let mut found = Vec::new();
     for dir in dirs_in(modules)? {
@@ -578,14 +563,14 @@ fn repositories_in(modules: &Path) -> Result<Vec<PathBuf>, Error> {
     Ok(found)
 }
 
-/// The directories in `dir`, without links. None if there is no `dir`.
+/// Without links. None if there is no `dir`.
 pub(super) fn dirs_in(dir: &Path) -> Result<Vec<PathBuf>, Error> {
     let mut entries = entries_in(dir)?;
     entries.retain(|(_, is_dir)| *is_dir);
     Ok(entries.into_iter().map(|(path, _)| path).collect())
 }
 
-/// What is in `dir`, each with whether it is a directory and no link. Nothing if there is no `dir`.
+/// Each with whether it is a directory and no link. Nothing if there is no `dir`.
 fn entries_in(dir: &Path) -> Result<Vec<(PathBuf, bool)>, Error> {
     let failed = |error| file_error(dir, &error);
     let entries = match fs::read_dir(dir) {

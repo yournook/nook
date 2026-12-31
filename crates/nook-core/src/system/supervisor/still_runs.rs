@@ -15,29 +15,28 @@ use super::process_ids;
 /// lists every process of the computer.
 pub(super) const LIST_INTERVAL: Duration = Duration::from_millis(100);
 
-/// The last list of the processes, which everyone shares who waits for the shutdown.
-///
-/// The daemon starts nothing anymore while it shuts down. So a list is as good for whoever asks a
-/// moment later.
+/// The last list of the processes, which everyone shares who waits for the shutdown. The daemon
+/// starts nothing anymore while it shuts down, so a list is as good for whoever asks a moment
+/// later.
 #[derive(Debug, Default)]
 pub(super) struct StillRuns(Mutex<Option<Listed>>);
 
 #[derive(Debug)]
 struct Listed {
     at: Instant,
-    /// The [`groups_and_sessions`] then, or `None` if nobody knows.
+    /// `None` if nobody knows.
     running: Option<HashSet<i32>>,
 }
 
 impl StillRuns {
     /// Waits until the group or session `id` is not among those that `list` returns.
     ///
-    /// That can take long, or hang, so it runs on another thread, and only once at a time. As long as
-    /// it hangs or fails, this waits, and nothing else does.
+    /// That can take long, or hang, so it runs on another thread, and only once at a time. As long
+    /// as it hangs or fails, this waits, and nothing else does.
     ///
-    /// One list is no proof: a process that starts another one and exits while the list is made can be
-    /// in it as the only one of the two, and nobody can tell anymore where it was. The other one is in
-    /// the next list.
+    /// One list is no proof: a process that starts another one and exits while the list is made can
+    /// be in it as the only one of the two, and nobody can tell anymore where it was. The other one
+    /// is in the next list.
     pub(super) async fn until_gone(
         &self,
         id: i32,
@@ -79,13 +78,8 @@ impl StillRuns {
     }
 }
 
-/// The IDs of every group and every session in which a process can still do something. One that has
-/// exited stays in both until its parent reaps it, which may never happen, for example in a
-/// container.
-///
-/// # Errors
-///
-/// Fails as [`process_ids`] does.
+/// Those in which a process can still do something. One that has exited stays in both until its
+/// parent reaps it, which may never happen, for example in a container.
 pub(super) fn groups_and_sessions() -> io::Result<HashSet<i32>> {
     let ids = process_ids()?.into_iter().map(Pid::from_raw);
     // An error means that the process has ended.

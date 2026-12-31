@@ -16,7 +16,7 @@ use crate::system::delete::NO_LINK;
 /// How many directories stay open. Hardly any project is deeper.
 const OPEN: usize = 32;
 
-/// Tells a directory from another one that takes its place: its device and its number.
+/// Its device and inode numbers.
 type Identity = (i128, u64);
 
 fn identity(dir: impl AsFd) -> Result<Identity, Errno> {
@@ -24,7 +24,7 @@ fn identity(dir: impl AsFd) -> Result<Identity, Errno> {
     Ok((i128::from(stat.st_dev), stat.st_ino))
 }
 
-/// Opens `name` in `parent`, which was `before`. It fails with `STALE` if it is another one or gone.
+/// Fails with `STALE` if `name` is another directory than `before`, or gone.
 fn open_again(parent: &OwnedFd, name: &CStr, before: Identity) -> Result<OwnedFd, Errno> {
     match openat(parent, name, NO_LINK, Mode::empty()) {
         Ok(dir) if identity(&dir)? == before => Ok(dir),
@@ -51,8 +51,8 @@ impl<'a> Descent<'a> {
         }
     }
 
-    /// The directory that the way leads to. It fails if that cannot be opened again, with `STALE`
-    /// if one on the way is gone or another one has its name.
+    /// Fails if the directory cannot be opened again, with `STALE` if one on the way is gone or
+    /// another one has its name.
     pub(crate) fn here(&mut self) -> Result<&OwnedFd, Errno> {
         if self.open.is_empty() {
             let mut open = VecDeque::new();
@@ -65,15 +65,14 @@ impl<'a> Descent<'a> {
         Ok(self.open.back().unwrap_or(self.top))
     }
 
-    /// Goes on into `dir`, which is `name` in the directory that the way leads to.
+    /// `dir` is `name` in the directory that the way leads to.
     pub(crate) fn enter(&mut self, name: &CStr, dir: OwnedFd) -> Result<(), Errno> {
         self.names.push((name.to_owned(), identity(&dir)?));
         push(&mut self.open, dir);
         Ok(())
     }
 
-    /// Goes back to the directory before. Returns the name of the one that it leaves, or `None` at
-    /// the top.
+    /// Returns the name of the directory that it leaves, or `None` at the top.
     pub(crate) fn leave(&mut self) -> Option<CString> {
         let left = self.open.pop_back();
         let (name, _) = self.names.pop()?;
@@ -87,7 +86,6 @@ impl<'a> Descent<'a> {
     }
 }
 
-/// Adds `dir` to those that are `open`, and closes the first one if they are too many.
 fn push(open: &mut VecDeque<OwnedFd>, dir: OwnedFd) {
     if open.len() == OPEN {
         open.pop_front();

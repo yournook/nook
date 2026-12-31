@@ -1,7 +1,7 @@
 //! What the agent of an automatic retry is told.
 //!
-//! Nobody wrote anything for such a run, so Nook says why the task stopped and what to do about
-//! it. That is recorded as what the agent got, and never as something that the user asked for.
+//! Nobody wrote anything for such a run, so nook says why the task stopped and what to do about it.
+//! That is recorded as what the agent got, and never as something that the user asked for.
 
 use std::path::Path;
 
@@ -16,12 +16,10 @@ use crate::records::prompt::parts::GATES;
 use crate::records::task::Task;
 
 /// How long a text is at most, unless what was asked for and the names of the gates are longer: the
-/// output of the gates gets only what they leave. The text is one argument of a program, and
-/// Linux allows 128 KiB for one. The rest is for what the settings of the agent and Nook put
-/// around it.
+/// output of the gates gets only what they leave. The text is one argument of a program, and Linux
+/// allows 128 KiB for one. The rest is for what the settings of the agent and nook put around it.
 pub(crate) const TEXT_LIMIT: usize = 96 * 1024;
 
-/// The two texts for an automatic retry.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Opening {
     /// For an agent that goes on in its last conversation, and remembers what it was asked.
@@ -31,8 +29,7 @@ pub(crate) struct Opening {
 }
 
 /// What the agent is told in the automatic retry that `events` end in, or in the resume after a
-/// limit. `None` if they end in another run. `task` is the task that they belong to, and `logs` its
-/// log directory.
+/// limit. `None` if they end in another run.
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<Opening> {
     let BeforeRun {
         start,
@@ -49,9 +46,8 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     let requests = Requests::of(&details.asked);
     let parts = requests.parts().into_iter();
     let mut asked: Vec<_> = parts.map(|(name, text)| (name, text.to_owned())).collect();
-    // Nook wrote most of a fix, so it is no request.
-    // To solve a conflict before the gates is only the last step of the run that had it, so it does not
-    // hide what that one was to fix.
+    // Nook wrote most of a fix, so it is no request. To solve a conflict before the gates is only
+    // the last step of the run that had it, so it does not hide what that one was to fix.
     let of_a_conflict = |prompt: &str| {
         events.iter().any(|recorded| match &recorded.event {
             Event::StateChanged(change) if change.asks_to_solve() => {
@@ -120,7 +116,6 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     })
 }
 
-/// `text`, or only its end if it has more than `room` bytes.
 fn end_of(text: &str, room: usize) -> String {
     let Some(cut) = text.len().checked_sub(room).filter(|cut| *cut > 0) else {
         return text.to_owned();

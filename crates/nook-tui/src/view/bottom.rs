@@ -36,7 +36,6 @@ pub(super) fn foot_of(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, last: Rec
     ui.foot(row, &all, "");
 }
 
-/// Says only the usage in the `last` row of the board. Its place is that beside the buttons.
 pub(super) fn usage_below(app: &App, ui: &mut Ui<'_>, mut last: Rect) {
     if !ui.look.has_hints && app.shows_the_list() {
         last.take_left(LIST_WIDTH);

@@ -27,7 +27,6 @@ pub mod event;
 /// Held while an issue is opened, so that a note never gets two.
 pub(crate) static OPENING: Mutex<()> = Mutex::new(());
 
-/// The issue that GitHub opened, as it tells it.
 #[derive(Debug, Deserialize)]
 struct Opened {
     number: u64,

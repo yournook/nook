@@ -1,22 +1,22 @@
 //! Whether the conflict of a task with the base branch is solved in the commit of a run.
 //!
 //! Only the commits say that, and never the agent. The branch has to have the commit that was to be
-//! merged. Nook commits what an agent leaves, also a merge that it did not finish. So two things more
-//! have to hold, or the conflict stays, with the names of the files.
+//! merged. nook commits what an agent leaves, also a merge that it did not finish. So two things
+//! more have to hold, or the conflict stays, with the names of the files.
 //!
 //! No file of the conflict may have a block of conflict markers that neither side had before. Some
 //! files have such blocks on purpose, for example those of a test.
 //!
 //! And no file into which Git writes no markers may be committed just as Git had left it, if it was
-//! still unmerged. That is one that a side deleted, that is not text, or of which only the mode is in
-//! conflict. Git leaves that of the task there, or that of the other side if the task deleted it. So
-//! nobody can tell whether somebody decided for that one. If anything else is there, somebody did. In
-//! every other file, the markers are gone only if somebody took them out, also if they threw one side
-//! away.
+//! still unmerged. That is one that a side deleted, that is not text, or of which only the mode is
+//! in conflict. Git leaves that of the task there, or that of the other side if the task deleted
+//! it. So nobody can tell whether somebody decided for that one. If anything else is there,
+//! somebody did. In every other file, the markers are gone only if somebody took them out, also if
+//! they threw one side away.
 //!
-//! Only the index says what is unmerged, and a commit replaces that. So whoever commits what is in a
-//! worktree records [before that](undecided) what is not solved. Such a file stays that until somebody
-//! changes it, or until a person approves the task.
+//! Only the index says what is unmerged, and a commit replaces that. So whoever commits what is in
+//! a worktree records [before that](undecided) what is not solved. Such a file stays that until
+//! somebody changes it, or until a person approves the task.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -35,10 +35,9 @@ use crate::repository::task_git::TaskGit;
 use crate::repository::task_git::sparse::staged::Expected;
 use crate::run::earlier::event::UpdateConflict;
 
-/// The paths that were unmerged in the worktree before Nook committed what is there.
+/// The paths that were unmerged in the worktree before nook committed what is there.
 type Unmerged = BTreeMap<String, Sides>;
 
-/// The conflict of a task with the base branch, before Nook commits what is in the worktree.
 pub(crate) struct OpenConflict {
     conflict: UpdateConflict,
     left: Unmerged,
@@ -57,14 +56,10 @@ struct Sides {
     is_there: bool,
 }
 
-/// Looks at the worktree of `task`, which is on its branch, before [`commit`](super::commit) commits
-/// what is there, except what is `left_out`. Returns its conflict with the base branch, if it has one,
-/// and what to record before that commit if the merge is open and not solved there. Otherwise nothing
-/// would say it anymore if the daemon was killed after the commit.
-///
-/// # Errors
-///
-/// Fails if Git does, and if something there cannot be committed.
+/// Looks at the worktree of `task`, which is on its branch, before [`commit`](super::commit)
+/// commits what is there, except what is `left_out`. Returns its conflict with the base branch, if
+/// it has one, and what to record before that commit if the merge is open and not solved there.
+/// Otherwise nothing would say it anymore if the daemon was killed after the commit.
 pub(crate) fn undecided(
     git: &TaskGit,
     task: &Task,
@@ -76,8 +71,8 @@ pub(crate) fn undecided(
     };
     let repo = git.common_dir();
     if !has_merge(repo, &conflict, &git.head()?)? {
-        // If something was recorded, the commit that was to follow has failed. So the index still says
-        // what is not solved.
+        // If something was recorded, the commit that was to follow has failed. So the index still
+        // says what is not solved.
         conflict.left_in = None;
     }
     let left = left_unmerged(git)?;
@@ -95,7 +90,6 @@ pub(crate) fn undecided(
     Ok((Some(OpenConflict { conflict, left }), event))
 }
 
-/// What is unmerged in the worktree.
 fn left_unmerged(git: &TaskGit) -> Result<Unmerged, Error> {
     let listed = git.git_with_its_index(&["ls-files", "--unmerged", "-z"]);
     let mut unmerged = { unmerged(&listed.entries()?) }
@@ -110,7 +104,8 @@ fn left_unmerged(git: &TaskGit) -> Result<Unmerged, Error> {
     Ok(unmerged)
 }
 
-/// Reads `<mode> <object> <stage>\t<path>` of each entry. The stages 2 and 3 are those of the sides.
+/// Reads `<mode> <object> <stage>\t<path>` of each entry. The stages 2 and 3 are those of the
+/// sides.
 fn unmerged(entries: &[String]) -> Option<Unmerged> {
     let mut paths = Unmerged::new();
     for entry in entries {
@@ -129,8 +124,9 @@ fn unmerged(entries: &[String]) -> Option<Unmerged> {
     Some(paths)
 }
 
-/// Notes which of the `unmerged` files Git does not merge as text, whatever is in them. The attribute
-/// `merge` and the setting can name a program. Git merges as text if nobody has configured that.
+/// Notes which of the `unmerged` files Git does not merge as text, whatever is in them. The
+/// attribute `merge` and the setting can name a program. Git merges as text if nobody has
+/// configured that.
 fn note_never_text(git: &TaskGit, unmerged: &mut Unmerged) -> Result<(), Error> {
     let is_never_text = |merge: &str| match merge {
         "set" | "text" => Ok(false),
@@ -163,7 +159,7 @@ fn note_never_text(git: &TaskGit, unmerged: &mut Unmerged) -> Result<(), Error> 
     Ok(())
 }
 
-/// What `commit`, which the task with `history` has now, leaves of the conflict that was `open` before.
+/// What `commit` leaves of the conflict that was `open` before.
 pub(super) fn unsolved(
     repo: &Path,
     history: &History,
@@ -185,7 +181,7 @@ pub(super) fn unsolved(
     not_solved(repo, conflict, commit, left)
 }
 
-/// What is left of the `conflict` in `commit`, which has the merge, or in the tree of such a commit.
+/// `commit` has the merge, or is the tree of such a commit.
 fn not_solved(
     repo: &Path,
     conflict: &UpdateConflict,
@@ -212,7 +208,6 @@ fn solving(conflict: &UpdateConflict) -> impl Iterator<Item = &String> {
     std::iter::once(&base.start).chain(&base.from_github)
 }
 
-/// Whether `commit` has the commit with which there is the `conflict`.
 fn has_merge(repo: &Path, conflict: &UpdateConflict, commit: &str) -> Result<bool, Error> {
     for solves in solving(conflict) {
         if has_commit(repo, solves)? && is_ancestor(repo, solves, commit)? {
@@ -222,7 +217,7 @@ fn has_merge(repo: &Path, conflict: &UpdateConflict, commit: &str) -> Result<boo
     Ok(false)
 }
 
-/// The files in which the `conflict` is not solved in `commit`, which has the merge.
+/// `commit` has the merge.
 fn files_left(
     repo: &Path,
     conflict: &UpdateConflict,
@@ -263,8 +258,8 @@ fn files_left(
 /// How long a conflict marker is unless the attribute `conflict-marker-size` says something else.
 const MARKER: usize = 7;
 
-/// How long the shortest markers are that Git writes into the files at `paths`, as the attributes in
-/// `commit` say, but never more than usual.
+/// How long the shortest markers are that Git writes into the files at `paths`, as the attributes
+/// in `commit` say, but never more than usual.
 fn shortest_marker(repo: &Path, commit: &str, paths: &[String]) -> Result<usize, Error> {
     let mut shortest = MARKER;
     // The arguments of a program have a limit.
@@ -273,8 +268,8 @@ fn shortest_marker(repo: &Path, commit: &str, paths: &[String]) -> Result<usize,
         // Git wants a worktree for this, and then does not look there.
         let asked = asked.env("GIT_WORK_TREE", ".").attributes_from(commit);
         let told = asked.entries()?;
-        // Each is the path, the name of the attribute, and its value. Without a number, Git takes the
-        // usual length.
+        // Each is the path, the name of the attribute, and its value. Without a number, Git takes
+        // the usual length.
         let lengths = told
             .chunks(3)
             .filter_map(|about| about.get(2)?.parse().ok());
@@ -283,8 +278,8 @@ fn shortest_marker(repo: &Path, commit: &str, paths: &[String]) -> Result<usize,
     Ok(shortest)
 }
 
-/// The files of the `conflict` that are in `commit` as they were in the commit or the tree `before`,
-/// where they were not solved. All of them if the repository does not have that anymore.
+/// The files of the `conflict` that are in `commit` as they were in the commit or the tree
+/// `before`, where they were not solved. All of them if the repository does not have that anymore.
 fn not_changed(
     repo: &Path,
     conflict: &UpdateConflict,
@@ -304,7 +299,6 @@ fn not_changed(
     Ok(same.collect())
 }
 
-/// How much of a file Git looks at to find out whether it is text.
 const FIRST_BYTES: usize = 8000;
 
 impl Sides {
@@ -327,14 +321,15 @@ impl Sides {
             .entries
             .each_ref()
             .map(|it| it.as_ref().map(|it| &it.object));
-        // Git merges the mode by itself if the content is in conflict, so it can be that of either side.
+        // Git merges the mode by itself if the content is in conflict, so it can be that of either
+        // side.
         let is_about_mode = ours == theirs;
         now.object == by_git.object && (!is_about_mode || now.mode == by_git.mode)
     }
 
-    /// Whether Git writes markers into the file if these are in conflict. Only two files of text that
-    /// differ get some, if the common one was text too. A file with a zero byte at its beginning is no
-    /// text for Git. If only the modes are in conflict, there is nothing to put markers around.
+    /// Only two files of text that differ get markers, if the common one was text too. A file with
+    /// a zero byte at its beginning is no text for Git. If only the modes are in conflict, there is
+    /// nothing to put markers around.
     fn get_markers(&self, repo: &Path) -> Result<bool, Error> {
         let [Some(ours), Some(theirs)] = &self.entries else {
             return Ok(false);
@@ -357,7 +352,6 @@ impl Sides {
     }
 }
 
-/// What a commit or the index has at a path.
 #[derive(Debug, PartialEq, Eq)]
 struct Entry {
     /// What it is, and whether a file can be executed.
@@ -378,14 +372,14 @@ impl Entry {
         self.mode.starts_with("100")
     }
 
-    /// Whether something of its kind is at `path`. A directory can have taken the place of a file, and
-    /// a submodule is one.
+    /// Whether something of its kind is at `path`. A directory can have taken the place of a file,
+    /// and a submodule is one.
     fn is_at(&self, path: &Path) -> bool {
         let is_module = self.mode == "160000";
         fs::symlink_metadata(path).is_ok_and(|there| there.is_dir() == is_module)
     }
 
-    /// What Git can have written markers into, which is nothing if it is no file.
+    /// Nothing if it is no file.
     fn text(&self, repo: &Path) -> Result<Vec<u8>, Error> {
         if !self.is_file() {
             return Ok(Vec::new());
@@ -394,7 +388,7 @@ impl Entry {
     }
 }
 
-/// Everything in `commit`, or in a tree, by its path.
+/// `commit` can also be a tree.
 fn entries(repo: &Path, commit: &str) -> Result<BTreeMap<String, Entry>, Error> {
     let entries = git(repo, ["ls-tree", "-r", "-z", "--full-tree", commit]).entries()?;
     // Each is `<mode> <type> <object>\t<path>`.
@@ -411,7 +405,6 @@ fn entries(repo: &Path, commit: &str) -> Result<BTreeMap<String, Entry>, Error> 
 
 /// A block of conflict markers whose end is not found yet.
 struct Open {
-    /// Where it begins.
     at: usize,
     /// How long each of its markers is.
     length: usize,
@@ -420,8 +413,8 @@ struct Open {
 }
 
 /// Every complete block of conflict markers in `text`, from the line with `<<<<<<<` to that with
-/// `>>>>>>>`, with one of `=======` in between. One block can be in another one. All three markers have
-/// the same length, which is at least `shortest`.
+/// `>>>>>>>`, with one of `=======` in between. One block can be in another one. All three markers
+/// have the same length, which is at least `shortest`.
 fn marked(text: &[u8], shortest: usize) -> BTreeSet<Vec<u8>> {
     let mut blocks = BTreeSet::new();
     let mut open: Vec<Open> = Vec::new();
@@ -454,7 +447,7 @@ fn marked(text: &[u8], shortest: usize) -> BTreeSet<Vec<u8>> {
     blocks
 }
 
-/// How long the marker of this `sign` is that `line` can have, alone or with a name after it.
+/// The marker can be alone or with a name after it.
 fn marker(line: &[u8], sign: u8) -> Option<usize> {
     let length = line.iter().take_while(|&&byte| byte == sign).count();
     let is_marker = line.get(length).is_none_or(|&byte| byte == b' ');

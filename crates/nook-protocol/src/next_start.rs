@@ -16,18 +16,15 @@ use crate::task::Task;
 
 pub mod event;
 
-/// The next start of a task that Nook has planned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct NextStart {
     /// When it starts, or begins to wait for a slot. It can be over, for example while the
     /// project is stopped.
     #[serde(rename = "at_ms", with = "unix_millis")]
     pub at: SystemTime,
-    /// Why.
     pub why: StartReason,
 }
 
-/// Why Nook starts a task by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StartReason {
@@ -42,7 +39,6 @@ pub enum StartReason {
 pub struct StartReport {
     /// How often it retried the task, or `None` if the settings of the task turn that off.
     pub auto_retries: Option<AutoRetryReport>,
-    /// When and why it starts the task next, if that needs nobody.
     pub next_start: Option<NextStart>,
     /// Why it did not start the task when that was due, if it tried and failed. It keeps
     /// trying.
@@ -68,7 +64,6 @@ impl StartReport {
 }
 
 impl StartReason {
-    /// What starts, for a person.
     #[must_use]
     pub fn describe(self) -> &'static str {
         match self {
@@ -109,7 +104,6 @@ impl Task {
         self.retries.next(self.state_since).or(resume)
     }
 
-    /// Whether Nook began the last run of the task by itself.
     #[must_use]
     pub fn is_begun_by_nook(&self) -> bool {
         self.retries.began_last() || self.limit_wait.began_last()

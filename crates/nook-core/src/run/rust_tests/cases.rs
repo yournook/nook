@@ -13,8 +13,7 @@ use super::{
     read_attribute,
 };
 
-/// The cases that `attributes` and `signature` make of a function. Takes the attributes that
-/// belong to only one case out of `attributes`.
+/// Takes the attributes that belong to only one case out of `attributes`.
 pub(super) fn take_cases(
     attributes: &mut Vec<Attribute>,
     signature: &[TokenTree],
@@ -45,7 +44,7 @@ pub(super) fn take_cases(
     cases
 }
 
-/// The case that `attribute` makes, and to which the attributes `own` belong.
+/// The attributes `own` belong to the case.
 fn case(attribute: &Attribute, own: &[Attribute]) -> RustTest {
     // Such as `1, 2 => 3; "adds"` of test-case, and `1, 2` of rstest.
     let arguments: Vec<TokenTree> = attribute.arguments.clone().into_iter().collect();
@@ -83,7 +82,6 @@ fn case(attribute: &Attribute, own: &[Attribute]) -> RustTest {
     }
 }
 
-/// A case for each value in the `#[values(...)]` of a parameter in `signature`.
 fn values(signature: &[TokenTree]) -> Vec<RustTest> {
     let groups = { signature.iter() }.filter_map(|t| group(Some(t), Delimiter::Parenthesis));
     let mut cases = Vec::new();

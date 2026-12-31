@@ -16,7 +16,6 @@ use super::known::{IssueRef, KnownIssue, KnownIssueState, KnownIssueText};
 use crate::Error;
 use crate::repository::github::{Answers, Failure, Part, name, nullable, unreadable};
 
-/// The names of the parts.
 const LIST: &str = "issues";
 const NAMED: &str = "named";
 const HEAD: &str = "head";
@@ -49,7 +48,6 @@ pub(crate) fn list(label: &str, after: Option<&str>) -> Part<'static> {
     }
 }
 
-/// Asks for the issues `numbers` with their texts.
 pub(crate) fn named(numbers: &[u64]) -> Part<'static> {
     let mut fields = "nameWithOwner".to_owned();
     for number in numbers {
@@ -66,7 +64,6 @@ pub(crate) fn named(numbers: &[u64]) -> Part<'static> {
     }
 }
 
-/// Asks for the last commit of `branch`.
 pub(crate) fn head(branch: &str) -> Part<'static> {
     let name = json!(format!("refs/heads/{branch}"));
     Part {
@@ -85,7 +82,6 @@ pub(crate) fn read_head(answers: &mut Answers, repository: &str) -> Result<Optio
     Ok(branch.map(|branch| branch.target.oid))
 }
 
-/// A page of the list.
 #[derive(Debug)]
 pub(crate) struct Page {
     pub(crate) issues: Vec<KnownIssue>,
@@ -262,7 +258,6 @@ impl<T> Whole<T> {
 }
 
 impl Entry {
-    /// This without its text.
     fn known(self) -> Result<KnownIssue, Error> {
         let number = self.number;
         let repository = self.repository.name_with_owner;

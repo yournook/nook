@@ -27,60 +27,37 @@ use ratatui::style::{Modifier, Style};
 /// there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Does {
-    /// Nothing, and it covers what is behind it.
     Nothing,
-    /// Closes the window that is open.
     Close,
-    /// The same as this key.
     Key(KeyEvent),
     /// The same as the key of this action, if it has one.
     Action(KeyAction),
     /// Gives the keys to the list of projects, which is opened if it was hidden.
     OpenProjects,
-    /// The list of projects.
     Projects,
-    /// Shows the board of a project or a group.
     Show(Entry),
-    /// Hides the projects of a group in the list, or shows them.
     Fold(MachineGroup),
     AddProject,
-    /// Chooses a task, or opens the one that is chosen.
     Task(Card),
-    /// A column of the board.
     Column(Group),
-    /// The board as one list.
     List,
-    /// Chooses the item at this place in the list of the details.
     Item(usize),
-    /// Chooses the next reason in the details that the user has not seen.
     NextReason,
-    /// Gives a part of the details the keys.
     Pane(Pane),
-    /// Gives the changes beside a conversation the keys.
     Changes,
-    /// A text that can be selected, or the terminal of an agent.
     Text(Place),
-    /// Opens the page on the web that the window is about.
     Page,
-    /// Shows a topic of the help.
     Topic(Topic),
-    /// Chooses the entry that does this in the list of what can be done.
     Entry(Press),
     /// Beside a dialog, which closes unless it has something that the user wrote.
     Leave,
-    /// Gives a row of a dialog the keys.
     Row(Row),
     /// Gives the group of a project the keys in its dialog, or else its name.
     GroupRow(bool),
-    /// Chooses the project of a new task by the number of its space.
     InProject(u64),
-    /// Chooses an agent in a dialog.
     Agent(String),
-    /// Chooses how a pull request is merged.
     Method(MergeMethod),
-    /// Chooses the priority of a task in a dialog.
     Priority(Priority),
-    /// Chooses whether the task of a dialog waits for this one.
     After(TaskId),
     /// Shows the tab of a new task with the issues, or the other one.
     Tab(bool),
@@ -133,7 +110,6 @@ impl Hits {
         })
     }
 
-    /// Where the text `place` was drawn, if it was.
     pub(crate) fn text(&self, place: Place) -> Option<Rect> {
         let mut places = self.places.iter();
         let text = places.find(|(_, does)| *does == Does::Text(place));
@@ -165,11 +141,8 @@ impl Hits {
 
 /// Cutting an area into parts. What is taken away from one is not in it anymore.
 pub(crate) trait Area: Sized {
-    /// The row that is `at` rows below the first one. It has no height below the last one.
     fn row(self, at: u16) -> Rect;
-    /// What is inside a border.
     fn inside(self) -> Rect;
-    /// What is between an empty column at each side.
     fn inset(self) -> Rect;
     fn take_left(&mut self, columns: u16) -> Rect;
     fn take_right(&mut self, columns: u16) -> Rect;
@@ -227,7 +200,6 @@ pub(crate) struct Ui<'a> {
 }
 
 impl Ui<'_> {
-    /// The same, clipped to `area`.
     pub(crate) fn within(&mut self, area: Rect) -> Ui<'_> {
         Ui {
             canvas: self.canvas.within(area),
@@ -250,7 +222,6 @@ impl Ui<'_> {
         self.canvas.fill(area, self.look.theme.ground(hue));
     }
 
-    /// Writes what fits of `text` from the left end of `row` on. Returns where it is.
     pub(crate) fn put(&mut self, row: Rect, text: &str, style: Style) -> Rect {
         let text = fit(text, row.width.into());
         if row.height > 0 {
@@ -274,7 +245,6 @@ impl Ui<'_> {
         self.put(at, &text, style)
     }
 
-    /// Writes `text` in the rows of `area`, wrapped.
     pub(crate) fn put_lines(&mut self, area: Rect, text: &str, style: Style) {
         let lines = wrap(text, area.width.into(), area.height.into());
         for (line, row) in lines.iter().zip(area.rows()) {
@@ -490,7 +460,6 @@ impl Hits {
         places.collect()
     }
 
-    /// Each button with its key, or with the default one of what it does.
     pub(crate) fn buttons(&self) -> Vec<(Rect, KeyEvent)> {
         self.seen(|does| match does {
             Does::Key(key) => Some(*key),
@@ -499,7 +468,6 @@ impl Hits {
         })
     }
 
-    /// The button with `key`, if there is one.
     pub(crate) fn button(&self, key: impl Into<KeyEvent>) -> Option<Rect> {
         let key = key.into();
         let mut all = self.buttons().into_iter();

@@ -159,13 +159,11 @@ impl Which {
     }
 }
 
-/// How a sentence names `account`.
 fn titled(account: &AccountReport) -> String {
     let title = account.key.kind.title();
     format!("the account \"{}\" of {title}", account.name)
 }
 
-/// Asks whether to remove `account`.
 fn agrees(account: &AccountReport, without_sign_out: bool) -> anyhow::Result<bool> {
     terminal::print(&removal(account, without_sign_out))?;
     let mut answer = String::new();
@@ -173,7 +171,6 @@ fn agrees(account: &AccountReport, without_sign_out: bool) -> anyhow::Result<boo
     Ok(matches!(answer.trim().to_lowercase().as_str(), "y" | "yes"))
 }
 
-/// What removing `account` does, and the question whether to do it.
 fn removal(account: &AccountReport, without_sign_out: bool) -> String {
     let kind = account.key.kind;
     let signs_out = if kind.login().is_some_and(|login| login.sign_out.is_none()) {
@@ -245,7 +242,6 @@ fn listed(list: &AccountList) -> String {
     text + &doubted(Kind::all().flat_map(|kind| list.doubts(kind)))
 }
 
-/// What `--json` prints.
 #[derive(Debug, Serialize)]
 struct Output<'a> {
     version: u32,

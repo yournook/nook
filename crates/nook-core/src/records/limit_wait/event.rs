@@ -9,11 +9,6 @@ use crate::records::task::{Task, TaskId};
 pub use nook_protocol::limit_wait::event::*;
 
 impl EventStore {
-    /// Records that Nook does not resume the task `id` by itself, and returns it as it is then.
-    ///
-    /// # Errors
-    ///
-    /// Fails, and changes nothing, if the task does not wait for the end of a limit.
     pub(crate) fn decline_resume(&mut self, id: TaskId) -> Result<Task, Error> {
         self.record_checked(id, |task| {
             if task.can_decline_resume() {

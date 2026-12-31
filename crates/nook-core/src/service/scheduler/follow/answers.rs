@@ -16,9 +16,7 @@ use crate::service::scheduler::Scheduler;
 /// The questions to GitHub about pull requests.
 #[derive(Debug, Default)]
 pub(in crate::service::scheduler) struct Questions {
-    /// How many there were.
     asked: u64,
-    /// The last question of each task whose answer was taken in.
     answered: HashMap<(ProjectName, TaskId), Question>,
 }
 
@@ -26,7 +24,6 @@ pub(in crate::service::scheduler) struct Questions {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Question(u64);
 
-/// What GitHub said about a pull request.
 pub(super) struct Answer {
     pub(super) to: Question,
     pub(super) status: PullRequestStatus,

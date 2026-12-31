@@ -40,7 +40,6 @@ impl Fixture {
 }
 
 impl EventStore {
-    /// The database, for a test outside of the store that looks at what is stored.
     pub(crate) fn conn(&self) -> &Connection {
         &self.conn
     }

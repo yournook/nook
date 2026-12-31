@@ -6,12 +6,9 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) mod protocol;
 
-/// The size of a terminal in characters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TerminalSize {
-    /// The number of rows.
     pub rows: NonZeroU16,
-    /// The number of columns.
     pub cols: NonZeroU16,
 }
 

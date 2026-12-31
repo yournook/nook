@@ -22,7 +22,6 @@ use ratatui::layout::Rect;
 /// What is before the names of those who can be talked to.
 const ASKS: &str = " Talk to ";
 
-/// What the first of two keys was pressed for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FirstKey {
     /// Nothing follows a `talk` without a key, so that only a click answers.
@@ -38,7 +37,6 @@ pub(crate) struct FirstKey {
     leaves: bool,
 }
 
-/// What a key is for where it is pressed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Chosen {
     task: Option<Card>,

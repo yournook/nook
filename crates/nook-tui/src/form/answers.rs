@@ -17,12 +17,10 @@ use crate::prompt_form;
 use crate::text::sentence;
 
 impl App {
-    /// The dialog `number`, if it is open.
     fn form_numbered(&mut self, number: u64) -> Option<&mut Form> {
         self.form.as_mut().filter(|form| form.number == number)
     }
 
-    /// Takes in what the asking thread answers.
     pub(crate) fn answered(&mut self, Answer { then, got }: Answer) {
         match (then, got) {
             (Then::Agents { form }, Ok(Got::Agents(agents))) => {
@@ -277,7 +275,6 @@ impl App {
     }
 }
 
-/// What is said about an answer that does not belong to what was asked.
 pub(super) fn unexpected(response: &Response) -> Bottom {
     let error = nook_client::unexpected(response.clone());
     Bottom::Wrong(one_line(&error.to_string()))

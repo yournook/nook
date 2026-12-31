@@ -1,7 +1,7 @@
 //! Asking GitHub through `gh`, the GitHub CLI, which brings the login.
 //!
-//! What GitHub answers is read strictly. Nook goes on only with an answer that has every
-//! value it asks for, and [`nullable`] marks what GitHub may leave out.
+//! What GitHub answers is read strictly. nook goes on only with an answer that has every value it
+//! asks for, and [`nullable`] marks what GitHub may leave out.
 
 use std::collections::HashMap;
 use std::fmt::{Display, Write as _};
@@ -25,13 +25,11 @@ use crate::system::spawn::spawn;
 
 pub use nook_protocol::github::*;
 
-/// The remote that Nook pushes to.
+/// The remote that nook pushes to.
 pub(crate) const REMOTE: &str = "origin";
 
-/// How long GitHub may take to answer.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// One repository on GitHub, through `gh`.
 #[derive(Clone, Copy)]
 pub(crate) struct GitHub<'a> {
     pub(crate) environment: &'a Environment,
@@ -39,7 +37,6 @@ pub(crate) struct GitHub<'a> {
 }
 
 impl<'a> GitHub<'a> {
-    /// The same GitHub with another `repository`.
     pub(crate) fn at(&self, repository: &'a str) -> Self {
         Self {
             environment: self.environment,
@@ -49,12 +46,10 @@ impl<'a> GitHub<'a> {
 }
 
 impl GitHub<'_> {
-    /// Asks for `path` of the repository.
     pub(crate) fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, Error> {
         parsed(&self.rest(path, &[], &[])?)
     }
 
-    /// Sends `input` to `path` of the repository with the HTTP method `method`.
     pub(crate) fn send<T: DeserializeOwned>(
         &self,
         method: &str,
@@ -65,16 +60,15 @@ impl GitHub<'_> {
         parsed(&self.rest(path, &options, input.to_string().as_bytes())?)
     }
 
-    /// Deletes `path` of the repository.
     pub(crate) fn delete(&self, path: &str) -> Result<(), Error> {
         self.rest(path, &["--method", "DELETE"], &[]).map(drop)
     }
 
-    /// Asks for `path` of the repository, which is no JSON but text that can have escape
-    /// sequences in it.
+    /// Asks for `path` of the repository, which is no JSON but text that can have escape sequences
+    /// in it.
     ///
-    /// A new `gh` prints them only with an option. An older one does not know the option,
-    /// says so before it asks GitHub, and prints them without it.
+    /// A new `gh` prints them only with an option. An older one does not know the option, says so
+    /// before it asks GitHub, and prints them without it.
     pub(crate) fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
         match self.rest(path, &["--allow-escape-sequences"], &[]) {
             Err(Error::GitHub { detail })
@@ -92,8 +86,8 @@ impl GitHub<'_> {
         self.failure(&output).map_or(Ok(output.stdout), Err)
     }
 
-    /// Asks for these `fields` of the repository with GraphQL. `fragments` are those that
-    /// are named in them. The answer is `None` if GitHub shows no such repository.
+    /// Asks for these `fields` of the repository with GraphQL. `fragments` are those that are named
+    /// in them. The answer is `None` if GitHub shows no such repository.
     pub(crate) fn query<T: DeserializeOwned>(
         &self,
         fields: &str,
@@ -108,8 +102,8 @@ impl GitHub<'_> {
         self.ask(std::slice::from_ref(&part))?.take(part.name)
     }
 
-    /// Asks for all `parts` with GraphQL in one request. What GitHub cannot read in one of
-    /// them is an error of that one alone.
+    /// Asks for all `parts` in one GraphQL request. What GitHub cannot read in one of them is an
+    /// error of that one alone.
     pub(crate) fn ask(&self, parts: &[Part<'_>]) -> Result<Answers, Error> {
         let mut query = "query($owner: String!, $name: String!) {".to_owned();
         for Part { name, fields, .. } in parts {
@@ -158,8 +152,7 @@ impl GitHub<'_> {
         })
     }
 
-    /// Asks for the `mutation` with GraphQL, whose only variable is `$input`. GitHub did it if it
-    /// names no error.
+    /// `$input` is the only variable of `mutation`. GitHub did it if it names no error.
     pub(crate) fn mutate(&self, mutation: &str, input: &Value) -> Result<(), Error> {
         let request = json!({ "query": mutation, "variables": { "input": input } });
         let args = ["graphql", "--input", "-"];
@@ -167,7 +160,6 @@ impl GitHub<'_> {
         self.failure(&output).map_or(Ok(()), Err)
     }
 
-    /// Runs `gh api` with `args`.
     fn call(&self, args: &[&str], input: &[u8]) -> Result<Output, Error> {
         let mut gh = Command::new("gh");
         self.environment
@@ -187,7 +179,6 @@ impl GitHub<'_> {
         })
     }
 
-    /// Why `gh` failed, if it did.
     fn failure(&self, output: &Output) -> Option<Error> {
         if output.status.success() {
             return None;
@@ -226,29 +217,24 @@ impl GitHub<'_> {
 
 /// Fields of the repository that a request with GraphQL asks for under a name.
 pub(crate) struct Part<'a> {
-    /// What the answer has them under.
     pub(crate) name: &'static str,
     pub(crate) fields: String,
-    /// The fragments that are named in the fields.
     pub(crate) fragments: &'a str,
-    /// Whether the rest of the part can be used although GitHub could not read something.
     pub(crate) may_lack: fn(&Failure) -> bool,
 }
 
-/// What GitHub said about each [`Part`].
 pub(crate) struct Answers {
     parts: HashMap<String, Result<Value, Error>>,
 }
 
 impl Answers {
-    /// The part `name`, which was asked for, or `None` if GitHub shows no such repository.
+    /// `name` was asked for. `None` if GitHub shows no such repository.
     pub(crate) fn take<T: DeserializeOwned>(&mut self, name: &str) -> Result<Option<T>, Error> {
         let part = self.parts.remove(name).expect("the part was asked for")?;
         serde_json::from_value(part).map_err(unreadable)
     }
 }
 
-/// The answer to a query with GraphQL.
 #[derive(Deserialize)]
 struct Answer {
     data: HashMap<String, Value>,
@@ -259,11 +245,11 @@ struct Failed {
     errors: Vec<Failure>,
 }
 
-/// Something that GitHub could not read. It sends `null` for it, which must not be read as
-/// "there are none".
+/// Something that GitHub could not read. It sends `null` for it, which must not be read as "there
+/// are none".
 #[derive(Deserialize)]
 pub(crate) struct Failure {
-    /// The keys and indexes that lead to it. The first one is the name of the part.
+    /// Keys and indexes. The first one is the name of the part.
     path: Vec<Value>,
     #[serde(rename = "type")]
     kind: Option<String>,
@@ -274,21 +260,20 @@ impl Failure {
         self.path.first().is_some_and(|first| first == part)
     }
 
-    /// Whether it is the part or a whole field of it, such as a pull request that GitHub
-    /// does not show, and not something inside of one, such as its reviews.
+    /// Whether it is the part or a whole field of it, such as a pull request that GitHub does not
+    /// show, and not something inside of one, such as its reviews.
     pub(crate) fn is_about_a_whole_entry(&self) -> bool {
         self.path.len() <= 2
     }
 
-    /// Whether it is a whole entry that GitHub does not have, or hides from the login.
+    /// GitHub does not have it, or hides it from the login.
     pub(crate) fn is_a_missing_entry(&self) -> bool {
         self.is_about_a_whole_entry() && self.kind.as_deref() == Some("NOT_FOUND")
     }
 }
 
-/// A field that GitHub always sends, and sends as `null` if there is nothing. Without this,
-/// serde reads a field that is missing as `null`, and Nook would go on with an answer that
-/// lost it.
+/// For a field that GitHub always sends, as `null` if there is nothing. Without this, serde reads a
+/// field that is missing as `null`, and nook would go on with an answer that lost it.
 pub(crate) fn nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,
@@ -297,13 +282,12 @@ where
     Option::deserialize(deserializer)
 }
 
-/// Whether what the author of a text is to the repository, in the words of GitHub, makes
-/// them one of those whose text reaches an agent without a person who has read it.
+/// Whether an author with this `role`, in the words of GitHub, is one of those whose text reaches
+/// an agent without a person who has read it.
 pub(crate) fn is_member(role: &str) -> bool {
     matches!(role, "OWNER" | "MEMBER" | "COLLABORATOR")
 }
 
-/// The JSON that GitHub answered.
 fn parsed<T: DeserializeOwned>(answer: &[u8]) -> Result<T, Error> {
     serde_json::from_slice(answer).map_err(unreadable)
 }
@@ -360,7 +344,6 @@ pub(crate) fn is_lost(said: &str) -> bool {
     has(&LOST) && !has(&REFUSED)
 }
 
-/// The error for an answer that Nook cannot use because of `why`.
 pub(crate) fn unreadable(why: impl Display) -> Error {
     // It can quote a value of the answer.
     let why = plain_line(&why.to_string());
@@ -369,7 +352,6 @@ pub(crate) fn unreadable(why: impl Display) -> Error {
     }
 }
 
-/// `text` as a value in the query of a URL.
 pub(crate) fn query_value(text: &str) -> String {
     let encode = |byte: u8| match byte {
         b'-' | b'.' | b'_' | b'~' | b'/' | b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z' => {
@@ -380,7 +362,7 @@ pub(crate) fn query_value(text: &str) -> String {
     text.bytes().map(encode).collect()
 }
 
-/// Runs `command` with `input` for at most `limit`. It is killed after that.
+/// `command` is killed after `limit`.
 pub(crate) fn run(command: Command, input: &[u8], limit: Duration) -> io::Result<Output> {
     Handle::current().block_on(async {
         let mut command = tokio::process::Command::from(command);
@@ -405,7 +387,6 @@ pub(crate) fn run(command: Command, input: &[u8], limit: Duration) -> io::Result
     })
 }
 
-/// The repository on GitHub that a push to [`REMOTE`] goes to.
 pub(crate) fn repository_of(repo: &Path) -> Result<String, Error> {
     let no_remote = || {
         Error::other(
@@ -438,7 +419,6 @@ pub(crate) fn repository_of(repo: &Path) -> Result<String, Error> {
     Ok(first)
 }
 
-/// `owner/name` in the URL of a repository on GitHub.
 pub(crate) fn parse_url(url: &str) -> Option<String> {
     let (host, path) = match url.split_once("://") {
         Some((scheme, rest)) => {

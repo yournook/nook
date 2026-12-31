@@ -21,7 +21,6 @@ const HEIGHT: u16 = 32;
 /// How far a row is moved to the right that belongs to the one above it.
 const INDENT: usize = 2;
 
-/// Wrapped rows of text.
 struct Rows {
     room: usize,
     rows: Vec<(String, Style)>,
@@ -57,11 +56,9 @@ impl Rows {
     }
 }
 
-/// What the dialog says in one step.
 struct Says {
     pub(super) title: &'static str,
     head: Rows,
-    /// What scrolls, if the step has it.
     text: Option<Rows>,
     foot: Rows,
     buttons: Vec<Button>,
@@ -183,7 +180,6 @@ fn says(open: &NewProject, machine: &Machine, theme: Theme, room: usize) -> Says
     }
 }
 
-/// Says which kinds Nook found, and where it looked.
 fn recognized(found: &[&Preset]) -> String {
     let titles: Vec<_> = found.iter().map(|preset| preset.title).collect();
     let kinds = if titles.is_empty() {

@@ -18,7 +18,6 @@ const TRUE_FOR: Duration = Duration::from_mins(30);
 /// [`Request::WatchUsage`](crate::protocol::Request::WatchUsage).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Usage {
-    /// The kind of the agent. Every account of a kind has a plan of its own.
     pub kind: Kind,
     /// The account, or `None` for the one that every agent finds by itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -43,7 +42,6 @@ impl Usage {
         }
     }
 
-    /// The account that it is about.
     #[must_use]
     pub fn key(&self) -> AccountKey {
         AccountKey {
@@ -88,10 +86,8 @@ impl Usage {
 /// What came of asking once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Answer {
-    /// When that was.
     #[serde(rename = "at_ms", with = "unix_millis")]
     pub at: SystemTime,
-    /// What came of it.
     #[serde(flatten)]
     pub finding: Finding,
 }
@@ -117,10 +113,8 @@ pub enum Finding {
 /// The numbers from before a failure.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Earlier {
-    /// When the agent told them.
     #[serde(rename = "at_ms", with = "unix_millis")]
     pub at: SystemTime,
-    /// What it told.
     pub report: Report,
 }
 

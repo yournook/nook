@@ -172,7 +172,6 @@ fn names_git(code: &str) -> bool {
     words.any(|word| word.eq_ignore_ascii_case("git"))
 }
 
-/// Whether a part that cannot be known may change a branch.
 fn is_suspect(reason: Reason, text: &str) -> bool {
     let program = text.split(' ').next().unwrap_or_default();
     match reason {
@@ -184,7 +183,6 @@ fn is_suspect(reason: Reason, text: &str) -> bool {
     }
 }
 
-/// Whether the words call another program than Git that changes branches.
 fn is_other_program(words: &[Word]) -> bool {
     let Some((program, arguments)) = words.split_first() else {
         return false;

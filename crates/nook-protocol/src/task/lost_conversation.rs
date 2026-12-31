@@ -12,11 +12,8 @@ use crate::task::{Task, TaskState};
 /// What a task was when the user resumed it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BeforeResume {
-    /// The state that it had.
     pub state: TaskState,
-    /// Why it had that state.
     pub reason: String,
-    /// The state before that one.
     pub previous_state: Option<TaskState>,
 }
 
@@ -40,7 +37,6 @@ impl Task {
         is_rejected.then_some(reason)
     }
 
-    /// What the task is, for an error that says why something cannot be done with it.
     #[must_use]
     pub fn describe_state(&self) -> String {
         let (state, verdict) = (self.state, self.verdict_state());
@@ -51,7 +47,6 @@ impl Task {
         }
     }
 
-    /// What the task was before a resume, if its conversation could not go on in that.
     #[must_use]
     pub fn lost(&self) -> Option<&BeforeResume> {
         let before = self.before_resume.as_deref();

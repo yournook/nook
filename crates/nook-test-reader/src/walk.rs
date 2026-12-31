@@ -19,7 +19,6 @@ const MAX_TEXT: usize = 16 << 20;
 
 /// What a language needs so that its tests are found.
 pub struct Language {
-    /// What people call it.
     pub name: &'static str,
     /// Whether the file with this path, relative to the repository root, can hold tests
     /// that run.
@@ -35,19 +34,14 @@ pub struct Language {
     pub condition: fn(Node<'_>, Node<'_>, &str) -> Option<String>,
 }
 
-/// A node of the syntax tree with everything around it.
 #[derive(Debug, Clone, Copy)]
 pub struct Place<'a, 't> {
-    /// The nodes from the root to this one.
     pub path: &'a [Node<'t>],
-    /// The whole file.
     pub source: &'a str,
 }
 
-/// What a place in a file is for the tests.
 #[derive(Debug)]
 pub enum Role<'t> {
-    /// Nothing.
     Other,
     /// It can have tests in it. One without a name only bounds what a skip in it is about.
     Group(Scope<'t>),
@@ -67,28 +61,15 @@ pub enum Role<'t> {
 /// What is known about a test or a group where it begins.
 #[derive(Debug, Default)]
 pub struct Scope<'t> {
-    /// Its name, without the names of what it is in.
     pub name: String,
     /// Its code after the name. It matters only for a test and for what is focused.
     pub body: Vec<Node<'t>>,
-    /// Whether it says that the tests that are not focused do not run.
     pub is_focused: bool,
-    /// Whether it says that it is skipped.
     pub is_skipped: bool,
-    /// What has to hold for it to run.
     pub conditions: Vec<String>,
 }
 
 impl Language {
-    /// The tests in `source`.
-    ///
-    /// # Errors
-    ///
-    /// Says why the tests cannot be found, in words that can follow "because".
-    ///
-    /// # Panics
-    ///
-    /// Panics if the grammar was made for another version of the parser.
     pub fn tests_in(&self, source: &str) -> Result<Tests, String> {
         let mut parser = Parser::new();
         parser
@@ -157,22 +138,16 @@ impl Language {
     }
 }
 
-/// What was found so far.
 struct Found {
     tests: Tests,
-    /// The tests and groups that the current node is in, the innermost last.
     open: Vec<Open>,
-    /// How many bytes of [`MAX_TEXT`] are left.
     left: usize,
 }
 
-/// A test or a group whose end is not reached yet.
 struct Open {
-    /// How many nodes are in the path to it.
     depth: usize,
     /// The names of what it is in and its own, each with `::` after it.
     prefix: String,
-    /// The index of the first test in it, which is itself if it is a test.
     first: usize,
     is_test: bool,
     is_skipped: bool,
@@ -350,7 +325,6 @@ fn deciding(open: &Open, language: &Language, place: &Place<'_, '_>) -> String {
     conditions.join(", ")
 }
 
-/// The line on which `node` begins, from 1.
 fn line(node: Node<'_>) -> u32 {
     u32::try_from(node.start_position().row + 1).unwrap_or(u32::MAX)
 }

@@ -1,7 +1,7 @@
 //! An agent left a note for the user, and nobody has decided about the task since.
 //!
-//! The note can be wrong, as everything that an agent says. It only makes a person look,
-//! and approving the task says that they have read it.
+//! The note can be wrong, as everything that an agent says. It only makes a person look, and
+//! approving the task says that they have read it.
 
 use nook_protocol::event::{Signal, SignalKind, Subject};
 

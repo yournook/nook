@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 use crate::options::{WithValue, take};
 use crate::{Arg, StartContext};
 
-/// Overrides a key of the configuration for one run.
 pub(super) const CONFIG: WithValue = WithValue {
     short: Some("-c"),
     long: "--config",
@@ -27,12 +26,10 @@ const EXEC: &str = "exec";
 /// whether the hooks of this run get there.
 pub(super) const NO_DAEMON: &str = "--no-daemon";
 
-/// The arguments for `key=value`, where `value` is TOML.
 pub(super) fn config(key: &str, value: &str) -> [String; 2] {
     ["-c".to_owned(), format!("{key}={value}")]
 }
 
-/// The keys of the configuration that `args` override.
 pub(super) fn overridden(args: &[String]) -> Result<Vec<String>, String> {
     let overrides = take(&mut args.to_vec(), &CONFIG)?;
     let keys = overrides.iter().map(|text| {
@@ -78,7 +75,6 @@ pub(super) fn absolute_home(context: &StartContext<'_>) -> Option<PathBuf> {
     Some(context.worktree.join(home))
 }
 
-/// The settings in the file at `path`, or `None` if it is not there.
 pub(super) fn read_settings(path: &Path) -> Result<Option<toml::Table>, String> {
     let shown = path.display();
     let text = match fs::read_to_string(path) {

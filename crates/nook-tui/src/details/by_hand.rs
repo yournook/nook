@@ -7,7 +7,6 @@ use nook_protocol::status::TaskDetails;
 use super::{Item, ItemId, Section, Show, Tone, section};
 use crate::text::sentence;
 
-/// The new commits, those that the task would lose, and what is not committed.
 pub(super) fn sections(details: &TaskDetails) -> Vec<Section> {
     let mut all = Vec::new();
     if let Some(found) = &details.task.by_hand {

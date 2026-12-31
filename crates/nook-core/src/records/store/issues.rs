@@ -15,11 +15,6 @@ use crate::records::issue::Issue;
 use crate::records::issue::known::{IssueSync, KnownIssue};
 
 impl EventStore {
-    /// How far the issues are read, or `None` if Nook does not read them.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn issue_sync(&self) -> Result<Option<IssueSync>, Error> {
         let row = self
             .conn
@@ -30,11 +25,6 @@ impl EventStore {
         data.map(|data| decode(&data, &self.path)).transpose()
     }
 
-    /// Every issue that Nook has read, ordered by number.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn issues(&self) -> Result<Vec<KnownIssue>, Error> {
         let mut statement = self
             .conn
@@ -72,7 +62,6 @@ impl EventStore {
         Ok(())
     }
 
-    /// The issues whose text a person has agreed to, as they read them, by their numbers.
     pub(crate) fn agreed_issues(&self) -> Result<BTreeMap<u64, Issue>, Error> {
         let mut statement = self
             .conn
@@ -88,7 +77,6 @@ impl EventStore {
         .collect()
     }
 
-    /// Keeps `issue` as the one that a person agreed to, in place of an earlier text of it.
     pub(crate) fn agree_to_issue(&mut self, issue: &Issue) -> Result<(), Error> {
         self.conn
             .execute(
@@ -99,7 +87,6 @@ impl EventStore {
         Ok(())
     }
 
-    /// Forgets everything that was read about the issues.
     pub(crate) fn forget_issues(&mut self) -> Result<(), Error> {
         self.conn
             .execute_batch("BEGIN IMMEDIATE; DELETE FROM issues; DELETE FROM issue_sync; COMMIT;")

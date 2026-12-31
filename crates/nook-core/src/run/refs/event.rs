@@ -9,12 +9,6 @@ use crate::records::task::TaskId;
 pub use nook_protocol::refs::event::*;
 
 impl EventStore {
-    /// Records that refs other than the task branch, or shared Git settings,
-    /// changed while the agent or the checks of a task ran.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such task or SQLite fails.
     pub(crate) fn record_refs_changed(
         &mut self,
         id: TaskId,

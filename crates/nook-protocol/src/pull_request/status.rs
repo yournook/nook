@@ -22,18 +22,14 @@ use crate::task::TaskState;
 /// The text in it can be from anyone who can write to the pull request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullRequestStatus {
-    /// Whether it is open.
     pub state: PullRequestState,
-    /// The last commit on its branch on GitHub.
     pub commit: String,
-    /// The branch that it is to be merged into.
     pub base: BaseBranch,
     /// The last commit of that branch on GitHub, or `None` if the branch is gone. Nook
     /// compares a task that merged the branch with the part of it that is in here.
     pub base_commit: Option<String>,
     /// Whether it can be merged without a conflict.
     pub mergeability: Mergeability,
-    /// The checks of `commit`. Both check runs and commit statuses are in it.
     pub checks: Vec<PullRequestCheck>,
     /// The last approval or request for changes of each person who can write to the
     /// repository.
@@ -77,11 +73,9 @@ pub enum Rules {
     Blocked,
 }
 
-/// Whether a pull request is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PullRequestState {
-    /// It is open.
     Open,
     /// It was merged, in whatever way.
     Merged,
@@ -89,19 +83,15 @@ pub enum PullRequestState {
     Closed,
 }
 
-/// Whether a pull request can be merged without a conflict.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum Mergeability {
     /// GitHub has not decided yet.
     Unknown,
-    /// It can be merged.
     Clean,
-    /// It conflicts with its base.
     Conflict(Conflict),
 }
 
-/// What a pull request conflicts with.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Conflict {
     /// The commit of the base branch that has to be merged. The repository has it if
@@ -112,15 +102,12 @@ pub struct Conflict {
     pub files: Option<Vec<String>>,
 }
 
-/// A check of a pull request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullRequestCheck {
     /// Its name, on one line and not too long.
     #[serde(deserialize_with = "crate::github::name")]
     pub name: String,
-    /// How it ended, if it did.
     pub outcome: PullRequestCheckOutcome,
-    /// Its page, if it has one.
     #[serde(default, deserialize_with = "crate::github::address")]
     pub url: Option<String>,
     /// The number of the job on GitHub Actions, if it is one.
@@ -129,7 +116,6 @@ pub struct PullRequestCheck {
     pub log: Option<PathBuf>,
 }
 
-/// How a check of a pull request ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PullRequestCheckOutcome {
@@ -142,12 +128,10 @@ pub enum PullRequestCheckOutcome {
     Failed,
 }
 
-/// What a person thinks of a pull request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Review {
     /// What GitHub calls it, which tells it from other reviews.
     pub id: String,
-    /// The login of the person.
     pub author: String,
     /// What they think.
     pub verdict: ReviewVerdict,
@@ -187,22 +171,17 @@ pub fn reviews_said(reviews: &[Review]) -> String {
     parts.join("; ")
 }
 
-/// What a review says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReviewVerdict {
-    /// The pull request can be merged.
     Approved,
     /// Something has to change first.
     ChangesRequested,
 }
 
-/// A comment on a pull request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Comment {
-    /// The login of its author.
     pub author: String,
-    /// The file that it is about, if it is about one.
     #[serde(default, deserialize_with = "crate::github::some_exact")]
     pub path: Option<String>,
     /// The line in the file, unless the line is gone.
@@ -222,7 +201,6 @@ pub struct PullRequestUnreachable {
     /// When GitHub last answered, in milliseconds since the epoch.
     #[serde(rename = "last_answer_ms", with = "unix_millis")]
     pub last_answer: SystemTime,
-    /// Why it does not answer.
     pub detail: String,
 }
 
@@ -299,7 +277,6 @@ pub fn was_there_without(events: &[RecordedEvent], review: &str, commit: &str) -
     })
 }
 
-/// Why a pull request needs the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Problem<'a> {
     /// It was closed without a merge.
@@ -317,7 +294,6 @@ pub enum Problem<'a> {
     TakenOutOfQueue(Option<&'a str>),
 }
 
-/// What the card of a task says after the number of the pull request.
 impl fmt::Display for Problem<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

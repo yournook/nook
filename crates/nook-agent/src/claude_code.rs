@@ -149,7 +149,6 @@ impl Adapter for ClaudeCode {
     }
 }
 
-/// The `limits` of a report.
 #[derive(Debug, Deserialize)]
 struct Row {
     kind: String,
@@ -216,7 +215,6 @@ fn report_of(report: &Value) -> Result<Report, String> {
     })
 }
 
-/// The limit of a row, or `None` if its share is not one.
 fn limit_of(row: Row) -> Option<Limit> {
     let percent = whole_percent(row.percent)?;
     let (kind, name) = match row.kind.as_str() {

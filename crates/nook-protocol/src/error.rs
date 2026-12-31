@@ -29,10 +29,8 @@ pub enum Error {
     /// does in a moment.
     #[error("the last run of task {id} still works in its worktree")]
     RunNotOver { id: crate::task::TaskId },
-    /// The checks of a task that has ended were to run again.
     #[error("{hold}, so the task was not rechecked; try again when that has changed")]
     HeldBack { hold: crate::hold::Hold },
-    /// An agent or a gate was to start in a stopped project.
     #[error("{stop}; {}", crate::stop::HOW_TO_START)]
     ProjectStopped { stop: crate::stop::Stop },
     #[error(
@@ -57,13 +55,11 @@ pub enum Error {
         "GitHub has no repository {repository} that your login can see; `gh auth status` shows the login"
     )]
     NoAccessToRepository { repository: String },
-    /// GitHub did not do what it was asked for.
     #[error("GitHub did not answer as expected: {detail}")]
     GitHub { detail: String },
     /// There is no connection, or nothing came back in time. `what` did not work because of that.
     #[error("{what}: {detail}")]
     NoAnswer { what: String, detail: String },
-    /// The user interrupted a step of a task. `step` names it.
     #[error("{step} was interrupted by the user")]
     Interrupted { step: String },
     /// The worktree of a task was not removed, because something in it would be lost or is in the

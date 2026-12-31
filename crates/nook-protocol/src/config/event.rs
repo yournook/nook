@@ -7,26 +7,22 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::{Agent, Gate, LoadedConfig, Protect, RetryRule, RiskRule, Worktree};
 
-/// The data of [`Event::ConfigRecorded`](crate::event::Event::ConfigRecorded): the settings of both
-/// files, merged, as the task runs with them. A later change of either file does not reach it.
-///
-/// The configuration of the task was fixed, right after the task left the queue.
+/// The data of [`Event::ConfigRecorded`](crate::event::Event::ConfigRecorded), recorded right after
+/// the task left the queue: the settings of both files, merged, as the task runs with them. A later
+/// change of either file does not reach it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConfigRecorded {
     /// The commit that the `nook.toml` of the repository was read from, or that
     /// has none.
     pub config_commit: String,
-    /// How many tasks of the project may run at once.
     pub max_parallel: NonZeroUsize,
     /// The agents, each with the file it is from. The first is the default.
     pub agents: Vec<Agent>,
-    /// The gates, each with the file it is from.
     pub gates: Vec<Gate>,
     /// The rules for protected files, each with the file it is from.
     pub protect: Vec<Protect>,
     /// The commands that the agent must not run.
     pub forbid: Rules,
-    /// The rules for the risk, each with the file it is from.
     pub risk: Vec<RiskRule>,
     /// Whether Nook pushes the task on its own when it has passed.
     pub auto_pull_request: bool,

@@ -37,7 +37,6 @@ const NARROW_AND_WIDE: [(u16, u16); 2] = [SIZES[0], SIZES[2]];
 pub(crate) const SYMBOLS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\
                        !#$%&*+=?@^~<>()[]{}/|αβγδεζηθικλμνξοπρστυφχψωΓΔΘΛΞΠΣΦΨΩ";
 
-/// The name of a request, without what is in it.
 fn name_of(ask: &Ask) -> &'static str {
     match (&ask.then, &ask.want) {
         (Then::Agents { .. }, _) => "Agents",
@@ -180,7 +179,6 @@ fn change(before: &[String], after: Vec<String>) -> String {
     new.collect::<Vec<_>>().join("; ")
 }
 
-/// Every area that the last drawing noted for the mouse, whatever list it is in.
 fn areas(app: &App) -> Vec<Rect> {
     let hits = format!("{:?}", app.hits);
     let areas = hits.split("Rect { ").skip(1).map(|area| {

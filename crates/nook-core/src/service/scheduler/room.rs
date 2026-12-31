@@ -41,7 +41,6 @@ pub(crate) struct Held {
 }
 
 impl Held {
-    /// What the queued tasks of `project` wait for.
     pub(crate) fn of_queued(&self, project: &ProjectName) -> Option<&Hold> {
         self.queued.get(project)
     }
@@ -55,10 +54,8 @@ impl Held {
     }
 }
 
-/// What the machine lacks for a task of one project.
 pub(super) struct Short {
     disk: Option<Hold>,
-    /// The room, if memory is short.
     memory: Option<Room>,
 }
 

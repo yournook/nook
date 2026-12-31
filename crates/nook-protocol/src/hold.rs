@@ -20,12 +20,9 @@ use crate::pull_request::YOU_DECIDE;
 use crate::room::{Place, ShortDisk, size};
 use crate::task::{Task, TaskId, TaskState};
 
-/// How many tasks may run, for one project at one moment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Limits {
-    /// How many tasks of the project may run at once.
     pub max_parallel: NonZeroUsize,
-    /// With how many tasks of the project in Needs review no other one starts.
     pub max_in_review: Option<NonZeroUsize>,
     /// How many tasks may run over all projects, if as many do now. The tasks of the other
     /// projects are not known here, so the caller has counted them.
@@ -35,7 +32,6 @@ pub struct Limits {
 }
 
 impl Limits {
-    /// Only the limit that every project has.
     #[must_use]
     pub const fn new(max_parallel: NonZeroUsize) -> Self {
         Self {
@@ -50,17 +46,19 @@ impl Limits {
 /// Why a task does not start, as text for people.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Hold {
-    /// The project is stopped.
     Stopped,
     /// As many tasks as `max_in_review` allows need review.
     Review {
         limit: NonZeroUsize,
         tasks: Vec<TaskId>,
     },
-    /// Every slot of the project is in use.
-    Slots { limit: NonZeroUsize },
+    Slots {
+        limit: NonZeroUsize,
+    },
     /// As many tasks as `max_parallel_total` allows run over all projects.
-    Total { limit: NonZeroUsize },
+    Total {
+        limit: NonZeroUsize,
+    },
     /// These disks have less than `min` bytes free, which is `min_free_disk`.
     Disk {
         disks: Vec<ShortDisk>,
@@ -92,7 +90,6 @@ impl Hold {
         }
     }
 
-    /// Whether the machine lacks something, so that nothing tells when this is over.
     #[must_use]
     pub fn is_no_room(&self) -> bool {
         matches!(self, Self::Disk { .. } | Self::Memory)
@@ -222,7 +219,6 @@ pub fn now(reason: &str, why: &str) -> String {
     lacked.map_or_else(|| reason.to_owned(), |start| format!("{start}{why}"))
 }
 
-/// What comes between why a conversation has started and what the machine lacks for it.
 const ALTHOUGH: &str = ", although ";
 
 /// The `reason` why a conversation starts, and after it what the person has to know if a disk

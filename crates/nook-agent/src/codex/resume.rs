@@ -20,13 +20,11 @@ pub(super) const RESUME: Resume = Resume {
     is_lost,
 };
 
-/// The arguments with which the user decides about the conversation.
 const OWN: [&str; 5] = ["resume", "fork", "review", "--last", "--ephemeral"];
 
 /// The arguments that turn the sandbox off, so that the one of an earlier run does not count.
 const NO_SANDBOX: [&str; 2] = ["--dangerously-bypass-approvals-and-sandbox", "--yolo"];
 
-/// What stands for the prompt in the arguments of the user.
 pub(super) const PROMPT: &str = "{prompt}";
 
 /// In how many of the newest directories a new record is looked for. Each has the records of one
@@ -47,7 +45,6 @@ pub(super) fn split(
     Ok(Some((session.to_owned(), rest)))
 }
 
-/// How a new conversation says its ID without a hook, if it does.
 pub(super) fn printed(context: &StartContext<'_>) -> Option<Printed> {
     let is_new = matches!(context.conversation, Conversation::New(_));
     let prints = is_new && options(context.args).any(|arg| arg == "--json");
@@ -106,7 +103,6 @@ fn end_of_options(args: &[String]) -> Result<usize, String> {
     }
 }
 
-/// The first line of a record, or of what Codex prints.
 #[derive(Debug, Deserialize)]
 struct Line {
     #[serde(rename = "type")]
@@ -114,14 +110,12 @@ struct Line {
     thread_id: Option<String>,
 }
 
-/// The ID in the first line that Codex printed.
 fn started(line: &[u8]) -> Option<String> {
     let line: Line = serde_json::from_slice(line).ok()?;
     let session = line.thread_id.filter(|id| is_uuid(id))?;
     (line.kind == "thread.started").then_some(session)
 }
 
-/// The record of the conversation `session`, which has just begun, below the directory `records`.
 fn record(records: &Path, session: &str) -> Option<PathBuf> {
     let days = newest(records)
         .flat_map(|year| newest(&year))
@@ -140,7 +134,7 @@ fn record(records: &Path, session: &str) -> Option<PathBuf> {
     })
 }
 
-/// The directories in `dir`, the last by name first. Their names are numbers of one length.
+/// The last by name first. The names are numbers of one length.
 fn newest(dir: &Path) -> impl Iterator<Item = PathBuf> + use<> {
     let entries = fs::read_dir(dir).into_iter().flatten().flatten();
     let dirs = entries.filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()));

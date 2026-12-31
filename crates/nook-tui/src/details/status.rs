@@ -23,7 +23,6 @@ pub(crate) struct Status {
     pub(crate) mark: Mark,
     pub(crate) name: String,
     pub(crate) more: String,
-    /// What comes next. It can have text from GitHub in it.
     pub(crate) next: String,
 }
 

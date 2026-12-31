@@ -14,10 +14,6 @@ impl Scheduler {
     /// pushes it to a pull request without being asked.
     ///
     /// A `nook.toml` that cannot be read does not stop a decision.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, and as [`decision::decide`] does.
     pub async fn decide(
         &self,
         project: ProjectName,

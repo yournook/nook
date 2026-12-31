@@ -21,7 +21,6 @@ pub(crate) type Looked = BTreeSet<LookedAt>;
 
 type LookedAt = (TaskId, u32, Option<String>, Reason);
 
-/// Whether the user has looked at `signal` of the task.
 pub(crate) fn was_looked_at(details: &TaskDetails, signal: &Signal, looked: &Looked) -> bool {
     looked.contains(&looked_key(details, &Reason::Signal(signal.clone())))
 }
@@ -31,7 +30,6 @@ fn looked_key(details: &TaskDetails, reason: &Reason) -> LookedAt {
     (details.task.id, details.runs, commit, reason.clone())
 }
 
-/// What a signal is about, in the fewest words.
 fn about_of(signal: &Signal) -> Option<String> {
     let subject = signal.subject.as_ref()?;
     Some(match subject {
@@ -65,7 +63,6 @@ pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
     })
 }
 
-/// The name of the kind of a signal.
 pub(crate) fn kind_of(signal: &Signal) -> String {
     sentence(&signal.kind.as_str().replace('_', " "))
 }
@@ -94,7 +91,6 @@ impl Details {
         (seen.len(), seen.iter().filter(|seen| !**seen).count())
     }
 
-    /// How many reasons an approval is about. Another cause stays after it.
     pub(crate) fn to_approve(&self) -> usize {
         let results = self.reading.results.as_ref();
         results.map_or(0, |results| results.details.signals.len())

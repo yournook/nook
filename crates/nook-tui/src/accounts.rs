@@ -44,12 +44,10 @@ const RECENT: Duration = Duration::from_mins(5);
 const ONLY_DELETES: &str = "nook deletes its logins and conversations, but cannot sign out, so the \
                             logins may stay valid at the providers.";
 
-/// Whether the agent of `kind` signs out before the home of an account is deleted.
 fn signs_out(kind: Kind) -> bool {
     kind.login().is_none_or(|login| login.sign_out.is_some())
 }
 
-/// What the dialog keeps while it is open.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct AccountsDialog {
@@ -58,7 +56,6 @@ pub(crate) struct AccountsDialog {
     pub(crate) question: Option<Question>,
 }
 
-/// A row that the user can choose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Choice {
     Account(AccountKey),
@@ -78,9 +75,7 @@ impl Choice {
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Question {
-    /// The name of a new account.
     Add(Kind, Field),
-    /// Another name of an account.
     Rename(AccountKey, Field),
     Remove(AccountKey),
 }
@@ -96,7 +91,6 @@ impl App {
         &self.machines[self.usage_on()].accounts
     }
 
-    /// `None` without a connection to the daemon.
     pub(crate) fn usages(&self) -> Option<&Vec<Usage>> {
         self.machines[self.usage_on()].usage.as_ref()
     }
@@ -147,7 +141,6 @@ impl App {
             || self.accounts().of(kind).nth(1).is_some()
     }
 
-    /// The rows that the user can choose, from above.
     pub(crate) fn account_choices(&self) -> Vec<Choice> {
         let kinds = Kind::all().filter(|kind| self.shows_accounts_of(*kind));
         let of = |kind| {
@@ -166,12 +159,10 @@ impl App {
         at.or_else(|| all.first().map(used))
     }
 
-    /// Gives the row of the account `key` the keys.
     pub(crate) fn choose_account(&mut self, key: AccountKey) {
         self.account_dialog.at = Some(Choice::Account(key));
     }
 
-    /// Moves the keys by `steps` rows.
     pub(crate) fn step_account(&mut self, steps: isize) {
         let all = self.account_choices();
         let at = all.iter().position(|it| Some(*it) == self.account_choice());
@@ -228,7 +219,6 @@ impl App {
         self.asks.push(Ask::daemon(machine, request, Then::Tried));
     }
 
-    /// Does what `key` does with the accounts.
     pub(crate) fn account_key(&mut self, key: KeyEvent) {
         if let Some(question) = self.account_dialog.question.take() {
             self.account_dialog.question = self.answer_question(question, key);
@@ -326,7 +316,6 @@ impl App {
         None
     }
 
-    /// Pastes into the field of the question, if one is open.
     pub(crate) fn paste_into_question(&mut self, pasted: &str) {
         if let Some(Question::Add(_, field) | Question::Rename(_, field)) =
             &mut self.account_dialog.question
@@ -464,7 +453,6 @@ impl App {
 }
 
 impl Question {
-    /// The rows of its field.
     pub(crate) fn field_rows(&self) -> u16 {
         u16::from(!matches!(self, Self::Remove(_)))
     }
@@ -502,7 +490,6 @@ fn about_left(account: &AccountReport) -> String {
     )
 }
 
-/// A row of text below the accounts.
 pub(crate) type Said = (String, Style);
 
 fn wrapped(text: &str, style: Style, room: usize) -> Vec<Said> {

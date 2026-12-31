@@ -12,7 +12,6 @@ use super::{EventStore, InDatabase as _, begin};
 use crate::Error;
 use crate::records::stop::{Stop, StoppedBy};
 
-/// The stop that the database has now.
 pub(super) fn read(conn: &Connection, path: &Path) -> Result<Option<Stop>, Error> {
     let row = conn.query_row("SELECT data FROM project_stop", [], |row| {
         row.get::<_, String>(0)
@@ -27,11 +26,6 @@ pub(super) fn read(conn: &Connection, path: &Path) -> Result<Option<Stop>, Error
 }
 
 impl EventStore {
-    /// Why the project is stopped, or `None` if it is not.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::EventStore`] if SQLite fails.
     pub fn stop(&self) -> Result<Option<Stop>, Error> {
         read(&self.conn, &self.path)
     }

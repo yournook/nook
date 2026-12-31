@@ -35,12 +35,9 @@ pub struct NeedsYou {
     pub actions: Vec<Action>,
 }
 
-/// Something because of which a task needs a person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Cause {
-    /// What it is, for a program.
     pub kind: CauseKind,
-    /// The same in a few words, for people.
     pub text: String,
     /// What was recorded about it, whole. It can have words of an agent, Git, or GitHub.
     pub detail: Option<String>,
@@ -59,7 +56,6 @@ pub struct Cause {
 pub enum CauseKind {
     /// A task that it waits for was dropped or cleaned.
     StuckBehind,
-    /// The changes that it is to start with conflict.
     StartConflict,
     /// An issue that blocks its own was closed as not planned.
     NotPlanned,
@@ -73,13 +69,10 @@ pub enum CauseKind {
     NothingChanged,
     /// A gate had another result on the same commit.
     ResultChanged,
-    /// A person rejected it.
     Rejected,
     /// The agent could not go on in its conversation.
     ConversationGone,
-    /// A gate did not pass.
     GateFailed,
-    /// No gate failed, but at least one ran out of time.
     GateTimedOut,
     /// The agent reached a limit of its plan.
     LimitReached,
@@ -214,7 +207,7 @@ impl Cause {
         }
     }
 
-    /// What happened with what was recorded about it. That is not cleaned for a terminal.
+    /// Not cleaned for a terminal.
     #[must_use]
     pub fn describe(&self) -> String {
         match &self.detail {
@@ -319,7 +312,6 @@ pub mod samples {
     use super::{Action, ActionKind, Cause, CauseKind, NeedsYou, Place};
     use std::time::{Duration, UNIX_EPOCH};
 
-    /// One with every place, and an action with and without a command.
     #[must_use]
     pub fn sample_needs_you() -> NeedsYou {
         let log = |run, file: &str| Place::Log {

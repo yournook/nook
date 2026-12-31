@@ -26,12 +26,10 @@ pub(crate) const DOCK_WIDTH: u16 = 118;
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ProjectList {
-    /// Whether the user hid the list that stands beside the board.
     hidden: bool,
     /// Whether the screen was wide enough to have the list beside the board the
     /// last time it was drawn.
     pub(crate) is_wide: bool,
-    /// The first project that is shown.
     pub(crate) scroll: usize,
 }
 
@@ -48,7 +46,6 @@ impl Default for ProjectList {
 /// What is going on in the projects other than the shown one.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Elsewhere {
-    /// How many tasks need the user.
     pub(crate) waiting: usize,
     /// Whether a task began to need the user in one of them since its board was
     /// last open.
@@ -61,7 +58,6 @@ impl App {
         self.choosing.is_some() || self.spaces.is_empty()
     }
 
-    /// Whether the list stands beside the board.
     pub(crate) fn is_docked(&self) -> bool {
         self.projects.is_wide && (!self.projects.hidden || self.spaces.is_empty())
     }
@@ -72,7 +68,6 @@ impl App {
         self.is_docked() || (!self.projects.is_wide && self.list_has_keys())
     }
 
-    /// The tasks that need the user in the projects other than the shown one.
     pub(crate) fn elsewhere(&self) -> Elsewhere {
         let on_the_board = self.spaces.on_the_board();
         let shown: Vec<u64> = on_the_board.iter().map(|space| space.number).collect();
@@ -160,20 +155,17 @@ impl App {
         })
     }
 
-    /// Gives the keys to the list, which is opened if it was hidden.
     pub(crate) fn give_the_list_the_keys(&mut self) {
         if self.list_has_keys() {
             return;
         }
         self.projects.hidden = false;
         self.choosing = Some(self.spaces.shown_entry());
-        // No field can be open while the list has the keys.
         if self.bottom.has_field() {
             self.bottom = Bottom::Keys;
         }
     }
 
-    /// Gives the keys to the board that is shown, which is then open.
     pub(crate) fn give_the_board_the_keys(&mut self) {
         self.choosing = None;
         self.look_at_the_board();
@@ -204,7 +196,6 @@ impl App {
         }
     }
 
-    /// Shows what is `steps` rows on in the list. It stops at the ends.
     pub(crate) fn show_nearby(&mut self, steps: isize) {
         let shown = self.spaces.shown_entry();
         let rows = self.spaces.rows();
@@ -212,7 +203,6 @@ impl App {
         self.show_at(from.saturating_add_signed(steps));
     }
 
-    /// Shows what is in the row at `place`, or in the last one if there are fewer.
     fn show_at(&mut self, place: usize) {
         let rows = self.spaces.rows();
         if let Some(row) = rows.get(place).or(rows.last()) {
@@ -237,7 +227,6 @@ impl App {
         }
     }
 
-    /// Goes from the board to the list, or back.
     pub(crate) fn go_to_the_list_or_back(&mut self) {
         if self.list_has_keys() {
             self.go_back();
@@ -246,7 +235,6 @@ impl App {
         }
     }
 
-    /// Shows the group or the project that is `steps` rows on. The keys stay where they are.
     pub(crate) fn show_next_project(&mut self, steps: isize) {
         self.show_nearby(steps);
         if self.choosing.is_none() {

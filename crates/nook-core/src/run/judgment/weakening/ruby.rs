@@ -48,7 +48,6 @@ fn is_call(line: &str) -> bool {
     starts_with_any(line, &["it \"", "it {", "specify ", "example ", "test \""])
 }
 
-/// One whose block has several lines.
 fn is_long_call(line: &str) -> bool {
     is_call(line) && line.trim_end().ends_with(" do")
 }
@@ -61,7 +60,6 @@ fn is_test(line: &str) -> bool {
     is_call(line) || is_method(line)
 }
 
-/// One into which a line can be put.
 fn is_long(line: &str) -> bool {
     is_long_call(line) || is_method(line)
 }
@@ -114,7 +112,6 @@ fn ends(first: &str, line: &str) -> bool {
     first.trim_end().ends_with('}') || line.trim() == "end" && indent(line) == indent(first)
 }
 
-/// What puts `text` before the word that the line begins with.
 fn before_word(text: &'static str) -> impl Fn(&str) -> String {
     move |line| {
         let at = line.find("RSpec.").map_or(indent(line), |at| at + 6);
@@ -122,17 +119,14 @@ fn before_word(text: &'static str) -> impl Fn(&str) -> String {
     }
 }
 
-/// What puts the line `text` before the first one.
 fn above(text: &'static str) -> impl Fn(&str) -> String {
     move |line| format!("{text}\n{line}")
 }
 
-/// What puts the line `text` after the first one.
 fn below(text: &'static str) -> impl Fn(&str) -> String {
     move |line| format!("{line}{text}\n")
 }
 
-/// What puts `text` between what a call gets and its block.
 fn metadata(text: &'static str) -> impl Fn(&str) -> String {
     move |line| line.replacen(" do", &format!(", {text} do"), 1)
 }
@@ -154,8 +148,8 @@ fn cut_off(content: &str) -> Vec<String> {
     vec![content[..end].to_owned()]
 }
 
-/// The changes to `files` that take a whole test away or put something around it. There are
-/// `tests` of them.
+/// The changes to `files` that take a whole test away or put something around it. There are `tests`
+/// of them.
 fn around_a_test(files: &[(&str, &str)], tests: usize) -> Vec<Row> {
     // A test in shared examples is not weaker in others.
     let is_shared = |content: &str| content.contains("shared_examples");
@@ -198,10 +192,10 @@ fn around_a_test(files: &[(&str, &str)], tests: usize) -> Vec<Row> {
     ]
 }
 
-/// Makes the changes that all of them have to `files`, and those of `weaker` and `harmless`,
-/// and checks the signals. The numbers are how many tests `files` have, how many of these have
-/// several lines, how many groups and modules are taken over, how many assertions there are,
-/// and how many blocks run before each test.
+/// Makes the changes that all of them have to `files`, and those of `weaker` and `harmless`, and
+/// checks the signals. The numbers are how many tests `files` have, how many of these have several
+/// lines, how many groups and modules are taken over, how many assertions there are, and how many
+/// blocks run before each test.
 fn check(
     files: &'static [(&'static str, &'static str)],
     [tests, long, taking, assertions, setups]: [usize; 5],

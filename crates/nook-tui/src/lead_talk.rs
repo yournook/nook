@@ -34,16 +34,11 @@ use vt100::{MouseProtocolMode, Parser};
 /// Who types makes no longer pause than this, so what comes after it is meant for the UI.
 const TYPES_ON: Duration = Duration::from_secs(1);
 
-/// How far the conversation is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Phase {
-    /// The daemon was asked to start the program.
     Starting,
-    /// The program runs, and there is no way to its terminal yet.
     Attaching,
-    /// The keys go to the lead.
     Typing,
-    /// The program runs, and the keys are those of the UI.
     Beside,
     /// The program has ended. The next one goes on in the conversation if it can.
     Ended,
@@ -71,10 +66,8 @@ enum Try {
 
 /// An open conversation with a lead.
 pub(crate) struct LeadTalk {
-    /// What tells its messages and answers from those of an earlier one. Each start has its own.
     pub(crate) number: u64,
     pub(crate) of: ProjectKey,
-    /// What a person reads for the project.
     pub(crate) label: String,
     pub(crate) phase: Phase,
     way: Way,
@@ -82,7 +75,6 @@ pub(crate) struct LeadTalk {
     /// The size that the terminal was given last.
     size: Option<TerminalSize>,
     released_at: Option<SystemTime>,
-    /// Whether the daemon was asked to clear it and has not answered.
     pub(crate) is_clearing: bool,
 }
 
@@ -122,9 +114,7 @@ pub(crate) struct AboutLead {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Asked {
-    /// To start the program, if it does not run.
     Start,
-    /// To clear the conversation.
     Clear,
 }
 
@@ -143,18 +133,15 @@ impl LeadTalk {
         }
     }
 
-    /// Whether the user can talk with it.
     pub(crate) fn is_open(&self) -> bool {
         matches!(self.phase, Phase::Typing | Phase::Beside)
     }
 
-    /// Whether the lead gets what the mouse does in its screen.
     pub(crate) fn has_the_mouse(&self) -> bool {
         let mode = self.parser.screen().mouse_protocol_mode();
         self.is_open() && mode != MouseProtocolMode::None
     }
 
-    /// Whether the keys of the UI have one that clears it.
     pub(crate) fn can_be_cleared(&self) -> bool {
         matches!(self.phase, Phase::Beside | Phase::Ended) && !self.is_clearing
     }
@@ -191,13 +178,11 @@ impl LeadTalk {
 }
 
 impl App {
-    /// Whether the keys go to a lead now.
     pub(crate) fn types_to_the_lead(&self) -> bool {
         let types = self.lead.as_ref().map(|lead| &lead.phase) == Some(&Phase::Typing);
         types && !self.is_covered() && !self.bottom.asks()
     }
 
-    /// Opens the conversation with the lead `of` a project, and has the daemon start its program.
     pub(crate) fn open_lead(&mut self, of: ProjectKey) {
         let Some(label) = self.name_of(&Entry::Project(of.clone())) else {
             self.bottom = Bottom::Wrong(format!("The project {} is not in nook anymore.", of.name));
@@ -211,7 +196,6 @@ impl App {
         self.start_lead();
     }
 
-    /// Asks the daemon to start the program of the open lead, or to say that it runs.
     fn start_lead(&mut self) {
         let number = self.next_number();
         let Some(lead) = &mut self.lead else {
@@ -228,7 +212,6 @@ impl App {
         self.asks.push(Ask::daemon(lead.of.machine, request, then));
     }
 
-    /// Takes in what the daemon answered about a lead.
     pub(crate) fn lead_answered(&mut self, about: AboutLead, got: Result<Got, String>) {
         self.with_the_keys_kept(|this| this.take_answer(about, got));
     }
@@ -280,7 +263,6 @@ impl App {
         }
     }
 
-    /// Takes in what comes from the terminal of the lead.
     pub(crate) fn lead_session(&mut self, update: Update) {
         self.with_the_keys_kept(|this| this.hear_lead(update));
     }
@@ -396,13 +378,11 @@ impl App {
         )));
     }
 
-    /// Closes the conversation. The program goes on.
     fn close_lead(&mut self) {
         self.lead = None;
         self.to_session.push(Command::Close);
     }
 
-    /// Goes back to what was there before the conversation.
     pub(crate) fn leave_lead(&mut self) {
         let Some(lead) = &self.lead else {
             return;
@@ -433,7 +413,6 @@ impl App {
         self.close_lead();
     }
 
-    /// Passes `bytes` to the lead.
     fn type_to_lead(&mut self, bytes: Vec<u8>) {
         let Some(lead) = self.lead.as_mut().filter(|_| !bytes.is_empty()) else {
             return;
@@ -519,7 +498,6 @@ impl App {
         true
     }
 
-    /// Gives the lead the keys and shows its terminal, or starts its program again.
     fn go_on_with_lead(&mut self) {
         let Some(lead) = self.lead.as_mut().filter(|lead| !lead.is_clearing) else {
             return;
@@ -566,7 +544,6 @@ impl App {
         }
     }
 
-    /// Does `action` in the conversation with a lead. Returns whether it is one of its own.
     pub(crate) fn lead_does(&mut self, action: KeyAction) -> bool {
         let Some(lead) = &mut self.lead else {
             return false;
@@ -589,7 +566,6 @@ impl App {
         true
     }
 
-    /// Asks the daemon to clear the conversation.
     fn clear_lead(&mut self) {
         let Some(lead) = &mut self.lead else {
             return;
@@ -609,7 +585,6 @@ impl App {
         self.asks.push(Ask::daemon(lead.of.machine, request, then));
     }
 
-    /// Does what `mouse` does over the terminal of the lead, which is drawn in `area`.
     pub(crate) fn lead_mouse(&mut self, mouse: MouseEvent, area: Rect) {
         let typing = self.types_to_the_lead();
         let Some(lead) = &mut self.lead else {
@@ -629,7 +604,6 @@ impl App {
     }
 }
 
-/// Why the daemon did not do what it was asked for.
 fn why_not(got: Result<Response, String>) -> String {
     let why = got.map_or_else(|why| why, |other| Got::Response(other).unexpected());
     one_line(&why)

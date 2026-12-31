@@ -22,11 +22,8 @@ type Line = (LineKind, String);
 /// What the agent got besides the prompt of its run.
 #[derive(Debug, PartialEq, Eq)]
 enum Added<'a> {
-    /// Nothing, or it is not known yet, because the agent has not started.
     Nothing,
-    /// The prompt is in the text, with this before and after it.
     Around { before: &'a str, after: &'a str },
-    /// It cannot be told which part of this text is the prompt.
     Unclear(&'a str),
 }
 
@@ -93,7 +90,6 @@ impl<'a> Added<'a> {
         vec![quiet(fit(&row, ROW))]
     }
 
-    /// What belongs below the prompt.
     fn below(&self) -> Vec<Line> {
         let added = match *self {
             Self::Nothing => Vec::new(),
@@ -137,7 +133,6 @@ pub(crate) fn all_lines(kind: LineKind, text: &str) -> impl Iterator<Item = Line
     lines.map(move |line| (kind, line.to_owned()))
 }
 
-/// What is wrong that the agent of `run` was to fix, or `None` if it was no fix.
 fn fix_of(run: &AgentReport) -> Option<String> {
     let faults: Vec<String> = run.fix.iter().map(ToString::to_string).collect();
     (!faults.is_empty()).then(|| faults.join(", "))
@@ -158,7 +153,6 @@ pub(crate) fn name(details: &TaskDetails) -> String {
     fix.map_or_else(own, |faults| format!("Fix: {faults}"))
 }
 
-/// The whole text that the agent of the last run got, if it is more than the prompt.
 pub(crate) fn whole(details: &TaskDetails) -> Option<&str> {
     let run = details.agent_runs.last()?;
     let more = Added::to(run) != Added::Nothing;

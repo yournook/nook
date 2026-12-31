@@ -11,7 +11,6 @@ use crate::records::task::{Task, TaskId};
 pub use nook_protocol::issue::event::*;
 
 impl EventStore {
-    /// Records what became of the issue of a task.
     pub(crate) fn record_issue_change(
         &mut self,
         id: TaskId,

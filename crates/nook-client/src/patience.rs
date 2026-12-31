@@ -35,7 +35,6 @@ impl Patience {
     /// was taken.
     pub(crate) const BETWEEN_PIECES: Self = Self(Some(SHORT));
 
-    /// How long the daemon may need for the answer to `request`.
     pub(crate) fn for_answer(request: &Request) -> Self {
         Self(match request {
             // They are answered once a task has ended, or go on until the client leaves.

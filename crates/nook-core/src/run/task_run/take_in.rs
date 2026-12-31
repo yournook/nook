@@ -1,18 +1,18 @@
 //! Taking the base branch in before the gates, so that they judge what will be merged.
 //!
-//! Once the agent of a run has ended, Nook looks where the base branch is by now. If that has moved,
-//! Nook merges it into the branch of the task as an [update](crate::run::earlier) does it with the
-//! changes of earlier tasks, and the gates run on the merge. If there is a conflict, the agent is
-//! [asked](super::solve) once to solve it. If it does not, the gates run on the commit of the task
-//! alone, and a person has to look at it.
+//! Once the agent of a run has ended, nook looks where the base branch is by now. If that has
+//! moved, nook merges it into the branch of the task as an [update](crate::run::earlier) does it
+//! with the changes of earlier tasks, and the gates run on the merge. If there is a conflict, the
+//! agent is [asked](super::solve) once to solve it. If it does not, the gates run on the commit of
+//! the task alone, and a person has to look at it.
 //!
-//! An agent can move every ref of the repository, and its changes would not count as those of the task
-//! if they were taken for the base branch. So Nook asks GitHub, where an agent cannot push. Nothing is
-//! taken in if the repository is from elsewhere.
+//! An agent can move every ref of the repository, and its changes would not count as those of the
+//! task if they were taken for the base branch. So nook asks GitHub, where an agent cannot push.
+//! Nothing is taken in if the repository is from elsewhere.
 //!
-//! This holds no run up. Until the branch of the task has moved, whatever fails is only logged, and the
-//! gates run on its commit. If the daemon ends in between, the next one goes on from where the branch
-//! is, see [`recovery`](crate::run::recovery).
+//! This holds no run up. Until the branch of the task has moved, whatever fails is only logged, and
+//! the gates run on its commit. If the daemon ends in between, the next one goes on from where the
+//! branch is, see [`recovery`](crate::run::recovery).
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -44,8 +44,8 @@ use crate::system::error::describe;
 
 /// How long a run waits for the merge, once. GitHub has 60 s of it to answer, see
 /// [`pulled::newest`]. The rest is for Git, which can also need the network and has no limit of its
-/// own: in a partial clone, it fetches the files that it merges. The [move](super::move_branch) to the
-/// merge comes after that.
+/// own: in a partial clone, it fetches the files that it merges. The [move](super::move_branch) to
+/// the merge comes after that.
 pub(crate) const LIMIT: Duration = Duration::from_secs(90);
 
 /// Where the last commit of the base branch is looked for, and what it is merged with.
@@ -57,9 +57,8 @@ struct Look {
     base: String,
     /// The commits of the base branch that GitHub named before.
     named: BTreeSet<String>,
-    /// The commit of the task.
     commit: String,
-    /// What that is built on.
+    /// What `commit` is built on.
     recorded: BuiltOn,
 }
 
@@ -75,13 +74,7 @@ pub(super) enum TakenIn {
 }
 
 impl TaskRun<'_> {
-    /// Takes the base branch into the branch of the Verifying `task`, which has the `recorded` commit
-    /// with these `changes`.
-    ///
-    /// # Errors
-    ///
-    /// Fails only if the branch has moved and its new commit cannot be checked, or if Git ended in the
-    /// middle of that.
+    /// `task` is Verifying and has the `recorded` commit with these `changes`.
     pub(super) async fn take_base_in(
         &self,
         store: &mut EventStore,
@@ -131,8 +124,8 @@ impl TaskRun<'_> {
         (update, left_out): (&Update, &LeftOut),
     ) -> Result<bool, Error> {
         if update.base.is_some() {
-            // If not, the files are those of the commit of the task. The worktree could not be opened
-            // otherwise.
+            // If not, the files are those of the commit of the task. The worktree could not be
+            // opened otherwise.
             return is_at(git, update.merged.clone()).await;
         }
         let moved = self.move_branch(store, task, git, (update, left_out));
@@ -145,7 +138,6 @@ impl TaskRun<'_> {
         }
     }
 
-    /// What to look for after a run with these `changes`, if the base branch is to be taken in.
     fn look(
         &self,
         store: &EventStore,
@@ -156,7 +148,8 @@ impl TaskRun<'_> {
     ) -> Result<Option<Look>, Error> {
         let (task, base) = (store.task(id)?, loaded.base_branch());
         if { task.base_conflict() }.is_some_and(UpdateConflict::is_merged) {
-            // Its branch has a merge that is not solved, and what came after that is not merged on top.
+            // Its branch has a merge that is not solved, and what came after that is not merged on
+            // top.
             return Ok(None);
         }
         let status = task.pull_request_status.as_ref();
@@ -186,8 +179,8 @@ impl TaskRun<'_> {
         }))
     }
 
-    /// Merges what `look` finds, in no more time than [`LIMIT`], and records the update that the branch
-    /// moves to, if there is one. No branch moves yet. Whoever gets a conflict records it.
+    /// Merges what `look` finds, in no more time than [`LIMIT`], and records the update that the
+    /// branch moves to, if there is one. No branch moves yet. Whoever gets a conflict records it.
     async fn prepare_update(
         &self,
         store: &mut EventStore,
@@ -232,7 +225,7 @@ impl TaskRun<'_> {
 }
 
 impl Look {
-    /// The last commit of the base branch, which the repository has then. `None` if it is not known.
+    /// The repository has that commit then. `None` if it is not known.
     fn newest(&self) -> Result<Option<String>, Error> {
         if pulled::is_from_github(&self.repo, &self.environment)? {
             self.on_github()
@@ -243,10 +236,6 @@ impl Look {
 
     /// Merges `newest`, the last commit of the base branch, into that of the task, with `dir` for
     /// temporary files. `None` if the merge would take something away.
-    ///
-    /// # Errors
-    ///
-    /// Fails also if the branch must not move to the merge, see [`ensure_plain`].
     fn merge(&self, newest: String, dir: &Path) -> Result<Option<Merged>, Error> {
         let (repo, commit, start) = (&*self.repo, &*self.commit, &*self.recorded.start);
         if is_ancestor(repo, &newest, commit)? {
@@ -272,8 +261,7 @@ impl Look {
         Ok(Some(merged))
     }
 
-    /// The last commit of the base branch on GitHub, or the last one that is known if GitHub does
-    /// not answer.
+    /// The last one that is known if GitHub does not answer.
     fn on_github(&self) -> Result<Option<String>, Error> {
         match pulled::newest(&self.repo, &self.environment, &self.base) {
             Ok(newest) => Ok(Some(newest)),
@@ -294,7 +282,7 @@ impl Look {
 /// Where the pull request of a task goes.
 #[derive(Debug, Clone, Copy)]
 enum Target<'a> {
-    /// There is none, and Nook opens it for the base branch.
+    /// There is none, and nook opens it for the base branch.
     NotYet,
     /// GitHub has not said it since the pull request was opened.
     Unknown,
@@ -312,8 +300,8 @@ fn is_wanted(is_on: bool, changes: &DiffSummary, goes_into: Target<'_>, base: &s
     is_on && !changes.files.is_empty() && goes_there
 }
 
-/// The one of the `named` commits that has all the others which the repository `repo` has. `None`
-/// if there is no such one. It has the `commit` of the task.
+/// The one of the `named` commits that has all the others which `repo` has. `None` if there is no
+/// such one. It has the `commit` of the task.
 fn newest_known(
     repo: &Path,
     commit: &str,

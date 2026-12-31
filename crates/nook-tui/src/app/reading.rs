@@ -93,19 +93,16 @@ impl App {
         (!overview.causes().is_empty()).then(|| STANDS_STILL.saturating_sub(stood))
     }
 
-    /// Notes when the chosen task was drawn first.
     pub(crate) fn note_the_choice(&mut self) {
         self.glance_since.get_or_insert(self.clock);
     }
 
-    /// The results of the selected task, once they were read.
     pub(crate) fn glance(&self) -> Option<&Results> {
         self.glanced()
             .filter(|glance| self.spaces.shown().selected == Some(glance.task))
             .and_then(|glance| glance.results.as_ref())
     }
 
-    /// What is read of `task`, for the open details or at a glance.
     pub(crate) fn reading_of(&self, task: TaskId) -> Option<&Reading> {
         let details = self.details.as_ref().map(|details| &details.reading);
         let mut all = details.into_iter().chain(self.glanced());

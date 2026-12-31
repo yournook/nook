@@ -12,21 +12,14 @@ use crate::repository::git::{PATCH_OPTIONS, PATCH_SETTINGS, Printed, git};
 
 pub use nook_protocol::commits::*;
 
-/// The most bytes that are read of a patch, or of the messages of all commits of a task. A
-/// longer patch ends with [`CUT`]. It is 64 MiB.
+/// The most bytes that are read of a patch, or of the messages of all commits of a task, 64 MiB. A
+/// longer patch ends with [`CUT`].
 const LIMIT: usize = 67_108_864;
 
-/// The end of a patch that is over [`LIMIT`].
 const CUT: &str = "\n[nook: the rest of this patch is not shown]\n";
 
-/// The commits that lead from `base_commit` to `commit`, the oldest first. A
-/// merge counts as one commit, without those that it brought in. `repo` is any
-/// path inside the repository.
-///
-/// # Errors
-///
-/// Fails if git cannot be run or does not know a commit, and if the messages are too long to
-/// be kept in memory.
+/// The commits that lead from `base_commit` to `commit`, the oldest first. A merge counts as one
+/// commit, without those that it brought in. `repo` is any path inside the repository.
 pub(crate) fn list(repo: &Path, base_commit: &str, commit: &str) -> Result<Vec<TaskCommit>, Error> {
     list_up_to(LIMIT, repo, base_commit, commit)
 }
@@ -67,14 +60,10 @@ fn list_up_to(
         .collect())
 }
 
-/// What `commit` changed against its first parent: a line
-/// `<added>\t<deleted>\t<path>` for each file, an empty line, and the patch. A
-/// binary file has `-` for both counts and no lines in the patch. The attributes
-/// come from `base_commit`, so that the agent cannot hide the lines of a file.
-///
-/// # Errors
-///
-/// Fails if git cannot be run. If it does not know a commit, reading fails.
+/// What `commit` changed against its first parent: a line `<added>\t<deleted>\t<path>` for each
+/// file, an empty line, and the patch. A binary file has `-` for both counts and no lines in the
+/// patch. The attributes come from `base_commit`, so that the agent cannot hide the lines of a
+/// file.
 pub(crate) fn commit_patch(repo: &Path, base_commit: &str, commit: &str) -> Result<Printed, Error> {
     let options = [
         "--root",
@@ -86,12 +75,8 @@ pub(crate) fn commit_patch(repo: &Path, base_commit: &str, commit: &str) -> Resu
     patch(repo, base_commit, &options)
 }
 
-/// What changed in the file `path` between `base_commit` and `commit`, as a patch
-/// like that of [`commit_patch`], without the counts.
-///
-/// # Errors
-///
-/// Fails if git cannot be run. If it does not know a commit, reading fails.
+/// Like [`commit_patch`], but only for the file `path` between `base_commit` and `commit`, without
+/// the counts.
 pub(crate) fn file_patch(
     repo: &Path,
     base_commit: &str,

@@ -34,7 +34,6 @@ pub(crate) fn append(path: impl AsRef<Path>, text: impl AsRef<[u8]>) {
     added.unwrap_or_else(|error| fail(format!("{}: {error}", path.display())));
 }
 
-/// The file as the input of a process.
 pub(crate) fn open(path: impl AsRef<Path>) -> Stdio {
     let path = path.as_ref();
     let file = File::open(path);

@@ -20,9 +20,7 @@ pub use nook_protocol::scheduler::request::*;
 
 /// What decided that the label of an issue makes a task.
 pub(super) struct ByLabel {
-    /// The last task of the issue, if it had one.
     pub(super) last_task: Option<TaskId>,
-    /// The issues that block it.
     pub(super) blocked_by: Vec<Blocker>,
 }
 
@@ -37,15 +35,6 @@ impl Scheduler {
     /// Creates the task `new`, and returns it without waiting for it: Waiting if a task
     /// that it needs is not done, Preparing if nothing else holds it back, and Queued
     /// otherwise.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the prompt is blank and the agent works alone, if it is too long for an agent, if
-    /// Git is too old, once the scheduler is closed, if there is no such project, if the agent of a
-    /// conversation cannot run interactively or would not get the prompt, and as
-    /// [`config::load`](crate::records::config::load),
-    /// [`Config::agent`](crate::records::config::Config::agent), [`branch::parse`], and
-    /// [`EventStore::request_task`] do.
     pub async fn request(&self, new: NewTask) -> Result<Task, Error> {
         self.blocking(move |this| this.request_now(new, None)).await
     }

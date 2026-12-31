@@ -246,7 +246,6 @@ pub(crate) static JAVASCRIPT: Preset = Preset {
     parallel: |_| Parallel::Safe,
 };
 
-/// What installs the packages of a project and runs its scripts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Manager {
     Npm,
@@ -266,7 +265,6 @@ const LOCK_FILES: [(&str, Manager); 6] = [
     ("npm-shrinkwrap.json", Npm),
 ];
 
-/// What a script in the `package.json` can do for a gate.
 #[derive(Debug, PartialEq, Eq)]
 enum Script {
     Missing,

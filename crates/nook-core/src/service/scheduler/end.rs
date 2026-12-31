@@ -19,11 +19,6 @@ use crate::system::error::describe;
 impl Scheduler {
     /// Finds out what [`Scheduler::merge_pull_request`] would do for a task. Asks GitHub
     /// and changes nothing there.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project or task, if there is no pull request that Nook
-    /// merges now, if GitHub cannot be asked, and as the event store does.
     pub async fn plan_merge(&self, project: ProjectName, id: TaskId) -> Result<MergePlan, Error> {
         self.blocking(move |this| {
             this.ask_about(&project, id)?;
@@ -54,11 +49,6 @@ impl Scheduler {
     /// queue of its base branch, which needs none. The user has confirmed `target`.
     /// Returns the task, which is closed as merged as soon as GitHub says that it is, and
     /// nothing keeps its worktree.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`Scheduler::plan_merge`] does, if the task is being pushed, if something
-    /// else than `target` would be merged, and if GitHub refuses.
     pub async fn merge_pull_request(
         &self,
         project: ProjectName,
@@ -95,11 +85,6 @@ impl Scheduler {
     /// Closes the pull request `number` of a task on GitHub without a merge, after `reason`
     /// was written there as a comment. Returns the task, whose verdict, branch, and worktree
     /// stay.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the task has no open pull request or `number` is not that of the task, if
-    /// the task is being pushed, if GitHub refuses, and if GitHub cannot be asked.
     pub async fn close_pull_request(
         &self,
         project: ProjectName,
@@ -148,7 +133,6 @@ impl Scheduler {
         self.open_store(project)?.task(id)
     }
 
-    /// Whether GitHub said that the pull request `number` of the task is in `state`.
     fn has_ended_as(
         &self,
         project: &ProjectName,

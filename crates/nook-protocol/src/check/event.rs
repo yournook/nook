@@ -14,25 +14,19 @@ use crate::task::TaskId;
 /// The data of [`Event::CheckResult`](crate::event::Event::CheckResult). A check finished.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckResult {
-    /// The name of the check.
     pub name: String,
     /// What it means for the task if the check did not pass.
     pub on_fail: OnFail,
-    /// How the check ended.
     pub outcome: CheckOutcome,
-    /// The exit code, if the check exited on its own.
     pub exit_code: Option<i32>,
     /// How long the check ran, to the millisecond.
     #[serde(rename = "duration_ms", with = "millis")]
     pub duration: Duration,
-    /// The commit the check ran against.
     pub commit: String,
     /// The commit that the `nook.toml` of the repository was read from, or that
     /// has none.
     pub config_commit: String,
-    /// A hash of the environment the check ran with.
     pub env_hash: String,
-    /// How long the check was allowed to take.
     #[serde(rename = "timeout_ms", with = "millis")]
     pub timeout: Duration,
     /// The run in which the check ran, if this run took its result over instead
@@ -75,10 +69,8 @@ pub struct ChecksPlanned {
     pub checks: Vec<PlannedCheck>,
 }
 
-/// A check that a run is to have.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlannedCheck {
-    /// The name of the check.
     pub name: String,
     /// What it means for the task if the check does not pass. One with
     /// [`OnFail::Review`] does not run if an earlier one fails the task.
@@ -88,7 +80,6 @@ pub struct PlannedCheck {
 /// The data of [`Event::CheckStarted`](crate::event::Event::CheckStarted). A check is about to run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckStarted {
-    /// The name of the check.
     pub name: String,
     /// The position of the check among the checks of the task, from 1, in the
     /// order they run.
@@ -114,7 +105,6 @@ pub struct CheckWaiting {
     pub waits_for: WaitsFor,
 }
 
-/// What a check waits for before it starts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum WaitsFor {
@@ -140,7 +130,6 @@ impl fmt::Display for WaitsFor {
     }
 }
 
-/// A task that another one waits for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OtherTask {
     /// Its project, or `None` if it is the one of the task that waits.
@@ -176,15 +165,11 @@ impl fmt::Display for CheckWaiting {
     }
 }
 
-/// How a check ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckOutcome {
-    /// The check exited with code 0.
     Passed,
-    /// The check exited with another code or was killed by a signal.
     Failed,
-    /// The check ran longer than its timeout.
     TimedOut,
 }
 

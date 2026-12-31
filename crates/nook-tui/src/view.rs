@@ -35,7 +35,6 @@ use bottom::{bottom, foot_of, usage_below};
 use head::head;
 use list::list;
 
-/// Draws the screen, and notes where things are for the mouse.
 pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let area = frame.area();
     app.hits = Hits::default();

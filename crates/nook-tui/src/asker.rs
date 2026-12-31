@@ -24,7 +24,6 @@ use crate::lead_talk::AboutLead;
 use crate::machine::{MachineGroup, MachineId, ProjectKey};
 use crate::project_form::{Change, Changed};
 
-/// What the UI wants, and what it does with the answer.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Ask {
@@ -39,7 +38,6 @@ pub(crate) struct Ask {
 pub(crate) enum Want {
     /// What the daemon of this machine answers to this.
     Daemon(MachineId, Box<Request>),
-    /// The names of the agents of a project.
     Agents(ProjectKey),
     /// The Git repositories that can be added as projects. The one in the folder `first`
     /// is the first of them.
@@ -58,38 +56,44 @@ pub(crate) enum Want {
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Then {
-    /// The agents that the dialog offers.
-    Agents { form: u64 },
-    /// What the dialog would do once it is confirmed, or what is missing for it.
-    Plan { form: u64 },
-    /// The issues that the dialog lists.
-    Issues { form: u64 },
-    /// The repositories that the dialog lists.
-    Repositories { form: u64 },
-    /// What became of what the dialog had the daemon do for `purpose`.
+    Agents {
+        form: u64,
+    },
+    Plan {
+        form: u64,
+    },
+    Issues {
+        form: u64,
+    },
+    Repositories {
+        form: u64,
+    },
     Done {
         form: u64,
         project: ProjectKey,
         purpose: Purpose,
     },
-    /// What became of the projects that the dialog changed.
-    Project { form: u64, change: Change },
-    /// Whether a conversation about `task` has begun.
-    Started { project: ProjectKey, task: TaskId },
-    /// Whether the session of a conversation ends.
-    Finished { talk: u64 },
-    /// What the agent of a conversation has changed.
-    Changes { talk: u64 },
-    /// Something about the lead of a project.
+    Project {
+        form: u64,
+        change: Change,
+    },
+    Started {
+        project: ProjectKey,
+        task: TaskId,
+    },
+    Finished {
+        talk: u64,
+    },
+    Changes {
+        talk: u64,
+    },
     Lead(AboutLead),
-    /// Something about the sync with the issues of GitHub.
     Sync(AboutSync),
     /// Nothing but what went wrong, which is said at the bottom.
     Tried,
 }
 
 impl Ask {
-    /// Asks the daemon of `machine`.
     pub(crate) fn daemon(machine: MachineId, request: Request, then: Then) -> Self {
         Self {
             want: Want::Daemon(machine, Box::new(request)),
@@ -103,19 +107,14 @@ impl Ask {
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Work {
-    /// Register the repository that has this folder on the machine.
     Add(MachineId, PathBuf, File),
     /// Change the name that is shown for a project, the group that it is in, or both in one
     /// step.
     Arrange(ProjectKey, Option<DisplayName>, Option<ToGroup>),
     RenameGroup(MachineGroup, GroupName),
-    /// Remove a group, and none of its projects.
     RemoveGroup(MachineGroup),
-    /// Make nook forget a project, if the daemon allows it.
     Remove(ProjectKey),
-    /// Keep everything from starting in a project, for the reason that the user wrote.
     Stop(ProjectKey, String),
-    /// Start a stopped project again.
     Start(ProjectKey),
 }
 
@@ -134,17 +133,13 @@ pub(crate) enum File {
 /// A `nook.toml` that the user can have.
 #[derive(Debug)]
 pub(crate) struct Offer {
-    /// The folder of the repository that is to be added.
     pub(crate) folder: PathBuf,
-    /// Where the file will be.
     pub(crate) path: PathBuf,
-    /// The kinds of project that it is for.
     pub(crate) presets: Vec<&'static Preset>,
     pub(crate) draft: Draft,
 }
 
 impl Work {
-    /// The dialog that this belongs to.
     pub(crate) fn change(&self) -> Change {
         match self {
             Self::Add(machine, ..) => Change::Add(*machine),
@@ -162,19 +157,15 @@ impl Work {
 #[derive(Debug)]
 pub(crate) struct Answer {
     pub(crate) then: Then,
-    /// What there is now, or why there is nothing.
     pub(crate) got: Result<Got, String>,
 }
 
 #[derive(Debug)]
 pub(crate) enum Got {
     Response(Response),
-    /// The first one is the default.
     Agents(Vec<String>),
     Repositories(Vec<PathBuf>),
-    /// The projects as the registry has them afterwards.
     Projects(Changed),
-    /// What the user decides before a repository is added.
     Offer(Offer),
     Nothing,
 }
@@ -189,7 +180,6 @@ impl Got {
         )
     }
 
-    /// Why this is not what was asked for.
     pub(crate) fn unexpected(self) -> String {
         match self {
             Self::Response(response) => unexpected(response).to_string(),
@@ -237,7 +227,6 @@ pub(crate) fn serve(accesses: &Accesses, asks: &Receiver<Ask>, updates: &Sender<
     }
 }
 
-/// Why something failed, with what caused it.
 #[expect(clippy::needless_pass_by_value, reason = "it is used with map_err")]
 fn said(error: anyhow::Error) -> String {
     format!("{error:#}")

@@ -84,17 +84,12 @@ pub(crate) fn is_left_to_nook(task: &Task, history: &History) -> bool {
         }
 }
 
-/// The task to push and what that needs.
 #[derive(Debug)]
 pub(crate) struct Push<'a> {
     pub(crate) id: TaskId,
-    /// Any path inside the repository.
     pub(crate) repo: &'a Path,
-    /// The lock file of the project.
     pub(crate) lock: &'a Path,
-    /// The base branch of the project.
     pub(crate) base: &'a str,
-    /// The environment of the login shell.
     pub(crate) environment: &'a Environment,
 }
 
@@ -279,7 +274,6 @@ impl Push<'_> {
             .map_or_else(|error| error, |_| already)
     }
 
-    /// The task, where it would be pushed, and what GitHub has of its branch.
     fn look(&self, store: &EventStore) -> Result<(Task, Target, Option<Found>), Error> {
         let (task, commit) = {
             let _lock = ProjectLock::acquire(self.lock)?;
@@ -537,7 +531,6 @@ fn earlier_runs(details: &TaskDetails) -> String {
     format!("- runs: {runs}, with a prompt that nook wrote to fix something in {fixes}\n")
 }
 
-/// A part of what was asked, as it is in the text of a pull request.
 struct Prompt {
     /// The name of the closed block that the text is in, or `None` if it is at the top of
     /// the pull request.
@@ -654,7 +647,6 @@ fn is_as_before(now: &Task, before: &Task) -> bool {
         && now.pull_request_status == before.pull_request_status
 }
 
-/// A pull request as GitHub tells it.
 #[derive(Debug, Deserialize)]
 struct Opened {
     number: u64,
@@ -663,7 +655,6 @@ struct Opened {
 }
 
 impl Opened {
-    /// What is recorded of it once it has `commit`.
     fn with(self, commit: String) -> PullRequest {
         PullRequest {
             number: self.number,
@@ -674,7 +665,6 @@ impl Opened {
     }
 }
 
-/// The pull request that a branch has already.
 #[derive(Debug)]
 enum Found {
     Open(Opened),
@@ -685,7 +675,6 @@ enum Found {
     Closed(u64),
 }
 
-/// One of the pull requests of a branch, as GitHub lists them.
 #[derive(Debug, Deserialize)]
 struct Listed {
     #[serde(flatten)]
@@ -706,13 +695,11 @@ enum ListedState {
     Closed,
 }
 
-/// The last commit of a pull request.
 #[derive(Debug, Deserialize)]
 struct Head {
     sha: String,
 }
 
-/// The branch that a pull request is for.
 #[derive(Debug, Deserialize)]
 struct Base {
     #[serde(rename = "ref")]

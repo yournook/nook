@@ -11,35 +11,17 @@ use crate::requests::asked_now;
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Fault {
     /// A gate that fails the task did not pass.
-    GateNotPassed {
-        /// The name of the gate.
-        name: String,
-    },
+    GateNotPassed { name: String },
     /// Newer changes of the tasks that this one needs conflict with its own.
-    EarlierConflict {
-        /// The earlier tasks, such as `task 1 and task 2`.
-        tasks: String,
-    },
+    EarlierConflict { tasks: String },
     /// The base branch conflicts with the commit of the task, as Nook found before the gates.
-    BaseConflict {
-        /// The base branch.
-        base: String,
-    },
+    BaseConflict { base: String },
     /// The pull request conflicts with its base branch.
-    Conflict {
-        /// The base branch.
-        base: String,
-    },
+    Conflict { base: String },
     /// The review of the pull request requests changes.
-    ChangesRequested {
-        /// The people who request them.
-        by: Vec<String>,
-    },
+    ChangesRequested { by: Vec<String> },
     /// A check of the pull request failed.
-    CheckFailed {
-        /// The name of the check.
-        name: String,
-    },
+    CheckFailed { name: String },
     /// The pull request was closed without a merge.
     Closed,
 }
@@ -64,7 +46,6 @@ impl fmt::Display for Fault {
 /// A fault with what the user sees about it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FaultReport {
-    /// What is wrong.
     #[serde(flatten)]
     pub fault: Fault,
     /// A few lines about it, such as those of the log that report a failure. They can be
@@ -76,7 +57,6 @@ pub struct FaultReport {
 /// [`Request::PlanFix`](crate::protocol::Request::PlanFix).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixPlan {
-    /// What is wrong. One fix is for all of it.
     pub faults: Vec<FaultReport>,
     /// The pull request that something is wrong with, if it is not only a gate.
     pub pull_request: Option<u64>,
@@ -94,7 +74,6 @@ pub struct FixPlan {
 }
 
 impl FixPlan {
-    /// What is wrong, without the lines about it.
     #[must_use]
     pub fn faults(&self) -> Vec<Fault> {
         let faults = self.faults.iter();

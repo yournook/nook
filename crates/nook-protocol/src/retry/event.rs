@@ -14,7 +14,6 @@ pub struct Retry {
     /// interactive task can be started without a prompt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
-    /// The name of the agent of this run.
     pub agent: String,
     /// Whether the user talks to the agent in this run. Never if Nook lets a task that has
     /// ended run again by itself, as nobody may be there.

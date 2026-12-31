@@ -21,10 +21,6 @@ pub struct TestRepo {
 
 impl TestRepo {
     /// Creates `dir` if needed and makes it what `git init -b main` does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the directory or the repository cannot be created.
     #[must_use]
     #[track_caller]
     pub fn init(dir: impl Into<PathBuf>) -> Self {
@@ -49,17 +45,11 @@ impl TestRepo {
         Self { path: dir.into() }
     }
 
-    /// The working directory of the repository.
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    /// Runs isolated git in the repository and returns its trimmed output.
-    ///
-    /// # Panics
-    ///
-    /// Panics with git's standard error if git fails.
     #[track_caller]
     pub fn git(&self, args: &[&str]) -> String {
         match args {
@@ -84,10 +74,6 @@ impl TestRepo {
     }
 
     /// Writes `contents` to `rel_path`, creating parent directories.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     #[track_caller]
     pub fn write(&self, rel_path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> &Self {
         let path = self.path.join(rel_path);
@@ -98,11 +84,6 @@ impl TestRepo {
         self
     }
 
-    /// Deletes the file at `rel_path`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be removed.
     #[track_caller]
     pub fn delete(&self, rel_path: impl AsRef<Path>) -> &Self {
         std::fs::remove_file(self.path.join(rel_path)).expect("file should be removed");
@@ -117,10 +98,6 @@ impl TestRepo {
 
     /// Stages every change, commits it with `message`, and returns the hash of
     /// the new commit.
-    ///
-    /// # Panics
-    ///
-    /// Panics if there is nothing to commit.
     #[track_caller]
     pub fn commit(&self, message: &str) -> String {
         self.step(&["commit", message], || {
@@ -130,14 +107,12 @@ impl TestRepo {
         self.head()
     }
 
-    /// Creates a branch at the current commit without switching to it.
     #[track_caller]
     pub fn branch(&self, name: &str) -> &Self {
         self.git(&["branch", name]);
         self
     }
 
-    /// The hash of the current commit.
     #[track_caller]
     pub fn head(&self) -> String {
         let read = |name: &str| fs::read_to_string(self.path.join(".git").join(name)).ok();

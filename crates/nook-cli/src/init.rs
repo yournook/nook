@@ -110,7 +110,6 @@ pub fn init(args: InitArgs) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Says which project the repository is now.
 fn say_registered(registration: &Registration) {
     let (Registration::Added(project)
     | Registration::Restored(project)
@@ -130,13 +129,11 @@ fn say_registered(registration: &Registration) {
     }
 }
 
-/// The line that says which kinds of project a file is for.
 fn kinds(presets: &[&Preset]) -> String {
     let titles: Vec<_> = presets.iter().map(|preset| preset.title).collect();
     format!("kind of project: {}\n", titles.join(" and "))
 }
 
-/// The line that says which files each worktree gets a copy of, or nothing if there are none.
 fn copies(draft: &Draft) -> String {
     let copies = draft.copies();
     copies.map_or_else(String::new, |copies| copies + "\n")
@@ -154,7 +151,6 @@ fn without_asking(proposal: &Proposal, presets: &[&'static Preset], agent: Kind)
 enum Answer {
     Create,
     Decline,
-    /// Show the file for these kinds instead.
     Other(Vec<&'static Preset>),
 }
 
@@ -178,7 +174,6 @@ fn ask(proposal: &Proposal, agent: Kind) -> io::Result<Option<Draft>> {
     }
 }
 
-/// Asks until there is an answer that Nook understands.
 fn read_answer(path: &str) -> io::Result<Answer> {
     loop {
         print!("Create {path}? [Y/n, or other kinds: {}] ", Preset::names());

@@ -27,7 +27,6 @@ pub struct ListedProject {
     pub label: String,
 }
 
-/// The registered projects.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProjectList {
     /// In the order in which they were added.
@@ -79,14 +78,12 @@ pub enum Place {
 /// The `nook.toml` that a repository without one can get.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProposedFile {
-    /// Where it will be.
     pub path: PathBuf,
     /// The names of the kinds of project that it is for.
     pub presets: Vec<String>,
     pub draft: Draft,
 }
 
-/// What adding a repository did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AddedProject {
     pub project: ProjectName,
@@ -102,11 +99,8 @@ pub struct AddedProject {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HowAdded {
-    /// It was not known.
     New,
-    /// It was removed before, and now has its tasks again.
     Again,
-    /// It was registered already.
     Already,
 }
 

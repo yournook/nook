@@ -19,23 +19,16 @@ use unicode_segmentation::UnicodeSegmentation;
 /// What a tab looks like in a field.
 const TAB: &str = "    ";
 
-/// How much text a field takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    /// One line. A line break in pasted text becomes a space.
     Line,
-    /// Any number of lines.
     Lines,
 }
 
-/// What a key means for the one who opened the field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Typed {
-    /// The user goes on typing.
     Editing,
-    /// The text is complete.
     Send,
-    /// The user does not want the field.
     Close,
 }
 
@@ -56,12 +49,10 @@ pub(crate) struct Field {
 }
 
 impl Field {
-    /// An empty field for one line.
     pub(crate) fn line() -> Self {
         Self::new(Kind::Line)
     }
 
-    /// An empty field for several lines.
     pub(crate) fn lines() -> Self {
         Self::new(Kind::Lines)
     }
@@ -80,7 +71,6 @@ impl Field {
         &self.text
     }
 
-    /// The same with `text` in it, and the cursor after that.
     pub(crate) fn with(mut self, text: &str) -> Self {
         self.insert(text);
         self
@@ -207,7 +197,6 @@ impl Field {
             .unwrap_or(0)
     }
 
-    /// The end of the word after `from`.
     fn word_after(&self, from: usize) -> usize {
         let end = self.text[from..]
             .split_word_bound_indices()

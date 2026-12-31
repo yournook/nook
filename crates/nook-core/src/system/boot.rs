@@ -2,11 +2,7 @@
 
 use std::io;
 
-/// The ID of the current boot of the machine, which changes on every reboot.
-///
-/// # Errors
-///
-/// Returns an error if the OS does not tell.
+/// Changes on every reboot.
 pub fn boot_id() -> io::Result<String> {
     #[cfg(target_os = "linux")]
     let id = std::fs::read_to_string("/proc/sys/kernel/random/boot_id")?;

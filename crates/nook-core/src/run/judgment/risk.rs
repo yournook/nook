@@ -9,9 +9,9 @@ use crate::records::config::{RiskLevel, RiskRule};
 
 pub(crate) mod event;
 
-/// Judges the risk of `changes` by `rules`, and by `scope` if it is not empty: a
-/// file that none of its patterns matches has a high risk. The levels are not
-/// added up, so a rule can always be named as the reason.
+/// Judges the risk of `changes` by `rules`, and by `scope` if it is not empty: a file that none of
+/// its patterns matches has a high risk. The levels are not added up, so a rule can always be named
+/// as the reason.
 #[must_use]
 pub fn risk(changes: &DiffSummary, rules: &[RiskRule], scope: &[PathPattern]) -> Risk {
     let mut rules: Vec<MatchedRiskRule> = rules
@@ -37,8 +37,7 @@ pub fn risk(changes: &DiffSummary, rules: &[RiskRule], scope: &[PathPattern]) ->
     }
 }
 
-/// The rule with `level` and `reason` and the files in `changes` whose path
-/// `is_risky` is true for, or `None` if there is no such file.
+/// `None` if `is_risky` is true for no file in `changes`.
 fn matched(
     changes: &DiffSummary,
     level: RiskLevel,

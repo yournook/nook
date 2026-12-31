@@ -41,10 +41,6 @@ impl EventStore {
     ///
     /// Another run would hide what the agent did to the Git settings. If it cannot be read how the
     /// agent ended, the settings cannot be compared either, and whoever does that lets nothing go on.
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`EventStore::events`] does.
     pub(crate) fn end_of_start(
         &self,
         id: TaskId,

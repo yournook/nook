@@ -26,7 +26,6 @@ pub(super) fn beside_the_task(details: &TaskDetails) -> Vec<Section> {
     .collect()
 }
 
-/// The item of what a step left running.
 fn left_running(details: &TaskDetails, left: &LeftRunning) -> Item {
     let name = step_name(&left.name, left.run);
     let log = details.logs.iter().find(|log| log.step == left.step);
@@ -60,7 +59,6 @@ fn left_running(details: &TaskDetails, left: &LeftRunning) -> Item {
     }
 }
 
-/// The item of a branch that only moved forward to what the remote has.
 fn pulled(change: &RefChange) -> Item {
     let moved = one_line(&change.to_string());
     let name = change.name.strip_prefix("refs/heads/");

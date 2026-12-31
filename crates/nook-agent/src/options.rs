@@ -1,6 +1,5 @@
 //! The options with a value in the arguments of an agent.
 
-/// An option that has a value.
 pub(crate) struct WithValue {
     /// Its value can follow it in the same word, as in `-cvalue`.
     pub(crate) short: Option<&'static str>,
@@ -44,7 +43,6 @@ pub(crate) fn take(args: &mut Vec<String>, option: &WithValue) -> Result<Vec<Str
     Ok(values)
 }
 
-/// The value in `arg`, if it is `option` with its value in one word.
 fn joined<'a>(arg: &'a str, option: &WithValue) -> Option<&'a str> {
     let long = arg.strip_prefix(option.long);
     long.and_then(|rest| rest.strip_prefix('=')).or_else(|| {

@@ -1,10 +1,10 @@
 //! What a retry of a task starts from: the runs that it already had.
 //!
-//! A retry runs the agent again in the worktree of the task, on top of what is
-//! there: the commits of earlier runs, and the changes that an agent or a person
-//! left. The worktree is prepared again only if no run has finished preparing it.
-//! A task that was dropped has only its branch, so it gets a new worktree from that.
-//! The first run of a task is read in the same way, and finds nothing.
+//! A retry runs the agent again in the worktree of the task, on top of what is there: the commits
+//! of earlier runs, and the changes that an agent or a person left. The worktree is prepared again
+//! only if no run has finished preparing it. A task that was dropped has only its branch, so it
+//! gets a new worktree from that. The first run of a task is read in the same way, and finds
+//! nothing.
 
 use std::path::{Path, PathBuf};
 
@@ -22,12 +22,9 @@ pub use nook_protocol::retry::*;
 pub(crate) mod opening;
 pub(crate) mod output;
 
-/// What a run starts from in the repository.
 #[derive(Debug)]
 pub(crate) enum Found {
-    /// It is not recorded that a run has created a branch and a worktree.
     Nothing,
-    /// The worktree that an earlier run left.
     Worktree {
         /// The commit that the branch started at.
         base_commit: String,
@@ -54,7 +51,6 @@ pub(crate) enum Opened {
 }
 
 impl History {
-    /// Whether the worktree can be used as it is.
     pub(crate) fn is_ready(&self) -> bool {
         self.readiness == Readiness::Ready
     }
@@ -65,9 +61,9 @@ impl History {
         self.base_commit.is_some() && self.readiness != Readiness::Removed
     }
 
-    /// `loaded` with the settings that say what is in the worktree: those that it
-    /// was prepared with, or else those of `loaded` with the files and links that
-    /// an unfinished preparation left. Those must not be committed either.
+    /// `loaded` with the settings that say what is in the worktree: those that it was prepared
+    /// with, or else those of `loaded` with the files and links that an unfinished preparation
+    /// left. Those must not be committed either.
     pub(crate) fn settings(&self, loaded: &LoadedConfig) -> LoadedConfig {
         let mut loaded = loaded.clone();
         let current = &mut loaded.config.worktree;
@@ -81,17 +77,12 @@ impl History {
         loaded
     }
 
-    /// Finds what a run that is over left: the worktree, or only the branch if the
-    /// task was dropped since.
+    /// Finds what a run that is over left: the worktree, or only the branch if the task was dropped
+    /// since.
     ///
     /// `repo` is any path inside the repository, and `index` as for [`TaskGit::open`]. The caller
     /// holds the [`ProjectLock`](crate::system::lock::ProjectLock). A worktree that is not recorded
     /// is not found, see [`unrecorded`](crate::run::start::unrecorded).
-    ///
-    /// # Errors
-    ///
-    /// Fails as [`TaskGit::reopen`] does, among other things if the worktree is gone, if
-    /// another branch or none is checked out, and if the task branch is gone.
     pub(crate) fn find_worktree(
         &self,
         repo: &Path,
@@ -135,12 +126,8 @@ impl History {
     }
 }
 
-/// Fails unless the agent of `task` may run again: the task failed, ended in an
-/// error, or was dropped.
-///
-/// # Errors
-///
-/// Fails if the task is in another state.
+/// Fails unless the agent of `task` may run again: the task failed, ended in an error, or was
+/// dropped.
 pub(crate) fn ensure_retryable(task: &Task) -> Result<(), Error> {
     match task.state {
         TaskState::Failed | TaskState::Error | TaskState::Dropped => Ok(()),

@@ -23,7 +23,6 @@ mod syntax;
 pub use forbid::{CommandPattern, Decision, DefaultRule, Refusal, Rule, Rules};
 pub use refs::may_change_refs;
 
-/// Something that a command line does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Part {
     /// It runs a command. The first word is the program, and is always known. Variables
@@ -43,7 +42,6 @@ pub enum Part {
     Code(Word),
 }
 
-/// A word of a command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Word {
     /// The word as the program gets it, without its quotes.
@@ -53,7 +51,6 @@ pub enum Word {
     Unknown(String),
 }
 
-/// Why something cannot be known before it runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
     /// The name of the program is put together when it runs, as in `$X push`.
@@ -79,7 +76,6 @@ pub enum Reason {
 /// stack, and the time for a line such as `sudo sudo sudo …`.
 const LEVELS: usize = 32;
 
-/// Everything that the command line runs, or may run.
 #[must_use]
 pub fn take_apart(line: &str) -> Vec<Part> {
     let mut parts = Vec::new();

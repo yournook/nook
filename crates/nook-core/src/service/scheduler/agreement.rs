@@ -14,11 +14,6 @@ use crate::repository::project::{ProjectName, Registry};
 impl Scheduler {
     /// Reads the open issue `number` of the repository on GitHub that the project pushes to,
     /// with whether a person has to agree to its text.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, if it has no repository on GitHub, if that has no
-    /// such open issue, and if GitHub cannot be asked.
     pub async fn plan_agreement(
         &self,
         project: ProjectName,
@@ -59,10 +54,6 @@ impl Scheduler {
     /// Records that a person has read `issue` and agrees that an agent gets its text. This
     /// takes the place of what they agreed to before about the issue. If the project follows
     /// the label, GitHub is asked at once.
-    ///
-    /// # Errors
-    ///
-    /// Fails if there is no such project, and if the event store fails.
     pub async fn agree_to_issue(&self, project: ProjectName, issue: Issue) -> Result<(), Error> {
         self.blocking(move |this| {
             Registry::load(&this.0.nook)?.find_by_name(&project)?;

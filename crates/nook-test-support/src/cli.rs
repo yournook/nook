@@ -31,11 +31,6 @@ pub enum Cli {
 }
 
 impl Cli {
-    /// What Nook knows about it.
-    ///
-    /// # Panics
-    ///
-    /// Panics if Nook does not know it.
     #[must_use]
     pub fn kind(self) -> Kind {
         let name = match self {
@@ -46,7 +41,6 @@ impl Cli {
         name.parse().expect("nook knows the kind")
     }
 
-    /// The call that writes the file `path`.
     #[must_use]
     pub fn write(self, path: &str) -> (&'static str, Value) {
         match self {
@@ -71,10 +65,6 @@ pub struct FakeCli {
 
 impl FakeCli {
     /// Writes the script into `dir`, which is created.
-    ///
-    /// # Panics
-    ///
-    /// Panics if that fails.
     #[must_use]
     pub fn write_to(dir: &Path, cli: Cli) -> Self {
         fs::create_dir_all(dir).expect("the directory should be created");
@@ -101,17 +91,12 @@ impl FakeCli {
         fake
     }
 
-    /// The executable.
     #[must_use]
     pub fn path(&self) -> PathBuf {
         self.dir.join("agent.sh")
     }
 
     /// Makes the next run call these tools with these inputs, and forgets the last one.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn will_call(&self, calls: &[(&str, Value)]) {
         let _ = fs::remove_file(self.dir.join("results.json"));
         let calls = serde_json::to_string(calls).expect("the calls are JSON");
@@ -120,20 +105,12 @@ impl FakeCli {
 
     /// Makes `said` the last message of every later run, as JSON if the agent is to print that.
     /// Only [`Cli::Codex`] can do so.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn will_say(&self, said: &str) {
         fs::write(self.dir.join("says"), said).expect("the file should be written");
     }
 
     /// Makes every later run print `said` and exit with code 1 after its calls, with
     /// `transcript` in the file of its conversation.
-    ///
-    /// # Panics
-    ///
-    /// Panics if a file cannot be written.
     pub fn will_fail(&self, said: &str, transcript: &str) {
         let files = [("transcript.jsonl", transcript), ("failure", said)];
         for (name, text) in files {
@@ -142,77 +119,45 @@ impl FakeCli {
     }
 
     /// Makes later runs end well again, after [`FakeCli::will_fail`].
-    ///
-    /// # Panics
-    ///
-    /// Panics if no run was to fail.
     pub fn will_succeed(&self) {
         fs::remove_file(self.dir.join("failure")).expect("a run was to fail");
     }
 
     /// Makes every later run that is to go on in a conversation say that there is none, although
     /// its record is there. [`Cli::OpenCode`] cannot go on in one.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn will_forget(&self) {
         fs::write(self.dir.join("forgets"), "").expect("the file should be written");
     }
 
     /// Makes later runs find their conversations again, after [`FakeCli::will_forget`].
-    ///
-    /// # Panics
-    ///
-    /// Panics if no run was to forget.
     pub fn will_remember(&self) {
         fs::remove_file(self.dir.join("forgets")).expect("a run was to forget");
     }
 
     /// Makes only the next run exit with code 1 before it runs a hook or writes anything into the
     /// file of its conversation. [`Cli::OpenCode`] cannot do so.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn will_refuse(&self) {
         self.will_refuse_after("");
     }
 
     /// Like [`FakeCli::will_refuse`], after it has run the shell `command`, which no hook tells.
     /// Only [`Cli::Codex`] does so.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn will_refuse_after(&self, command: &str) {
         fs::write(self.dir.join("refuses"), command).expect("the file should be written");
     }
 
     /// Makes it refuse every hook of a plugin for the environment of commands. Only
     /// [`Cli::OpenCode`] has one.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn will_take_no_shell_hook(&self) {
         fs::write(self.dir.join("has-no-shell-hook"), "").expect("the file should be written");
     }
 
     /// Makes it print `version` when it is asked for that. Only [`Cli::OpenCode`] does so.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn will_be_version(&self, version: &str) {
         fs::write(self.dir.join("version"), version).expect("the file should be written");
     }
 
     /// Makes every later sign-out fail. Only [`Cli::ClaudeCode`] can sign out.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn will_not_sign_out(&self) {
         fs::write(self.dir.join("cannot-sign-out"), "").expect("the file should be written");
     }
@@ -243,10 +188,6 @@ impl FakeCli {
 
     /// Everything that was said to the agent in the conversation of its last run, also in
     /// earlier runs. [`Cli::OpenCode`] does not remember it.
-    ///
-    /// # Panics
-    ///
-    /// Panics if no run has got so far.
     #[must_use]
     pub fn remembered(&self) -> Vec<String> {
         let said = fs::read(self.dir.join("remembered.json")).expect("the agent has run");
@@ -255,14 +196,6 @@ impl FakeCli {
 
     /// Each call of the last run, with what the agent was told if a hook blocked it. An error
     /// if no run has got to its end since [`FakeCli::will_call`].
-    ///
-    /// # Errors
-    ///
-    /// Fails if the file cannot be read.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file is not what the script writes.
     pub fn results(&self) -> std::io::Result<Vec<(String, Option<String>)>> {
         let results = fs::read(self.dir.join("results.json"))?;
         Ok(serde_json::from_slice(&results).expect("the results are JSON"))
@@ -273,10 +206,6 @@ impl FakeCli {
     /// If `runs_hooks` is false, the agent runs no hook at all, neither this one nor another.
     ///
     /// The hooks of `nook` run only if the user trusts them, where the agent asks for that.
-    ///
-    /// # Panics
-    ///
-    /// Panics if a file cannot be written.
     pub fn configure(
         &self,
         home: &Path,

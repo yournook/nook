@@ -71,7 +71,6 @@ fn is_assertion(line: &str) -> bool {
     is_comparison(line) || call(line).starts_with("Fail(")
 }
 
-/// What puts `letter` before the name of the function.
 fn mark(letter: char) -> impl Fn(&str) -> String {
     move |line| {
         let call = call(line);
@@ -82,7 +81,6 @@ fn mark(letter: char) -> impl Fn(&str) -> String {
     }
 }
 
-/// Takes away what a value is compared with.
 fn without_matcher(line: &str) -> String {
     let mut methods = [").To(", ").NotTo(", ").Should("].iter();
     let at = methods.find_map(|method| line.find(method));

@@ -22,7 +22,6 @@ pub struct Room {
     pub is_narrow: bool,
 }
 
-/// One line of the text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Line {
     /// Which entry it belongs to, or comes before, counting from the very first one, also if that
@@ -35,18 +34,14 @@ pub struct Line {
     pub text: String,
 }
 
-/// What a line is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {
     /// A day, or a word about the whole history.
     Heading,
-    /// The entry with this sign.
     Entry(char),
-    /// What the agent was told.
     Told,
 }
 
-/// The `history` of the task `id`.
 #[must_use]
 pub fn of_task(id: TaskId, history: &Timeline, now: Now<'_>, room: Room) -> Vec<Line> {
     let left_out = history.left_out;

@@ -45,7 +45,6 @@ pub(super) fn added_for(asked: &[AskedPart], run: &AgentReport) -> Vec<Line> {
     lines
 }
 
-/// One row for each part, in the order in which it was added, if there is more than one.
 pub(super) fn in_order(asked: &[AskedPart]) -> Vec<Line> {
     if asked.len() < 2 {
         return Vec::new();

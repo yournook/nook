@@ -307,7 +307,6 @@ pub enum TaskCommand {
     },
 }
 
-/// Has `daemon` carry out `command` on the project of the current directory.
 pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
     if matches!(command, TaskCommand::Attach { .. }) {
         session::ensure_terminal()?;
@@ -443,7 +442,6 @@ fn stuck_after(here: &mut Here, id: TaskId) -> anyhow::Result<String> {
     ))
 }
 
-/// Records the decision `verdict` about the task `id`.
 fn decide(here: &mut Here, id: TaskId, verdict: Verdict) -> anyhow::Result<()> {
     let request = Request::DecideTask {
         project: here.name(),
@@ -504,7 +502,6 @@ fn message(here: &mut Here, id: TaskId, run: Option<u32>) -> anyhow::Result<()> 
     terminal::print(&(lines(&message.text) + "\n"))
 }
 
-/// Prints the diff of the task `id`, or with `stat` its changed files.
 fn diff(here: &mut Here, id: TaskId, stat: bool) -> anyhow::Result<()> {
     let details = here.recorded(id)?;
     let Some(summary) = details.diff else {
@@ -574,7 +571,6 @@ fn gate_limit(text: &str) -> Result<GateLimit, String> {
     })
 }
 
-/// Brings what the earlier tasks have now into the task `id`, without waiting for its checks.
 fn update(here: &mut Here, id: TaskId) -> anyhow::Result<()> {
     here.connection.request_task(&Request::UpdateTask {
         project: here.name(),

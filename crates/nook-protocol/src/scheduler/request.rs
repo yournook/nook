@@ -15,7 +15,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", try_from = "WorkFields")]
 pub enum Work {
-    /// To do what the user wrote on its own.
     Prompt(String),
     /// To talk to the user on a terminal, which [`Request::Attach`] gives access to,
     /// perhaps about what the user wrote first.
@@ -56,7 +55,6 @@ impl TryFrom<WorkFields> for Work {
 /// What a client asks for when it creates a task, with [`Request::Run`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewTask {
-    /// The project to run the task in.
     pub project: ProjectName,
     /// The name of the branch to create. If it is missing, the branch is named after
     /// the title of the issue, or after the ID of the task if there is no issue, with a
@@ -74,7 +72,6 @@ pub struct NewTask {
     pub scope: Vec<PathPattern>,
     #[serde(flatten)]
     pub work: Work,
-    /// The issue that the user started the task from, as they read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue: Option<Issue>,
     /// The title of the pull request and the commits, or the first line of the prompt if
@@ -85,13 +82,11 @@ pub struct NewTask {
     /// this one starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
-    /// How much the user wants it to start before others.
     #[serde(default, skip_serializing_if = "Priority::is_normal")]
     pub priority: Priority,
 }
 
 impl NewTask {
-    /// A task of `project` for `work`, with nothing else given.
     #[must_use]
     pub fn new(project: ProjectName, work: Work) -> Self {
         Self {

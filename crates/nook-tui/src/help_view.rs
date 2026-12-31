@@ -15,7 +15,6 @@ use crate::ui::{Area, Does, Ui};
 /// How large the help is on a screen with room for it. With long keys it can be higher.
 const SIZE: (u16, u16) = (100, 22);
 
-/// How wide the list of the topics is, with the border at its left.
 const LIST_WIDTH: u16 = 25;
 
 /// The columns of the help that are not for its text: the list, the border at the right, and what
@@ -26,14 +25,12 @@ const BESIDE_TEXT: u16 = LIST_WIDTH + 4;
 /// the three empty ones.
 const AROUND_TEXT: usize = 6;
 
-/// Where the text of a row begins, after its term.
 const TEXT_AT: u16 = 12;
 
 /// The rows on the screen that the help leaves free: the first one, the one for a
 /// message, and the last one.
 const FREE_ROWS: u16 = 3;
 
-/// Draws the help in the middle of `screen`, if it is open.
 pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     let Some(topic) = app.help else {
         return;
@@ -99,7 +96,6 @@ fn in_two(url: &str, room: usize) -> Vec<&str> {
     vec![first, rest]
 }
 
-/// The topics, with the one that is shown marked.
 fn topics(ui: &mut Ui<'_>, area: Rect, shown: Topic) {
     for (topic, row) in Topic::ALL.into_iter().zip(area.rows()) {
         ui.row_ground(row, topic == shown);

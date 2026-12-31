@@ -18,7 +18,6 @@ use ratatui::style::{Modifier, Style};
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Look {
     pub(crate) theme: Theme,
-    /// Where the pointer of the mouse is, if something there can be clicked.
     pub(crate) pointer: Option<Position>,
     /// One for the whole drawing, so that all marks turn together.
     pub(crate) motion: Motion,
@@ -36,13 +35,9 @@ impl Look {
 #[derive(Debug, Clone)]
 pub(crate) struct Button {
     press: Press,
-    /// How the key is called. Empty if it has none.
     label: Cow<'static, str>,
-    /// What it does.
     name: Cow<'static, str>,
-    /// The color that fills it, if it is a main button.
     fill: Option<Hue>,
-    /// The color of its name, if it is not filled and has one.
     hue: Option<Hue>,
     /// Whether its key only says why it cannot be done now. Its name says so too.
     is_dim: bool,
@@ -81,7 +76,6 @@ impl Button {
         &self.name
     }
 
-    /// The same, for something that cannot be done now.
     pub(crate) fn dimmed(self) -> Self {
         Self {
             is_dim: true,
@@ -89,7 +83,6 @@ impl Button {
         }
     }
 
-    /// The same, filled with a color.
     pub(crate) fn filled(self, hue: Hue) -> Self {
         Self {
             fill: Some(hue),
@@ -97,7 +90,6 @@ impl Button {
         }
     }
 
-    /// The same, with a name in a color.
     pub(crate) fn named(self, hue: Hue) -> Self {
         Self {
             hue: Some(hue),
@@ -105,7 +97,6 @@ impl Button {
         }
     }
 
-    /// Where its name begins, from its label on.
     pub(crate) fn name_at(&self) -> u16 {
         match columns(&self.label) {
             0 => 0,
@@ -113,7 +104,6 @@ impl Button {
         }
     }
 
-    /// The colors of its ground, its key, and its name.
     pub(crate) fn styles(&self, theme: Theme, is_under_the_pointer: bool) -> [Style; 3] {
         let (ground, hover) = (theme.ground(Hue::Surface), theme.ground(Hue::Hover));
         let (key, text) = (theme.bold(Hue::Yellow), theme.fg(Hue::Text));
@@ -133,7 +123,6 @@ impl Button {
     }
 }
 
-/// A letter that is pressed with ctrl.
 pub(crate) fn control(letter: char) -> KeyEvent {
     KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL)
 }

@@ -14,7 +14,6 @@ use crate::motion::Mark;
 use crate::reader::Source;
 use crate::theme::Hue;
 
-/// What a thing means, which decides its color.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Tone {
     Waits,
@@ -41,9 +40,7 @@ impl Tone {
 pub(super) enum ItemId {
     Asked,
     WholeText,
-    /// How the issue on GitHub differs from what the task got.
     IssueNow,
-    /// Why the issue on GitHub does not have the state of the task.
     IssueNotWritten,
     Signal(Signal),
     /// Another cause of which the task needs the user, by its place among those of its kind.
@@ -61,37 +58,28 @@ pub(super) enum ItemId {
     Commit(String),
     /// A commit that no gate has seen, or one that the branch does not have anymore.
     NewCommit(String),
-    /// What the worktree has besides its commits, by its place among that.
     WorktreeNow(usize),
     File(String),
     /// A step of a run, or a gate that has not started, which keeps its place when it
     /// does. A gate that kept its result has the step of an earlier run.
     Step(u32, String),
-    /// What a step left running.
     Left(String),
     /// A branch that only moved forward to what the remote has.
     Pulled(RefChange),
-    /// What the setup made and Git does not ignore.
     Made,
-    /// The note of a run that is no signal, or not anymore.
     Note(u32),
-    /// The last message of the agent of a run.
     Message(u32),
     /// An operation that Nook refused in a run, by its place among them.
     Refused(u32, usize),
     /// That Nook refused more in a run than are items.
     RefusedEarlier(u32),
-    /// Every operation of the agent of a run.
     Operations(u32),
     /// Another task that this one depends on, or that needs it.
     Related(TaskId),
     /// An issue without a task that blocks that of the task.
     Blocker(IssueRef),
-    /// Where the branch of the task started.
     Start,
-    /// What Nook has moved out of the worktree and does not delete.
     KeptOutput,
-    /// Every stop and start.
     History,
     /// What stands for all that is seldom needed.
     More,
@@ -130,7 +118,6 @@ pub(crate) struct Item {
     pub(crate) about: Option<String>,
     /// What is said above the text.
     pub(crate) note: Option<String>,
-    /// The heading of the text.
     pub(crate) title: String,
     /// Why what the text says about GitHub is old, if it is.
     pub(crate) unreachable: Option<PullRequestUnreachable>,
@@ -174,7 +161,6 @@ impl Item {
         }
     }
 
-    /// The line of the file that it is about, from 1.
     pub(super) fn line(&self) -> Option<u32> {
         match &self.signal()?.subject {
             Some(Subject::File { line, .. }) => *line,
@@ -182,7 +168,6 @@ impl Item {
         }
     }
 
-    /// Whether it shows a log, which has two streams.
     pub(crate) fn is_log(&self) -> bool {
         matches!(self.show, Show::Read(Source::Log { .. }))
     }
@@ -192,7 +177,6 @@ impl Item {
         matches!(self.id, ItemId::File(_))
     }
 
-    /// Whether it shows the operations of an agent.
     pub(crate) fn has_operations(&self) -> bool {
         matches!(self.show, Show::Read(Source::Operations { .. }))
     }

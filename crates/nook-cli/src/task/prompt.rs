@@ -35,7 +35,6 @@ pub struct PromptArgs {
     prompt: String,
 }
 
-/// Records the text and says what it does.
 pub fn prompt(here: &mut Here, args: PromptArgs) -> anyhow::Result<()> {
     let PromptArgs {
         task_id: id,
@@ -53,7 +52,6 @@ pub fn prompt(here: &mut Here, args: PromptArgs) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// What the text did to `task`, which took it.
 fn said(task: &TaskReport) -> String {
     let id = task.id;
     let is_resume = task.started_by_nook() == Some(StartReason::LimitOver);

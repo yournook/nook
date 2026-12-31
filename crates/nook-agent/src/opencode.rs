@@ -86,12 +86,10 @@ fn text(path: &Path) -> Result<&str, String> {
         .ok_or_else(|| format!("the path {} is not UTF-8", path.display()))
 }
 
-/// `path` as a string in JavaScript.
 fn quoted(path: &Path) -> Result<String, String> {
     Ok(Value::from(text(path)?).to_string())
 }
 
-/// What the plugin does with the variable of the database for commands, in JavaScript.
 fn database(context: &StartContext<'_>) -> Result<String, String> {
     let Some(of_user) = context.of_user else {
         return Ok("undefined".to_owned());

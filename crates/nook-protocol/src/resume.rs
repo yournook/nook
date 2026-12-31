@@ -5,11 +5,6 @@ use serde::{Deserialize, Serialize};
 use crate::status::TaskDetails;
 use crate::task::{TaskId, TaskState};
 
-/// Whether a task in this state can be resumed.
-///
-/// # Errors
-///
-/// Fails, with the reason, if it cannot.
 pub fn check_state(state: TaskState) -> Result<(), String> {
     let why = match state {
         TaskState::NeedsReview
@@ -48,7 +43,6 @@ pub fn refusal(id: TaskId, state: TaskState, why: &str) -> String {
 pub struct IfResumed {
     /// The name of the agent that has the conversation, which is not always that of the last run.
     pub agent: String,
-    /// Whether the user talks to it on a terminal.
     pub talks: bool,
     /// What the user wrote last, if no agent got it yet. The agent gets it then.
     pub prompt: Option<String>,

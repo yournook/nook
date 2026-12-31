@@ -22,7 +22,6 @@ use crate::machine::{MachineId, ProjectKey};
 /// keep the UI from drawing.
 const WAITING: usize = 64;
 
-/// What the UI does to the terminal of an agent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Command {
     /// Attach to the agent of `task`, in place of an earlier session. `number` is in
@@ -50,11 +49,9 @@ pub(crate) enum Command {
     },
     Type(Vec<u8>),
     Resize(TerminalSize),
-    /// Detach. The agent of a task and a lead go on, and a sign-in is cancelled.
     Close,
 }
 
-/// What comes from a session.
 #[derive(Debug)]
 pub(crate) struct Update {
     pub(crate) number: u64,
@@ -69,7 +66,6 @@ pub(crate) enum What {
     Lost(String),
 }
 
-/// The way to the agent.
 #[derive(Debug)]
 pub(crate) struct Line {
     writer: SessionWriter,
@@ -77,7 +73,6 @@ pub(crate) struct Line {
     waiting: Receiver<()>,
 }
 
-/// The session that is open.
 #[derive(Debug)]
 pub(crate) struct Sessions {
     accesses: Accesses,
@@ -168,7 +163,6 @@ impl Sessions {
         });
     }
 
-    /// Whether the session with this `number` is the one that was opened last.
     pub(crate) fn has(&self, number: u64) -> bool {
         self.number == number
     }
@@ -209,7 +203,6 @@ impl Drop for Sessions {
     }
 }
 
-/// The two sides of a session.
 type Opened = anyhow::Result<(Subscription, SessionWriter)>;
 
 /// Passes the messages of the session with this `number` on until it ends.

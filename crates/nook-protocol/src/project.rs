@@ -30,7 +30,6 @@ pub const FALLBACK_NAME: &str = "project";
 pub struct ProjectName(String);
 
 impl ProjectName {
-    /// The name as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -94,7 +93,6 @@ impl fmt::Display for ProjectName {
 pub struct DisplayName(String);
 
 impl DisplayName {
-    /// The name as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -141,7 +139,6 @@ impl TryFrom<String> for DisplayName {
     }
 }
 
-/// An internal name is always a valid display name.
 impl From<&ProjectName> for DisplayName {
     fn from(name: &ProjectName) -> Self {
         Self(name.0.clone())
@@ -154,7 +151,6 @@ impl fmt::Display for DisplayName {
     }
 }
 
-/// A registered project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Project {
     /// The internal name the project is registered under. It never changes.

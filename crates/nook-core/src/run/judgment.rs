@@ -1,18 +1,16 @@
 //! Deciding whether a task that no check failed can be trusted.
 //!
-//! Checks that pass do not show that a change is right. What speaks against it
-//! is a [`Signal`]. A task without one is Passed, and a task with at least one is
-//! Needs review, so that a person looks at it. A signal never makes a task
-//! Failed.
+//! Checks that pass do not show that a change is right. What speaks against it is a [`Signal`]. A
+//! task without one is Passed, and a task with at least one is Needs review, so that a person looks
+//! at it. A signal never makes a task Failed.
 //!
-//! Apart from whether a change is right, it has a [`Risk`]: how much harm it does if
-//! it is wrong. It is recorded for every task that no check failed, and only a
-//! high one is a signal.
+//! Apart from whether a change is right, it has a [`Risk`]: how much harm it does if it is wrong.
+//! It is recorded for every task that no check failed, and only a high one is a signal.
 //!
-//! Each kind of signal has a module with a detector, and [`DETECTORS`] lists
-//! them. A detector uses only the [`Facts`] and does no I/O, so the same facts
-//! always give the same signals. A new kind is a new module, a line in that
-//! list, and a new [`SignalKind`](nook_protocol::event::SignalKind).
+//! Each kind of signal has a module with a detector, and [`DETECTORS`] lists them. A detector uses
+//! only the [`Facts`] and does no I/O, so the same facts always give the same signals. A new kind
+//! is a new module, a line in that list, and a new
+//! [`SignalKind`](nook_protocol::event::SignalKind).
 
 use nook_protocol::event::{
     AgentNote, AgentUnheard, CheckResult, DiffSummary, RefsChanged, Risk, Signal, SignalsFound,
@@ -52,35 +50,34 @@ mod tests_not_compared;
 #[cfg(test)]
 mod weakening;
 
-/// What the signals of a task are found in.
 #[derive(Debug, Clone, Copy)]
 pub struct Facts<'a> {
     /// What the task changed compared to its base commit.
     pub changes: &'a DiffSummary,
-    /// Every check, in the order they ran.
+    /// In the order they ran.
     pub checks: &'a [EndedCheck],
     /// The configuration that the task ran with.
     pub config: &'a LoadedConfig,
-    /// The number of the run, counted from 1.
+    /// Counted from 1.
     pub run: u32,
-    /// The risk of the changes, from [`risk`].
+    /// From [`risk`].
     pub risk: &'a Risk,
     /// The checks of the task that ended before the first one of `checks`.
     pub earlier: EarlierChecks<'a>,
     /// The tests of every changed Rust file.
     pub rust_files: &'a [RustFile],
-    /// The tests of every changed file in another language that Nook compares.
+    /// The tests of every changed file in another language that nook compares.
     pub other_files: &'a [TestFile],
-    /// Every ref and shared Git setting that changed while this run or an earlier
-    /// one was active, oldest first.
+    /// Every ref and shared Git setting that changed while this run or an earlier one was active,
+    /// oldest first.
     pub ref_changes: &'a [RefsChanged],
-    /// The notes of this run and of earlier ones that no person has decided about yet,
-    /// each with its run, oldest first.
+    /// The notes of this run and of earlier ones that no person has decided about yet, each with
+    /// its run, oldest first.
     pub notes: &'a [(u32, AgentNote)],
-    /// The runs whose agent never told Nook anything although its kind does, and that no
-    /// person has decided about yet, oldest first.
+    /// The runs whose agent never told nook anything although its kind does, and that no person has
+    /// decided about yet, oldest first.
     pub unheard: &'a [(u32, AgentUnheard)],
-    /// The earlier tasks whose changes the task has, as they are now.
+    /// As they are now.
     pub started_from: &'a [Earlier],
     /// The conflict that kept the last changes of the base branch out of the commit, if there was
     /// one.
@@ -89,26 +86,22 @@ pub struct Facts<'a> {
     pub asked_to_solve: bool,
 }
 
-/// A check that has ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EndedCheck {
-    /// The recorded result.
     pub result: CheckResult,
-    /// How the check failed, such as `exited with code 1`, or `None` if it
-    /// passed.
+    /// Such as `exited with code 1`, or `None` if the check passed.
     pub failure: Option<String>,
 }
 
 impl EndedCheck {
-    /// The name of the check and how it failed, or `None` if it passed or if
-    /// that does not lead to `on_fail`.
+    /// The name of the check and how it failed, or `None` if it passed or if that does not lead to
+    /// `on_fail`.
     pub(crate) fn failure_with(&self, on_fail: OnFail) -> Option<String> {
         let failure = self.failure.as_ref()?;
         (self.result.on_fail == on_fail).then(|| format!("{:?} {failure}", self.result.name))
     }
 }
 
-/// Finds the signals of one kind.
 type Detector = fn(&Facts<'_>) -> Vec<Signal>;
 
 const DETECTORS: &[Detector] = &[
@@ -129,7 +122,7 @@ const DETECTORS: &[Detector] = &[
     base_conflict::detect,
 ];
 
-/// Every signal in `facts`, in the order of [`Signal`].
+/// In the order of [`Signal`].
 #[must_use]
 pub fn signals(facts: &Facts<'_>) -> Vec<Signal> {
     run(DETECTORS, facts)
@@ -144,12 +137,8 @@ fn run(detectors: &[Detector], facts: &Facts<'_>) -> Vec<Signal> {
     signals
 }
 
-/// Records `risk`, and `signals` as one event if there are any, and returns how
-/// the task `id`, which no check failed, ends and why.
-///
-/// # Errors
-///
-/// Returns the errors of [`EventStore::record_risk`].
+/// Records `risk`, and `signals` as one event if there are any, and returns how the task `id`,
+/// which no check failed, ends and why.
 pub(crate) fn judge(
     store: &mut EventStore,
     id: TaskId,

@@ -15,7 +15,6 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-/// The mark that replaces what was cut.
 const ELLIPSIS: &str = "…";
 
 /// How many characters of a text are looked at for each column that is to be
@@ -252,12 +251,10 @@ pub(crate) fn sentence(said: &str) -> String {
     format!("{before}{capital}{}", rest.as_str())
 }
 
-/// How many characters of a text are looked at to fill `columns`.
 fn looked_at(columns: usize) -> usize {
     columns.saturating_add(1).saturating_mul(CHARS_PER_COLUMN)
 }
 
-/// The first `characters` of `raw`, escaped, and whether it goes on after them.
 fn start_of(raw: &str, characters: usize) -> (String, bool) {
     let end = raw.char_indices().nth(characters);
     let start = end.map_or(raw, |(end, _)| &raw[..end]);

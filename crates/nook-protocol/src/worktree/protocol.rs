@@ -16,11 +16,8 @@ use crate::worktree::{DropOutcome, Outcome};
 /// [`Request::DropTask`], with a [`DropOutcome`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ended<O> {
-    /// The task after it became Cleaned or Dropped.
     pub task: Box<TaskReport>,
-    /// The worktree directory that was recorded for the task.
     pub worktree: PathBuf,
-    /// What happened to the worktree and the branch.
     pub outcome: O,
     /// Why the teardown did not succeed, such as `the teardown exited with code 1, see its
     /// log`. The worktree is gone all the same. The reason of the task says it too.

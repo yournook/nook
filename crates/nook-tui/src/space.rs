@@ -35,7 +35,6 @@ pub(crate) struct Space {
     /// The name of the project, as shown to a person. It is the display name, and
     /// the folder after it if another project has the same one.
     pub(crate) label: String,
-    /// The display name of the project, which a person can change.
     pub(crate) display_name: String,
     /// The folder of the repository: the parent of the Git directory if that is
     /// named `.git`, else the Git directory.
@@ -55,9 +54,7 @@ pub(crate) struct Space {
     /// What was chosen on its own board, from when the board of its group is shown until that
     /// of one project is. Meanwhile, `selected` follows the board of the group.
     own: Option<Choice>,
-    /// The first card that is shown of each column.
     pub(crate) scroll: [usize; 4],
-    /// The first row that is shown of the list.
     pub(crate) list_scroll: usize,
     pub(crate) looked: Looked,
     pub(crate) decided: Decided,
@@ -69,7 +66,6 @@ pub(crate) struct Space {
     pub(crate) follow: Option<(TaskId, bool)>,
 }
 
-/// The folder of the repository that `project` has now.
 fn folder_of(project: &Project) -> PathBuf {
     let git_dir = &project.git_dir;
     match git_dir.parent() {
@@ -103,7 +99,6 @@ impl Space {
         }
     }
 
-    /// Takes in the names and the folder of `project`, which may have changed.
     fn take_names(&mut self, project: &Project, label: &str) {
         label.clone_into(&mut self.label);
         self.display_name = project.display_name.to_string();
@@ -114,7 +109,6 @@ impl Space {
         Board::new(&self.live)
     }
 
-    /// How many tasks are in each group.
     pub(crate) fn counts(&self) -> Counts {
         Counts::of(&self.live)
     }
@@ -139,7 +133,6 @@ impl Space {
         entered
     }
 
-    /// The tasks that need the user.
     fn waiting(&self) -> BTreeSet<TaskId> {
         let tasks = self.live.tasks();
         let waiting = tasks.filter(|it| it.needs_person());
@@ -206,7 +199,6 @@ impl Space {
         self.own = None;
     }
 
-    /// The selected task.
     pub(crate) fn selected_task(&self) -> Option<&Task> {
         self.selected.and_then(|id| self.live.task(id))
     }
@@ -231,12 +223,10 @@ impl Counts {
         self.0[group.column()]
     }
 
-    /// These and the `other` ones together.
     pub(crate) fn plus(self, other: Self) -> Self {
         Self(std::array::from_fn(|at| self.0[at] + other.0[at]))
     }
 
-    /// Whether no task is open.
     pub(crate) fn is_zero(self) -> bool {
         self.0.iter().all(|&count| count == 0)
     }
@@ -251,9 +241,7 @@ pub(crate) struct Spaces {
     /// project of the chosen card.
     pub(crate) shown: usize,
     pub(crate) groups: Vec<GroupSpace>,
-    /// The group whose board is shown, if it is not that of one project.
     pub(crate) shown_group: Option<MachineGroup>,
-    /// The last number that was given to a space.
     last_number: u64,
     /// Stands in for the shown one while there is no project, so that nothing has
     /// to handle a missing one. It has no tasks, so nothing can be asked about it.
@@ -344,7 +332,6 @@ impl Spaces {
         shown_is_gone
     }
 
-    /// Shows the board of `project` alone. Returns whether there is such a project.
     pub(crate) fn show(&mut self, project: &ProjectKey) -> bool {
         let at = self.all.iter().position(|space| space.project == *project);
         if let Some(at) = at {
@@ -372,12 +359,10 @@ impl Spaces {
         self.all.len()
     }
 
-    /// The place of the shown space among the others.
     pub(crate) fn position(&self) -> usize {
         self.shown
     }
 
-    /// The space at `place`.
     pub(crate) fn nth(&self, place: usize) -> Option<&Space> {
         self.all.get(place)
     }
@@ -392,7 +377,6 @@ impl Spaces {
         self.all.get_mut(self.shown).unwrap_or(&mut *self.stand_in)
     }
 
-    /// The space with the `number`, if the project is still there.
     pub(crate) fn by_number_mut(&mut self, number: u64) -> Option<&mut Space> {
         self.all.iter_mut().find(|space| space.number == number)
     }
@@ -405,7 +389,6 @@ impl Spaces {
         self.all.iter_mut().find(|space| space.project == *project)
     }
 
-    /// The spaces in their order.
     pub(crate) fn iter(&self) -> impl Iterator<Item = &Space> {
         self.all.iter()
     }

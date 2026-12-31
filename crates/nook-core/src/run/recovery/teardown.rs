@@ -14,7 +14,7 @@ use crate::records::store::EventStore;
 use crate::records::task::Task;
 use nook_protocol::event::{Event, ProcessGroupStarted};
 
-/// The process group of the teardown of `task`, which is not active, if it may still run.
+/// For a `task` that is not active. `None` if its teardown cannot run anymore.
 pub(super) fn find(store: &EventStore, task: &Task) -> Result<Option<ProcessGroupStarted>, Error> {
     // A task is closed only after its teardown.
     if task.state.is_closed() {
@@ -24,8 +24,8 @@ pub(super) fn find(store: &EventStore, task: &Task) -> Result<Option<ProcessGrou
     Ok(last_group(events.map(|recorded| recorded.event)))
 }
 
-/// The process group that was started last in `events`, unless it was that of a run that has ended
-/// since, or what it left is recorded already.
+/// `None` if the group that was started last was that of a run that has ended since, or what it
+/// left is recorded already.
 fn last_group(events: impl Iterator<Item = Event>) -> Option<ProcessGroupStarted> {
     let mut last = None;
     for event in events {
